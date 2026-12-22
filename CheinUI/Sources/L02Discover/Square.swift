@@ -780,12 +780,7 @@ struct L02Square: View {
 
     private func commentAvatar(_ item: L02Comment) -> some View {
         Button {
-            if livePost != nil {
-                // My own comment, just posted, has no author id yet: my picture opens nothing.
-                if !item.mine { openMember(commentAuthors[item.id]) }
-            } else {
-                session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
-            }
+            session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
         } label: {
             L02SQAvatar(name: item.who.text(lang), size: L02SQMetric.small, mine: item.mine)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -1460,34 +1455,13 @@ struct L02Square: View {
         return rows
     }
 
-    /// A live author's public profile by member id (as the community feed opens it).
-    private func openMember(_ id: Int?) {
-        guard let id else {
-            buzz(.warning)
-            say(CheinCopy(zh: "暂时打不开这位玩家的主页", en: "This player's profile can't be opened right now"))
-            return
-        }
-        session.open("member-profile", params: ["id": String(id)])
-    }
-
     private var personRows: [(String, Bool, () -> Void)] {
-        if livePost != nil {
-            // A direct chat needs a conversation id and following has no live write here, so neither row is offered.
-            return [
-                (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, {
-                    closePop()
-                    openMember(livePost?.authorID)
-                }),
-                (CheinCopy(zh: "拉黑", en: "Block").text(lang), true, {
-                    buzz(.warning)
-                    openPop(.blockAuthor)
-                })
-            ]
-        }
-        return [
+        [
             (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, {
                 closePop()
-                session.open(CheinLink.to("friend-profile"), params: ["name": author.zh])
+                var params = ["name": author.zh]
+                if let id = livePost?.authorID { params["memberID"] = String(id) }
+                session.open(CheinLink.to("friend-profile"), params: params)
             }),
             (CheinCopy(zh: "发私信", en: "Send direct message").text(lang), false, {
                 closePop()

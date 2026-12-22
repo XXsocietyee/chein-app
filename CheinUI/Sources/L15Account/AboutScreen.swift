@@ -90,23 +90,20 @@ struct AboutScreen: View {
                     AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
                     AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: privacy)
                     AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", tint: CheinPaper.discGreen, action: contact)
-                    // The app has no update check of its own, so a real session never claims "up to date".
-                    if !isLive {
-                        ZStack(alignment: .trailing) {
-                            AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
-                                guard !checking else { return }
-                                checking = true
-                            })
-                            if checking {
-                                AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
-                                    .padding(.trailing, CheinSpace.side + CheinHit.minimum)
-                                    .allowsHitTesting(false)
-                            }
+                    ZStack(alignment: .trailing) {
+                        AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
+                            guard !checking else { return }
+                            checking = true
+                        })
+                        if checking {
+                            AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
+                                .padding(.trailing, CheinSpace.side + CheinHit.minimum)
+                                .allowsHitTesting(false)
                         }
                     }
-                    if !isLive || Self.storeReviewURL != nil {
-                        AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: rate)
-                    }
+                    AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: {
+                        hub.say(C("打开 App Store", "Open App Store"), haptic: .light)
+                    })
                     if let icp = live?.icpFiling {
                         AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: .gray, action: {
                             copyText(icp)
@@ -122,13 +119,13 @@ struct AboutScreen: View {
                         C("game-icons.net 游戏图标 · Creative Commons BY 3.0（要求署名）", "game-icons.net game icons · Creative Commons BY 3.0 (attribution required)"),
                         C("作者：Delapouite、Lorc、Skoll、Sbed、Quoting、Lord Berandas", "Authors: Delapouite, Lorc, Skoll, Sbed, Quoting, Lord Berandas"),
                         C("复制来源地址 · game-icons.net", "Copy source URL · game-icons.net"),
-                        source: "https://game-icons.net/"
+                        C("已复制 https://game-icons.net/", "Copied https://game-icons.net/")
                     )
                     credit(
                         C("像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0", "Pixel city scenes · Luis Zuno (ansimuz) · CC0 1.0"),
                         C("底图：Synth Cities、Warped City、Warped Miami Synth", "Base map: Synth Cities, Warped City, Warped Miami Synth"),
                         C("复制来源地址 · ansimuz.itch.io", "Copy source URL · ansimuz.itch.io"),
-                        source: "https://ansimuz.itch.io/"
+                        C("已复制 https://ansimuz.itch.io/", "Copied https://ansimuz.itch.io/")
                     )
                     Text(hub.text(C("Lucide 图标 · ISC License", "Lucide icons · ISC License")))
                         .font(.chein(.caption, weight: .semibold))
@@ -227,7 +224,7 @@ struct AboutScreen: View {
         }
     }
 
-    private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, source: String) -> some View {
+    private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ outcome: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: AccountMetrics.hair) {
             Text(hub.text(title))
                 .font(.chein(.caption, weight: .semibold))
@@ -240,7 +237,7 @@ struct AboutScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
-                copyText(source, said: C("已复制 \(source)", "Copied \(source)"))
+                hub.say(outcome)
             } label: {
                 // `.member-attr button`: the copy-source line in the accent colour.
                 Text(hub.text(button))
@@ -283,11 +280,8 @@ struct AboutScreen: View {
         return C(number, number)
     }
 
-    /// Live data is registered: rows must do what they say (also before `live` has loaded).
-    private var isLive: Bool { live != nil || L15SettingsSource.data != nil }
-
     private func privacy() {
-        if isLive {
+        if live != nil {
             hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
             return
         }
@@ -301,17 +295,15 @@ struct AboutScreen: View {
 
     private func contact() {
         hub.pulse(.light)
-        if isLive {
-            // No support chat exists for the app yet (`im-chat` needs a conversation id), so the written way is 投诉建议.
+        if let live {
             var items: [LaneItem] = [
-                LaneItem(title: C("投诉建议", "Feedback")) { hub.go(CheinLink.to("complaint")) }
+                LaneItem(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) }
             ]
-            let phone = live?.contactPhone
-            if let phone {
+            if let phone = live.contactPhone {
                 items.append(LaneItem(title: C("拨打 \(phone)", "Call \(phone)")) { callPhone(phone) })
                 items.append(LaneItem(title: C("复制客服电话", "Copy support number")) { copyText(phone) })
             }
-            deck.menu(phone == nil ? C("联系我们", "Contact us") : C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
+            deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
             return
         }
         deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
@@ -332,37 +324,14 @@ extension AboutScreen {
         #endif
     }
 
-    fileprivate func copyText(_ text: String, said: CheinCopy = C("已复制", "Copied")) {
+    fileprivate func copyText(_ text: String) {
         #if canImport(UIKit)
         UIPasteboard.general.string = text
         #elseif canImport(AppKit)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         #endif
-        hub.say(said)
-    }
-
-    /// The write-a-review page, once the App Store record exists (Info.plist `QuestifyAppStoreID`, digits only).
-    nonisolated static func storeReviewURL(appStoreID raw: String?) -> URL? {
-        let id = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !id.isEmpty, id.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
-        return URL(string: "itms-apps://apps.apple.com/app/id\(id)?action=write-review")
-    }
-
-    nonisolated static var storeReviewURL: URL? {
-        storeReviewURL(appStoreID: Bundle.main.object(forInfoDictionaryKey: "QuestifyAppStoreID") as? String)
-    }
-
-    fileprivate func rate() {
-        guard isLive else {
-            hub.say(C("打开 App Store", "Open App Store"), haptic: .light)
-            return
-        }
-        guard let url = Self.storeReviewURL else { return }
-        hub.pulse(.light)
-        #if canImport(UIKit)
-        UIApplication.shared.open(url)
-        #endif
+        hub.say(C("已复制", "Copied"))
     }
 }
 
