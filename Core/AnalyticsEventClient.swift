@@ -127,6 +127,10 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
     private let post: ([AnalyticsQueuedEvent]) async -> AnalyticsBatchOutcome
     /// False once the session that built this client is gone; late replies then touch nothing.
     private let isCurrent: () -> Bool
+    /// st-privacy: the 使用数据 switch (`PrivacyAnalyticsGate`). False refuses new events; flush also waits while a
+    /// signed-out choice is still unsent. Defaults to always-on so existing callers and tests keep their behaviour.
+    private let mayTrack: () -> Bool
+    private let mayFlush: () -> Bool
     private let now: () -> Date
     private let sessionID: String
     private var sequence = 0
@@ -138,15 +142,18 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
     private var droppedEvents: Set<String> = []
 
     public init(accountID: Int, store: any AnalyticsQueueStoring, isCurrent: @escaping () -> Bool,
-                now: @escaping () -> Date = Date.init, post: @escaping ([AnalyticsQueuedEvent]) async -> AnalyticsBatchOutcome) {
+                now: @escaping () -> Date = Date.init, mayTrack: @escaping () -> Bool = { true },
+                mayFlush: @escaping () -> Bool = { true }, post: @escaping ([AnalyticsQueuedEvent]) async -> AnalyticsBatchOutcome) {
         self.accountID = accountID; self.store = store; self.isCurrent = isCurrent; self.now = now; self.post = post
+        self.mayTrack = mayTrack; self.mayFlush = mayFlush
         sessionID = "s_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     }
 
     /// A post that only says delivered or not: false is "no usable answer" (`.unknown`), never counted against an event.
     public convenience init(accountID: Int, store: any AnalyticsQueueStoring, isCurrent: @escaping () -> Bool,
-                            now: @escaping () -> Date = Date.init, post: @escaping ([AnalyticsQueuedEvent]) async -> Bool) {
-        self.init(accountID: accountID, store: store, isCurrent: isCurrent, now: now,
+                            now: @escaping () -> Date = Date.init, mayTrack: @escaping () -> Bool = { true },
+                            mayFlush: @escaping () -> Bool = { true }, post: @escaping ([AnalyticsQueuedEvent]) async -> Bool) {
+        self.init(accountID: accountID, store: store, isCurrent: isCurrent, now: now, mayTrack: mayTrack, mayFlush: mayFlush,
                   post: { batch -> AnalyticsBatchOutcome in await post(batch) ? .settled : .unknown })
     }
 
@@ -195,7 +202,7 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         // The server ties these two to a registration of the same activity or topic and refuses the batch otherwise.
         if ["signup_submit", "payment_success"].contains(eventName),
            bizID == nil || (properties["registrationId"]?.integer ?? 0) <= 0 { return false }
-        guard Self.allowedEvents.contains(eventName), !droppedEvents.contains(eventName), isCurrent(),
+        guard Self.allowedEvents.contains(eventName), !droppedEvents.contains(eventName), isCurrent(), mayTrack(),
               let stored = store.load(accountID: accountID) else { return false }
         var queue = pruned(stored)
         guard queue.count < Self.maxQueue else { return false }
@@ -217,14 +224,18 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         return true
     }
 
+    /// st-privacy: 使用数据 turned off. Waiting events are dropped, never sent later. False when the store did not save.
+    @discardableResult
+    public func dropQueued() -> Bool { store.save([], accountID: accountID) }
+
     /// `flush`: drain in batches; each queued event is tried at most once per flush; an acknowledged batch leaves the queue.
     public func flush() async {
-        guard !flushing, isCurrent() else { return }
+        guard !flushing, isCurrent(), mayFlush() else { return }
         flushing = true
         defer { flushing = false }
         var attempted: [AnalyticsQueuedEvent] = []
         var refusals = 0
-        while isCurrent() {
+        while isCurrent(), mayFlush() {
             guard let stored = store.load(accountID: accountID) else { return }
             let latest = pruned(stored)
             if latest.count != stored.count, !store.save(latest, accountID: accountID) { return }

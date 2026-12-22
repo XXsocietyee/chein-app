@@ -36,6 +36,11 @@ struct Studio2PlaceScreen: View {
             #endif
             // Author look: light map, white card, black primary (AGENT-RULES · Look).
             .environment(\.colorScheme, .light)
+            // The app is dark by default: the status bar, bar buttons, menus and keyboard follow the page only
+            // when the presentation is asked for light too (same as #670).
+            .cheinPageColorScheme(.light)
+            .cheinRoleBoundary(fixed: .light)
+            .preferredColorScheme(.light)
             .task { await model.load(english: en) }
             .accessibilityIdentifier("studio2-place")
     }

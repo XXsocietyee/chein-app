@@ -62773,6 +62773,57 @@
         }
       }
     },
+    "compliance.apple.wrongAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Apple ID doesn't belong to this account. Verify again with the Apple ID you signed up with."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 Apple ID 不属于当前账号，请使用注册时的 Apple ID 重新验证。"
+          }
+        }
+      }
+    },
+    "compliance.apple.nonceUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple verification can't start right now. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法开始 Apple 身份验证，请稍后重试。"
+          }
+        }
+      }
+    },
+    "compliance.wechatApp.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat verification didn't go through. Verify again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信身份验证未通过，请重新验证。"
+          }
+        }
+      }
+    },
     "compliance.back": {
       "localizations": {
         "en": {

@@ -1,0 +1,369 @@
+import CheinRoute
+import CheinDesign
+import SwiftUI
+
+// ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A4: 我同意过的 (page id `consent-record`).
+// GET /api/compliance/usage-records?beforeId= (pages of 50, newest first) and /usage-records/request?requestId= for the
+// original text. Grouped by month, loads more while scrolling. A row opens the original only when the server says
+// SOURCE_AVAILABLE; otherwise it says 原文未保存, is dimmed and does not react to a tap.
+// States: normal, loading, loading-more, end, empty, error, signed-out.
+
+struct ConsentRecordScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
+    let state: String
+
+    @State private var phase: String
+    @State private var items: [ConsentRecordItem] = []
+    @State private var next: String?
+    @State private var loadingMore = false
+    @State private var openingID: String?
+
+    init(state: String) {
+        self.state = state
+        _phase = State(initialValue: state)
+    }
+
+    var body: some View {
+        AccountScreen(ground: .settings) {
+            AccountNav()
+                .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
+            ScrollView {
+                AccountLargeTitle(title: C("我同意过的", "What I agreed to"))
+                content
+            }
+        }
+        .task(id: state) { await load() }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch phase {
+        case "signed-out":
+            AccountStatus(systemImage: "person", title: C("登录后查看同意记录", "Sign in to see what you agreed to"), actionTitle: C("登录", "Sign in")) {
+                hub.go("login")
+            }
+        case "loading":
+            AccountSkeleton(kind: .list)
+        case "error":
+            AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录没有取回", "Couldn't load your agreements"), actionTitle: C("重试", "Try again")) {
+                Task { @MainActor in await load(force: true) }
+            }
+        case "empty":
+            AccountStatus(systemImage: "doc.text", title: C("还没有同意记录", "No agreements yet"))
+        default:
+            list
+        }
+    }
+
+    private var list: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(ConsentRecordMonths.group(items, now: Date()), id: \.key) { month in
+                Text(hub.text(month.title))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, CheinSpace.side)
+                    .padding(.bottom, AccountMetrics.hair)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(month.items) { item in
+                    row(item)
+                }
+            }
+            footer
+        }
+        .padding(.horizontal, CheinSpace.side + 4)
+        .padding(.bottom, CheinSpace.sectionTop)
+    }
+
+    @ViewBuilder private var footer: some View {
+        if next != nil || phase == "loading-more" {
+            HStack(spacing: AccountMetrics.tight) {
+                AccountSpinner()
+                Text(hub.text(C("正在加载更早的记录", "Loading earlier records")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .padding(.top, CheinSpace.side)
+            .accessibilityElement(children: .combine)
+            .onAppear { loadMore() }
+        } else if !items.isEmpty {
+            Text(hub.text(C("没有更早的记录了", "No earlier records")))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.top, CheinSpace.side)
+        }
+    }
+
+    private func meta(_ item: ConsentRecordItem) -> CheinCopy {
+        let version = item.version.allSatisfy(\.isNumber) ? C("第 \(item.version) 版", "Version \(item.version)") : C(item.version, item.version)
+        var zh = version.zh, en = version.en
+        if let date = item.date {
+            let day = ConsentRecordMonths.day(date)
+            zh += " · " + day.zh; en += " · " + day.en
+        }
+        if item.revoked { zh += " · 已撤回"; en += " · Withdrawn" }
+        if !item.sourceAvailable { zh += " · 原文未保存"; en += " · Original not kept" }
+        return C(zh, en)
+    }
+
+    @ViewBuilder private func row(_ item: ConsentRecordItem) -> some View {
+        let label = HStack(spacing: 12) {
+            ConsentRecordPage()
+                .opacity(item.sourceAvailable ? 1 : 0.35)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(hub.text(C(item.titleZh, item.titleEn)))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(hub.text(meta(item)))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if item.sourceAvailable {
+                if openingID == item.id {
+                    AccountSpinner()
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink3)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .padding(.vertical, AccountMetrics.hair + 1)
+        .frame(minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
+
+        if item.sourceAvailable {
+            Button { open(item) } label: { label }
+                .buttonStyle(AccountPressStyle())
+                .disabled(openingID != nil)
+        } else {
+            // Not a button: nothing opens. Read as one line.
+            label.accessibilityElement(children: .combine)
+        }
+    }
+
+    // MARK: data
+
+    private func load(force: Bool = false) async {
+        guard let source = PrivacyYourDataResolver.source else {
+            guard CheinData.showsSample("consent-record") else { phase = "error"; return }
+            phase = ["loading-more", "end"].contains(state) ? "normal" : state
+            items = ConsentRecordSamples.items(more: state == "end")
+            next = state == "loading-more" || state == "normal" ? "sample" : nil
+            return
+        }
+        if phase == "signed-out" { return }
+        if force || items.isEmpty { phase = "loading" }
+        switch await source.consentRecords(before: nil) {
+        case .notOffered:
+            // The entry is hidden in this case; a deep link shows the empty page, never an error.
+            items = []; next = nil; phase = "empty"
+        case .failed:
+            phase = "error"
+        case .page(let page, let cursor):
+            items = page; next = cursor
+            phase = page.isEmpty ? "empty" : "normal"
+        }
+    }
+
+    private func loadMore() {
+        guard !loadingMore, let cursor = next else { return }
+        guard let source = PrivacyYourDataResolver.source else {
+            if state == "loading-more" { return } // review state keeps the spinner
+            loadingMore = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(800))
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { items = ConsentRecordSamples.items(more: true); next = nil }
+                loadingMore = false
+            }
+            return
+        }
+        loadingMore = true
+        Task { @MainActor in
+            let read = await source.consentRecords(before: cursor)
+            loadingMore = false
+            switch read {
+            case .page(let more, let cursor):
+                let known = Set(items.map(\.id))
+                withAnimation(reduceMotion ? nil : CheinMotion.push) {
+                    items += more.filter { !known.contains($0.id) }; next = cursor
+                }
+            case .failed, .notOffered:
+                // Keep what is shown; the footer stays so scrolling to it tries again.
+                hub.say(C("更早的记录没有取回", "Couldn't load earlier records"), haptic: .warning)
+            }
+        }
+    }
+
+    private func open(_ item: ConsentRecordItem) {
+        guard item.sourceAvailable, openingID == nil else { return }
+        guard let source = PrivacyYourDataResolver.source else {
+            hub.pulse(.light)
+            deck.sheet { ConsentRecordOriginalSheet(original: ConsentRecordOriginal(title: item.titleZh, content: "（服务端返回的当时原文）", version: item.version)) }
+            return
+        }
+        openingID = item.id
+        Task { @MainActor in
+            let original = await source.consentRecordOriginal(item.id)
+            openingID = nil
+            guard let original else {
+                hub.say(C("原文没有取回，请重试", "Couldn't open the original. Try again"), haptic: .warning)
+                return
+            }
+            hub.pulse(.light)
+            deck.sheet { ConsentRecordOriginalSheet(original: original) }
+        }
+    }
+}
+
+/// The small white page drawn in front of each row (A4 `.pg`). Decoration only.
+private struct ConsentRecordPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Capsule().fill(CheinPaper.leadWell).frame(width: 19, height: 4)
+            ForEach(0..<4, id: \.self) { index in
+                Capsule().fill(CheinColor.textSecondary.opacity(0.6)).frame(width: index == 3 ? 20 : 32, height: 2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 9)
+        .padding(.horizontal, 7)
+        .frame(width: 46, height: 60, alignment: .topLeading)
+        .background(CheinColor.textPrimary.opacity(0.92), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ConsentRecordOriginalSheet: View {
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDismiss) private var dismiss
+    let original: ConsentRecordOriginal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Close is leading (owner 12-19); a text button, no xmark.
+            Button(action: dismiss) {
+                Text(hub.text(C("关闭", "Close")))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .buttonStyle(AccountPressStyle())
+            .padding(.horizontal, CheinSpace.side)
+            ScrollView {
+                VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                    Text(original.title)
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(hub.text(original.version.allSatisfy(\.isNumber) ? C("第 \(original.version) 版", "Version \(original.version)") : C(original.version, original.version)))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                    Text(original.content)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CheinSpace.side)
+            }
+        }
+    }
+}
+
+/// Month grouping is a plain function so it can be tested without a view.
+enum ConsentRecordMonths {
+    struct Month: Equatable {
+        let key: String
+        let title: CheinCopy
+        let items: [ConsentRecordItem]
+        static func == (lhs: Month, rhs: Month) -> Bool { lhs.key == rhs.key && lhs.items == rhs.items }
+    }
+
+    static var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current; return c
+    }
+
+    /// Keeps the server's order (newest first). Rows without a date go to one group at the end, titled 日期未知.
+    static func group(_ items: [ConsentRecordItem], now: Date) -> [Month] {
+        var order: [String] = []
+        var buckets: [String: [ConsentRecordItem]] = [:]
+        for item in items {
+            let key = item.date.map { d in
+                let c = calendar.dateComponents([.year, .month], from: d)
+                return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
+            } ?? "none"
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(item)
+        }
+        if let i = order.firstIndex(of: "none") { order.append(order.remove(at: i)) }
+        let thisYear = calendar.component(.year, from: now)
+        return order.map { key in
+            Month(key: key, title: title(key, thisYear: thisYear), items: buckets[key] ?? [])
+        }
+    }
+
+    private static let english: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); return f
+    }()
+
+    static func title(_ key: String, thisYear: Int) -> CheinCopy {
+        guard key != "none" else { return C("日期未知", "Date unknown") }
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2 else { return C(key, key) }
+        let en = english.monthSymbols[max(0, min(11, parts[1] - 1))]
+        if parts[0] == thisYear { return C("\(parts[1])月", en) }
+        return C("\(parts[0])年\(parts[1])月", "\(en) \(parts[0])")
+    }
+
+    static func day(_ date: Date) -> CheinCopy {
+        let c = calendar.dateComponents([.month, .day], from: date)
+        let en = english.shortMonthSymbols[max(0, min(11, (c.month ?? 1) - 1))]
+        return C("\(c.month ?? 0)月\(c.day ?? 0)日", "\(en) \(c.day ?? 0)")
+    }
+}
+
+#if DEBUG
+/// The design's rows (A4). Debug previews and CheinHost only.
+enum ConsentRecordSamples {
+    static func items(more: Bool) -> [ConsentRecordItem] {
+        let c = ConsentRecordMonths.calendar
+        func d(_ y: Int, _ m: Int, _ day: Int) -> Date? { c.date(from: DateComponents(year: y, month: m, day: day, hour: 12)) }
+        var list = [
+            ConsentRecordItem(id: "s1", titleZh: "漫游定位", titleEn: "Roam location", version: "2", date: d(2026, 12, 18), revoked: false, sourceAvailable: true),
+            ConsentRecordItem(id: "s2", titleZh: "俱乐部报名须知", titleEn: "Club sign-up notice", version: "1", date: d(2026, 12, 6), revoked: false, sourceAvailable: true),
+            ConsentRecordItem(id: "s3", titleZh: "隐私政策", titleEn: "Privacy policy", version: "3", date: d(2026, 11, 2), revoked: false, sourceAvailable: true),
+            ConsentRecordItem(id: "s4", titleZh: "用户协议", titleEn: "Terms of service", version: "3", date: d(2026, 11, 2), revoked: false, sourceAvailable: true),
+            ConsentRecordItem(id: "s5", titleZh: "隐私政策", titleEn: "Privacy policy", version: "2", date: d(2026, 8, 9), revoked: false, sourceAvailable: false)
+        ]
+        if more {
+            list += [
+                ConsentRecordItem(id: "s6", titleZh: "用户协议", titleEn: "Terms of service", version: "2", date: d(2026, 6, 1), revoked: false, sourceAvailable: true),
+                ConsentRecordItem(id: "s7", titleZh: "隐私政策", titleEn: "Privacy policy", version: "1", date: d(2026, 6, 1), revoked: false, sourceAvailable: false)
+            ]
+        }
+        return list
+    }
+}
+#else
+enum ConsentRecordSamples {
+    static func items(more: Bool) -> [ConsentRecordItem] { [] }
+}
+#endif
+
+#if os(iOS) || os(macOS)
+#Preview("consent-record") { ConsentRecordScreen(state: "normal").environmentObject(AccountHub()) }
+#endif
