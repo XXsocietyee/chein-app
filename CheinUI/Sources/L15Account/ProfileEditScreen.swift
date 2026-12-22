@@ -262,7 +262,7 @@ struct ProfileEditScreen: View {
                 if hub.profile.phoneJoining, shown.phone.isEmpty {
                     AccountPhoneJoiningRow()
                 } else {
-                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: shown.phone.isEmpty ? nil : CheinPhoneLinkText.spoken(shown.maskedPhone), action: phoneSheet)
+                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneSheet)
                 }
             }
             profileGroup(2) {
@@ -454,6 +454,12 @@ struct ProfileEditScreen: View {
 
     private var phoneValue: CheinCopy {
         shown.phone.isEmpty ? C("未绑定", "Not linked") : C(shown.maskedPhone, shown.maskedPhone)
+    }
+
+    /// Only with phone linking on: without it the row stays exactly as it was.
+    private var spokenPhone: String? {
+        guard !shown.phone.isEmpty, linkOffered || L15ALive.data == nil else { return nil }
+        return CheinPhoneLinkText.spoken(shown.maskedPhone)
     }
 
     private var prefChips: [CheinCopy] {

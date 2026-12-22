@@ -3436,29 +3436,19 @@ final class AppSession: ObservableObject {
         return try self.commitChannelLogin(result, expected: expected)
     })
     func commitChannelLogin(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool {
-        guard self.account == nil else { return false }
-        return try commitNewSession(result, expected: expected)
+        guard self.account == nil else { return false }; return try commitNewSession(result, expected: expected)
     }
     lazy var phoneLinkFlow: AccountPhoneLinkFlow = makePhoneLinkFlow(auth: authChannelService)
-    /// Sign-in, and phone linking (`AppSession+PhoneLink`), which replaces a live session and may change the member.
-    func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool {
+    private func clearCachesOfReplacedMember() { retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release(); storedRoles?.clear(); cachedSessionAccount?.clear(); clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea = nil; searchMapSelection.select(nil); pendingDeepLink = nil } // as logout()
+    func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
         guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
-        try self.vault.write(result.token)
-        if let old = account?.id, old != result.account.id { // the per-account caches logout() clears
-            retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release(); storedRoles?.clear(); cachedSessionAccount?.clear()
-            clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);pendingDeepLink=nil
-        }
-        self.invalidateInvoiceLaunch()
-        self.invalidateWorkshopReadBindings()
+        try self.vault.write(result.token); if let old = account?.id, old != result.account.id { clearCachesOfReplacedMember() }
+        self.invalidateInvoiceLaunch(); self.invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
-        self.gate.invalidate()
-        sessionDefaults.set(false,forKey:self.restoreBlockedKey)
+        self.gate.invalidate(); sessionDefaults.set(false,forKey:self.restoreBlockedKey)
         if result.linkedMiniProgram { noteLinkedMiniProgramAccount() }; self.commitAuthenticatedSession(token: result.token, account: result.account);self.errorKey=nil
-        self.participantCoordinator.synchronizeSession();self.synchronizeRegistration()
-        self.clubActionCoordinator.synchronizeSession()
-        clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
-        self.merchantOnboardingCoordinator.synchronizeSession()
-        return true
+        self.participantCoordinator.synchronizeSession();self.synchronizeRegistration();self.clubActionCoordinator.synchronizeSession();self.merchantOnboardingCoordinator.synchronizeSession()
+        clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession(); return true
     }
     // Source-backed production factory, dormant until exact scoped approvals are injected.
     private var retainedOfficialActions: OfficialActionCoordinator?

@@ -118,16 +118,17 @@ private struct TopicCheckoutLinkPresentation: ViewModifier {
                         if let url = URL(string: "tel://\(number)") { UIApplication.shared.open(url) }
                     }
                     Button(CheinPhoneLinkText.copyNumber.text(lang)) {
-                        UIPasteboard.general.string = number
+                        LocalPasteboard.copy(number)
                         model.toast = CheinPhoneLinkText.copied
                     }
                 }
             }
-            .alert(CheinPhoneLinkText.signInAgainTitle.text(lang), isPresented: Binding(get: { model.signInAgain != nil }, set: { if !$0 { model.signInAgain = nil } }),
-                   presenting: model.signInAgain) { _ in
-                Button(CheinPhoneLinkText.gotIt.text(lang), role: .cancel) {}
-            } message: { masked in
-                Text(CheinPhoneLinkText.signInAgain(masked).text(lang))
-            }
+            .cheinAlert(
+                CheinPhoneLinkText.signInAgainTitle.text(lang),
+                message: model.signInAgain.map { CheinPhoneLinkText.signInAgain($0).text(lang) },
+                isPresented: Binding(get: { model.signInAgain != nil }, set: { if !$0 { model.signInAgain = nil } }),
+                actions: [],
+                cancel: CheinPhoneLinkText.gotIt.text(lang)
+            )
     }
 }
