@@ -1004,20 +1004,27 @@ struct MeetupCheckinPage: View {
 
     // MARK: member
 
+    /// Reference meetup-checkin: a locked check-in reads as the greyed primary pill (disabled fill), not a live one.
+    private func lockedButton(_ title: CheinCopy) -> some View {
+        Button(title.text(lang)) {}
+            .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+            .disabled(true)
+    }
+
     @ViewBuilder private var member: some View {
         Group {
             switch current {
             case "checked":
                 CheinButton(CheinCopy(zh: "今天已签到", en: "Checked in today").text(lang), kind: .secondary, enabled: false) {}
             case "early":
-                CheinButton(CheinCopy(zh: "19:00 开放签到", en: "Check-in opens at 19:00").text(lang), enabled: false) {}
+                lockedButton(CheinCopy(zh: "19:00 开放签到", en: "Check-in opens at 19:00"))
             case "no-location":
                 CheinButton(CheinCopy(zh: "去设置里打开定位", en: "Turn on location in Settings").text(lang)) { openSettings() }
             default:
                 if near {
                     CheinButton(CheinCopy(zh: "签到", en: "Check in").text(lang), haptic: .medium) { startScan() }
                 } else {
-                    CheinButton(CheinCopy(zh: "到集合点 200 米内可签到", en: "Check in within 200 m of the meeting point").text(lang), enabled: false) {}
+                    lockedButton(CheinCopy(zh: "到集合点 200 米内可签到", en: "Check in within 200 m of the meeting point"))
                 }
             }
         }
