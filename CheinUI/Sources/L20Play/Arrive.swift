@@ -192,7 +192,7 @@ struct PlayArrivePage: View {
 
     private var offline: some View {
         VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
-            VisitNotice(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time", role: .destructive, system: "wifi.slash")
+            VisitNotice(zh: "网络未连接，显示上次内容", en: "Offline. Showing last saved content", role: .destructive, system: "wifi.slash")
                 .padding(.horizontal, CheinSpace.side)
             VerificationCard {
                 Txt("网络没连上", style: .title3, weight: .bold)
@@ -509,7 +509,7 @@ struct PlayScanPage: View {
                 .transition(.opacity)
             Group {
                 if data != nil, ok {
-                    Txt(session.params["name"] ?? "服务器已确认这一站", en: session.params["name"] ?? "The server confirmed this stop", style: .footnote, role: .secondary, align: .center)
+                    Txt(session.params["name"] ?? "已确认这一站", en: session.params["name"] ?? "Stop confirmed", style: .footnote, role: .secondary, align: .center)
                 } else if data != nil, bad {
                     Txt(refusal ?? "这个码不属于这一站。走到站点再扫一次。", en: refusal ?? "This code isn't for this stop. Scan again at the stop.", style: .footnote, role: .secondary, align: .center)
                 } else {

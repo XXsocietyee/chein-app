@@ -19,8 +19,8 @@ enum L03WalkText {
     static let finishing = CheinCopy(zh: "正在结算…", en: "Settling…")
     static let paused = CheinCopy(zh: "已暂停", en: "Paused")
     static let recoverMsg = CheinCopy(
-        zh: "本机还有一次没结束的漫游。先和服务器核对，确认后再继续或结束，奖励不会重复发放。",
-        en: "This device still has an unfinished roam. We check it with the server first, then you can continue or end it. Rewards are never given twice."
+        zh: "本机有一次未结束的漫游，核对后可继续或结束。奖励不会重复发放。",
+        en: "An unfinished roam is on this device. Check it to continue or end it. Rewards are never given twice."
     )
     static let check = CheinCopy(zh: "核对", en: "Check")
     static let keepLocal = CheinCopy(zh: "保留并继续", en: "Keep and continue")
