@@ -84,6 +84,10 @@ extension AppSession {
         await base.l19SkipClosed(scope: scope, stationID: stationID)
     }
 
+    func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> { base.l19Distance(scope: scope, stationID: stationID) }
+
+    func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView? { base.l19Directions(scope: scope, stationID: stationID) }
+
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let page = base.l19StationPage(scope: scope, stationID: stationID) else { return nil }
         // The station page submits on the same run; the read after it closes shows whether the stop landed.

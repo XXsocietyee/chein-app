@@ -1569,7 +1569,14 @@ struct PlayThemeMusicKey: Equatable {
             ChapterStoryView(chapterID: chapterID, nodeID: node.id, model: model,
                 advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                 makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-                castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
+                castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) },
+                // r17 L06: 「去起点」 at the end of the chapter that holds the start (city orientation, run not started).
+                startLocation: model.gameplayMode == .cityOrientation ? cityLocation : nil, makeExternalMaps: makeExternalMaps,
+                onArriveAtStart: { id in
+                    nr2ReaderChapter = nil
+                    // Present the punch sheet after the pop settles; a sheet raised mid-pop is dropped.
+                    Task { @MainActor in try? await Task.sleep(for: .milliseconds(450)); cityPunchNode = CityOrientationPunchTarget(id: id) }
+                })
         } else {
             ContentUnavailableView("play.nr2.reader.locked", systemImage: "lock",
                                    description: Text("play.nr2.reader.locked.detail"))

@@ -94,4 +94,23 @@ import XCTest
         XCTAssertNil(session.analyticsEventClient)
         session.recordUsage(.roamStarted)
     }
+
+    /// r17 L06: the usage wrapper must not hide the live distance and maps of the page's data source.
+    func testTheWrapperPassesDistanceThrough() async {
+        final class Near: L19GamesData {
+            var l19SignedIn = true
+            func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> { .empty }
+            func l19Arrive(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .pending(nil) }
+            func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome { .pending(nil) }
+            func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .pending(nil) }
+            func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
+            func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> { AsyncStream { $0.yield(42); $0.finish() } }
+            func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        }
+        let usage = L19GamesUsage(Near(), owner: { 7 }, record: { _ in })
+        var meters: [Double] = []
+        for await value in usage.l19Distance(scope: scope, stationID: 1) { meters.append(value) }
+        XCTAssertEqual(meters, [42])
+        XCTAssertNotNil(usage.l19Directions(scope: scope, stationID: 1))
+    }
 }

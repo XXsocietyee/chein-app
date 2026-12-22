@@ -19,6 +19,11 @@ import UIKit
     /// Nil for callers that have no cast. The play host passes the run's coordinator.
     var castModel: CastCoordinator? = nil
     let nodeDestination: (Int) -> AnyView
+    /// r17 L06 「去起点」 card: the run's foreground location session, Apple Maps, and 我到起点了 (opens the punch sheet).
+    /// Nil (free exploration, previews): no card.
+    var startLocation: CityOrientationLocationObserver? = nil
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
+    var onArriveAtStart: ((Int) -> Void)? = nil
     @State private var advancedVariables: [String: PlayWireValue] = [:]
     @State private var dirtyNodes = Set<Int>()
     @State private var confirmLeave = false
@@ -759,6 +764,10 @@ import UIKit
                 chapterFlowEmpty
                 chapterSegments
                 chapterLockedStop(chapter)
+                if let snapshot = model.snapshot, let startLocation, let start = PlayFirstArrival.startStop(snapshot: snapshot, chapterID: chapterID) {
+                    ChapterGoToStartCard(node: start, location: startLocation, scope: mediaScope,
+                                         makeExternalMaps: makeExternalMaps, onArrive: onArriveAtStart)
+                }
                 chapterStationFooter
                 chapterThoughtSyncing
                 chapterThoughtDisabled
@@ -1680,5 +1689,48 @@ private struct ChapterSegmentScrollPop: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// r17 L06, end of the chapter that holds the start: where the run begins, how far it is (foreground fix only; it never
+/// asks for permission), the maps chooser, and 我到起点了 (the punch sheet: 我已到达 and the 300–500 m start rule are
+/// unchanged). Mirrors the mini program `gostart` card.
+@MainActor struct ChapterGoToStartCard: View {
+    let node: PlayNode
+    @ObservedObject var location: CityOrientationLocationObserver
+    let scope: UUID
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)?
+    var onArrive: ((Int) -> Void)?
+    @Environment(\.locale) private var locale
+    private var name: String { PlayFirstArrival.stopName(node.name) }
+    private var distance: Double? { location.distance(toLatitude: node.latitude, longitude: node.longitude) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("firstArrival.kicker").cyText(.meta).foregroundStyle(.secondary)
+            Text(verbatim: name).cyText(.cardTitle)
+            if let address = node.address, !address.isEmpty {
+                Text(verbatim: address).cyText(.bodyCompact).foregroundStyle(.secondary)
+            }
+            if let distance {
+                Text("firstArrival.distance \(CityOrientationFormat.distance(distance, locale: locale)) \(PlayFirstArrival.walkMinutes(distance))")
+                    .cyText(.bodyCompact, monospacedDigit: true)
+                    .accessibilityIdentifier("firstArrival.distance")
+            }
+            if makeExternalMaps != nil {
+                PlatformExternalMapHost(destination: .init(name: name, address: node.address, latitude: node.latitude, longitude: node.longitude),
+                                        scope: scope, makeModel: makeExternalMaps)
+            }
+            if let onArrive {
+                CYPillButton("firstArrival.arrived") { onArrive(node.id) }
+                    .accessibilityIdentifier("firstArrival.arrived")
+            }
+        }
+        .padding(CYSpacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chapterStory.goToStart")
+        .onAppear { location.start() }
     }
 }

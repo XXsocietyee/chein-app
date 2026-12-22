@@ -93,6 +93,30 @@ enum L19LiveCopy {
     static let scanRequired = CheinCopy(zh: "这一站要扫现场的码", en: "Scan the code at this stop")
     static let notOpen = CheinCopy(zh: "这一站现在还不能提交", en: "This stop can't take that yet")
 
+    static let atStart = CheinCopy(zh: "我已在现场 · 开启定位", en: "I'm here · Turn on location")
+
+    static func youAreHere(_ name: String) -> CheinCopy {
+        let stop = stopName(name)
+        return CheinCopy(zh: "你到了：\(stop)", en: "You're here: \(stop)")
+    }
+
+    /// The stop's name without the route's leading number ("1 · 外滩源" → "外滩源").
+    static func stopName(_ raw: String) -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let range = name.range(of: #"^\d+\s*[·.、]\s*"#, options: .regularExpression) else { return name }
+        return String(name[range.upperBound...])
+    }
+
+    /// 「约 1.2 公里 · 步行 16 分钟」, at the mini program's 80 m a minute.
+    static func walk(_ meters: Double) -> CheinCopy {
+        let minutes = max(1, Int((meters / 80).rounded(.up)))
+        let ten = max(10, Int((meters / 10).rounded()) * 10)
+        let km = String(format: "%.1f", meters / 1000)
+        return ten < 1000
+            ? CheinCopy(zh: "约 \(ten) 米 · 步行 \(minutes) 分钟", en: "About \(ten) m · \(minutes) min walk")
+            : CheinCopy(zh: "约 \(km) 公里 · 步行 \(minutes) 分钟", en: "About \(km) km · \(minutes) min walk")
+    }
+
     static func refusal(_ refusal: L19Refusal, fallback: CheinCopy) -> CheinCopy {
         switch refusal {
         case .server(let message):
@@ -115,4 +139,12 @@ enum L19LiveCopy {
 /// The live station sheet's identity (`L19Session.liveStop`).
 struct L19LiveStopRef: Identifiable, Equatable {
     let id: Int
+}
+
+/// r17 L06: metres from the player to one station.
+struct L19LiveDistance: Equatable {
+    /// `PlayArrivalPolicy.stationHighlightMeters`: only a cue, never an arrival.
+    static let near = 50.0
+    let stationID: Int
+    let meters: Double
 }

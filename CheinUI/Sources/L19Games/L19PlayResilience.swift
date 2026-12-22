@@ -280,11 +280,13 @@ struct L19PlayRecoveryView: View {
             CheinButton(L19RecoveryCopy.newVersion.text(lang), haptic: .light, identifier: "play.recover.version") { model.acceptVersion() }
             saveAndExit
         case .permission:
-            CheinButton(L19RecoveryCopy.useCode.text(lang), haptic: .light, identifier: "play.recover.code") { model.continueRun(reopenStop: true) }
+            let start = model.permissionStopIsStart
             #if os(iOS)
-            CheinButton(L19RecoveryCopy.openSettings.text(lang), kind: .secondary, haptic: .light) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
+            if start { settings(L19LiveCopy.atStart, kind: .primary) } // r17 L06: the start needs location, so it comes first.
+            #endif
+            CheinButton(L19RecoveryCopy.useCode.text(lang), kind: start ? .secondary : .primary, haptic: .light, identifier: "play.recover.code") { model.continueRun(reopenStop: true) }
+            #if os(iOS)
+            if !start { settings(L19RecoveryCopy.openSettings, kind: .secondary) }
             #endif
             saveAndExit
         case .model:
@@ -308,6 +310,14 @@ struct L19PlayRecoveryView: View {
             saveAndExit
         }
     }
+
+    #if os(iOS)
+    private func settings(_ label: CheinCopy, kind: CheinButton.Kind) -> some View {
+        CheinButton(label.text(lang), kind: kind, haptic: .light, identifier: "play.recover.settings") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+    }
+    #endif
 
     private var saveAndExit: some View {
         CheinButton(L19RecoveryCopy.saveAndExit.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.recover.saveExit") {
