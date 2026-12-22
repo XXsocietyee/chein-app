@@ -85,7 +85,7 @@ import L11Checkout
 
     /// Payment is closed in the first release: an event with paid tickets only never offers a sign-up that cannot finish.
     func testPaidEventHasNoSignUpWhilePaymentIsClosed() throws {
-        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂未开售", en: "Not on sale"))
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂不可购票", en: "Tickets unavailable"))
         func action(_ json: String, signedIn: Bool, paymentOpen: Bool) throws -> L11LiveAction? {
             let read = L11CheckoutLive.activityRead(try access(json), signedIn: signedIn, merchant: false, now: now, locale: zh, paymentOpen: paymentOpen)
             guard case .loaded(let value) = read else { return nil }

@@ -105,7 +105,7 @@ struct AboutScreen: View {
                         }
                     }
                     if !isLive || Self.storeReviewURL != nil {
-                        AccountRow(title: C("App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: rate)
+                        AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: rate)
                     }
                     if let icp = live?.icpFiling {
                         AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: .gray, action: {

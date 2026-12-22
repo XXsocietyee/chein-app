@@ -254519,13 +254519,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy request ID"
+            "value": "Copy reference"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复制请求号"
+            "value": "复制编号"
           }
         }
       }
@@ -254553,13 +254553,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check signup status"
+            "value": "Check sign-up result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求"
+            "value": "查询报名结果"
           }
         }
       }
@@ -254604,13 +254604,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again with the same details"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原输入重试"
+            "value": "重新提交"
           }
         }
       }
@@ -254655,13 +254655,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop this signup"
+            "value": "Cancel request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终止尚未执行的请求"
+            "value": "取消报名请求"
           }
         }
       }

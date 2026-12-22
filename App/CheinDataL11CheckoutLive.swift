@@ -174,7 +174,7 @@ final class L11CheckoutLive: L11CheckoutData {
         // Same rule as the old detail screen (owner 2026-12-01): payment closed and no free ticket means no sign-up button.
         let paidOnly = ReleaseCommerce.hidesPaidSignUp(ticketPrices: detail.tickets.map { $0.price },
                                                        minimumAmount: detail.summary.minimumAmount, paymentOpen: paymentOpen)
-        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂未开售", en: "Not on sale"))
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂不可购票", en: "Tickets unavailable"))
         guard signedIn else {
             if stage == .full { return .unavailable(L11LiveCopy(zh: "已满员", en: "Full")) }
             if paidOnly { return notSold }
@@ -573,7 +573,7 @@ private struct L11OfficialSignupRecovery: View {
                 CheinPaperLeadIcon("arrow.clockwise")
             }
             .accessibilityIdentifier("gap.signup.retry")
-            CheinPaperRow(copied ? words("请求号已复制", "Request ID copied")
+            CheinPaperRow(copied ? words("编号已复制", "Reference copied")
                               : appLocalized("playerGap.signup.copyRequest", locale: locale),
                           chevron: false, separator: 70, titleWeight: .semibold, action: copyRequestID) {
                 CheinPaperLeadIcon(copied ? "checkmark" : "doc.on.doc")
