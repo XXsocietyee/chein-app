@@ -71,22 +71,24 @@ enum L09BoardDiff {
         return out
     }
 
+    static func line(_ change: L09BoardChange) -> CheinCopy {
+        switch change.kind {
+        case .state(_, .finished): return CheinCopy(zh: "\(change.name) 已完成", en: "\(change.name) finished")
+        case .state(_, .paused): return CheinCopy(zh: "\(change.name) 已暂停", en: "\(change.name) paused")
+        case .state(_, .answering): return CheinCopy(zh: "\(change.name) 开始答题", en: "\(change.name) answering")
+        case .state(_, .moving): return CheinCopy(zh: "\(change.name) 在路上", en: "\(change.name) on the move")
+        case .state(_, .notStarted): return CheinCopy(zh: "\(change.name) 未出发", en: "\(change.name) not started")
+        case .progress(_, let to): return CheinCopy(zh: "\(change.name) 完成第 \(to) 站", en: "\(change.name) cleared stop \(to)")
+        case .issue(let text): return CheinCopy(zh: "\(change.name) · \(text)", en: "\(change.name) · \(text)")
+        case .joined: return CheinCopy(zh: "\(change.name) 已加入", en: "\(change.name) joined")
+        case .gone: return CheinCopy(zh: "\(change.name) 已离开", en: "\(change.name) left")
+        }
+    }
+
     /// One VoiceOver line for a refresh (nil when nothing changed).
     static func announcement(_ changes: [L09BoardChange]) -> CheinCopy? {
         guard !changes.isEmpty else { return nil }
-        let lines = changes.prefix(3).map { change -> CheinCopy in
-            switch change.kind {
-            case .state(_, .finished): CheinCopy(zh: "\(change.name) 已完成", en: "\(change.name) finished")
-            case .state(_, .paused): CheinCopy(zh: "\(change.name) 已暂停", en: "\(change.name) paused")
-            case .state(_, .answering): CheinCopy(zh: "\(change.name) 开始答题", en: "\(change.name) answering")
-            case .state(_, .moving): CheinCopy(zh: "\(change.name) 在路上", en: "\(change.name) on the move")
-            case .state(_, .notStarted): CheinCopy(zh: "\(change.name) 未出发", en: "\(change.name) not started")
-            case .progress(_, let to): CheinCopy(zh: "\(change.name) 完成第 \(to) 站", en: "\(change.name) cleared stop \(to)")
-            case .issue(let text): CheinCopy(zh: "\(change.name) · \(text)", en: "\(change.name) · \(text)")
-            case .joined: CheinCopy(zh: "\(change.name) 已加入", en: "\(change.name) joined")
-            case .gone: CheinCopy(zh: "\(change.name) 已离开", en: "\(change.name) left")
-            }
-        }
+        let lines = changes.prefix(3).map(line)
         let more = changes.count > 3 ? changes.count - 3 : 0
         let zh = lines.map(\.zh).joined(separator: "，") + (more > 0 ? "，另有 \(more) 队更新" : "")
         let en = lines.map(\.en).joined(separator: ", ") + (more > 0 ? ", \(more) more updated" : "")
