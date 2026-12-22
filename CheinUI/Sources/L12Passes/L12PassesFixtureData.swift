@@ -48,8 +48,8 @@ public final class L12PassesFixtureData: L12PassesData {
             purchasesEnabled: doc.bool("purchasesEnabled", true),
             products: products,
             orders: orders,
-            giftsSent: doc.list("giftsSent").map(Self.gift),
-            giftsReceived: doc.list("giftsReceived").map(Self.gift),
+            giftsSent: doc.list("giftsSent").map { L12PassesFixtureData.gift($0) },
+            giftsReceived: doc.list("giftsReceived").map { L12PassesFixtureData.gift($0) },
             redeemEnabled: doc.bool("redeemEnabled", true)
         )
         passOrders = doc.list("passOrders").map { n in

@@ -19,9 +19,9 @@ public final class L13OrdersFixtureData: L13OrdersData {
         case "signedOut": access = .signedOut
         default: access = .allowed
         }
-        orderRows = doc.list("orders").map(Self.order)
-        ticketRows = doc.list("tickets").map(Self.ticket)
-        couponRows = doc.list("coupons").map(Self.coupon)
+        orderRows = doc.list("orders").map { L13OrdersFixtureData.order($0) }
+        ticketRows = doc.list("tickets").map { L13OrdersFixtureData.ticket($0) }
+        couponRows = doc.list("coupons").map { L13OrdersFixtureData.coupon($0) }
     }
 
     // MARK: Reads

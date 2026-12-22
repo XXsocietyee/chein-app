@@ -23,7 +23,7 @@ import CheinRoute
         L08ClubAdminFixtureData(sharing: try provider(role))
     }
 
-    static func isForbidden<T>(_ load: CheinLoad<T>) -> Bool {
+    static func isForbidden<T: Sendable>(_ load: CheinLoad<T>) -> Bool {
         if case .failed(let message) = load { return message == L08LiveFail.forbidden }
         return false
     }

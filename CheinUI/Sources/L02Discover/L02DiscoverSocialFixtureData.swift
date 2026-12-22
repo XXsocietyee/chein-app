@@ -34,14 +34,14 @@ public final class L02DiscoverSocialFixtureData: L02DiscoverSocialData {
             let comments: [L02LiveSquareComment] = row.list("commentList").map { c in
                 let author = c.int("authorID")
                 return L02LiveSquareComment(id: c.str("id"), author: c.str("authorName"),
-                                            when: Self.stamp(c, key: "when", now: now), text: c.str("body"),
+                                            when: L02DiscoverSocialFixtureData.stamp(c, key: "when", now: now), text: c.str("body"),
                                             likes: c.int("likes"), liked: c.bool("liked"),
                                             mine: me > 0 && author == me, removed: c.bool("removed"),
                                             authorID: author > 0 ? author : nil)
             }
             let author = row.int("authorID")
             let failed = row.bool("commentsFailed")
-            return L02LiveSquarePost(id: String(id), author: row.str("authorName"), when: Self.stamp(row, key: "when", now: now),
+            return L02LiveSquarePost(id: String(id), author: row.str("authorName"), when: L02DiscoverSocialFixtureData.stamp(row, key: "when", now: now),
                                      text: row.str("body"), imageURLs: row.strings("images"), likes: row.int("likes"),
                                      liked: row.bool("liked"), commentTotal: row.optInt("commentCount") ?? comments.count,
                                      mine: me > 0 && author == me, comments: failed ? [] : comments,
@@ -50,7 +50,7 @@ public final class L02DiscoverSocialFixtureData: L02DiscoverSocialData {
 
         let saved = social?["saved"]
         savedPosts = (saved?.list("posts") ?? []).map { row in
-            L02LiveSavedPost(id: row.str("id"), author: row.str("author"), when: Self.stamp(row, key: "when", now: now),
+            L02LiveSavedPost(id: row.str("id"), author: row.str("author"), when: L02DiscoverSocialFixtureData.stamp(row, key: "when", now: now),
                              text: row.str("text"), likes: row.int("likes"), comments: row.int("comments"),
                              imageURL: row.optStr("imageURL"))
         }

@@ -40,8 +40,8 @@ public final class L06MessagesFixtureData: L06MessagesData {
         conversationList = (doc.list("conversations") + doc.list("roleConversations")).compactMap { row in
             let id = row.int("id")
             guard id > 0 else { return nil }
-            return L06LiveConversation(id: id, kind: Self.kind(row.str("kind")), title: row.str("title"),
-                                       peerID: row.optInt("peerID"), lastAt: Self.date(row, key: "lastAt", now: now),
+            return L06LiveConversation(id: id, kind: L06MessagesFixtureData.kind(row.str("kind")), title: row.str("title"),
+                                       peerID: row.optInt("peerID"), lastAt: L06MessagesFixtureData.date(row, key: "lastAt", now: now),
                                        unread: max(0, row.int("unread")), muted: row.bool("muted"),
                                        isRequest: row.bool("request"))
         }
@@ -53,18 +53,18 @@ public final class L06MessagesFixtureData: L06MessagesData {
                 // Like the live reader: removed or empty comments are not listed.
                 guard !c.bool("removed"), !c.str("body").isEmpty else { return nil }
                 return L06LiveComment(id: c.int("id"), authorID: c.int("authorID"), authorName: c.str("authorName"),
-                                      body: c.str("body"), when: Self.stamp(c, key: "when", now: now),
+                                      body: c.str("body"), when: L06MessagesFixtureData.stamp(c, key: "when", now: now),
                                       likes: c.optInt("likes"), liked: c.bool("liked"))
             }
             let commentCount: Int? = row["commentCount"] != nil ? row.optInt("commentCount") : comments.count
             let authorID = row.int("authorID")
             let post = L06LivePost(id: id, authorID: authorID, authorName: row.str("authorName"),
                                    verified: row.bool("verified"), topic: row.str("topic"), body: row.str("body"),
-                                   when: Self.stamp(row, key: "when", now: now), likes: row.optInt("likes"),
+                                   when: L06MessagesFixtureData.stamp(row, key: "when", now: now), likes: row.optInt("likes"),
                                    comments: commentCount, reposts: row.optInt("reposts"), liked: row.bool("liked"),
                                    mine: me > 0 && authorID == me, canComment: row.bool("canComment", true))
             return FixturePost(post: post, comments: comments, commentsFailed: row.bool("commentsFailed"),
-                               failure: Self.failure(row.str("state")))
+                               failure: L06MessagesFixtureData.failure(row.str("state")))
         }
 
         if let g = doc["guideline"], !g.str("text").isEmpty {
