@@ -20,6 +20,8 @@ struct L21ShopFindScreen: View {
     let isRoot: Bool
     @StateObject private var flow: L21ShopFlow
     private let review: Bool
+    /// The page loads once; coming back from 举报 or 登录 keeps what it shows (again only after signed-out).
+    @State private var started = false
     @EnvironmentObject private var nav: L21Nav
 
     init(initial: String, itemID: String?, isRoot: Bool) {
@@ -33,6 +35,8 @@ struct L21ShopFindScreen: View {
     var body: some View {
         L21ShopPage(flow: flow, place: .find, review: review, close: { nav.close(rootCover: isRoot) })
             .task {
+                guard L21ShopScreens.shouldLoad(started: started, flow: flow) else { return }
+                started = true
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .find) {
                     flow.review(initial, item: item)
                 } else {
@@ -47,6 +51,7 @@ struct L21ShopItemScreen: View {
     let initial: String
     @StateObject private var flow: L21ShopFlow
     private let review: Bool
+    @State private var started = false
 
     init(state: String, itemID: String?) {
         let source = L21ShopSources.resolve(page: "sc-item")
@@ -58,6 +63,8 @@ struct L21ShopItemScreen: View {
     var body: some View {
         L21ShopPage(flow: flow, place: .item, review: review, close: {})
             .task {
+                guard L21ShopScreens.shouldLoad(started: started, flow: flow) else { return }
+                started = true
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .item) {
                     flow.reviewItem(initial, item: item)
                 } else {
@@ -70,6 +77,12 @@ struct L21ShopItemScreen: View {
 enum L21ShopScreens {
     private static let findItems = ["hidden": "c9", "ended": "c2"]
     private static let itemItems = ["normal": "c1", "hidden": "c9", "limited": "c2", "locked": "c8", "locked-hidden": "c9"]
+
+    /// Load on the first appearance, and again only when the page waits for a sign-in; never without an item id.
+    @MainActor static func shouldLoad(started: Bool, flow: L21ShopFlow) -> Bool {
+        guard !flow.itemID.isEmpty else { return false }
+        return !started || flow.phase == .signedOut
+    }
 
     static func itemID(_ id: String?, state: String, page: L21ShopPlace) -> String {
         if let id, !id.isEmpty { return id }
