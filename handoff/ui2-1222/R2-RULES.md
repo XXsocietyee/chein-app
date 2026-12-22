@@ -47,3 +47,9 @@ When a person in a photo asks for it to be taken down, the photo is hidden from 
 `Studio2Account.swift` in this folder goes to `CheinUI/Sources/CheinRoute/Studio2Account.swift`, byte-identical on every branch that needs it.
 It holds the signed-in account, the location agreement and the only distance and route-length functions. Do not declare a page-specific
 account type or a second great-circle formula. The app registers one `Studio2Account`.
+Route length (editor, test report, invitation) is `routeMetres`, the street-grid estimate. Arrival and the next stop use the straight line, `metres(to:)`.
+
+## Album appeal: the server has it (12-22, 11:50 UTC)
+
+This replaces the support-page button above. The contract is `docs/api/meetup-album.md` on branch `feature/meetup-album-1222` of the backend repository.
+The photographer writes one text (1 to 500 characters) in the app, once per hidden photo, and sees the result: under review, stays hidden, or restored.
