@@ -332,15 +332,14 @@ enum L06MessagesLiveTime {
 
 // MARK: - u3 im-list · live actions, notices, invitations (U3ImListView finds them through `L06Live.data`)
 
-/// The u3 消息 page reads `L06Live.data as? U3ImListActions` (and the live notice / invitation protocols), so the
-/// registered `L06MessagesLive` adopts them and hands each call to `U3ImListLive`.
-extension L06MessagesLive: U3ImListActions, U3ImListLiveNotices, U3ImListLiveInvites {
+/// The u3 消息 page reads `L06Live.data as? U3ImListActions` (and the live invitation protocol), so the registered
+/// `L06MessagesLive` adopts them and hands each call to `U3ImListLive`. It does not adopt `U3ImListLiveNotices`: the
+/// only reader is the conversation list, whose system / merchant rows already stand in 收件箱, so 通知 stays hidden
+/// until the server has a real list of notices. The old `notifications` page is unchanged.
+extension L06MessagesLive: U3ImListActions, U3ImListLiveInvites {
     func markRead(conversationID: Int) async -> Bool { await u3Lists.markRead(conversationID) }
     func setMuted(conversationID: Int, muted: Bool) async -> Bool { await u3Lists.setMuted(muted, conversationID: conversationID) }
     func delete(conversationID: Int) async -> Bool { await u3Lists.hide(conversationID) }
-
-    func liveNotices() async -> CheinLoad<[U3ImListLiveNotice]> { await u3Lists.notices() }
-    func liveFollowBack(personID: String) async -> Bool { false }
 
     var answersInvitations: Bool { false }
     func liveInvitations(sent: Bool) async -> CheinLoad<[U3ImListLiveInvite]> { await u3Lists.invitations(sent: sent) }
@@ -348,8 +347,8 @@ extension L06MessagesLive: U3ImListActions, U3ImListLiveNotices, U3ImListLiveInv
 }
 
 /// Same engine and the same review-and-confirm ways as `U3ChatLiveAdapter`: `imExpandedCoordinator` for read and mute,
-/// `imSafetyCoordinator` for hide (`api/im/delete`, this person's list only), `messagingReader` for the notices (the
-/// reader `L02DiscoverSocialLive.notices()` uses) and `cooperationReader.inviteList()` (`api/coop/list`) for invitations.
+/// `imSafetyCoordinator` for hide (`api/im/delete`, this person's list only) and `cooperationReader.inviteList()`
+/// (`api/coop/list`) for invitations.
 /// True only when the server's answer proves the change. Everything held is dropped when the session key changes.
 @MainActor
 final class U3ImListLive {
@@ -467,38 +466,6 @@ final class U3ImListLive {
             return true
         }
         return false
-    }
-
-    // MARK: Notices (the rows `notifications` shows under 系统: system and merchant conversations)
-
-    func notices() async -> CheinLoad<[U3ImListLiveNotice]> {
-        sync()
-        guard let session, session.account != nil else { return .failed(message: "") }
-        let reader: MessagingSessionReader = session.messagingReader
-        guard reader.isConfigured else { return .failed(message: "") }
-        let captured = sessionKey
-        let list: [MessagingConversation]
-        do {
-            list = try await reader.messagingConversations()
-        } catch {
-            return .failed(message: "")
-        }
-        guard still(captured) else { return .failed(message: "") }
-        remember(list)
-        let notes: [U3ImListLiveNotice] = list.compactMap(Self.notice)
-        return notes.isEmpty ? .empty : .loaded(notes)
-    }
-
-    /// The last-message text stays out on purpose (it can hold a recalled message); the page names the kind instead.
-    static func notice(_ row: MessagingConversation) -> U3ImListLiveNotice? {
-        let kind: U3ImListLiveNotice.Kind
-        switch row.kind {
-        case .system, .unknown: kind = .system
-        case .merchant: kind = .merchant
-        case .direct, .group: return nil
-        }
-        return U3ImListLiveNotice(conversationID: row.id, kind: kind, name: row.counterparty?.nickname ?? "",
-                                  at: L06MessagesLiveTime.date(row.lastMessageAt), unread: (row.unread ?? 0) > 0)
     }
 
     // MARK: Co-operation invitations (read only: `api/coop/handle` is not dispatched in production)
