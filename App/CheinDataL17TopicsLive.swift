@@ -37,10 +37,22 @@ import L17Topics
 
     // MARK: earnings
 
+    private func fundsStages(_ reader: WalletCommerceReader) async -> WalletFundsStages? {
+        try? await reader.read { service, token in try await service.stages(token: token) }
+    }
+
+    private func incomeLedger(_ reader: WalletCommerceReader) async -> WalletPage<WalletLedgerRow>? {
+        try? await reader.read { service, token in
+            try await service.ledger(.income(.all), page: 1, pageSize: 20, token: token)
+        }
+    }
+
     func l17Earnings() async -> CheinLoad<L17LiveEarnings> {
         guard let session else { return .failed(message: "unavailable") }
         let reader: WalletCommerceReader = session.walletHistoryReader
         guard let owner = reader.scope?.accountID else { return .failed(message: "signed out") }
+        async let stagesRead = fundsStages(reader)
+        async let ledgerRead = incomeLedger(reader)
         let balance: WithdrawalBalance
         do {
             balance = try await reader.read { service, token in
@@ -51,17 +63,14 @@ import L17Topics
         }
         var withdrawable: Double? = nil
         var pending: Double? = nil
-        if let stages: WalletFundsStages = try? await reader.read({ service, token in try await service.stages(token: token) }),
-           stages.amountsKnown {
+        if let stages: WalletFundsStages = await stagesRead, stages.amountsKnown {
             withdrawable = L17TopicsLiveFormat.double(stages.withdrawable.value)
             pending = L17TopicsLiveFormat.double(stages.pendingSettlement.value)
         }
         let prefix = L17TopicsLiveFormat.monthKey(Date())
         var month: [L17LiveIncomeRow] = []
         var anyRows = false
-        if let page: WalletPage<WalletLedgerRow> = try? await reader.read({ service, token in
-            try await service.ledger(.income(.all), page: 1, pageSize: 20, token: token)
-        }) {
+        if let page: WalletPage<WalletLedgerRow> = await ledgerRead {
             anyRows = !page.rows.isEmpty
             month = page.rows
                 .filter { $0.incomeDirection == .income && ($0.createTime ?? "").hasPrefix(prefix) }
@@ -223,7 +232,7 @@ extension L17TopicsLive {
         case .cancelActivity(let id):
             // Same gate as `MyProjectMutationModel.beginActivityCancel`: no refund count, no cancel.
             guard let count = await mutator.previewActivityCancel(id: id, scope: ""), count >= 0 else {
-                return .failed(message: "暂时算不出退款人数，请稍后重试")
+                return .failed(message: cheinLiveText("chein.live.project.refundCountFailed"))
             }
             mutation = .cancelActivity(id: id)
         case .delete(let kind, let id):
@@ -373,12 +382,12 @@ enum L17TopicsLiveFormat {
 
     static func eventTitle(_ event: Int?) -> String {
         switch event {
-        case 1: return "主题分润"
-        case 2: return "活动分润"
-        case 3: return "提现"
-        case 4: return "提现退回"
-        case 5: return "邀请奖励"
-        default: return "其他"
+        case 1: return cheinLiveText("chein.live.earnings.topicShare")
+        case 2: return cheinLiveText("chein.live.earnings.eventShare")
+        case 3: return cheinLiveText("chein.live.earnings.withdrawal")
+        case 4: return cheinLiveText("chein.live.earnings.withdrawalReturned")
+        case 5: return cheinLiveText("chein.live.earnings.inviteReward")
+        default: return cheinLiveText("chein.live.earnings.other")
         }
     }
 

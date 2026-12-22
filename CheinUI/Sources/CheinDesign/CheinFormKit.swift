@@ -1093,6 +1093,8 @@ public struct CheinCapsuleButton: View {
         .accessibilityValue(isLoading ? Text(CheinCopy(zh: "正在处理", en: "In progress").text(.zh)) : Text(""))
         .animation(CheinMotion.glass, value: isLoading)
         .animation(CheinMotion.glass, value: isEnabled)
+        // QA-315: a primary capsule is the dock's main button (the one that stays pinned at accessibility sizes).
+        .cheinFormDockRole(kind == .primary ? .main : .other)
     }
 }
 
@@ -1127,32 +1129,332 @@ public struct CheinLegalLine: View {
 extension View {
     /// Bottom-docked actions (`P.fk.dock`): full width between the 16 pt margins, 10 pt apart, above the home indicator
     /// and — through `safeAreaInset` — above the keyboard while it is up.
+    ///
+    /// QA-315: at accessibility text sizes only the main button stays pinned (the first primary
+    /// `CheinCapsuleButton`, else the first view); the other dock views move to a `CheinFormDockSlot()` at the end of
+    /// the page's scrolling content, in the same order. When even the main button would take too much of the visible
+    /// height (small phone, keyboard up) the whole dock moves there. A page without a slot keeps the dock at the
+    /// bottom in its own scroll box, capped to part of the screen. See `CheinFormDockRule`. Below accessibility sizes
+    /// nothing changes.
     public func cheinFormDock<Dock: View>(@ViewBuilder _ dock: () -> Dock) -> some View {
         modifier(CheinFormDockModifier(dock: dock()))
+    }
+
+    /// Marks a dock view as the main button (`.main`) or not. `CheinCapsuleButton` marks itself: primary → `.main`.
+    /// Only read on iOS 18 / macOS 15 and later (container values); earlier systems never split the dock.
+    public func cheinFormDockRole(_ role: CheinFormDockRole) -> some View {
+        modifier(CheinFormDockRoleTag(role: role))
+    }
+}
+
+// MARK: - Dock placement (QA-315)
+
+/// What a dock view is to the placement rule.
+public enum CheinFormDockRole: Sendable, Equatable {
+    case main, other
+}
+
+/// Where the dock's views go.
+public enum CheinFormDockPlacement: Sendable, Equatable {
+    /// The whole dock pinned above the home indicator / keyboard. Every size below accessibility.
+    case pinned
+    /// Only the main button pinned; every other dock view at the end of the scrolling content, same order.
+    case mainPinned
+    /// Nothing pinned: the whole dock at the end of the scrolling content, same order.
+    case scrolls
+    /// The page has no `CheinFormDockSlot`: the dock stays at the bottom, main button first, in its own scroll box no
+    /// taller than `maxHeight` (dock padding included).
+    case boxed(maxHeight: CGFloat)
+}
+
+/// The plain rule that decides what is pinned (QA-315). No SwiftUI state: tested in `CheinAppTests`.
+public enum CheinFormDockRule {
+    /// The pinned main button, with the dock's top and bottom padding, may take at most this share of the height
+    /// the page can show (between the top bar and the keyboard or home indicator). Above it the whole dock scrolls.
+    public static let pinnedShare: CGFloat = 0.3
+    /// A boxed dock (page without a slot) may take at most this share of the visible height…
+    public static let boxedShare: CGFloat = 0.4
+    /// …but never less than one 44 pt tap target plus the dock padding.
+    public static let boxedFloor: CGFloat = 44 + CheinFormMetrics.dockTop + CheinFormMetrics.dockBottom
+
+    /// - Parameters:
+    ///   - isAccessibilitySize: `DynamicTypeSize.isAccessibilitySize`. False → `.pinned`, always (nothing changes).
+    ///   - hasSlot: the scrolling content has a `CheinFormDockSlot()` under this dock.
+    ///   - canSplit: the system can pick single dock views (iOS 18 / macOS 15 `Group(subviews:)`).
+    ///   - visibleHeight: the page's visible height now (shrinks while the keyboard is up); nil or ≤ 0 = not measured.
+    ///   - mainHeight: the main button's measured height; nil = not measured yet (54 pt is assumed).
+    public static func placement(
+        isAccessibilitySize: Bool,
+        hasSlot: Bool,
+        canSplit: Bool,
+        visibleHeight: CGFloat?,
+        mainHeight: CGFloat?
+    ) -> CheinFormDockPlacement {
+        guard isAccessibilitySize else { return .pinned }
+        let visible = visibleHeight.flatMap { $0 > 0 ? $0 : nil }
+        guard hasSlot else {
+            guard let visible else { return .boxed(maxHeight: .infinity) }
+            return .boxed(maxHeight: max(boxedFloor, (visible * boxedShare).rounded(.down)))
+        }
+        guard canSplit else { return .scrolls }
+        guard let visible else { return .mainPinned }
+        let needed = (mainHeight ?? CheinFormMetrics.buttonHeight) + CheinFormMetrics.dockTop + CheinFormMetrics.dockBottom
+        return needed <= visible * pinnedShare ? .mainPinned : .scrolls
+    }
+
+    /// Which dock view is the main button: the first `.main`, else the first view; nil for an empty dock.
+    public static func mainIndex(_ roles: [CheinFormDockRole]) -> Int? {
+        guard !roles.isEmpty else { return nil }
+        return roles.firstIndex(of: .main) ?? 0
+    }
+}
+
+/// Put this once at the end of a form's scrolling content (after the last field, inside the side margins). Below
+/// accessibility sizes it draws nothing; at accessibility sizes it shows the dock views that are not pinned.
+/// `CheinFormPage` and `CheinPermissionPriming` already have it.
+public struct CheinFormDockSlot: View {
+    @Environment(\.cheinFormDockSpill) private var spill
+
+    public init() {}
+
+    public var body: some View {
+        spilled
+            .preference(key: CheinFormDockSlotKey.self, value: spill != nil)
+    }
+
+    @ViewBuilder private var spilled: some View {
+        switch spill?.placement {
+        case .mainPinned?:
+            column(spill?.rest)
+        case .scrolls?:
+            column(spill?.all)
+        default:
+            // Not EmptyView: the presence preference must reach the dock even when nothing spills.
+            Color.clear.frame(height: 0).accessibilityHidden(true)
+        }
+    }
+
+    private func column(_ views: AnyView?) -> some View {
+        VStack(spacing: CheinFormMetrics.buttonGap) {
+            views
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinFormMetrics.dockTop)
+    }
+}
+
+struct CheinFormDockSpill {
+    let placement: CheinFormDockPlacement
+    /// Every dock view but the main button (`.mainPinned`).
+    let rest: AnyView
+    /// The whole dock, main button measured (`.scrolls`).
+    let all: AnyView
+}
+
+private struct CheinFormDockSpillKey: EnvironmentKey {
+    static let defaultValue: CheinFormDockSpill? = nil
+}
+
+extension EnvironmentValues {
+    var cheinFormDockSpill: CheinFormDockSpill? {
+        get { self[CheinFormDockSpillKey.self] }
+        set { self[CheinFormDockSpillKey.self] = newValue }
+    }
+}
+
+private struct CheinFormDockSlotKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct CheinFormDockMainHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat? = nil
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
+        if let next = nextValue() { value = max(value ?? 0, next) }
+    }
+}
+
+@available(iOS 18.0, macOS 15.0, *)
+private struct CheinFormDockRoleKey: ContainerValueKey {
+    static let defaultValue: CheinFormDockRole = .other
+}
+
+@available(iOS 18.0, macOS 15.0, *)
+extension ContainerValues {
+    fileprivate var cheinFormDockRole: CheinFormDockRole {
+        get { self[CheinFormDockRoleKey.self] }
+        set { self[CheinFormDockRoleKey.self] = newValue }
+    }
+}
+
+private struct CheinFormDockRoleTag: ViewModifier {
+    let role: CheinFormDockRole
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            content.containerValue(\.cheinFormDockRole, role)
+        } else {
+            content
+        }
+    }
+}
+
+private struct CheinFormDockMeasure: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: CheinFormDockMainHeightKey.self, value: proxy.size.height)
+            }
+        }
+    }
+}
+
+private enum CheinFormDockPart { case main, rest, all }
+
+/// One part of the dock. Splitting needs iOS 18 / macOS 15; before that only `.all` is ever asked for
+/// (`canSplit` false → never `.mainPinned`), and `.main` falls back to the whole dock.
+private struct CheinFormDockPartView<Dock: View>: View {
+    let dock: Dock
+    let part: CheinFormDockPart
+
+    var body: some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            CheinFormDockSplit(dock: dock, part: part)
+        } else if part != .rest {
+            dock
+        }
+    }
+}
+
+@available(iOS 18.0, macOS 15.0, *)
+private struct CheinFormDockSplit<Dock: View>: View {
+    let dock: Dock
+    let part: CheinFormDockPart
+
+    var body: some View {
+        Group(subviews: dock) { subviews in
+            let mainID = CheinFormDockRule.mainIndex(subviews.map { $0.containerValues.cheinFormDockRole }).map { subviews[$0].id }
+            ForEach(subviews) { subview in
+                if subview.id == mainID {
+                    if part != .rest { subview.modifier(CheinFormDockMeasure()) }
+                } else if part != .main {
+                    subview
+                }
+            }
+        }
+    }
+}
+
+/// Proposes at most `maxHeight` to the boxed dock and takes the size it picks (a `frame(maxHeight:)` would always
+/// grow to the cap, even for a short dock).
+private struct CheinFormDockCap: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        return child.sizeThatFits(ProposedViewSize(width: proposal.width, height: min(proposal.height ?? maxHeight, maxHeight)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    }
+}
+
+private struct CheinFormDockCapModifier: ViewModifier {
+    let maxHeight: CGFloat
+
+    func body(content: Content) -> some View {
+        CheinFormDockCap(maxHeight: maxHeight) { content }
     }
 }
 
 private struct CheinFormDockModifier<Dock: View>: ViewModifier {
     @Environment(\.cheinPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     let dock: Dock
+    @State private var hasSlot = false
+    @State private var visibleHeight: CGFloat?
+    @State private var mainHeight: CGFloat?
+
+    private var canSplit: Bool {
+        if #available(iOS 18.0, macOS 15.0, *) { return true }
+        return false
+    }
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: CheinFormMetrics.buttonGap) {
-                dock
+        let placement = CheinFormDockRule.placement(
+            isAccessibilitySize: typeSize.isAccessibilitySize,
+            hasSlot: hasSlot,
+            canSplit: canSplit,
+            visibleHeight: visibleHeight,
+            mainHeight: mainHeight
+        )
+        content
+            .environment(\.cheinFormDockSpill, CheinFormDockSpill(
+                placement: placement,
+                rest: AnyView(CheinFormDockPartView(dock: dock, part: .rest)),
+                all: AnyView(CheinFormDockPartView(dock: dock, part: .all))
+            ))
+            .onPreferenceChange(CheinFormDockSlotKey.self) { hasSlot = $0 }
+            // A slot belongs to the nearest dock only.
+            .transformPreference(CheinFormDockSlotKey.self) { $0 = false }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                bar(placement)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinFormMetrics.dockTop)
-            .padding(.bottom, CheinFormMetrics.dockBottom)
+            .onPreferenceChange(CheinFormDockMainHeightKey.self) { height in
+                if let height, height > 0 { mainHeight = height }
+            }
+            .transformPreference(CheinFormDockMainHeightKey.self) { $0 = nil }
             .background {
-                LinearGradient(
-                    stops: [.init(color: palette.ground.opacity(0), location: 0), .init(color: palette.ground, location: 0.35)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+                // The height the page can show right now: shrinks while the keyboard is up.
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { visibleHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in visibleHeight = height }
+                }
+                .accessibilityHidden(true)
             }
+    }
+
+    @ViewBuilder private func bar(_ placement: CheinFormDockPlacement) -> some View {
+        switch placement {
+        case .pinned:
+            chrome { dock }
+        case .mainPinned:
+            chrome { CheinFormDockPartView(dock: dock, part: .main) }
+        case .scrolls:
+            EmptyView()
+        case .boxed(let maxHeight):
+            let inner = max(0, maxHeight - CheinFormMetrics.dockTop - CheinFormMetrics.dockBottom)
+            chrome {
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: CheinFormMetrics.buttonGap) { dock }
+                    ScrollView {
+                        VStack(spacing: CheinFormMetrics.buttonGap) { dock }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                .modifier(CheinFormDockCapModifier(maxHeight: inner))
+            }
+        }
+    }
+
+    /// The dock's padding and fade, unchanged from before QA-315.
+    private func chrome<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
+        VStack(spacing: CheinFormMetrics.buttonGap) {
+            inner()
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinFormMetrics.dockTop)
+        .padding(.bottom, CheinFormMetrics.dockBottom)
+        .background {
+            LinearGradient(
+                stops: [.init(color: palette.ground.opacity(0), location: 0), .init(color: palette.ground, location: 0.35)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
     }
 }
@@ -1285,6 +1587,7 @@ public struct CheinFormPage<Fields: View, Dock: View>: View {
                     fields
                 }
                 .padding(.top, CheinFormMetrics.titleToFirstField)
+                CheinFormDockSlot()
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 2)
@@ -1518,6 +1821,7 @@ public struct CheinPermissionPriming: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 10)
                     .frame(maxWidth: 320)
+                CheinFormDockSlot()
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinSpace.side)

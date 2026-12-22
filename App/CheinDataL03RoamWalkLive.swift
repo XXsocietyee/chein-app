@@ -27,6 +27,7 @@ import QuestifyCore
     private var observer: (@MainActor () -> Void)?
     /// Distance and settlement facts frozen before the controller clears the record on archive.
     private var lastDistanceMeters: Double = 0
+    private var lastPlaceCount = 0
     private var uploadedSessions: Set<Int> = []
     private var publishedSessions: Set<Int> = []
     private static let purposeKey = "roamLivePurposeAcceptedV1"
@@ -76,10 +77,15 @@ import QuestifyCore
 
     private func changed() {
         if let owner = controller {
-            if let record = owner.record { lastDistanceMeters = record.distanceMeters }
+            if let record = owner.record { keep(record) }
             if owner.phase == .finished { settled(owner) }
         }
         observer?()
+    }
+
+    private func keep(_ record: RoamLiveRecord) {
+        lastDistanceMeters = record.distanceMeters
+        lastPlaceCount = record.confirmedPOIIDs.count + record.confirmedShops.count
     }
 
     // MARK: snapshot
@@ -210,12 +216,14 @@ import QuestifyCore
             CYPermissionSystemPrompt.notePrimed(.location)
         }
         let target: AppSession? = session
+        let walking = owner.record != nil
         await SessionOfflineSyncModel.shared.performWriteOptIn(
             environmentSession: target,
             routes: ["/api/roam/reveal", "/api/compliance/consents"]
         ) {
             await owner.start(purposeAccepted: true, presenceAccepted: presence)
         }
+        if !walking, owner.record != nil { session?.recordUsage(.roamStarted) }
         changed()
     }
 
@@ -245,7 +253,7 @@ import QuestifyCore
 
     func finish() async {
         guard let owner = controller else { return }
-        if let record = owner.record { lastDistanceMeters = record.distanceMeters }
+        if let record = owner.record { keep(record) }
         await owner.finish()
         changed()
     }
@@ -270,8 +278,12 @@ import QuestifyCore
         guard let owner = controller, let raw = Int(placeID),
               let place = owner.places.first(where: { $0.id == raw }) else { return .failed }
         let shop: Bool = place.type == 2
+        let known = owner.actionConfirmed(place, shop: shop)
         if shop { await owner.visitShop(place) } else { await owner.discover(place) }
-        if owner.actionConfirmed(place, shop: shop) { return .confirmed }
+        if owner.actionConfirmed(place, shop: shop) {
+            if !known { session?.recordUsage(.roamPlaceReached(placeID: place.id)) }
+            return .confirmed
+        }
         if owner.actionUnresolved(place, shop: shop) { return .unresolved }
         if let failure = owner.error as? RoamLiveFailure, failure == .outOfRange {
             return .tooFar(meters: owner.gapMeters(place, shop: shop))
@@ -292,6 +304,7 @@ import QuestifyCore
     private func settled(_ owner: RoamLiveSessionController) {
         guard let id = owner.completedHistory?.serverSessionID else { return }
         if publishedSessions.insert(id).inserted {
+            session?.recordUsage(.roamFinished(sessionID: id, shops: owner.settlement?.result?.sessionShops ?? 0, places: lastPlaceCount))
             let reader: RoamFinishedHistoryReader = owner.makeFinishedHistoryReader()
             QuestWidgetBoardPublisher.roamHistory((try? reader.history()) ?? [])
         }

@@ -160,19 +160,6 @@ private struct WalletContentListStyle: ViewModifier {
 extension View {
     func walletContentList() -> some View { modifier(WalletContentListStyle()) }
 }
-struct WalletStatusMessage: View {
-    let message: LocalizedStringKey
-    let systemImage: String
-    var body: some View {
-        Label { Text(message).fixedSize(horizontal: false, vertical: true) }
-            icon: { Image(systemName: systemImage).accessibilityHidden(true) }
-            .cyText(.body)
-            .padding(.vertical, Theme.Space.s3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-    }
-}
-
 @MainActor struct WalletOrganizerFinanceAccess {
     let reader: any CoopFlowReading
     var allowsRead: @MainActor () -> Bool

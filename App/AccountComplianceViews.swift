@@ -52,6 +52,7 @@ import SwiftUI
         return coordinator.smsResendLocked(at: now)
     }
     private var contractSMSCode: String?
+    private var contractApplyMethod: String?
 
     func rememberContractCode(_ code: String) { contractSMSCode = code }
 
@@ -80,6 +81,8 @@ import SwiftUI
             let request = try AccountPublishMPContract.deregisterPrecheckRequest(baseURL: baseURL, token: AccountPublishContractLane.token)
             let (data, _) = try await AccountPublishContractLane.send(request)
             guard let precheck = AccountPublishMPContract.deregisterPrecheck(from: data) else { return }
+            // st-account-delete: with `availableMethods`, apply names the method this phone chose.
+            contractApplyMethod = precheck.sendsMethod ? precheck.verificationMethod : nil
             coordinator.adoptContractPrecheck(precheck, documentRead: documentRead, explicitAgreement: explicitAgreement, intent: intent)
         } catch {}
     }
@@ -120,10 +123,14 @@ import SwiftUI
         guard consented, let baseURL = AccountPublishContractLane.baseURL else { return }
         do {
             let request = try AccountPublishMPContract.deregisterApplyRequest(baseURL: baseURL, requestID: contractApplyRequestID, smsCode: smsCode,
-                appleProof: appleProof, token: AccountPublishContractLane.token)
+                appleProof: appleProof, method: contractApplyMethod, token: AccountPublishContractLane.token)
             let (data, _) = try await AccountPublishContractLane.send(request)
             let outcome = AccountPublishMPContract.deregisterApply(from: data)
-            let refusal = AccountPublishMPContract.deregisterApplyRefusal(from: data)
+            // st-account-delete: a DEREGISTER_APPLE_* / WECHAT_APP refusal also renews requestId (below); the next
+            // submit fetches a new nonce and opens a new Apple request because the proof is cleared on adopt.
+            let known = outcome == nil ? AccountDeleteRefusal.from(data) : nil
+            let refusal = known?.messageKey ?? AccountPublishMPContract.deregisterApplyRefusal(from: data)
+                ?? (known == .apple ? AccountComplianceCoordinator.appleReauthRejected : nil)
             if outcome == nil, refusal != nil { contractApplyRequestID = UUID().uuidString.lowercased() }
             await coordinator.adoptContractApply(outcome, refusal: refusal, intent: intent)
         } catch {

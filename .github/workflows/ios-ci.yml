@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-ci-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 jobs:
   debug-build:
     runs-on: xcode-27
@@ -23,7 +23,7 @@ jobs:
       - name: Debug simulator build
         run: |
           set -o pipefail
-          xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Debug -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build | tee debug-build.log
+          xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Debug -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build | tee debug-build.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -90,7 +90,7 @@ jobs:
               raise SystemExit(f"shard {shard} is empty")
           print(" ".join(f"-only-testing:QuestifyAppUnitTests/{name}" for name in mine))
           PY
-          xcodebuild -project Questify.xcodeproj -scheme QuestifyAppUnitTests -configuration Debug -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath DerivedData -resultBundlePath "appunit-${SHARD}.xcresult" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES test $(cat only-testing.args) | tee "appunit-${SHARD}.log"
+          xcodebuild -project Questify.xcodeproj -scheme QuestifyAppUnitTests -configuration Debug -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath DerivedData -resultBundlePath "appunit-${SHARD}.xcresult" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO test $(cat only-testing.args) | tee "appunit-${SHARD}.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -111,6 +111,24 @@ jobs:
         run: |
           python3 -B tools/check_scaffold.py
           python3 -B tools/current_ci.py check
+
+  release-hygiene:
+    # App Store review hygiene (source only): privacy manifest vs required-reason APIs, usage strings
+    # en + zh-Hans, no ATS exceptions, no DEBUG fixture / test-host / CheinHost code in Release,
+    # no new hard-coded demo data outside #Preview, CheinHost and DEBUG.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Release hygiene gates
+        run: |
+          python3 -B tools/check_privacy_manifest.py
+          python3 -B tools/check_info_plist_usage.py
+          python3 -B tools/check_release_excludes.py
+          python3 -B tools/check_release_sample_data.py
+          python3 -B -m unittest tools/tests/test_release_hygiene_checkers.py
 
   design-lint:
     runs-on: ubuntu-24.04

@@ -211,7 +211,7 @@ public struct UGSessionScope: Equatable, Sendable {
 enum UGProductionBoundary {
     static func isProductionHost(_ host: String) -> Bool {
         let host = host.lowercased()
-        if host == "47.103.124.64" { return true }
+        if ForbiddenProductionHost.matches(host) { return true }
         if host == "chengyinhub.com" || host.hasSuffix(".chengyinhub.com") { return true }
         if host == "chengyinhub.cn" || host.hasSuffix(".chengyinhub.cn") { return true }
         return false

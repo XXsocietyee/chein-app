@@ -14,6 +14,7 @@ struct QuestifyApp: App {
         MetricKitReporter.shared.start()
         MPNotificationTapRouter.shared.attach()
         QuestWidgetBoardPublisher.installControlRoute()
+        CheinAgeGateLive.install() // per-market AgePolicy, teen access off (phase 1)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-language") {
             UserDefaults.standard.set(AppLanguage.system.rawValue,forKey:"preferences.language")
@@ -264,91 +265,6 @@ struct RewardAlbumTarget: Identifiable, Equatable {
     }
 }
 
-/// Mounted once on the player root. Owns the app-level `CYCelebrationCenter`, the badge watcher and the sheet that the
-/// moments' collection exits open.
-private struct RewardMomentsRootHost: ViewModifier {
-    @ObservedObject var session: AppSession
-    @State private var celebrations = CYCelebrationCenter()
-    @State private var badges = RewardBadgeWatcher()
-    @State private var album: RewardAlbumTarget?
-
-    @MainActor private func checkBadges(after delay: TimeInterval) {
-        let reader = session.growthCenterReader, owner = session.account?.id
-        Task {
-            // The server grants rule badges after the completing write; give it a beat before the one read.
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled else { return }
-            await badges.check(reader: reader, owner: owner, into: celebrations)
-        }
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.rewardBadgeCheck, RewardBadgeCheck { checkBadges(after: 1.5) })
-            .cyCelebrationRoot(celebrations)
-            .cySheet(item: $album) { target in
-                Group {
-                    NavigationStack {
-                        SessionCollectionAlbumView(initial: target.segment, focusBadgeCode: target.badgeCode)
-                            .environmentObject(session)
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    Button("action.close") { album = nil }
-                                        .accessibilityIdentifier("rewardMoments.album.close")
-                                }
-                            }
-                    }
-                }
-                .cySheet(detents: [.large])
-            }
-            .onAppear { celebrations.openCollection = { payload in album = RewardAlbumTarget(payload) } }
-            // Baseline: one quiet read per signed-in account, after launch has settled. It never celebrates.
-            .task(id: session.account?.id) { checkBadges(after: 3) }
-    }
-}
-
-private struct CYGlobalDynamicIslandToastHost: ViewModifier {
-    @State private var isPresented = false
-    @State private var title = ""
-    @State private var subtitle: String?
-    @State private var icon = "checkmark.circle.fill"
-    @State private var tone: CYGlobalToast.Tone = .success
-
-    func body(content: Content) -> some View {
-        content
-            .cyDynamicIslandToast(
-                isPresented: $isPresented,
-                title: title,
-                subtitle: subtitle,
-                systemImage: icon,
-                tint: tone.color,
-                trailingSystemImage: nil
-            )
-            .onReceive(NotificationCenter.default.publisher(for: .cyGlobalDynamicIslandToast).receive(on: RunLoop.main)) { notification in
-                guard let userInfo = notification.userInfo,
-                      let nextTitle = userInfo["title"] as? String,
-                      !nextTitle.isEmpty else { return }
-                title = nextTitle
-                subtitle = userInfo["subtitle"] as? String
-                icon = (userInfo["icon"] as? String) ?? "checkmark.circle.fill"
-                if let rawTone = userInfo["tone"] as? String,
-                   let parsedTone = CYGlobalToast.Tone(rawValue: rawTone) {
-                    tone = parsedTone
-                } else {
-                    tone = .success
-                }
-                if isPresented {
-                    isPresented = false
-                    DispatchQueue.main.async {
-                        isPresented = true
-                    }
-                } else {
-                    isPresented = true
-                }
-            }
-    }
-}
-
 #if DEBUG
 /// Player fixtures render dark like the shipping player root (`roleTheme(.player)`); merchant / organizer fixtures
 /// keep the device appearance (their root is light). Sweep r1 12-10: 93 player fixtures showed light.
@@ -436,7 +352,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                      },
                      open: open,
                      destination: { path in
-                         AnyView(NativeSessionDestination(session: session, path: path).id(path == "scan-entry" ? nil : session.sessionRevision))
+                         AnyView(NativeSessionDestination(session: session, path: path).id(NativeSessionPageIdentity.revision(for: path, session: session)))
                      },
                      login: { AnyView(NativeLoginHost(session: session)) })
             .environment(\.cheinSetLang) { lang in
@@ -450,9 +366,13 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(NativeSessionServices(session: session))
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
+            .modifier(PlatformDiagnosticsUploadTrigger(session: session))
+            // st-privacy: a 使用数据 choice made while signed out goes out with /set as soon as an account is active.
+            .modifier(PrivacyAnalyticsSignInSync(session: session))
             // QA-195: no link outlives the account that received it — a shell built after sign-out sees no request.
+            // QA-273: an expired or ended session also drops the account's blocked-member list, so no page keeps it.
             .onChange(of: session.account == nil) { _, signedOut in
-                if signedOut { open = nil }
+                if signedOut { open = nil; CheinBlocked.shared.replace([]) }
             }
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
@@ -507,10 +427,23 @@ extension MPParityRoute {
     }
 }
 
+/// Session pages are rebuilt with each session change. Two keep their identity: the scanner always, and the import form
+/// while an expired session is being renewed. The other pages reload in place, because their models belong to one session.
+@MainActor enum NativeSessionPageIdentity {
+    static func revision(for path: String, session: AppSession) -> UInt64? {
+        switch path {
+        case "scan-entry": nil
+        case CheinSessionPage.externalGameImport: session.expiredPages.pageRevision(current: session.sessionRevision)
+        default: session.sessionRevision
+        }
+    }
+}
+
 @MainActor private struct NativeSessionDestination: View {
     @ObservedObject var session: AppSession
     let path: String
     @State private var showsLogin = false
+    @State private var openedSignedIn = false
 
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
@@ -612,7 +545,8 @@ extension MPParityRoute {
             }
         case CheinSessionPage.externalGameImport:
             // QA-175 (owner #16 / #50): 导入游戏 from the publish menu / 我的模板 — link, QR or package file, 提交审核, 我的提交.
-            if session.account == nil {
+            // A form that was open when the session expired stays, with what was typed (`ExpiredPageHold`).
+            if session.account == nil && !(openedSignedIn && session.expiredPages.isHeld) {
                 NativeLoginHost(session: session)
             } else {
                 PlayerGameImport(session: session)
@@ -636,6 +570,7 @@ extension MPParityRoute {
                 CheinNavigationRoot { destination }
             }
         }
+        .onAppear { if session.account != nil { openedSignedIn = true } }
         .modifier(MPParityPassEnvironment(session: session))
         .environmentObject(session)
         .environment(\.rootSignIn, RootSignIn { resume in

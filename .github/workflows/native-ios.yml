@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: native-current-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 jobs:
   controls:
@@ -311,6 +311,7 @@ jobs:
         id: device
         run: |
           xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/questify-device" CODE_SIGNING_ALLOWED=NO build
+          python3 -B tools/check_release_excludes.py --skip-source --product "$RUNNER_TEMP/questify-device/Build/Products/Release-iphoneos/Questify.app"
           xcodebuild -project Questify.xcodeproj -scheme QuestifyAppUnitTests -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/questify-device-app-unit" CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Keep explicit unexecuted physical-device storage boundary
         if: ${{ always() && matrix.kind == 'device' }}
@@ -323,6 +324,7 @@ jobs:
           xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/questify-us-device" QUESTIFY_MARKET=US QUESTIFY_API_BASE_URL= CODE_SIGNING_ALLOWED=NO build
           python3 -B tools/check_built_profile.py --market US --plist "$RUNNER_TEMP/questify-us-device/Build/Products/Release-iphoneos/Questify.app/Info.plist"
           python3 -B tools/check_gltf_linked.py --app "$RUNNER_TEMP/questify-us-device/Build/Products/Release-iphoneos/Questify.app"
+          python3 -B tools/check_release_excludes.py --skip-source --product "$RUNNER_TEMP/questify-us-device/Build/Products/Release-iphoneos/Questify.app"
       - name: Confirm platform checks left source unchanged
         run: python3 -B tools/current_ci.py check && git diff --exit-code
   current-checks:

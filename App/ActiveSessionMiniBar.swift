@@ -272,47 +272,6 @@ struct ActiveSessionPlayHUD: View {
     }
 }
 
-/// Puts the bar above the tab bar of one tab and owns its expand / collapse. Applied to every player tab root.
-struct ActiveSessionMiniBarHost: ViewModifier {
-    let isTabBarHidden: Bool
-    /// The roam's own full-screen live screen (shared controller), used as its expanded HUD.
-    let roamHUD: () -> AnyView
-    /// Plan audit H-02b: the game screen for a play entry's key (nil when its run is no longer attached).
-    var playScreen: (String) -> AnyView? = { _ in nil }
-    @State private var store = ActiveSessionStore.shared
-    @State private var expanded: ActiveSessionStore.Entry?
-    @QuestifyReduceMotion private var reduceMotion
-    @Namespace private var zoom
-
-    func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !isTabBarHidden, let entry = store.visibleEntry {
-                    ActiveSessionMiniBar(entry: entry) { present(entry) }
-                        .modifier(ActiveSessionZoomSource(namespace: zoom, enabled: !reduceMotion))
-                        .padding(.horizontal, CYSpacing.pageHorizontal)
-                        .padding(.bottom, CYSpacing.xs)
-                        .transition(.opacity)
-                }
-            }
-            .animation(reduceMotion ? nil : .smooth, value: store.visibleEntry?.kind)
-            .fullScreenCover(item: $expanded) { entry in
-                ActiveSessionExpandedHUD(entry: entry, roamHUD: roamHUD, playScreen: playScreen) { present(nil) }
-                    .modifier(ActiveSessionZoomDestination(namespace: zoom, enabled: !reduceMotion))
-            }
-            .onChange(of: store.current?.key) { _, key in
-                if key == nil { expanded = nil }
-            }
-    }
-
-    /// Reduce Motion: no zoom and no slide; the cover appears without animation and its content fades in (crossfade).
-    private func present(_ entry: ActiveSessionStore.Entry?) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = reduceMotion
-        withTransaction(transaction) { expanded = entry }
-    }
-}
-
 extension ActiveSessionStore.Entry: Identifiable {
     var id: String { key }
 }

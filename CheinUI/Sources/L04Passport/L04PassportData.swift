@@ -185,6 +185,16 @@ public struct L04LiveRecap: Sendable, Equatable {
         self.weeks = weeks
         self.nextBeforeID = nextBeforeID
     }
+
+    /// 读取更多: the next page appended without repeating a record already listed (a page boundary that moved
+    /// between reads must not show the same route twice). Counts and weeks stay the server's; the cursor moves on.
+    public func appending(_ next: L04LiveRecap) -> L04LiveRecap {
+        var seen = Set(rows.map(\.id))
+        var merged = self
+        merged.rows = rows + next.rows.filter { seen.insert($0.id).inserted }
+        merged.nextBeforeID = next.nextBeforeID
+        return merged
+    }
 }
 
 public struct L04LiveMemory: Sendable, Equatable, Identifiable {

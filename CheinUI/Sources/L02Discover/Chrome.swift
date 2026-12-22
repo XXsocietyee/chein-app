@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct L02PressStyle: ButtonStyle {
     var scale: CGFloat = 0.96
@@ -393,7 +394,8 @@ struct L02SharePanel: View {
     private func row(_ title: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
         Button {
             taps += 1
-            onPick(outcome)
+            // F10: no real share target behind these rows; outside previews say so instead of a fake success.
+            onPick(CheinData.samplesAllowed ? outcome : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"))
         } label: {
             HStack(spacing: CheinSpace.side) {
                 Image(systemName: icon)

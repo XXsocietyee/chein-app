@@ -5,9 +5,14 @@ import SwiftUI
 /// needed an account continues where the player was. Signed in already: `resume` runs at once.
 struct RootSignIn {
     let isAvailable: Bool
+    /// QA-312: the sign-in sheet opens over the link's entry sheet itself (`NativeEntryLandingView`), so a link page
+    /// must not close the entry first; after sign-in the player is back on the linked page.
+    let presentsOverEntry: Bool
     private let request: @MainActor ((@MainActor () -> Void)?) -> Void
-    init(_ request: @escaping @MainActor ((@MainActor () -> Void)?) -> Void) { isAvailable = true; self.request = request }
-    private init() { isAvailable = false; request = { _ in } }
+    init(presentsOverEntry: Bool = false, _ request: @escaping @MainActor ((@MainActor () -> Void)?) -> Void) {
+        isAvailable = true; self.presentsOverEntry = presentsOverEntry; self.request = request
+    }
+    private init() { isAvailable = false; presentsOverEntry = false; request = { _ in } }
     static let unavailable = RootSignIn()
     @MainActor func callAsFunction(then resume: (@MainActor () -> Void)? = nil) { request(resume) }
 
