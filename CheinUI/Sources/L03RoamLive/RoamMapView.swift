@@ -169,7 +169,7 @@ struct RoamMapPage: View {
         .cheinHaptic(.selection, trigger: segmentTaps)
         .cheinHaptic(.medium, trigger: startTaps)
         .task {
-            guard state == "map-display", !displaySeeded else { return }
+            guard state == "map-display", !displaySeeded, !isLive else { return }
             displaySeeded = true
             displayOpen = true
         }
