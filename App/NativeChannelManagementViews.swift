@@ -182,6 +182,7 @@ private func ncmLoading() -> some View {
                             Toggle(isOn: Binding(get: { model.showingOwnHidden }, set: { value in Task { await model.loadDirectory(showOwnHidden: value) } })) {
                                 ncmText("d7.channelManage.showHidden")
                             }
+                            .toggleStyle(.automatic)
                             .disabled(model.busy)
                         } label: { Label { ncmText("d7.channelManage.more") } icon: { Image(systemName: "ellipsis.circle") } }
                         .accessibilityLabel(ncmText("d7.channelManage.more"))

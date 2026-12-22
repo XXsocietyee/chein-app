@@ -435,6 +435,7 @@ import UIKit
                             Toggle(isOn: $narrationAutoplay) {
                                 Label("platform.audio.autoplay", systemImage: narrationAutoplay ? "speaker.wave.2.fill" : "speaker.slash")
                             }
+                            .toggleStyle(.automatic)
                             .accessibilityIdentifier("platform.audio.autoplay")
                             // MP tools-sheet `tsh-row--leave`: 回到主题列表 · 进度会保存在这一站.
                             Button(action: askTopicReturn) {
