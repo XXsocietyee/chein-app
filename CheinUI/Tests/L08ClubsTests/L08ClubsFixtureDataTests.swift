@@ -152,7 +152,7 @@ import CheinRoute
         #expect(await p.createEligibility().loadedValue == .allowed(ownedCount: 2))
         guard case .loaded(let home) = await p.clubHome() else { Issue.record("home"); return }
         #expect(home.owned.map(\.id) == ["9001", "9002"])
-        #expect(home.owned.allSatisfy(\.owner))
+        #expect(home.owned.allSatisfy { $0.owner })
 
         guard case .loaded(let badges) = await p.clubBadges(clubID: "9001") else { Issue.record("badges"); return }
         #expect(badges.owner && badges.canManage)

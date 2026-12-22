@@ -58,14 +58,14 @@ import FoundationNetworking
         let stub = Stub()
         let service = PlayerGapService(baseURL: base, accountID: 7, token: { "fixture-token" }, transport: stub)
         let model = TeamTrailModel(service: service, activityID: 9)
-        stub.replies["api/team/trail/consent"] = [ok(#"{"available":true,"share":true,"mutual":true}"#)]
+        stub.replies["api/team/area/consent"] = [ok(#"{"available":true,"share":true,"mutual":true}"#)]
         _ = await model.consent(true)
         var trail = TeamWalkedTrail()
         trail.note(latitude: 31.2, longitude: 121.4, accuracy: 5)
         trail.note(latitude: 31.201, longitude: 121.4, accuracy: 5)
-        stub.replies["api/team/trail/sync"] = [ok(#"{"available":true,"share":true,"mutual":true,"teams":[]}"#)]
+        stub.replies["api/team/area/sync"] = [ok(#"{"available":true,"share":true,"mutual":true,"teams":[]}"#)]
         _ = await model.tick(points: trail.points, done: 1)
-        XCTAssertEqual(stub.last.url?.path, "/api/team/trail/sync")
+        XCTAssertEqual(stub.last.url?.path, "/api/team/area/sync")
         XCTAssertEqual(stub.last.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(stub.lastJSON["activityId"] as? String, "9")
         // O9: only the newest point's coarse area leaves the phone, and only once per area.
