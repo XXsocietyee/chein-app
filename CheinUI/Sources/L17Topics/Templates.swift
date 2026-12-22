@@ -30,6 +30,8 @@ struct L17TemplateDetail: View {
 
     private var phase: String {
         if L17Live.isLive && gameID.isEmpty { return "missing-param" }
+        // Live with a prototype id the server never listed: no sample game drawn as real content.
+        if L17Live.isLive && serverID == nil && ["normal", "mine", "signed-out"].contains(session.pageState) { return "missing-param" }
         guard liveMode else { return session.pageState }
         return livePhase == "normal" ? session.pageState : livePhase
     }
@@ -456,18 +458,24 @@ struct L17TemplateDetail: View {
                 ])))
             }
         } else {
-            Button(action: toggleSave) {
-                L17Icon(name: saved ? "heart.fill" : "heart", color: saved ? CheinColor.destructive : CheinColor.textPrimary)
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: heartTick)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .contentShape(Rectangle())
+            // Live: no favourite write, template report target or per-template link in the contract, so the
+            // local-only heart, 复制链接 and 举报 are hidden (分享玩法 uses the real share sheet).
+            if !L17Live.isLive {
+                Button(action: toggleSave) {
+                    L17Icon(name: saved ? "heart.fill" : "heart", color: saved ? CheinColor.destructive : CheinColor.textPrimary)
+                        .contentTransition(.symbolEffect(.replace))
+                        .symbolEffect(.bounce, value: heartTick)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .accessibilityLabel(Text(L17Copy("收藏", "Save").text(lang)))
+                .accessibilityAddTraits(saved ? .isSelected : [])
             }
-            .buttonStyle(L17PressStyle())
-            .accessibilityLabel(Text(L17Copy("收藏", "Save").text(lang)))
-            .accessibilityAddTraits(saved ? .isSelected : [])
             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
-                session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: [
+                session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: L17Live.isLive ? [
+                    L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game"))
+                ] : [
                     L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
                     L17MenuItem(id: "tpl-link", title: L17Copy("复制链接", "Copy link")),
                     L17MenuItem(id: signedOut ? "tpl-login" : "tpl-report", title: L17Copy("举报", "Report"), destructive: !signedOut)
@@ -785,10 +793,13 @@ struct L17ViewerSheet: View {
                 .zIndex(1)
             L17Text(copy, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                 .frame(maxWidth: .infinity)
-            CheinButton(L17Copy("保存图片", "Save image").text(lang), kind: .secondary, haptic: .success) {
-                session.report(L17Copy("已保存到相册", "Saved to Photos"))
+            // The prototype save only shows a banner; live hides it rather than claim a save.
+            if !L17Live.isLive {
+                CheinButton(L17Copy("保存图片", "Save image").text(lang), kind: .secondary, haptic: .success) {
+                    session.report(L17Copy("已保存到相册", "Saved to Photos"))
+                }
+                .padding(.top, L17Metric.tight)
             }
-            .padding(.top, L17Metric.tight)
         }
         .padding(L17Metric.inset)
     }
@@ -866,6 +877,8 @@ struct L17TopicTemplateDetail: View {
     }
 
     private var phase: String {
+        // Live with a prototype theme id (or the first-sample fallback): no sample theme drawn as real content.
+        if L17Live.isLive && !liveMode && session.pageState == "normal" { return "missing-param" }
         guard liveMode else { return session.pageState }
         return livePhase
     }
@@ -963,7 +976,10 @@ struct L17TopicTemplateDetail: View {
     private var content: some View {
         L17TplPage(title: theme.title, trailing: {
             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
-                session.present(.menu(L17Menu(id: "td-more", title: nil, items: [
+                // Live: no theme-template link or report target in the contract; only the real share remains.
+                session.present(.menu(L17Menu(id: "td-more", title: nil, items: L17Live.isLive ? [
+                    L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template"))
+                ] : [
                     L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template")),
                     L17MenuItem(id: "td-link", title: L17Copy("复制链接", "Copy link")),
                     L17MenuItem(id: "td-report", title: L17Copy("举报", "Report"), destructive: true)

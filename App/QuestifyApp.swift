@@ -14,6 +14,7 @@ struct QuestifyApp: App {
         MetricKitReporter.shared.start()
         MPNotificationTapRouter.shared.attach()
         QuestWidgetBoardPublisher.installControlRoute()
+        CheinAgeGateLive.install() // per-market AgePolicy, teen access off (phase 1)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-language") {
             UserDefaults.standard.set(AppLanguage.system.rawValue,forKey:"preferences.language")
@@ -29,19 +30,31 @@ struct QuestifyApp: App {
         WindowGroup {
             // The native player UI (CheinUI) is the app. The old Questify screens were retired 12-16.
             Group {
-                if let session = sessionContainer.session {
-                    NativeSessionRoot(session: session, language: storedLanguage)
+                #if DEBUG
+                if let preview = sessionContainer.preview {
+                    CheinPreviewLaunchRoot(selection: preview)
                 } else {
-                    CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
-                                 destination: { _ in AnyView(NativeLoginHost(session: nil)) },
-                                 login: { AnyView(NativeLoginHost(session: nil)) })
-                    .onAppear { CheinDataLiveRegistry.clear() }
+                    appRoot
                 }
+                #else
+                appRoot
+                #endif
             }
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
             .cheinAccentTint()
+        }
+    }
+
+    @ViewBuilder private var appRoot: some View {
+        if let session = sessionContainer.session {
+            NativeSessionRoot(session: session, language: storedLanguage)
+        } else {
+            CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
+                         destination: { _ in AnyView(NativeLoginHost(session: nil)) },
+                         login: { AnyView(NativeLoginHost(session: nil)) })
+            .onAppear { CheinDataLiveRegistry.clear() }
         }
     }
 }
@@ -55,10 +68,22 @@ final class AppSessionContainer: ObservableObject {
     let couponRuntime: CouponRuntimeFixture?
     /// `--design-fixture <id>` mounts a fixture screen with its own readers; the root keeps its theme rule as before.
     let isDesignFixture: Bool
+    /// `--cheinui-preview`: the offline CheinHost root with the gameplay fixture world, no session (journey UI tests).
+    let preview: CheinPreviewLaunch.Selection?
     #endif
 
     init(composition: AppCompositionRoot? = nil, arguments: [String] = ProcessInfo.processInfo.arguments) {
         #if DEBUG
+        let previewSelection = composition == nil ? CheinPreviewLaunch.selected(arguments: arguments) : nil
+        preview = previewSelection
+        if previewSelection != nil {
+            CheinPreviewLaunch.installWorld(arguments: arguments)
+            integratedAcceptance = nil
+            couponRuntime = nil
+            isDesignFixture = false
+            session = nil
+            return
+        }
         AppStoreScreenshotHarness.applyStoredLanguage(arguments: arguments)
         if AppStoreScreenshotHarness.mountedFixtureID(arguments: arguments) != nil {
             integratedAcceptance = nil
@@ -240,91 +265,6 @@ struct RewardAlbumTarget: Identifiable, Equatable {
     }
 }
 
-/// Mounted once on the player root. Owns the app-level `CYCelebrationCenter`, the badge watcher and the sheet that the
-/// moments' collection exits open.
-private struct RewardMomentsRootHost: ViewModifier {
-    @ObservedObject var session: AppSession
-    @State private var celebrations = CYCelebrationCenter()
-    @State private var badges = RewardBadgeWatcher()
-    @State private var album: RewardAlbumTarget?
-
-    @MainActor private func checkBadges(after delay: TimeInterval) {
-        let reader = session.growthCenterReader, owner = session.account?.id
-        Task {
-            // The server grants rule badges after the completing write; give it a beat before the one read.
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled else { return }
-            await badges.check(reader: reader, owner: owner, into: celebrations)
-        }
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.rewardBadgeCheck, RewardBadgeCheck { checkBadges(after: 1.5) })
-            .cyCelebrationRoot(celebrations)
-            .cySheet(item: $album) { target in
-                Group {
-                    NavigationStack {
-                        SessionCollectionAlbumView(initial: target.segment, focusBadgeCode: target.badgeCode)
-                            .environmentObject(session)
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    Button("action.close") { album = nil }
-                                        .accessibilityIdentifier("rewardMoments.album.close")
-                                }
-                            }
-                    }
-                }
-                .cySheet(detents: [.large])
-            }
-            .onAppear { celebrations.openCollection = { payload in album = RewardAlbumTarget(payload) } }
-            // Baseline: one quiet read per signed-in account, after launch has settled. It never celebrates.
-            .task(id: session.account?.id) { checkBadges(after: 3) }
-    }
-}
-
-private struct CYGlobalDynamicIslandToastHost: ViewModifier {
-    @State private var isPresented = false
-    @State private var title = ""
-    @State private var subtitle: String?
-    @State private var icon = "checkmark.circle.fill"
-    @State private var tone: CYGlobalToast.Tone = .success
-
-    func body(content: Content) -> some View {
-        content
-            .cyDynamicIslandToast(
-                isPresented: $isPresented,
-                title: title,
-                subtitle: subtitle,
-                systemImage: icon,
-                tint: tone.color,
-                trailingSystemImage: nil
-            )
-            .onReceive(NotificationCenter.default.publisher(for: .cyGlobalDynamicIslandToast).receive(on: RunLoop.main)) { notification in
-                guard let userInfo = notification.userInfo,
-                      let nextTitle = userInfo["title"] as? String,
-                      !nextTitle.isEmpty else { return }
-                title = nextTitle
-                subtitle = userInfo["subtitle"] as? String
-                icon = (userInfo["icon"] as? String) ?? "checkmark.circle.fill"
-                if let rawTone = userInfo["tone"] as? String,
-                   let parsedTone = CYGlobalToast.Tone(rawValue: rawTone) {
-                    tone = parsedTone
-                } else {
-                    tone = .success
-                }
-                if isPresented {
-                    isPresented = false
-                    DispatchQueue.main.async {
-                        isPresented = true
-                    }
-                } else {
-                    isPresented = true
-                }
-            }
-    }
-}
-
 #if DEBUG
 /// Player fixtures render dark like the shipping player root (`roleTheme(.player)`); merchant / organizer fixtures
 /// keep the device appearance (their root is light). Sweep r1 12-10: 93 player fixtures showed light.
@@ -427,8 +367,9 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             // QA-195: no link outlives the account that received it — a shell built after sign-out sees no request.
+            // QA-273: an expired or ended session also drops the account's blocked-member list, so no page keeps it.
             .onChange(of: session.account == nil) { _, signedOut in
-                if signedOut { open = nil }
+                if signedOut { open = nil; CheinBlocked.shared.replace([]) }
             }
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }

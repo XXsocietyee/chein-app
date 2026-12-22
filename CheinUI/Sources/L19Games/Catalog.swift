@@ -3,22 +3,24 @@ import CheinRoute
 import SwiftUI
 
 public enum L19Games {
-    /// Page ids, titles, and states from the prototype registrations in proto/pages.
+    /// Page ids, titles, and states from the prototype registrations in proto/pages. core/zz-games.js embeds the three
+    /// finished games unchanged (owner 12-12): monopoly keeps normal + its nav states, city-fog only normal, orienteering
+    /// normal + the nav states (the per-page lists in gameplay/monopoly.js, city-fog.js, orienteering.js are superseded).
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(
             id: "monopoly",
             title: "城市大富翁",
-            states: ["normal", "place", "place-mine", "place-rival", "claim", "deed", "pay", "challenge", "dice", "dice-win", "dice-lose", "chance", "buyout", "buyout-sent", "offer-in", "wall", "settings", "privacy-off", "my-shops", "rent", "weekly", "season", "season-end", "list", "loading", "empty", "unavailable", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"]
+            states: ["normal", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "recover-web"]
         ),
         CheinPageSpec(
             id: "city-fog",
             title: "城市迷雾",
-            states: ["normal", "ledger", "walking", "street-done", "loop", "riddles", "pocket", "place", "paused", "settle", "fog-off", "no-location", "loading"]
+            states: ["normal", "recover-web"]
         ),
         CheinPageSpec(
             id: "orienteering",
             title: "城市定向",
-            states: ["normal", "running", "checkpoint", "paused", "done", "loading", "no-location", "not-started", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"]
+            states: ["normal", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "recover-web"]
         ),
         CheinPageSpec(
             // core/zz-games.js def('orient-world', 'orient'): the theme-world home of 城市定向 (hero, routes, 开始导航).
@@ -30,7 +32,7 @@ public enum L19Games {
             id: "play-session",
             // zz-games.js: def('play-session', 'orient', { title: '城市定向' }) — the play screen is the theme-world game
             title: "城市定向",
-            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent", "broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "holding", "station"]
+            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent", "broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "holding", "station", "recover-pending", "recover-resumed", "recover-account", "recover-version", "recover-permission", "recover-model", "recover-web", "station-closed", "sharing-off"]
         ),
         CheinPageSpec(
             id: "play-nav",

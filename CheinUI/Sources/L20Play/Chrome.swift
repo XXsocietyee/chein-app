@@ -173,9 +173,12 @@ final class L20Session: ObservableObject {
 
     init(pageID: String, state: String, params: [String: String] = [:]) {
         // Direct fe-play links show the dealt board. The hub explicitly requests pack for a new run.
-        let requested = pageID == "fe-play" && state == "normal" ? "dealt" : state
+        // play-proof (preview-only walkthrough) opens on the prototype's default render: the scored retake (fail).
+        let requested = state != "normal" ? state : pageID == "fe-play" ? "dealt" : pageID == "play-proof" ? "fail" : state
         let states: [String] = L20Play.pages.first { $0.id == pageID }?.states ?? []
-        let resolved = states.isEmpty || states.contains(requested) ? requested : states[0]
+        // CheinHost play-kit `<kit>-denied` / `<kit>-ax5` (Debug fixtures only) resolve to a known kit.
+        let hostKit = pageID == "play-kit" && KitHostState(requested).kit != requested && states.contains(KitHostState(requested).kit)
+        let resolved = states.isEmpty || states.contains(requested) || hostKit ? requested : states[0]
         self.pageID = pageID
         self.state = resolved
         self.params = params

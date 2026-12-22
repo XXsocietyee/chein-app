@@ -6,6 +6,7 @@
     <key>QuestifySessionRealm</key><string>$(QUESTIFY_SESSION_REALM)</string>
     <key>QuestifyAlipayAppScheme</key><string>$(QUESTIFY_ALIPAY_APP_SCHEME)</string>
     <key>QuestifyCityGameRegion</key><string>$(QUESTIFY_CITY_GAME_REGION)</string>
+    <key>QuestifyCityGamesPreview</key><string>$(QUESTIFY_CITY_GAMES_PREVIEW)</string>
     <key>QuestifyDeploymentEnvironment</key><string>$(QUESTIFY_DEPLOYMENT_ENVIRONMENT)</string>
     <key>QuestifyWeChatAppID</key><string>$(QUESTIFY_WECHAT_APP_ID)</string>
     <key>QuestifyWeChatUniversalLink</key><string>$(QUESTIFY_WECHAT_UNIVERSAL_LINK)</string>
@@ -38,5 +39,6 @@
     <key>NSSupportsLiveActivities</key><true/>
     <key>UIAppFonts</key><array><string>NotoSerifSC-Regular.otf</string><string>NotoSerifSC-Bold.otf</string><string>CYWenKai-Regular.ttf</string></array>
     <key>UIBackgroundModes</key><array><string>location</string></array>
+    <key>UIUserInterfaceStyle</key><string>Dark</string>
     <key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBackground</string><key>UIImageName</key><string>LaunchMark</string></dict>
 </dict></plist>

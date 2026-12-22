@@ -10,6 +10,9 @@ QUESTIFY_SESSION_REALM = cn-prod
 QUESTIFY_MARKET = CN
 // No official 报名信息共享 notice yet: topic self-play stays hidden in Release (owner TODO).
 QUESTIFY_SIGNUP_NOTICE_URL =
+// App Store builds keep the local city games closed (owner 2026-12-22). A TestFlight archive turns them on through
+// scripts/release/archive.sh (RELEASE_CHANNEL=testflight), never by editing this line.
+QUESTIFY_CITY_GAMES_PREVIEW = NO
 // Enablement (Apple + SMS sign-in, legal catalog, wallet/orders/favorites/coupons reads) comes from the
 // reviewed China composition in App/RegionalLaunchConfiguration.swift, not from build settings.
 // Payout, withdrawal, payment and virtual-goods switches are not touched here; password login stays off.

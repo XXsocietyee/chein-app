@@ -44,6 +44,13 @@ QUESTIFY_CITY_GAME_REGION =
 QUESTIFY_CITY_GAME_REGION[config=Debug] = gaps-a-test
 INFOPLIST_KEY_QuestifyCityGameRegion = $(QUESTIFY_CITY_GAME_REGION)
 
+// Owner 2026-12-22: signed-in players may open the three local city games (CheinCityGames) in TestFlight, not yet in
+// the App Store build. Release.xcconfig pins NO; only scripts/release/archive.sh with RELEASE_CHANNEL=testflight
+// passes YES. Debug is on so testers can reach the games signed in.
+QUESTIFY_CITY_GAMES_PREVIEW = NO
+QUESTIFY_CITY_GAMES_PREVIEW[config=Debug] = YES
+INFOPLIST_KEY_QuestifyCityGamesPreview = $(QUESTIFY_CITY_GAMES_PREVIEW)
+
 // fix-1128-alipay (P0-4), owner value (docs/release/owner-values.md): the app's own URL scheme that Alipay returns
 // to after payment (`<scheme>://safepay/...`). Empty keeps Alipay off: the Pay with row lists WeChat Pay only.
 // The Alipay SDK binary is a second, separate opt-in: define QUESTIFY_ALIPAY_SDK_APPROVED (value 1) in GCC_PREPROCESSOR_DEFINITIONS, Local only.

@@ -1088,11 +1088,18 @@ struct L09DirFoot: View {
                 .disabled(!enabled)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
+        .padding(.top, 18)
         .padding(.bottom, CheinRadius.xs)
         .background {
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.3))
-                .ignoresSafeArea(edges: .bottom)
+            // `.cdirect-foot` background: transparent → ground within the first 26 pt, solid below, so the
+            // scrolled sections never show through the rules link (parity club-director).
+            VStack(spacing: 0) {
+                LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 26)
+                CheinColor.ground
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .accessibilityHidden(true)
         }
     }
 }

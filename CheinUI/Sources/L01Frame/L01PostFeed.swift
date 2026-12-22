@@ -833,7 +833,10 @@ struct L01ThreadCard: View {
                 pop: repostTicks,
                 spin: true
             ) {
-                if reposted {
+                if card.liveID != nil, !CheinData.samplesAllowed {
+                    // F10: no repost endpoint for live posts; don't mark it reposted locally.
+                    session.toast(CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
+                } else if reposted {
                     session.toggleRepost(card.id)
                 } else {
                     session.reposted.insert(card.id)

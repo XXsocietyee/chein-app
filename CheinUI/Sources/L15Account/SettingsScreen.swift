@@ -175,7 +175,10 @@ struct SettingsScreen: View {
         } else if case .merchant(let inApp) = merchantEntry {
             // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
             // Without the in-app merchant side the intro says the back-office is in the mini-program.
-            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro")) })
+            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: {
+                guard CheinAgeGate.featureAllowed(.merchantSide) else { return } // AgePolicy: no-op for adults
+                hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
+            })
                 .accessibilityIdentifier("settings.switchToMerchant")
         } else {
             ZStack(alignment: .trailing) {
@@ -391,7 +394,7 @@ private struct HowToSheet: View {
 
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
-            ("point.topleft.down", C("选一条主题路线", "Pick a themed route"), C("在模板或附近活动里挑一条感兴趣的城市路线", "Pick a city route you like from templates or nearby events")),
+            ("point.topleft.down.to.point.bottomright.curvepath", C("选一条主题路线", "Pick a themed route"), C("在模板或附近活动里挑一条感兴趣的城市路线", "Pick a city route you like from templates or nearby events")),
             ("ticket", C("报名并拿到票", "Sign up and get your ticket"), C("票夹里的票就是你的入场凭证", "The tickets in your wallet are your entry pass")),
             ("location.north", C("到点打卡、解谜", "Check in and solve puzzles on time"), C("按线索走到地点，完成任务获得积分", "Follow the clues to each place and complete tasks to earn points")),
             ("medal", C("点亮城市", "Light up the city"), C("收集徽章与邮票，在成长中心查看足迹", "Collect badges and stamps. See your footprints in Growth Center"))

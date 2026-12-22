@@ -198,7 +198,7 @@ struct L01RoamTopCard: View {
             }
             HStack(spacing: 10) {
                 CheinRadius.continuous(10)
-                    .fill(CheinColor.raised)
+                    .fill(L01RoamWalkTone.roundFill)
                     .frame(width: L01RoamWalkMetric.thumb, height: L01RoamWalkMetric.thumb)
                     .accessibilityHidden(true)
                 title(CheinCopy(zh: "内山书店", en: "Uchiyama Bookstore"))
@@ -340,7 +340,7 @@ struct L01RoamTopCard: View {
 
     /// `.xcx-ac` over #111: 街道 tag and 40M, 山阴路, 到了这一站, then 正在确认打卡 / 打卡成功.
     private var visit: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 4) {
             Spacer(minLength: 0)
             HStack {
                 L01Text(CheinCopy(zh: "街道", en: "Street"))
@@ -458,14 +458,14 @@ struct L01RoamPaceSheet: View {
                         } label: {
                             L01Text(CheinCopy(zh: "来源 1", en: "Source 1"))
                                 .font(.chein(.subhead))
-                                .foregroundStyle(CheinColor.accent)
+                                .foregroundStyle(CheinPaper.roamBlue)
                                 .frame(minHeight: CheinHit.minimum, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(L01PressStyle(scale: 1))
                         L01Text(CheinCopy(zh: "城瘾地点目录", en: "Chein place directory"))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
                     }
                     if far && !done && !err {
                         L01Text(CheinCopy(zh: "靠近后可确认地点", en: "Get closer to confirm the place"))

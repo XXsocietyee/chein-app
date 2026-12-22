@@ -16,6 +16,9 @@ import SwiftUI
     /// MP `topicsState/targetsState === 'permission'`: the failure was a refusal (当前身份不能…), not a load error.
     @Published private(set) var topicsRefused = false
     @Published private(set) var targetsRefused = false
+    /// QA-163: the app has not enabled the partner directory read (`APIError.notConfigured`, a client refusal before any
+    /// request). That is not the server refusing the viewer's identity, so the page says 合作暂不可用, not 当前身份不能….
+    @Published private(set) var targetsUnconfigured = false
     @Published private(set) var topicsBusy = false
     @Published private(set) var targetsBusy = false
     @Published private(set) var hasMore = true
@@ -61,7 +64,7 @@ import SwiftUI
     private func invalidateRuns() { generation = UUID(); topicRun = nil; targetRun = nil; topicsBusy = false; targetsBusy = false }
     private func reset() {
         invalidateRuns(); session = reader.session; topics = []; candidates = []; memberCounts = [:]; topicID = nil; selected = []
-        topicsReady = false; targetsReady = false; topicsFailed = false; targetsFailed = false; topicsRefused = false; targetsRefused = false; page = 1; failedPage = nil; hasMore = true
+        topicsReady = false; targetsReady = false; topicsFailed = false; targetsFailed = false; topicsRefused = false; targetsRefused = false; targetsUnconfigured = false; page = 1; failedPage = nil; hasMore = true
     }
     func changeKind(_ value: CoopFlowTargetKind, permit old: Permit) -> Permit? {
         guard accepts(old), !busy, value != kind else { return nil }
@@ -130,7 +133,7 @@ import SwiftUI
     }
     func retryTargets(_ value: Permit) async {
         guard accepts(value), !targetsBusy else { return }
-        let run = UUID(); targetRun = run; targetsBusy = true; targetsFailed = false
+        let run = UUID(); targetRun = run; targetsBusy = true; targetsFailed = false; targetsUnconfigured = false
         defer { if targetRun == run { targetRun = nil; targetsBusy = false } }
         do {
             let result = try await reader.read(value.kind == .merchant ? .merchants(name: nil) : .clubs(name: nil), isCurrent: { [weak self] in
@@ -148,7 +151,7 @@ import SwiftUI
             if let preset = presetTargetID, let target = parsed.first(where: { $0.recipient.id == preset }) { selected = [target.id] }
         } catch {
             guard accepts(value), targetRun == run else { return }
-            targetsFailed = true; targetsRefused = refuses(error)
+            targetsFailed = true; targetsRefused = refuses(error); targetsUnconfigured = (error as? APIError) == .notConfigured
             if refuses(error) { candidates = []; memberCounts = [:]; selected = []; targetsReady = false }
         }
     }
@@ -447,7 +450,7 @@ import SwiftUI
                 }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
-                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
+                    CYInlineError(model.targetsUnconfigured ? "cooperation.unconfigured" : model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
                         if model.targetsRefused { dismiss() } else { Task { await model.retryTargets(permit) } }
                     }
                         .disabled(model.targetsBusy)
@@ -478,7 +481,7 @@ import SwiftUI
                 }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
-                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
+                    CYInlineError(model.targetsUnconfigured ? "cooperation.unconfigured" : model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
                         if model.targetsRefused { dismiss() } else { Task { await model.retryTargets(permit) } }
                     }
                         .disabled(model.targetsBusy)

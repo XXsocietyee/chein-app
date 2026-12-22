@@ -265,22 +265,6 @@ struct PlayUnsavedEditModal: View {
     }
 }
 
-/// Reusable `CYSheetContainer` + `.cyDomainSheet` host wrapper for play-area sheets & result sheets.
-/// v3 §7 tier 2: title + system grabber, no ✕ (closes by drag; `onClose` runs from the sheet's `onDismiss`).
-struct PlayCloseSheetHost<Content: View>: View {
-    let title: String
-    var detents: [CYSheetDetent] = [.half, .full]
-    let onClose: () -> Void
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        CYSheetContainer(title: title) {
-            content()
-        }
-        .cyDomainSheet(detents: detents)
-    }
-}
-
 /// Shared `cy-result-sheet` presentation inside `CYSheetContainer` for play & topic flows.
 struct PlayCloseResultSheet: View {
     @Environment(\.locale) private var locale

@@ -147,3 +147,12 @@ enum L01FrameContract {
     #expect(L01HomeCity.short(L01HomeCity.selected("西安市"), .en) == "Xi’an")
     #expect(L01HomeCity.selected("") == L01HomeCity.fallback)
 }
+
+/// QA-259: the 漫游护照 官方活动 play (id-less `official-detail`) opens the host's roam official-event entry.
+@Test func passportOfficialEventOpensTheHostedRoamEntry() {
+    #expect(L01Fixtures.passportPlays.first { $0.id == "event" }?.page == "official-detail")
+    #expect(L01HostedPage.sessionPath(for: "official-detail", params: [:]) == "roam-official-event")
+    #expect(L01HostedPage.sessionPath(for: "official-detail", params: ["id": ""]) == "roam-official-event")
+    #expect(L01HostedPage.sessionPath(for: "official-detail", params: ["id": "5"]) == nil)
+    #expect(L01HostedPage.sessionPath(for: "official-routes", params: [:]) == nil)
+}

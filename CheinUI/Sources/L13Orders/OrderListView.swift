@@ -37,10 +37,20 @@ struct L13OrderListView: View {
         return session.orders.filter { matches($0.status, key) }
     }
 
-    /// Consecutive orders of one month share a `.tb2-mh` header; a number without a date gets no header.
+    /// Orders of one month share one `.tb2-mh` header and one card, newest month first (a month never repeats);
+    /// within a month the list keeps its order. A number without a date gets no header and goes last.
     private var groups: [L13OrderGroup] {
         var out: [L13OrderGroup] = []
-        for order in visible {
+        let rank: (L13Order) -> Int = { order in
+            L13OrderMonth.key(order.number).map { $0.year * 12 + $0.month } ?? Int.min
+        }
+        let byMonth = visible.enumerated()
+            .sorted { lhs, rhs in
+                let (a, b) = (rank(lhs.element), rank(rhs.element))
+                return a == b ? lhs.offset < rhs.offset : a > b
+            }
+            .map(\.element)
+        for order in byMonth {
             let month = L13OrderMonth.key(order.number)
             let id = month.map { "\($0.year)-\($0.month)" } ?? "none"
             if out.isEmpty == false, out[out.count - 1].key == id {

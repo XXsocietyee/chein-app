@@ -38,7 +38,8 @@ struct HomePage: View {
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                        largeGlyph: true
                     ) { retry() }
                 } else if phase == "loading" {
                     // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).
@@ -82,6 +83,12 @@ struct HomePage: View {
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
             Task { await model.load(city: L01HomeCity.short(key, lang), lang: lang) }
+        }
+        // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
+        // signs in, read them again instead of keeping the previous account's numbers.
+        .onChange(of: source.account?.id) { _, _ in
+            guard !isSample else { return }
+            Task { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) }
         }
     }
 

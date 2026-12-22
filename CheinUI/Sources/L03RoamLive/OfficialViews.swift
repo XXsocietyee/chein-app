@@ -16,7 +16,8 @@ struct OfficialRoutesPage: View {
     @State private var liveTopics: Set<String> = []
     @State private var liveSeq = 0
 
-    private var shown: String { mode ?? state }
+    /// F10: live starts on the skeleton so the sample catalog never flashes before the first read.
+    private var shown: String { mode ?? (L03Wire.data != nil && liveRoutes == nil ? "loading" : state) }
     private var routes: [L03Official] { liveRoutes ?? L03Data.officials }
 
     var body: some View {
@@ -139,7 +140,7 @@ struct OfficialRoutesPage: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
                 Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
-                    stamp(picture: "fe-night.jpg", title: L03Text.xmas.text(lang), line: L03OfficialFixture.xmasLine.text(lang), tilt: -1)
+                    stamp(picture: "fe-night.jpg", title: L03Text.xmas.text(lang), line: (L03Wire.data == nil ? L03OfficialFixture.xmasLine : L03OfficialFixture.xmasLiveLine).text(lang), tilt: -1)
                 }
                 .buttonStyle(L03OfficialPressStyle())
                 .accessibilityLabel(L03Text.xmas.text(lang))
@@ -225,7 +226,8 @@ struct OfficialRoutePage: View {
     @State private var isLive = false
     @Environment(\.openURL) private var openURL
 
-    private var shown: String { mode ?? state }
+    /// F10: live starts on the skeleton so the fixture route never shows for a frame before the read.
+    private var shown: String { mode ?? (L03Wire.data != nil && !isLive ? "loading" : state) }
     private var isDetail: Bool { shown == "normal" || shown == "no-nodes" }
     private var nodes: [L03Node] { shown == "no-nodes" ? [] : route.nodes }
     /// Prototype official-route@loading / @error keep the route's name and 城市 · 公里 · 小时 line above the
@@ -299,7 +301,8 @@ struct OfficialRoutePage: View {
         .l03Back(isRoot: isRoot)
         .toolbar {
             // R4: the share button sits top-right (nav `right: share`).
-            if shown == "normal" || shown == "no-nodes" || keepsHead {
+            // F10: the share sheet has no real target for a live route (needs a route share link); live hides it.
+            if (shown == "normal" || shown == "no-nodes" || keepsHead) && L03Wire.data == nil {
                 ToolbarItem(placement: .l03Trail) {
                     Button { present(.share) } label: {
                         Image(systemName: "square.and.arrow.up")
@@ -500,6 +503,11 @@ struct OfficialRoutePage: View {
             ])
             return
         }
+        // F10: a live stop without coordinates can't be handed to a map app; say so instead of "opening".
+        if isLive {
+            chrome.say(CheinCopy(zh: "这个站点暂时没有位置", en: "This stop has no location yet"), lang)
+            return
+        }
         menu = L03Menu(title: title, items: [
             .init(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
             .init(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
@@ -513,6 +521,8 @@ enum L03OfficialFixture {
     static let moreTopics = CheinCopy(zh: "更多主题", en: "More topics")
     static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Topic")
     static let xmasLine = CheinCopy(zh: "10 座城 · 88 棵树", en: "10 cities · 88 trees")
+    /// F10: live has no city/tree counts for the xmas hunt, so the stamp names the event instead.
+    static let xmasLiveLine = CheinCopy(zh: "节日活动", en: "Holiday event")
     static let stops = CheinCopy(zh: "站点", en: "Stops")
     static let otherRoutes = CheinCopy(zh: "看看其他线路", en: "See other routes")
     static let noStops = CheinCopy(zh: "这条线路还没有站点", en: "This route has no stops yet")
@@ -521,6 +531,7 @@ enum L03OfficialFixture {
     static let duration = CheinCopy(zh: "时长", en: "Duration")
     static let navigateTo = CheinCopy(zh: "导航到", en: "Directions to ")
 
+    #if DEBUG
     static let topics: [L03Official] = [
         L03Official(id: "winter", name: CheinCopy(zh: "末日寒冬", en: "Doomsday Winter"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 0, mins: 0, nodes: [], cover: "heat-escape.jpg"),
         L03Official(id: "grad", name: CheinCopy(zh: "毕业清仓", en: "Graduation Clear-out"), city: CheinCopy(zh: "厦门", en: "Xiamen"), km: 0, mins: 0, nodes: [], cover: "midlife-day.jpg"),
@@ -528,6 +539,9 @@ enum L03OfficialFixture {
         L03Official(id: "cat", name: CheinCopy(zh: "一猫三主", en: "One Cat, Three Owners"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 0, mins: 0, nodes: [], cover: "flavor-tour.jpg"),
         L03Official(id: "mask", name: CheinCopy(zh: "冒牌货", en: "The Impostor"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 0, mins: 0, nodes: [], cover: "treasure-hunter.jpg")
     ]
+    #else
+    static let topics: [L03Official] = []
+    #endif
 
     /// The seal carved for a route or stop: its first character.
     static func glyph(_ route: L03Official) -> String {
