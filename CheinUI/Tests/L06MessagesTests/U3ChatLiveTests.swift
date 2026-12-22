@@ -432,6 +432,60 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
 }
 
 @MainActor
+@Test func pollItemsMapTheServerRead() {
+    let poll = U3ChatLivePoll(messageID: 20, creatorIsMe: false, question: "去哪？",
+                              options: [.init(id: 101, title: "生煎", votes: 3), .init(id: 102, title: "回家", votes: nil)],
+                              myOptionID: 102, open: false, deadline: nil, canVote: false, canClose: false)
+    let item = U3ChatLiveStore.pollItem(poll)
+    #expect(item.id == "live-poll-20")
+    #expect(U3ChatLive.pollMessageID(item.id) == 20)
+    #expect(item.mine == 1)
+    #expect(item.options.map(\.votes) == [3, 0])
+    #expect(item.isClosed())
+}
+
+@MainActor
+@Test func aPollSaysVotesAndClosingTimeInEachLanguage() {
+    let calendar = Calendar.current
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 20)) ?? Date()
+    func at(_ day: Int, _ hour: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour)) ?? Date() }
+    func poll(_ votes: [Int], mine: Int?, deadline: Date?, closed: Bool = false) -> U3ChannelChatPoll {
+        U3ChannelChatPoll(id: "p", question: CheinCopy(zh: "q", en: "q"),
+                          options: votes.enumerated().map { .init(id: $0, title: CheinCopy(zh: "o", en: "o"), votes: $1) }, mine: mine, deadline: deadline, closed: closed)
+    }
+    // The count waits for this person's vote.
+    #expect(poll([6, 3], mine: nil, deadline: at(22, 22)).line(at: now) == CheinCopy(zh: "今天 22:00 截止", en: "Closes today 22:00"))
+    #expect(poll([6, 3], mine: nil, deadline: nil).line(at: now) == nil)
+    #expect(poll([1, 0], mine: 0, deadline: at(23, 12)).line(at: now) == CheinCopy(zh: "1 人投票 · 明天 12:00 截止", en: "1 vote · Closes tomorrow 12:00"))
+    #expect(poll([6, 4], mine: 0, deadline: at(25, 12)).line(at: now) == CheinCopy(zh: "10 人投票 · 12月25日 12:00 截止", en: "10 votes · Closes Dec 25 12:00"))
+    // Past its closing time, or ended by the person who started it.
+    #expect(poll([6, 4], mine: nil, deadline: at(22, 19)).line(at: now) == CheinCopy(zh: "已截止 · 10 人投票", en: "Closed · 10 votes"))
+    #expect(poll([2, 2, 1], mine: nil, deadline: nil, closed: true).leaders == [0, 1])
+    #expect(poll([0, 0], mine: nil, deadline: nil, closed: true).leaders.isEmpty)
+}
+
+@Test func aPollDraftIsReadyWithAQuestionAndTwoDifferentOptions() {
+    let now = Date()
+    var draft = U3ChannelChatPollDraft()
+    #expect(draft.isEmpty && !draft.canRemove && !draft.isReady(at: now))
+    draft.question = " 几点集合？ "
+    draft.options[0].title = "19:00"
+    draft.options[1].title = "19:00 "
+    #expect(!draft.isEmpty && !draft.isReady(at: now))
+    draft.options[1].title = "19:30"
+    #expect(draft.isReady(at: now) && draft.sentQuestion == "几点集合？")
+    // An empty third option is left out.
+    draft.options.append(.init())
+    #expect(draft.isReady(at: now) && draft.canRemove && draft.filled == ["19:00", "19:30"])
+    draft.deadline = .custom
+    draft.customDate = now.addingTimeInterval(-60)
+    #expect(!draft.isReady(at: now))
+    draft.options = (0..<10).map { _ in .init(title: String(repeating: "字", count: 120)) }
+    draft.clip()
+    #expect(!draft.canAdd && draft.options.allSatisfy { $0.title.count == 100 })
+}
+
+@MainActor
 @Test func timeLabelsUseThePageFormat() {
     var calendar = Calendar.current
     calendar.timeZone = .current
@@ -857,20 +911,6 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
 }
 
 @MainActor
-@Test func thePageShowsAPollAsItsLineOnly() async {
-    let data = FakeChatData()
-    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "夜跑搭子", peerID: nil, muted: false)
-    data.latestPages = [page([U3ChatLiveMessage(id: 2, sender: peer, body: .poll(question: "去哪？"), sentAt: nil)])]
-    let store = U3ChatLiveStore(route: L06Route(pageID: "channel-chat", state: "normal", params: ["conversation": "7"]), kind: .group, data: data)
-    let box = L06ChatBox(kind: .room, state: "normal", live: true)
-    store.attach(box)
-    await store.open()
-    for _ in 0..<20 { await Task.yield() }
-    #expect(box.messages.map(\.text.zh) == ["阿柚发起了投票：去哪？"])
-    #expect(data.pollReadCount == 0)
-}
-
-@MainActor
 @Test func aReportCarriesTheChosenReason() async {
     let data = FakeChatData()
     data.latestPages = [page([text(1, "hi")])]
@@ -878,6 +918,16 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(await store.report(messageID: 1, reason: "诈骗或虚假信息") == .done)
     #expect(await store.report(messageID: nil, reason: "其他问题") == .done)
     #expect(data.reports == ["1 诈骗或虚假信息", "latest 其他问题"])
+}
+
+@MainActor
+@Test func onlyThePollLineCountsAsAPoll() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "hi"), U3ChatLiveMessage(id: 2, sender: peer, body: .poll(question: "?"), sentAt: nil)])]
+    let (store, _) = await openStore(data, kind: .group)
+    #expect(store.isPoll("live-2"))
+    #expect(!store.isPoll("live-1"))
+    #expect(!store.isPoll("live-local-1"))
 }
 
 // MARK: - Review of e755bdd19 (ui-3, 12-22)

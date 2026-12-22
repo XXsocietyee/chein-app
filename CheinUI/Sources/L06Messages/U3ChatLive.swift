@@ -682,20 +682,16 @@ final class U3ChatLiveStore: ObservableObject {
     private var inFlight: Set<String> = []
     private weak var box: L06ChatBox?
 
-    /// Whether options and counts of polls are read. The page shows a poll as its line only, so it asks for none.
-    private let readsPolls: Bool
-
-    init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil, readsPolls: Bool = true) {
+    init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil) {
         self.conversationID = conversationID
         self.data = data
-        self.readsPolls = readsPolls
         hint = kind
     }
 
     /// From the page's route: `conversation` (a server id) and, for a team's chat, `team`. `kind`: what the list said.
     convenience init(route: L06Route, kind: U3ChatLiveKind? = nil, data: (any U3ChatLiveData)? = nil) {
         let hint: U3ChatLiveKind? = route.params["team"] != nil ? .team : (kind ?? (route.pageID == "channel-chat" ? .group : nil))
-        self.init(conversationID: Self.conversationID(route), data: Self.source(route, data), kind: hint, readsPolls: false)
+        self.init(conversationID: Self.conversationID(route), data: Self.source(route, data), kind: hint)
     }
 
     static func conversationID(_ route: L06Route) -> Int { route.params["conversation"].flatMap { Int($0) } ?? 0 }
@@ -1221,7 +1217,7 @@ final class U3ChatLiveStore: ObservableObject {
     // MARK: Polls
 
     private func readPolls(refreshOpen: Bool = false) {
-        guard readsPolls, let data, allowed.poll || kind == .group || kind == .team else { return }
+        guard let data, allowed.poll || kind == .group || kind == .team else { return }
         for message in messages {
             guard case .poll = message.body else { continue }
             let id = message.id
@@ -1275,6 +1271,26 @@ final class U3ChatLiveStore: ObservableObject {
         busy = false
         if outcome == .done { await refreshLatest() }
         return outcome
+    }
+
+    /// Whether a bubble is the line that announces a poll.
+    func isPoll(_ bubbleID: String) -> Bool {
+        guard let id = U3ChatLive.serverID(bubbleID), case .poll? = messages.first(where: { $0.id == id })?.body else { return false }
+        return true
+    }
+
+    static func pollItem(_ poll: U3ChatLivePoll) -> U3ChannelChatPoll {
+        let options = poll.options.enumerated().map { index, option in
+            U3ChannelChatPoll.Option(id: index, title: CheinCopy(zh: option.title, en: option.title), votes: max(0, option.votes ?? 0))
+        }
+        return U3ChannelChatPoll(
+            id: U3ChatLive.pollItemID(poll.messageID),
+            question: CheinCopy(zh: poll.question, en: poll.question),
+            options: options,
+            mine: poll.myOptionID.flatMap { mine in poll.options.firstIndex { $0.id == mine } },
+            deadline: poll.deadline,
+            closed: !poll.open
+        )
     }
 
     // MARK: Mapping into the page's model
@@ -1382,13 +1398,13 @@ final class U3ChatLiveStore: ObservableObject {
         }
     }
 
-    static func clock(_ date: Date) -> String {
+    nonisolated static func clock(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
     /// 今天 19:24 · 昨天 22:10 · 12月1日 10:20 (the labels the page already reads).
-    static func timeLabel(_ date: Date, now: Date) -> CheinCopy {
+    nonisolated static func timeLabel(_ date: Date, now: Date) -> CheinCopy {
         let calendar = Calendar.current
         let time = clock(date)
         if calendar.isDate(date, inSameDayAs: now) { return CheinCopy(zh: "今天 \(time)", en: "Today \(time)") }

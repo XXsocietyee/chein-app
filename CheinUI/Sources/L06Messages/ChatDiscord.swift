@@ -226,8 +226,11 @@ extension L06ChatView {
             case .recalled:
                 dcSys(icon: "arrow.uturn.backward", text: recallText(bubble), editable: bubble.author == "me" && !bubble.text.zh.isEmpty ? bubble : nil)
             case .system, .notice:
-                // A real chat's system lines are about messages, not about people joining.
-                dcSys(icon: live.isOn ? "info.circle" : "person.badge.plus", text: bubble.text, editable: nil)
+                if let poll = livePoll(bubble) {
+                    dcPoll(poll, bubble: bubble, index: index)
+                } else {
+                    dcSys(icon: liveSystemIcon(bubble) ?? "person.badge.plus", text: bubble.text, editable: nil)
+                }
             default:
                 dcMessage(bubble, index: index)
             }
