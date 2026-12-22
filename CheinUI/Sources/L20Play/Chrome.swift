@@ -1402,6 +1402,7 @@ struct L20SheetHost: View {
 
 struct L20Router: View {
     @EnvironmentObject private var session: L20Session
+    @Environment(\.cheinSessionPage) private var sessionPage
 
     @ViewBuilder var body: some View {
         let showsHero = session.heroID != nil && session.pageID == "fe-play"
@@ -1438,7 +1439,7 @@ struct L20Router: View {
     }
 
     @ViewBuilder private var page: some View {
-        if L20Play.showsUnavailable(session.pageID) {
+        if L20Play.showsUnavailable(session.pageID, hosted: sessionPage != nil) {
             CheinUnavailable(actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {

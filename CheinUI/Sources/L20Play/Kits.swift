@@ -1358,7 +1358,7 @@ struct PhotoKit: View {
                 Button(L20Copy.both("拍照", "Take photo").text(lang)) { camera = true }
             }
             Button(L20Copy.both("从相册选择", "Choose from library").text(lang)) { library = true }
-            if KitSensors.fixture {
+            if KitSensors.scriptedFallback {
                 Button(L20Copy.both("使用示例照片", "Use sample photo").text(lang)) { fixtureShot() }
             }
             Button(L20Copy.both("取消", "Cancel").text(lang), role: .cancel) {}
@@ -1582,8 +1582,8 @@ struct ScanKit: View {
                     refused = true
                 }
             }
-        } else if KitSensors.fixture {
-            // CheinHost / simulator fixture: the prototype's 1 s `scan-go`.
+        } else if KitSensors.scriptedFallback {
+            // CheinHost / simulator fixture (and Debug `--fixture-world`): the prototype's 1 s `scan-go`.
             scanning = true
             Task {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
