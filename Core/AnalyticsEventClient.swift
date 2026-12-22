@@ -115,7 +115,10 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
     /// the server list this app is checked against (Tests/ContractChecks/fixtures/analytics_server_contract.json, the
     /// backend's ApiAnalyticsController) does not have them, and one unknown name refuses a whole batch. `track` refuses
     /// them until they move into `allowedEvents` together with that list.
-    public static let awaitingServerEvents: Set<String> = ["chapter_enter", "chapter_end_shown", "chapter_continue_tap", "tap_dead", "kit_fail"]
+    public static let awaitingServerEvents: Set<String> = ["chapter_enter", "chapter_end_shown", "chapter_continue_tap", "tap_dead", "kit_fail",
+        // r17-L22 feedback loop (`PlayFeedbackLoop`): stage_issue_report, play_start and route_finish are already in
+        // `allowedEvents`; these five are not on the server list yet and wait the same way.
+        "route_survey", "play_hide", "verdict_wait", "flow_dead_end", "client_error"]
     /// The server refuses a batch holding an event older than 14 days; one day of margin.
     static let maxAge: TimeInterval = 13 * 24 * 60 * 60
 
