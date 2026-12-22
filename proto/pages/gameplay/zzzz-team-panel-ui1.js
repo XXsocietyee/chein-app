@@ -88,8 +88,8 @@
 
   function panel() {
     const team = !solo();
-    const head = team ? `<div class="tp-h"><div><b>${esc(TEAM.name())}</b><small>${esc(summary())}</small></div><button type="button" class="tp-x" data-close aria-label="${esc(L('关闭', 'Close'))}">${I('xmark', 16)}</button></div>`
-      : `<div class="tp-h"><div><b>${esc(L('城市定向', 'City Orienteering'))}</b></div><button type="button" class="tp-x" data-close aria-label="${esc(L('关闭', 'Close'))}">${I('xmark', 16)}</button></div>`;
+    const head = team ? `<div class="tp-h"><button type="button" class="tp-x" data-close aria-label="${esc(L('关闭', 'Close'))}">${I('xmark', 16)}</button><div><b>${esc(TEAM.name())}</b><small>${esc(summary())}</small></div><i class="tp-sp"></i></div>`
+      : `<div class="tp-h"><button type="button" class="tp-x" data-close aria-label="${esc(L('关闭', 'Close'))}">${I('xmark', 16)}</button><div><b>${esc(L('城市定向', 'City Orienteering'))}</b></div><i class="tp-sp"></i></div>`;
     const rows = team ? `${contactRow()}<button type="button" class="r" data-tp-board>${I('tp-bars', 20)}<span>${esc(L('同行者榜', 'Leaderboard'))}</span><em>${esc(L(`第 ${TEAM.rank} 名`, `No. ${TEAM.rank}`))}</em><u aria-hidden="true">›</u></button>` : contactRow();
     const holdPct = pageState() === 'holding' ? ' style="--tp-fill:55%"' : '';
     return `<div class="tp" data-tp>${head}
@@ -257,7 +257,8 @@
 .tp{padding:2px 0 0;color:#fff}
 .tp-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 16px 0}
 .tp-h b{display:block;font:700 21px/1.25 var(--sys);letter-spacing:-.01em}.tp-h small{display:block;font-size:12.5px;color:#98989D;margin-top:1px}
-.tp-x{flex:0 0 auto;width:44px;height:44px;margin:-5px -5px 0 0;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;position:relative}
+.tp-h>div{flex:1;min-width:0;text-align:center}.tp-sp{flex:0 0 34px}
+.tp-x{flex:0 0 auto;width:44px;height:44px;margin:-5px 0 0 -5px;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;position:relative}
 .tp-x::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#2C2C2E}.tp-x svg{position:relative}
 .tp-row{display:flex;justify-content:space-between;gap:4px;padding:14px 18px 0}
 .tp-mate{display:flex;flex-direction:column;align-items:center;min-width:44px;padding:0;border:0;background:none;color:#fff;font:400 11.5px var(--sys);text-align:center;cursor:pointer}
