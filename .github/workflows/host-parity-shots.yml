@@ -191,6 +191,7 @@ jobs:
             look=""; base=$spec; [[ "$spec" == *~* ]] && { look=${spec#*~}; base=${spec%%~*}; }
             id=${base%%@*}; st=normal; [[ "$base" == *@* ]] && st=${base#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
+            echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $spec" >> gate/times.txt
             if [ -n "$look" ]; then
               xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
             else
@@ -265,6 +266,14 @@ jobs:
           name: ${{ steps.sim.outputs.appearance == 'light' && 'parity-pairs-light' || 'parity-pairs' }}
           path: pairs/
           retention-days: 7
+      - name: Crash reports (which page stopped the app, and why)
+        if: always()
+        run: |
+          mkdir -p gate/crash
+          sleep 5   # the system writes a report a few seconds after the crash
+          cp ~/Library/Logs/DiagnosticReports/CheinHost*.ips gate/crash/ 2>/dev/null || true
+          python3 tools/parity/crash_reports.py gate/crash gate/times.txt > gate/crash/crashes.md || true
+          cat gate/crash/crashes.md; cat gate/crash/crashes.md >> "$GITHUB_STEP_SUMMARY"
       - name: Blank gate (missing / blank / red / crashed / same-as-normal)
         id: gate
         run: |
@@ -283,6 +292,7 @@ jobs:
             gate/blank-gate.md
             gate/blank-gate.json
             gate/fail/
+            gate/crash/
           retention-days: 14
       - name: Blank gate verdict
         if: steps.gate.outputs.fails == '1' && env.ALL_STATES == ''
