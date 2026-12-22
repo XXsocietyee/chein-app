@@ -48,3 +48,19 @@ public struct PlayTaskOutcomePresentation: Equatable {
         self.nextNodeID = nextNodeID; self.nextNodeName = nextNodeName
     }
 }
+
+extension PlayTaskOutcomePresentation {
+    /// QA-095: the stop page shows the result card only when there is something to report: a submission is
+    /// running, the outcome is unknown, failed or needs a readback, there is an issue or a submit recovery for this
+    /// stop, or the stop is done. An open, untouched stop starts with its story and task instead.
+    /// `recordedDone` is the server's done flag for the stop, so a re-read of a done stop keeps the card.
+    public static func showsCard(state: State, unresolved: Bool, hasIssue: Bool, hasRecovery: Bool, recordedDone: Bool) -> Bool {
+        if unresolved || hasIssue || hasRecovery || recordedDone { return true }
+        switch state {
+        case .submitting, .needsReadback, .unknown, .failed, .completed:
+            return true
+        case .awaitingRead, .loading, .reviewing, .pending, .locked, .unavailable:
+            return false
+        }
+    }
+}
