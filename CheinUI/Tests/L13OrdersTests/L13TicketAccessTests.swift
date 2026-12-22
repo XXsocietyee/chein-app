@@ -55,4 +55,26 @@ import Testing
     #expect(await L13Session().l13LoadTickets(data) == "signed-out")
     #expect(data.ticketReads == 0)
 }
+
+/// QA-379: a ticket without a code leads to the wallet, and back to it when the wallet is the page below.
+@MainActor @Test func aTicketWithoutACodeLeadsToTheWallet() {
+    let link = L13Session()
+    link.rootPage = "ticket-detail"
+    link.goTickets()
+    #expect(link.path.map(\.id) == ["ticket-wallet"])
+
+    let wallet = L13Session()
+    wallet.rootPage = "ticket-wallet"
+    wallet.go("ticket-detail", params: ["id": "gone"])
+    wallet.goTickets()
+    #expect(wallet.path.isEmpty)
+
+    let order = L13Session()
+    order.rootPage = "order-list"
+    order.go("order-detail", params: ["id": "o1"])
+    order.go("ticket-detail", params: ["id": "gone"])
+    order.goTickets()
+    #expect(order.path.map(\.id) == ["order-detail", "ticket-detail", "ticket-wallet"])
+    #expect(order.codeBlockReason(for: "gone") == L13Copy.focusMissing)
+}
 #endif

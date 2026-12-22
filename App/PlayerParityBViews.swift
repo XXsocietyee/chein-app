@@ -25,15 +25,15 @@ extension AppSession {
         guard UsageConsentEnvironment.policy.granted, let service = playerGapService, let context = currentRuntimeDependencyContext else {
             AnalyticsEventClientCache.client = nil; return nil
         }
-        let epoch = context.session.epoch, account = context.session.accountID
+        let epoch = context.session.epoch, account = context.session.accountID, host = context.baseURL
         let key = "\(account):\(epoch)"
         if let cached = AnalyticsEventClientCache.client, cached.key == key { return cached.value }
         let client = AnalyticsEventClient(accountID: account, store: AnalyticsDefaultsQueueStore(), isCurrent: { [weak self] in
             // No event is queued or posted before the privacy agreement is accepted, or after it is withdrawn.
             guard UsageConsentEnvironment.policy.granted, let now = self?.currentRuntimeDependencyContext else { return false }
             return now.session.epoch == epoch && now.session.accountID == account
-        }, mayTrack: { PrivacyAnalyticsGate.shared.mayTrack(accountID: account) },
-           mayFlush: { PrivacyAnalyticsGate.shared.mayFlush(accountID: account) },
+        }, mayTrack: { PrivacyAnalyticsGate.shared.mayTrack(accountID: account, baseURL: host) },
+           mayFlush: { PrivacyAnalyticsGate.shared.mayFlush(accountID: account, baseURL: host) },
            post: { [weak self] events -> AnalyticsBatchOutcome in
             let attribution = await self?.analyticsBatchAttribution() ?? [:]
             return await service.postAnalyticsBatch(events, attribution: attribution)

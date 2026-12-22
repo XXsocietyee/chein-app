@@ -77,6 +77,8 @@ final class L13Session: ObservableObject {
     @Published var path: [L13Hop] = []
     @Published var projectDestination: L13Hop?
     var rootBack: (@MainActor () -> Void)?
+    /// The page this lane was opened on.
+    var rootPage: String?
     /// The app's live provider; nil in previews, CheinHost and tests (the prototype samples stay).
     let data: L13OrdersData?
     @Published var orders: [L13Order]
@@ -185,6 +187,13 @@ final class L13Session: ObservableObject {
         path.removeLast()
         if zoomed { settleTick += 1 }
         pulse(.selection)
+    }
+
+    /// 去票夹 from a ticket: back when the wallet is the page below, otherwise the wallet opens.
+    func goTickets() {
+        let wallet = CheinLink.to("ticket-wallet")
+        let below = path.count > 1 ? path[path.count - 2].id : rootPage.map { CheinLink.to($0) }
+        if !path.isEmpty, below == wallet { back() } else { go(wallet) }
     }
 
     func openHold(_ actions: [L13HoldAction]) {

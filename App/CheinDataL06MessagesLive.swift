@@ -46,11 +46,6 @@ final class L06MessagesLive: L06MessagesData {
         }
     }
 
-    func chatDestination(conversationID: Int) -> AnyView? {
-        guard conversationID > 0, let session, session.account != nil else { return nil }
-        return session.socialConversationDestination(conversationID)
-    }
-
     private static func conversation(_ row: MessagingConversation) -> L06LiveConversation {
         let kind: L06LiveConversationKind
         switch row.kind {
@@ -333,7 +328,7 @@ enum L06MessagesLiveRegistration {
     }
 }
 
-/// Live data for the u3 chat pages (U3ChannelChatView, U3TeamChat), on the same engine the old `MessagingHistoryView`
+/// Live data for the chat pages (L06ChatView with a real conversation), on the same engine the old `MessagingHistoryView`
 /// uses: `messagingReader` + `MessagingHistory` for history, `messageSender(for:)` (`MessageActionCoordinator`) for text,
 /// `imExpandedCoordinator` for read and mute, `imSafetyCoordinator` for report / block / hide, `groupPollCoordinator`
 /// for polls and `socialMessageMediaReader` for pictures. No new endpoint; nothing is answered without the server.
@@ -563,17 +558,13 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
 
     // MARK: Report, block, hide (IMSafetyCoordinator: review, then confirm; an unknown outcome is read back)
 
-    func report(messageID: Int?, conversationID id: Int) async -> U3ChatLiveOutcome {
+    func report(messageID: Int?, reason: String, conversationID id: Int) async -> U3ChatLiveOutcome {
         sync()
         guard let session, let owner = session.imSafetyCoordinator(for: id) else { return .unavailable }
         owner.cancelReview()
-        let reviewed: Bool
-        if let messageID, messageID > 0 {
-            reviewed = owner.review(.report(conversationID: id, messageID: messageID))
-        } else {
-            reviewed = owner.reviewReport(messages: histories[id]?.messages ?? [])
-        }
-        guard reviewed else { return .unavailable }
+        // Without a message: the latest one somebody else sent (the source's `doReport`).
+        let target = messageID ?? IMSafetyAction.reportTarget(in: histories[id]?.messages ?? [], accountID: accountID)?.id
+        guard let target, owner.review(.reportWithReason(conversationID: id, messageID: target, reason: reason)) else { return .unavailable }
         return await run(owner)
     }
 
@@ -704,6 +695,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func pickPicture(conversationID id: Int) async -> U3ChatLivePick {
         sync()
         guard let session, let upload = session.imImageUploadCoordinator(for: id), upload.isCurrent, upload.isConfigured else { return .unavailable }
+        // A picture still uploading (the chat was closed and opened again) is left alone: clear() would turn it into
+        // an unknown outcome and abandonFailedUpload() would then drop an upload that is still running.
+        if upload.visibleState == .uploading { return .unavailable }
         let captured = accountKey
         upload.clear()
         // A failed or unanswered upload never became a message: record it rejected so a new choice can open.
@@ -730,7 +724,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
                                                                       pageNumber: page),
               still(captured) else { return nil }
         let rows = result.rows.filter { $0.id > 0 }.map {
-            U3ChatLiveRoute(topicID: $0.id, title: $0.name, detail: $0.addressName ?? "")
+            U3ChatLiveRoute(topicID: $0.id, title: $0.name, detail: $0.addressName ?? "",
+                            cover: $0.imageURL.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil })
         }
         return U3ChatLiveRoutePage(routes: rows, hasMore: result.hasMore)
     }
@@ -967,7 +962,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .system: kind = .system
         // The only place Core names the group bizKey: GroupPollContracts.swift `supportsGroupPolls` accepts exactly
         // `team_<id>` and `club_<id>` (the poll SQL snapshots team / club membership). A team is that parse with `team`;
-        // anything else stays a group. U3TeamChat says `team` itself and does not depend on this.
+        // anything else stays a group.
         case .group: kind = row.supportsGroupPolls && (row.counterparty?.bizKey ?? "").hasPrefix("team_") ? .team : .group
         case .direct, .merchant, .unknown: kind = .direct
         }

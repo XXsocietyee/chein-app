@@ -201,7 +201,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先由服务端验证扫码结果"
+            "value": "请先完成扫码验证"
           }
         }
       }
@@ -263,13 +263,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The reference image needs an accepted physical-width calibration before native tracking can start"
+            "value": "Add the reference image's real width before tracking can start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原生图像追踪开始前，需要提供并验收识别图的实际宽度"
+            "value": "开始图像追踪前，需要提供识别图的实际宽度"
           }
         }
       }

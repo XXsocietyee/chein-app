@@ -633,35 +633,61 @@ struct PostDetailView: View {
             .accessibilityAddTraits(.isButton)
     }
 
+    /// One line; at larger text sizes more lines when one is too narrow, so no icon covers a count.
     private var actionRow: some View {
-        HStack(spacing: 0) {
-            Button { like(force: false) } label: {
-                actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinPaper.ink2)
-            }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
-            Button {
-                replyTarget = nil
-                writing = true
-            } label: {
-                actionLabel(Image(systemName: "bubble.right"), countText(commentCount), tint: CheinPaper.ink2)
-            }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
-            if livePost == nil {
-                Button { repost() } label: {
-                    actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinPaper.ink2)
+        Group {
+            if typeSize >= .xLarge {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) { likeAct; replyAct; repostAct; shareAct }
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 0) { likeAct; replyAct }
+                        HStack(spacing: 0) { repostAct; shareAct }
+                    }
+                    VStack(alignment: .leading, spacing: 0) { likeAct; replyAct; repostAct; shareAct }
                 }
-                .buttonStyle(L06ChannelViewsPressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
+            } else {
+                HStack(spacing: 0) { likeAct; replyAct; repostAct; shareAct }
             }
-            Button { stageShare() } label: {
-                actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinPaper.ink2)
-            }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
         }
         .padding(.leading, -CheinRadius.xs)
+    }
+
+    private var likeAct: some View {
+        Button { like(force: false) } label: {
+            actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinPaper.ink2)
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+    }
+
+    private var replyAct: some View {
+        Button {
+            replyTarget = nil
+            writing = true
+        } label: {
+            actionLabel(Image(systemName: "bubble.right"), countText(commentCount), tint: CheinPaper.ink2)
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
+    }
+
+    @ViewBuilder
+    private var repostAct: some View {
+        if livePost == nil {
+            Button { repost() } label: {
+                actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinPaper.ink2)
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
+        }
+    }
+
+    private var shareAct: some View {
+        Button { stageShare() } label: {
+            actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinPaper.ink2)
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
     }
 
     private func actionLabel(_ icon: some View, _ value: String, tint: Color) -> some View {

@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image check code"
+            "value": "Image checksum"
           }
         },
         "zh-Hans": {

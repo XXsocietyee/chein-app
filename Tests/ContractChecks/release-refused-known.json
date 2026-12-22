@@ -1194,12 +1194,6 @@
  "/api/play/route-action": [
   "App/PlayRouteMapView.swift"
  ],
- "/api/privacy/analytics/set": [
-  "Core/PrivacyAnalyticsPreference.swift"
- ],
- "/api/privacy/analytics/state": [
-  "Core/PrivacyAnalyticsPreference.swift"
- ],
  "/api/privacy/data-copy/download": [
   "CheinUI/Sources/L15Account/MyDataCopyModel.swift"
  ],

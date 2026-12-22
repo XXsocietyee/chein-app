@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Shown only after Photos has saved this exact card.
@@ -55,24 +56,26 @@ struct RoamShareAlbumGuideView: View {
 enum RoamShareAlbumGuideCopy {
     /// MP `_shareCopy`: date or 今天, shops, km, explore percent, `#城瘾CityFog`. A missing metric reads 0.
     /// Zone, photos and medal names never enter the line.
-    static func text(_ copy: RoamShareAlbumGuideState.Copy, locale: Locale) -> String {
+    static func text(_ copy: RoamShareAlbumGuideState.Copy, locale: Locale, now: Date = Date(),
+                     zone: TimeZone = CheinZone.player) -> String {
         String(
             format: appLocalized("roam.share.square.copy", locale: locale),
-            dateWord(copy.recordedAt, locale: locale),
+            dateWord(copy.recordedAt, locale: locale, now: now, zone: zone),
             max(0, copy.shops ?? 0),
             kilometerArgument(copy.kilometers),
             max(0, copy.explorationPercent ?? 0))
     }
 
-    /// Current-session walks say 今天. An earlier day uses the China `M月D日` the history card stores.
-    private static func dateWord(_ date: Date?, locale: Locale) -> String {
+    /// Current-session walks say 今天. An earlier day is `M月D日`, as the history card prints it.
+    private static func dateWord(_ date: Date?, locale: Locale, now: Date, zone: TimeZone) -> String {
         guard let date else { return ChannelCopy.text("今天", "Today", locale: locale) }
-        // QA-261: one China-day rule for 今天 and the date, in both languages.
-        if RoamShanghaiCalendar.isToday(date) { return ChannelCopy.text("今天", "Today", locale: locale) }
+        // CheinZone rule 1 (replaces QA-261): one phone-day rule for 今天 and the date, in both languages.
+        let zone = CheinZone.fixed(zone)
+        if CheinZone.calendar(zone).isDate(date, inSameDayAs: now) { return ChannelCopy.text("今天", "Today", locale: locale) }
         if ChannelCopy.isChinese(locale) {
-            return LocaleDisplay.monthDay(date, locale: locale, timeZone: RoamShanghaiCalendar.timeZone)
+            return LocaleDisplay.monthDay(date, locale: locale, timeZone: zone)
         }
-        return RoamShanghaiCalendar.formatted(date, .dateTime.month(.abbreviated).day().locale(locale))
+        return CheinZone.formatted(date, .dateTime.month(.abbreviated).day().locale(locale), zone: zone)
     }
 
     /// `formatDistance` prints one decimal. A missing distance is the metric fallback 0, not `0.0`.
