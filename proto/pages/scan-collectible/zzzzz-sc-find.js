@@ -23,8 +23,10 @@
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // counter codes: A–Z and 2–9 without I and O
   // the same rule as the native page: capitals, spaces and dashes ignored, only the code alphabet, six at most
   const normCode = (s) => String(s || '').toUpperCase().split('').filter((c) => ABC.includes(c)).join('').slice(0, 6);
-  const HOURS = { c9: '每天 20:00 – 24:00', c12: '每周五 19:00 – 24:00' };
-  const ENDS = { c2: '12月15日结束了', c7: '10月8日结束了', c10: '2月12日结束了' };
+  // the end date comes from the item's window (the server's window.endsAt); without one the line says 已经结束了.
+  // A hidden object gets only its hint from the server, never its hours.
+  const endedLine = (it) => { const m = String(it.win || '').match(/–\s*(\S+)\s*$/); return m ? m[1] + '结束了' : '已经结束了'; };
+  const NO_LOCATION = '没看清你的位置，打柜台上的码';
   // what the person did in this visit; the tick itself is never kept between visits
   const MINE = { rec: {}, gone: {}, no: {} };
 
@@ -234,7 +236,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 
   /* ---------- sc-find ---------- */
   const OLD = ['coaching', 'low-light', 'placed', 'object', 'consent', 'collected', 'hidden', 'already', 'not-here', 'ended'];
-  const NEW = ['code', 'wrong-code', 'too-dark', 'no-camera', 'no-ar', 'offline', 'not-open', 'loading'];
+  const NEW = ['code', 'wrong-code', 'no-location', 'too-dark', 'no-camera', 'no-ar', 'offline', 'not-open', 'loading'];
   const pick = (state, params) => SC.item(state === 'hidden' ? 'c9' : state === 'ended' ? 'c2' : (params.id || 'c1'));
 
   function shop(state, it, p) {
@@ -267,14 +269,14 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       ${gotText(it, find)}
       ${opt.button ? `<div class="scf-bt"><button class="scf-wb"${at({ push: 'sc-collection' })}>看我的收藏</button></div>` : ''}</div>`;
   }
-  function code(it, bad) {
+  function code(it, bad, why) {
     return `<div class="scf cod" data-scf-page="code" data-id="${esc(it.id)}">
       ${top('back')}
       ${objHtml(it, 'dark', '还没亮起来的' + it.name)}
       <div class="scf-tx"><div class="scf-bh">柜台上有六位码</div>
         <div class="scf-six${bad ? ' bad' : ''}"><span></span><span></span><span></span><span></span><span></span><span></span>
           <input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="柜台上的六位码" value="${bad ? 'AB3C9E' : ''}"></div>
-        <div class="scf-msg" aria-live="polite">${bad ? '这个码不对，再看看柜台上的卡' : ''}</div></div>
+        <div class="scf-msg" aria-live="polite" data-why="${why ? esc(why) : ''}">${bad ? '这个码不对，再看看柜台上的卡' : (why ? esc(why) : '')}</div></div>
       <div class="scf-go"><button class="scf-wb off" disabled data-sc="scf-take-code">收下</button></div>
       <div class="scf-kbd" aria-hidden="true"></div></div>`;
   }
@@ -293,9 +295,10 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     switch (state) {
       case 'collected': case 'already': return got(it, findOf(it) || { no: it.n }, { button: true });
       case 'code': case 'wrong-code': return code(it, state === 'wrong-code');
+      case 'no-location': return code(it, false, NO_LOCATION);
       case 'not-here': return outline(it, { h: esc(it.shop), s: esc(it.addr), btn: goShop(it) });
-      case 'hidden': return outline(it, { h: esc(it.hint || it.shop), s: esc(HOURS[it.id] || '每天 20:00 – 24:00') });
-      case 'ended': return outline(it, { h: esc(it.name), s: esc(ENDS[it.id] || '12月15日结束了') });
+      case 'hidden': return outline(it, { h: esc(it.hint || it.shop) });
+      case 'ended': return outline(it, { h: esc(it.name), s: esc(endedLine(it)) });
       case 'no-camera': return outline(it, { h: '没有相机权限', s: '可以打柜台上的码', btn: `<button class="scf-wb" data-sc="scf-code">打柜台上的码</button><button class="scf-tb"${at({ toast: '正在打开设置' })}>去设置</button>` });
       case 'loading': return outline(it, { h: '', spin: true, nogo: true, noObj: true });
       case 'not-open': return outline(it, { h: '还没开放', s: '收藏品还没上线', nogo: true, noObj: true, btn: `<button class="scf-wb"${at({ back: '' })}>返回</button>` });
@@ -314,7 +317,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       if (v !== last) { wrong = false; last = v; }
       cells.forEach((c, i) => { c.textContent = v[i] || ''; c.className = v[i] ? 'f' : (i === v.length ? 'c' : ''); });
       six.classList.toggle('bad', wrong);
-      if (!wrong) msg.textContent = '';
+      if (!wrong) msg.textContent = msg.dataset.why || '';
       const ok = v.length === 6 && !wrong; go.disabled = !ok; go.classList.toggle('off', !ok);
       if (K) K.to({ sil: 1 - v.length / 6 * 0.72 }, 260);
       else { const f = root.querySelector('.scf-flat'); if (f) f.style.opacity = String(0.55 + v.length / 6 * 0.45); }
@@ -364,7 +367,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       if (state === 'not-open') return outline(it, { h: '还没开放', s: '收藏品还没上线', nogo: true, noObj: true, back: true, btn: `<button class="scf-wb"${at({ back: '' })}>返回</button>` });
       const found = !(state === 'locked' || state === 'locked-hidden') && !MINE.gone[it.id] && (it.found || it.id === 'c9' || MINE.no[it.id]);
       if (!found) {
-        if (state === 'locked-hidden' || it.rar === 'hidden') return outline(it, { h: esc(it.hint || it.shop), s: esc(HOURS[it.id] || '每天 20:00 – 24:00'), back: true });
+        if (state === 'locked-hidden' || it.rar === 'hidden') return outline(it, { h: esc(it.hint || it.shop), back: true });
         return outline(it, { h: esc(it.shop), s: esc(it.addr), btn: goShop(it), back: true });
       }
       return got(it, findOf(it) || { no: it.n }, { back: true, button: false });
