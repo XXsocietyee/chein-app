@@ -161,6 +161,9 @@ enum L18RootParams {
 
 @MainActor
 public enum CheinApp {
+    /// True only under `CheinAppRoot(previewPage:)` (CheinHost and #Preview): no live session, fixture pages.
+    static var previewHost = false
+
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
@@ -168,6 +171,10 @@ public enum CheinApp {
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
             guard let lane = CheinLane.owner[id] else { return nil }
+            // The review host / previews have no notification behind a bare ticket link: they open the entry code itself.
+            if CheinApp.previewHost, id == "ticket-detail" {
+                return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
+            }
             // Legacy notifications use k1 or omit the ID. Let the user select a ticket.
             if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
                 return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary())
@@ -215,6 +222,7 @@ public struct CheinAppRoot: View {
         self.open = nil
         self.destination = nil
         self.login = .preview
+        CheinApp.previewHost = true
         CheinApp.install(lang: lang)
     }
 

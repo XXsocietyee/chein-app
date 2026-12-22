@@ -189,7 +189,7 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
-        .padding(.top, -CheinSpace.side)
+        // No negative top inset: it pulled the first card up into the large title (parity 1224).
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
         .l16SwipeBack(enabled: sheet == nil && historyItem == nil)
