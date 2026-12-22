@@ -267,7 +267,7 @@ jobs:
           exit 1
   blank-gate:
     # states=all: merge the shard tables into one job summary + artifact and publish it for cloud lanes.
-    # With the gate: a run that was refused a Mac has no shard reports to merge.
+    # Behind the same Mac gate as `shots`: a refused run starts neither the shards nor this merge.
     needs: [gate, shots]
     if: always() && needs.gate.outputs.mac == 'true' && github.event.inputs.states == 'all'
     runs-on: ubuntu-latest
