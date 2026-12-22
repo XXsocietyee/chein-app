@@ -45,7 +45,8 @@ import SwiftUI
     private var stationBGMOn: Bool { PlaySoundSettings.shared.musicOn }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var body: some View {
-        Group {
+        // QA-093: one stable view (not a `Group`), so the device sheet host below appears and leaves once, not per branch.
+        ZStack {
             if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
             else if let refusal = model.refusal { PlayBusinessRefusalView(refusal: refusal) }
             else { currentContent }

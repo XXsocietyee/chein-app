@@ -55,9 +55,10 @@ import PhotosUI
         guard supported.contains(kind) else { throw PlayExperienceError.disabled }
         switch kind {
         case .photo, .scan:
-            guard cameraReply == nil, !authorizationInFlight, !sheetHosts.isEmpty, UIImagePickerController.isSourceTypeAvailable(.camera), UIImagePickerController.isCameraDeviceAvailable(.rear) else { throw PlayExperienceError.unsupported }
+            guard cameraReply == nil, !authorizationInFlight, let host = sheetHosts.last, UIImagePickerController.isSourceTypeAvailable(.camera), UIImagePickerController.isCameraDeviceAvailable(.rear) else { throw PlayExperienceError.unsupported }
             guard let purpose = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String, !purpose.isEmpty else { throw PlayExperienceError.disabled }
-            cameraGeneration &+= 1; let generation = cameraGeneration
+            // QA-093: the asking host is remembered before the permission prompt, so a page that leaves meanwhile sees it.
+            cameraGeneration &+= 1; let generation = cameraGeneration; captureHost = host
             let allowed: Bool
             switch AVCaptureDevice.authorizationStatus(for: .video) {
             case .authorized: allowed = true
@@ -72,9 +73,8 @@ import PhotosUI
             authorizationInFlight = false
             guard allowed else { throw PlayExperienceError.disabled }
             guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { throw CancellationError() }
-            // The host may have left while the permission prompt was up.
-            guard let host = sheetHosts.last else { throw PlayExperienceError.unsupported }
-            captureHost = host
+            // The asking host may have left while the permission prompt was up: never open the camera on another page.
+            guard sheetHosts.contains(host) else { throw PlayExperienceError.unsupported }
             let bytes: Data = try await withCheckedThrowingContinuation { cameraReply = $0; showingCamera = true }
             if kind == .photo { return .photo(bytes, mimeType: "image/jpeg") }
             let request = VNDetectBarcodesRequest(); request.symbologies = [.qr]
@@ -183,7 +183,9 @@ import PhotosUI
     }
     func presentsSheets(_ id: UUID) -> Bool { sheetHosts.last == id }
     /// QA-093: true while device work started on another host that is still mounted, such as the page just pushed
-    /// over `id`. A page that leaves then keeps that work running instead of cancelling it.
+    /// over `id`: a camera / library wait, its permission prompt, or this provider's own location / motion read.
+    /// A page that leaves then keeps that work running instead of cancelling it. A location fix that goes through
+    /// `RuntimePlayDeviceProvider.location` does not pass through here, so this check does not see it.
     func runsCaptureForAnotherHost(_ id: UUID) -> Bool {
         guard let captureHost, captureHost != id, sheetHosts.contains(captureHost) else { return false }
         return cameraReply != nil || authorizationInFlight || locationReply != nil || motionReply != nil
