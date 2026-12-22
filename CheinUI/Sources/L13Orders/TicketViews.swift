@@ -391,9 +391,13 @@ struct L13TicketWalletView: View {
     /// Live: the server-issued entry code for the flipped ticket (memory only) and its lifetime.
     @State private var liveCode: String?
     @State private var liveCodeSeconds = 0
+    /// The ticket to open on (`params.focusId`, MP `registrationId` from 参与记录 · 报名凭证); nil opens the deck.
+    let focus: String?
 
-    init(state: String) {
+    init(state: String, focus: String? = nil) {
         self.state = state
+        let focus = focus?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.focus = (focus?.isEmpty ?? true) ? nil : focus
         _live = State(initialValue: state)
         let tickets = L13Fixtures.tickets
         var startIndex = 0
@@ -420,7 +424,7 @@ struct L13TicketWalletView: View {
     private var showsDeck: Bool {
         switch live {
         case "normal", "flipped", "qr-error", "locked": true
-        case "loading", "empty", "error", "signed-out", "focus-missing": false
+        case "loading", "focus-loading", "empty", "error", "signed-out", "focus-missing": false
         default: false
         }
     }
@@ -443,7 +447,7 @@ struct L13TicketWalletView: View {
                                 .padding(.top, 10)
                             if showStart {
                                 startButton
-                                    .padding(.horizontal, 20)
+                                    .padding(.horizontal, CheinSpace.side)
                                     .padding(.top, 14)
                             }
                         } else {
@@ -482,10 +486,31 @@ struct L13TicketWalletView: View {
 
     /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state.
     private func reloadLive() async {
-        guard state == "normal", let data = session.data else { return }
-        live = "loading"
+        guard state == "normal" else { return }
+        guard let data = session.data else {
+            // Samples: a focused open still lands on its ticket (or the focus-missing block).
+            if focus != nil { settleFocus() }
+            return
+        }
+        // `focus-loading`: opened for one ticket, the skeleton says it is being found.
+        live = focus == nil ? "loading" : "focus-loading"
         live = await session.l13LoadTickets(data)
-        index = min(index, max(tickets.count - 1, 0))
+        if live == "normal", focus != nil {
+            settleFocus()
+        } else {
+            index = min(index, max(tickets.count - 1, 0))
+        }
+    }
+
+    /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.
+    private func settleFocus() {
+        guard let focus else { return }
+        if let found = tickets.firstIndex(where: { $0.id == focus || $0.orderID == focus }) {
+            index = found
+            live = "normal"
+        } else {
+            live = "focus-missing"
+        }
     }
 
     private func retryLive() {
@@ -505,7 +530,7 @@ struct L13TicketWalletView: View {
                     if current.team != nil && !flipped { teamSlot }
                     deck(height: L13PresentMetrics.deckHeight)
                     if showStart {
-                        startButton.padding(.horizontal, 20)
+                        startButton.padding(.horizontal, CheinSpace.side)
                     }
                 } else {
                     status
@@ -545,6 +570,23 @@ struct L13TicketWalletView: View {
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(L13Copy.loadingTickets.text(lang)))
+        case "focus-loading":
+            // `.tb2-wsk` with its caption: the same skeleton card, 正在找到这张票 12 pt under it.
+            VStack(spacing: 12) {
+                L13Bone(radius: 24)
+                    .aspectRatio(L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight, contentMode: .fit)
+                    .frame(maxWidth: L13PresentMetrics.deckWidth)
+                Text(L13StateCopy.findingTicket.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L13StateCopy.findingTicket.text(lang)))
         case "error":
             L13BusyStatus(title: L13StateCopy.walletError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                 retryLive()
@@ -579,7 +621,7 @@ struct L13TicketWalletView: View {
                 .buttonStyle(CheinPaperRowStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "打开我的队伍，\(team.title.zh)，\(team.count)", en: "Open my team, \(team.title.en), \(team.count)").text(lang)))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .transition(.opacity)
             .animation(CheinMotion.glass, value: current.id)
         }
@@ -1022,6 +1064,11 @@ struct L13TicketWalletView: View {
             flipped = false
             live = "signed-out"
             session.pulse(.warning)
+        case .alreadyUsed:
+            liveCode = nil
+            qr = "idle"
+            flipped = false
+            session.toast(L13ReadOnlyRules.alreadyCheckedIn, haptic: .warning)
         case .failed(let message):
             liveCode = nil
             qr = "error"
@@ -1679,7 +1726,8 @@ struct L13TicketDetailView: View {
                 } else if live == "error" {
                     Text(L13Copy.codeMissing.text(lang))
                 } else {
-                    Text(CheinCopy(zh: "\(left) 秒后自动刷新", en: "Refreshes in \(left) s").text(lang))
+                    let seconds = Self.paddedSeconds(left, total: total)
+                    Text(CheinCopy(zh: "\(seconds) 秒后自动刷新", en: "Refreshes in \(seconds) s").text(lang))
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                 }
@@ -1701,6 +1749,14 @@ struct L13TicketDetailView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The countdown's seconds padded with figure spaces to the width of `total`, so 10 → 9 does not move the line
+    /// (with monospaced digits a figure space is one digit wide).
+    static func paddedSeconds(_ left: Int, total: Int) -> String {
+        let value = String(max(0, left))
+        let width = String(max(total, left, 0)).count
+        return String(repeating: "\u{2007}", count: max(0, width - value.count)) + value
     }
 
     /// `R.list([{ icon: 'doc', title: 订单, sub: order no }])` — long-press copies the number.
@@ -1852,6 +1908,9 @@ struct L13TicketDetailView: View {
         case .needsSignIn:
             // The prototype's signed-out block (入场码暂不可出示 · 登录购票的账号后出示入场码).
             live = "signed-out"
+            session.pulse(.warning)
+        case .alreadyUsed:
+            live = "used"
             session.pulse(.warning)
         case .failed(let message):
             live = "error"
@@ -2043,22 +2102,20 @@ struct L13CoverHost: View {
                 item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) },
                 item(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
             ]
-        case .ticketMenu(let refundOrderID):
-            [
-                item(L13Copy.viewOrder) {
-                    let ticket = session.currentTicket
-                    session.orderID = ticket.orderID
-                    session.go(CheinLink.to("order-detail"))
-                },
-                item(L13Copy.requestTicketRefund, closes: refundOrderID != nil) {
-                    if let refundOrderID {
-                        session.go(CheinLink.to("refund"), params: ["id": refundOrderID])
-                    } else {
-                        stack.append(L13Cover(body: .refund))
+        case .ticketMenu:
+            // O8: the ticket wallet only reads; a refund is asked for from the order (申请退款), not here.
+            L13ReadOnlyRules.ticketMenu.map { (kind) -> L13CoverItem in
+                switch kind {
+                case .viewOrder:
+                    item(L13Copy.viewOrder) {
+                        let ticket = session.currentTicket
+                        session.orderID = ticket.orderID
+                        session.go(CheinLink.to("order-detail"))
                     }
-                },
-                item(L13Copy.contact, closes: false) { stack.append(L13Cover(body: .service)) }
-            ]
+                case .contactSupport:
+                    item(L13Copy.contact, closes: false) { stack.append(L13Cover(body: .service)) }
+                }
+            }
         case .couponMenu:
             [
                 item(L13Copy.couponPrefs) { session.go(CheinLink.to("settings")) },
@@ -2162,6 +2219,10 @@ struct L13CoverHost: View {
                 closeTop()
                 session.go(CheinLink.to("channel-chat"), params: ["name": L13Copy.cheinSupport.zh])
             }
+            serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
+                closeTop()
+                CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
+            }
             serviceRow(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
                 closeTop()
                 session.go(CheinLink.to("complaint"))
@@ -2183,7 +2244,7 @@ struct L13CoverHost: View {
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
             L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
-            L13KVRow(label: L13Copy.validUntil.text(lang), value: coupon.date.text(lang))
+            L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
             CheinButton(L13Copy.navigateStore.text(lang), kind: .secondary, haptic: .light) {
                 stack.append(L13Cover(body: .map(coupon.shop ?? coupon.merchant)))
             }
@@ -2295,4 +2356,8 @@ struct L13CoverItem: Identifiable {
 
 #Preview("入场码") {
     L13OrdersRoot(pageID: "ticket-detail", state: "normal")
+}
+
+#Preview("ticket-wallet · focus-loading") {
+    L13OrdersRoot(pageID: "ticket-wallet", state: "focus-loading")
 }

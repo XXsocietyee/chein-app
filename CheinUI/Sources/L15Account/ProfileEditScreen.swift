@@ -11,11 +11,14 @@ struct ProfileEditScreen: View {
     /// Live provider failure text for the 资料没有保存 banner (nil = prototype copy).
     @State private var liveFailure: CheinCopy?
     @State private var reloadTick = 0
+    /// The server offers phone linking; previews always do.
+    @State private var linkOffered = false
+    @State private var linking = false
     private let avatarSize: CGFloat = 111 // .member-ava and its loading placeholder
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
+        _phase = State(initialValue: ProfilePhoneLink.sampleStates.contains(state) ? "normal" : state)
     }
 
     var body: some View {
@@ -103,6 +106,13 @@ struct ProfileEditScreen: View {
             }
         }
         .task(id: reloadTick) { await liveLoad() }
+        .task(id: phase == "normal") {
+            guard phase == "normal", let data = L15ALive.data else { return }
+            linkOffered = await data.phoneLinkOffered()
+        }
+        .cheinSheet(isPresented: $linking, kind: .tall) {
+            ProfilePhoneLink.form(state: state, finish: linkFinished)
+        }
         .task(id: phase) {
             if phase == "refreshing" {
                 try? await Task.sleep(for: .seconds(1.4))
@@ -132,6 +142,9 @@ struct ProfileEditScreen: View {
         .onAppear {
             guard !prepared else { return }
             prepared = true
+            #if DEBUG
+            if ProfilePhoneLink.sampleStates.contains(state) { ProfilePhoneLink.seed(state, hub) { linking = true } }
+            #endif
             if state == "editing" {
                 // proto bind: the 个人介绍 sheet rises 480 ms after the page lands.
                 Task { @MainActor in
@@ -236,17 +249,21 @@ struct ProfileEditScreen: View {
             }
             hero
             profileGroup(0) {
-                ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: { nameSheet() })
+                ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: { editForm("nick") })
                 ProfileLine(
                     title: C("个人介绍", "Bio"),
                     detail: shown.intro.isEmpty ? nil : C(shown.intro, shown.intro),
                     trailing: shown.intro.isEmpty ? C("未填写", "Not set") : nil,
                     trailingEmpty: shown.intro.isEmpty,
-                    action: intro
+                    action: { editForm("bio") }
                 )
             }
             profileGroup(1) {
-                ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, action: phoneSheet)
+                if hub.profile.phoneJoining, shown.phone.isEmpty {
+                    AccountPhoneJoiningRow()
+                } else {
+                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneSheet)
+                }
             }
             profileGroup(2) {
                 ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
@@ -275,7 +292,7 @@ struct ProfileEditScreen: View {
                     detail: C("昵称已被占用，请换一个", "That nickname is taken, please choose another"),
                     actionTitle: C("改昵称", "Change nickname")
                 ) {
-                    nameSheet()
+                    hub.go("profile-edit", params: ["from": "profile", "focus": "nick", "taken": "1"], state: "f-error")
                 }
             }
         }
@@ -287,9 +304,7 @@ struct ProfileEditScreen: View {
     // The page inserts a 14 pt spacer in addition to the shared group margin.
     private func profileGroup<Rows: View>(_ index: Int, @ViewBuilder rows: () -> Rows) -> some View {
         let group = VStack(spacing: 0, content: rows)
-        return AccountGroup(rise: index) {
-            group.padding(.vertical, AccountMetrics.stackGap)
-        }
+        return AccountGroup(rise: index) { group }
         .padding(.top, index == 0 ? 0 : 14)
     }
 
@@ -439,6 +454,12 @@ struct ProfileEditScreen: View {
         shown.phone.isEmpty ? C("未绑定", "Not linked") : C(shown.maskedPhone, shown.maskedPhone)
     }
 
+    /// Only with phone linking on: without it the row stays exactly as it was.
+    private var spokenPhone: String? {
+        guard !shown.phone.isEmpty, linkOffered || L15ALive.data == nil else { return nil }
+        return CheinPhoneLinkText.spoken(shown.maskedPhone)
+    }
+
     private var prefChips: [CheinCopy] {
         shown.prefs.map { C($0, ProfilePrefs.english[$0] ?? $0) }
     }
@@ -498,20 +519,20 @@ struct ProfileEditScreen: View {
 
     private func phoneSheet() {
         if L15ALive.data != nil {
-            hub.say(L15AProfileCache.notHere, haptic: .warning)
+            guard linkOffered else {
+                hub.say(L15AProfileCache.notHere, haptic: .warning)
+                return
+            }
+            // 解除绑定 stays with support: the app has no call for it.
+            if shown.phone.isEmpty { linking = true }
+            else { hub.choose(C("手机号", "Phone number"), [AccountAction(title: C("更换手机号", "Change phone number")) { linking = true }]) }
             return
         }
         if shown.phone.isEmpty {
-            hub.choose(C("手机号", "Phone number"), [
-                AccountAction(title: C("使用微信绑定的手机号", "Use the phone number linked to WeChat")) {
-                    hub.profile.phone = AccountSample.devicePhone
-                    hub.say(C("已绑定手机号", "Phone number linked"))
-                },
-                AccountAction(title: C("输入其他手机号", "Enter another phone number")) { hub.go("login") }
-            ])
+            linking = true
         } else {
             hub.choose(C("手机号", "Phone number"), [
-                AccountAction(title: C("更换手机号", "Change phone number")) { hub.go("login") },
+                AccountAction(title: C("更换手机号", "Change phone number")) { linking = true },
                 AccountAction(title: C("解除绑定", "Unlink"), destructive: true) {
                     hub.ask(
                         C("解除绑定手机号？", "Unlink phone number?"),
@@ -527,7 +548,38 @@ struct ProfileEditScreen: View {
         }
     }
 
+    private func linkFinished(_ result: CheinPhoneLinkResult) {
+        linking = false
+        switch result {
+        case .linked(let masked, let memberChanged):
+            hub.profile.phone = masked
+            hub.profile.phoneJoining = false
+            hub.say(CheinPhoneLinkText.linked)
+            // The other account was kept: its own profile is read again. Otherwise unsaved edits stay on the page.
+            if memberChanged, let data = L15ALive.data {
+                data.discardStagedPhotos()
+                reloadTick += 1
+            }
+        case .contactSupport(let reviewOpen):
+            if reviewOpen { hub.profile.phoneJoining = true }
+            ProfilePhoneLink.contact(hub)
+        case .expired:
+            hub.say(CheinPhoneLinkText.expired, haptic: .warning)
+        case .signInAgain(let masked):
+            ProfilePhoneLink.askSignInAgain(hub, masked)
+        case .unavailable:
+            linkOffered = false
+            hub.say(CheinPhoneLinkText.unavailable, haptic: .warning)
+        case .payWith, .closed:
+            break
+        }
+    }
+
     private func intro() { hub.present(IntroSheet(), form: true) }
+    /// 昵称 / 个人介绍 open the 编辑资料 kit form (proto forms-1219g profile-edit), seeded from this profile.
+    private func editForm(_ focus: String) {
+        hub.go("profile-edit", params: ["from": "profile", "focus": focus], state: "f-filled")
+    }
     private func nameSheet(probe: ProfileNickProbe = .idle) { hub.present(NameSheet(probe: probe), form: true) }
     private func picsSheet() {
         if L15ALive.data != nil {
@@ -1025,6 +1077,8 @@ private struct WeChatSheet: View {
 
 private struct PrefsSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    /// The 编辑资料 form edits its own copy; nil writes the profile directly.
+    var target: Binding<[String]>? = nil
     @State private var selected: [String] = []
     @State private var seeded = false
 
@@ -1038,7 +1092,7 @@ private struct PrefsSheet: View {
 
     var body: some View {
         ProfileEditor(title: C("路线偏好", "Route preferences"), onConfirm: {
-            hub.profile.prefs = selected
+            if let target { target.wrappedValue = selected } else { hub.profile.prefs = selected }
             hub.dismissOverlays()
             hub.say(C("路线偏好已更新", "Route preferences updated"))
         }) {
@@ -1061,7 +1115,7 @@ private struct PrefsSheet: View {
         .onAppear {
             guard !seeded else { return }
             seeded = true
-            selected = hub.profile.prefs
+            selected = target?.wrappedValue ?? hub.profile.prefs
         }
     }
 }
@@ -1108,6 +1162,8 @@ private struct ProfileLine: View {
     var pictures: [String] = []
     var trailing: CheinCopy?
     var trailingEmpty: Bool = false
+    /// VoiceOver's version of `trailing` when the text is not speakable (a masked number).
+    var spokenTrailing: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -1145,6 +1201,7 @@ private struct ProfileLine: View {
                         .foregroundStyle(trailingEmpty ? CheinColor.textTertiary : CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.trailing)
+                        .accessibilityLabel(Text(spokenTrailing ?? hub.text(trailing)))
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -1188,3 +1245,263 @@ private struct ProfileLine: View {
     }
 }
 
+
+// MARK: - 编辑资料 · kit form (proto zzzzz-forms-1219g/10-forms.js W('profile-edit'))
+
+/// 昵称 · 个人介绍 · 路线偏好 · 常驻城市 on the form kit, 保存 docked. Pushed from the profile rows
+/// (`params["from"] == "profile"`, seeded from the profile) or opened straight on a kit state. The page's older
+/// states map onto the kit: editing → f-focused, submitting / nick-checking → f-loading, nick-error / save-taken → f-error.
+struct ProfileKitForm: View {
+    @EnvironmentObject private var hub: AccountHub
+    let state: String
+    let params: [String: String]
+    @State private var nick = ""
+    @State private var bio = ""
+    @State private var prefs: [String] = []
+    @State private var city = ""
+    /// The saved nickname (a taken check never flags the player's own name).
+    @State private var original = ""
+    /// The nickname the server (or the sample list) refused; the error clears as soon as the text changes.
+    @State private var takenName: String?
+    @State private var nickCap = 16
+    @State private var bioCap = 60
+    @State private var busy: Bool
+    @State private var seeded = false
+    @State private var citySheet = false
+    @FocusState private var nickFocus: Bool
+    @FocusState private var bioFocus: Bool
+
+    init(state: String, params: [String: String]) {
+        self.state = state
+        self.params = params
+        _busy = State(initialValue: state == "f-loading")
+    }
+
+    static func kitState(_ state: String) -> String? {
+        switch state {
+        case "f-empty", "f-focused", "f-filled", "f-error", "f-loading": return state
+        case "editing": return "f-focused"
+        case "submitting", "nick-checking": return "f-loading"
+        case "nick-error", "save-taken": return "f-error"
+        default: return nil
+        }
+    }
+
+    static let takenCopy = C("这个昵称已被使用", "That nickname is already taken")
+
+    static let cities: [(zh: String, en: String, code: String)] = [
+        ("上海", "Shanghai", "沪"), ("北京", "Beijing", "京"), ("杭州", "Hangzhou", "浙"), ("苏州", "Suzhou", "苏"),
+        ("成都", "Chengdu", "川"), ("广州", "Guangzhou", "粤"), ("深圳", "Shenzhen", "粤"), ("南京", "Nanjing", "苏"),
+        ("武汉", "Wuhan", "鄂"), ("西安", "Xi’an", "陕"), ("重庆", "Chongqing", "渝"), ("厦门", "Xiamen", "闽")
+    ]
+
+    /// Prototype values only outside the live app and only when the page was opened on a kit state directly.
+    private var fixture: Bool {
+        L15ALive.data == nil && params["from"] == nil && CheinData.showsSample("profile-edit")
+    }
+
+    private var trimmed: String { nick.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var nickError: CheinCopy? {
+        if let takenName, takenName == trimmed { return Self.takenCopy }
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.contains(where: { "<>{}\\".contains($0) }) {
+            return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
+        }
+        // Live: the server decides whether a nickname is taken when 保存 is tapped.
+        if L15ALive.data == nil, AccountSample.takenNicknames.contains(trimmed), trimmed != original { return Self.takenCopy }
+        return nil
+    }
+
+    private var ready: Bool {
+        trimmed.count >= 2 && trimmed.count <= nickCap && nickError == nil && bio.count <= bioCap
+    }
+
+    var body: some View {
+        AccountScreen {
+            AccountNav()
+                .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    AccountLargeTitle(title: C("编辑资料", "Edit profile"), subtitle: C("其他玩家在你的主页看到", "Other players see this on your profile"))
+                    VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                        fields
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                }
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .cheinFormDock {
+                CheinCapsuleButton(hub.text(C("保存", "Save")), isLoading: busy) { save() }
+                    .disabled(!ready && !busy)
+            }
+        }
+        .onAppear(perform: seed)
+        .task { await liveLoad() }
+        .cheinSheet(isPresented: $citySheet, kind: .tall) {
+            CheinSearchSheet(
+                title: hub.text(C("常驻城市", "Home city")),
+                options: Self.cities.map { CheinPickerOption(id: $0.zh, title: hub.text(C($0.zh, $0.en)), code: $0.code) },
+                selectedID: city.isEmpty ? nil : city
+            ) { option in
+                city = option.id
+                citySheet = false
+            }
+        }
+    }
+
+    @ViewBuilder private var fields: some View {
+        CheinTextField(
+            hub.text(C("昵称", "Nickname")),
+            text: $nick,
+            helper: hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")),
+            limit: nickCap,
+            rule: CheinFieldRule(minLength: 2, maxLength: nickCap),
+            error: nickError.map(hub.text),
+            keyboard: .name,
+            focus: $nickFocus,
+            onSubmit: { bioFocus = true }
+        )
+        CheinTextField(
+            hub.text(C("个人介绍（选填）", "Bio (optional)")),
+            text: $bio,
+            limit: bioCap,
+            rule: CheinFieldRule(required: false, maxLength: bioCap),
+            multiline: true,
+            focus: $bioFocus
+        )
+        CheinPickerField(hub.text(C("路线偏好", "Route preference")), value: prefsText) {
+            nickFocus = false
+            bioFocus = false
+            hub.present(PrefsSheet(target: $prefs), full: false)
+        }
+        // `saveProfile(name:intro:preferenceIDs:)` has no home-city field yet, so the live app hides it rather than
+        // accept a value it would drop. The sample path (previews / CheinHost) keeps the prototype form.
+        if L15ALive.data == nil {
+            CheinPickerField(hub.text(C("常驻城市", "Home city")), value: cityText) {
+                nickFocus = false
+                bioFocus = false
+                citySheet = true
+            }
+        }
+    }
+
+    private var prefsText: String? {
+        guard !prefs.isEmpty else { return nil }
+        return prefs.map { hub.text(C($0, ProfilePrefs.english[$0] ?? $0)) }.joined(separator: hub.lang == .en ? ", " : "、")
+    }
+
+    private var cityText: String? {
+        guard !city.isEmpty else { return nil }
+        let en = Self.cities.first { $0.zh == city }?.en ?? city
+        return hub.text(C(city, en))
+    }
+
+    private func seed() {
+        guard !seeded else { return }
+        seeded = true
+        if fixture {
+            let filled = state != "f-empty" && state != "f-focused"
+            nick = state == "f-error" || state == "f-focused" ? "城瘾" : (filled ? "城瘾玩家" : "")
+            bio = filled ? "周末在老城厢走路的人" : ""
+            prefs = filled ? ["城市探索"] : []
+            city = filled ? "上海" : ""
+            original = filled && state != "f-error" ? nick : ""
+            if state == "f-error" { takenName = nick }
+        } else {
+            fill(name: hub.profile.name, intro: hub.profile.intro, prefs: hub.profile.prefs)
+            city = hub.profile.city
+            if params["taken"] == "1" || state == "f-error" { takenName = trimmed }
+        }
+        guard state == "f-focused" || params["focus"] != nil else { return }
+        let bioFirst = params["focus"] == "bio"
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.35))
+            if bioFirst { bioFocus = true } else { nickFocus = true }
+        }
+    }
+
+    private func fill(name: String, intro: String, prefs picked: [String]) {
+        nick = name
+        bio = intro
+        prefs = picked
+        original = name
+        // A longer saved value is never cut by the counter.
+        nickCap = max(16, name.count)
+        bioCap = max(60, intro.count)
+    }
+
+    /// Opened straight (not from the profile rows) in the live app: read the profile to edit.
+    @MainActor private func liveLoad() async {
+        guard params["from"] == nil, let data = L15ALive.data, data.isSignedIn else { return }
+        let result: CheinLoad<L15AEditableProfile> = await data.editableProfile()
+        guard !Task.isCancelled, case .loaded(let value) = result else { return }
+        fill(name: value.name, intro: value.intro, prefs: value.preferences.map { $0.name })
+        L15AProfileCache.remember(value.preferences)
+        L15AProfileCache.savedPrefs = prefs
+    }
+
+    private func save() {
+        guard ready, !busy else { return }
+        nickFocus = false
+        bioFocus = false
+        busy = true
+        let name = trimmed
+        let intro = bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        let picked = prefs
+        let home = city
+        Task { @MainActor in
+            if let data = L15ALive.data {
+                let ids: [Int]? = L15AProfileCache.ids(for: picked)
+                let hadAvatar: Bool = hub.profile.stagedAvatar != nil
+                let hadQR: Bool = hub.profile.stagedQR
+                let result: L15AWriteResult = await data.saveProfile(name: name, intro: intro, preferenceIDs: ids)
+                busy = false
+                switch result {
+                case .done:
+                    if ids != nil { L15AProfileCache.savedPrefs = picked }
+                    if hadAvatar { hub.profile.avatarReview = true }
+                    if hadQR { hub.profile.wechat = true }
+                    hub.profile.stagedWorkCount = 0
+                    hub.profile.stagedQR = false
+                    commit(name: name, intro: intro, prefs: picked, city: home)
+                case .rejected(let message):
+                    if Self.isTaken(message) {
+                        takenName = name
+                        hub.pulse(.error)
+                    } else {
+                        hub.say(L15ALive.copy(result), haptic: .warning)
+                    }
+                default:
+                    hub.say(L15ALive.copy(result), haptic: .warning)
+                }
+                return
+            }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            busy = false
+            if AccountSample.takenNicknames.contains(name), name != original {
+                takenName = name
+                hub.pulse(.error)
+                return
+            }
+            commit(name: name, intro: intro, prefs: picked, city: home)
+        }
+    }
+
+    private func commit(name: String, intro: String, prefs picked: [String], city home: String) {
+        hub.profile.name = name
+        hub.profile.intro = intro
+        hub.profile.prefs = picked
+        hub.profile.city = home
+        original = name
+        hub.say(C("已保存", "Saved"))
+        if !hub.stack.isEmpty { hub.back(haptic: false) }
+    }
+
+    /// The server's nickname-taken refusal (its own message names the nickname).
+    static func isTaken(_ message: String?) -> Bool {
+        guard let message = message?.lowercased() else { return false }
+        return ["昵称", "占用", "已被使用", "已存在", "taken", "nickname"].contains { message.contains($0) }
+    }
+}

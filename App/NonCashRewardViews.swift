@@ -254,8 +254,9 @@ private struct NonCashRewardCard: View {
                 Text(LocalizedStringKey("rewards.fulfillment." + reward.fulfillmentStatus.rawValue))
             }
             Section("accountCollection.coupon.validity") {
-                LabeledContent("accountCollection.coupon.validFrom") { Text(reward.validFrom, format: .dateTime) }
-                LabeledContent("accountCollection.coupon.validUntil") { Text(reward.validUntil, format: .dateTime) }
+                // O8: China time to the minute (coupon dayText), not the device zone.
+                LabeledContent("accountCollection.coupon.validFrom") { Text(verbatim: CouponValidityTime.display(reward.validFrom)) }
+                LabeledContent("accountCollection.coupon.validUntil") { Text(verbatim: CouponValidityTime.display(reward.validUntil)) }
                 LabeledContent("rewards.asOf") { Text(reward.asOf, format: .dateTime) }
                 Text(LocalizedStringKey("rewards.validity." + reward.validityStatus.rawValue))
                 Text("rewards.expiryHint").cyText(.meta)

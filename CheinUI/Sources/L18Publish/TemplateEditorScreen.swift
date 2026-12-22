@@ -1,7 +1,11 @@
 import SwiftUI
+import PhotosUI
 import CheinAssets
 import CheinDesign
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct TemplateEditorScreen: View {
     var state: String
@@ -24,13 +28,17 @@ struct TemplateEditorScreen: View {
     @State private var ask: L18Ask<EditorAsk>?
     @State private var flow = false
     @State private var pendingDraft: EditorDraft?
-    private var saving: Bool { pendingDraft != nil }
+    /// Live: a template write is out (its own task, not tied to the view's lifetime).
+    @State private var writing = false
+    private var saving: Bool { pendingDraft != nil || writing }
     @State private var submitToken = 0
     @State private var saveToken = 0
     @State private var gameTab = 0
     @State private var gameOpened = false
     @State private var gamePick = ""
     @State private var catPick: [String] = []
+    /// Live: the server's categories.
+    @State private var serverCats: [EditorCat] = []
     @State private var scrollTarget: String?
     @State private var preview = PreviewPlay()
     @State private var toastSeq = 0
@@ -46,23 +54,54 @@ struct TemplateEditorScreen: View {
     @State private var pushed: L18Route?
     /// Live: why the last publish did not go through (shown in the failed banner instead of the sample copy).
     @State private var liveFail: CheinCopy?
+    /// Live: the last write's outcome when it did not save (the failed / unknown banners read it).
+    @State private var outcome: EditorOutcome?
+    /// Live: the form exactly as it was sent; 刷新 asks for that write again, never a new one.
+    @State private var sent: L18TemplateDraft?
+    @State private var sentMode: L18TemplateSaveMode?
+    /// The last write was 保存草稿 (from a story too): it is not handed back, and 重试 saves again.
+    @State private var savedOnly = false
+    /// Picked photo → its uploaded URL, so a retry does not upload it again.
+    @State private var uploadedPictures: [String: String] = [:]
+    /// Live: the system photo picker and the slot it fills.
+    @State private var photoPicking = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoTarget: EditorPhotoTarget?
+    private var liveBuild: Bool { CheinData.resolve(L18PublishData.self) != nil }
+    /// Live, opened from a story: parts the server's template has no place for (优惠券, tools other than 语音讲解,
+    /// 备用答案, 题干音频) are not offered; the save's own check stays as a safety net.
+    private var storyLive: Bool { liveBuild && fromStory }
+    /// Live: the signed-in account the local copy belongs to.
+    private var account: String? { liveBuild ? CheinData.resolve(Studio2Account.self)?.id() : nil }
+    @State private var restored = false
+    /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
+    @State private var visit = UUID()
+    /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
+    private let fromStory: Bool
     @FocusState private var focus: String?
     @GestureState private var holding = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
+    @Environment(\.l18TemplateCreated) private var templateCreated
 
-    init(state: String) {
+    init(state: String, from: String = "") {
         self.state = state
+        self.fromStory = from == "story"
         _live = State(initialValue: state)
         _draft = State(initialValue: EditorDraft.seeded(state))
     }
 
     private var busy: Bool { live == "submitting" }
+    /// Saving, or a write without an answer: the form cannot change and closing asks first.
+    private var locked: Bool { busy || saving || live == "unknown" }
     // v36 --ink3 on the elevated card surface.
     private static let cardDetail = CheinColor.textPrimary.opacity(0.63)
 
     private var guardedBack: Bool { !["review", "signed-out", "loading", "error", "load-access", "load-op", "load-invalid"].contains(live) }
+    private var kitForm: Bool { live.hasPrefix("f-") }
+    /// Untitled gate pages (R.error / R.signedOut / load-*): system back, no large-title band above the message.
+    private var gateState: Bool { ["error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) }
 
     var body: some View {
         ZStack {
@@ -100,14 +139,20 @@ struct TemplateEditorScreen: View {
                     })
                 case "load-invalid":
                     gateBox(L18Cuv(
-                        icon: "exclamationmark.triangle",
+                        icon: "exclamationmark.triangle.fill",
                         title: CheinCopy(zh: "找不到这个玩法", en: "Game not found"),
                         detail: CheinCopy(zh: "编号无效", en: "Invalid link"),
                         button: CheinCopy(zh: "返回", en: "Go back")
                     ) { leave() })
                 case "review":
                     review
-                case "normal", "draft", "submitting", "rejected", "failed":
+                case "f-empty", "f-focused", "f-filled", "f-error", "f-loading":
+                    // forms-1219g: 玩法信息 on the form kit; 保存 hands the basics back to the editor.
+                    TemplateBasicsForm(state: live, station: CheinCopy(zh: "第 3 站 · 外滩信号塔", en: "Stop 3 · Bund Signal Tower")) { values in
+                        await applyBasics(values)
+                    }
+                    .id(live)
+                case "normal", "draft", "submitting", "rejected", "failed", "unknown":
                     editor
                 default:
                     editor
@@ -130,7 +175,13 @@ struct TemplateEditorScreen: View {
             if !now, lift != nil { withAnimation(CheinMotion.pop) { lift = nil } }
         }
         .l18Stage(item: $overlay, kind: { self.sheetKind($0) }) { sheet($0) }
-        .l18SwipeGuard(overlay == nil && ask == nil && lift == nil)
+        .photosPicker(isPresented: $photoPicking, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            photoItem = nil
+            Task { @MainActor in await takePhoto(item) }
+        }
+        .l18SwipeGuard(overlay == nil && ask == nil && lift == nil && !locked)
         .animation(CheinMotion.pop, value: ask)
         .cheinHaptic(.medium, trigger: liftTick)
         .cheinHaptic(.selection, trigger: picks)
@@ -152,31 +203,41 @@ struct TemplateEditorScreen: View {
             liveGate()
             await openFreshPicker()
         }
+        .task { if liveBuild, serverCats.isEmpty { await loadCategories() } }
+        .onAppear(perform: restoreLocalCopy)
+        .onChange(of: draft) { _, now in
+            // Live: every change is kept on this device until the server confirmed the save.
+            guard storyLive, restored, dirty, let account else { return }
+            EditorLocalCopy.save(now, account: account)
+        }
         .accessibilityIdentifier(opened ?? "template-editor")
-        .navigationTitle(["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
-        .l18TitleMode(large: true)
+        .navigationTitle(kitForm || ["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
+        // The kit form draws its own large title (CheinFormHeader); the bar stays inline above it.
+        .l18TitleMode(large: !kitForm && !gateState)
         .toolbar { toolbarItems }
-        .l18EditorCancel(dirty: guardedBack && dirty, shell: L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: guardedBack && (dirty || locked), shell: kitForm || gateState || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
     }
 
-    private var editing: Bool { ["normal", "draft", "submitting", "rejected", "failed"].contains(live) }
+    private var editing: Bool { ["normal", "draft", "submitting", "rejected", "failed", "unknown"].contains(live) }
 
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
         if ["normal", "draft", "rejected", "failed"].contains(live) {
             ToolbarItem(placement: .l18Trail) {
                 L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { overlay = .more }
+                    .disabled(saving)
             }
         }
         if editing {
             ToolbarItem(placement: .confirmationAction) {
-                if busy {
+                if busy || saving {
                     ProgressView()
                 } else {
                     Button(action: publish) {
-                        L18Label(copy: live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布", en: "Publish"), style: .body, weight: .semibold)
+                        L18ConfirmLabel(copy: fromStory ? L18Copy.done : live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布", en: "Publish"))
                     }
+                    .disabled(live == "unknown")
                 }
             }
         }
@@ -190,7 +251,8 @@ struct TemplateEditorScreen: View {
                         if live == "draft" { draftBanner }
                         if live == "rejected" { rejectedBanner }
                         if busy { submittingBanner }
-                        form.opacity(busy ? 0.45 : 1).allowsHitTesting(!busy)
+                        if live == "unknown" { unknownBanner }
+                        form.opacity(locked ? 0.45 : 1).allowsHitTesting(!locked)
                         if live == "failed" { failedBanner }
                     }
                     .padding(.bottom, CheinSpace.sectionTop)
@@ -358,6 +420,7 @@ struct TemplateEditorScreen: View {
             L18Label(copy: CheinCopy(zh: "题干附件", en: "Question attachment"), style: .footnote, weight: .semibold, color: CheinColor.textTertiary)
             HStack(spacing: CheinSpace.cardGap) {
                 Button {
+                    if liveBuild, draft.qImg.isEmpty { pickPhoto(.question); return }
                     // Prototype qimg: toggles the sample question picture (game-detail-observation).
                     draft.qImg = draft.qImg.isEmpty ? EditorPictures.question : ""
                     touch()
@@ -366,21 +429,23 @@ struct TemplateEditorScreen: View {
                     if draft.qImg.isEmpty {
                         mediaSlot("photo.badge.plus", CheinCopy(zh: "配图", en: "Images"), on: false)
                     } else {
-                        CheinPicture(draft.qImg)
+                        EditorPicture(path: draft.qImg)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side, maxHeight: CheinSpace.rowHeight + CheinSpace.side)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
                 }
                 .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: draft.qImg.isEmpty ? "上传题干配图" : "删除题干配图", en: draft.qImg.isEmpty ? "Upload question image" : "Delete question image").text(lang)))
-                Button {
-                    draft.qAudio.toggle()
-                    touch()
-                    report(draft.qAudio ? CheinCopy(zh: "题干音频已上传", en: "Question audio uploaded") : CheinCopy(zh: "已删除题干音频", en: "Question audio deleted"))
-                } label: {
-                    mediaSlot(draft.qAudio ? "checkmark" : "waveform", CheinCopy(zh: draft.qAudio ? "已配音频" : "配音", en: draft.qAudio ? "Audio added" : "Voiceover"), on: draft.qAudio)
+                if !storyLive {
+                    Button {
+                        draft.qAudio.toggle()
+                        touch()
+                        report(draft.qAudio ? CheinCopy(zh: "题干音频已上传", en: "Question audio uploaded") : CheinCopy(zh: "已删除题干音频", en: "Question audio deleted"))
+                    } label: {
+                        mediaSlot(draft.qAudio ? "checkmark" : "waveform", CheinCopy(zh: draft.qAudio ? "已配音频" : "配音", en: draft.qAudio ? "Audio added" : "Voiceover"), on: draft.qAudio)
+                    }
+                    .buttonStyle(L18PressStyle())
                 }
-                .buttonStyle(L18PressStyle())
             }
         }
     }
@@ -434,7 +499,7 @@ struct TemplateEditorScreen: View {
                     .font(.chein(.caption, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minWidth: CheinSpace.cardGap + 4, minHeight: CheinSpace.cardGap + 4)
-                    .background(CheinColor.accent.opacity(0.6), in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(CheinColor.strong, in: CheinRadius.continuous(CheinRadius.xs))
                 L18Label(copy: CheinCopy(zh: "时间节点", en: "Timeline node"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 Spacer(minLength: 0)
                 Image(systemName: "line.3.horizontal")
@@ -459,7 +524,7 @@ struct TemplateEditorScreen: View {
                     let key = "\(group)-\(imageIndex)"
                     Color.clear
                         .aspectRatio(1, contentMode: .fit)
-                        .overlay { CheinPicture(path) }
+                        .overlay { EditorPicture(path: path) }
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .l18TplSlot(key: key, lifted: lift?.key == key, lift: lift, shift: 0)
                         .gesture(liftGesture(group: group, key: key, index: imageIndex, keys: { imageKeys }, grid: true))
@@ -540,7 +605,7 @@ struct TemplateEditorScreen: View {
                     CheinColor.secondaryFill
                     if !draft.cover.isEmpty {
                         // Prototype `.topic-template-pt-cover img`: the picked cover fills the 1:1 (mini-program) frame.
-                        CheinPicture(draft.cover)
+                        EditorPicture(path: draft.cover)
                         VStack {
                             Spacer(minLength: 0)
                             HStack {
@@ -624,7 +689,7 @@ struct TemplateEditorScreen: View {
                         } label: {
                             HStack(spacing: 6) {
                                 // Prototype catChip: the category's own icon (assets/topic-template/cat/<key>.png), contained.
-                                CheinPicture(EditorPictures.cat(key), mode: .fit)
+                                CheinPicture(EditorPictures.cat(EditorGames.catIcon(key)), mode: .fit)
                                     .frame(width: CheinSpace.side + 4, height: CheinSpace.side + 4)
                                 L18Label(copy: EditorGames.cat(key), style: .footnote, weight: .medium)
                                 Image(systemName: "xmark").font(.chein(.caption, weight: .bold))
@@ -700,7 +765,9 @@ struct TemplateEditorScreen: View {
                             if draft.hint {
                                 EditorLine(text: text(\.hint1), placeholder: CheinCopy(zh: "一级提示，如：留意脚下的石板", en: "A first-level hint, e.g. watch the stone slabs underfoot"), label: CheinCopy(zh: "一级提示", en: "First hint"))
                                 EditorLine(text: text(\.hint2), placeholder: CheinCopy(zh: "二级提示（可选）", en: "Second-level hint (optional)"), label: CheinCopy(zh: "二级提示", en: "Second hint"))
-                                EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
+                                if !storyLive {
+                                    EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
+                                }
                             }
                         }
                         .l18Card()
@@ -758,8 +825,8 @@ struct TemplateEditorScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             sectionHead(CheinCopy(zh: "完成奖励", en: "Completion reward"), remove: "reward").id("reward")
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18ToggleRow(title: CheinCopy(zh: "优惠券", en: "Coupon"), isOn: flag(\.rwCoupon, clear: "reward"))
-                if draft.rwCoupon {
+                if !storyLive { L18ToggleRow(title: CheinCopy(zh: "优惠券", en: "Coupon"), isOn: flag(\.rwCoupon, clear: "reward")) }
+                if draft.rwCoupon, !storyLive {
                     Button { overlay = .choice("coupon") } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -777,6 +844,7 @@ struct TemplateEditorScreen: View {
                 if draft.rwMedal {
                     HStack(spacing: CheinSpace.cardGap) {
                         Button {
+                            if liveBuild, draft.medalImg.isEmpty { pickPhoto(.medal); return }
                             // Prototype medal: toggles the sample 3D star (assets/topic-template/3d/star.png).
                             draft.medalImg = draft.medalImg.isEmpty ? EditorPictures.medal : ""
                             touch()
@@ -791,7 +859,7 @@ struct TemplateEditorScreen: View {
                                         .foregroundStyle(CheinColor.textSecondary)
                                 } else {
                                     CheinColor.success.opacity(0.14)
-                                    CheinPicture(draft.medalImg, mode: .fit)
+                                    EditorPicture(path: draft.medalImg, mode: .fit)
                                         .padding(6)
                                 }
                             }
@@ -854,7 +922,7 @@ struct TemplateEditorScreen: View {
                 Button { openPreview(game: draft.game, start: "arrival") } label: {
                     HStack(spacing: CheinRadius.s) {
                         // Prototype `.topic-template-pt-sum img`: 72 × 72, radius 12, the cover or game-detail-observation.
-                        CheinPicture(draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover)
+                        EditorPicture(path: draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover)
                             .frame(width: CheinSpace.rowHeight + 10, height: CheinSpace.rowHeight + 10)
                             .background(CheinColor.secondaryFill)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -931,18 +999,36 @@ struct TemplateEditorScreen: View {
     }
 
     private var failedBanner: some View {
-        banner(
-            "wifi.slash",
-            CheinCopy(zh: "玩法没有发布成功", en: "Gameplay wasn’t published"),
-            liveFail ?? CheinCopy(zh: "网络暂时不可用，内容已保留，请重试", en: "Network is temporarily unavailable; your content is saved. Please retry"),
-            CheinColor.destructive,
-            action: (L18Copy.retry, publish)
-        )
+        Group {
+            switch outcome {
+            case .rejected(let line):
+                banner("exclamationmark.triangle", CheinCopy(zh: "未成功", en: "Failed"), line, CheinColor.destructive, action: (L18Copy.retry, retry))
+            case .notSent:
+                banner("exclamationmark.triangle", CheinCopy(zh: "未保存", en: "Not saved"), nil, CheinColor.destructive, action: (L18Copy.retry, retry))
+            case .uploadFailed:
+                banner("exclamationmark.triangle", CheinCopy(zh: "图片上传失败，请重试", en: "Image upload failed. Try again"), nil, CheinColor.destructive, action: (L18Copy.retry, retry))
+            case .unsupported(let names):
+                banner("exclamationmark.triangle", CheinCopy(zh: "无法保存", en: "Can't save"), names, CheinColor.destructive, action: (CheinCopy(zh: "修改", en: "Edit"), { outcome = nil; live = "normal" }))
+            case .unknown, .none:
+                banner(
+                    "wifi.slash",
+                    CheinCopy(zh: "玩法没有发布成功", en: "Gameplay wasn’t published"),
+                    liveFail ?? CheinCopy(zh: "网络暂时不可用，内容已保留，请重试", en: "Network is temporarily unavailable; your content is saved. Please retry"),
+                    CheinColor.destructive,
+                    action: (L18Copy.retry, publish)
+                )
+            }
+        }
         .padding(.top, CheinSpace.side + 2)
     }
 
+    /// Live: sent, no answer. 刷新 asks for the same write again.
+    private var unknownBanner: some View {
+        banner("clock", CheinCopy(zh: "未确认", en: "Not confirmed"), nil, CheinColor.warning, action: (CheinCopy(zh: "刷新", en: "Refresh"), refresh))
+    }
+
     /// Prototype `.topic-template-pt-banner`: tinted strip, glyph, white title, tinted message, optional small danger button.
-    private func banner(_ symbol: String, _ title: CheinCopy, _ message: CheinCopy, _ ink: Color, action: (CheinCopy, () -> Void)? = nil) -> some View {
+    private func banner(_ symbol: String, _ title: CheinCopy, _ message: CheinCopy?, _ ink: Color, action: (CheinCopy, () -> Void)? = nil) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
             Image(systemName: symbol)
                 .font(.chein(.body))
@@ -951,7 +1037,7 @@ struct TemplateEditorScreen: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 L18Label(copy: title, style: .body, weight: .semibold)
-                L18Label(copy: message, style: .footnote, color: ink)
+                if let message { L18Label(copy: message, style: .footnote, color: ink) }
                 if let action {
                     Button {
                         warnTick += 1
@@ -966,7 +1052,7 @@ struct TemplateEditorScreen: View {
                     }
                     .buttonStyle(L18PressStyle())
                     .padding(.top, CheinRadius.xs + 2)
-                    .disabled(busy)
+                    .disabled(busy || saving)
                 }
             }
             Spacer(minLength: 0)
@@ -1193,7 +1279,7 @@ struct TemplateEditorScreen: View {
         pickerSheet(L18SheetHeader(title: CheinCopy(zh: "互动工具", en: "Interactive tools"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L18Flow(spacing: CheinRadius.xs) {
-                    ForEach(EditorGames.tools) { tool in
+                    ForEach(storyLive ? EditorGames.tools.filter { $0.key == "voice" } : EditorGames.tools) { tool in
                         let on = draft.tools.contains(tool.key)
                         Button { toggleTool(tool) } label: {
                             HStack(spacing: 6) {
@@ -1229,7 +1315,7 @@ struct TemplateEditorScreen: View {
                 L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multi-select · Selected \(catPick.count)"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
-                    ForEach(EditorGames.cats, id: \.key) { cat in
+                    ForEach(catChoices, id: \.key) { cat in
                         let on = catPick.contains(cat.key)
                         Button {
                             withAnimation(CheinMotion.glass) {
@@ -1237,7 +1323,7 @@ struct TemplateEditorScreen: View {
                             }
                         } label: {
                             VStack(spacing: 6) {
-                                CheinPicture(EditorPictures.cat(cat.key), mode: .fit).frame(width: 38, height: 38)
+                                CheinPicture(EditorPictures.cat(cat.icon ?? cat.key), mode: .fit).frame(width: 38, height: 38)
                                 L18Label(copy: cat.title, style: .caption, align: .center)
                             }
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -1262,9 +1348,31 @@ struct TemplateEditorScreen: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
+                if liveBuild, catChoices.isEmpty {
+                    L18Label(copy: CheinCopy(zh: "类别未加载", en: "Categories not loaded"), style: .footnote, color: CheinColor.textTertiary, align: .center)
+                        .frame(maxWidth: .infinity)
+                    Button { Task { @MainActor in await loadCategories() } } label: {
+                        L18Label(copy: L18Copy.retry, style: .footnote, weight: .semibold, color: CheinColor.accent, align: .center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L18PressStyle())
+                }
             }
         }
         .l18Sheet()
+    }
+
+    /// Live: the server's categories (none offered when they did not load); the review host: the page's own list.
+    private var catChoices: [EditorCat] { liveBuild ? serverCats : EditorGames.cats }
+
+    /// Live: `l18Options(.topicCategories)` (`/api/category/list`). Without it 完成 from a story still saves.
+    private func loadCategories() async {
+        guard let data = CheinData.resolve(L18PublishData.self) else { return }
+        if case .loaded(let rows) = await data.l18Options(.topicCategories) {
+            let cats = rows.filter { $0.id > 0 }.map { EditorGames.serverCat(id: $0.id, name: $0.name) }
+            serverCats = cats
+            EditorGames.serverCats = cats
+        }
     }
 
     private var addSheet: some View {
@@ -1304,12 +1412,23 @@ struct TemplateEditorScreen: View {
     private var coverSheet: some View {
         L18ActionList(
             title: CheinCopy(zh: "玩法封面", en: "Gameplay cover"),
-            items: [
+            items: liveBuild ? [
+                // Live: the system photo picker; no sample picture is offered.
+                L18MenuItem(id: "album", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))
+            ] : [
                 L18MenuItem(id: "camera", title: CheinCopy(zh: "拍照", en: "Take photo")),
                 L18MenuItem(id: "album", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos")),
                 L18MenuItem(id: "sample", title: CheinCopy(zh: "使用示例封面", en: "Use sample cover"))
             ],
             onPick: { item in
+                if liveBuild {
+                    overlay = nil
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 320_000_000)
+                        pickPhoto(.cover)
+                    }
+                    return
+                }
                 // Prototype coverset: 拍照 → game-photo-moment, 从相册选择 → game-detail-observation, 示例 → game-street-puzzle.
                 let name: String
                 switch item.id {
@@ -1814,6 +1933,10 @@ struct TemplateEditorScreen: View {
             report(CheinCopy(zh: "每个节点最多6张", en: "Up to 6 per node"))
             return
         }
+        if liveBuild {
+            pickPhoto(.beat(draft.beats[index].id))
+            return
+        }
         withAnimation(reduceMotion ? nil : CheinMotion.pop) {
             draft.beats[index].images.append(EditorPictures.beat(draft.beats[index].images.count))
         }
@@ -1947,13 +2070,17 @@ struct TemplateEditorScreen: View {
     }
 
     private func back() {
-        if guardedBack, dirty { confirmDiscard() }
+        if locked {
+            ask = L18Ask(title: live == "unknown" ? CheinCopy(zh: "保存未确认，确定离开？", en: "Save not confirmed. Leave?") : CheinCopy(zh: "正在保存，确定离开？", en: "Still saving. Leave?"), message: CheinCopy(zh: "已发出的保存不会撤回。", en: "A save already sent is not withdrawn."), confirm: CheinCopy(zh: "离开", en: "Leave"), cancel: L18Copy.keepEditing, danger: true, action: .leave)
+        } else if guardedBack, dirty { confirmDiscard() }
         else { leave() }
     }
 
     /// Prototype `P.nav.pop()` (ACTS.back with nothing unsaved, ACTS.discard). Leaving never toasts.
     private func leave() {
         pendingDraft = nil
+        EditorPicked.clear()
+        CheinData.resolve(L18PublishData.self)?.l18EndTemplateVisit(visit)
         opened = CheinLink.to("back")
         l18Leave(popAction, dismiss)
     }
@@ -1970,11 +2097,17 @@ struct TemplateEditorScreen: View {
     }
 
     private func saveDraft() {
-        guard !saving, !busy else { return }
+        guard !locked else { return }
         let found = validate(draft: true)
         errors = found
         if found["title"] != nil {
             ask = L18Ask(title: CheinCopy(zh: "先给玩法起个名字", en: "Name the game first"), message: CheinCopy(zh: "保存草稿至少需要玩法标题。", en: "Saving a draft requires at least a game title."), confirm: L18Copy.fillIn, cancel: nil, danger: false, action: .goError)
+            return
+        }
+        if CheinData.resolve(L18PublishData.self) != nil {
+            // From a story the draft is the story's template (status 0, not synced); 完成 then hands it back.
+            savedOnly = true
+            write(fromStory ? .story : .draft)
             return
         }
         pendingDraft = draft
@@ -1982,8 +2115,9 @@ struct TemplateEditorScreen: View {
     }
 
     private func publish() {
-        guard !busy else { return }
-        let found = validate(draft: false)
+        guard !locked else { return }
+        guard CheinAgeGate.featureAllowed(.studioPublishing) else { return } // AgePolicy: no-op for adults
+        let found = fromStory ? Self.issues(draft.wire, mode: .story) : validate(draft: false)
         errors = found
         let keys = EditorDraft.errorOrder.filter { found[$0] != nil }
         if !keys.isEmpty {
@@ -1994,9 +2128,230 @@ struct TemplateEditorScreen: View {
             ask = L18Ask(title: CheinCopy(zh: "还有 \(keys.count) 项没填好", en: "\(keys.count) items still need filling"), message: names, confirm: L18Copy.fillIn, cancel: nil, danger: false, action: .goError)
             return
         }
+        if CheinData.resolve(L18PublishData.self) != nil {
+            savedOnly = false
+            write(fromStory ? .story : .publish)
+            return
+        }
         flow = true
         live = "submitting"
         submitToken += 1
+    }
+
+    /// Live: one write through `l18SaveTemplate`, in its own task so leaving the page does not cut it.
+    private func write(_ mode: L18TemplateSaveMode) {
+        guard !writing, let data = CheinData.resolve(L18PublishData.self) else { return }
+        outcome = nil
+        writing = true
+        // 发布 shows 正在提交审核; the sample's own wait (`finishSubmit`, needs `flow`) never runs here.
+        if mode == .publish { live = "submitting" }
+        let visit = visit
+        let picked = draft
+        Task { @MainActor in
+            // A picture the user picked goes up first; if it can't, nothing is saved.
+            guard let form = await uploadPictures(picked.wire, data: data) else {
+                writing = false
+                return
+            }
+            sent = form
+            sentMode = mode
+            let result = await data.l18SaveTemplate(form, as: mode, visit: visit)
+            writing = false
+            settle(result, mode: mode)
+        }
+    }
+
+    /// Uploads every photo the user picked that has no URL yet (once per photo; a retry reuses the URL).
+    /// A bundled sample picture is not the user's work and stays out. Nil when an upload failed.
+    private func uploadPictures(_ form: L18TemplateDraft, data: L18PublishData) async -> L18TemplateDraft? {
+        var form = form
+        func remote(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") }
+        func upload(_ path: String) async -> String?? {
+            if path.isEmpty || remote(path) { return .some(path) }
+            if let done = uploadedPictures[path] { return .some(done) }
+            guard EditorPicked.isPicked(path) else { return .some("") }
+            guard let bytes = EditorPicked.data[path] else { return .none }
+            switch await data.l18UploadImage(bytes, use: .templatePicture) {
+            case .uploaded(let url):
+                uploadedPictures[path] = url
+                return .some(url)
+            case .signedOut:
+                live = "signed-out"
+                return .none
+            case .unavailable, .locked, .failed:
+                return .none
+            }
+        }
+        func fail() -> L18TemplateDraft? {
+            if live != "signed-out" {
+                warnTick += 1
+                outcome = .uploadFailed
+                live = "failed"
+            }
+            return nil
+        }
+        guard let cover = await upload(form.cover) else { return fail() }
+        form.cover = cover ?? ""
+        guard let question = await upload(form.questionImage) else { return fail() }
+        form.questionImage = question ?? ""
+        guard let medal = await upload(form.medalImage) else { return fail() }
+        form.medalImage = medal ?? ""
+        for index in form.beats.indices {
+            var images: [String] = []
+            for path in form.beats[index].images {
+                guard let url = await upload(path) else { return fail() }
+                if let url, !url.isEmpty { images.append(url) }
+            }
+            form.beats[index].images = images
+        }
+        return form
+    }
+
+    /// Live, from a story: the form left on this device by this account (the app closed in the middle) comes back.
+    private func restoreLocalCopy() {
+        guard !restored else { return }
+        restored = true
+        guard storyLive, live == "normal", let account, let kept = EditorLocalCopy.load(account: account) else { return }
+        draft = kept
+        dirty = true
+        gameOpened = true
+    }
+
+    private func clearLocalCopy() {
+        if let account { EditorLocalCopy.clear(account: account) }
+    }
+
+    /// Live: opens the system photo picker for one picture slot.
+    private func pickPhoto(_ target: EditorPhotoTarget) {
+        guard !locked else { return }
+        photoTarget = target
+        photoPicking = true
+    }
+
+    /// The picked photo goes into its slot now and is uploaded when the template is saved.
+    private func takePhoto(_ item: PhotosPickerItem) async {
+        guard let target = photoTarget else { return }
+        photoTarget = nil
+        guard let bytes = try? await item.loadTransferable(type: Data.self), !bytes.isEmpty,
+              let token = EditorPicked.add(bytes) else {
+            warnTick += 1
+            report(CheinCopy(zh: "图片读取失败", en: "Couldn't read the image"))
+            return
+        }
+        switch target {
+        case .cover: draft.cover = token
+        case .question: draft.qImg = token
+        case .medal:
+            draft.medalImg = token
+            errors["reward"] = nil
+        case .beat(let id):
+            guard let index = draft.beats.firstIndex(where: { $0.id == id }), draft.beats[index].images.count < 6 else { return }
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.beats[index].images.append(token) }
+        }
+        touch()
+        picks += 1
+    }
+
+    /// 刷新: the original write again (the provider never sends a new one after an unknown outcome).
+    private func refresh() {
+        guard live == "unknown", let form = sent, let mode = sentMode else { return }
+        guard !writing, let data = CheinData.resolve(L18PublishData.self) else { return }
+        writing = true
+        let visit = visit
+        Task { @MainActor in
+            let result = await data.l18SaveTemplate(form, as: mode, visit: visit)
+            writing = false
+            settle(result, mode: mode)
+        }
+    }
+
+    private func retry() {
+        outcome = nil
+        live = "normal"
+        if savedOnly { saveDraft() } else { publish() }
+    }
+
+    private func settle(_ result: L18TemplateSaveResult, mode: L18TemplateSaveMode) {
+        switch result {
+        case let .saved(id, title, cover, _, _, status):
+            outcome = nil
+            dirty = false
+            clearLocalCopy()
+            if mode == .story, !savedOnly, let templateCreated {
+                // Called once, after the server confirmed the save; then the editor leaves.
+                CheinData.resolve(L18PublishData.self)?.l18EndTemplateVisit(visit)
+                templateCreated(L18CreatedTemplate(id: id, title: title, cover: cover.isEmpty ? nil : cover))
+                leave()
+                return
+            }
+            if mode == .story, !savedOnly {
+                leave()
+                return
+            }
+            if status == .review {
+                live = "review"
+                return
+            }
+            let now = Date()
+            savedHour = Calendar.current.component(.hour, from: now)
+            savedMinute = Calendar.current.component(.minute, from: now)
+            live = "draft"
+            report(CheinCopy(zh: "模板草稿已保存", en: "Template draft saved"))
+        case .rejected(let message):
+            warnTick += 1
+            let line = message.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : CheinCopy(zh: $0, en: $0) }
+            outcome = .rejected(line)
+            live = "failed"
+        case .notSent:
+            warnTick += 1
+            outcome = .notSent
+            live = "failed"
+        case .unsupported(let keys):
+            warnTick += 1
+            outcome = .unsupported(Self.names(keys))
+            live = "failed"
+        case .unknown:
+            warnTick += 1
+            outcome = .unknown
+            live = "unknown"
+        case .signedOut:
+            outcome = nil
+            live = "signed-out"
+        }
+    }
+
+    /// The form's parts the template could not take, by their names on this page.
+    static func names(_ keys: [String]) -> CheinCopy {
+        let copies: [CheinCopy] = keys.map { key in
+            if let game = EditorGames.find(key) { return game.title }
+            if let tool = EditorGames.tool(key) { return tool.title }
+            switch key {
+            case "cover": return CheinCopy(zh: "封面", en: "Cover")
+            case "categories": return EditorDraft.errorName("cats")
+            case "coupon": return CheinCopy(zh: "优惠券", en: "Coupon")
+            case "medalImage": return CheinCopy(zh: "勋章图片", en: "Badge image")
+            case "story", "storyImages": return EditorDraft.errorName("story")
+            case "voice": return EditorDraft.errorName("voice")
+            case "questionImage": return CheinCopy(zh: "题干配图", en: "Question image")
+            case "questionAudio": return CheinCopy(zh: "题干音频", en: "Question audio")
+            case "hints", "hint3": return CheinCopy(zh: "提示", en: "Hints")
+            case "tries": return CheinCopy(zh: "次数上限", en: "Usage limit")
+            case "feedbackPass": return CheinCopy(zh: "成功反馈", en: "Success feedback")
+            case "feedbackFail": return CheinCopy(zh: "失败反馈", en: "Failure feedback")
+            case "players": return CheinCopy(zh: "人数", en: "Players")
+            case "minutes": return CheinCopy(zh: "时长", en: "Duration")
+            case "guess": return CheinCopy(zh: "正确数值", en: "Correct value")
+            case "title", "description", "descriptionLength": return key == "title" ? EditorDraft.errorName("title") : EditorDraft.errorName("desc")
+            default: return CheinCopy(zh: "其他设置", en: "Other settings")
+            }
+        }
+        var zh: [String] = []
+        var en: [String] = []
+        for copy in copies where !zh.contains(copy.zh) {
+            zh.append(copy.zh)
+            en.append(copy.en)
+        }
+        return CheinCopy(zh: zh.joined(separator: "、"), en: en.joined(separator: ", "))
     }
 
     private func finishSave() async {
@@ -2007,9 +2362,10 @@ struct TemplateEditorScreen: View {
         defer { pendingDraft = nil }
         guard !busy, pendingDraft == draft else { return }
         if !CheinData.showsSample("template-editor") {
-            // No draft write behind this editor: never report 草稿已保存 for a draft that was not sent.
+            // No provider behind this host: never report 草稿已保存 for a draft that was not sent.
             warnTick += 1
-            report(CheinCopy(zh: "这个版本暂时还不能在这里保存草稿，已填写的内容会保留", en: "This version can't save drafts here yet. What you've entered is kept"))
+            outcome = .notSent
+            live = "failed"
             return
         }
         let now = Date()
@@ -2030,7 +2386,7 @@ struct TemplateEditorScreen: View {
             // Live: L18PublishData has no template publish write yet; never report 已提交审核 for a template
             // that was not sent. The form stays as filled.
             flow = false
-            liveFail = CheinCopy(zh: "这个版本暂时还不能在这里发布玩法模板，已填写的内容会保留。", en: "This version can't publish gameplay templates from here yet. What you've entered is kept.")
+            outcome = .notSent
             warnTick += 1
             live = "failed"
             return
@@ -2053,38 +2409,57 @@ struct TemplateEditorScreen: View {
     }
 
     private func validate(draft isDraft: Bool) -> [String: String] {
+        Self.issues(draft.wire, mode: isDraft ? .draft : .publish)
+    }
+
+    /// The page's own check. 保存草稿: the title. From a story (`.story`): the title and a chosen game with its
+    /// required fields, nothing else. 发布: everything.
+    static func issues(_ draft: L18TemplateDraft, mode: L18TemplateSaveMode) -> [String: String] {
         var found: [String: String] = [:]
         if draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found["title"] = "请填写玩法标题" }
-        if !isDraft {
-            if draft.desc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found["desc"] = "请填写玩法看点" }
-            if draft.cats.isEmpty { found["cats"] = "请选择至少一个玩法类别" }
-            if !draft.rules.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { found["rules"] = "请至少写一步玩法规则" }
-            if !draft.modules.contains("finish") || draft.game.isEmpty {
-                found["finish"] = "请添加「玩法」并选一个玩法，这是节点体验的核心"
-            } else if draft.game == "qaText", draft.q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.a.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                found["finish"] = "请填写问题和正确答案"
-            } else if draft.game == "qaPick" {
-                if draft.q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found["finish"] = "请填写问题" }
-                else if draft.opts.filter({ !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }).count < 2 { found["finish"] = "至少需要 2 个选项" }
-                else if !draft.opts.contains(where: \.ok) { found["finish"] = "请设置正确答案" }
-            }
+        if mode == .story {
+            if let game = gameIssue(draft) { found["finish"] = game }
+            return found
+        }
+        if mode == .publish {
+            if trimmed(draft.highlights).isEmpty { found["desc"] = "请填写玩法看点" }
+            if draft.categories.isEmpty { found["cats"] = "请选择至少一个玩法类别" }
+            if !draft.rules.contains(where: { !trimmed($0).isEmpty }) { found["rules"] = "请至少写一步玩法规则" }
+            if let game = gameIssue(draft) { found["finish"] = game }
             if draft.modules.contains("reward") {
-                if !draft.rwCoupon && !draft.rwMedal { found["reward"] = "请至少配置一种奖励" }
-                else if draft.rwCoupon && draft.coupon.isEmpty { found["reward"] = "请选择优惠券" }
-                else if draft.rwMedal && (draft.medalImg.isEmpty || draft.medalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) { found["reward"] = "勋章需同时上传图片和名称" }
+                if !draft.rewardCoupon && !draft.rewardMedal { found["reward"] = "请至少配置一种奖励" }
+                else if draft.rewardCoupon && draft.coupon.isEmpty { found["reward"] = "请选择优惠券" }
+                else if draft.rewardMedal && (draft.medalImage.isEmpty || trimmed(draft.medalName).isEmpty) { found["reward"] = "勋章需同时上传图片和名称" }
             }
             if draft.modules.contains("voice"), draft.voice.isEmpty { found["voice"] = "请上传音频文件" }
-            if draft.modules.contains("story"), !draft.beats.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { found["story"] = "请至少写一个时间节点" }
+            if draft.modules.contains("story"), !draft.beats.contains(where: { !trimmed($0.text).isEmpty }) { found["story"] = "请至少写一个时间节点" }
         }
         return found
+    }
+
+    private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// A chosen game and the fields that game cannot do without.
+    static func gameIssue(_ draft: L18TemplateDraft) -> String? {
+        if !draft.modules.contains("finish") || draft.game.isEmpty { return "请添加「玩法」并选一个玩法，这是节点体验的核心" }
+        if draft.game == "qaText", trimmed(draft.question).isEmpty || trimmed(draft.answer).isEmpty { return "请填写问题和正确答案" }
+        if draft.game == "qaPick" {
+            if trimmed(draft.question).isEmpty { return "请填写问题" }
+            if draft.options.filter({ !trimmed($0.text).isEmpty }).count < 2 { return "至少需要 2 个选项" }
+            if !draft.options.contains(where: { $0.correct }) { return "请设置正确答案" }
+        }
+        return nil
     }
 
     private func askCard(_ box: L18Ask<EditorAsk>) -> some View {
         Group {
             L18DialogCard(title: box.title, message: box.message, confirm: box.confirm, cancel: box.cancel, danger: box.danger, onConfirm: {
                 switch box.action {
+                case .leave:
+                    leave()
                 case .discard:
                     // ACTS.discard: ED = freshED(); P.nav.pop()
+                    clearLocalCopy()
                     draft = EditorDraft()
                     dirty = false
                     errors = [:]
@@ -2151,7 +2526,11 @@ struct TemplateEditorScreen: View {
     private func reseed(_ new: String) {
         live = new
         liveFail = nil
+        outcome = nil
+        sent = nil
+        sentMode = nil
         draft = EditorDraft.seeded(new)
+        uploadedPictures = [:]
         dirty = false
         errors = [:]
         adv = false
@@ -2169,6 +2548,21 @@ struct TemplateEditorScreen: View {
     private func report(_ copy: CheinCopy) {
         toast = copy
         toastSeq += 1
+    }
+
+    /// 玩法信息 保存 (forms-1219g `then: { toast: 已保存, state: normal }`): the basics become the editor's title and
+    /// question / answer. There is no template draft write here, so the live build says the values were filled in.
+    private func applyBasics(_ values: TemplateBasicsForm.Values) async {
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        guard !Task.isCancelled else { return }
+        draft.title = values.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft.q = values.rule.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft.a = values.answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        dirty = true
+        live = "normal"
+        report(CheinData.showsSample("template-editor")
+            ? CheinCopy(zh: "已保存", en: "Saved")
+            : CheinCopy(zh: "已填入玩法模板", en: "Added to the template"))
     }
     private func zh(_ message: String) -> CheinCopy { CheinCopy(zh: message, en: EditorDraft.errorEnglish(message)) }
 
@@ -2602,7 +2996,7 @@ private struct EditorPreview: View {
                     ForEach(Array(beat.images.enumerated()), id: \.offset) { _, path in
                         Color.clear
                             .aspectRatio(16 / 10, contentMode: .fit)
-                            .overlay { CheinPicture(path) }
+                            .overlay { EditorPicture(path: path) }
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
                     L18Label(copy: CheinCopy(zh: beat.text, en: L18English.of(beat.text)), style: .body)
@@ -2653,7 +3047,7 @@ private struct EditorPreview: View {
             // Prototype `.topic-template-pt-pvcover`: 16:10, radius 22, the cover or game-detail-observation.
             Color.clear
                 .aspectRatio(16 / 10, contentMode: .fit)
-                .overlay { CheinPicture(draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover) }
+                .overlay { EditorPicture(path: draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover) }
                 .background(CheinColor.secondaryFill)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
             L18Label(copy: CheinCopy(zh: "你已抵达", en: "You've arrived"), style: .caption, weight: .semibold, color: CheinColor.success)
@@ -2876,7 +3270,7 @@ private struct EditorPreview: View {
                 if picture.isEmpty {
                     Text(mark).font(.chein(.body, weight: .bold)).foregroundStyle(ink)
                 } else {
-                    CheinPicture(picture, mode: .fit)
+                    EditorPicture(path: picture, mode: .fit)
                         .frame(width: CheinSpace.hit - 4, height: CheinSpace.hit - 4)
                 }
             }
@@ -3006,7 +3400,108 @@ private struct PreviewPlay: Equatable {
     }
 }
 
+/// Live: the form kept on this device per account until the server confirmed its save (closing the app in the
+/// middle loses nothing). One file per account in Application Support; photos picked but not yet uploaded are not
+/// kept (their slot comes back empty).
+private enum EditorLocalCopy {
+    private static func file(_ account: String) -> URL? {
+        guard !account.isEmpty, account.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }),
+              let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base.appendingPathComponent("l18-template-editor", isDirectory: true).appendingPathComponent(account + ".json")
+    }
+
+    static func load(account: String) -> EditorDraft? {
+        guard let url = file(account), let bytes = try? Data(contentsOf: url),
+              var draft = try? JSONDecoder().decode(EditorDraft.self, from: bytes) else { return nil }
+        func kept(_ path: String) -> String { EditorPicked.isPicked(path) ? "" : path }
+        draft.cover = kept(draft.cover)
+        draft.qImg = kept(draft.qImg)
+        draft.medalImg = kept(draft.medalImg)
+        for index in draft.beats.indices { draft.beats[index].images = draft.beats[index].images.filter { !EditorPicked.isPicked($0) } }
+        return draft
+    }
+
+    static func save(_ draft: EditorDraft, account: String) {
+        guard let url = file(account), let bytes = try? JSONEncoder().encode(draft) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? bytes.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    static func clear(account: String) {
+        guard let url = file(account) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
+/// Live: the picture slot the system photo picker fills.
+private enum EditorPhotoTarget: Equatable {
+    case cover, question, medal
+    case beat(UUID)
+}
+
+/// Live: photos picked on this device, by a local token, until the save uploads them.
+private enum EditorPicked {
+    static let prefix = "picked-photo:"
+    static var data: [String: Data] = [:]
+    #if canImport(UIKit)
+    static var images: [String: UIImage] = [:]
+    #endif
+
+    static func isPicked(_ path: String) -> Bool { path.hasPrefix(prefix) }
+
+    /// The editor closed: no picked photo is kept.
+    static func clear() {
+        data.removeAll()
+        #if canImport(UIKit)
+        images.removeAll()
+        #endif
+    }
+
+    static func add(_ bytes: Data) -> String? {
+        #if canImport(UIKit)
+        guard let image = UIImage(data: bytes) else { return nil }
+        let token = prefix + UUID().uuidString
+        data[token] = bytes
+        images[token] = image
+        return token
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// One picture slot: a photo picked on this device, an uploaded URL, or a bundled sample (review host).
+private struct EditorPicture: View {
+    var path: String
+    var mode: ContentMode = .fill
+
+    var body: some View {
+        #if canImport(UIKit)
+        if let image = EditorPicked.images[path] {
+            Color.clear
+                .overlay { Image(uiImage: image).resizable().aspectRatio(contentMode: mode) }
+                .clipped()
+                .accessibilityHidden(true)
+        } else {
+            L18LivePicture(path: path, mode: mode)
+        }
+        #else
+        L18LivePicture(path: path, mode: mode)
+        #endif
+    }
+}
+
+/// Live: why the last write did not save. The names are the form's own words.
+private enum EditorOutcome: Equatable {
+    case rejected(CheinCopy?)
+    case notSent
+    case unsupported(CheinCopy)
+    case uploadFailed
+    case unknown
+}
+
 private enum EditorAsk: Equatable {
+    case leave
     case discard
     case goError
     case remove(String)
@@ -3057,25 +3552,25 @@ private enum EditorOverlay: Identifiable, Equatable {
     }
 }
 
-private struct EditorOption: Identifiable, Equatable {
+private struct EditorOption: Identifiable, Equatable, Codable {
     var id = UUID()
     var text = ""
     var ok = false
 }
 
-private struct EditorRule: Identifiable, Equatable {
+private struct EditorRule: Identifiable, Equatable, Codable {
     var id = UUID()
     var text = ""
 }
 
-private struct EditorBeat: Identifiable, Equatable {
+private struct EditorBeat: Identifiable, Equatable, Codable {
     var id = UUID()
     var text = ""
     var tag = ""
     var images: [String] = []
 }
 
-private struct EditorDraft: Equatable {
+private struct EditorDraft: Equatable, Codable {
     var title = ""
     var cover = ""
     var desc = ""
@@ -3124,6 +3619,24 @@ private struct EditorDraft: Equatable {
     var hint3 = ""
     var tools: [String] = []
     var materials = ""
+
+    /// The form as plain values for `l18SaveTemplate`.
+    var wire: L18TemplateDraft {
+        L18TemplateDraft(
+            title: title, cover: cover, highlights: desc, categories: cats.filter { !$0.hasPrefix("cat:") },
+            categoryIDs: cats.compactMap { $0.hasPrefix("cat:") ? Int($0.dropFirst(4)) : nil }, materials: materials,
+            rules: rules.map(\.text), modules: modules, game: game, present: present, join: join,
+            scanReply: scanReply, scanText: scanText, question: q, answer: a,
+            options: opts.map { L18TemplateOption(text: $0.text, correct: $0.ok) }, questionImage: qImg,
+            questionAudio: qAudio, photoPrompt: shot, dc: dc, bonus: bonus, roll: roll, tier: tier,
+            passText: okText, failText: badText, heads: heads, tails: tails, faces: faces, cards: cards, guess: guess,
+            feedbackPass: fbPass, feedbackFail: fbFail, feedbackPassText: fbPassText, feedbackFailText: fbFailText,
+            beats: beats.map { L18TemplateBeat(text: $0.text, tag: $0.tag, images: $0.images) },
+            rewardCoupon: rwCoupon, coupon: coupon, rewardMedal: rwMedal, medalImage: medalImg, medalName: medalName,
+            medalStyle: medalStyle, voice: voice, tries: tries, revealAnswer: reveal == "yes", hints: hint,
+            hint1: hint1, hint2: hint2, hint3: hint3, tools: tools
+        )
+    }
 
     static let errorOrder = ["title", "finish", "story", "rules", "desc", "cats", "reward", "voice"]
 
@@ -3235,6 +3748,8 @@ private struct EditorCat {
     var key: String
     var title: CheinCopy
     var ink: Color
+    /// The icon's key in `EditorPictures.cat` (a server category borrows the matching local one).
+    var icon: String? = nil
 }
 
 private struct EditorChoiceOption: Identifiable {
@@ -3324,8 +3839,17 @@ private enum EditorGames {
         EditorCat(key: "other", title: CheinCopy(zh: "其他", en: "Other"), ink: CheinColor.textTertiary)
     ]
 
-    static func cat(_ key: String) -> CheinCopy { cats.first { $0.key == key }?.title ?? CheinCopy(zh: key, en: key) }
-    static func catInk(_ key: String) -> Color { cats.first { $0.key == key }?.ink ?? CheinColor.textSecondary }
+    /// Live: the server's categories (`cat:<id>` keys), loaded by the page; empty in the review host.
+    static var serverCats: [EditorCat] = []
+    static func cat(_ key: String) -> CheinCopy { (serverCats + cats).first { $0.key == key }?.title ?? CheinCopy(zh: key, en: key) }
+    static func catInk(_ key: String) -> Color { (serverCats + cats).first { $0.key == key }?.ink ?? CheinColor.textSecondary }
+    static func catIcon(_ key: String) -> String { (serverCats + cats).first { $0.key == key }?.icon ?? key }
+
+    /// A server row as a category of this page: the icon and tint of the local one with the same name, else 其他.
+    static func serverCat(id: Int, name: String) -> EditorCat {
+        let local = cats.first { $0.title.zh == name } ?? cats[cats.count - 1]
+        return EditorCat(key: "cat:\(id)", title: CheinCopy(zh: name, en: L18English.of(name)), ink: local.ink, icon: local.key)
+    }
 
     static func coupon(_ key: String) -> (title: CheinCopy, sub: CheinCopy)? {
         switch key {
@@ -3566,6 +4090,174 @@ private struct L18TplBarButton: View {
     }
 }
 
+// MARK: - 玩法信息 (forms-1219g kit)
+
+/// forms-1219g `W('template-editor')`: 玩法信息 for one station — name, type, rules, answer, points / hints — on the
+/// form kit (f-empty · f-focused · f-filled · f-error · f-loading). Validation runs after each field's first blur;
+/// 保存 stays disabled until the form is valid, then spins while it saves and hands the values back to the editor.
+struct TemplateBasicsForm: View {
+    struct Values: Equatable {
+        var name = ""
+        var kind: String?
+        var rule = ""
+        var answer = ""
+        var points = ""
+        var hints = ""
+    }
+
+    var state: String
+    var station: CheinCopy
+    var onSave: (Values) async -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var values: Values
+    @State private var saving: Bool
+    @State private var kindPicking = false
+    @State private var saveTick = 0
+    @FocusState private var nameFocused: Bool
+
+    static let kinds: [CheinCopy] = [
+        CheinCopy(zh: "解谜", en: "Puzzle"),
+        CheinCopy(zh: "拍照", en: "Photo"),
+        CheinCopy(zh: "AR 显形", en: "AR reveal"),
+        CheinCopy(zh: "问答", en: "Quiz"),
+        CheinCopy(zh: "D20 检定", en: "D20 check")
+    ]
+
+    static let nameRule = CheinFieldRule(minLength: 2, maxLength: 20)
+    static let ruleRule = CheinFieldRule(minLength: 10, maxLength: 300, message: CheinCopy(zh: "至少 10 个字，玩家要能看懂怎么玩", en: "At least 10 characters so players can tell how to play"))
+    static let answerRule = CheinFieldRule(maxLength: 20)
+    static let digitsRule = CheinFieldRule(required: false, pattern: .digits)
+
+    /// The prototype's per-state values (`st.v(filled, focused)`); f-error shortens 规则说明 to 找灯.
+    static func seed(_ state: String) -> Values {
+        switch state {
+        case "f-focused":
+            return Values(name: "信号塔")
+        case "f-filled", "f-error", "f-loading":
+            return Values(
+                name: "信号塔灯谜",
+                kind: "解谜",
+                rule: state == "f-error" ? "找灯" : "找到塔下第三盏灯，把灯上的编号倒过来读，就是下一站的密码。",
+                answer: "8031",
+                points: "20",
+                hints: "2"
+            )
+        default:
+            return Values()
+        }
+    }
+
+    init(state: String, station: CheinCopy, onSave: @escaping (Values) async -> Void) {
+        self.state = state
+        self.station = station
+        self.onSave = onSave
+        _values = State(initialValue: Self.seed(state))
+        _saving = State(initialValue: state == "f-loading")
+    }
+
+    private var valid: Bool {
+        Self.nameRule.isValid(values.name) && values.kind != nil && Self.ruleRule.isValid(values.rule)
+            && Self.answerRule.isValid(values.answer) && Self.digitsRule.isValid(values.points) && Self.digitsRule.isValid(values.hints)
+    }
+
+    /// f-error opens with the 规则说明 message already showing; it clears once the text passes.
+    private var ruleError: String? {
+        guard state == "f-error" else { return nil }
+        return Self.ruleRule.error(for: values.rule)?.text(lang)
+    }
+
+    private var kindLabel: String? {
+        guard let kind = values.kind else { return nil }
+        return Self.kinds.first { $0.zh == kind }?.text(lang) ?? kind
+    }
+
+    var body: some View {
+        CheinFormPage(CheinCopy(zh: "玩法信息", en: "Game details").text(lang), subtitle: station.text(lang)) {
+            CheinTextField(CheinCopy(zh: "玩法名称", en: "Game name").text(lang), text: $values.name, limit: 20, rule: Self.nameRule, focus: $nameFocused)
+            CheinPickerField(CheinCopy(zh: "玩法类型", en: "Game type").text(lang), value: kindLabel) { kindPicking = true }
+            CheinTextField(CheinCopy(zh: "规则说明", en: "How to play").text(lang), text: $values.rule, limit: 300, rule: Self.ruleRule, error: ruleError, multiline: true, submitLabel: .return)
+            CheinTextField(
+                CheinCopy(zh: "答案", en: "Answer").text(lang),
+                text: $values.answer,
+                helper: CheinCopy(zh: "玩家输入后自动核对，不区分大小写", en: "Checked as players type it, any letter case").text(lang),
+                limit: 20,
+                rule: Self.answerRule
+            )
+            CheinSplitFields {
+                CheinTextField(CheinCopy(zh: "奖励分", en: "Points").text(lang), text: $values.points, rule: Self.digitsRule, keyboard: .number, compact: true)
+                CheinTextField(CheinCopy(zh: "提示次数", en: "Hints").text(lang), text: $values.hints, rule: Self.digitsRule, keyboard: .number, compact: true)
+            }
+        } dock: {
+            CheinCapsuleButton(CheinCopy(zh: "保存", en: "Save").text(lang), isLoading: saving, haptic: .success) { save() }
+                .disabled(!valid)
+        }
+        .sheet(isPresented: $kindPicking) {
+            CheinSearchSheet(
+                title: CheinCopy(zh: "玩法类型", en: "Game type").text(lang),
+                options: Self.kinds.map { CheinPickerOption(id: $0.zh, title: $0.text(lang)) },
+                selectedID: values.kind,
+                searchable: false
+            ) { option in
+                values.kind = option.id
+            }
+        }
+        .task {
+            // f-focused: the first field takes focus once the page has settled (retried while the bar animates).
+            guard state == "f-focused" else { return }
+            for _ in 0..<3 where !nameFocused {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                guard !Task.isCancelled else { return }
+                nameFocused = true
+            }
+        }
+        .task(id: saveTick) {
+            // The seeded f-loading only shows the spinner; a tap on 保存 runs the save.
+            guard saveTick > 0, saving else { return }
+            await onSave(values)
+            saving = false
+        }
+    }
+
+    private func save() {
+        guard valid, !saving else { return }
+        nameFocused = false
+        saving = true
+        saveTick += 1
+    }
+}
+
 #Preview("template-editor") {
     TemplateEditorScreen(state: "normal")
+}
+
+#Preview("template-editor · f-empty") {
+    NavigationStack { TemplateEditorScreen(state: "f-empty") }
+}
+
+#Preview("template-editor · f-focused") {
+    NavigationStack { TemplateEditorScreen(state: "f-focused") }
+}
+
+#Preview("template-editor · f-filled") {
+    NavigationStack { TemplateEditorScreen(state: "f-filled") }
+}
+
+#Preview("template-editor · f-error") {
+    NavigationStack { TemplateEditorScreen(state: "f-error") }
+}
+
+#Preview("template-editor · f-loading") {
+    NavigationStack { TemplateEditorScreen(state: "f-loading") }
+}
+
+#Preview("template-editor · load-access") {
+    NavigationStack { TemplateEditorScreen(state: "load-access") }
+}
+
+#Preview("template-editor · load-invalid") {
+    NavigationStack { TemplateEditorScreen(state: "load-invalid") }
+}
+
+#Preview("template-editor · load-op") {
+    NavigationStack { TemplateEditorScreen(state: "load-op") }
 }

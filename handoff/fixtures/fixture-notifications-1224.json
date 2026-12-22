@@ -1,0 +1,83 @@
+{
+  "_note": "F11 fixture world · notifications. kind: 1 互动 · 2 活动 · 3 系统. `param` is the row's write key (read / mute / hide) and the id the row opens. All data invented.",
+  "notices": [
+    { "id": "nf-like-1", "kind": 1, "unread": true, "symbol": "heart", "title": "测试玩家B 赞了你的帖文",
+      "body": { "zh": "第一次玩城市定向，断桥打卡完成（我的测试帖）。", "en": "First orienteering run, Broken Bridge done (my test post)." },
+      "when": { "zh": "2 分钟前", "en": "2 min ago" }, "page": "square", "param": "7103" },
+    { "id": "nf-comment-1", "kind": 1, "unread": true, "symbol": "bubble.left", "title": "测试玩家C 评论了你",
+      "body": { "zh": "「第三个线索我也找到了！」", "en": "\"I found the third clue too!\"" },
+      "when": { "zh": "18 分钟前", "en": "18 min ago" }, "page": "square", "param": "7101" },
+    { "id": "nf-follow-1", "kind": 1, "unread": false, "symbol": "person", "title": "测试玩家D 关注了你",
+      "body": { "zh": "来自 示例俱乐部", "en": "From Sample Club" },
+      "when": { "zh": "昨天", "en": "Yesterday" }, "page": "friend-profile", "param": "测试玩家D" },
+    { "id": "nf-invite-1", "kind": 1, "unread": true, "symbol": "person.2", "title": "测试玩家B 邀请你加入「示例小队」",
+      "body": { "zh": "「周六晚上一起走外滩？」", "en": "\"Walk the Bund on Saturday night?\"" },
+      "when": { "zh": "10 分钟前", "en": "10 min ago" }, "page": "my-teams", "param": "team-fx-301" },
+    { "id": "nf-dm-1", "kind": 1, "unread": false, "muted": true, "symbol": "bubble.left.and.bubble.right", "title": "示例俱乐部 · 成员频道",
+      "body": { "zh": "群聊有 18 条新消息（已免打扰）", "en": "18 new group messages (muted)" },
+      "when": { "zh": "4 小时前", "en": "4 hours ago" }, "page": "im-list", "param": "conv-5004" },
+    { "id": "nf-activity-1", "kind": 2, "unread": true, "symbol": "ticket", "title": "示例活动 · 外滩夜行 今晚 19:30 开始",
+      "body": { "zh": "请提前 15 分钟到外滩观景平台集合，电子票在票夹里。", "en": "Meet at the Bund viewing deck 15 min early. Your e-ticket is in your wallet." },
+      "when": { "zh": "1 小时前", "en": "1 hour ago" }, "page": "ticket-detail", "param": "tk-fx-1" },
+    { "id": "nf-activity-2", "kind": 2, "unread": false, "symbol": "calendar", "title": "示例活动 · 故宫午门寻迹 报名开放",
+      "body": { "zh": "报名 12月26日 开放，先收藏不错过。", "en": "Sign-ups open Dec 26; save it so you don't miss it." },
+      "when": { "zh": "周一", "en": "Monday" }, "page": "activity-detail", "param": "act-fx-2" },
+    { "id": "nf-club-1", "kind": 3, "unread": true, "symbol": "person.3", "title": "示例俱乐部 通过了你的加入申请",
+      "body": { "zh": "现在可以在频道里和成员聊天、报名近期团了。", "en": "You can now chat with members and sign up for upcoming groups." },
+      "when": { "zh": "昨天", "en": "Yesterday" }, "page": "club-detail", "param": "club-fx-1" },
+    { "id": "nf-order-1", "kind": 3, "unread": true, "symbol": "bag", "title": "订单支付成功",
+      "body": { "zh": "示例活动 · 外滩夜行 ×1，¥68.00（测试订单）", "en": "Sample event · Bund Night Walk ×1, ¥68.00 (test order)" },
+      "when": { "zh": "2 天前", "en": "2 days ago" }, "page": "order-detail", "param": "ord-fx-1001" },
+    { "id": "nf-refund-1", "kind": 3, "unread": false, "symbol": "arrow.uturn.backward.circle", "title": "退款已到账",
+      "body": { "zh": "¥49.00 已原路退回（测试退款）", "en": "¥49.00 refunded to your original payment method (test refund)" },
+      "when": { "zh": "3 天前", "en": "3 days ago" }, "page": "order-detail", "param": "ord-fx-1002" },
+    { "id": "nf-system-1", "kind": 3, "unread": false, "symbol": "megaphone", "title": "城瘾小助手",
+      "body": { "zh": "社区公约已更新，请在下次发帖前查看（测试通知）。", "en": "Community guidelines updated; please review before your next post (test notice)." },
+      "when": { "zh": "上周", "en": "Last week" }, "page": "info-detail", "param": "sys-fx-1" }
+  ],
+  "roleNotices": [],
+  "roles": {
+    "leader": {
+      "roleNotices": [
+        { "id": "nf-lead-1", "kind": 3, "unread": true, "symbol": "person.badge.plus", "title": "示例俱乐部 有 3 条新的入会申请",
+          "body": { "zh": "你是管理员，请尽快审核。", "en": "You're an admin; please review them soon." },
+          "when": { "zh": "5 分钟前", "en": "5 min ago" }, "page": "club-join-requests", "param": "club-fx-1-join" }
+      ]
+    },
+    "director": {
+      "roleNotices": [
+        { "id": "nf-dir-1", "kind": 3, "unread": true, "symbol": "person.badge.plus", "title": "示例俱乐部 有 3 条新的入会申请",
+          "body": { "zh": "你是主理人，请尽快审核。", "en": "You're the director; please review them soon." },
+          "when": { "zh": "5 分钟前", "en": "5 min ago" }, "page": "club-join-requests", "param": "club-fx-1-join" },
+        { "id": "nf-dir-2", "kind": 3, "unread": true, "symbol": "banknote", "title": "示例俱乐部 12月结算单已生成",
+          "body": { "zh": "本月俱乐部结算 ¥1,280.00（测试数据）", "en": "Club settlement this month ¥1,280.00 (test data)" },
+          "when": { "zh": "今天 09:00", "en": "Today 09:00" }, "page": "club-settlement", "param": "club-fx-1-settle-12" }
+      ]
+    },
+    "merchant": {
+      "notices": [
+        { "id": "nm-withdraw-1", "kind": 3, "unread": true, "symbol": "banknote", "title": "提现已到账",
+          "body": { "zh": "¥2,000.00 已转入尾号 0000 的账户（测试提现）", "en": "¥2,000.00 sent to account ending 0000 (test withdrawal)" },
+          "when": { "zh": "30 分钟前", "en": "30 min ago" }, "page": "withdraw-history", "param": "wd-fx-1" },
+        { "id": "nm-withdraw-2", "kind": 3, "unread": false, "symbol": "clock", "title": "提现审核中",
+          "body": { "zh": "¥500.00 提现申请已提交，预计 1–3 个工作日（测试）", "en": "¥500.00 withdrawal submitted, 1–3 business days (test)" },
+          "when": { "zh": "昨天", "en": "Yesterday" }, "page": "withdraw-history", "param": "wd-fx-2" },
+        { "id": "nm-settle-1", "kind": 3, "unread": true, "symbol": "chart.bar", "title": "12月第3周结算完成",
+          "body": { "zh": "本期结算 ¥3,456.00，可提现余额已更新（测试数据）", "en": "This period settled ¥3,456.00; withdrawable balance updated (test data)" },
+          "when": { "zh": "今天 08:00", "en": "Today 08:00" }, "page": "income-detail", "param": "st-fx-51" },
+        { "id": "nm-order-1", "kind": 2, "unread": true, "symbol": "bag", "title": "新订单：示例打卡套餐 ×2",
+          "body": { "zh": "顾客 测试玩家B 已支付 ¥76.00（测试订单）", "en": "Customer Test Player B paid ¥76.00 (test order)" },
+          "when": { "zh": "12 分钟前", "en": "12 min ago" }, "page": "earnings", "param": "mo-fx-2001" },
+        { "id": "nm-refund-1", "kind": 3, "unread": false, "symbol": "arrow.uturn.backward.circle", "title": "顾客申请退款",
+          "body": { "zh": "订单 mo-fx-1999 申请退款 ¥38.00，请处理（测试）", "en": "Order mo-fx-1999 requested a ¥38.00 refund (test)" },
+          "when": { "zh": "2 天前", "en": "2 days ago" }, "page": "earnings", "param": "mo-fx-1999" },
+        { "id": "nm-dm-1", "kind": 1, "unread": true, "symbol": "storefront", "title": "顾客 · 测试玩家B",
+          "body": { "zh": "「请问周末营业到几点？」", "en": "\"How late are you open on weekends?\"" },
+          "when": { "zh": "2 分钟前", "en": "2 min ago" }, "page": "im-list", "param": "conv-5301" },
+        { "id": "nm-system-1", "kind": 3, "unread": false, "muted": true, "symbol": "megaphone", "title": "商家小助手",
+          "body": { "zh": "结算规则说明已更新（测试通知）。", "en": "Settlement rules updated (test notice)." },
+          "when": { "zh": "上周", "en": "Last week" }, "page": "info-detail", "param": "sys-fx-m1" }
+      ]
+    }
+  }
+}

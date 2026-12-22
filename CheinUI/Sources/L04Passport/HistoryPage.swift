@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 import CheinRoute
 
 struct HistoryPage: View {
@@ -104,9 +105,7 @@ struct HistoryPage: View {
                     } else if mode == "empty" {
                         if summary != nil { totals.padding(.bottom, CheinSpace.side) }
                         tools.padding(.bottom, CheinSpace.side)
-                        historyState(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.noHistory, actionTitle: L04Copy.firstRoam) {
-                            session.open(CheinLink.to("roam-start"))
-                        }
+                        emptyState
                     }
                 }
             }
@@ -141,8 +140,9 @@ struct HistoryPage: View {
                 canLoadMore = false
                 mode = value.walkInProgress ? "in-progress" : "empty"
             } else {
-                live = value.runs
-                runs = L04HistoryLive.runs(value.runs)
+                let unique = L04HistoryLive.unique(value.runs)
+                live = unique
+                runs = L04HistoryLive.runs(unique)
                 canLoadMore = false
                 withAnimation(CheinMotion.push) { mode = "normal" }
             }
@@ -162,6 +162,26 @@ struct HistoryPage: View {
                 liveTick += 1
             }
         }
+    }
+
+    /// Reference roam-history@empty: the prototype's empty figure (168 × 150), 还没有漫游记录, then the full-width primary.
+    private var emptyState: some View {
+        VStack(spacing: CheinSpace.side) {
+            CheinPicture("empty/empty_state_figure.png", mode: .fit)
+                .frame(width: 168, height: 150)
+                .accessibilityHidden(true)
+            Text(L04Copy.noHistory.text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .l04Wrap(.center)
+            CheinButton(L04Copy.firstRoam.text(lang)) {
+                session.open(CheinLink.to("roam-start"))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
     }
 
     private func historyState(
@@ -373,17 +393,36 @@ enum L04HistoryLive {
         return value
     }
 
+    /// One row per walk, newest first. The first record of an id wins (the reader lists server walks before this
+    /// device's syncing ones), so a walk read twice is neither listed twice nor counted twice in the totals, and the
+    /// month groups below never split because of an out-of-order row. Equal times keep their read order.
+    static func unique(_ live: [L04LiveRun]) -> [L04LiveRun] {
+        var seen = Set<String>()
+        let kept = live.enumerated().filter { seen.insert($0.element.id).inserted }
+        return kept.sorted { a, b in
+            if a.element.recordedAtMs != b.element.recordedAtMs { return a.element.recordedAtMs > b.element.recordedAtMs }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// The month a walk is grouped under: its start in Asia/Shanghai wall-clock time (QA-260), never the phone's zone
+    /// and never UTC, so a walk at 00:10 on the 1st belongs to the new month.
+    static func monthKey(atMilliseconds ms: Int64) -> String {
+        let parts = calendar.dateComponents([.year, .month], from: Date(timeIntervalSince1970: Double(ms) / 1000))
+        return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 1)
+    }
+
     static func runs(_ live: [L04LiveRun]) -> [L04Run] {
         var result: [L04Run] = []
         var lastMonth = ""
-        for (index, item) in live.enumerated() {
+        for (index, item) in unique(live).enumerated() {
             let date = Date(timeIntervalSince1970: Double(item.recordedAtMs) / 1000)
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .weekday], from: date)
             let weekday = max(0, min(6, (parts.weekday ?? 1) - 1))
             let year = parts.year ?? 0
             let month = parts.month ?? 1
             let day = parts.day ?? 1
-            let monthKey = "\(year)-\(month)"
+            let monthKey = Self.monthKey(atMilliseconds: item.recordedAtMs)
             var header: CheinCopy? = nil
             if monthKey != lastMonth {
                 header = CheinCopy(zh: "\(year)年\(month)月", en: "\(englishMonth(month)) \(year)")

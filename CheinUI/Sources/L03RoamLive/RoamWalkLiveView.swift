@@ -19,15 +19,15 @@ enum L03WalkText {
     static let finishing = CheinCopy(zh: "正在结算…", en: "Settling…")
     static let paused = CheinCopy(zh: "已暂停", en: "Paused")
     static let recoverMsg = CheinCopy(
-        zh: "本机还有一次没结束的漫游。先和服务器核对，确认后再继续或结束，奖励不会重复发放。",
-        en: "This device still has an unfinished roam. We check it with the server first, then you can continue or end it. Rewards are never given twice."
+        zh: "本机有一次未结束的漫游，核对后可继续或结束。奖励不会重复发放。",
+        en: "An unfinished roam is on this device. Check it to continue or end it. Rewards are never given twice."
     )
     static let check = CheinCopy(zh: "核对", en: "Check")
     static let keepLocal = CheinCopy(zh: "保留并继续", en: "Keep and continue")
     static let unavailableTitle = CheinCopy(zh: "漫游暂不可用", en: "Roaming isn't available")
-    static let unavailableMsg = CheinCopy(zh: "当前账号或地区还不能实时漫游。", en: "Live roaming isn't available for this account or region yet.")
+    static let unavailableMsg = CheinCopy(zh: "当前账号或地区暂不支持。", en: "Not available for this account or region.")
     static let locationTitle = CheinCopy(zh: "没拿到准确位置", en: "Couldn't get a precise location")
-    static let locationMsg = CheinCopy(zh: "请在系统设置里允许城瘾使用精确位置，到空旷处再试。", en: "Allow Chein to use your precise location in Settings, then try again in the open.")
+    static let locationMsg = CheinCopy(zh: "请在设置中允许精确位置，到开阔处再试。", en: "Allow precise location in Settings, then try in the open.")
     static let tryAgain = CheinCopy(zh: "再试一次", en: "Try again")
     static let places = CheinCopy(zh: "附近据点", en: "Places nearby")
     static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No places nearby yet")
@@ -38,12 +38,12 @@ enum L03WalkText {
     static let shop = CheinCopy(zh: "商户", en: "Shop")
     static let spot = CheinCopy(zh: "据点", en: "Place")
     static let stampDone = CheinCopy(zh: "打卡成功", en: "Checked in")
-    static let unresolvedMsg = CheinCopy(zh: "打卡结果还没确认，结算时会核对", en: "Not confirmed yet. It's checked at settlement")
-    static let failedMsg = CheinCopy(zh: "这次没打上，稍后再试", en: "That didn't go through. Try again shortly")
+    static let unresolvedMsg = CheinCopy(zh: "打卡待确认，结算时核对", en: "Check-in pending. Verified at settlement")
+    static let failedMsg = CheinCopy(zh: "打卡失败，请稍后重试", en: "Check-in failed. Try again later")
     static let presenceFailed = CheinCopy(zh: "附近的人位置暂时没同步", en: "Your spot for people nearby isn't syncing right now")
     static let presenceSaveFailed = CheinCopy(zh: "设置没保存，稍后再试", en: "Not saved. Try again shortly")
     static let foreground = CheinCopy(zh: "回到城瘾才能继续记录", en: "Come back to Chein to keep recording")
-    static let consentFailed = CheinCopy(zh: "位置授权没记录上，再点一次开始", en: "Location consent wasn't saved. Tap start again")
+    static let consentFailed = CheinCopy(zh: "位置授权未保存，请重新开始", en: "Location consent not saved. Tap start again")
     static let endMsg = CheinCopy(
         zh: "足迹和打卡都会保存，本次漫游立即结算，结束后不能继续这一次。",
         en: "Your route and check-ins are saved. This roam settles now and can't be continued."
@@ -172,6 +172,8 @@ struct L03WalkLivePage: View {
             presenceWanted = model.snap.presenceOn
         }
         .onDisappear { model.unbind() }
+        .onAppear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": true]) }
+        .onDisappear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": false]) }
         .onChange(of: scenePhase) { _, value in
             // QA-108: `.inactive` (permission alert, Control Center, app switcher peek) is not leaving the walk;
             // only `.background` is (mini-program onHide). Pausing on `.inactive` stopped the walk seconds after 继续漫游.
@@ -272,6 +274,7 @@ struct L03WalkLivePage: View {
                 }
                 .buttonStyle(L03PressStyle())
             }
+            if L03WalkWire.map != nil { L03FogLayersButton() } // ui-1 fog-memory: 地图显示 (L03FogMemory.swift)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -378,7 +381,7 @@ struct L03WalkLivePage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -395,7 +398,7 @@ struct L03WalkLivePage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .disabled(presenceBusy)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)
@@ -468,27 +471,32 @@ struct L03WalkLivePage: View {
 
     // MARK: places sheet
 
+    /// 附近据点: the approved prototype has no sheet of its own for this list, so it takes the walk's card rows
+    /// (`L03CardGroup` / `L03CardRow`, as 地图显示): one card, a hairline between places. Empty and failed are one
+    /// grey line in that card; the list follows `snap` (the walk model's refresh), as before.
     private var placesSheet: some View {
-        NavigationStack {
-            List {
-                if snap.places.isEmpty {
-                    Text((snap.placesFailed ? L03WalkText.placesFailed : L03WalkText.noPlaces).text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
+        L03SheetNav {
+            ScrollView {
+                L03CardGroup {
+                    if snap.places.isEmpty {
+                        Text((snap.placesFailed ? L03WalkText.placesFailed : L03WalkText.noPlaces).text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .modifier(L03CardRow())
+                    }
+                    ForEach(Array(snap.places.enumerated()), id: \.element.id) { index, place in
+                        if index > 0 { L03CardDivider() }
+                        placeRow(place)
+                            .modifier(L03CardRow())
+                    }
                 }
-                ForEach(snap.places) { place in
-                    placeRow(place)
-                        .listRowBackground(CheinColor.surface)
-                }
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinSpace.sectionTop)
             }
-            // Skinned list (UI-STANDARD §2.1): our ground and card rows, not the default grouped grey.
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(CheinColor.ground.ignoresSafeArea())
+            .scrollBounceBehavior(.basedOnSize)
+            .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(L03WalkText.places.text(lang))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
         }
         .cheinPresentation(.tall)
     }

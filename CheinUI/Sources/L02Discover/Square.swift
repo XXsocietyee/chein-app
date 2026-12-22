@@ -180,7 +180,8 @@ struct L02Square: View {
         .onAppear {
             guard !booted else { return }
             booted = true
-            reset(state)
+            reset(state == "report" ? "normal" : state)
+            if state == "report" { openSheet(.report) }
         }
         .onChange(of: state) { _, next in reset(next) }
         .task { await loadLive(first: true) }
@@ -436,7 +437,7 @@ struct L02Square: View {
 
     private func undoLike(_ on: Bool, _ result: L02LiveWrite) {
         if result == .unknown {
-            say(CheinCopy(zh: "点赞结果还不确定，稍后刷新看看", en: "Not sure the like went through. Refresh in a moment."))
+            say(CheinCopy(zh: "点赞待确认，请稍后刷新", en: "Like not confirmed. Refresh later."))
             return
         }
         withAnimation(CheinMotion.pop) {
@@ -451,7 +452,7 @@ struct L02Square: View {
         switch result {
         case .signInRequired: return CheinCopy(zh: "请先登录", en: "Sign in first")
         case .failed(let message) where !message.isEmpty: return CheinCopy(zh: message, en: message)
-        case .unknown: return CheinCopy(zh: "结果还不确定，稍后刷新看看", en: "Not sure it went through. Refresh in a moment.")
+        case .unknown: return CheinCopy(zh: "结果待确认，请稍后刷新", en: "Not confirmed yet. Refresh later.")
         default: return CheinCopy(zh: "没有成功，请稍后再试", en: "That didn't work. Try again later.")
         }
     }
@@ -780,7 +781,12 @@ struct L02Square: View {
 
     private func commentAvatar(_ item: L02Comment) -> some View {
         Button {
-            session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
+            if livePost != nil {
+                // My own comment, just posted, has no author id yet: my picture opens nothing.
+                if !item.mine { openMember(commentAuthors[item.id]) }
+            } else {
+                session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
+            }
         } label: {
             L02SQAvatar(name: item.who.text(lang), size: L02SQMetric.small, mine: item.mine)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -948,7 +954,7 @@ struct L02Square: View {
         } label: {
             Image(systemName: "arrow.up")
                 .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinPaper.ink)
+                .foregroundStyle(CheinColor.primaryText)
                 .frame(width: L02SQMetric.send, height: L02SQMetric.send)
                 .background(CheinColor.accent, in: Circle())
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1455,13 +1461,34 @@ struct L02Square: View {
         return rows
     }
 
+    /// A live author's public profile by member id (as the community feed opens it).
+    private func openMember(_ id: Int?) {
+        guard let id else {
+            buzz(.warning)
+            say(CheinCopy(zh: "主页暂不可用", en: "Profile unavailable"))
+            return
+        }
+        session.open("member-profile", params: ["id": String(id)])
+    }
+
     private var personRows: [(String, Bool, () -> Void)] {
-        [
+        if livePost != nil {
+            // A direct chat needs a conversation id and following has no live write here, so neither row is offered.
+            return [
+                (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, {
+                    closePop()
+                    openMember(livePost?.authorID)
+                }),
+                (CheinCopy(zh: "拉黑", en: "Block").text(lang), true, {
+                    buzz(.warning)
+                    openPop(.blockAuthor)
+                })
+            ]
+        }
+        return [
             (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, {
                 closePop()
-                var params = ["name": author.zh]
-                if let id = livePost?.authorID { params["memberID"] = String(id) }
-                session.open(CheinLink.to("friend-profile"), params: params)
+                session.open(CheinLink.to("friend-profile"), params: ["name": author.zh])
             }),
             (CheinCopy(zh: "发私信", en: "Send direct message").text(lang), false, {
                 closePop()

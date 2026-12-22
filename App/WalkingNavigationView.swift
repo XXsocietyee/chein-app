@@ -29,6 +29,8 @@ import Observation
     var restoringDestination: WalkingSavedDestination? = nil
     var powerPolicy = WalkingNavigationRefreshPolicy()
     var readLowPowerMode: () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled }
+    /// r17-L10 route voice + cast moments for a story stop; composition supplies it (nil = unchanged screen).
+    var corridor: CorridorVoiceController? = nil
 
     var body: some View {
         GeometryReader { geometry in
@@ -105,6 +107,7 @@ import Observation
             model?.setForeground(value == .active)
         }
         .onDisappear { restoreReadGate.disappear(); cameraGate.invalidate(); showsSteps = false; model?.pause(); synchronizeCamera() }
+        .modifier(OptionalCorridorVoice(controller: corridor, navigating: model != nil))
     }
 
     private func restoreSavedDestination(_ offered: UUID?) {
@@ -219,10 +222,15 @@ import Observation
                 .accessibilityIdentifier("walking.steps.open").accessibilityFocused($stepsFocused)
         }
         // v3 §5: one white primary — 去核销 near the destination, otherwise 开始 / 继续 (the phases never overlap).
-        let verifies = model.phase == .nearDestination && onOpenVerification != nil
+        let offered = model.verificationRevision
+        let verifies = offered != nil && onOpenVerification != nil
         if verifies || model.phase.mayStart {
             CYPillButton(LocalizedStringKey(verifies ? "walking.openVerification" : (model.phase == .ready ? "walking.start" : "walking.resume"))) {
-                if verifies { onOpenVerification?(); return }
+                if verifies {
+                    guard scenePhase == .active, model.reference == reference, let offered,
+                          model.verificationRevision == offered else { return }
+                    onOpenVerification?(); return
+                }
                 Task {
                     await model.start()
                     guard !offline, model.phase == .navigating || model.phase == .nearDestination else { return }

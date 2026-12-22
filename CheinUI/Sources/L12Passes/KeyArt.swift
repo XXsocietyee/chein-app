@@ -70,13 +70,19 @@ struct L12KeyArt: View {
     }
 
     /// The prototype preloads every frame so the sequence never flashes.
+    /// O6: the frames are read and decoded off the main thread (52 pictures for the intro + idle loop), into the shared
+    /// picture cache the frames draw from.
     private func preload() {
+        let paths: [String]
         switch mode {
         case .spin:
-            _ = CheinAssets.exists(L12KeySprite.path)
+            paths = [L12KeySprite.path]
         case .intro, .idle:
-            for index in 0..<L12KeyArt.introFrames { _ = CheinAssets.exists(L12KeyArt.framePath("intro", index)) }
-            for index in 0..<L12KeyArt.idleFrames { _ = CheinAssets.exists(L12KeyArt.framePath("idle", index)) }
+            paths = (0..<L12KeyArt.introFrames).map { L12KeyArt.framePath("intro", $0) }
+                + (0..<L12KeyArt.idleFrames).map { L12KeyArt.framePath("idle", $0) }
+        }
+        Task.detached(priority: .utility) {
+            for path in paths { _ = CheinAssets.exists(path) }
         }
     }
 }

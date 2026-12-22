@@ -117,9 +117,3 @@ extension EnvironmentValues {
     }
 }
 
-struct PassMarketPointsRootModifier: ViewModifier {
-    let session: AppSession
-    func body(content: Content) -> some View {
-        content.environment(\.passMarketPointsDestination, PassMarketPointsBridge.destination(for: session))
-    }
-}

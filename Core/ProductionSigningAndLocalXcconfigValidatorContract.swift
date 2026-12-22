@@ -34,7 +34,7 @@ public struct XcconfigSigningCoordinateCheck: Sendable, Equatable, Identifiable 
 /// Pure, self-contained validator contract for `Config/Base.xcconfig` fail-closed defaults
 /// and `Config/Local.xcconfig` Day-3 production signing & regional archive coordinates.
 public struct ProductionSigningAndLocalXcconfigValidatorContract: Sendable, Equatable {
-    public static let forbiddenLegacyMiniProgramHost = "47.103.124.64"
+    public static let forbiddenLegacyMiniProgramHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
     public static let placeholderBundleIdentifiers: Set<String> = [
         "invalid.example.questify.ios",
         "com.example.questify"
@@ -114,7 +114,7 @@ public struct ProductionSigningAndLocalXcconfigValidatorContract: Sendable, Equa
               url.scheme?.lowercased() == "https",
               let host = url.host?.lowercased(),
               !host.isEmpty,
-              host != forbiddenLegacyMiniProgramHost,
+              !ForbiddenProductionHost.matches(host),
               host != "localhost",
               host != "127.0.0.1",
               !host.hasSuffix(".invalid"),

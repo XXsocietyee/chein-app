@@ -6,7 +6,8 @@ import Foundation
 public enum DeregistrationStatusRules {
     /// Source `verificationMethod` normalization. Absent keeps the established SMS contract; a present
     /// but unknown value is never treated as usable.
-    public enum Verification: String, Equatable { case sms = "SMS", wechat = "WECHAT", apple = "APPLE", unavailable = "UNAVAILABLE" }
+    /// st-wechat-reconfirm: `WECHAT_APP` is the WeChat app code (`wxcode`); `WECHAT` stays the mini-program code.
+    public enum Verification: String, Equatable { case sms = "SMS", wechat = "WECHAT", wechatApp = "WECHAT_APP", apple = "APPLE", unavailable = "UNAVAILABLE" }
 
     public enum PrecheckVerdict: Equatable {
         case eligible(Verification)
@@ -93,7 +94,7 @@ public enum DeregistrationStatusRules {
         guard eligible, confirmed else { return false }
         switch method {
         // fix/1128-apple-delete: Apple-only accounts confirm with a Sign in with Apple re-auth proof, checked by the coordinator.
-        case .wechat, .apple: return true
+        case .wechat, .wechatApp, .apple: return true
         case .sms: return !smsCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .unavailable: return false
         }

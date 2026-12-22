@@ -24,9 +24,9 @@ struct UserProfileScreen: View {
         _phase = State(initialValue: state)
     }
 
-    /// QA-173: live sessions have no follow list to open (the backend has no `api/user/follow-list`).
+    /// The signed-in account's own lists (QA-173 closed this while the server had no route).
     private var canSelectMember: Bool {
-        L15ALive.data == nil && sessionPage != nil && CheinSessionPage.path(for: "follow-list") != nil
+        sessionPage != nil && CheinSessionPage.path(for: "follow-list") != nil
     }
 
     private var isSelf: Bool { phase == "self" || params["self"] == "1" }
@@ -48,7 +48,7 @@ struct UserProfileScreen: View {
                         AccountStatus(
                             systemImage: "person",
                             title: C("链接已失效", "Link has expired"),
-                            detail: C("这个主页链接缺少用户信息", "This profile link is missing user info"),
+                            detail: C("主页链接无效", "Invalid profile link"),
                             actionTitle: canSelectMember ? C("查看关注与粉丝", "View following and followers") : C("返回", "Back")
                         ) {
                             if canSelectMember { hub.go("follow-list") }
@@ -91,10 +91,8 @@ struct UserProfileScreen: View {
                         }
                     }
                 }
-                .padding(.top, CheinHit.minimum - AccountMetrics.hair)
                 // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
                 AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" || phase == "signed-out" ? nil : AnyView(navButtons))
-                    .padding(.top, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             }
         }
         .task(id: reloadTick) { await liveLoad() }
@@ -267,8 +265,8 @@ struct UserProfileScreen: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
         .buttonStyle(AccountPressStyle())
-        // MP cy-profile shows counts only; the server has no follow-list route (QA-173: also while the live profile loads).
-        .disabled(liveSelf != nil || L15ALive.data != nil)
+        // The server lists follows for the signed-in account only, so another person's counts stay counts.
+        .disabled(!isSelf && L15ALive.data != nil)
     }
 
     private var actions: some View {
@@ -407,7 +405,7 @@ struct UserProfileScreen: View {
                             then done: @escaping @MainActor () -> Void) {
         guard let safety = CheinSafety.data else { return done() }
         guard let memberID else {
-            return hub.say(C("这里暂时还不能操作", "This isn't available here yet"), haptic: .warning)
+            return hub.say(C("暂不可用", "Not available yet"), haptic: .warning)
         }
         Task { @MainActor in
             let result = await work(safety, memberID)
@@ -419,23 +417,20 @@ struct UserProfileScreen: View {
         }
     }
 
-    private func reportReasons() {
-        let reasons = ["垃圾广告或引流", "辱骂或人身攻击", "色情或低俗", "诈骗或虚假信息", "冒充他人", "其他"]
-        let english = ["Spam or lead generation", "Abuse or personal attacks", "Sexual or vulgar content", "Scam or misinformation", "Impersonation", "Other"]
-        hub.choose(C("选择举报原因", "Choose a report reason"), reasons.indices.map { index in
-            AccountAction(title: C(reasons[index], english[index])) {
-                liveSafety({ safety, id in await safety.report(.member(id: id), reason: reasons[index], note: "") }) {
-                    hub.say(C("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
-                }
-            }
-        })
+    /// QA-256: 举报 opens the 举报用户 page (reasons, optional note, 提交举报, confirmation, 知道了 back here), as the
+    /// approved prototype does. A live profile passes its server member id, which the page submits against; a live
+    /// profile without one cannot be reported and says so instead of opening a page that can't submit.
+    private func report() {
+        guard CheinSafety.data != nil else { return hub.go("report", params: ["target": "用户"]) }
+        guard let memberID else {
+            return hub.say(C("暂不可用", "Not available yet"), haptic: .warning)
+        }
+        hub.go("report", params: ["target": "用户", "memberID": String(memberID)])
     }
 
     private func more() {
         hub.choose(nil, [
-            AccountAction(title: C("举报", "Report")) {
-                if CheinSafety.data == nil { hub.go("report", params: ["target": "用户"]) } else { reportReasons() }
-            },
+            AccountAction(title: C("举报", "Report")) { report() },
             AccountAction(title: C("拉黑", "Block"), destructive: true) {
                 hub.ask(
                     blockTitle,
@@ -546,26 +541,31 @@ private struct PostCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .padding(.bottom, AccountMetrics.thumbGap)
-            // shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.
-            L15ARemotePicture(path: post.picture)
-                .frame(maxWidth: .infinity)
-                .frame(height: CheinProfile.mediaHeight)
-                .overlay {
-                    L15ARemotePicture(path: post.picture)
-                        .blur(radius: CheinRadius.s, opaque: true)
-                        .mask(LinearGradient(stops: [
-                            .init(color: .clear, location: 0.42),
-                            .init(color: CheinColor.ground, location: 0.8)
-                        ], startPoint: .top, endPoint: .bottom))
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.45),
-                        .init(color: CheinColor.primaryText.opacity(0.42), location: 1)
-                    ], startPoint: .top, endPoint: .bottom)
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
+            // A post without a photo has no media block.
+            if !post.picture.isEmpty { media }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    /// shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.
+    private var media: some View {
+        L15ARemotePicture(path: post.picture)
+            .frame(maxWidth: .infinity)
+            .frame(height: CheinProfile.mediaHeight)
+            .overlay {
+                L15ARemotePicture(path: post.picture)
+                    .blur(radius: CheinRadius.s, opaque: true)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0.42),
+                        .init(color: CheinColor.ground, location: 0.8)
+                    ], startPoint: .top, endPoint: .bottom))
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0.45),
+                    .init(color: CheinColor.primaryText.opacity(0.42), location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 }

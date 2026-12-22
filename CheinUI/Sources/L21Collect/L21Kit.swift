@@ -56,8 +56,11 @@ enum L21Art {
         guard let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Stickers")
             ?? Bundle.module.url(forResource: name, withExtension: "png"),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
-        cache.setObject(image, forKey: name as NSString)
-        return image
+        // O6: keep the decoded bitmap, so the picture is decoded once here instead of at every render commit
+        // that shows it in a new layer (same pixels).
+        let decoded = image.preparingForDisplay() ?? image
+        cache.setObject(decoded, forKey: name as NSString)
+        return decoded
     }
     #endif
 }
@@ -490,5 +493,39 @@ extension View {
         cheinActions(title, isPresented: isPresented, actions: L21Maps.options(query, lang: lang).map { option in
             CheinPopupAction(option.0) { if let url = option.1 { open(url) } }
         })
+    }
+}
+
+/// S2: `CheinUnavailable` in the page's palette. The kit view draws the player ink, which on the merchant paper is
+/// light-on-light (about 1.1:1); this one reads `cheinPalette`, so sc-merchant-home and sc-make keep ≥ 4.5:1 text in
+/// their light role. Same copy, layout and identifier as the kit view.
+struct L21Unavailable: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            Image(systemName: "clock")
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .accessibilityHidden(true)
+            Text(CheinUnavailable.notOpenTitle.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(CheinUnavailable.notOpenDetail.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinSpace.sectionTop)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chein.unavailable")
     }
 }

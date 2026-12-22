@@ -7,12 +7,12 @@ public enum L12Passes {
         CheinPageSpec(id: "market", title: "通行证", states: ["normal", "loading", "error", "empty", "signed-out"]),
         CheinPageSpec(id: "market-pass", title: "通行证详情", states: ["normal", "gift", "signed-out", "unavailable", "requote", "checkout", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "market-pass-order", title: "通行证订单", states: ["normal", "pending", "refund-form", "refunding", "refunded", "refund-rejected", "loading", "error", "missing-param", "signed-out"]),
-        CheinPageSpec(id: "market-membership", title: "城瘾30天通行证", states: ["normal", "active", "not-open", "merchant", "loading", "error"]),
+        CheinPageSpec(id: "market-membership", title: "城瘾30天通行证", states: ["normal", "active", "not-open", "merchant", "loading", "error"] + L12PassShop.sampleStates),
         CheinPageSpec(id: "market-library", title: "游戏主题库", states: ["normal", "loading", "empty", "error"]),
         CheinPageSpec(id: "market-gift", title: "领取礼品", states: ["normal", "claimed", "failed", "unknown", "code", "missing-param"]),
         CheinPageSpec(id: "pass-reveal", title: "通行证", states: ["normal", "active", "merchant"]),
-        CheinPageSpec(id: "participation-list", title: "我的参与", states: ["normal", "loading", "empty", "error", "privacy", "signed-out"]),
-        CheinPageSpec(id: "participation-detail", title: "参与详情", states: ["normal", "completed", "soon", "modify", "contact", "host", "links", "entry-error", "loading", "error", "missing-param", "cancel-confirm", "cancelled", "signed-out"])
+        CheinPageSpec(id: "participation-list", title: "我的参与", states: ["normal", "loading", "empty", "error", "privacy", "signed-out", "detail", "filter-empty", "refreshing"]),
+        CheinPageSpec(id: "participation-detail", title: "参与详情", states: ["normal", "completed", "soon", "modify", "contact", "host", "links", "entry-error", "loading", "error", "missing-param", "cancel-confirm", "cancelled", "signed-out", "cancel"])
     ]
 }
 
@@ -123,7 +123,7 @@ struct L12HandoffScreen: View {
 
     @ViewBuilder private var laneFallback: some View {
         L12Nav(title: "", showsBack: showsBack) {
-            L12Status(symbol: "arrow.right", title: L12Copy.nextPage.text(lang), detail: detail)
+            L12Status(symbol: "arrow.right", title: L12Copy.nextPage.text(lang))
         }
     }
 }

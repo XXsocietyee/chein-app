@@ -614,7 +614,7 @@ extension PlayKitScreen {
                               : (question.finished ? LocalizedStringKey("playkit.compare.outOfTries") : LocalizedStringKey("playkit.compare.incorrect")),
                           systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                         .font(.headline)
-                        .foregroundStyle(ok ? CYColor.successText : CYColor.dangerText)
+                        .cyVerdictStyle(ok, success: CYColor.successText, danger: CYColor.dangerText)
                         .accessibilityIdentifier("playkit.compare.receipt")
                 }
                 if let issue {
@@ -707,6 +707,10 @@ extension PlayKitScreen {
     @State private var confirmOpen = false
     @State private var openClue: PlayKitAccusationProjection.Clue?
     @State private var unavailable = false
+    /// r17 #12: how / why picks; the accuse button waits until every slot has one.
+    @State private var picks: [String: String] = [:]
+    /// r17 L15: set only in a team; the leader can send the server's suspects to a team vote.
+    @Environment(\.teamSocial) private var team
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -714,7 +718,7 @@ extension PlayKitScreen {
         projection.suspects.indices.contains(current) ? projection.suspects[current] : nil
     }
     private var publishKey: String {
-        "\(enabled)|\(busy)|\(current)|\(projection.showsEnding)|\(projection.pending)|\(projection.suspects.count)"
+        "\(enabled)|\(busy)|\(current)|\(projection.showsEnding)|\(projection.pending)|\(projection.suspects.count)|\(projection.statementsComplete(picks))"
     }
     private var won: Bool { projection.outcome == .solved || projection.outcome == .early }
 
@@ -723,6 +727,9 @@ extension PlayKitScreen {
             if projection.showsEnding { ending } else { investigation }
         }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
+        .onChange(of: team?.state.teamAccusationPick, initial: true) { _, pick in
+            if let pick, let index = projection.suspects.firstIndex(where: { $0.id == pick }) { current = index }
+        }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         .sensoryFeedback(.error, trigger: projection.wrongAttempt, condition: CYHapticTransition.turnedOn)
         .sensoryFeedback(.success, trigger: won, condition: CYHapticTransition.turnedOn)
@@ -767,7 +774,7 @@ extension PlayKitScreen {
             IslandCenter.shared.status(.key("playkit.questo.unavailable"), tone: .warning)
             return
         }
-        accuse(target.id)
+        accuse(target.id, projection.slots.isEmpty ? [:] : picks.filter { key, _ in projection.slots.contains { $0.id == key } })
     }
 
     // MARK: Investigation
@@ -807,14 +814,25 @@ extension PlayKitScreen {
         if projection.wrongAttempt {
             Section {
                 Label {
-                    Text(verbatim: projection.retryNote.isEmpty ? appLocalized("playkit.accusation.wrong", locale: locale) : projection.retryNote)
+                    Text(verbatim: projection.retryNote.isEmpty
+                         ? appLocalized(projection.slots.isEmpty ? "playkit.accusation.wrong" : "playkit.accusation.statementsWrong", locale: locale)
+                         : projection.retryNote)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: "xmark.circle")
                 }
                 .foregroundStyle(CYColor.dangerText)
                 .accessibilityIdentifier("playkit.accusation.wrong")
+                PlayKitCloseHintLine(count: projection.closeHint)
             }
+        }
+        if !projection.slots.isEmpty {
+            Section {
+                PlayKitStatementPickers(slots: projection.slots, picks: $picks)
+            } header: {
+                Text("playkit.accusation.statements")
+            }
+            .accessibilityIdentifier("playkit.accusation.statements")
         }
         if unavailable {
             Section {
@@ -837,6 +855,16 @@ extension PlayKitScreen {
                     }
                     .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.accusation.next")
+                }
+                if let team, team.state.isLeader, projection.suspects.count > 1 {
+                    Button {
+                        let options = projection.suspects.map { TeamSocialState.Option(id: $0.id, label: $0.name) }
+                        Task { await team.openAccusation(options: options, nodeID: nil) }
+                    } label: {
+                        Label("teamSocial.teamVote", systemImage: "person.3")
+                    }
+                    .disabled(team.busy)
+                    .accessibilityIdentifier("playkit.accusation.teamVote")
                 }
             } header: {
                 Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)")
@@ -986,7 +1014,7 @@ extension PlayKitScreen {
         guard let suspect else { return nil }
         let name = suspect.name.isEmpty ? "—" : suspect.name
         return NativeGameSubmit(title: Text(verbatim: appLocalized("playkit.accusation.accuse \(name)", locale: locale)),
-                                enabled: enabled, busy: busy, identifier: "playkit.accusation.accuse",
+                                enabled: enabled && projection.statementsComplete(picks), busy: busy, identifier: "playkit.accusation.accuse",
                                 action: { unavailable = false; openClue = nil; confirmOpen = true })
     }
 }

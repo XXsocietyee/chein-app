@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Direction A 朱印, the approved prototype's player skin (proto `a1-skin-1219f.js` / `00-r2-1219f.js`): warm paper-dark
-/// ground, cream ink, vermilion seals and perforated stamp covers. Values come from `CheinPalette.player` (one palette); merchant pages use `CheinPalette.merchant`.
+/// Direction A 朱印, the approved prototype's player skin (proto `a1-skin-1219f.js` / `00-r2-1219f.js`), neutral since
+/// U10: black ground, white ink, grey seals and perforated stamp covers (photos keep their colour). Values come from `CheinPalette.player` (one palette); merchant pages use `CheinPalette.merchant`.
 public enum CheinPaper {
     /// `--r2-paper` page ground.
     public static let ground = CheinPalette.player.ground
@@ -20,18 +20,22 @@ public enum CheinPaper {
     public static let line = ink.opacity(0.10)
     /// `--a1-press` chip and pressed-row fill.
     public static let press = ink.opacity(0.06)
-    /// `--r2-seal` vermilion seal.
+    /// `--r2-seal` grey seal tile.
     public static let seal = CheinPalette.player.seal
-    /// `--r2-on-seal` glyph on a seal.
-    public static let onSeal = Color(red: 0xFF / 255, green: 0xF3 / 255, blue: 0xEA / 255)
-    /// `.r2-stamp` paper border.
-    public static let stampPaper = Color(red: 0xF5 / 255, green: 0xF0 / 255, blue: 0xE6 / 255)
-    /// `--r2-gold` rating stars.
-    public static let gold = Color(red: 0xD9 / 255, green: 0xB5 / 255, blue: 0x4A / 255)
+    /// `--r2-on-seal` glyph on a seal (white on the grey seal, 11:1). Not for a glyph on an `accent` fill: that is
+    /// `onAccent`.
+    public static let onSeal = CheinPalette.player.textPrimary
+    /// Glyph on an `accent` / `jade` / `primary` fill (black on white).
+    public static let onAccent = CheinPalette.player.primaryText
+    /// `.r2-stamp` paper border: the light system grey.
+    public static let stampPaper = CheinPalette.merchant.ground
+    /// `--r2-gold` rating stars, medals and "not started": the `warning` grey. Filled vs empty stars differ by
+    /// symbol (`star.fill` / `star`), not hue.
+    public static let gold = CheinPalette.player.warning
     /// `--r4-fill` secondary capsule fill (`.r4-go`, `.btn.secondary`).
     public static let fill = ink.opacity(0.10)
-    /// `--r4-pbg` / `--r4-pink` the prominent cream capsule on the play skin.
-    public static let cream = Color(red: 0xFF / 255, green: 0xF8 / 255, blue: 0xEE / 255)
+    /// `--r4-pbg` / `--r4-pink` the prominent capsule on the play skin (white; its label is `onPrimary`).
+    public static let cream = CheinPalette.player.primaryFill
     /// `--r2-btn` / `--r2-on-btn` primary capsule.
     public static let primary = ink
     public static let onPrimary = ground
@@ -45,50 +49,42 @@ public enum CheinPaper {
     public static let searchFill = CheinPalette.player.systemFill
     public static let searchFillDeep = CheinPalette.player.systemFillStrong
     /// `.a1-row .li` icon squares on the search page, in category order (城市探索 美食 摄影 夜游 骑行 书店 自然 亲子).
-    public static let categoryTints: [Color] = [
-        Color(red: 0xB8 / 255, green: 0x28 / 255, blue: 0x1F / 255),
-        Color(red: 0x9A / 255, green: 0x5B / 255, blue: 0x00 / 255),
-        Color(red: 0x33 / 255, green: 0x41 / 255, blue: 0x5C / 255),
-        Color(red: 0x3D / 255, green: 0x2B / 255, blue: 0x1F / 255),
-        Color(red: 0x1F / 255, green: 0x6E / 255, blue: 0x5A / 255),
-        Color(red: 0x7A / 255, green: 0x2E / 255, blue: 0x3B / 255),
-        Color(red: 0x2E / 255, green: 0x4A / 255, blue: 0x3A / 255),
-        Color(red: 0x5A / 255, green: 0x4E / 255, blue: 0x42 / 255)
-    ]
+    /// Neutral since U10: one grey tile under a white glyph (11:1); the categories differ by symbol and title.
+    public static let categoryTints: [Color] = Array(repeating: CheinPalette.player.strong, count: 8)
     /// `.a1-row .li` 在地图上找 and the warning row.
     public static let mapTint = categoryTints[4]
     public static let warnTint = categoryTints[1]
-    /// `--a1-hot` coral: selected tab, unread dot, meter fill, 自由探索 dot and eyebrow.
+    /// `--a1-hot`: selected tab, unread dot, meter fill, 自由探索 dot and eyebrow (white; never red).
     public static let hot = accent
     /// `.a1-dot.ok` 进行中 / 免费加入.
     public static let ok = jade
     /// `.a1-dot.warn` Beta / 即将开始.
-    public static let warn = Color(red: 0xF0 / 255, green: 0xA2 / 255, blue: 0x4A / 255)
+    public static let warn = CheinPalette.player.warning
     /// `.cyt-segmented` track and its selected thumb.
     public static let segTrack = searchFill
-    public static let segThumb = Color(red: 0x5A / 255, green: 0x4E / 255, blue: 0x42 / 255)
+    public static let segThumb = Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
     /// `.cv` / `.im` photo well before the cover loads.
     public static let well = raised
     /// `.glass-btn` tint over the blur (rgba(40,40,44,.55)).
     public static let glassTint = Color(red: 40 / 255, green: 40 / 255, blue: 44 / 255).opacity(0.55)
-    /// `.a1-row .li` icon tiles for 创建俱乐部 / 成为商家 (发布 uses `seal`).
-    public static let tileGreen = Color(red: 0x1F / 255, green: 0x6E / 255, blue: 0x5A / 255)
-    public static let tileOchre = Color(red: 0x7A / 255, green: 0x5E / 255, blue: 0x0E / 255)
-    /// Notification type discs (`.home-search-nrow .ic`): system green / pink / blue / purple.
-    public static let discGreen = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
-    public static let discPink = Color(red: 255 / 255, green: 55 / 255, blue: 95 / 255)
-    public static let discBlue = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
-    public static let discPurple = Color(red: 175 / 255, green: 82 / 255, blue: 222 / 255)
-    /// Own-location puck, walker dot and nav route (`#0A84FF`, proto nav-turn.js): the same value as `discBlue`,
-    /// named for maps (L03 walker, L19 nav glyph, L20 location puck).
-    public static let location = discBlue
+    /// `.a1-row .li` icon tiles for 创建俱乐部 / 成为商家 (发布 uses `seal`): grey tiles under a white glyph.
+    public static let tileGreen = CheinPalette.player.strong
+    public static let tileOchre = CheinPalette.player.strong
+    /// Notification type discs (`.home-search-nrow .ic`): grey discs under a white glyph since U10; the type is the
+    /// symbol, not the hue.
+    public static let discGreen = CheinPalette.player.strong
+    public static let discPink = CheinPalette.player.strong
+    public static let discBlue = CheinPalette.player.strong
+    public static let discPurple = CheinPalette.player.strong
+    /// Own-location puck, walker dot and nav route (`#0A84FF`, proto nav-turn.js), named for maps (L03 walker, L19 nav
+    /// glyph, L20 location puck). Map artwork keeps its colour, so this stays blue.
+    public static let location = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
 }
 
 extension Font {
-    /// The 64 pt `.a1-pass-n b` count: an unregistered face name, so the system font stands in (heavy), scaling with
-    /// `style` (never a fixed size).
+    /// The 64 pt `.a1-pass-n b` count: the system face, heavy, scaling with `style` (never a fixed size).
     public static func cheinDisplay(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("CheinDisplay-Heavy", size: size, relativeTo: style).weight(.heavy)
+        .cheinFigure(size, weight: .heavy, relativeTo: style)
     }
 }
 
@@ -123,16 +119,16 @@ public struct CheinPaperGlassStyle: ButtonStyle {
 }
 
 /// `.seg.cyt-segmented`: the one segmented control of the kit (proto `core/a1-skin-1219f.js` lines 99–104, applied to
-/// every A1 page): a 36 pt track with 2 pt padding and a 10 pt corner in `rgba(118,104,88,.24)` (light `.14`,
+/// every A1 page): a 36 pt track with 2 pt padding and a 10 pt corner in `rgba(120,120,128,.24)` (light `.14`,
 /// `palette.systemFill`); equal 32 pt segments, 14 pt 600 ink labels; the selected segment sits on an 8 pt-corner thumb
-/// `#5A4E42` (light `#FFFDF8`) with `box-shadow: 0 3px 8px rgba(0,0,0,.18)`.
+/// `#636366` (light `#FFFFFF`) with `box-shadow: 0 3px 8px rgba(0,0,0,.18)`.
 ///
 /// Behaviour is the system segmented control's: one selection; each segment is a button with `.isButton` and
 /// `.isSelected` for VoiceOver; `.selection` haptic on change; a spring thumb (a short fade under Reduce Motion);
 /// labels scale with Dynamic Type and wrap to two lines at accessibility sizes.
 ///
 /// The three initialisers are thin adapters over one body and differ only in how the selection is passed.
-/// `index:` keeps its built-in 20 pt side margin (主页 / 漫游 place it without padding of their own).
+/// `index:` keeps its built-in page side margin (主页 / 漫游 place it without padding of their own).
 public struct CheinPaperSegmented: View {
     private let titles: [String]
     private let selected: Int
@@ -160,7 +156,7 @@ public struct CheinPaperSegmented: View {
         self.init(titles: titles, selected: selection.wrappedValue, sideMargin: 0) { selection.wrappedValue = $0 }
     }
 
-    /// Binding to the selected index, with the page's 20 pt side margin built in (主页 / 漫游).
+    /// Binding to the selected index, with the page's side margin built in (主页 / 漫游).
     public init(_ titles: [String], index: Binding<Int>) {
         self.init(titles: titles, selected: index.wrappedValue, sideMargin: CheinPaperMetric.side) { index.wrappedValue = $0 }
     }
@@ -209,7 +205,7 @@ public struct CheinPaperSegmented: View {
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
     }
 
-    /// `.thumb` `#5A4E42` on the player side, `#FFFDF8` (the light card) on the merchant side.
+    /// `.thumb` `#636366` on the player side, `#FFFFFF` (the light card) on the merchant side.
     private var thumbFill: Color { palette.side == .player ? CheinPaper.segThumb : palette.surface }
 }
 
@@ -325,7 +321,7 @@ public struct CheinPaperStamp<Picture: View>: View {
     }
 }
 
-/// `.r2-seal`: a square vermilion seal with an inner rule and one serif glyph; `stamped: false` is the dashed
+/// `.r2-seal`: a square grey seal with an inner rule and one serif glyph; `stamped: false` is the dashed
 /// outline of a stop not reached yet.
 public struct CheinPaperSeal: View {
     private let glyph: String
@@ -362,7 +358,7 @@ public struct CheinPaperSeal: View {
     }
 }
 
-/// `.r2-btn`: the 52 pt dock capsule; `.primary` cream on ink, `.glass` a translucent circle for one symbol.
+/// `.r2-btn`: the 52 pt dock capsule; `.primary` white on black, `.glass` a translucent circle for one symbol.
 public struct CheinDockButtonStyle: ButtonStyle {
     public enum Kind { case primary, glass }
     private let kind: Kind
@@ -398,7 +394,6 @@ public struct CheinPaperSection<Trailing: View>: View {
     private let side: CGFloat
     private let trailing: Trailing
 
-    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
     public init(_ title: String, top: CGFloat = 30, side: CGFloat = CheinPaperMetric.side, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.top = top
@@ -429,8 +424,9 @@ extension CheinPaperSection where Trailing == EmptyView {
 }
 
 public enum CheinPaperMetric {
-    /// Page side margin of the 朱印 skin (`margin: 0 20px`).
-    public static let side: CGFloat = 20
+    /// Page side margin of the 朱印 skin: 16 pt, as every page of the approved HTML renders it (its own CSS says 20, a
+    /// later rule wins), and the same as the page titles.
+    public static let side = CheinSpace.side
     /// Serif display tracking (`.onb-h1`, `.r5-moment`, `.bpr-h`: `letter-spacing:.5px`), for `.tracking(_:)`.
     public static let serifTracking: CGFloat = 0.5
     /// `.r2-list` corner.
@@ -439,13 +435,12 @@ public enum CheinPaperMetric {
     public static let a1Radius: CGFloat = 20
 }
 
-/// `.r2-list`: card fill, 22 pt corner, 20 pt side margin. Rows inside draw their own hairline.
+/// `.r2-list`: card fill, 22 pt corner, 16 pt side margin. Rows inside draw their own hairline.
 public struct CheinPaperList<Content: View>: View {
     private let radius: CGFloat
     private let side: CGFloat
     private let content: Content
 
-    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
     public init(radius: CGFloat = CheinPaperMetric.listRadius, side: CGFloat = CheinPaperMetric.side, @ViewBuilder content: () -> Content) {
         self.radius = radius
         self.side = side
@@ -650,7 +645,7 @@ public struct CheinPaperStars: View {
 }
 
 /// `.chips button` / `.a1-recent button` on the 朱印 skin: 34 pt capsule, 14 pt sides, 15 medium; selected is
-/// cream on ink, unselected the press fill with a hairline. The hit area is padded to 44 pt.
+/// white on black, unselected the press fill with a hairline. The hit area is padded to 44 pt.
 public struct CheinPaperChip: View {
     private let title: String
     private let symbol: String?
@@ -690,12 +685,34 @@ public struct CheinPaperChip: View {
     }
 }
 
-extension Font {
-    /// `--sysd` display figures above the text-style range (the 44 pt review score): the system face at `size`,
-    /// scaled with Dynamic Type through `style`'s metrics.
-    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+/// The system face under the family name UIKit reports for it. A face name that is not installed ("SF Pro Display")
+/// draws as thin Helvetica and drops its weight, so no display number may ask for one.
+private enum CheinSystemFace {
+    static let family: String? = {
         #if canImport(UIKit)
-        let metric: UIFont.TextStyle = style == .largeTitle ? .largeTitle : (style == .title ? .title1 : .title2)
+        let name = UIFont.systemFont(ofSize: UIFont.systemFontSize).familyName
+        return UIFont(name: name, size: UIFont.systemFontSize)?.familyName == name ? name : nil
+        #else
+        return nil
+        #endif
+    }()
+}
+
+extension Font {
+    /// `--sysd` display figures at a prototype size: the system face at `size`, scaled with Dynamic Type through
+    /// `style`. By family name SwiftUI does the scaling, so a page's own text-size limit counts too; without the
+    /// name the size comes from `style`'s metrics. Not for italics (the slant drops the weight).
+    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+        if let family = CheinSystemFace.family {
+            return .custom(family, size: size, relativeTo: style).weight(weight)
+        }
+        #if canImport(UIKit)
+        let metric: UIFont.TextStyle = switch style {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title3: .title3
+        default: .title2
+        }
         let scaled = UIFontMetrics(forTextStyle: metric).scaledValue(for: size)
         #else
         let scaled = size
@@ -704,7 +721,7 @@ extension Font {
     }
 }
 
-/// `.r2-btn.tinted`: 44 pt capsule, accent at 16 % behind accent text, 15 semibold, 20 pt sides.
+/// `.r2-btn.tinted`: 44 pt capsule, accent (white) at 16 % behind accent text, 15 semibold, 20 pt sides.
 public struct CheinPaperTintedButtonStyle: ButtonStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
@@ -732,27 +749,30 @@ extension CheinPaper {
     public static let pill = Color.white.opacity(0.12)
     /// Icon well in a grouped row (`.cell.icon .ic`): white 8 %. (`well` is the 首页 photo well.)
     public static let iconWell = Color.white.opacity(0.08)
-    /// `--r2-alert` coral: pinned notice glyph, destructive text on dark paper.
+    /// `--r2-alert`: pinned notice glyph (white). Destructive text is `danger` (`destructive`), not this.
     public static let alert = accent
-    /// `--r3-green` on dark paper: live / recruiting dots and switches.
-    public static let green = Color(red: 0x5F / 255, green: 0xB8 / 255, blue: 0x9A / 255)
+    /// `--r3-green` on dark paper: live / recruiting dots (white, never red). A switch takes `switchOn` instead,
+    /// because a white track hides the white knob.
+    public static let green = CheinPalette.player.success
+    /// Switch on-track on dark paper.
+    public static let switchOn = CheinPalette.player.switchOn
 }
 
-/// Direction A light set (`r3.LIGHT`: club-director, club-live-board, club office pages): the same roles on cream paper,
-/// read from `CheinPalette.merchant` where the values match.
+/// Direction A light set (`r3.LIGHT`: club-director, club-live-board, club office pages): the same roles on the light
+/// grey ground, read from `CheinPalette.merchant`.
 public enum CheinPaperLight {
     public static let ground = CheinPalette.merchant.ground
     public static let card = CheinPalette.merchant.surface
     public static let ink = CheinPalette.merchant.textPrimary
     public static let ink2 = CheinPalette.merchant.textSecondary
-    public static let ink3 = Color(red: 0x74 / 255, green: 0x68 / 255, blue: 0x5B / 255)
+    public static let ink3 = CheinPalette.merchant.textTertiary
     public static let line = ink.opacity(0.10)
-    /// `--r3-accent` vermilion on cream.
+    /// `--r3-accent` the dark grey seal on the light ground.
     public static let seal = CheinPalette.merchant.seal
     public static let onSeal = CheinPalette.merchant.primaryText
     public static let green = CheinPalette.merchant.success
-    public static let orange = Color(red: 0xA8 / 255, green: 0x55 / 255, blue: 0x0B / 255)
-    public static let meter = Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255)
+    public static let orange = CheinPalette.merchant.warning
+    public static let meter = CheinPalette.merchant.textPrimary
     public static let glass = CheinPalette.merchant.surface.opacity(0.62)
 }
 

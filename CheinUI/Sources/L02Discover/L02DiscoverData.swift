@@ -273,6 +273,15 @@ enum L02Live {
         }
     }
 
+    /// How many results a search returned; nil when it failed.
+    static func count(_ load: CheinLoad<L02LiveResults>) -> Int? {
+        switch load {
+        case .loaded(let value): return value.results.count
+        case .empty: return 0
+        case .failed, .loading: return nil
+        }
+    }
+
     static func value<Value: Sendable>(_ load: CheinLoad<Value>) -> Value? {
         if case .loaded(let value) = load { return value }
         return nil
@@ -477,26 +486,44 @@ enum L02Live {
     }
 }
 
-/// A live cover when the server sent one, otherwise the prototype picture.
+/// A live cover when the server sent one. A cover that is missing or cannot load (ATS-blocked `http://`, a dead link,
+/// a non-image body) shows the shared placeholder; the prototype picture stands in only where no live data is
+/// registered (previews, CheinHost, tests). `http://` and protocol-relative `//host/…` links are read over https,
+/// since the app has no ATS exception for plain http.
 struct L02LivePicture: View {
     let url: String?
     let fallback: String
+    var title = ""
+
+    static func link(_ raw: String?) -> URL? {
+        guard let raw else { return nil }
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("//") { text = "https:" + text }
+        if text.lowercased().hasPrefix("http://") { text = "https://" + String(text.dropFirst(7)) }
+        guard let link = URL(string: text), link.scheme?.lowercased() == "https",
+              let host = link.host, !host.isEmpty else { return nil }
+        return link
+    }
+
+    /// A bundled sample never stands in for a live picture (QA-404).
+    static func showsSample(_ state: CheinPictureState, live: Bool, title: String) -> Bool {
+        !live && (state == .noAddress || (state == .failed && title.isEmpty))
+    }
 
     var body: some View {
-        if let url, let link = URL(string: url), link.scheme == "https" || link.scheme == "http" {
-            Color.clear.overlay {
-                AsyncImage(url: link) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        CheinColor.secondaryFill
-                    }
-                }
-            }
-            .clipped()
-            .accessibilityHidden(true)
+        let live = L02Live.data != nil
+        if let link = Self.link(url) {
+            CheinRemotePicture(url: link) { state in stand(state, live: live) }
         } else {
+            stand(.noAddress, live: live)
+        }
+    }
+
+    @ViewBuilder private func stand(_ state: CheinPictureState, live: Bool) -> some View {
+        if Self.showsSample(state, live: live, title: title) {
             CheinPicture(fallback)
+        } else {
+            CheinPicturePlaceholder(state, title: title, fill: CheinPaper.raised, ink: CheinPaper.ink2)
         }
     }
 }

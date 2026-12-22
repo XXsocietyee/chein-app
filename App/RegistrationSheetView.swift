@@ -1998,6 +1998,45 @@ private struct RegistrationIssueText: View {
     }
 }
 
+/// The create receipt identifies the order. Only its independent status read can confirm it.
+enum RegistrationReceiptDisplay: Equatable {
+    case submitted, awaitingPayment, paid, zeroDue
+
+    init(result: RegistrationCreateResult, readback: RegistrationReadbackState) {
+        self = .submitted
+        guard case .received(let status) = readback,
+              status.registrationID == result.registrationID,
+              status.verificationStatus == nil || status.verificationStatus == 0 else { return }
+        if status.registrationStatus == 1, status.paymentStatus == 0 || status.paymentStatus == 1,
+           result.payableAmount.map({ $0 > .zero }) == true || result.hasPaymentParameters {
+            self = .awaitingPayment
+            return
+        }
+        // Zero-cash orders (including discounts) also complete with both statuses set to 2.
+        guard status.registrationStatus == 2, status.paymentStatus == 2,
+              let amount = result.payableAmount else { return }
+        if amount > .zero { self = .paid }
+        else if amount == .zero, !result.hasPaymentParameters { self = .zeroDue }
+    }
+
+    var confirmed: Bool { self == .paid || self == .zeroDue }
+
+    static func statusKey(_ status: RegistrationStatusSnapshot) -> String {
+        switch status.registrationStatus {
+        case 3, 4:
+            return RegistrationUIStatus.registrationKey(status.registrationStatus)
+        case 1 where status.paymentStatus == 0 || status.paymentStatus == 1:
+            return RegistrationUIStatus.registrationKey(status.registrationStatus)
+        case 2 where status.verificationStatus == 1:
+            return "orderLifecycle.timeline.verified"
+        case 2 where status.paymentStatus == 2 && (status.verificationStatus == nil || status.verificationStatus == 0):
+            return RegistrationUIStatus.registrationKey(status.registrationStatus)
+        default:
+            return "ticketWallet.status.unknown"
+        }
+    }
+}
+
 @MainActor
 private struct RegistrationOperationSections: View {
     @Environment(\.analyticsEventClient) private var analytics
@@ -2033,26 +2072,29 @@ private struct RegistrationOperationSections: View {
         case .responseReceived(_, let result):
             // PC-C-2-1: a result in user terms (MP baoming.js:1932-1975 报名成功 / 待支付) that lands on the order
             // (MP redirects to orderinfo?id=<registrationId>). Engineering facts stay in DEBUG builds only.
-            let awaitingPayment = (result.payableAmount ?? .zero) > .zero || result.hasPaymentParameters
+            let display = RegistrationReceiptDisplay(result: result, readback: flow.readbackState)
+            let showsPaymentSection = (result.payableAmount ?? .zero) > .zero || result.hasPaymentParameters
             Section {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     Label {
-                        Text(LocalizedStringKey(awaitingPayment ? "registration.result.submitted" : "registration.result.success"))
+                        Text(LocalizedStringKey(display.confirmed ? "registration.result.success" : "registration.result.submitted"))
                             .cyText(.sectionTitle)
                             .foregroundStyle(CYColor.textPrimary)
                     } icon: {
-                        Image(systemName: awaitingPayment ? "clock.badge.checkmark" : "checkmark.circle.fill")
-                            .foregroundStyle(awaitingPayment ? CYColor.textSecondary : CYColor.successText)
+                        Image(systemName: display.confirmed ? "checkmark.circle.fill" : "doc.text")
+                            .foregroundStyle(display.confirmed ? CYColor.successText : CYColor.textSecondary)
                     }
-                    Text(LocalizedStringKey(awaitingPayment ? "registration.result.payHint" : "registration.result.successHint"))
-                        .cyText(.body)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if display == .zeroDue || display == .awaitingPayment {
+                        Text(LocalizedStringKey(display == .zeroDue ? "registration.result.successHint" : "registration.result.payHint"))
+                            .cyText(.body)
+                            .foregroundStyle(CYColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("registration.result")
-                if awaitingPayment { RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount) }
-                if !awaitingPayment { RegistrationFreeTicketLink(registrationID: result.registrationID) }
+                if showsPaymentSection { RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount) }
+                if display == .zeroDue { RegistrationFreeTicketLink(registrationID: result.registrationID) }
                 if let orderReader {
                     NavigationLink {
                         ProfileOrderDetailView(id: result.registrationID, reader: orderReader)
@@ -2083,7 +2125,7 @@ private struct RegistrationOperationSections: View {
                     bizID: MiniProgramAnalytics.bizID(flow.activity.summary.id), pagePath: "/pages/activity/baoming/baoming",
                     properties: properties, idempotencyKey: "signup_submit_registration_\(result.registrationID)")
             }
-            if (result.payableAmount ?? .zero) > .zero || result.hasPaymentParameters {
+            if showsPaymentSection {
                 RegistrationPaySection(
                     registrationID: result.registrationID,
                     payableAmount: result.payableAmount,
@@ -2112,7 +2154,7 @@ private struct RegistrationOperationSections: View {
         case .received(let snapshot):
             Section("registration.form.serverStatus") {
                 LabeledContent("registration.form.registrationStatus") {
-                    Text(LocalizedStringKey(RegistrationUIStatus.registrationKey(snapshot.registrationStatus)))
+                    Text(LocalizedStringKey(RegistrationReceiptDisplay.statusKey(snapshot)))
                 }
                 #if DEBUG
                 statusRow("registration.form.registrationCode", snapshot.registrationStatus)

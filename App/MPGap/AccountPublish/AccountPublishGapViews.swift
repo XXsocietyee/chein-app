@@ -120,63 +120,6 @@ public struct ProjectEditGapCastAndLookSection: View {
     }
 }
 
-/// Mount hook for `SquareDetailView` (`AP-G14`):
-/// Feed play card (`可直接开局的模板` + `看看模板` + `试玩`) and unified bookmark button.
-public struct SquareDetailGapPlayCardSection: View {
-    public let templateTitle: String
-    public let isBookmarked: Bool
-    public let onRemixTemplate: () -> Void
-    public let onTryPlay: () -> Void
-    public let onToggleBookmark: () -> Void
-
-    public init(
-        templateTitle: String,
-        isBookmarked: Bool,
-        onRemixTemplate: @escaping () -> Void,
-        onTryPlay: @escaping () -> Void,
-        onToggleBookmark: @escaping () -> Void
-    ) {
-        self.templateTitle = templateTitle
-        self.isBookmarked = isBookmarked
-        self.onRemixTemplate = onRemixTemplate
-        self.onTryPlay = onTryPlay
-        self.onToggleBookmark = onToggleBookmark
-    }
-
-    public var body: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Label {
-                    Text(verbatim: AccountPublishGapCopy.playableTemplateBadge)
-                } icon: {
-                    Image(systemName: "play.circle").foregroundStyle(.tint)
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                Text(verbatim: templateTitle)
-                    .font(.headline)
-                HStack(spacing: 8) {
-                    Button(AccountPublishGapCopy.viewTemplateRemix, action: onRemixTemplate)
-                        .buttonStyle(.cy(.secondary, .l))
-                    Button(AccountPublishGapCopy.tryPlay, action: onTryPlay)
-                        .buttonStyle(.cy(.primary, .l))
-                }
-            }
-
-            Button(action: onToggleBookmark) {
-                Label {
-                    Text(verbatim: isBookmarked ? AccountPublishGapCopy.bookmarkRemove : AccountPublishGapCopy.bookmarkAdd)
-                } icon: {
-                    (isBookmarked ? MPAsset.FeatureIcon.iconStarFilled : MPAsset.FeatureIcon.iconStarOutline)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 18, height: 18)
-                }
-            }
-        }
-    }
-}
-
 /// Mount hook for `TeamHomeView` (`AP-G15`):
 /// Leader `入队申请` section with loading / retry / empty / approve-reject pills.
 public struct TeamDetailGapApplicantsSection: View {
@@ -324,65 +267,6 @@ public struct TeamDetailGapApplicantsSection: View {
                 if approved { onApprove(item) } else { onReject(item) }
             } else {
                 onRetry()
-            }
-        }
-    }
-}
-
-/// Mount hook for `TeamPageParityViews` (`AP-G16`):
-/// Manual join-code entry (`?entry=code`) & proactive `去买这一场的票` CTA.
-public struct TeamJoinGapManualCodeSection: View {
-    @Binding public var code: String
-    public let errorText: String?
-    public let showsBuyTicketCTA: Bool
-    public let onSubmitCode: () -> Void
-    public let onBuyTicket: () -> Void
-
-    public init(
-        code: Binding<String>,
-        errorText: String? = nil,
-        showsBuyTicketCTA: Bool = false,
-        onSubmitCode: @escaping () -> Void,
-        onBuyTicket: @escaping () -> Void
-    ) {
-        self._code = code
-        self.errorText = errorText
-        self.showsBuyTicketCTA = showsBuyTicketCTA
-        self.onSubmitCode = onSubmitCode
-        self.onBuyTicket = onBuyTicket
-    }
-
-    public var body: some View {
-        Section {
-            TextField(TeamGapCopy.joinCodePlaceholder, text: $code)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.next)
-                .onChange(of: code) { _, newValue in
-                    if newValue.count > TeamGapCopy.maxJoinCodeLength {
-                        code = String(newValue.prefix(TeamGapCopy.maxJoinCodeLength))
-                    }
-                }
-            Button(action: onSubmitCode) {
-                Text(verbatim: TeamGapCopy.nextStep).frame(maxWidth: .infinity)
-            }
-                .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))  // MP team/join aria-label 用加入码查找队伍
-                .buttonStyle(.cy(.primary, .l))
-                .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-            if showsBuyTicketCTA {
-                Button(action: onBuyTicket) {
-                    Text(verbatim: TeamGapCopy.buyTicketCTA).frame(maxWidth: .infinity)
-                }
-                    .buttonStyle(.cy(.secondary, .l))
-            }
-        } header: {
-            Text(verbatim: TeamGapCopy.joinCodeLabel)
-        } footer: {
-            // Validation in the section footer (native r2 inputs rule).
-            if let errorText, !errorText.isEmpty {
-                Text(verbatim: errorText)
-                    .foregroundStyle(CYColor.dangerText)
             }
         }
     }

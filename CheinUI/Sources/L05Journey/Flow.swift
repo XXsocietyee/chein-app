@@ -36,6 +36,9 @@ enum L05Entry: Equatable {
         // journey-xmas-city opens from the live city grid with a catalogue city id (never from a link's params).
         if live && (id == "journey-xmas" || id == "journey-xmas-city" || id == "p3-badge-wall") { return .local }
         if live && id == "p3-badge-3d" && !L05JourneyLiveCache.badges.isEmpty { return .local }
+        // ui-1 live-report: with the report provider the new 本局战报 page reads the run itself (its own
+        // missing-param / signed-out states cover a link without ids or a signed-out account).
+        if id == "journey-report" && CheinData.resolve(JourneyReportData.self) != nil { return .local }
         switch id {
         case "journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d":
             return .missing("missing-param")
@@ -60,8 +63,9 @@ public struct L05JourneyFlow: View {
     @State private var badgeIndex: Int
     @State private var toast: CheinCopy?
 
-    public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0) {
-        _stack = State(initialValue: [L05Frame(pageID: pageID, state: state)])
+    /// `params`: the root page's link params. Only `journey-report` reads them (`JourneyReportAsk.paramKeys`).
+    public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0, params: [String: String] = [:]) {
+        _stack = State(initialValue: [L05Frame(pageID: pageID, state: state, params: pageID == "journey-report" ? JourneyReportAsk.params(params) : [:])])
         _cityID = State(initialValue: cityID)
         _badgeIndex = State(initialValue: badgeIndex)
     }
@@ -162,7 +166,7 @@ public struct L05JourneyFlow: View {
     @ViewBuilder
     private func localPage(_ id: String, params: [String: String], state: Binding<String>) -> some View {
         switch id {
-        case "journey-report": JourneyReportPage(state: state)
+        case "journey-report": JourneyReportPage(state: state, params: JourneyReportAsk.params(params))
         case "journey-landing": JourneyLandingPage(state: state)
         case "journey-seats": JourneySeatsPage(state: state)
         case "journey-promo": JourneyPromoPage(state: state)
@@ -176,6 +180,7 @@ public struct L05JourneyFlow: View {
         case "p3-object-cards": ObjectCardsPage(state: state)
         case "game-recap": GameRecapCover(state: state)
         case "crew-diary": CrewDiaryPage(state: state)
+        case "quest-cert": QuestCertView(state: state, params: params)
         default: L05ExternalPage(pageID: id, params: params)
         }
     }
@@ -193,14 +198,9 @@ struct L05ExternalPage: View {
         L05Screen(title: L05Outside.title(pageID)) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L05Text(
-                    copy: CheinCopy(zh: "已打开这一页", en: "This page is open"),
+                    copy: CheinCopy(zh: "此页面暂不可用", en: "This page isn't available"),
                     style: .title3,
                     weight: .semibold
-                )
-                L05Text(
-                    copy: CheinCopy(zh: "它属于别的分区，从这里返回。", en: "It lives in another section. Go back from here."),
-                    style: .body,
-                    color: CheinColor.textSecondary
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -433,7 +433,7 @@ struct DiscordRow: View {
                     .overlay(alignment: .trailing) {
                         Toggle("", isOn: toggle)
                             .labelsHidden()
-                            .tint(CheinColor.accent)
+                            .toggleStyle(CheinToggleStyle())
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .padding(.trailing, DiscordMeasure.cellSide)
                     }

@@ -5,7 +5,7 @@ enum L20EN {
     static let table: [String: String] = {
         var map = L20I18N.hits
         for (key, value) in extra { map[key] = value }
-        for table in [L20ENFidA.extra, L20ENFidB.extra, L20ENFidC.extra, L20ENFidD.extra, L20ENFidE.extra, L20ENFid3.extra, L20ENFid4.extra, L20ENFid5.extra, L20ENPoiLive.extra, L20ENStatesPlay.extra] {
+        for table in [L20ENFidA.extra, L20ENFidB.extra, L20ENFidC.extra, L20ENFidD.extra, L20ENFidE.extra, L20ENFid3.extra, L20ENFid4.extra, L20ENFid5.extra, L20ENPoiLive.extra, L20ENStatesPlay.extra, L20ENS1.extra] {
             for (key, value) in table { map[key] = value }
         }
         return map
@@ -56,8 +56,17 @@ enum L20EN {
         "已打开发帖": "Compose is open",
         "已打开下一页": "The next page is open",
         "已返回": "Went back",
-        "已记在你的收藏里": "Saved to your collection",
         "先选一个选项": "Pick an option first",
+        // QA r17 play kits: 偏好题组 answers per question, D20 title without a fixed DC, 倒计时, 计步挑战.
+        "林荫小路": "A shady side street",
+        "热闹老街": "A busy old street",
+        "沿河步道": "The riverside path",
+        "一个人走": "Go alone",
+        "带上一位朋友": "Bring a friend",
+        "到时再说": "Decide later",
+        "翻过院墙看一眼": "Climb over the wall for a look",
+        "先点开始": "Tap Start first",
+        "同步 iPhone 步数": "Sync iPhone steps",
         // play-proof pass seal title (`P.sealHold` title; not in proto/i18n.js).
         "门牌上的年份": "The year on the door plate",
         "先写下答案": "Write an answer first",
@@ -233,9 +242,7 @@ enum L20EN {
         "+60 解谜分": "+60 puzzle points",
         "先拍一张": "Take a photo first",
         "反面": "Back",
-        "还有 1 处颠倒": "1 place is out of order",
-        "还有 2 处颠倒": "2 places are out of order",
-        "还有 3 处颠倒": "3 places are out of order",
+        "已获证词 3 条": "3 testimonies collected",
         "确认指认 周伯？": "Confirm you mean Zhou Bo?",
         "确认指认 林眠？": "Confirm you mean Lin Mian?",
         "确认指认 小苏？": "Confirm you mean Xiao Su?",

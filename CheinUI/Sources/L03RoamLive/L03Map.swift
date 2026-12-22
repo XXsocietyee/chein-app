@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 extension View {
     /// English copy wraps onto the next line instead of clipping a word.
@@ -166,7 +167,7 @@ struct L03Map: View {
                     Button { onCluster(cluster) } label: {
                         Text("\(cluster.count)")
                             .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .padding(.horizontal, L03Measure.tight)
                             .background(CheinColor.accent, in: Capsule())
@@ -566,7 +567,8 @@ struct L03ShareSheet: View {
                     ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
                         Button {
                             onClose()
-                            chrome.say(action.2, lang)
+                            // F10: no real share target here; outside previews say so instead of a fake success.
+                            chrome.say(CheinData.samplesAllowed ? action.2 : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"), lang)
                         } label: {
                             VStack(spacing: L03Measure.tight) {
                                 Image(systemName: action.1)

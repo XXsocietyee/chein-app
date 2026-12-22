@@ -1,0 +1,145 @@
+# T1 journey (wave-1224). Mirrors Tests/AppUITests/JourneyUITests.swift on the DEBUG offline preview world
+# (`--cheinui-preview`, App/CheinPreviewLaunch.swift): no session, no network. Run: maestro test maestro/journeys
+appId: invalid.example.questify.ios
+name: "journey 06-club-roles-director"
+tags:
+  - journeys
+  - club-roles-director
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "home"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- tapOn:
+    id: "tab.clubs"
+- extendedWaitUntil:
+    visible:
+      id: "page.clubs"
+    timeout: 20000
+- takeScreenshot: "j06-clubs-tab"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- tapOn:
+    id: "club.card"
+- extendedWaitUntil:
+    visible:
+      id: "page.club-detail"
+    timeout: 20000
+- takeScreenshot: "j06-club-from-list"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "club-detail"
+      "--state": "guest"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.club-detail"
+    timeout: 20000
+- takeScreenshot: "j06-club-visitor"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "club-detail"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.club-detail"
+    timeout: 20000
+- takeScreenshot: "j06-club-member"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "club-detail"
+      "--state": "admin"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.club-detail"
+    timeout: 20000
+- takeScreenshot: "j06-club-admin"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "club-director"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.club-director"
+    timeout: 20000
+- takeScreenshot: "j06-director-admin"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- assertNotVisible:
+    text: ".*Only the owner and this session.*"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "club-director"
+      "--state": "no-permission"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.club-director"
+    timeout: 20000
+- takeScreenshot: "j06-director-visitor"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- assertVisible:
+    text: ".*Only the owner and this session.*"

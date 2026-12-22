@@ -79,24 +79,6 @@ struct ClubOpsNotifyContentFields: View {
     }
 }
 
-/// Liquid Dark input chrome for the club ops text fields (std-refs §3): a raised 52 pt field whose fill brightens on
-/// focus. Focus is shown by fill, never a border. The system `TextField` (and its identifier) stays the input.
-struct ClubPP2FieldChrome: ViewModifier {
-    let multiline: Bool
-    @FocusState private var focused: Bool
-    init(multiline: Bool = false) { self.multiline = multiline }
-    func body(content: Content) -> some View {
-        content
-            .focused($focused)
-            .textFieldStyle(.plain)
-            .padding(.horizontal, CYDS.Space.x4)
-            .padding(.vertical, CYDS.Space.x3)
-            .frame(maxWidth: .infinity, minHeight: CYDS.Size.button, alignment: multiline ? .topLeading : .leading)
-            .background(focused ? CYDS.Tone.fieldFocused : CYDS.Tone.raised,
-                        in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-    }
-}
-
 /// vf 12-11: mini-program input chrome for the club ops pages that draw their own `<input>` / `<textarea>` (customer
 /// detail `.cd-input` / `.cd-textarea`, notify `.field-input` / `.field-textarea`). Fixed fill, no focus ring (the MP
 /// fields have none); the optional hairline is the MP 1rpx `border-card`. The system `TextField` stays the input.

@@ -61,6 +61,7 @@ extension EnvironmentValues {
                         }
                         .accessibilityAddTraits(picked == reason.id ? .isSelected : [])
                         .accessibilityIdentifier("squareReport.reason." + reason.id)
+                        .listRowBackground(PlayerPaperRow())
                     }
                     Section {
                         Button { submitPicked(snapshot) } label: {
@@ -68,6 +69,7 @@ extension EnvironmentValues {
                         }
                         .disabled(busy || picked == nil)
                         .accessibilityIdentifier("squareReport.confirm")
+                        .listRowBackground(PlayerPaperRow())
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -76,7 +78,7 @@ extension EnvironmentValues {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .socialLiquidCanvas()
+        .playerPaperCanvas()
         .cyPageTitle(verbatim: step == .reasons ? appLocalized("im.reportPeer.pickHeader", locale: locale) : "")
         .privacySensitive()
         .toolbar {

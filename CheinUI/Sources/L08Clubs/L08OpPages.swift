@@ -249,7 +249,7 @@ struct ClubRolesPage: View {
                         L08Text(copy: CheinCopy(zh: "仅对活动核销员生效，默认关闭", en: "Applies to event checkers only; off by default"), style: .footnote, color: CheinPaper.ink2)
                     }
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -896,6 +896,7 @@ struct ClubGroupCodePage: View {
 struct L08OpSkeletonSquare: View {
     let side: CGFloat
     @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
@@ -903,6 +904,7 @@ struct L08OpSkeletonSquare: View {
             .frame(width: side, height: side)
             .opacity(dim ? 0.45 : 1)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { dim = true }
             }
     }
@@ -1603,7 +1605,8 @@ struct ClubTransferPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
     let state: String
-    @State private var selected = 0
+    /// Nobody is picked in advance (U3 12-22): 转让 stays disabled until the owner chooses someone.
+    @State private var selected: Int?
     @State private var done: Bool
     @State private var pop: L08Dialog?
     @State private var picks = 0
@@ -1624,9 +1627,18 @@ struct ClubTransferPage: View {
         self.state = state
         _done = State(initialValue: state == "done")
         _phase = State(initialValue: state)
+        // The states after a pick (confirm / done / pending) show the person the preview picked.
+        _selected = State(initialValue: Self.preselected(state: state))
     }
 
-    private var chosen: CheinCopy { people[selected].0 }
+    /// Only states that are past the pick carry a person; `normal` and `failed` start with nobody chosen.
+    static func preselected(state: String) -> Int? {
+        ["confirm", "done", "pending"].contains(state) ? 0 : nil
+    }
+
+    static func canTransfer(selected: Int?) -> Bool { selected != nil }
+
+    private var chosen: CheinCopy { people[selected ?? 0].0 }
     private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer club manager") }
 
     private func reload() {
@@ -1643,8 +1655,8 @@ struct ClubTransferPage: View {
     @ViewBuilder private var gapBody: some View {
         switch phase {
         case "loading":
+            // L08OpSkeleton carries its own 16 pt side inset (club-transfer@loading showed it doubled).
             L08OpSkeleton()
-                .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载可转让的成员", en: "Loading eligible members").text(lang)))
         case "error":
             L08OpStateBox(
@@ -1751,6 +1763,7 @@ struct ClubTransferPage: View {
                         .padding(.horizontal, CheinSpace.side)
                     // `.cta` + `btn danger` (red ink on a red wash) right under the list, as on the reference.
                     L08OpDangerPill(title: CheinCopy(zh: "转让", en: "Transfer")) { ask() }
+                        .disabled(!Self.canTransfer(selected: selected))
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinRadius.xs / 2)
                         .l08OpRise(2)
@@ -1766,16 +1779,19 @@ struct ClubTransferPage: View {
         .l08Pop($pop)
         .cheinHaptic(.selection, trigger: picks)
         .cheinHaptic(.success, trigger: successes)
-        .onAppear {
-            // `confirm` state: the confirmation dialog is already up.
-            if state == "confirm" && !asked {
-                asked = true
-                ask()
-            }
+        .task {
+            // `confirm` state (also opened by link): the dialog is asked for once the push has finished, so the
+            // system alert is not dropped while the navigation transition is still running.
+            guard state == "confirm", !asked else { return }
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled, !asked else { return }
+            asked = true
+            ask()
         }
     }
 
     private func ask() {
+        guard selected != nil else { return }
         let name = chosen
         pop = L08Dialog(
             title: CheinCopy(zh: "把俱乐部转让给\(name.zh)？", en: "Transfer the club to \(name.en)?"),
@@ -1994,10 +2010,12 @@ struct ClubAIPlanPage: View {
         #endif
     }
 
+    /// 两份方案 first, one grey line that says they are AI-made, the plans, then 换个想法 at the end (approved HTML).
     private var result: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L08OpGroupTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"), top: CheinSpace.side)
+                L08Foot(copy: Self.aiNote)
                 ForEach(Array(shownPlans.enumerated()), id: \.offset) { index, item in
                     planCard(item)
                         .l08OpRise(index)
@@ -2012,6 +2030,11 @@ struct ClubAIPlanPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
     }
+
+    static let aiNote = CheinCopy(zh: "AI 生成，请核对", en: "AI-generated. Please check.")
+
+    /// 存草稿 only without live data (no plan-draft store exists); 用这份发布 opens the real publish flow everywhere.
+    static func offersDraft(live: Bool) -> Bool { !live }
 
     private func planCard(_ item: L08OpPlan) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -2034,7 +2057,7 @@ struct ClubAIPlanPage: View {
             }
             HStack(spacing: CheinRadius.xs) {
                 // Live: there is no plan-draft store, so 存草稿 is not offered (it would claim a save).
-                if live == nil {
+                if Self.offersDraft(live: live != nil) {
                     L08OpPill(title: CheinCopy(zh: "存草稿", en: "Save draft"), compact: true, haptic: .light, outlined: true) {
                         session.say(CheinCopy(zh: "已存为草稿", en: "Saved as draft"))
                     }

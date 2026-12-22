@@ -1,5 +1,9 @@
 # Roam fog: location permission copy (DRAFT, owner confirmation required)
 
+**2026-12-22:** the installed string now also names nearby places, teams and events, on-site play, and sharing inside a
+team activity, so it no longer opens with the mini-program sentence word for word. The current text is in
+`Resources/InfoPlist.xcstrings`; the note below is history.
+
 **G2-launch, 2026-11-30 (owner: work from the docs):** the mini-program has its own wording, `app.json`
 `permission.scope.userLocation.desc` = 「用于确定首页城市、到点打卡判定与漫游足迹记录」. It now leads the installed
 `NSLocationWhenInUseUsageDescription` (zh verbatim; en "Used to set your home city, confirm check-ins when you arrive at

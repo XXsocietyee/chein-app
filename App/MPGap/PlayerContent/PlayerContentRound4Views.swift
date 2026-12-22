@@ -333,19 +333,18 @@ private struct MerchantLocationMapPickerSheet: View {
 public struct TopicPostPurchaseRevealView: View {
     public let model: TopicPurchaseRevealCardModel
     @Binding public var marketingOptIn: Bool
+    /// MP cy-pass-reveal has one button, 查看票夹 (owner 2026-12-16 removed 开始游戏 from the reveal; it stays off).
+    /// r17-L05 ③: the wallet then opens on the ticket just bought, where its own 开始游戏 is.
     public var onWallet: () -> Void
-    public var onPlay: () -> Void
 
     public init(
         model: TopicPurchaseRevealCardModel,
         marketingOptIn: Binding<Bool> = .constant(false),
-        onWallet: @escaping () -> Void,
-        onPlay: @escaping () -> Void
+        onWallet: @escaping () -> Void
     ) {
         self.model = model
         self._marketingOptIn = marketingOptIn
         self.onWallet = onWallet
-        self.onPlay = onPlay
     }
 
     public var body: some View {
@@ -404,13 +403,8 @@ public struct TopicPostPurchaseRevealView: View {
                     .padding(.horizontal, CYSpacing.md)
             }
 
-            // i18n r1: "Add to ticket wallet" / "Start game" stack when they don't fit side by side.
-            CYAdaptiveButtonRow(spacing: CYSpacing.sm) {
-                Button("topicReveal.addToWallet", action: onWallet)
-                    .buttonStyle(.cy(.secondary))
-                Button("topicReveal.startGame", action: onPlay)
-                    .buttonStyle(.cy(.primary))
-            }
+            Button("topicReveal.viewWallet", action: onWallet)
+                .buttonStyle(.cy(.primary))
         }
         .padding(CYSpacing.lg)
         .background(CYColor.bgElevated)
@@ -420,70 +414,7 @@ public struct TopicPostPurchaseRevealView: View {
 
 // MARK: - R7-PC-B2-2: Contact Host Button
 
-public struct MerchantJoinContactHostButton: View {
-    public let isBusy: Bool
-    public var onTap: () -> Void
-
-    public init(isBusy: Bool = false, onTap: @escaping () -> Void) {
-        self.isBusy = isBusy
-        self.onTap = onTap
-    }
-
-    public var body: some View {
-        Button(action: onTap) {
-            HStack {
-                if isBusy { ProgressView() }
-                Label("merchantJoin.contactHost", systemImage: "message")
-                    .cyText(.bodyMedium)
-            }
-        }
-        .buttonStyle(.cy(.secondary, fullWidth: false))
-        .disabled(isBusy)
-    }
-}
-
 // MARK: - R7-PC-B1-22: Share Poster Card
-
-public struct TopicSharePosterCardView: View {
-    public let coverURL: String?
-    public let topicName: String
-    public let subtitle: String?
-    public let shareURLString: String
-
-    public init(coverURL: String?, topicName: String, subtitle: String? = nil, shareURLString: String) {
-        self.coverURL = coverURL
-        self.topicName = topicName
-        self.subtitle = subtitle
-        self.shareURLString = shareURLString
-    }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
-            if let coverURL, !coverURL.isEmpty {
-                CYCachedAsyncImage(coverURL, role: .cover)
-                    .frame(height: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-            }
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(topicName)
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYColor.textPrimary)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textSecondary)
-                    }
-                }
-                Spacer()
-                TopicShareScanMark(shareURLString: shareURLString)
-            }
-        }
-        .padding(CYSpacing.md)
-        .background(CYColor.bgElevated)
-        .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-    }
-}
 
 /// Local QR of the topic https link. The mini-program `cy-share-card` kind `theme` loads a WeChat code
 /// from `/api/topic/share-code`; that image is not drawn here.

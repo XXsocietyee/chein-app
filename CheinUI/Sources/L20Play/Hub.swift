@@ -1,6 +1,7 @@
 import CheinDesign
 import SwiftUI
 import CheinRoute
+import L19Games
 
 /// play-hub (proto/integrated-1218 `gameplay/zzzz-r4-1219f.js` `R4.rebuild('play-hub')`, ref
 /// handoff/parity-ref-1220/play-hub.png): large title, the live row, three game cards (150 pt photo, mode seal, kicker,
@@ -16,7 +17,8 @@ struct PlayHubPage: View {
 
     @ViewBuilder var body: some View {
         PlayScreen(largeTitle: "开始漫游", trailing: .rank, paper: true) {
-            switch hosted ? "normal" : session.state {
+            // QA-290 (Debug `--fixture-world`): `--open-page play-hub?state=signed-out|loading` shows that state.
+            switch hosted && !L19FixtureWorld.opensNative(hosted: hosted) ? "normal" : session.state {
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "登录后开始漫游，三种玩法共用一本漫游护照", action: "登录") {
                     session.open("login")
@@ -72,7 +74,7 @@ struct PlayHubPage: View {
             }
             Color.clear.frame(height: 40).accessibilityHidden(true)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.push, value: run)
         .onAppear { shown = true }
     }
@@ -443,7 +445,7 @@ struct PlayRecapPage: View {
                     .padding(.top, 10)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")
         } bottom: {
             HStack(spacing: 12) {

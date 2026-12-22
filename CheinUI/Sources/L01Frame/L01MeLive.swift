@@ -16,6 +16,8 @@ struct L01MeLive: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @State private var live: CheinLoad<L01LiveProfile> = .loading
+    /// Set only while the pass is for sale to this member (US App Store).
+    @State private var pass: CheinPassEntry?
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -66,6 +68,11 @@ struct L01MeLive: View {
                 await load()
             }
         }
+        .task(id: account.id) {
+            pass = nil
+            guard previewProfile == nil, let entry = await CheinPassSale.data?.passEntry(), !Task.isCancelled else { return }
+            pass = entry
+        }
     }
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
@@ -105,15 +112,15 @@ struct L01MeLive: View {
         )
     }
 
-    /// `A1.stats(…, { cols: 4 })`. 关注 / 粉丝 stay counts: the server has no follow-list route yet.
+    /// `A1.stats(…, { cols: 4 })`. 关注 / 粉丝 open the account's own lists.
     private var stats: [CheinPaperStat] {
         let day = lang == .en ? "d" : "天"
         let piece = lang == .en ? "" : "枚"
         // QA-183: the account's stamp total (the album the passport opens), the same number 首页 shows.
         let stamps = number(profile?.stamps ?? profile?.stampBook?.stamped)
         return [
-            CheinPaperStat(t("关注", "Following"), value: number(profile?.following)),
-            CheinPaperStat(t("粉丝", "Followers"), value: number(profile?.followers)),
+            CheinPaperStat(t("关注", "Following"), value: number(profile?.following)) { session.open("follow-list") },
+            CheinPaperStat(t("粉丝", "Followers"), value: number(profile?.followers)) { session.open("follow-list", params: ["tab": "1"]) },
             CheinPaperStat(t("连续探索", "Streak"), value: number(profile?.streakDays), unit: day) { session.open("growth") },
             CheinPaperStat(t("印章", "Stamps"), value: stamps, unit: piece) { session.open("roam-passport") }
         ]
@@ -142,8 +149,19 @@ struct L01MeLive: View {
                               sub: t("主题、模板与草稿", "Themes, templates and drafts"),
                               action: { session.open("my-projects") })
             }
+            if let pass { passRow(pass) }
         }
         .padding(.top, 24)
+    }
+
+    private func passRow(_ pass: CheinPassEntry) -> some View {
+        CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+            CheinPaperA1Row(lead: .icon("ticket.fill", tint: CheinPaper.tintGold), title: t("城瘾通行证", "Chein Pass"),
+                            sub: pass.validTo.map { t("有效期至 \($0)", "Valid until \($0)") },
+                            action: { session.open("market-membership") })
+        }
+        .accessibilityIdentifier("me.pass")
+        .padding(.top, 16)
     }
 
     @ViewBuilder
@@ -180,7 +198,7 @@ struct L01MeLive: View {
 
     private func orderRow(_ order: L01LiveOrderCard, divider: Bool) -> some View {
         CheinPaperA1Row(
-            lead: .picture(AnyView(L01LiveCoverOverlay(url: order.coverURL))),
+            lead: .picture(AnyView(L01LivePicture(.live(url: order.coverURL), sample: "", symbol: "ticket"))),
             title: order.title.isEmpty ? "—" : order.title,
             sub: L01MeFormat.orderLine(order, lang: lang),
             divider: divider,

@@ -8,17 +8,20 @@ public enum L21Collect {
         CheinPageSpec(
             id: "sc-find",
             title: "找到收藏品",
-            states: ["coaching", "low-light", "placed", "object", "consent", "collected", "hidden", "already", "not-here", "ended"]
+            states: [
+                "coaching", "low-light", "placed", "object", "consent", "collected", "hidden", "already", "not-here", "ended",
+                "code", "wrong-code", "no-location", "too-dark", "no-camera", "no-ar", "offline", "no-answer", "gone", "not-open", "loading"
+            ]
         ),
         CheinPageSpec(
             id: "sc-collection",
             title: "我的城市收藏",
-            states: ["normal", "district", "empty", "loading", "error", "signed-out"]
+            states: ["normal", "district", "empty", "loading", "error", "offline", "signed-out", "not-open", "silhouette", "covered", "no-shops"]
         ),
         CheinPageSpec(
             id: "sc-item",
             title: "收藏品",
-            states: ["normal", "hidden", "limited", "locked", "locked-hidden"]
+            states: ["normal", "hidden", "limited", "locked", "locked-hidden", "loading", "offline", "no-answer", "gone", "not-open"]
         ),
         CheinPageSpec(
             id: "sc-merchant-home",

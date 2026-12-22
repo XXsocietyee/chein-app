@@ -43,6 +43,14 @@ import SwiftUI
     @State private var showsDiscardModal = false
     @Environment(\.locale) private var locale
     private let discardPrompt = DeepLinkSceneDiscardPrompt()
+    /// QA-312: sign-in from a linked page opens the player sign-in sheet over this entry; a signed-in player is not asked.
+    private var entrySignIn: RootSignIn {
+        let session = session
+        return RootSignIn(presentsOverEntry: true) { resume in
+            guard session.account == nil else { resume?(); return }
+            showsLogin = true
+        }
+    }
     var body: some View {
         Group {
             NavigationStack {
@@ -67,6 +75,9 @@ import SwiftUI
                         AuditedContentEntry(target: target, session: session, goHome: goHome)
                     case .miniProgramPage(let link):
                         MPParityPageEntry(link: link, session: session, goHome: goHome)
+                            // QA-312: the pages' shared sign-in gate (CYSignInRequiredState, 消息 登录后查看消息) offers 登录:
+                            // the normal sign-in sheet over this entry; once signed in the page rebuilds for the account.
+                            .environment(\.rootSignIn, entrySignIn)
                     case .merchantInvitation(let route):
                         MerchantOperatorInvitationLandingView(invitation: route.invitation,
                             reader: session.merchantEngagementReader, journal: session.merchantBusinessJournal,
@@ -92,6 +103,9 @@ import SwiftUI
                             switch DeepLinkSceneExitPolicy.evaluate(isDirty: dirtyTracker.isDirty) {
                             case .closeImmediately:
                                 session.dismissNativeEntry()
+                                // r17-L05 ④: a shared route / QR link has no page behind it; closing lands on the home tab
+                                // (MP topic `goBack` → `switchTab` home), not on whichever tab happened to be underneath.
+                                if Self.closesToHome(entry.intent) { goHome() }
                             case .confirmDiscard:
                                 showsDiscardModal = true
                             }
@@ -107,6 +121,8 @@ import SwiftUI
                 .cySheet(isPresented: $showsLogin) {
                     if case .teamInvitation = entry.intent { LoginView(intent: .player) }
                     else if case .door = entry.intent { LoginView(intent: .player) }
+                    // QA-312: a linked page's 登录 is the player sign-in.
+                    else if case .miniProgramPage = entry.intent { LoginView(intent: .player) }
                     else { LoginView(intent: .merchant) }
                 }
             }
@@ -135,6 +151,14 @@ import SwiftUI
             session.doorEntryCoordinator?.cancel()
         }
     }
+    static func closesToHome(_ intent: NativeEntryIntent) -> Bool {
+        if case .miniProgramPage(let link) = intent {
+            return link.page == "pages/topic/index/index" || link.page == "pages/activity/detail/index"
+                || (link.page == "subpackageJourney/pages/settle/index" && link.query["pub"] == "1")
+        }
+        return false
+    }
+
     private var doorScene: String? {
         if case .door(let door) = entry.intent { return door.scene }
         return nil

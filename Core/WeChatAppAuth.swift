@@ -33,6 +33,11 @@ public struct WeChatAppAuthContext: Equatable {
     public var permitsLogin: Bool {
         market == .china && namespace?.isEmpty == false && session.accountID == nil && !session.isBusy
     }
+    /// st-wechat-reconfirm: the second, separate purpose. Only the signed-in member `memberID` may ask WeChat for a
+    /// one-time code, and only for deleting this account. Never a sign-in: `permitsLogin` above is unchanged.
+    public func permitsAccountDeleteReconfirm(memberID: Int) -> Bool {
+        market == .china && namespace?.isEmpty == false && memberID > 0 && session.accountID == memberID && !session.isBusy
+    }
 }
 
 public struct WeChatAppAuthorizationRequest: Equatable {
@@ -61,6 +66,17 @@ public protocol WeChatAppAuthorizing: AnyObject {
 
 extension WeChatAppAuthorizing {
     public var isAppAvailable: Bool { true }
+}
+
+/// st-wechat-reconfirm: the delete page's own entry into the SDK adapter. Separate from `WeChatAppAuthorizing`, so the
+/// sign-in coordinator can never start it and the delete page can never start a sign-in.
+@MainActor
+public protocol WeChatAppDeleteReconfirming: AnyObject {
+    func startAccountDeleteReconfirm(_ request: WeChatAppAuthorizationRequest, memberID: Int,
+                                     callback: @escaping (String?, WeChatAppAuthorizationOutcome) -> Void)
+    func cancel(attemptID: UUID)
+    /// WeChat installed and supported, SDK linked and configured, release gate open.
+    var isAccountDeleteReconfirmAvailable: Bool { get }
 }
 
 @MainActor

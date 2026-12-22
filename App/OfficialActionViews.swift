@@ -204,56 +204,6 @@ private struct OfficialActionPageTitle: ViewModifier {
     }
 }
 
-@MainActor struct OfficialBroadcastEditor: View {
-    let coordinator: OfficialActionCoordinator
-    @State private var draft = OfficialBroadcastDraft()
-    @State private var reviewed: OfficialActionCommand?
-    var body: some View {
-        Form {
-            Section("officialAction.audience") {
-                ForEach(OfficialAudience.allCases, id: \.self) { role in
-                    Toggle(LocalizedStringKey("officialAction.role." + role.rawValue), isOn: Binding(
-                        get: { draft.audience.contains(role) }, set: { if $0 { draft.audience.insert(role) } else { draft.audience.remove(role) } }))
-                        .toggleStyle(.chein)
-                }
-                TextField("officialAction.city", text: $draft.city)
-                Text("officialAction.cityWarning").foregroundStyle(.secondary)
-            }
-            Section("officialAction.channels") {
-                ForEach(OfficialChannel.allCases, id: \.self) { channel in
-                    Toggle(LocalizedStringKey("officialAction.channel." + channel.rawValue), isOn: Binding(
-                        get: { draft.channels.contains(channel) }, set: { if $0 { draft.channels.insert(channel) } else { draft.channels.remove(channel) } }))
-                        .toggleStyle(.chein)
-                }
-            }
-            Section("officialAction.copy") {
-                Toggle("officialAction.split", isOn: $draft.split).toggleStyle(.chein)
-                if draft.split {
-                    ForEach(OfficialAudience.allCases.filter { draft.audience.contains($0) }, id: \.self) { role in
-                        Text(LocalizedStringKey("officialAction.role." + role.rawValue)).font(.headline).accessibilityAddTraits(.isHeader)
-                        TextField("officialAction.title", text: roleBinding(role, title: true))
-                        TextField("officialAction.subtitle", text: roleBinding(role, title: false), axis: .vertical)
-                    }
-                } else {
-                    TextField("officialAction.title", text: $draft.unified.title)
-                    TextField("officialAction.subtitle", text: $draft.unified.sub, axis: .vertical)
-                }
-            }
-            Button { reviewed = .broadcast(draft) } label: { Text("officialAction.review").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary))
-                .disabled((try? draft.payload()) == nil)
-                .accessibilityIdentifier("officialAction.reviewBroadcast").e1ActionRow()
-        }.formStyle(.grouped).scrollContentBackground(.hidden).cyGroupedBackground().cyPageTitle("officialAction.broadcast")
-            .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil } })) { Group {
-                if let reviewed { OfficialActionSheet(coordinator: coordinator, command: reviewed) }
-            }.cySheet() }
-    }
-    private func roleBinding(_ role: OfficialAudience, title: Bool) -> Binding<String> {
-        Binding(get: { let copy = draft.copies[role] ?? OfficialCopy(); return title ? copy.title : copy.sub },
-                set: { var copy = draft.copies[role] ?? OfficialCopy(); if title { copy.title = $0 } else { copy.sub = $0 }; draft.copies[role] = copy })
-    }
-}
-
 /// A caller must fetch the current account's inbox and permission before exposing controls.
 /// Source official-inbox eligibility and fixed audit reasons; no free-text reason is sent.
 /// Visibility is not authority: the coordinator re-reads the server row (and publisher
@@ -482,34 +432,6 @@ struct OfficialParticipationPresentation {
         }.cySheet(detents: [.large]) }
     }
 }
-@MainActor struct OfficialMerchantInviteEditor: View {
-    struct Merchant: Identifiable { let id: Int; let name: String }
-    let coordinator: OfficialActionCoordinator
-    /// Host supplies verified candidates. This screen never searches contacts or sends suggestions.
-    let candidates: [Merchant]
-    @State private var selected: Set<Int> = []
-    @State private var reviewed: OfficialActionCommand?
-    var body: some View {
-        Form {
-            Section("officialAction.merchants") {
-                ForEach(candidates) { merchant in
-                    Toggle(merchant.name, isOn: Binding(get: { selected.contains(merchant.id) }, set: {
-                        if $0 { selected.insert(merchant.id) } else { selected.remove(merchant.id) }
-                    }))
-                        .toggleStyle(.chein)
-                }
-            }
-            Text("officialAction.inviteWarning")
-            Button { reviewed = .inviteMerchants(selected.sorted()) } label: { Text("officialAction.review").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary))
-                .disabled(selected.isEmpty).e1ActionRow()
-        }.formStyle(.grouped).scrollContentBackground(.hidden).cyGroupedBackground().cyPageTitle("officialAction.invite")
-            .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil } })) { Group {
-                if let reviewed { OfficialActionSheet(coordinator: coordinator, command: reviewed) }
-            }.cySheet() }
-    }
-}
-
 /// MP pages/roam `_arrivalReason(reason)`: one sentence per `/api/official/events/{id}/arrivals` refusal code;
 /// unknown or missing codes fall back to 这次到达还没有确认成功，请稍后重试。
 enum OfficialArrivalReasonCopy {

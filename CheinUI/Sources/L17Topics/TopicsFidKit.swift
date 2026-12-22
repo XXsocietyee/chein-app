@@ -99,11 +99,12 @@ struct L17TdArt: View {
         ZStack {
             CheinColor.secondaryFill
             if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else if case .failure = phase, showsSymbol {
+                CheinRemotePicture(url: url) { state in
+                    if state == .failed, showsSymbol {
                         L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        Color.clear
                     }
                 }
             } else if let path = L17Pic.usable(picture) {

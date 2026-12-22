@@ -15,7 +15,8 @@ extension AppSession {
 extension AppSession {
     /// ROAM-r11-6: wipe this device's settled roam history for the signed-in player. False = storage refused.
     func clearRoamLocalHistory() -> Bool {
-        (try? roamHistoryStore.clearAll()) != nil
+        L03FogMemoryLive.shared.clear() // ui-1 fog-memory: earlier tiles go with the local record
+        return (try? roamHistoryStore.clearAll()) != nil
     }
 }
 

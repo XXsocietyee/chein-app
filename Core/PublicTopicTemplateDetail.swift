@@ -176,7 +176,7 @@ public struct PublicTemplateNode: Decodable, Equatable {
         if let raw = try? c.decode(String.self, forKey: key),
            let value = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)), value > 0 { return value }
         if let value = try? c.decode(Double.self, forKey: key), value.isFinite, value > 0, value == value.rounded(.towardZero),
-           value <= Double(Int.max) { return Int(value) }
+           value < Double(Int.max) { return Int(value) }
         return nil
     }
 }

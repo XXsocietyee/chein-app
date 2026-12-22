@@ -15,6 +15,9 @@ final class EndToEndReleaseCandidateReadinessGateTests: XCTestCase {
     }
 
     func testGate01AndGate02FailClosedOnMissingDocumentOrForbiddenLegacyHost() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let incompleteDocs = EndToEndReleaseCandidateReadinessGate.Gate01ThreeDocumentParityInput(
             verifiedDocuments: ["交接文档_20261020.md", "落地清单.md"],
             wave2ScopesCompleted: 21,
@@ -23,9 +26,9 @@ final class EndToEndReleaseCandidateReadinessGateTests: XCTestCase {
         )
         let legacyHostInput = EndToEndReleaseCandidateReadinessGate.Gate02RegionalAndHostIsolationInput(
             market: "CN",
-            apiBaseURLHost: "47.103.124.64",
+            apiBaseURLHost: "203.0.113.77",
             cnAndUSAllowlistsIsolated: true,
-            rejectsLegacyHost4710312464: true
+            rejectsForbiddenProductionHost: true
         )
 
         let report = EndToEndReleaseCandidateReadinessGate.evaluate(

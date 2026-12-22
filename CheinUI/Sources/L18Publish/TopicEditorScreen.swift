@@ -15,6 +15,7 @@ struct TopicEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
+    @State private var signInResume: String?
     @State private var form: Draft
     /// The draft as it was opened (or last saved): Cancel asks before dropping anything past it.
     @State private var baseline: Draft
@@ -165,6 +166,14 @@ struct TopicEditorScreen: View {
                             }
                             storySheetLike
                         }
+                    } else if kitForm {
+                        // forms-1219g: 主题信息 on the form kit; 下一步 carries the basics into 故事流.
+                        TopicBasicsForm(state: live, savingDraft: busy == "draft", onNext: { values in
+                            await applyBasics(values, next: true)
+                        }, onDraft: { values in
+                            Task { @MainActor in await applyBasics(values, next: false) }
+                        })
+                        .id(live)
                     } else if live == "step3" || live == "failed" {
                         ticketsPage
                             // The nested .lt uses -10 pt, only when no status banner precedes it.
@@ -300,6 +309,7 @@ struct TopicEditorScreen: View {
             undo = nil
             undoFloating = false
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task { await loadLive() }
         .photosPicker(isPresented: $mediaPicking, selection: $mediaItem, matching: .images)
         .onChange(of: mediaItem) { _, item in
@@ -345,7 +355,7 @@ struct TopicEditorScreen: View {
         .navigationTitle(live == "step2" && mode == .edit ? c("故事流", "Story flow").text(lang) : "")
         .l18TitleMode(large: false)
         .toolbar { editorToolbar }
-        .l18EditorCancel(dirty: edited, shell: L18EditorShell.states.contains(live)) { cancelEditing() }
+        .l18EditorCancel(dirty: edited, shell: kitForm || L18EditorShell.states.contains(live)) { cancelEditing() }
         .l18Push($pushed)
         .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
@@ -373,7 +383,25 @@ struct TopicEditorScreen: View {
     }
 
     private var showsBar: Bool {
-        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+        !kitForm && !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+    }
+
+    /// The forms-1219g kit states (publish only): 主题信息 with its own docked 下一步 / 存草稿.
+    private var kitForm: Bool { mode == .publish && live.hasPrefix("f-") }
+
+    /// 主题信息 → the editor draft. 下一步 moves on to 故事流; 存草稿 saves through the editor's draft path.
+    private func applyBasics(_ values: TopicBasicsForm.Values, next: Bool) async {
+        if next {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled else { return }
+        }
+        form.name = values.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        form.desc = values.intro.trimmingCharacters(in: .whitespacesAndNewlines)
+        if next {
+            go("step2")
+        } else {
+            saveDraft()
+        }
     }
 
     private var isLocked: Bool {
@@ -387,7 +415,7 @@ struct TopicEditorScreen: View {
     private var edited: Bool { form != baseline && !["review", "published", "submitting"].contains(live) }
 
     private var showsTools: Bool {
-        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+        !kitForm && !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
     }
 
     @ToolbarContentBuilder
@@ -407,13 +435,13 @@ struct TopicEditorScreen: View {
                 L18IconButton(system: "ellipsis", label: L18Copy.more) { menu = .more }
             }
         }
-        if !L18EditorShell.states.contains(live) {
+        if !kitForm && !L18EditorShell.states.contains(live) {
         ToolbarItem(placement: .confirmationAction) {
             if busy == "draft" {
                 ProgressView()
             } else {
                 Button(action: finishEditing) {
-                    L18Label(copy: c("完成", "Done"), style: .body, weight: .semibold)
+                    L18ConfirmLabel(copy: c("完成", "Done"))
                 }
                 .disabled(busy != nil || live == "submitting")
             }
@@ -613,7 +641,7 @@ struct TopicEditorScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Toggle("", isOn: castOnBinding)
                             .labelsHidden()
-                            .tint(CheinColor.success)
+                            .toggleStyle(CheinToggleStyle())
                             .accessibilityLabel(c("角色露面", "Show characters").text(lang))
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -1728,7 +1756,7 @@ struct TopicEditorScreen: View {
         staticRow(icon: icon, title: title, sub: sub) {
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .accessibilityLabel(title.text(lang))
         }
         .cheinHaptic(.selection, trigger: isOn.wrappedValue)
@@ -2007,6 +2035,7 @@ struct TopicEditorScreen: View {
             markDirty()
             buzz.play(.selection)
         case .signedOut:
+            signInResume = live
             live = "signed-out"
         case .unavailable:
             buzz.play(.warning)
@@ -2073,6 +2102,7 @@ struct TopicEditorScreen: View {
             report(c("已提交审核", "Submitted for review"))
             return
         case .signedOut:
+            signInResume = "step3"
             live = "signed-out"
             return
         case .invalid(let missing):
@@ -3248,7 +3278,7 @@ struct TopicEditorScreen: View {
                                         Circle().fill(on ? CheinColor.accent : CheinColor.ground.opacity(0.25))
                                         Circle().strokeBorder(on ? CheinColor.accent : CheinColor.textPrimary, lineWidth: 1.5)
                                         if on {
-                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
+                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.primaryText)
                                         }
                                     }
                                     .frame(width: 22, height: 22)
@@ -3766,7 +3796,8 @@ struct TopicEditorScreen: View {
             form.saved = "saved"
             baseline = form
             if thenLeave { return leave() }
-            go("draft")
+            // 主题信息 (kit) stays on its form; the editor shows its draft banner.
+            if !origin.hasPrefix("f-") { go("draft") }
             report(c("已保存草稿", "Draft saved"))
         }
     }
@@ -5104,7 +5135,7 @@ extension TopicEditorScreen {
                             if on {
                                 Text("1")
                                     .font(.chein(.caption, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .foregroundStyle(CheinColor.primaryText)
                                     .frame(width: 22, height: 22)
                                     .background(CheinColor.accent, in: Circle())
                                     .padding(6)
@@ -5358,7 +5389,7 @@ extension TopicEditorScreen {
         let on = wheel.y == wheel.vy && wheel.m == wheel.vm && wheel.d == day
         let today = wheel.vy == 2026 && wheel.vm == 12 && day == 12
         let past = wheel.vy < 2026 || (wheel.vy == 2026 && (wheel.vm < 12 || day < 12))
-        let ink: Color = on ? CheinColor.textPrimary : (today ? CheinColor.accent : CheinColor.textPrimary)
+        let ink: Color = on ? CheinColor.primaryText : (today ? CheinColor.accent : CheinColor.textPrimary)
         return Button {
             withAnimation(CheinMotion.pop) {
                 wheel.y = wheel.vy
@@ -5375,6 +5406,8 @@ extension TopicEditorScreen {
                 .background {
                     if on {
                         Circle().fill(CheinColor.accent).frame(width: 42, height: 42)
+                    } else if today {
+                        Circle().strokeBorder(CheinColor.textSecondary, lineWidth: 1).frame(width: 42, height: 42)
                     }
                 }
                 .contentShape(Rectangle())
@@ -5474,4 +5507,24 @@ struct L18MotionSheet<Layer, Front: View>: View {
 
 #Preview("publish-topic") {
     TopicEditorScreen(mode: .publish, state: "normal")
+}
+
+#Preview("publish-topic · f-empty") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-empty") }
+}
+
+#Preview("publish-topic · f-focused") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-focused") }
+}
+
+#Preview("publish-topic · f-filled") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-filled") }
+}
+
+#Preview("publish-topic · f-error") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-error") }
+}
+
+#Preview("publish-topic · f-loading") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-loading") }
 }

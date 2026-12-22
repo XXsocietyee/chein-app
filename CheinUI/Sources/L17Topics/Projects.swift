@@ -34,6 +34,7 @@ struct L17MyProjects: View {
     private func load(_ tab: Int) async {
         guard let provider, provider.l17SignedIn else { return }
         let kind = Self.kind(tab)
+        if tab == 2, U3MyProjectsTemplatesGate.enabled { return }
         if L17LiveCache.projects[kind] == nil { livePhase[tab] = "loading" }
         switch await provider.l17MyProjects(kind: kind) {
         case .loaded(let rows):
@@ -67,6 +68,7 @@ struct L17MyProjects: View {
                     .padding(.top, CheinRadius.xs / 2)
             }
             bodyForState
+                .u3MyProjectsTemplates(tab: tab, phase: phase, session: $session)
                 .padding(.bottom, L17Metric.section)
         }
         .refreshable { await refresh() }
@@ -85,6 +87,7 @@ struct L17MyProjects: View {
         guard !["signed-out", "no-permission", "loading", "error"].contains(phase) else { return false }
         if tab == 2 && ["tpl-denied", "tpl-loading", "tpl-error"].contains(session.pageState) { return false }
         if session.pageState == "empty" { return false }
+        if tab == 2, U3MyProjectsTemplatesGate.enabled { return false }
         switch tab {
         case 1: return !live("activity").isEmpty
         case 2: return !live("template").isEmpty || !saved.isEmpty
@@ -328,6 +331,7 @@ struct L17MyProjects: View {
     }
 
     private func refresh() async {
+        if tab == 2, U3MyProjectsTemplatesGate.enabled { NotificationCenter.default.post(name: U3MyProjectsTemplatesRefresh.name, object: nil); return }
         if provider != nil {
             await load(tab)
             return
@@ -345,7 +349,11 @@ struct L17MyProjects: View {
         let prefixes = ["live-on-", "live-market-on-", "live-market-review-", "live-market-none-", "confirm-delete-template-", "confirm-withdraw-", "confirm-off-", "confirm-cancel-", "confirm-delete-", "market-off-", "confirm-save-"]
         guard let prefix = prefixes.first(where: { dialogID.hasPrefix($0) }) else { return false }
         let projectID = String(dialogID.dropFirst(prefix.count))
-        guard let ref = L17LiveCache.projectRefs[projectID] else { return false }
+        guard let ref = L17LiveCache.projectRefs[projectID] else {
+            // Live with no server ref: never fall through to the local sample write and its success banner.
+            session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            return true
+        }
         let action: L17LiveProjectAction?
         switch prefix {
         case "live-on-": action = .setOnline(kind: ref.kind, id: ref.id, online: true)
@@ -930,6 +938,8 @@ struct L17ProjectDetail: View {
     private var liveMode: Bool { liveRef != nil && L17Live.isLive }
 
     private var phase: String {
+        // Live with a prototype id (no server row): never draw the sample project as the player's own.
+        if L17Live.isLive, !liveMode, ["normal", "review", "rejected", "draft"].contains(session.pageState) { return "no-permission" }
         guard liveMode, ["normal", "review", "rejected", "draft"].contains(session.pageState) else { return session.pageState }
         return livePhase == "normal" ? session.pageState : livePhase
     }

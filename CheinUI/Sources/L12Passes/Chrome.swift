@@ -401,6 +401,9 @@ struct L12PassCard: View {
     var still = false
     @State private var lifted = false
     @State private var shine = false
+    /// Reduce Motion: the card stays put (no float, no shine sweep), like `still`.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var resting: Bool { still || reduceMotion }
 
     var body: some View {
         VStack(alignment: .leading, spacing: L12Metric.tight) {
@@ -452,7 +455,7 @@ struct L12PassCard: View {
                 endPoint: .bottomTrailing
             )
             .frame(width: L12Metric.passWidth / 2)
-            .offset(x: still ? 0 : (shine ? L12Metric.passWidth : -L12Metric.passWidth))
+            .offset(x: resting ? 0 : (shine ? L12Metric.passWidth : -L12Metric.passWidth))
             .allowsHitTesting(false)
         }
         .clipShape(CheinRadius.continuous(CheinRadius.card))
@@ -460,11 +463,11 @@ struct L12PassCard: View {
         .shadow(color: CheinColor.warning.opacity(locked ? 0 : 0.25), radius: CheinSpace.sectionTop, y: CheinSpace.side + 2)
         .saturation(locked ? 0.2 : 1)
         .brightness(locked ? -0.25 : 0)
-        .offset(y: lifted && !still ? -L12Metric.hair : 0)
+        .offset(y: lifted && !resting ? -L12Metric.hair : 0)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .onAppear {
-            guard !still else { return }
+            guard !resting else { return }
             withAnimation(CheinMotion.sheet.repeatForever(autoreverses: true)) { lifted = true }
             withAnimation(CheinMotion.push.repeatForever(autoreverses: false)) { shine = true }
         }

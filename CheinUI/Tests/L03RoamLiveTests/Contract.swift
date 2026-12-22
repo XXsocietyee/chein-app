@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import L03RoamLive
 
@@ -9,7 +10,8 @@ enum L03RoamLiveContract {
         "roam-nearby",
         "poi-detail",
         "official-routes",
-        "official-route"
+        "official-route",
+        "place-card"
     ]
 }
 

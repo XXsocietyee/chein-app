@@ -13,6 +13,9 @@ import UIKit
     /// One presentation lease per page visit, as the old sheets held one per appearance.
     private var marketingModel: ComplianceViewModel?
     private var deregisterModel: ComplianceViewModel?
+    /// st-wechat-reconfirm: the current delete page instance. A WeChat code is used only while the same page is open.
+    private var deregisterPage = UUID()
+    private var deregisterPageOpen = false
     private var cancellationNotice: SettingsLegalDocument?
     /// 帖文处置与申诉: one coordinator, access and last snapshot per sheet visit (SettingsPostGovernanceSheet's state).
     private var governance: (coordinator: SquareGovernanceCoordinator, access: SquareGovernanceSessionAccess)?
@@ -49,20 +52,25 @@ import UIKit
     /// album total, else the device count) and the growth-center level (AccountView hero), else the account level.
     func settingsPassport() async -> L15SettingsPassport? {
         guard let account = session.account, account.id > 0 else { return nil }
-        var level: Int? = account.level > 0 ? account.level : nil
-        let growth = session.growthCenterReader
-        if growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() {
-            level = overview.center.value?.level ?? overview.progress.value?.level ?? level
-        }
-        var stamps: Int?
-        let album = session.roamAlbumMetadataReader
-        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) {
-            stamps = page.total
-        } else if let records = try? session.roamExperienceReader.history() {
-            stamps = try? RoamPassportHome(records: records).stamps
-        }
+        async let growthLevel = passportLevel()
+        async let stampCount = passportStamps()
+        let level: Int? = await growthLevel ?? (account.level > 0 ? account.level : nil)
+        let stamps: Int? = await stampCount
         let avatar = account.avatar.trimmingCharacters(in: .whitespacesAndNewlines)
         return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar)
+    }
+
+    private func passportLevel() async -> Int? {
+        let growth = session.growthCenterReader
+        guard growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() else { return nil }
+        return overview.center.value?.level ?? overview.progress.value?.level
+    }
+
+    private func passportStamps() async -> Int? {
+        let album = session.roamAlbumMetadataReader
+        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) { return page.total }
+        guard let records = try? session.roamExperienceReader.history() else { return nil }
+        return try? RoamPassportHome(records: records).stamps
     }
 
     private func text(_ key: String) -> String {
@@ -127,6 +135,7 @@ import UIKit
               let snapshot = session.signOutConfirmation(accountID: accountID) else {
             return session.account == nil
         }
+        MyDataCopyCleanup.purge()
         return await session.logout(matching: snapshot)
     }
 
@@ -248,12 +257,16 @@ import UIKit
     func privacyAgree() -> Bool {
         let policy = UsageConsentEnvironment.policy
         try? policy.agree(agreementChecked: true)
+        UsageConsentRecording.send()
         return policy.granted
     }
 
     /// MP disagreePrivacy: clears the stored choice; browsing stays available.
+    /// Withdrawing also ends the location sessions that are running.
     func privacyDecline() {
-        UsageConsentEnvironment.policy.decline()
+        UsageConsentEnvironment.policy.decline(accountID: session.account?.id)
+        UsageConsentRecording.send()
+        UsageConsentLocationGate.stopSessions()
     }
 
     func privacySettings() async -> L15SettingsPrivacy {
@@ -338,12 +351,17 @@ import UIKit
     /// AccountComplianceSheet .cancellation: read the 账号注销须知, then the coordinator's status,
     /// then (eligible) the read-only entry precheck so blockers show before the form.
     func deregisterStatus() async -> L15SettingsDeregisterStage {
+        // st-wechat-reconfirm: a new page instance. Any earlier WeChat confirmation ends here.
+        session.accountDeleteWeChatReconfirm.cancel()
+        deregisterPage = UUID(); deregisterPageOpen = true
         guard session.isSignedIn else { return .signedOut }
         guard let coordinator = session.accountComplianceCoordinator else {
             return .failed(message: text("compliance.unavailable"))
         }
         deregisterModel?.endPresentation()
         let model = ComplianceViewModel(coordinator, isDeregistration: true)
+        // st-wechat-reconfirm: WECHAT_APP is offered only when WeChat is installed and the SDK is configured.
+        model.proofMethods = AccountDeleteProofMethod.thisPhone(weChatAppReady: session.accountDeleteWeChatReconfirm.isAvailable)
         deregisterModel = model
         guard let intent = model.cancellationIntent() else {
             coordinator.noteSignedOut()
@@ -396,10 +414,9 @@ import UIKit
             let owner = club.isOwner || ownedIDs.contains(club.id)
             guard owner || adminIDs.contains(club.id) else { continue }
             let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let shown = name.isEmpty ? "俱乐部" : "俱乐部「\(name)」"
             reasons.append(owner
-                ? "你是\(shown)的主理人，请先转让俱乐部后再申请注销"
-                : "你是\(shown)的管理员，请先卸任管理员后再申请注销")
+                ? (name.isEmpty ? cheinLiveText("chein.live.deregister.host") : cheinLiveText("chein.live.deregister.hostNamed \(name)"))
+                : (name.isEmpty ? cheinLiveText("chein.live.deregister.admin") : cheinLiveText("chein.live.deregister.adminNamed \(name)")))
         }
         return reasons
     }
@@ -420,6 +437,7 @@ import UIKit
             return .moved(stage(coordinator))
         }
         if coordinator.state.status?.verifiesWithApple == true { return .moved(.form(viaApple: true)) }
+        if coordinator.state.status?.verifiesWithWeChatApp == true { return .moved(.formViaWeChat) }
         await model.sendBoundSMSOnContract(intent: intent)
         if coordinator.state.error == DeregistrationBoundPhone.missingMessage { return .noPhone }
         if coordinator.state.smsSent { return .sent(hint: coordinator.state.smsNotice) }
@@ -433,6 +451,7 @@ import UIKit
               let intent = model.cancellationIntent() else {
             return .failed(message: text("compliance.unavailable"))
         }
+        var stillOpen: () -> Bool = { true }
         if coordinator.state.step == .notice {
             guard let document = cancellationNotice else { return .failed(message: text("compliance.legalMissing")) }
             await model.precheckOnContract(documentRead: true, explicitAgreement: true,
@@ -443,12 +462,36 @@ import UIKit
             return stage(coordinator)
         }
         if coordinator.state.status?.verifiesWithApple == true {
-            let credential: L15SettingsAppleCredential? = await L15SettingsAppleReauth().run()
+            // st-account-delete: a fresh one-time nonce for every Apple request (also after any DEREGISTER_APPLE_*
+            // refusal, since the proof is cleared then). No nonce → nothing is sent; the button stays for a retry.
+            guard let rawNonce = await appleDeleteNonce() else {
+                return .failed(message: text(AccountDeleteRefusal.nonceUnavailableKey))
+            }
+            let credential: L15SettingsAppleCredential? = await L15SettingsAppleReauth().run(rawNonce: rawNonce)
             guard let credential else {
                 coordinator.noteAppleReauthFailed(cancelled: true)
                 return .failed(message: text("compliance.apple.failedTitle"))
             }
-            coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code, intent: intent)
+            coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code,
+                                           rawNonce: rawNonce, intent: intent)
+        } else if coordinator.state.status?.verifiesWithWeChatApp == true {
+            // st-wechat-reconfirm: a fresh WeChat reconfirmation for this member on every submit. The code goes only to
+            // the review step and then once to apply. Cancel in WeChat = back to the page, no error.
+            guard let memberID = session.account?.id else { return .signedOut }
+            let page = deregisterPage
+            stillOpen = { [weak self] in self?.deregisterPageOpen == true && self?.deregisterPage == page }
+            switch await weChatReconfirm(memberID: memberID) {
+            case .code(let wxCode):
+                // The page closed while WeChat was open: the code is dropped and nothing is sent.
+                guard stillOpen() else { return .formViaWeChat }
+                coordinator.prepareWeChatAppReview(code: wxCode, intent: intent)
+            case .cancelled:
+                coordinator.noteWeChatAppReconfirmFailed(cancelled: true)
+                return .formViaWeChat
+            case .failed:
+                coordinator.noteWeChatAppReconfirmFailed(cancelled: false)
+                return .failed(message: text(AccountDeleteRefusal.weChatAppFailedKey))
+            }
         } else {
             guard coordinator.state.smsSent else { return .failed(message: text("compliance.codeRequired")) }
             model.rememberContractCode(code)
@@ -457,12 +500,45 @@ import UIKit
         guard coordinator.state.step == .review else {
             return .failed(message: coordinator.state.error.map { text($0) } ?? text("fixr3.deregister.applyFailed"))
         }
-        await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: cancellationNotice?.version, intent: intent)
+        await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: cancellationNotice?.version, intent: intent,
+                                    stillOpen: stillOpen)
         let step = coordinator.state.step
         if let error = coordinator.state.error, step != .pending, step != .freshLogin, step != .completed {
             return .failed(message: text(error))
         }
         return stage(coordinator)
+    }
+
+    /// st-wechat-reconfirm: the delete page closed. The WeChat confirmation ends; a later code finds the page gone.
+    func deregisterClosed() {
+        deregisterPageOpen = false
+        deregisterPage = UUID()
+        session.accountDeleteWeChatReconfirm.cancel()
+    }
+
+    /// One WeChat confirmation. While it runs, coming back to the app without a reply ends it as cancelled after
+    /// a short grace (`noteAppActive`), so the button works again instead of waiting for the 120 s limit.
+    private func weChatReconfirm(memberID: Int) async -> AccountDeleteWeChatReconfirm.Outcome {
+        let reconfirm = session.accountDeleteWeChatReconfirm
+        let center = NotificationCenter.default
+        let observers = [
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in reconfirm.noteAppActive(true) }
+            },
+            center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in reconfirm.noteAppActive(false) }
+            },
+        ]
+        defer { observers.forEach { center.removeObserver($0) } }
+        return await reconfirm.run(memberID: memberID)
+    }
+
+    /// `POST /api/login/apple/nonce` on the app's own transport (route allowlist applies). Nil on any failure.
+    private func appleDeleteNonce() async -> String? {
+        guard let baseURL = session.regionalConfiguration?.apiConfiguration?.baseURL,
+              let request = try? AccountDeleteAppleNonce.request(baseURL: baseURL),
+              let (data, status) = try? await session.runtimeHTTPTransport.send(request) else { return nil }
+        return AccountDeleteAppleNonce.rawNonce(from: data, status: status)
     }
 
     func deregisterCancel() async -> L15SettingsDeregisterStage {
@@ -485,6 +561,7 @@ import UIKit
         let apple: Bool = state.status?.verifiesWithApple == true
         switch state.step {
         case .notice, .verify, .review:
+            if state.status?.verifiesWithWeChatApp == true { return .formViaWeChat }
             return .form(viaApple: apple)
         case .blocked:
             return .blocked(reasons: state.status?.blockers ?? [])
@@ -594,6 +671,9 @@ extension L15SettingsLive {
 @MainActor enum L15SettingsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L15SettingsData.self, L15SettingsLive(session: session))
+        // ui-1 st-data-copy (WIP): 我的资料副本. A new session never inherits a data-copy file.
+        MyDataCopyCleanup.purge()
+        CheinData.register(MyDataCopyData.self, MyDataCopyLive(session: session))
     }
 }
 
@@ -608,12 +688,14 @@ struct L15SettingsAppleCredential {
     private var continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>?
     private var retained: L15SettingsAppleReauth?
 
-    func run() async -> L15SettingsAppleCredential? {
+    /// `rawNonce` is hashed into `request.nonce` (SHA-256, lowercase hex); the raw value goes only to apply.
+    func run(rawNonce: String) async -> L15SettingsAppleCredential? {
         await withCheckedContinuation { (continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>) in
             self.continuation = continuation
             self.retained = self
             let request = ASAuthorizationAppleIDProvider().createRequest()
             request.requestedScopes = []
+            request.nonce = AccountDeleteAppleNonce.sha256Hex(rawNonce)
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self
@@ -649,5 +731,196 @@ struct L15SettingsAppleCredential {
             let windows = scenes.flatMap { $0.windows }
             return windows.first(where: { $0.isKeyWindow }) ?? windows.first ?? ASPresentationAnchor()
         }
+    }
+}
+
+// MARK: - ui-1 st-data-copy (WIP, NOT COMPILED): 我的资料副本 on live data
+
+/// Deletes every data-copy file. Called at launch, at sign-out and when a session registers.
+enum MyDataCopyCleanup {
+    static func purge() { MyDataCopyFileStore.purgeAll() }
+}
+
+/// Backend draft #476 (not live, not on TEST). Every call goes through `session.runtimeHTTPTransport`, so the
+/// composition allowlist (`MyDataCopyTransportGlue`) and `ChinaReviewedRouteCapability` still decide. A refused route
+/// (`APIError.notConfigured`) or a missing switch hides the feature; it is never shown as an error.
+/// Nothing here logs a body, a code, a token or the file.
+@MainActor final class MyDataCopyLive: MyDataCopyData {
+    private let session: AppSession
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    private struct Context {
+        let baseURL: URL
+        let token: String
+        let memberID: Int
+    }
+
+    private var context: Context? {
+        guard session.isSignedIn, let memberID = session.account?.id, memberID > 0,
+              let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let api = session.regionalConfiguration?.apiConfiguration else { return nil }
+        return Context(baseURL: api.baseURL, token: token, memberID: memberID)
+    }
+
+    private func post(_ path: String, body: Data?, context: Context, timeout: TimeInterval = 15) -> URLRequest {
+        var request = URLRequest(url: context.baseURL.appendingPathComponent(path), timeoutInterval: timeout)
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(context.token, forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
+        return request
+    }
+
+    /// The bound phone number from `POST /api/user/info` (the same read 账号注销 uses). Kept in memory only.
+    private func boundPhone(_ context: Context) async -> String?? {
+        guard let request = try? AccountPublishMPContract.userInfoRequest(baseURL: context.baseURL, memberID: String(context.memberID), token: context.token),
+              let answer = try? await session.runtimeHTTPTransport.send(request), answer.1 == 200 else { return nil }
+        return .some(AccountPublishMPContract.deregisterPhone(from: answer.0))
+    }
+
+    func dataCopyGate() async -> MyDataCopyGate {
+        guard let context else { return session.account == nil ? .signedOut : .unavailable }
+        // Switch: `personalDataCopy` in /api/config/features (needs the knownKeys entry listed in the PR).
+        guard let reader = session.g6FeatureFlagsReader(),
+              case .loaded(let flags) = await reader.load(token: context.token),
+              flags.isOn("personalDataCopy") else { return .unavailable }
+        let statusBody: Data
+        do {
+            let (data, code) = try await session.runtimeHTTPTransport.send(post(MyDataCopyRoute.statusPath, body: nil, context: context))
+            // A body code 401 (HTTP 200) is decoded below as DATA_COPY_LOGIN_REQUIRED → signed out.
+            if code == 401 { return .signedOut }
+            if code == 403 || code == 404 || code == 409 { return .unavailable }
+            guard code == 200 else { return .failed }
+            statusBody = data
+        } catch let error as APIError where error == .notConfigured {
+            return .unavailable
+        } catch {
+            return .failed
+        }
+        let status: MyDataCopyStatus?
+        do {
+            status = try MyDataCopyStatus.decode(statusBody)
+        } catch let failure as MyDataCopyFailure {
+            switch failure.known {
+            case .featureOff?: return .unavailable
+            case .loginRequired?: return .signedOut
+            default: return .failed
+            }
+        } catch {
+            return .failed
+        }
+        guard let phone = await boundPhone(context) else { return .failed }
+        let listed = Self.methods(in: statusBody)
+        // WeChat app and Apple proofs are not wired on this branch yet (no wxcode hand-off, no nonce route): only SMS.
+        let device = AccountProofDevice(hasPhoneNumber: phone != nil, canUseWeChatApp: false, canUseApple: false)
+        let offered = AccountProofPlan.offered(listed: listed.list, single: listed.single ?? (phone != nil ? "SMS" : nil), device: device)
+        guard MyDataCopyEntry.isVisible(featureOn: true, signedIn: true, offered: offered) else { return .unavailable }
+        return .ready(status, offered: offered)
+    }
+
+    /// `availableMethods` / `verificationMethod`, when the server sends them next to the status.
+    private static func methods(in body: Data) -> (list: [String]?, single: String?) {
+        guard let root = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return (nil, nil) }
+        let scope = (root["data"] as? [String: Any]) ?? root
+        let list = (scope["availableMethods"] as? [String]) ?? (root["availableMethods"] as? [String])
+        let single = (scope["verificationMethod"] as? String) ?? (root["verificationMethod"] as? String)
+        return (list, single)
+    }
+
+    /// The same tested send as 账号注销: `AuthChannelService.sendBoundDeregistrationCode` reads the HTTP status and the
+    /// body `code` (a refusal arrives as HTTP 200 with a code), so 验证码已发到 is shown only when it was sent.
+    func dataCopySendCode() async -> MyDataCopyCodeResult {
+        guard let context, let found = await boundPhone(context), let phone = found,
+              let api = session.regionalConfiguration?.apiConfiguration else {
+            return session.isSignedIn ? .failed(nil) : .signedOut
+        }
+        let service = AuthChannelService(configuration: api, transport: session.runtimeHTTPTransport)
+        do {
+            try await service.sendBoundDeregistrationCode(phone: phone)
+            return .sent(tail: MyDataCopyPhoneHint.tail(phone))
+        } catch AuthChannelError.rateLimited {
+            return .limited(daily: false)
+        } catch AuthChannelError.smsDailyLimit {
+            return .limited(daily: true)
+        } catch let error as APIError where error == .unauthorized {
+            return .signedOut
+        } catch {
+            return .failed(nil)
+        }
+    }
+
+    /// Not wired yet: the login page's WeChat app sign-in has no hand-off for a one-time `wxcode` here.
+    func dataCopyWeChatCode() async -> String? { nil }
+
+    /// Not wired yet: `/api/login/apple/nonce` is not on this branch (PR #488 / lane st-account-delete).
+    func dataCopyAppleNonce() async -> String? { nil }
+
+    func dataCopyRequest(requestID: String, proof: AccountProof) async -> MyDataCopyRequestResult {
+        guard let context, MyDataCopyRequestID.isValid(requestID),
+              let body = try? MyDataCopyRoute.requestBody(requestID: requestID, proof: proof) else { return .failed(nil) }
+        do {
+            let (data, _) = try await session.runtimeHTTPTransport.send(post(MyDataCopyRoute.requestPath, body: body, context: context))
+            if let status = try MyDataCopyStatus.decode(data) { return .ready(status) }
+            // Accepted without a body: read the status (the copy is ready at once).
+            let (again, _) = try await session.runtimeHTTPTransport.send(post(MyDataCopyRoute.statusPath, body: nil, context: context))
+            if let status = try MyDataCopyStatus.decode(again) { return .ready(status) }
+            return .failed(nil)
+        } catch let failure as MyDataCopyFailure {
+            return .failed(failure)
+        } catch {
+            return .failed(nil) // lost answer: the page sends the same requestId once more
+        }
+    }
+
+    func dataCopyDownload(requestNo: String) async -> MyDataCopyDownloadResult {
+        guard let context, let body = try? MyDataCopyRoute.downloadBody(requestNo: requestNo) else { return .failed(nil) }
+        // The composition transport returns the whole body (ephemeral session, no URL cache). It is written straight
+        // to the protected file and dropped; a true byte stream needs a transport method (listed in the PR).
+        let data: Data
+        do {
+            let answer = try await session.runtimeHTTPTransport.send(post(MyDataCopyRoute.downloadPath, body: body, context: context, timeout: 60))
+            data = answer.0
+        } catch {
+            return .failed(nil)
+        }
+        switch MyDataCopyFile.check(data) {
+        case .failure(let failure):
+            return .failed(failure)
+        case .malformed:
+            return .failed(nil)
+        case .file(let complete):
+            guard let url = try? MyDataCopyFileStore.write(data, requestNo: requestNo) else { return .failed(nil) }
+            var next: MyDataCopyStatus?
+            if let again = try? await session.runtimeHTTPTransport.send(post(MyDataCopyRoute.statusPath, body: nil, context: context)),
+               again.1 == 200 {
+                next = try? MyDataCopyStatus.decode(again.0)
+            }
+            return .file(url, complete: complete, status: next)
+        }
+    }
+
+    func dataCopyShareClosed(_ url: URL) {
+        MyDataCopyFileStore.remove(url)
+        MyDataCopyFileStore.purgeAll()
+    }
+}
+
+/// Composition allowlist for the three data-copy routes (called from `AccountComplianceCompositionRoute.accepts`, see
+/// "Shared entries"). Token, Accept and Authorization are already checked there. Bodies must be exactly the shapes in
+/// `MyDataCopyRoute.acceptsBody`; the proof field sets are `AccountProofFields`, the same as 账号注销.
+enum MyDataCopyTransportGlue {
+    /// nil when `url` is not a data-copy route (the caller goes on), else the decision.
+    static func decide(_ request: URLRequest, url: URL, baseURL: URL) -> Bool? {
+        guard let path = MyDataCopyRoute.paths.first(where: { url == baseURL.appendingPathComponent($0) }) else { return nil }
+        guard request.httpMethod == "POST" else { return false }
+        if request.httpBody != nil && request.value(forHTTPHeaderField: "Content-Type") != "application/json" { return false }
+        return MyDataCopyRoute.acceptsBody(path: path, body: request.httpBody)
     }
 }

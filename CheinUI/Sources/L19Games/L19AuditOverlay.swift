@@ -258,7 +258,7 @@ struct L19AuditOverlay: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
-            .tint(CheinColor.accent)
+            .toggleStyle(CheinToggleStyle())
             CheinButton(CheinCopy(zh: "开始", en: "Start").text(lang), enabled: !busy) {
                 guard !busy else { return }
                 busy = true
@@ -267,7 +267,7 @@ struct L19AuditOverlay: View {
                     busy = false
                     guard model.state == "team-consent" else { return }
                     model.show("normal")
-                    model.report(CheinCopy(zh: "已开始", en: "已开始"))
+                    model.report(CheinCopy(zh: "已开始", en: "Started"))
                 }
             }
         default:

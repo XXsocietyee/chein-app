@@ -214,6 +214,24 @@ struct MessagingHistoryView: View {
         return IMRecipientPreviewInput(phase: .ready, leases: previewLeases(Int64(serverConversationID)), now: Date())
     }
 
+    /// O8: proto channel/_shared.js — 你已拉黑对方，无法发送消息 [解除拉黑]. The button opens the same reviewed
+    /// unblock confirm as ⋯ → 解除拉黑 (解除拉黑？), and the page reads blockedByMe back afterwards.
+    @ViewBuilder private func blockedComposerUnblock(_ block: IMReplyBlock) -> some View {
+        if block == .blockedByMe,
+           let owner = expanded?.safetyCoordinator?(conversationID), owner.isCurrent,
+           owner.permits(.unblock(conversationID: conversationID, targetMemberID: 1)) {
+            Button {
+                safety = .init(owner: owner)
+                if case .outcomeUnknown = owner.visibleState { return }
+                Task { await owner.reviewBlock(unblock: true) }
+            } label: {
+                Text("im.chat.more.unblock").cyText(.meta).foregroundStyle(CYDS.Tone.accent)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("im.chat.replyBlocked.unblock")
+        }
+    }
+
     @ViewBuilder private var moreControls: some View {
         // MP im/chat/index.wxml:10-12: 更多 only when this is not the system notice.
         // Image / location / route stay on the composer +, which opens the same controls page.
@@ -307,6 +325,7 @@ struct MessagingHistoryView: View {
                     }
                     .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .trailing) { blockedComposerUnblock(block) }
                     .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x3)
                     .background(CYDS.Tone.card)
                 }
@@ -1119,6 +1138,7 @@ private struct MessagingBubble: View {
                     Toggle(isOn: Binding(get: { muted }, set: { setMuted($0) })) {
                         Label(appLocalized("d7.chatInfo.mute", locale: locale), systemImage: "bell.slash")
                     }
+                    .toggleStyle(.automatic)
                     .tint(CYDS.Tone.accent)
                     .accessibilityIdentifier("im.chat.more.mute")
                 } else {

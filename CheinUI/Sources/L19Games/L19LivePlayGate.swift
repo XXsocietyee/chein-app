@@ -39,6 +39,8 @@ struct L19LivePlayGate: View {
                 }, secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
             case "success", "ended":
                 L19FinishRecordView(ended: model.state == "ended", summary: summary(ended: model.state == "ended"))
+                    // ui-1 play-chapter: the ending chapter the last stop opened shows once over the finished page.
+                    .modifier(L19ChapterCover())
             default:
                 L19Mask(message: L19Copy.routeSettingUp.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
             }
@@ -62,16 +64,16 @@ enum L19LiveCopy {
     static let failed = CheinCopy(zh: "游戏没有加载出来，网络开小差了", en: "The game didn't load. The network dropped")
     static let needAnswer = CheinCopy(zh: "先写下你的答案", en: "Write your answer first")
     static let needCode = CheinCopy(zh: "先输入现场编号", en: "Enter the on-site number first")
-    static let confirmedDone = CheinCopy(zh: "服务器已确认，这一站完成", en: "Confirmed by the server. This stop is done")
-    static let confirmedArrived = CheinCopy(zh: "服务器已确认你到了", en: "The server confirmed you're here")
+    static let confirmedDone = CheinCopy(zh: "已确认，本站完成", en: "Confirmed. Stop complete")
+    static let confirmedArrived = CheinCopy(zh: "已确认到达", en: "Arrival confirmed")
     static let rejected = CheinCopy(zh: "这次没有通过", en: "That didn't pass")
-    static let pending = CheinCopy(zh: "已提交，等服务器确认。不会算失败，也不会重复提交", en: "Sent. Waiting for the server. It isn't a failure and won't be sent twice")
+    static let pending = CheinCopy(zh: "已提交，等待确认", en: "Sent. Awaiting confirmation")
     static let unavailable = CheinCopy(zh: "这一站现在提交不了", en: "This stop can't be submitted right now")
-    static let checking = CheinCopy(zh: "正在核对上次提交的结果", en: "Checking the result of your last submission")
-    static let waiting = CheinCopy(zh: "上次提交还在等服务器确认", en: "Your last submission is waiting for the server")
+    static let checking = CheinCopy(zh: "正在核对上次提交", en: "Checking last submission")
+    static let waiting = CheinCopy(zh: "上次提交待确认", en: "Last submission pending")
     static let confirmed = CheinCopy(zh: "上次提交已确认", en: "Your last submission is confirmed")
     static let refresh = CheinCopy(zh: "刷新", en: "Refresh")
-    static let readOnly = CheinCopy(zh: "这个版本只能查看进度，到达和答题请在小程序完成", en: "This build shows progress only. Arrive and answer in the mini program")
+    static let readOnly = CheinCopy(zh: "暂不能提交", en: "Submitting unavailable")
     static let lit = CheinCopy(zh: "已点亮", en: "Lit")
     static let done = CheinCopy(zh: "已完成", en: "Done")
     static let locked = CheinCopy(zh: "还没解锁", en: "Not unlocked yet")
@@ -84,10 +86,9 @@ enum L19LiveCopy {
     static let yourAnswer = CheinCopy(zh: "你的答案", en: "Your answer")
     static let submit = CheinCopy(zh: "提交答案", en: "Submit the answer")
     static let sending = CheinCopy(zh: "正在提交", en: "Sending")
-    static let other = CheinCopy(zh: "这一站的玩法要在现场按提示完成", en: "Finish this stop on site, following its prompt")
-    static let noCamera = CheinCopy(zh: "相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can type the on-site number")
+    static let other = CheinCopy(zh: "请按现场提示完成", en: "Follow the on-site prompt")
+    static let noCamera = CheinCopy(zh: "相机不可用，请输入现场编号", en: "Camera unavailable. Enter the on-site number")
     static let close = CheinCopy(zh: "关闭", en: "Close")
-    static let judged = CheinCopy(zh: "到达和答案都由服务器判定", en: "The server judges every arrival and answer")
     static let accuracyLow = CheinCopy(zh: "定位不准，到开阔处再试，或扫现场的码", en: "Location is imprecise. Try in the open, or scan the code")
     static let locationOff = CheinCopy(zh: "没拿到定位。可以打开定位权限，或扫现场的码", en: "No location. Allow location, or scan the code on site")
     static let scanRequired = CheinCopy(zh: "这一站要扫现场的码", en: "Scan the code at this stop")
@@ -105,6 +106,9 @@ enum L19LiveCopy {
         case .locationOff: return locationOff
         case .scanRequired: return scanRequired
         case .notOpen: return notOpen
+        case .cameraOff: return noCamera
+        case .modelUnavailable: return L19RecoveryCopy.detail(.model)
+        case .placeClosed: return L19RecoveryCopy.detail(.closed)
         }
     }
 }

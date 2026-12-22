@@ -485,7 +485,7 @@ fileprivate struct FidCReleaseRow: View {
                     .contentTransition(.opacity)
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
         .animation(CheinMotion.glass, value: open)
         .cheinHaptic(.selection, trigger: open)
@@ -581,7 +581,7 @@ struct PlaySensorPage: View {
                 case "done": done
                 case "denied":
                     // State-gap lane (play): Motion & Fitness access is off — one forward action to the manual controls.
-                    StateBox(system: "lock", title: "动作与健身权限未开启", detail: "指南针、摇一摇和数步数要读手机的传感器。可以去设置里打开，也可以先用手动操作玩", action: "改用手动操作") {
+                    StateBox(system: "lock", title: "动作与健身权限未开启", detail: "可去设置开启，或改用手动操作", action: "改用手动操作") {
                         session.setState("list")
                     }
                 case "compass": CompassTask()
@@ -605,7 +605,7 @@ struct PlaySensorPage: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             if hosted {
-                Txt("在这里用按钮或拖动练习，无需授权传感器。成绩仅在本次练习中显示。", en: "Practice with taps and drags. No sensor access is needed. Results last for this practice session.", role: .secondary)
+                Txt("练习模式，无需传感器权限，成绩不保存。", en: "Practice mode. No sensor access needed. Results aren't saved.", role: .secondary)
                     .padding(.horizontal, CheinSpace.side)
             } else {
                 Txt("用手机解题：方向、晃动、声音、步数", role: .secondary)

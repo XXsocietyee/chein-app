@@ -276,11 +276,18 @@ struct PostFeedPage: View {
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 L01ThreadCard(card: card)
+                    // PERF-1224: fetch the next rows' remote photos while this one scrolls in.
+                    .onAppear { Self.prefetch(after: index, in: cards) }
                 if index < cards.count - 1 { L01ClubsHairline() }
                 if index == 1 && showsRecs { L01FeedRecs() }
             }
             Color.clear.frame(height: CheinSpace.titleToContent)
         }
+    }
+
+    private static func prefetch(after index: Int, in cards: [L01Fixtures.FeedCard]) {
+        let next = cards.dropFirst(index + 1).prefix(3)
+        CheinImagePipeline.shared.prefetch(urls: next.flatMap { $0.photoURLs + [$0.avatarURL].compactMap { $0 } })
     }
 
     /// threads.js refreshing: `<div class="banner" style="margin:12px 16px">正在更新帖文</div>` above compose until the
@@ -363,11 +370,12 @@ private struct L01FeedActPress: ButtonStyle {
 /// `.th2-av img` / `.th2-card img`: the account's own round photo (memoji, logo or your avatar).
 private struct L01FeedAvatar: View {
     let picture: String
-    var url: String? = nil
+    /// QA-404: `.live` for a server post, so its author never gets a sample face.
+    var cover: L01Cover = .sample
     var size: CGFloat = L01FeedSize.avatar
 
     var body: some View {
-        L01LivePicture(local: picture, url: url)
+        L01LivePicture(cover, sample: picture, symbol: "person.fill")
             .frame(width: size, height: size)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
@@ -476,7 +484,7 @@ struct L01ThreadCard: View {
                 if let author = card.authorID {
                     session.open("member-profile", params: ["id": String(author)])
                 } else {
-                    session.toast(CheinCopy(zh: "暂时打不开这位玩家的主页", en: "This player's profile can't be opened right now"))
+                    session.toast(CheinCopy(zh: "主页暂不可用", en: "Profile unavailable"))
                 }
             } else {
                 session.open("friend-profile", params: ["name": card.name.zh])
@@ -488,7 +496,7 @@ struct L01ThreadCard: View {
         let on = session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
             Button(action: openProfile) {
-                L01FeedAvatar(picture: card.bFace, url: card.avatarURL)
+                L01FeedAvatar(picture: card.bFace, cover: card.avatarCover)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
                     .contentShape(Rectangle())
             }
@@ -503,7 +511,7 @@ struct L01ThreadCard: View {
                         .imageScale(.small)
                         .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                         .frame(width: L01FeedSize.badge, height: L01FeedSize.badge)
-                        .background(on ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                        .background(on ? CheinColor.strong : CheinColor.primaryFill, in: Circle())
                         .background(Circle().fill(CheinColor.ground).frame(width: L01FeedSize.badgeRing, height: L01FeedSize.badgeRing))
                         .rotationEffect(.degrees(on ? 360 : 0))
                         .animation(CheinMotion.pop, value: on)
@@ -826,7 +834,10 @@ struct L01ThreadCard: View {
                 pop: repostTicks,
                 spin: true
             ) {
-                if reposted {
+                if card.liveID != nil, !CheinData.samplesAllowed {
+                    // F10: no repost endpoint for live posts; don't mark it reposted locally.
+                    session.toast(CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
+                } else if reposted {
                     session.toggleRepost(card.id)
                 } else {
                     session.reposted.insert(card.id)
@@ -887,6 +898,7 @@ struct L01ThreadCard: View {
                     #if canImport(UIKit)
                     UIPasteboard.general.string = link
                     #endif
+                    CheinUsage.data?.postLinkCopied(id: id)
                     session.toast(CheinCopy(zh: "已复制链接", en: "Link copied"))
                 }
             case .edit:

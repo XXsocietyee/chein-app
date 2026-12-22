@@ -10,16 +10,37 @@ struct ParticipationListScreen: View {
     let state: String
     let showsBack: Bool
     @State private var live: String
-    @State private var tab = 0
+    @State private var tab: Int
     @State private var sheet: L12Sheet?
+    /// The record whose `detail` sheet (参与详情) is open; a row tap opens it (proto `data-sheet="detail"`).
+    @State private var picked: L12Record?
+    /// True while the system pull-to-refresh runs (proto `refreshing`: 正在更新参与记录 above the filter).
+    @State private var refreshing: Bool
     /// Live participations; nil keeps the sample records (previews, CheinHost, tests).
     @State private var feed: [L12Record]?
 
     init(state: String, showsBack: Bool) {
         self.state = state
         self.showsBack = showsBack
+        // `detail`, `filter-empty` and `refreshing` are the list itself with the sheet open, the 未开始 filter
+        // selected (no sample record is upcoming) or a pull-to-refresh in flight.
+        let base = ["detail", "filter-empty", "refreshing"].contains(state) ? "normal" : state
         // Live: loading until the first read lands, so no sample row renders first.
-        _live = State(initialValue: L12Live.data != nil && state == "normal" ? "loading" : state)
+        _live = State(initialValue: L12Live.data != nil && base == "normal" ? "loading" : base)
+        _tab = State(initialValue: state == "filter-empty" ? 1 : 0)
+        _refreshing = State(initialValue: state == "refreshing")
+        _picked = State(initialValue: state == "detail" && L12Live.data == nil ? L12Data.records.first : nil)
+    }
+
+    /// Pull-to-refresh: the live read, or a short beat on the sample path so the state is visible.
+    private func refresh() async {
+        refreshing = true
+        if L12Live.data != nil {
+            await loadLive(quiet: true)
+        } else {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+        }
+        refreshing = false
     }
 
     private var records: [L12Record] {
@@ -65,6 +86,10 @@ struct ParticipationListScreen: View {
                             actionTitle: L12Copy.r2SignIn.text(lang)
                         ) { session.signIn() }
                     } else {
+                        if refreshing {
+                            L12RefreshingLine(text: L12Copy.refreshingRecords.text(lang))
+                                .transition(.opacity)
+                        }
                         L12Segment(
                             titles: [
                                 L12Copy.all.text(lang),
@@ -82,7 +107,13 @@ struct ParticipationListScreen: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
-            .refreshable { await loadLive(quiet: true) }
+            .refreshable { await refresh() }
+        }
+        .sheet(item: $picked) { record in
+            L12RecordSheet(record: record, receiptID: feed == nil ? "k1" : record.id) { id, params in
+                picked = nil
+                session.open(CheinLink.to(id), params: params)
+            }
         }
         .task(id: live) {
             guard live == "privacy" else { return }
@@ -103,6 +134,7 @@ struct ParticipationListScreen: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: refreshing)
         .task { await loadLive(quiet: false) }
     }
 
@@ -139,11 +171,11 @@ struct ParticipationListScreen: View {
         }
     }
 
-    /// `.r2-row.r2ta-rec`: 60 pt cover, name, `type · date`, the state dot, chevron. Long-press offers the
-    /// prototype's detail-sheet actions (报名凭证 / 完整详情 / 我的角色卡).
+    /// `.r2-row.r2ta-rec`: 60 pt cover, name, `type · date`, the state dot, chevron. A tap opens the 参与详情
+    /// sheet; long-press offers the same actions (报名凭证 / 完整详情 / 我的角色卡).
     private func row(_ record: L12Record, divider: Bool) -> some View {
         Button {
-            session.open(CheinLink.to("participation-detail"), params: ["id": record.id])
+            picked = record
         } label: {
             HStack(alignment: .center, spacing: 14) {
                 L12LeadPicture(path: record.img)
@@ -279,5 +311,127 @@ struct ParticipationListScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinHit.minimum)
+    }
+}
+
+/// proto `live(...)`: the pulsing jade dot and one footnote line while a refresh runs.
+private struct L12RefreshingLine: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let text: String
+    @State private var pulse = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(CheinPaper.jade)
+                .frame(width: 7, height: 7)
+                .background {
+                    Circle()
+                        .fill(CheinPaper.jade.opacity(0.35))
+                        .frame(width: 13, height: 13)
+                        .scaleEffect(pulse ? 1.25 : 0.85)
+                }
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.chein(.footnote, weight: .medium))
+                .foregroundStyle(CheinPaper.ink2)
+        }
+        .padding(.horizontal, L12Paper.side)
+        .padding(.bottom, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
+}
+
+/// proto `pl.sheets.detail`: medium system sheet — square stamp, status kicker, serif name, address, then
+/// 报名凭证 / 完整详情 / 我的角色卡. Close leading in `.cancellationAction`.
+private struct L12RecordSheet: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    let record: L12Record
+    let receiptID: String
+    let open: (String, [String: String]) -> Void
+
+    private var dot: Color {
+        switch record.tab {
+        case 1: CheinPaper.warn
+        case 2, 3: CheinPaper.jade
+        default: CheinPaper.ink3
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .center, spacing: 16) {
+                        CheinPaperStamp(border: 7, hole: 3.2, pitch: 9) {
+                            Color.clear
+                                .aspectRatio(1, contentMode: .fit)
+                                .overlay { L12Cover(path: record.img) }
+                                .clipped()
+                        }
+                        .frame(width: 120)
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 6) {
+                            L12Kicker(dot: dot, parts: [record.status.text(lang), record.type.text(lang)])
+                                .font(.chein(.footnote, weight: .medium))
+                                .foregroundStyle(CheinPaper.ink2)
+                            Text(record.name.text(lang))
+                                .font(.cheinSerif(24, relativeTo: .title2))
+                                .foregroundStyle(CheinPaper.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                            if !record.address.text(lang).isEmpty {
+                                Text(record.address.text(lang))
+                                    .font(.chein(.subhead))
+                                    .foregroundStyle(CheinPaper.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, L12Paper.side)
+                    L12PaperList {
+                        if record.voucher {
+                            CheinPaperA1Row(lead: .well("ticket.fill"), title: L12Copy.receipt.text(lang), action: {
+                                open("ticket-detail", ["id": receiptID])
+                            })
+                        }
+                        CheinPaperA1Row(lead: .well("doc.text.fill"), title: L12Copy.fullDetails.text(lang), divider: record.voucher, action: {
+                            open("participation-detail", ["id": record.id])
+                        })
+                        CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang), divider: true, action: {
+                            open("character", [:])
+                        })
+                    }
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(CheinPaper.ground)
+            .navigationTitle(L12Copy.r2DetailTitle.text(lang))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.chein(.body, weight: .semibold))
+                    }
+                    .foregroundStyle(CheinPaper.ink)
+                    .accessibilityLabel(Text(L12Copy.closeSheet.text(lang)))
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.ground)
     }
 }

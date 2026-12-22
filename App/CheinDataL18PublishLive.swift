@@ -26,6 +26,16 @@ final class L18PublishLive: L18PublishData {
     /// 修改报名: the `.registration(id:)` coordinator per registration (same reason).
     var l18EditCoordinators: [Int: MerchantContentCoordinator] = [:]
 
+    /// 创建玩法: one template per editor visit, written to `api/template/draft` / `api/template/publish`.
+    lazy var l18TemplateSaver = L18TemplateSaver(
+        owner: { [weak self] in
+            guard let session = self?.session, session.isSignedIn else { return nil }
+            let identity: String = session.templateAuthoringViewIdentity
+            return identity == "signed-out" ? nil : identity
+        },
+        send: { [weak self] write in await self?.l18SendTemplate(write) ?? .notSent }
+    )
+
     init(session: AppSession) {
         self.session = session
     }
@@ -101,7 +111,7 @@ final class L18PublishLive: L18PublishData {
         }
         // The native cover picker holds a local picture; the activity request needs an uploaded cover URL.
         guard let coverURL = draft.coverURL, !coverURL.isEmpty else {
-            return .failed(message: "封面还没有上传，活动未发布。")
+            return .failed(message: cheinLiveText("chein.live.publish.coverMissing"))
         }
         var wire = ActivityPublishDraft()
         wire.name = draft.name
@@ -132,7 +142,7 @@ final class L18PublishLive: L18PublishData {
             case .forbidden:
                 return .denied(reason: nil)
             case .invalidDraft:
-                return .failed(message: "活动信息还不完整，请检查后再发布。")
+                return .failed(message: cheinLiveText("chein.live.publish.incomplete"))
             case .rejected(let message):
                 return .failed(message: message)
             default:
@@ -161,7 +171,7 @@ extension L18PublishLive {
         guard let service = session.makeActivityCoverService(), let account = session.publishingSession,
               service.permitsPicker(account) else { return .unavailable }
         guard let selected: RetainedSelectedImage = Self.l18Cover16x9(image) else {
-            return .failed(message: "这张照片无法用作封面，请换一张。")
+            return .failed(message: cheinLiveText("chein.live.publish.coverRejected"))
         }
         let target: ActivityCoverTarget = .newDraft(l18CoverDraftID)
         let review: ActivityCoverReview
@@ -325,7 +335,7 @@ extension L18PublishLive {
 
 extension L18PublishLive {
     func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo> {
-        guard let session, session.isSignedIn else { return .failed(message: "登录后查看合作信息。") }
+        guard let session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInPartner")) }
         guard topicID > 0, partnerID > 0, type == "club" || type == "merchant" else { return .empty }
         guard let context = session.publisherLifecycleContext else { return .failed(message: "") }
         let inspection: PublisherPartnerInspection
@@ -432,11 +442,23 @@ extension L18PublishLive {
             return await l18UploadTopicImage(image, field: .cover, session: session)
         case .topicGallery:
             return await l18UploadTopicImage(image, field: .gallery, session: session)
+        case .templatePicture:
+            // 创建玩法 pictures: `api/common/uploadOSS` as they are (MP temp `chooseImage`).
+            guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
+            guard let jpeg = PlayerContentImageUploader.jpeg(from: image) else { return .failed(message: nil) }
+            do {
+                let url: String = try await uploader.upload(jpeg: jpeg, bizType: "image_free")
+                return .uploaded(url: url)
+            } catch PlayerContentImageUploader.Failure.notSignedIn {
+                return .signedOut
+            } catch {
+                return .failed(message: nil)
+            }
         case .merchantPhoto:
             // MP merchantapply `chooseImage` → `api/common/uploadOSS` (old MerchantContentEditor photo row).
             guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
             guard let jpeg = PlayerContentImageUploader.jpeg(from: image, aspect: (width: 5, height: 3)) else {
-                return .failed(message: "这张照片无法上传，请换一张。")
+                return .failed(message: cheinLiveText("chein.live.publish.photoRejected"))
             }
             do {
                 let url: String = try await uploader.upload(jpeg: jpeg, bizType: "image_free")
@@ -475,7 +497,7 @@ extension L18PublishLive {
         guard let selected: RetainedSelectedImage = Self.l18Crop(image, widthUnits: field.widthUnits, heightUnits: field.heightUnits,
                                                                 maxWidth: Int(min(limit.maximumWidth, 1920)),
                                                                 maxHeight: Int(min(limit.maximumHeight, 2560)), maxBytes: maxBytes) else {
-            return .failed(message: "这张照片无法用作封面，请换一张。")
+            return .failed(message: cheinLiveText("chein.live.publish.coverRejected"))
         }
         do {
             let receipt: ProjectTopicUploadedImage = try await source.upload(selected, attemptID: UUID(), context: context, field: field)
@@ -534,7 +556,7 @@ extension L18PublishLive {
 
 extension L18PublishLive {
     func l18MerchantTopic(topicID: Int) async -> CheinLoad<L18MerchantTopicInfo> {
-        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后查看主题。") }
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInTopics")) }
         guard topicID > 0 else { return .empty }
         let service: MerchantContentService = session.merchantContentService
         let snapshot: MerchantContentSnapshot
@@ -589,7 +611,7 @@ extension L18PublishLive {
     }
 
     func l18MerchantApplyTarget(topicID: Int, nodeID: Int) async -> CheinLoad<L18MerchantApplyTarget> {
-        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后填写报名。") }
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInRegister")) }
         guard topicID > 0, nodeID > 0 else { return .empty }
         let coordinator = MerchantContentCoordinator(service: session.merchantContentService, query: .chapters(topicID: topicID))
         l18ApplyCoordinators[topicID] = coordinator
@@ -652,7 +674,7 @@ extension L18PublishLive {
     func l18SubmitMerchantApply(_ draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard let coordinator = l18ApplyCoordinators[draft.topicID], let snapshot = coordinator.snapshot else {
-            return .failed(message: "报名信息已过期，请返回后重新打开。")
+            return .failed(message: cheinLiveText("chein.live.publish.registrationExpired"))
         }
         if coordinator.locked { return .unknown }
         // MP merchantapply `validateForm` (source order, first message).
@@ -689,7 +711,7 @@ extension L18PublishLive {
 
 extension L18PublishLive {
     func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> {
-        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后修改报名。") }
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInEditRegistration")) }
         guard registrationID > 0 else { return .empty }
         let coordinator = MerchantContentCoordinator(service: session.merchantContentService, query: .registration(id: registrationID))
         l18EditCoordinators[registrationID] = coordinator
@@ -758,7 +780,7 @@ extension L18PublishLive {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard let coordinator = l18EditCoordinators[registrationID], let snapshot = coordinator.snapshot,
               let topicID: Int = snapshot.value["topicId"].integer else {
-            return .failed(message: "报名信息已过期，请返回后重新打开。")
+            return .failed(message: cheinLiveText("chein.live.publish.registrationExpired"))
         }
         if coordinator.locked { return .unknown }
         // The registration's own values, with the edited fields on top (dates / availability are left as the server has them).
@@ -770,9 +792,9 @@ extension L18PublishLive {
         wire.activityDesc = draft.note
         wire.picUrl = draft.photoURLs.prefix(MerchantApplyXcx.maximumPhotos).joined(separator: ",")
         wire.limitNum = draft.limit
-        if wire.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: "请选择承接地点") }
-        if wire.activityDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: "请填写承接说明") }
-        if draft.photoURLs.isEmpty { return .invalid(message: "请上传至少 1 张现场照片") }
+        if wire.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.pickVenue")) }
+        if wire.activityDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.venueDetails")) }
+        if draft.photoURLs.isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.venuePhoto")) }
         let command: MerchantContentCommand = .updateRegistration(id: registrationID, topicID: topicID, draft: wire)
         coordinator.prepare(command)
         guard let review = coordinator.review, review.baseline == snapshot else {
@@ -789,9 +811,484 @@ extension L18PublishLive {
     }
 }
 
+/// 我的模板 for studio2-editor's 玩法 sheet: the own shelf the old app reads (`/api/template/my-list`), read only.
+/// Every page is read before the list is shown: a list that is cut short would look complete.
+@MainActor
+final class Studio2TemplatesLive: Studio2TemplatesData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) { self.session = session }
+
+    func studio2Templates() async -> CheinLoad<[Studio2GameRef]> {
+        guard let session, session.isSignedIn, let account = session.account?.id else { return .failed(message: "") }
+        let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
+        reader.operationScope = nil
+        await reader.refresh()
+        // A shelf that cannot read at all leaves without rows or a message (page stays 0): that is 模板加载失败,
+        // not an empty 我的模板.
+        guard reader.page > 0 else { return .failed(message: "") }
+        while reader.hasMore, !Task.isCancelled {
+            let page: Int = reader.page
+            await reader.loadMore()
+            // The next page failed: the sheet offers 重试.
+            guard reader.page > page else { return .failed(message: "") }
+        }
+        guard !Task.isCancelled, session.account?.id == account else { return .failed(message: "") }
+        // `pageLimit` = the most the shelf reads; every other key except `empty` is a failed read.
+        switch reader.messageKey {
+        case nil, "templateAuthor.shelf.empty", "templateAuthor.shelf.pageLimit": break
+        default: return .failed(message: "")
+        }
+        var games: [Studio2GameRef] = []
+        for row in reader.rows {
+            guard let status = Self.status(reader.rowStates[row.id]?.personal ?? .unknown) else { continue }
+            games.append(Studio2GameRef(templateID: row.id, title: row.title,
+                                        cover: QuestifyCardArtwork.safeURL(row.imgUrl)?.absoluteString,
+                                        players: row.playersRange, minutes: row.durationMinutes, status: status))
+        }
+        return games.isEmpty ? .empty : .loaded(games)
+    }
+
+    /// Nil = not offered: a rejected template can't go into a story. Without a state from the server the row shows no word.
+    private static func status(_ personal: TemplateOwnShelfStateProjection.Personal) -> Studio2GameRef.Status? {
+        switch personal {
+        case .approved, .unknown: return .ready
+        case .draft: return .draft
+        case .reviewing: return .review
+        case .rejected: return nil
+        }
+    }
+}
+
 @MainActor
 enum L18PublishLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L18PublishData.self, L18PublishLive(session: session))
+        CheinData.register(Studio2TemplatesData.self, Studio2TemplatesLive(session: session))
+        CheinData.register(Studio2Account.self, Studio2Account(
+            id: { [weak session] in
+                guard let session, session.isSignedIn, let account = session.account else { return nil }
+                return String(account.id)
+            },
+            locationAllowed: { UsageConsentLocationGate.allows },
+            askForLocation: { await UsageConsentLocationGate.ensure() }
+        ))
+    }
+}
+
+// MARK: - 创建玩法 (`template-editor`)
+
+/// The 创建玩法 form on the old template core: `TemplateAuthoringDraft` and its advanced sections. A form field the
+/// core has no place for is listed in `unsupported` (and nothing is sent), never dropped.
+enum L18TemplateWire {
+    struct Mapped: Equatable {
+        var draft: TemplateAuthoringDraft
+        var unsupported: [String]
+    }
+
+    /// Editor game key → the core's advanced section. A game missing here has no section in the core.
+    static let sections: [String: String] = [
+        "qaText": "qa", "qaPick": "qa", "qaShot": "qa", "pricePair": "pricePair", "blindTaste": "blindTaste",
+        "predict": "predict", "photoCheck": "photoCheck", "objectCard": "photoCheck", "coin": "coinFlip",
+        "dice": "diceRoll", "random": "random", "check": "check", "d20": "diceRoll", "sort": "sort", "match": "match",
+        "classify": "classify", "barter": "barter", "estimate": "estimate", "hidden": "hiddenObject",
+        "profile": "profile", "mixer": "mixer", "note": "note", "dailySign": "dailySign", "album": "album",
+        "steps": "steps", "react": "reaction", "shake": "ballShake", "quiet": "quietHold", "compass": "compass",
+        "shout": "shout", "countdown": "countdown", "stopwatch": "stopwatch", "typeIn": "typeIn"
+    ]
+
+    /// 作答规则 次数上限 has a place only in these sections.
+    private static let triesSections: Set<String> = ["qa", "pricePair", "hiddenObject"]
+
+    static func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// An uploaded picture / file. Bundled samples and local files are not.
+    static func remote(_ text: String) -> Bool {
+        let value = trim(text).lowercased()
+        return value.hasPrefix("https://") || value.hasPrefix("http://")
+    }
+
+    static func map(_ form: L18TemplateDraft, mode: L18TemplateSaveMode) -> Mapped {
+        var missing: [String] = []
+        func lost(_ key: String) { if !missing.contains(key) { missing.append(key) } }
+        var d = TemplateAuthoringDraft(title: trim(form.title))
+        d.description = trim(form.highlights)
+        // MP `from=fabu`: a story's template is a draft that is not synced to the library.
+        d.isSync = mode == .story ? 0 : 1
+        // The page uploads every picture the user picked; one without a URL is an untouched sample and stays out.
+        if remote(form.cover) { d.imgUrl = trim(form.cover) }
+        // 玩法类别: the server's ids (`activityCategoryids`, the first one as `categoryId`). The page's own sample list
+        // has no server ids.
+        let categoryIDs = form.categoryIDs.filter { $0 > 0 }
+        if !categoryIDs.isEmpty {
+            d.activityCategoryids = categoryIDs.map(String.init).joined(separator: ",")
+            d.categoryId = categoryIDs[0]
+        } else if !form.categories.isEmpty {
+            lost("categories")
+        }
+        let materials = trim(form.materials)
+        if !materials.isEmpty { d.requiredMaterials = materials }
+        let rules = form.rules.map(trim).filter { !$0.isEmpty }
+        if !rules.isEmpty { d.ruleInstructions = rules.joined(separator: "\n") }
+
+        // 参与方式 is the core's completion method.
+        switch form.join {
+        case "direct": d.validationMethod = .manual
+        case "scan": d.validationMethod = .scan
+        default: d.validationMethod = .gps
+        }
+        if form.join == "scan" {
+            d.advanced.setScanReplyEnabled(form.scanReply)
+            if form.scanReply { d.advanced.set("scan", "reply", .string(trim(form.scanText))) }
+        }
+
+        let finish = form.modules.contains("finish") && !form.game.isEmpty
+        d.finishEnabled = finish
+        if finish {
+            if let section = sections[form.game] {
+                game(form, section: section, into: &d.advanced, lost: lost)
+                d.advanced.setPresentation(form.present == "fullscreen" ? "fullscreen" : "inline")
+                if form.tries != 0 {
+                    if triesSections.contains(section) { d.advanced.set(section, "maxTries", .number(Double(form.tries))) } else { lost("tries") }
+                }
+            } else {
+                lost(form.game)
+            }
+        }
+        if form.questionAudio { lost("questionAudio") }
+
+        // 提示: the core's two legacy hints, only on a location node.
+        if form.hints, [form.hint1, form.hint2, form.hint3].contains(where: { !trim($0).isEmpty }) {
+            if d.validationMethod == .gps {
+                d.legacyHintsEnabled = true
+                d.hint1 = trim(form.hint1)
+                d.hint2 = trim(form.hint2)
+                if !trim(form.hint3).isEmpty { lost("hint3") }
+            } else {
+                lost("hints")
+            }
+        }
+
+        // 成功反馈 / 失败反馈 → `outcomeRules` (`TemplateR5Authoring`).
+        for (key, on, text) in [("pass", form.feedbackPass, form.feedbackPassText), ("fail", form.feedbackFail, form.feedbackFailText)] where on && !trim(text).isEmpty {
+            if let next = try? TemplateR5Authoring.replacing(["reply": .string(trim(text))], at: .outcome(key), in: d.advanced) {
+                d.advanced = next
+            } else {
+                lost(key == "pass" ? "feedbackPass" : "feedbackFail")
+            }
+        }
+
+        // 游戏工具: 语音讲解 rides on the voice module; the rest have no place.
+        for tool in form.tools where tool != "voice" { lost(tool) }
+
+        // 完成奖励.
+        let reward = form.modules.contains("reward") && (form.rewardCoupon || form.rewardMedal)
+        d.rewardEnabled = reward
+        if reward {
+            // The coupon picker lists sample coupons, not the account's own.
+            if form.rewardCoupon { lost("coupon") }
+            if form.rewardMedal {
+                let name = trim(form.medalName)
+                if !name.isEmpty { d.medalName = name }
+                if remote(form.medalImage) { d.medalImg = trim(form.medalImage) }
+                d.medalStyle = form.medalStyle == "enamel" ? "enamel" : "glow"
+            }
+        }
+
+        // 剧情故事.
+        if form.modules.contains("story") {
+            var beats: [TemplateStoryBeat] = []
+            for beat in form.beats {
+                beats.append(TemplateStoryBeat(text: beat.text, tag: trim(beat.tag), imgs: beat.images.filter(remote)))
+            }
+            if beats.contains(where: { !trim($0.text).isEmpty || !$0.imgs.isEmpty }) {
+                d.storyEnabled = true
+                do { try d.setStory(beats) } catch { lost("story") }
+            }
+        }
+
+        // 语音讲解.
+        if form.modules.contains("voice"), !trim(form.voice).isEmpty {
+            if remote(form.voice) { d.voiceEnabled = true; d.audioUrl = trim(form.voice) } else { lost("voice") }
+        }
+
+        // 发布 checks everything: what the form has no field for (人数, 时长, server categories) is listed.
+        if mode == .publish {
+            for issue in d.publishIssues {
+                let key = String(issue.split(separator: ".").last ?? "")
+                switch key {
+                case "duration": lost("minutes")
+                case "category": lost("categories")
+                default: lost(key)
+                }
+            }
+        }
+        // What the core's own check refuses after the mapping (a section the form cannot fill) is not sent either.
+        if missing.isEmpty, finish, !d.advanced.issues.isEmpty { lost(form.game) }
+        return Mapped(draft: d, unsupported: missing)
+    }
+
+    private static func game(_ form: L18TemplateDraft, section: String, into a: inout TemplateAdvancedDraft, lost: (String) -> Void) {
+        func text(_ field: String, _ value: String) { a.set(section, field, .string(trim(value))) }
+        a.set(section, "enabled", .bool(true))
+        let options = form.options.filter { !trim($0.text).isEmpty }
+        let keys = ["A", "B", "C", "D", "E", "F"]
+        if remote(form.questionImage) {
+            if section == "qa" { text("imageUrl", form.questionImage) } else { lost("questionImage") }
+        }
+        switch form.game {
+        case "qaText":
+            text("mode", "TYPE"); text("title", form.question); text("answerText", form.answer)
+            a.set(section, "reveal", .bool(form.revealAnswer))
+        case "qaPick":
+            text("mode", "PICK"); text("title", form.question)
+            a.set(section, "reveal", .bool(form.revealAnswer))
+            a.set(section, "options", .array(options.enumerated().map { index, option in
+                .object(["id": .string("opt_\(index + 1)"), "label": .string(trim(option.text)), "fb": .string(""), "correct": .bool(option.correct)])
+            }))
+        case "qaShot":
+            text("mode", "SHOT"); text("title", form.question); text("answerText", form.answer); text("shotNote", form.photoPrompt)
+        case "blindTaste":
+            text("title", form.question)
+            let rows = Array(options.prefix(keys.count).enumerated())
+            a.set(section, "options", .array(rows.map { index, option in .object(["key": .string(keys[index]), "label": .string(trim(option.text))]) }))
+            text("answerKey", rows.first(where: { $0.element.correct }).map { keys[$0.offset] } ?? "")
+        case "predict":
+            text("question", form.question)
+            a.set(section, "options", .array(options.prefix(4).enumerated().map { index, option in
+                .object(["key": .string(keys[index]), "label": .string(trim(option.text))])
+            }))
+        case "photoCheck", "objectCard":
+            // The editor's only field is the photo requirement; the game's title is the template's title.
+            text("title", form.title); text("requirement", form.photoPrompt)
+            text("mode", form.game == "objectCard" ? "CARD" : "")
+        case "coin":
+            text("kicker", form.question)
+            a.setNested(section, "heads", "action", trim(form.heads))
+            a.setNested(section, "tails", "action", trim(form.tails))
+        case "dice":
+            text("kicker", form.question)
+            for (index, face) in form.faces.prefix(6).enumerated() { a.setFace(index, trim(face)) }
+        case "d20":
+            a.setDiceMode("d20")
+            text("kicker", form.question)
+            a.set(section, "dc", .number(Double(form.dc)))
+            a.set(section, "modifier", .number(Double(form.bonus)))
+            text("rollMode", ["advantage", "disadvantage"].contains(form.roll) ? form.roll : "normal")
+            text("successText", form.passText); text("failText", form.failText)
+        case "check":
+            text("tier", ["easy", "hard"].contains(form.tier) ? form.tier : "medium")
+            text("successText", form.passText); text("failText", form.failText)
+        case "random":
+            let cards = form.cards.map(trim).filter { !$0.isEmpty }
+            a.set(section, "items", .array(cards.enumerated().map { index, card in
+                .object(["id": .string("card_\(index + 1)"), "label": .string(card), "weight": .number(1), "content": .string(card)])
+            }))
+        case "estimate":
+            text("title", form.question)
+            if let value = Double(trim(form.guess)) { a.set(section, "answer", .number(value)) } else if !trim(form.guess).isEmpty { lost("guess") }
+        default:
+            // Games with no fields in the editor take the core's defaults; its own check decides.
+            break
+        }
+    }
+}
+
+/// One write on the server's own routes (`POST api/template/draft` / `api/template/publish`). The body is the old
+/// core's `TemplateAuthoringContract.payload` (JSON fields such as `advancedConfigJson` / `storyJson` stay strings)
+/// plus `requestId`, `status` 0 on a draft, and `id` when it updates a draft of this visit.
+struct L18TemplateWrite: Equatable {
+    let path: String
+    let requestID: UUID
+    let body: [String: TemplateAuthoringJSON]
+
+    static func make(_ draft: TemplateAuthoringDraft, mode: L18TemplateSaveMode, requestID: UUID, templateID: Int?) throws -> Self {
+        var body = try TemplateAuthoringContract.payload(draft)
+        body["requestId"] = .string(requestID.uuidString.lowercased())
+        if mode != .publish { body["status"] = .number(0) }
+        if let templateID { body["id"] = .number(Double(templateID)) }
+        return .init(path: mode == .publish ? "api/template/publish" : "api/template/draft", requestID: requestID, body: body)
+    }
+
+    func urlRequest(baseURL: URL, token: String) throws -> URLRequest {
+        var request = URLRequest(url: baseURL.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("1", forHTTPHeaderField: "X-Author-Exact-Ids")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        request.httpBody = try encoder.encode(body)
+        return request
+    }
+
+    enum Answer: Equatable {
+        case saved(Int)
+        /// `code` other than 200 with the server's `msg` (rate limit, text check, …); nothing was saved.
+        case refused(String?)
+        case signedOut
+        /// Not sent (no approved route in this build).
+        case notSent
+        /// Sent, no readable answer.
+        case noAnswer
+    }
+
+    static func answer(_ data: Data, status: Int) -> Answer {
+        if status == 401 { return .signedOut }
+        guard let envelope = try? JSONDecoder().decode([String: TemplateAuthoringJSON].self, from: data),
+              let code = envelope["code"]?.integer else { return .noAnswer }
+        if code == 401 { return .signedOut }
+        guard code == 200 else {
+            let message = envelope["msg"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .refused(message?.isEmpty == false ? message : nil)
+        }
+        let raw = envelope["data"]?.object?["id"] ?? envelope["data"]
+        guard let id = raw?.integer, id > 0 else { return .noAnswer }
+        return .saved(id)
+    }
+}
+
+/// One editor visit = one template: a new `requestId` per save, the same one for the same body sent again; a later
+/// change updates the template with the id the server returned. One write at a time; dropped on account change.
+@MainActor
+final class L18TemplateSaver {
+    struct Visit {
+        let owner: String
+        var templateID: Int?
+        /// The form and mode of the last write.
+        var form: TemplateAuthoringDraft?
+        var mode: L18TemplateSaveMode?
+        var write: L18TemplateWrite?
+        /// The last write got no answer: it is sent again, unchanged, before anything else.
+        var unanswered = false
+        var refused = false
+        var saved: L18TemplateSaveResult?
+        var busy = false
+    }
+
+    private let owner: () -> String?
+    private let send: (L18TemplateWrite) async -> L18TemplateWrite.Answer
+    private(set) var visits: [UUID: Visit] = [:]
+    /// Visits of an earlier account: never sent again.
+    private(set) var dropped: Set<UUID> = []
+
+    init(owner: @escaping () -> String?, send: @escaping (L18TemplateWrite) async -> L18TemplateWrite.Answer) {
+        self.owner = owner
+        self.send = send
+    }
+
+    func end(_ visit: UUID) { visits[visit] = nil }
+
+    private func drop(except owner: String?) {
+        for (id, visit) in visits where visit.owner != owner {
+            visits[id] = nil
+            dropped.insert(id)
+        }
+    }
+
+    func save(_ form: L18TemplateDraft, as mode: L18TemplateSaveMode, visit id: UUID) async -> L18TemplateSaveResult {
+        guard let current = owner() else {
+            drop(except: nil)
+            return .signedOut
+        }
+        drop(except: current)
+        guard !dropped.contains(id) else { return .notSent }
+        if visits[id] == nil { visits[id] = Visit(owner: current) }
+        guard visits[id]?.busy == false else { return .notSent }
+        let mapped = L18TemplateWire.map(form, mode: mode)
+        guard mapped.unsupported.isEmpty else { return .unsupported(mapped.unsupported) }
+
+        // A write without an answer goes again first: the same body with the same requestId.
+        if let visit = visits[id], visit.unanswered, let pending = visit.write {
+            let again = await run(pending, visit: id, owner: current)
+            let unchanged = visits[id]?.form == mapped.draft && visits[id]?.mode == mode
+            switch again {
+            case .saved, .rejected:
+                // Saved: a change goes on as an update. Refused: nothing was saved, a change goes as a new write.
+                if unchanged { return again }
+            default:
+                return again
+            }
+        }
+        guard let visit = visits[id] else { return .notSent }
+        let same = visit.form == mapped.draft && visit.mode == mode
+        if same, let saved = visit.saved { return saved }
+        let write: L18TemplateWrite
+        if same, visit.refused, let previous = visit.write {
+            // 完成 again after a refusal with nothing changed: the same requestId.
+            write = previous
+        } else {
+            guard let made = try? L18TemplateWrite.make(mapped.draft, mode: mode, requestID: UUID(), templateID: visit.templateID) else { return .notSent }
+            write = made
+        }
+        visits[id]?.form = mapped.draft
+        visits[id]?.mode = mode
+        visits[id]?.write = write
+        visits[id]?.saved = nil
+        visits[id]?.refused = false
+        return await run(write, visit: id, owner: current)
+    }
+
+    private func run(_ write: L18TemplateWrite, visit id: UUID, owner current: String) async -> L18TemplateSaveResult {
+        visits[id]?.busy = true
+        visits[id]?.unanswered = true
+        let answer = await send(write)
+        guard owner() == current, visits[id] != nil else {
+            drop(except: owner())
+            return owner() == nil ? .signedOut : .notSent
+        }
+        visits[id]?.busy = false
+        switch answer {
+        case .saved(let templateID):
+            visits[id]?.unanswered = false
+            visits[id]?.templateID = templateID
+            let draft = visits[id]?.form ?? TemplateAuthoringDraft()
+            let result = L18TemplateSaveResult.saved(id: templateID, title: draft.title, cover: draft.imgUrl ?? "",
+                players: draft.players ?? "", minutes: draft.duration, status: write.path == "api/template/publish" ? .review : .draft)
+            visits[id]?.saved = result
+            return result
+        case .refused(let message):
+            visits[id]?.unanswered = false
+            visits[id]?.refused = true
+            return .rejected(message: message)
+        case .signedOut:
+            visits[id]?.unanswered = false
+            visits[id]?.write = nil
+            return .signedOut
+        case .notSent:
+            visits[id]?.unanswered = false
+            visits[id]?.write = nil
+            return .notSent
+        case .noAnswer:
+            return .unknown
+        }
+    }
+}
+
+extension L18PublishLive {
+    func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        return await l18TemplateSaver.save(draft, as: mode, visit: visit)
+    }
+
+    func l18EndTemplateVisit(_ visit: UUID) {
+        l18TemplateSaver.end(visit)
+    }
+
+    /// The approved, fenced sender for one template write (`MPFirstPublishApprovals.templateAuthoringSubmitPaths`).
+    func l18SendTemplate(_ write: L18TemplateWrite) async -> L18TemplateWrite.Answer {
+        guard let session = l18Session, session.isSignedIn, let context = session.currentRuntimeDependencyContext,
+              let approval = session.composition.templateAuthoringOriginalSubmitApproval(context),
+              let send = session.compositionTransport.makeL18TemplateWriteSend(context: context, approval: approval,
+                  path: write.path, currentRuntime: { [weak session] in session?.currentRuntimeDependencyContext }),
+              let request = try? write.urlRequest(baseURL: context.baseURL, token: context.session.token) else { return .notSent }
+        do {
+            let (data, status) = try await send(request)
+            return L18TemplateWrite.answer(data, status: status)
+        } catch {
+            return .noAnswer
+        }
     }
 }

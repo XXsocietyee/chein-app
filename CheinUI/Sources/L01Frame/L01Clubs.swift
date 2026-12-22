@@ -37,7 +37,7 @@ struct ClubsPage: View {
             groups: club.groups,
             free: club.free
         )
-        card.coverURL = club.coverURL
+        card.cover = .live(url: club.coverURL, none: L01Pictures.clubCoverDefault)
         return card
     }
 
@@ -208,7 +208,7 @@ struct ClubsPage: View {
     private func clubRow(_ club: L01Fixtures.Club, sub: CheinCopy) -> CheinSealRowModel {
         CheinSealRowModel(
             id: club.id,
-            lead: .picture(AnyView(L01LivePicture(local: club.picture, url: club.coverURL))),
+            lead: .picture(AnyView(L01LivePicture(club.cover, sample: club.picture, title: club.name.text(lang), symbol: "person.3"))),
             title: club.name.text(lang),
             subtitle: AnyView(Text(sub.text(lang)))
         ) {
@@ -356,7 +356,7 @@ private enum L01ClubsMetric {
 
 enum L01ClubsTone {
     /// `tint: '#9A5B00'` on the merchant 同城 warning row.
-    static let warnTile = Color(red: 0x9A / 255, green: 0x5B / 255, blue: 0x00 / 255)
+    static let warnTile = CheinColor.strong
 }
 
 /// `.a1-clubcard`: a 196 pt cover (radius 20) with the club's 朱印 overlapping its lower-right edge, then name
@@ -384,7 +384,7 @@ private struct L01ClubsCard: View {
                 session.consumeTap { session.open("club-detail", params: ["id": club.id], fromCard: true) }
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    L01LivePicture(local: club.picture, url: club.coverURL)
+                    L01LivePicture(club.cover, sample: club.picture, title: club.name.text(lang), symbol: "person.3")
                         .frame(maxWidth: .infinity)
                         .frame(height: L01ClubsMetric.cover)
                         .background(CheinSealTone.raised)

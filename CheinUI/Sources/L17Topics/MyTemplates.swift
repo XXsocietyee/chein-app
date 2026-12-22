@@ -115,6 +115,7 @@ enum L17MyTplFixtures {
         )
     }
 
+    #if DEBUG
     static let mine: [L17MyTplRow] = [
         mineRow("g2", .live, L17Copy("128 次采用", "Used 128 times")),
         mineRow("g4", .review, L17Copy("提交于今天 10:24", "Submitted today 10:24")),
@@ -138,6 +139,12 @@ enum L17MyTplFixtures {
             status: .rejected, note: L17Copy("答题 · 含外部付费入口", "Quiz · Has an outside payment link")
         )
     ]
+    #else
+    // Release: no sample rows; the live provider supplies 我发布的, and 收藏 / 导入的 are hidden.
+    static let mine: [L17MyTplRow] = []
+    static let fav: [L17MyTplRow] = []
+    static let imported: [L17MyTplRow] = []
+    #endif
 }
 
 /// Prototype CSS: `.mt-row img` 56 / r14, `.mt-more` 36, `.mt-row` padding 12 · 14 · 12 · 16.
@@ -310,7 +317,7 @@ struct L17MyTemplates: View {
 
     /// QA-175: game import shows in sample builds or when `CheinSessionPage.gameImportLive` is on.
     private static var gameImportShown: Bool {
-        CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive
+        CheinSessionPage.gameImportShown
     }
 
     /// The list's add action, or nil (收藏 has none; an empty list carries the action in its empty state).
@@ -390,9 +397,10 @@ struct L17MyTemplates: View {
             return L17ProjStateBox(
                 symbol: "play",
                 title: L17Copy("还没有导入的游戏", "No imported games"),
-                actionTitle: L17Copy("导入游戏", "Import a game"),
-                bordered: false
-            ) { session.go("game-import") }
+                actionTitle: Self.gameImportShown ? L17Copy("导入游戏", "Import a game") : nil,
+                bordered: false,
+                action: Self.gameImportShown ? { session.go("game-import") } : nil
+            )
         }
     }
 

@@ -163,10 +163,10 @@ public enum TeamCommandTerminal: Equatable {
 
 /// pages/team/detail recovery card shown while the saved command state is UNKNOWN.
 public enum TeamCommandRecoveryCopy {
-    public static let query = "查询原请求"
-    public static let retry = "按原输入重试"
-    public static let abort = "终止尚未执行的请求"
-    public static let abortNote = "终止只针对未执行的原请求；已经提交的业务不会撤销。"
+    public static let query = "查询结果"
+    public static let retry = "重新提交"
+    public static let abort = "取消请求"
+    public static let abortNote = "已完成的操作不会撤销。"
 }
 
 /// A decoded `/api/team/command` answer. `message` is the server's player-facing text (MP shows it next to the button).

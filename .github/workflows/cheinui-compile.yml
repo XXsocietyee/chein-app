@@ -10,23 +10,90 @@ on:
     branches: ['crit/**', 'native/launch-*']
     paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', 'Tests/ContractChecks/**', '.github/workflows/cheinui-compile.yml', '!**/*.md']
   workflow_dispatch:
+    inputs:
+      linux_only:
+        description: 'Only the checks that run on Linux; no Mac, no app build'
+        type: boolean
+        default: false
+      runner:
+        description: 'Mac for the app build. The Intel Macs have their own queue: use them when no Apple-silicon Mac is free. Same arm64 simulator app, slower build'
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # A Linux-only run has its own group, so it never cancels a compile that waits for a Mac.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}${{ inputs.linux_only && '-linux' || '' }}
   cancel-in-progress: true
 jobs:
+  gate:
+    uses: ./.github/workflows/mac-gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+  # Seconds on Linux before minutes on a Mac: a typo such as `.chein(.headline)` (no such CheinTextStyle case) or a
+  # ratchet regression fails here, and 'app' (which needs this job) never takes a macOS runner. 'app' still runs the
+  # same two ratchets at its end.
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - name: Design names (members no source declares)
+        run: python3 Tests/ContractChecks/check_design_names.py
+      - name: Members declared twice
+        if: ${{ !cancelled() }}
+        run: python3 Tests/ContractChecks/check_duplicate_members.py
+      - name: Functions and getters that end without their result
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_missing_return.py
+      - name: Types used without importing their module
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_module_imports.py
+      - name: Test lines the Swift Testing macros refuse to compile
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_expect_traps.py
+      - name: Native-rules, default-styling and plain-picture ratchets (counts only go down)
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          python3 Tests/ContractChecks/check_native_rules.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_plain_async_image.py CheinUI/Sources || status=1
+          exit $status
+      - name: Release and project files (test shards, sample data, excludes, privacy, Info.plist)
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for check in check_test_shards check_release_sample_data check_release_excludes \
+              check_privacy_manifest check_info_plist_usage; do
+            echo "== $check"
+            python3 -B "tools/$check.py" || status=1
+          done
+          exit $status
+      - name: Release routes against the server's master routes (TEST-only list, allow list, not-on-master ratchet)
+        if: ${{ !cancelled() }}
+        run: python3 -B -m unittest Tests/ContractChecks/test_check_release_routes.py && python3 -B Tests/ContractChecks/check_release_routes.py
   app:
-    runs-on: macos-26
-    timeout-minutes: 90
+    needs: [gate, static-checks]
+    if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 170 || 90 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
       - uses: actions/cache@v4
         with:
           path: DerivedData-App
-          key: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
-          restore-keys: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-
+          # Macro plugins are built for the Mac itself, so Intel and Apple silicon never share a cache.
+          key: app-dd-${{ runner.os }}${{ runner.arch == 'X64' && '-intel' || '' }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
+          restore-keys: app-dd-${{ runner.os }}${{ runner.arch == 'X64' && '-intel' || '' }}-${{ hashFiles('tools/generate_project.py') }}-
       - name: Generate project
         run: python3 tools/generate_project.py
       - name: Build app (iOS Simulator, no signing)
@@ -37,6 +104,66 @@ jobs:
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
             | tee app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" app.log
+      # QA installs this exact build on its simulators instead of building locally. No secrets reach this job, so the app
+      # holds only what the public repo holds. The compile above stays unsigned. This step then signs a second pass ad hoc
+      # (no certificate or profile), so an update can read the keychain of the app it replaces. It never fails the job:
+      # if signing does not work, the unsigned app is uploaded, and the artifact name says which one it is.
+      - name: Pack the simulator app (ad-hoc signed if possible)
+        id: simapp
+        if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
+        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 45 || 25 }}
+        run: |
+          set -uo pipefail
+          products=DerivedData-App/Build/Products/Debug-iphonesimulator
+          team=9VHY8N755R  # public: Config/Release.xcconfig
+          mkdir -p sim-app keep
+          ditto "$products/Questify.app" keep/Questify.app || exit 1
+          app=keep/Questify.app; kind=unsigned
+          if xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
+              CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$team" \
+              ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > sign.log 2>&1 \
+            && codesign --verify --deep "$products/Questify.app" \
+            && xcrun segedit "$products/Questify.app/Questify" -extract __TEXT __entitlements ent.plist \
+            && grep -q "$team.invalid.example.questify.ios" ent.plist; then
+            app="$products/Questify.app"; kind=adhoc
+          else
+            echo "::warning::Ad-hoc signing did not work, uploading the unsigned app. The keychain will not be shared with an installed app."
+            grep -E "error:" sign.log | sort -u | head -20 || true
+          fi
+          ditto -c -k --keepParent "$app" "sim-app/Questify-sim-arm64-$kind-$GITHUB_SHA.zip" || exit 1
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          ls -lh sim-app
+        continue-on-error: true
+      - name: Upload the simulator app
+        if: steps.simapp.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Questify-sim-arm64-${{ steps.simapp.outputs.kind }}-${{ github.sha }}
+          path: sim-app/*.zip
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+        continue-on-error: true
+      - name: Pack a small copy without debug symbols
+        id: smallapp
+        if: steps.simapp.outcome == 'success' && steps.simapp.outputs.kind == 'adhoc'
+        timeout-minutes: 8
+        run: |
+          mkdir -p small-app
+          tools/ci/pack_small_sim_app.sh DerivedData-App/Build/Products/Debug-iphonesimulator/Questify.app \
+            "small-app/Questify-sim-arm64-small-$GITHUB_SHA"
+        continue-on-error: true
+      - name: Upload the small copy
+        if: steps.smallapp.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Questify-sim-arm64-small-${{ github.sha }}
+          path: small-app/*
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+        continue-on-error: true
       - name: Errors (one per line, for the lane to fix)
         if: failure()
         run: |
@@ -51,4 +178,5 @@ jobs:
             --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
           python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
             --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_plain_async_image.py CheinUI/Sources || status=1
           exit $status

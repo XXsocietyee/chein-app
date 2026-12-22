@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 private struct ComplaintItem: Identifiable {
     let id: String
@@ -47,6 +48,7 @@ struct ComplaintPage: View {
     /// Live complaint topics (L16GrowthData); nil keeps the prototype sample.
     @State private var liveTopics: [L16LiveComplaintTopic]?
     @State private var liveTick = 0
+    @State private var signInResume: String?
     /// Refusal or pending text from a live submit, shown in the failed banner.
     @State private var liveFailure: CheinCopy?
     private var topics: [CheinCopy] {
@@ -111,6 +113,7 @@ struct ComplaintPage: View {
         case .pending(let message):
             liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "提交结果待确认，请稍后在进展里查看", en: "Result pending; check progress below later"))
         case .signedOut:
+            signInResume = "normal"
             phase = "signed-out"
             return false
         case .unavailable:
@@ -163,12 +166,12 @@ struct ComplaintPage: View {
                 }
             case "unavailable":
                 // QA-192: the complaint service is not open in this build; an honest state, not a network error.
-                L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "投诉建议暂未开放", en: "Complaints aren't available yet"), detail: CheinCopy(zh: "这项服务还没有在本版本开放，不是网络问题", en: "This service isn't open in this version yet. It isn't a network problem."))
+                L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "投诉建议暂未开放", en: "Complaints aren't available yet"))
             case "empty":
                 L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "活动结束 30 天内可投诉", en: "Complaints are open for 30 days after an event"))
                 historyBlock
             case "success":
-                L16ComplResult(kind: .ok, title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "平台会在 3 个工作日内处理，结果会出现在下方进展里", en: "The platform will handle this within 3 business days, and the result will appear in the progress below"))
+                L16ComplResult(kind: .ok, title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "3 个工作日内处理，进展见下方", en: "Handled within 3 business days. See progress below"))
                 L16Arrive(index: 1) {
                     CheinButton(CheinCopy(zh: "再提一条", en: "Ask another").text(lang), kind: .secondary) {
                         didFinish = false
@@ -189,7 +192,7 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
-        .padding(.top, -CheinSpace.side)
+        // No negative top inset: it pulled the first card up into the large title (parity 1224).
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
         .l16SwipeBack(enabled: sheet == nil && historyItem == nil)
@@ -208,6 +211,7 @@ struct ComplaintPage: View {
                 picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
             }
         }
+        .cheinResumesAfterSignIn($signInResume) { phase = $0 }
         .task(id: liveTick) { await loadLive() }
         .task(id: phase) {
             guard phase == "submitting", !didFinish else { return }

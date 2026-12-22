@@ -6,7 +6,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-report",
             title: "本局战报",
-            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail"]
+            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail", "play-modules"]
         ),
         CheinPageSpec(
             id: "journey-landing",
@@ -69,6 +69,11 @@ public enum L05Journey {
             id: "game-recap",
             title: "本局回顾",
             states: ["normal", "stations", "stamps", "photos", "numbers", "persona"]
+        ),
+        CheinPageSpec(
+            id: "quest-cert",
+            title: "通关凭证",
+            states: ["normal", "holding", "kept", "already-kept", "stubs", "pulled", "delete", "empty", "many", "link-open", "link-new", "link-revoked", "link-expired", "no-link", "signed-out", "loading", "error", "not-open"]
         ),
         CheinPageSpec(
             id: "crew-diary",

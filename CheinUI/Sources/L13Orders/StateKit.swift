@@ -25,7 +25,7 @@ enum L13StateCopy {
     // ticket-wallet.
     static let walletError = CheinCopy(zh: "票夹没有打开", en: "Couldn’t open tickets")
     static let ticketsEmpty = CheinCopy(zh: "还没有票", en: "No tickets yet")
-    static let ticketsEmptyDetail = CheinCopy(zh: "在小程序报名后会出现在这里", en: "Tickets from the mini-program show up here")
+    static let ticketsEmptyDetail = CheinCopy(zh: "报名后显示门票", en: "Tickets appear after sign-up")
 
     // coupon-wallet / coupon-detail.
     static let couponsError = CheinCopy(zh: "优惠券没有加载出来", en: "Couldn’t load coupons")
@@ -33,6 +33,12 @@ enum L13StateCopy {
     static let couponsEmpty = CheinCopy(zh: "还没有优惠券", en: "No coupons yet")
     static let couponsEmptyDetail = CheinCopy(zh: "通关和探店会得到商家券", en: "Finish routes to earn shop coupons")
     static let couponCodeError = CheinCopy(zh: "核销码没加载出来", en: "Code didn’t load")
+    static let couponLoginPending = CheinCopy(zh: "登录状态待确认", en: "Confirm your sign-in")
+    static let couponRevoked = CheinCopy(zh: "优惠券已撤销", en: "Coupon withdrawn")
+    static let couponRevokedDetail = CheinCopy(zh: "商家已撤回这张券", en: "The shop withdrew this coupon")
+    static let couponDisabled = CheinCopy(zh: "核销码暂不可用", en: "Code unavailable")
+    static let couponDisabledDetail = CheinCopy(zh: "请联系客服", en: "Contact support")
+    static let findingTicket = CheinCopy(zh: "正在找到这张票", en: "Finding your ticket")
 
     // published-coupons.
     static let publishedEmpty = CheinCopy(zh: "还没有发布优惠券", en: "No coupons published")

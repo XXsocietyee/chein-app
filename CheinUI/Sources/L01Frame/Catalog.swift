@@ -5,7 +5,7 @@ import SwiftUI
 public enum L01Frame {
     /// Prototype registration order. Titles and states are copied from `proto/pages`.
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy", "invite-banner"]),
+        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy", "invite-banner", "cover-missing"]),
         CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "passport", "passport-loading", "passport-error", "passport-tile", "loading", "empty", "error", "city", "fold", "locate", "denied", "no-permission", "loc-error", "recover", "signed-out", "continue", "teams-live", "card-map", "card-teams", "entry-activity", "entry-joined", "entry-team", "entry-place", "entry-sources", "tasks", "map", "paused", "hold", "pace", "pace-far", "pace-done", "pace-err", "pace-sources", "nearby", "event", "event-paused", "footprint", "prompt", "visit", "visit-ok", "multi", "shops", "shops-error", "live", "map-slow", "idle", "map-recover", "offline", "pin-count", "search", "cam", "more", "settings", "clear", "rules", "topic", "checkin", "runner", "place-card", "reward", "arrive", "arrive-err", "arrive-incomplete", "share"]),
         CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "error", "signed-out", "denied", "refreshing", "merchant", "merchant-empty", "merchant-city"]),
         CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]),
@@ -17,6 +17,7 @@ public enum L01Frame {
         CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
         CheinPageSpec(id: "onb-stamp", title: "第一枚印", states: ["normal", "stamp-approx", "stamp-manual", "stamp-done"]),
         CheinPageSpec(id: "onb-account", title: "延迟登录", states: ["normal", "acct-save", "acct-post", "acct-buy"]),
+        CheinPageSpec(id: "invite-resume", title: "邀请", states: ["empty", "reading", "found-team", "found-event", "found-theme", "not-ours", "expired", "full", "already-joined", "error"]),
         CheinPageSpec(id: "impact-month", title: "本月足迹", states: ["normal", "first-month", "empty", "loading", "error", "signed-out"]),
         CheinPageSpec(id: "impact-memory", title: "老城记忆", states: ["normal", "mine-empty", "loading", "error"]),
         CheinPageSpec(id: "safety-share", title: "夜行安全", states: ["normal", "sharing", "no-contacts"]),
@@ -95,9 +96,9 @@ struct L01Screen: View {
         // the old screen once a provider is registered. `onb-stamp` is native too (local-only stamp camera, no
         // server call). `impact-memory` keeps its old screen (owner decision: not built natively yet).
         if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.pathUnlessNative(for: id) {
-            sessionPage(path).id(path)
+            sessionPage(path).id(path).cheinPageMarker(id)
         } else {
-            localPage
+            localPage.cheinPageMarker(id)
         }
     }
 
@@ -116,6 +117,7 @@ struct L01Screen: View {
         case "onb-hero": OnbHeroPage()
         case "onb-location": OnbLocationPage(state: loginHost.isPreview ? state : "loc-denied")
         case "onb-stamp": OnbStampPage(state: state)
+        case "invite-resume": U3InviteResumePage(state: state)
         case "onb-account":
             if loginHost.isPreview { OnbAccountPage(state: state) }
             else { loginPage }
@@ -134,7 +136,8 @@ struct L01Screen: View {
             }
         case "safety-share": SafetySharePage(state: state)
         case "privacy-nearby": PrivacyNearbyPage(state: state)
-        case "widgets-gallery": WidgetsGalleryPage(state: state)
+        // The in-app gallery is gone: old links open 设置 with the 添加小组件 sheet.
+        case "widgets-gallery": CheinRoutedPage(id: "settings", state: "widget-howto")
         default: L01LinkedPage(id: id)
         }
     }

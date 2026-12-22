@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Exact TemplateApi own-shelf. This is not the generic MyProjectApi manager.
@@ -114,11 +115,14 @@ import SwiftUI
                         }
                         .accessibilityIdentifier("templateOwnerConfig.open.\(row.id)")
                     }
-                    if let id = MemberPlayTemplateID(rawValue: row.id), creatorConsent != nil {
-                        Button { selectedCreatorConsent = WorkshopCreatorConsentSelection(source: id) } label: {
-                            Label(workshopCreatorLocalized("workshopCreator.open", locale: creatorLocale), systemImage: "person.badge.shield.checkmark")
+                    // 1.0: package use declarations are not served (`api/workshop/creator/*`, CheinUnservedFeature.creatorWork).
+                    if CheinUnservedFeature.creatorWork.isShown {
+                        if let id = MemberPlayTemplateID(rawValue: row.id), creatorConsent != nil {
+                            Button { selectedCreatorConsent = WorkshopCreatorConsentSelection(source: id) } label: {
+                                Label(workshopCreatorLocalized("workshopCreator.open", locale: creatorLocale), systemImage: "person.badge.shield.checkmark")
+                            }
+                            .accessibilityIdentifier("workshopCreator.open.\(row.id)")
                         }
-                        .accessibilityIdentifier("workshopCreator.open.\(row.id)")
                     }
                     // PLY-26-1: the marketplace action comes from the mini-program marketView over the server's
                     // review and square columns, never from the personal publishStatus.

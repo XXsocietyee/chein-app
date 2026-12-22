@@ -150,14 +150,20 @@ struct L13RefundView: View {
             session.orderID = order.id
             session.go("order-detail", zoom: true)
         }, onHold: {
+            let preview = L13HoldAction(title: L13Copy.preview, symbol: "eye") {
+                session.orderID = order.id
+                session.go("order-detail", zoom: true)
+            }
+            // Live: share, favourite and 不感兴趣 have no write behind them, so only the real preview stays.
+            if session.data != nil {
+                session.openHold([preview])
+                return
+            }
             session.openHold([
                 L13HoldAction(title: L13Copy.share, symbol: "square.and.arrow.up") { session.openShare() },
                 L13HoldAction(title: L13Copy.favorite, symbol: "star") { session.toast(L13Copy.savedLong, haptic: .success) },
                 L13HoldAction(title: L13Copy.copyLink, symbol: "link") { session.copyOutcome(order.number, L13Copy.linkCopied) },
-                L13HoldAction(title: L13Copy.preview, symbol: "eye") {
-                    session.orderID = order.id
-                    session.go("order-detail", zoom: true)
-                },
+                preview,
                 L13HoldAction(title: L13Copy.notInterested, symbol: "xmark") { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
             ])
         }) {

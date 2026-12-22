@@ -1,3 +1,4 @@
+import CheinRoute
 import XCTest
 @testable import Questify
 
@@ -28,6 +29,19 @@ import XCTest
             guard let link = MiniProgramPageLink(path: page, query: samples[page] ?? [:]) else { XCTFail(page); continue }
             XCTAssertNotNil(MPParityRoute(link: link), page)
         }
+    }
+
+    /// Guide and report-list links open the live CheinUI page; a page without one keeps the parity screen.
+    func testGuideAndReportLinksOpenTheNativePage() {
+        func request(_ path: String, _ query: [String: String] = [:]) -> CheinOpenRequest? {
+            MiniProgramPageLink(path: path, query: query).flatMap { NativeSessionLinkPage.request($0) }
+        }
+        XCTAssertEqual(request("subpackageA/pages/infomation/infomation")?.page, "info-guide")
+        XCTAssertEqual(request("subpackageMember/report-mine/index")?.page, "report-list")
+        let article = request("subpackageA/pages/infomationdetail/infomationdetail", ["id": "12"])
+        XCTAssertEqual(article?.page, "info-detail")
+        XCTAssertEqual(article?.params, ["id": "12"])
+        XCTAssertNil(request("subpackageMember/market/passes/index"))
     }
 
     func testGiftAndJourneyLandingAreReachable() {
@@ -148,5 +162,145 @@ import XCTest
         XCTAssertFalse(MPCommerceGate.payoutEnabled)
         XCTAssertTrue(MPCommerceGate.seatClaimsEnabled)
         XCTAssertTrue(MPCommerceGate.journeyGiftClaimsEnabled)
+    }
+}
+
+/// UI-3 (12-22): a notification tap opens a page of the new screens (`NotificationTapPage`, a pure table), handed to the
+/// shell through the shortcuts inbox. Payloads are the server's (`docs/api/push-notifications.md`, #720).
+@MainActor final class NotificationTapPageTests: XCTestCase {
+    private func page(_ userInfo: [AnyHashable: Any], action: String? = nil) -> (String, [String: String]) {
+        let request = NotificationTapPage.request(userInfo: userInfo, action: action)
+        return (request.page, request.params)
+    }
+
+    private func path(_ text: String) -> (String, [String: String]) {
+        let request = NotificationTapPage.request(pagePath: text)
+        return (request.page, request.params)
+    }
+
+    private let tap = "com.apple.UNNotificationDefaultActionIdentifier"
+    private let navigate = "event.start.navigate"
+    private let ticket = "event.start.ticket"
+
+    func testChatOpensTheConversation() {
+        let direct: [AnyHashable: Any] = ["aps": ["category": "im.message.reply", "alert": "小林发来一条消息"],
+                                          "page": "subpackageB/pages/im/chat/index?conversationId=55", "conversationId": "55"]
+        XCTAssertTrue(page(direct, action: tap) == ("im-chat", ["conversation": "55"]))
+        let group: [AnyHashable: Any] = ["aps": ["category": "im.message.reply"], "conversationId": 55,
+                                         "page": "subpackageB/pages/im/chat/index?conversationId=55&type=4"]
+        XCTAssertTrue(page(group) == ("im-chat", ["conversation": "55"]))
+        // Only the page path (an island tap, an in-app row).
+        XCTAssertTrue(path("subpackageB/pages/im/chat/index?conversationId=55&type=4") == ("im-chat", ["conversation": "55"]))
+        // A broken id never opens a sample chat: the message list.
+        XCTAssertTrue(path("subpackageB/pages/im/chat/index?conversationId=abc") == ("im-list", [:]))
+        XCTAssertTrue(path("subpackageB/pages/im/chat/index") == ("im-list", [:]))
+    }
+
+    func testEventReminderTapAndButtons() {
+        let reminder: [AnyHashable: Any] = ["aps": ["category": "event.start"], "activityId": "12", "ticketId": "34",
+                                            "page": "subpackageMember/order/order"]
+        XCTAssertTrue(page(reminder, action: tap) == ("activity-detail", ["id": "12"]))
+        XCTAssertTrue(page(reminder) == ("activity-detail", ["id": "12"]))
+        // 导航过去: the event page shows the meeting point (it has no directions view of its own).
+        XCTAssertTrue(page(reminder, action: navigate) == ("activity-detail", ["id": "12"]))
+        XCTAssertTrue(page(reminder, action: ticket) == ("ticket-detail", ["id": "34"]))
+    }
+
+    func testThemeTicketReminderOpensTheTicket() {
+        let theme: [AnyHashable: Any] = ["aps": ["category": "ticket.start"], "ticketId": 34]
+        XCTAssertTrue(page(theme, action: tap) == ("ticket-detail", ["id": "34"]))
+        XCTAssertTrue(page(theme, action: ticket) == ("ticket-detail", ["id": "34"]))
+        // Until the server sends ticket.start, a theme ticket arrives as event.start without activityId.
+        let old: [AnyHashable: Any] = ["aps": ["category": "event.start"], "ticketId": "34"]
+        XCTAssertTrue(page(old, action: navigate) == ("ticket-detail", ["id": "34"]))
+    }
+
+    func testWaitingListSignUpAndRefund() {
+        let waiting: [AnyHashable: Any] = ["page": "pages/activity/baoming/baoming?activityId=12&ticketId=34"]
+        XCTAssertTrue(page(waiting) == ("activity-detail", ["id": "12"]))
+        XCTAssertTrue(page(["page": "subpackageMember/order/order"]) == ("order-list", [:]))
+        XCTAssertTrue(page(["page": "/subpackageMember/order/order"]) == ("order-list", [:]))
+    }
+
+    func testTableRows() {
+        XCTAssertTrue(path("subpackageB/pages/im/list/index") == ("im-list", [:]))
+        XCTAssertTrue(path("pages/shezhi/shezhi") == ("settings", [:]))
+        XCTAssertTrue(path("subpackageMember/signup/index") == ("ticket-wallet", [:]))
+        XCTAssertTrue(path("pages/club/detail/index?id=8") == ("club-detail", ["id": "8"]))
+        XCTAssertTrue(path("pages/activity/detail/index?id=12") == ("activity-detail", ["id": "12"]))
+        XCTAssertTrue(path("pages/topic/index/index?id=5") == ("topic-detail", ["id": "5"]))
+        XCTAssertTrue(path("pages/square/detail/index?id=6") == ("post-detail", ["id": "6"]))
+        XCTAssertTrue(path("pages/templatedetail/templatedetail?id=7") == ("template-detail", ["id": "7"]))
+        XCTAssertEqual(MPNotificationTapRouter.notificationSettingsPage, "notify-settings")
+    }
+
+    func testTabRootsSwitchTabs() {
+        let expected = ["pages/index/index": "home", "pages/roam/index": "roam", "pages/template/index": "template",
+                        "pages/talent/list/index": "clubs", "pages/member/index/index": "me"]
+        XCTAssertEqual(Set(HomeLanding.tabRoots.keys), Set(expected.keys))
+        for (mp, id) in expected { XCTAssertTrue(path(mp) == (id, [:]), mp) }
+    }
+
+    func testCityNoticeOpensTheRoamTab() {
+        let notice: [AnyHashable: Any] = ["territoryId": "t-1", "page": "pages/roam/index"]
+        XCTAssertTrue(page(notice) == ("roam", [:]))
+        XCTAssertTrue(page(notice, action: "city.shield.open") == ("roam", [:]))
+        XCTAssertTrue(MPNotificationTapRouter.nonOpeningActions.contains("city.shield.later"))
+        XCTAssertTrue(MPNotificationTapRouter.nonOpeningActions.contains("com.apple.UNNotificationDismissActionIdentifier"))
+    }
+
+    func testWebAddressesAndUnknownPathsOpenHome() {
+        for text in ["https://example.com/pages/index/index", "http://x/y", "//example.com/a", "javascript:alert(1)",
+                     "chein://mp/pages/index/index", "weixin://dl/business", "pages/x/../../etc", "", "   ",
+                     "pages/not/a/page/index"] {
+            XCTAssertTrue(path(text) == ("home", [:]), text)
+            XCTAssertTrue(page(["page": text]) == ("home", [:]), text)
+        }
+        XCTAssertTrue(page([:]) == ("home", [:]))
+        XCTAssertTrue(page(["aps": ["category": "im.message.reply"], "page": "https://example.com"]) == ("home", [:]))
+    }
+
+    /// The paths the server really sends (review of #791) and the ones the app itself uses.
+    func testServerAndAppPaths() {
+        XCTAssertTrue(path("pages/index/index") == ("home", [:]))
+        XCTAssertTrue(path("pages/roam/index") == ("roam", [:]))
+        XCTAssertTrue(path("subpackageMember/order/order") == ("order-list", [:]))
+        XCTAssertTrue(path("subpackageA/pages/myproject/index") == ("my-projects", [:]))
+        XCTAssertTrue(path("pages/club/workbench/index") == ("club-workbench", [:]))
+        XCTAssertTrue(path("pages/activity/official-detail/index?id=9") == ("official-detail", ["id": "9"]))
+        XCTAssertTrue(path("pages/activity/official-detail/index?id=x") == ("home", [:]))
+        XCTAssertTrue(path("pages/play/index?topicId=7") == ("play-session", ["topicId": "7"]))
+        XCTAssertTrue(path("pages/play/index?activityId=8&topicId=7") == ("play-session", ["activityId": "8"]))
+        XCTAssertTrue(path("pages/play/index") == ("home", [:]))
+        // Merchant and coop pages are hidden for players (Lane G): 首页.
+        for hidden in ["pages/coop/list/index", "pages/coop/list/index?tab=sent", "pages/merchant/ledger/index",
+                       "pages/merchant/index/index"] {
+            XCTAssertTrue(path(hidden) == ("home", [:]), hidden)
+        }
+        // The app's own paths.
+        XCTAssertTrue(path(IslandRoutes.messageCenter) == ("im-list", [:]))
+        XCTAssertTrue(path(IslandRoutes.coopInvite(id: 3)) == ("im-list", [:]))
+        XCTAssertTrue(path("pages/coop/invite-detail/index?inviteId=3&box=received") == ("im-list", [:]))
+        XCTAssertTrue(path("pages/shezhi/shezhi") == ("settings", [:]))
+    }
+
+    /// A tap that waits for the shell (cold start) is dropped at sign-out (`take()` in the root's sign-out change, see
+    /// the PR's shared entries), so the next person never gets the old account's page.
+    func testAWaitingTapIsDroppedAtSignOut() {
+        let inbox = QuestAppIntentInbox()
+        inbox.post(NotificationTapPage.request(pagePath: "subpackageB/pages/im/chat/index?conversationId=55"))
+        _ = inbox.take() // sign-out
+        XCTAssertNil(inbox.pending)
+        XCTAssertNil(inbox.take()) // the next shell gets nothing
+    }
+
+    func testTheInboxKeepsATapUntilTheShellTakesItAndGivesItOnce() {
+        let inbox = QuestAppIntentInbox()
+        let request = NotificationTapPage.request(pagePath: "subpackageMember/order/order")
+        inbox.post(request)
+        XCTAssertEqual(inbox.pending, request)
+        XCTAssertEqual(inbox.take(), request)
+        XCTAssertNil(inbox.take())
+        XCTAssertNil(inbox.pending)
     }
 }

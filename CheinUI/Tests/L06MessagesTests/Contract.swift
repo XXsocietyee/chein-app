@@ -6,12 +6,14 @@ enum L06MessagesContract {
         "im-list",
         "im-chat",
         "im-new",
+        "im-requests",
         "friend-profile",
         "blocked-users",
         "social-privacy",
         "channel-create",
         "channel-chat",
         "channel-info",
+        "chat-photos",
         "post-detail",
         "post-compose"
     ]

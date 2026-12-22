@@ -73,6 +73,8 @@ public enum ChinaReviewedRouteCapability {
         if wiredPatterns.contains(key) { return true }
         // F-14: TEST-backend-only topic publish routes, admitted only in a DEBUG/TEST E2E run (constant false in Release).
         if TestHostOnlyRouteAdmission.admits(key) { return true }
+        // Release route review 12-22: the routes chengyin master serves that F-14 had listed (publish-status).
+        if ReleaseReviewedRouteAdmission.admits(key) { return true }
         if let kind = moneyAreaOwnerGrant[key], ReleaseMoneyWriteSwitch.isEnabled(kind) { return true }
         if playerJourneyOwnerGrant.contains(key) { return true }
         if let claimPhone = seatClaimPhoneGrantKey(key), playerJourneyOwnerGrant.contains(claimPhone) { return true }
@@ -90,6 +92,7 @@ public enum ChinaReviewedRouteCapability {
         if videoBountyOwnerGrant.contains(key) { return true }
         if hostTipSurfaceGrant.contains(key) { return true }
         if playerParityBOwnerGrant.contains(key) { return true }
+        if teamSocialOwnerGrant.contains(key) { return true }
         if playerGapOwnerGrant.contains(key) { return true }
         if creatorStudioOwnerGrant.contains(key) { return true }
         if clubAndMerchantCoopOwnerGrant.contains(key) { return true }
@@ -111,6 +114,9 @@ public enum ChinaReviewedRouteCapability {
         if ownerDecisionGuardGrant.contains(key) { return true }
         if feReferenceSettlementReadGrant.contains(key) { return true }
         if popupCloseOwnerGrant.contains(key) { return true }
+        if appleLoginNonceGrant.contains(key) { return true }
+        if accountPhoneLinkGrant.contains(key) { return true }
+        if applePassDeliveryGrant.contains(key) { return true }
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
         if memberGiftClaimOwnerGrant.contains(key) { return true }
@@ -118,6 +124,7 @@ public enum ChinaReviewedRouteCapability {
         // (not payment, payout, withdrawal, refund, or virtual goods). Admitting it does not enable payouts.
         // `/api/marketing/attribution/claim` stays out of this grant.
         if journeyReferralOwnerGrant.contains(key) { return true }
+        if supportTicketOwnerGrant.contains(key) { return true }
         if PublishingTabRoutes.productionOwnerGrant.contains(key) { return true } // fix-1128b-social #4/#27
         return g6OwnerGrant.contains(key)
     }
@@ -157,15 +164,16 @@ public enum ChinaReviewedRouteCapability {
     static var admissionCandidatePaths: Set<String> {
         var all = Set(marks.keys).union(wiredPatterns).union(backendAbsentGrantPaths)
         let grants: [Set<String>] = [
-            memberGiftClaimOwnerGrant, journeyReferralOwnerGrant, popupCloseOwnerGrant, wp07CommerceOwnerGrant,
+            memberGiftClaimOwnerGrant, journeyReferralOwnerGrant, supportTicketOwnerGrant, popupCloseOwnerGrant, wp07CommerceOwnerGrant,
             wp04OwnerGrant, wp06PartialPagesOwnerGrant, imRecipientPreviewGrant, channelsSocialOwnerGrant,
             beGapImOwnerGrant, creatorEditorAndOrderCenterOwnerGrant, socialRoamOwnerGrant, wp09PresetGrant,
             playRuntimeOwnerGrant, videoBountyOwnerGrant, hostTipSurfaceGrant, playerParityBOwnerGrant,
-            playerGapOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
+            playerGapOwnerGrant, teamSocialOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
-            PublishingTabRoutes.productionOwnerGrant
+            PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant, accountPhoneLinkGrant,
+            applePassDeliveryGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -178,14 +186,19 @@ public enum ChinaReviewedRouteCapability {
     public static let backendAbsentGrantPaths: Set<String> = [
         // Families with no controller at all.
         "/api/approved-topic-release/", "/api/asset/", "/api/channel-platform/", "/api/channels/",
-        "/api/city-game/", "/api/city-value/", "/api/external-game/", "/api/friend/",
+        "/api/city-game/", "/api/city-value/", "/api/friend/",
         "/api/guilds/", "/api/invite/", "/api/join-request/", "/api/location-share/",
         "/api/mod-commerce/", "/api/mod-installation/", "/api/mod-owned-report/", "/api/mod-settlement/",
         "/api/mod-upgrade/", "/api/native/", "/api/npc/", "/api/onboarding/",
         "/api/pay/", "/api/privacy/", "/api/progress/", "/api/reward-pledge/",
-        "/api/rewards/", "/api/space/", "/api/support/", "/api/ugc/",
+        "/api/rewards/", "/api/space/", "/api/ugc/",
         "/api/us/", "/api/welcome-screen/",
         // Single routes inside served families, or the bare family root.
+        // Release route review 12-22: chengyin master (ebff74be) serves ApiExternalGameController, so the whole
+        // `/api/external-game/` family row was wrong. These are the children the app calls that master does not serve.
+        "/api/external-game/catalog/{}/monetization", "/api/external-game/creator/summary", "/api/external-game/entitlements/mine",
+        "/api/external-game/nodes/{}/binding", "/api/external-game/orders", "/api/external-game/orders/{}",
+        "/api/external-game/orders/{}/confirm-test", "/api/external-game/sessions/start", "/api/external-game/sessions/{}/result",
         "/api/channel/{}/board/{}/detail", "/api/channel/{}/board/{}/me/best", "/api/channel/{}/board/{}/me/recent",
         "/api/channel/{}/board/{}/top", "/api/channel/{}/board/{}/version", "/api/channels",
         "/api/club/post/operation", "/api/club/post/operation/comment", "/api/club/roles",
@@ -227,6 +240,40 @@ public enum ChinaReviewedRouteCapability {
     public static let journeyReferralOwnerGrant: Set<String> = [
         "/api/marketing/referral/token"
     ]
+
+    /// G6 (docs/games/GAME-HOST-1222.md): report a problem with a city game. chengyin master `ApiSupportController`
+    /// `POST /api/support/ticket` (form `type`, `contact`, `orderId`, `content`; `SecurityConfig` permits guests) only
+    /// stores a support ticket and returns its number. No money. The plural `/api/support/tickets` stays `.missing`.
+    /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
+    /// The one support-ticket entry. st-support (ui-1 1222, 客服记录): backend #438 adds the two read-only POST
+    /// projections `tickets/list` and `tickets/detail` (`SupportTicketReadReader`). No money, no write. While the
+    /// server switch `supportTickets` is off they answer 409 `CS_CAPABILITY_NOT_ENABLED` and the entry stays hidden.
+    /// Every other `/api/support/tickets/*` child (request, reply, attachments) is in no grant and stays refused.
+    public static let supportTicketOwnerGrant: Set<String> = [
+        "/api/support/ticket", "/api/support/tickets/list", "/api/support/tickets/detail"
+    ]
+
+    /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
+    /// Sign in with Apple nonce read. Not a money route. Before that backend ships it 404s and sign-in proceeds without a nonce.
+    public static let appleLoginNonceGrant: Set<String> = ["/api/login/apple/nonce"]
+
+    /// Owner 2026-12-22 (chengyin `docs/api/account-link.md`): link a phone, and join two accounts after a tap. Not a
+    /// money route. Until the server has it, the `accountLink` flag is off and the app never calls these.
+    /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
+    public static let accountPhoneLinkGrant: Set<String> = ["/api/account/phone/link", "/api/account/phone/link/confirm"]
+
+    /// Owner 2026-12-22 (chengyin docs/api/apple-pass.md): sends Apple's signed transaction to the server. It starts no
+    /// payment, so it is not a money kind and `ReleaseCommerce.v1NoPurchase` stays as it is.
+    public static let applePassDeliveryGrant: Set<String> = ["/api/platform-pass/apple/transactions"]
+
+    /// Owner 2026-12-22: `GET /api/platform-pass?storefront=USA`, only with a storefront on the app's list. The same
+    /// path without it (China, every other country) stays refused as before.
+    public static func isApplePassRead(_ request: URLRequest) -> Bool {
+        guard let url = request.url, (request.httpMethod?.uppercased() ?? "GET") == "GET", request.httpBody == nil,
+              let relative = relativePath(url), normalized(relative) == "/api/platform-pass" else { return false }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return items.count == 1 && items[0].name == "storefront" && ApplePassStorefronts.sells(items[0].value)
+    }
 
     /// Popup-closure owner grant: reviewed non-money routes surfaced by the popup parity closure pass
     /// (`beta/graduate`, `transfer-to-club`, owned clubs lookup, and official attendance read/commands).
@@ -457,6 +504,18 @@ public enum ChinaReviewedRouteCapability {
         "/api/play/environment"
     ]
 
+    /// r17 L15 team social layer (PlayerGapService.teamSocialPaths): synced session, team vote, imposter mode and the
+    /// club director takeover. Non-money; the server checks team membership / leader, and club EVENT_OPERATE.
+    private static let teamSocialOwnerGrant: Set<String> = [
+        "/api/team/social/state",
+        "/api/team/social/sync",
+        "/api/team/social/imposter",
+        "/api/team/social/vote/open",
+        "/api/team/social/vote/cast",
+        "/api/team/social/vote/close",
+        "/api/team/social/director"
+    ]
+
     /// Parity package P-B (PlayerGapService.parityBPaths): organiser shared-run control, the lead's group member
     /// ticket scan and seat receipt, editor orient alternatives, the personal circle host, and the analytics batch.
     /// Payment, payout, withdrawal, and merchant-scope writes stay out.
@@ -496,9 +555,9 @@ public enum ChinaReviewedRouteCapability {
         "/api/official/signup-command/query",
         "/api/official/signup-command/cancel",
         "/api/team/invite-qrcode",
-        "/api/team/trail/state",
-        "/api/team/trail/consent",
-        "/api/team/trail/sync",
+        "/api/team/area/state",
+        "/api/team/area/consent",
+        "/api/team/area/sync",
         "/api/registration/join_info",
         "/api/city/nodes/favorites",
         "/api/city/nodes/merchant/{}",
@@ -682,7 +741,6 @@ public enum ChinaReviewedRouteCapability {
         "/api/v1/community/reference-options/{}", "/api/v1/community/reports", "/api/v1/community/media/register",
         "/api/topic/cover/selection/current", "/api/topic/cover/upload", "/api/topic/cover/selection",
         "/api/topic/cover/selection/status", "/api/topic/cover/{}/content",
-        "/api/support/tickets/list", "/api/support/tickets/detail",
         "/api/friend/directory", "/api/friend/directory/detail", "/api/friend/remark", "/api/friend/group/save",
         "/api/friend/group/delete", "/api/friend/metadata", "/api/friend/metadata/receipt", "/api/friend/group/list",
         "/api/friend/metadata/settle", "/api/friend/progress", "/api/friend/relationship", "/api/friend/removal/receipt",
@@ -871,10 +929,17 @@ public enum ChinaReviewedRouteCapability {
         guard let url = request.url, targetsChinaProduction(url) else { return }
         // The order-list path is a player read. A write on that path is not admitted.
         if isPlatformPassOrderWrite(request) { throw APIError.notConfigured }
+        if isApplePassRead(request) { return }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
            TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base) { return }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
            TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: base) { return }
+        // Release route review 12-22: the same signed-in check for the routes chengyin master serves, on in Release.
+        if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
+           ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: base) { return }
+        // Coordinator 2026-12-22 (#823): the five `@Anonymous` community reads for a guest, without Authorization.
+        if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
+           ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(request, baseURL: base) { return }
         guard admitsChinaProductionCall(url) else { throw APIError.notConfigured }
     }
 
@@ -1112,7 +1177,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/activity/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/activity/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/activity/join": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/admission/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/admission/receipt": .liveInProduction, // Release route review 12-22: chengyin master ebff74be ApiClubController @PostMapping("/admission/receipt"); the G7 .missing row was wrong
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
         "/api/club/badge/list": .liveInProduction,
@@ -1201,10 +1266,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/recruit/overview": .liveInProduction,
         "/api/club/remove-member": .liveInProduction,
         "/api/club/roles/assign": .liveInProduction,
-        "/api/club/roles/assign-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/assign-receipt": .liveInProduction, // Release route review 12-22: chengyin master ebff74be ApiClubRoleController @PostMapping("/roles/assign-receipt"); the G7 .missing row was wrong
         "/api/club/roles/list": .liveInProduction,
         "/api/club/roles/revoke": .liveInProduction,
-        "/api/club/roles/revoke-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/revoke-receipt": .liveInProduction, // Release route review 12-22: chengyin master ebff74be ApiClubRoleController @PostMapping("/roles/revoke-receipt"); the G7 .missing row was wrong
         "/api/club/set-member-role": .liveInProduction,
         "/api/club/settings/notify-level": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/settlement/summary": .liveInProduction,
@@ -1599,11 +1664,11 @@ public enum ChinaReviewedRouteCapability {
         "/api/mod-settlement/mine/income": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/mod-upgrade/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/monthly-recap": .liveInProduction,
-        "/api/native/blacklist/current": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/settle": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/unblock": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/blacklist/current": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/current"); was .missing
+        "/api/native/blacklist/list": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/list"); was .missing
+        "/api/native/blacklist/receipt": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/receipt"); was .missing
+        "/api/native/blacklist/settle": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @PostMapping("/native/blacklist/settle"); was .missing
+        "/api/native/blacklist/unblock": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @PostMapping("/native/blacklist/unblock"); was .missing
         "/api/native/channels/read-through": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/native/device/enroll": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/native/device/enrollment-challenge": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
@@ -1922,7 +1987,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/user/deregister/cancel": .liveInProduction,
         "/api/user/deregister/precheck": .liveInProduction,
         "/api/user/deregister/status": .liveInProduction,
-        "/api/user/follow-list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/user/follow-list": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiUmsMemberController @RequestMapping("/api/user") @GetMapping("/follow-list"); was .missing
         "/api/user/follow/action": .liveInProduction,
         "/api/user/info": .liveInProduction,
         "/api/user/invite_list": .liveInProduction,

@@ -125,7 +125,8 @@ private final class RoleViewFakeHTTP: HTTPTransport {
         XCTAssertEqual(result?.assignment, .a)
         let request = try XCTUnwrap(http.requests.first); XCTAssertEqual(request.httpMethod, "GET"); XCTAssertEqual(request.url?.path, "/api/play/encounter"); XCTAssertNil(request.httpBody)
         let fields = Dictionary(uniqueKeysWithValues: try XCTUnwrap(URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems).map { ($0.name, $0.value ?? "") })
-        XCTAssertEqual(fields, ["activityId": "5", "topicId": "12", "nodeId": "34"])
+        // r17 L15: social=1 declares this build draws several clue pieces and the meeting-point card.
+        XCTAssertEqual(fields, ["activityId": "5", "topicId": "12", "nodeId": "34", "social": "1"])
     }
     func testTopicQueryDoesNotFabricateActivityAndMismatchedTopicNeverReads() async throws {
         let http = RoleViewFakeHTTP(), api = try service(http)

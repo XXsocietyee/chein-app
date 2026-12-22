@@ -172,7 +172,7 @@ struct PassRevealScreen: View {
                     .font(.cheinSerif(30, relativeTo: .title))
                     .foregroundStyle(CheinPaper.ink)
                     .rise(showHeadline, distance: L12Metric.tight + 1, reduce: reduceMotion)
-                Text(active ? (liveUntil.map { CheinCopy(zh: "有效期至 \($0)", en: "Valid until \($0)") } ?? L12Copy.validDec29).text(lang) : L12Copy.holdPassShort.text(lang))
+                Text(active ? (liveUntil.map { CheinCopy(zh: "有效期至 \($0)", en: "Valid until \($0)") } ?? L12Copy.validDec29).text(lang) : L12Copy.selectedThemes.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink.opacity(0.78))
                     .rise(showParagraph, distance: L12Metric.tight + 1, reduce: reduceMotion)

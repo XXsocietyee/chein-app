@@ -210,6 +210,11 @@ struct AccountProfile {
     var stagedAvatar: Data? = nil
     var stagedWorkCount: Int = 0
     var stagedQR: Bool = false
+    /// A support case for joining two accounts is open (this session only; the server has no field for it yet).
+    var phoneJoining: Bool = false
+    /// 常驻城市 (proto forms-1219g profile-edit picker). The live provider has no field for it yet, so it stays on
+    /// this device for the session.
+    var city: String = ""
 
     static let sample = AccountProfile(
         name: "城瘾玩家",
@@ -243,6 +248,9 @@ struct AccountAddress: Identifiable, Equatable {
     var id: String
     var name: String
     var phone: String
+    /// 与我的关系 / 设为默认参与人 (proto forms-1219g address-edit). The live provider saves name and phone only.
+    var relation: String = ""
+    var isDefault: Bool = false
 }
 
 struct AccountPerson: Identifiable {
@@ -257,10 +265,14 @@ struct AccountPerson: Identifiable {
 enum AccountSample {
     static let takenNicknames = ["城瘾玩家", "探索者", "城市漫游者", "admin"]
     static let prefOptions = ["城市探索", "美食寻味", "夜游", "摄影", "历史人文", "解谜推理", "亲子", "户外徒步", "约会"]
+    #if DEBUG
     static let addresses = [
         AccountAddress(id: "a1", name: "林野", phone: "13800008001"),
         AccountAddress(id: "a2", name: "周小满", phone: "13912345678")
     ]
+    #else
+    static let addresses: [AccountAddress] = []
+    #endif
     static let people = [
         AccountPerson(id: "u2", name: C("阿柚", "A-You"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Society"), mutual: true, avatar: "member/memoji-1.webp"),
         AccountPerson(id: "u3", name: C("老周", "Lao Zhou"), sub: C("Lv.3 · 外滩夜行俱乐部", "Lv.3 · Bund Night Walk Club"), mutual: false, avatar: "member/memoji-2.webp"),
@@ -276,7 +288,11 @@ enum AccountSample {
     static let picPool = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "midlife-day.jpg", "heat-escape.jpg", "home-bg.jpg", "club_apply_hero.jpg"]
     /// proto addWx: the uploaded contact QR stands in as the brand mark.
     static let wechatPicture = "member/logo.webp"
+    #if DEBUG
     static let devicePhone = "13800008001"
+    #else
+    static let devicePhone = ""
+    #endif
     static let cheinID = "CY208816"
 
     static func nicknameIssue(_ raw: String, current: String) -> CheinCopy? {
@@ -819,13 +835,16 @@ struct AccountLargeTitle: View {
 struct AccountGroup<Content: View>: View {
     /// Position in the page's entrance stagger (proto `.rise`, 40 ms apart).
     var rise: Int = 0
+    /// `.group{padding:6px 0}`: the room above the first row and below the last.
+    var inset: CGFloat = 6
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
             content()
         }
-        // `.r5a .group`: --card #231D17, 26 pt corners, 20 pt margins.
+        .padding(.vertical, inset)
+        // `.r5a .group`: --card #231D17, 26 pt corners, 16 pt margins.
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .padding(.horizontal, CheinPaper.side)
@@ -836,17 +855,19 @@ struct AccountGroup<Content: View>: View {
 struct AccountSectionTitle: View {
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
+    // `.group-title` as the page renders it: 600 15 pt --ink2, 32 pt from the edge, 30 above, 12 below.
+    var top: CGFloat = 30
+    var bottom: CGFloat = 12
 
     var body: some View {
         Text(hub.text(title))
-            .font(.chein(.footnote))
+            .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinPaper.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // `.r5a .group-title`: margin 30 36 8, 13 pt --ink2.
-            .padding(.horizontal, 36)
-            .padding(.top, 30)
-            .padding(.bottom, 8)
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, top)
+            .padding(.bottom, bottom)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -861,9 +882,9 @@ struct AccountFoot: View {
             .foregroundStyle(CheinPaper.ink3)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // `.r5a .group-foot`: margin 8 36 0, --ink3.
-            .padding(.horizontal, 36)
-            .padding(.top, 8)
+            // `.group-foot` as the page renders it: 32 pt from the edge, 16 above, --ink3.
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, CheinSpace.cardGap)
     }
 }
 
@@ -1017,7 +1038,7 @@ struct AccountCheckRing: View {
                 .opacity(on ? 1 : 0)
             Image(systemName: "checkmark")
                 .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.primaryText)
                 .scaleEffect(on ? 1 : 0.4)
                 .opacity(on ? 1 : 0)
         }
@@ -1033,9 +1054,11 @@ struct AccountSpinner: View {
     var color: Color = CheinColor.textSecondary
     var size: CGFloat = CheinSpace.titleToContent + 4
     var line: CGFloat = 2
+    /// PERF-1224: the spin pauses while the spinner is off screen.
+    @State private var onScreen = false
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { context in
             let turn: Double = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
             Circle()
                 .trim(from: 0, to: 0.75)
@@ -1044,6 +1067,8 @@ struct AccountSpinner: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 
@@ -1359,6 +1384,8 @@ struct AccountToggleRow: View {
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
     var subtitle: CheinCopy?
+    /// VoiceOver only: what a removed visible caption used to say.
+    var hint: CheinCopy?
     var systemImage: String?
     @Binding var isOn: Bool
     let onText: CheinCopy
@@ -1402,7 +1429,7 @@ struct AccountToggleRow: View {
             ZStack {
                 Toggle(hub.text(title), isOn: .constant(isOn))
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .allowsHitTesting(false)
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1420,7 +1447,7 @@ struct AccountToggleRow: View {
             .accessibilityRepresentation {
                 Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
                     .toggleStyle(.chein)
-                    .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
+                    .accessibilityHint((subtitle ?? hint).map { Text(hub.text($0)) } ?? Text(""))
             }
         }
         // `.cell{min-height:62px}` for switch rows: the 44 pt switch target plus 9 pt above and below.
@@ -1638,7 +1665,7 @@ struct AccountAvatar: View {
     var gray: Bool = false
 
     var body: some View {
-        L15ARemotePicture(path: path)
+        L15ARemotePicture(path: path, symbol: "person.fill")
             .frame(width: size, height: size)
             .grayscale(gray ? 1 : 0)
             .clipShape(Circle())

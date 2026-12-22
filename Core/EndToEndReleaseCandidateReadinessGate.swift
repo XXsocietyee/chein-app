@@ -3,7 +3,7 @@ import Foundation
 /// Pure self-contained value-type contract modeling the final End-to-End Release Candidate
 /// Readiness Gate (`RC-GATE-01`..`RC-GATE-06`).
 public enum EndToEndReleaseCandidateReadinessGate {
-    public static let forbiddenLegacyHost = "47.103.124.64"
+    public static let forbiddenLegacyHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
     public static let requiredThreeDocuments: [String] = [
         "交接文档_20261020.md",
         "落地清单.md",
@@ -36,7 +36,7 @@ public enum EndToEndReleaseCandidateReadinessGate {
             case .rcGate01ThreeDocumentParity:
                 return "RC-GATE-01 · 三份总控交接文档与全量工单 100% 闭环"
             case .rcGate02RegionalAndHostIsolation:
-                return "RC-GATE-02 · CN/US 区域隔离与禁用旧主机 (47.103.124.64) 拦截"
+                return "RC-GATE-02 · CN/US 区域隔离与禁用旧主机（生产库主机）拦截"
             case .rcGate03FailClosedHighRiskSwitches:
                 return "RC-GATE-03 · 高危写操作 / 支付 / 现金 / AI / 改版开关默认关闭"
             case .rcGate04LocalAndCIControlGates:
@@ -81,18 +81,18 @@ public enum EndToEndReleaseCandidateReadinessGate {
         public let market: String
         public let apiBaseURLHost: String
         public let cnAndUSAllowlistsIsolated: Bool
-        public let rejectsLegacyHost4710312464: Bool
+        public let rejectsForbiddenProductionHost: Bool
 
         public init(
             market: String = "CN",
             apiBaseURLHost: String = "cn-gateway.chengyinhub.com",
             cnAndUSAllowlistsIsolated: Bool = true,
-            rejectsLegacyHost4710312464: Bool = true
+            rejectsForbiddenProductionHost: Bool = true
         ) {
             self.market = market
             self.apiBaseURLHost = apiBaseURLHost
             self.cnAndUSAllowlistsIsolated = cnAndUSAllowlistsIsolated
-            self.rejectsLegacyHost4710312464 = rejectsLegacyHost4710312464
+            self.rejectsForbiddenProductionHost = rejectsForbiddenProductionHost
         }
 
         public static let verifiedDefault = Gate02RegionalAndHostIsolationInput()
@@ -100,10 +100,10 @@ public enum EndToEndReleaseCandidateReadinessGate {
         public var isPassing: Bool {
             (market == "CN" || market == "US")
                 && !apiBaseURLHost.isEmpty
-                && apiBaseURLHost != EndToEndReleaseCandidateReadinessGate.forbiddenLegacyHost
-                && !apiBaseURLHost.contains(EndToEndReleaseCandidateReadinessGate.forbiddenLegacyHost)
+                && !ForbiddenProductionHost.matches(apiBaseURLHost)
+                && !ForbiddenProductionHost.occurs(in: apiBaseURLHost)
                 && cnAndUSAllowlistsIsolated
-                && rejectsLegacyHost4710312464
+                && rejectsForbiddenProductionHost
         }
     }
 

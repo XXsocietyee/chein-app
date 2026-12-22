@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 /// Prototype pictures per fixture (`proto/pages/ticketing-b/00-shared.js` → `img: img('…')`,
@@ -50,18 +51,12 @@ struct L13CoverPicture: View {
         return URL(string: text)
     }
 
+    /// A live order without a cover gets the placeholder, never a bundled sample (QA-404).
+    static func showsSample(url: String?, live: Bool) -> Bool { url == nil && !live }
+
     var body: some View {
-        if let remote {
-            AsyncImage(url: remote) { phase in
-                if let image = phase.image {
-                    Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }.clipped()
-                } else {
-                    CheinColor.surface
-                }
-            }
-            .accessibilityHidden(true)
-        } else if url != nil {
-            CheinColor.surface
+        if !Self.showsSample(url: url, live: CheinData.resolve(L13OrdersData.self) != nil) {
+            CheinRemotePicture(url: remote, symbol: "ticket", fill: CheinColor.raised, ink: CheinColor.textSecondary)
         } else {
             CheinPicture(path)
         }

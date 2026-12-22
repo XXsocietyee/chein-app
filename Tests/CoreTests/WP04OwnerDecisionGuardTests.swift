@@ -146,10 +146,12 @@ import Foundation
     }
 
     // DEC-04: no feature is enabled or disabled from a minor/age signal in the client.
+    // One exception: the owner's decision of 2026-12-22 (age bands per market, launch 18+, teen access off) replaces
+    // DEC-04 for Core/AgePolicy.swift, the only file that may read an age. Every other file stays under the rule.
     func testNoMinorAgeDerivedFeatureEnablement() throws {
         let forbidden = #"\b\w*(isMinor|isUnder18|isUnderage|underAge|minorMode|minorFlag|isAdult|ageBand|ageYears|birthDate|dateOfBirth|birthday)\w*"#
         for directory in ["Core", "App"] {
-            for (path, text) in try swiftSources(under: directory) {
+            for (path, text) in try swiftSources(under: directory) where path != "Core/AgePolicy.swift" {
                 XCTAssertEqual(matches(forbidden, in: codeWithoutStrings(text)), [], "age/minor-derived enablement symbol in \(path)")
             }
         }

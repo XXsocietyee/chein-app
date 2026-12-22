@@ -1,20 +1,5 @@
 import SwiftUI
 
-@MainActor final class AccountCollectionScreenModel<Value>: ObservableObject {
-    @Published private var revision: UInt64 = 0
-    private let state = AccountCollectionReadModel<Value>()
-    var isLoading: Bool { state.isLoading }
-    var loadedScope: UUID? { state.loadedScope }
-    func value(scope: UUID) -> Value? { state.visibleValue(scope: scope) }
-    func issue(scope: UUID) -> AccountCollectionIssue? { state.visibleIssue(scope: scope) }
-    func invalidate() { state.invalidate(); revision &+= 1 }
-    func cancelPending() { state.cancelPending(); revision &+= 1 }
-    func load(scope: UUID, currentScope: () -> UUID, operation: () async throws -> Value) async {
-        revision &+= 1
-        await state.load(scope: scope, currentScope: currentScope, operation: operation)
-        revision &+= 1
-    }
-}
 @MainActor final class AccountCollectionFavoritesScreenModel: ObservableObject {
     @Published private var revision: UInt64 = 0
     let state = AccountCollectionFavoritesModel()
@@ -169,22 +154,6 @@ struct AccountCollectionTitle: View {
     var body: some View {
         if let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(verbatim: value) }
         else { Text(fallback) }
-    }
-}
-struct AccountCollectionCouponBadge: View {
-    let status: AccountCollectionCouponStatus
-    private var symbol: String {
-        switch status {
-        case .unused: return "ticket"
-        case .used: return "checkmark.circle"
-        case .expired: return "calendar.badge.exclamationmark"
-        case .invalid: return "xmark.circle"
-        case .unknown: return "questionmark.circle"
-        }
-    }
-    var body: some View {
-        OrderStatusChip(title: LocalizedStringKey("accountCollection.coupon.status." + status.rawValue),
-                        systemImage: symbol, emphasized: status == .unused)
     }
 }
 struct AccountCollectionCouponDate: View {

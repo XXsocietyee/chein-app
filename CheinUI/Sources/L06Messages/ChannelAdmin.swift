@@ -258,7 +258,7 @@ fileprivate struct L06ChannelToggleCell: View {
                 Text(title.text(lang))
             }
             .labelsHidden()
-            .tint(CheinColor.success)
+            .toggleStyle(CheinToggleStyle())
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
@@ -300,7 +300,7 @@ fileprivate struct L06ChannelCheck: View {
             Circle().strokeBorder(on ? CheinColor.accent : CheinColor.textTertiary, lineWidth: L06ChannelMetric.line)
             Image(systemName: "checkmark")
                 .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.primaryText)
                 .scaleEffect(on ? 1 : 0.4)
                 .opacity(on ? 1 : 0)
         }
@@ -491,6 +491,7 @@ fileprivate struct L06ChannelSecondaryPill: View {
 @MainActor
 fileprivate struct L06ChannelProfileSkeleton: View {
     @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -512,6 +513,7 @@ fileprivate struct L06ChannelProfileSkeleton: View {
         .padding(CheinSpace.side)
         .opacity(pulse ? 0.5 : 1)
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(CheinMotion.sheet.speed(0.3).repeatForever(autoreverses: true)) { pulse = true }
         }
         .accessibilityElement(children: .ignore)

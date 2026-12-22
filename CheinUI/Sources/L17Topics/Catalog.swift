@@ -3,6 +3,17 @@ import SwiftUI
 import CheinDesign
 
 public enum L17Topics {
+    /// Phone linking at the checkout (#667) and `cover-share`. Release has none.
+    private static var linkStates: [String] {
+        #if DEBUG
+        return ["link-start", "link-phone", "link-phone-filled", "link-confirm", "link-phone-daily", "link-code", "link-code-wrong",
+         "link-code-locked", "link-code-daily", "link-code-offline", "link-done", "link-done-empty", "link-done-switched", "link-owned",
+         "link-join", "link-join-empty", "link-expired", "link-both", "link-frozen", "link-cancelled", "cover-share"]
+        #else
+        return []
+        #endif
+    }
+
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "activities-plain", "loading", "empty", "error", "refreshing", "capped", "signed-out", "no-permission", "tpl-loading", "tpl-error", "tpl-denied"]),
         CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty", "no-permission"]),
@@ -11,12 +22,12 @@ public enum L17Topics {
         CheinPageSpec(id: "earnings", title: "账户收益", states: ["normal", "loading", "empty", "error", "signed-out", "no-permission"]),
         CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty", "loading", "signed-out", "no-permission", "profit-empty", "profit-denied", "profit-error", "profit-login"]),
         CheinPageSpec(id: "earnings-analysis", title: "分析", states: ["normal", "loading", "empty", "error", "signed-out"]),
-        CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected"]),
+        CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected", "report"]),
         CheinPageSpec(id: "topic-preview", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "topic-template-detail", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "template-shelf", title: "模板货架", states: ["normal", "loading", "empty", "error"]),
-        CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline"]),
-        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "loading", "error", "empty"]),
+        CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline", "prep-done", "prep-night", "prep-loading", "prep-error", "prep-refused", "club-session", "club-ended"] + linkStates + L17StartSample.states),
+        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "open", "loading", "error", "empty"]),
         CheinPageSpec(id: "my-templates", title: "我的模板", states: ["normal", "favorites", "imported", "empty", "loading", "error", "signed-out"])
     ]
 }
@@ -184,6 +195,14 @@ struct L17TopicsPage: View {
     var params: [String: String] = [:]
     @Binding var session: L17Session
 
+    @ViewBuilder private var topicDetail: some View {
+        #if DEBUG && os(iOS)
+        if session.pageState == L17CoverShareSample.state, !L17Live.isLive { L17CoverShareSample() } else { L17TopicDetail(session: $session) }
+        #else
+        L17TopicDetail(session: $session)
+        #endif
+    }
+
     var body: some View {
         switch pageID {
         case "my-projects":
@@ -209,13 +228,15 @@ struct L17TopicsPage: View {
         case "template-shelf":
             L17TemplateShelf(session: $session)
         case "topic-detail":
-            L17TopicDetail(session: $session)
+            topicDetail
         case "topic-tickets":
             L17TopicTickets(session: $session)
         case "my-templates":
+            if U3MyProjectsTemplatesGate.enabled { U3MyProjectsTemplatesRedirect(session: $session) } else {
             L17MyTemplates(session: $session)
+            }
         default:
-            CheinRoutedPage(id: pageID, state: session.pageState, params: params) { L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane")) }
+            CheinRoutedPage(id: pageID, state: session.pageState, params: params) { L17EmptyState(symbol: "info.circle", title: L17Copy("此页面暂不可用", "This page isn't available")) }
         }
     }
 }

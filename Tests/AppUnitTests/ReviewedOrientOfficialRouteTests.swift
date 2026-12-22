@@ -135,6 +135,32 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
         XCTAssertTrue(wire.requests.isEmpty)
     }
 
+    /// QA-216: a guest's preset-route reads (no credential at all) match the public matcher; anything else does not.
+    func testGuestPresetRouteReadMatcherIsExact() throws {
+        let base = URL(string: Self.base)!
+        func get(_ path: String, query: String? = nil, token: String? = nil, host: String = Self.base) -> URLRequest {
+            var r = URLRequest(url: URL(string: host + "/" + path + (query.map { "?" + $0 } ?? ""))!)
+            r.httpMethod = "GET"; r.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let token { r.setValue(token, forHTTPHeaderField: "Authorization") }
+            return r
+        }
+        func accepts(_ r: URLRequest) -> Bool { ReviewedOfficialPresetRoutePublicRead.accepts(r, baseURL: base) }
+        XCTAssertTrue(accepts(get("api/preset/route/list")))
+        XCTAssertTrue(accepts(get("api/preset/route/info", query: "id=12")))
+        XCTAssertFalse(accepts(get("api/preset/route/list", token: "synthetic-7")), "a signed-in copy stays on the orient route")
+        XCTAssertFalse(accepts(get("api/preset/route/list", query: "x=1")))
+        XCTAssertFalse(accepts(get("api/preset/route/info")))
+        XCTAssertFalse(accepts(get("api/preset/route/info", query: "id=abc")))
+        XCTAssertFalse(accepts(get("api/preset/route/info", query: "id=12&x=1")))
+        XCTAssertFalse(accepts(get("api/preset/route/other")))
+        XCTAssertFalse(accepts(get("api/official/my-published")))
+        XCTAssertFalse(accepts(get("api/preset/route/list", host: "https://other.example")))
+        var post = get("api/preset/route/list"); post.httpMethod = "POST"
+        XCTAssertFalse(accepts(post))
+        var cookie = get("api/preset/route/list"); cookie.setValue("a=b", forHTTPHeaderField: "Cookie")
+        XCTAssertFalse(accepts(cookie))
+    }
+
     func testNearbyButDifferentRequestsAreRefused() throws {
         let base = URL(string: Self.base)!
         let token = "synthetic-7"

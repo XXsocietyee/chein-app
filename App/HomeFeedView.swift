@@ -93,6 +93,7 @@ import UIKit
                                 HomeFullBleedHeroHeader(
                                     nickname: viewerNickname,
                                     selectedCity: localSelectedCity ?? selectedCity,
+                                    valueLine: HomeFeedMoney.valueLine((model.sections[.recommended] ?? []).prefix(10).map(\.amount)),
                                     isNationwide: localIsNationwide,
                                     isMerchantViewer: viewerIsMerchant,
                                     avatarSource: viewerAvatar,
@@ -757,6 +758,8 @@ private struct HomeFullBleedHeroHeader: View {
 
     var nickname: String? = nil
     var selectedCity: String? = nil
+    /// r17-L24 c8 P1-1: 城市剧情定向 · 边走边解谜 · ¥X 起 (lowest real recommended price; no price when unknown).
+    var valueLine: String? = nil
     var isNationwide: Bool = false
     var isMerchantViewer: Bool = false
     var avatarSource: String? = nil
@@ -798,6 +801,15 @@ private struct HomeFullBleedHeroHeader: View {
                     .overlay(alignment: .bottom) {
                         if actionBanners.count > 1 { bannerDots }
                     }
+            }
+            // r17-L24 c8 P1-1: the value line sits under the hero (the greeting floats over the banner on this line).
+            if let valueLine, !valueLine.isEmpty {
+                Text(verbatim: valueLine)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("homeIndex.hero.valueLine")
             }
             if let moreMenuContent {
                 Menu {
@@ -2059,6 +2071,11 @@ struct HomeFeedOpenPlaceInMaps: ViewModifier {
 /// Owner decision 9 (11-24): money reads with two decimals through the shared `MoneyDisplay` (¥12.50). Unknown or
 /// negative stays nil (the card leaves the price out, never 0).
 enum HomeFeedMoney {
+    /// Home hero value line. While purchases are off on iOS no price reaches the line, so it never reads "¥X 起".
+    static func valueLine(_ amounts: [Decimal?], purchasesEnabled: Bool = MPCommerceGate.purchasesEnabled) -> String {
+        let prices = purchasesEnabled ? amounts.map { $0.map { NSDecimalNumber(decimal: $0).doubleValue } } : []
+        return GrowthLines.homeValueLine(prices: prices)
+    }
     static func plain(_ value: Decimal?) -> String? {
         guard let value, value >= 0 else { return nil }
         return MoneyDisplay.plain(value)

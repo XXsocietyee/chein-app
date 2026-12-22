@@ -213,7 +213,7 @@ import UIKit
 enum RoamMedalShareCardContent {
     static func make(_ card: RoamMedalShareSelection.Card, caption: String, locale: Locale) -> CYShareCardContent {
         let kind = appLocalized(card.kind == .journey ? "roam.medalShare.journey" : "roam.medalShare.shop", locale: locale)
-        let date = card.recordedAt.map { $0.formatted(.dateTime.year().month().day().locale(locale)) }
+        let date = card.recordedAt.map { RoamShanghaiCalendar.formatted($0, .dateTime.year().month().day().locale(locale)) }
         return CYShareCardContent(
             kind: .medal,
             eyebrow: appLocalized("roam.medalShare.earned", locale: locale),

@@ -36,9 +36,8 @@ class AuthEntryParitySourceChecks(unittest.TestCase):
             self.assertNotIn('URLRequest', source, name)
             self.assertNotIn('/api/', source, name)
 
-    def test_consent_recording_and_feature_flags_stay_unapproved(self):
+    def test_consent_policy_stays_off_the_wire_and_feature_flags_stay_unapproved(self):
         policy = (ROOT/'Core/UsageConsentPolicy.swift').read_text()
-        self.assertIn('public static let liveRecordingApproved = false', policy)
         self.assertNotIn('HTTPTransport', policy)
         composition = (ROOT/'App/AppCompositionRoot.swift').read_text()
         self.assertNotIn('LaunchFeatureFlagsReader', composition)
@@ -66,6 +65,13 @@ class AuthEntryParitySourceChecks(unittest.TestCase):
         # L1 P-005: the legal documents push inside the one sign-in sheet.
         self.assertIn('Button("auth.channels.privacyPolicy") { path.append(.legal(.privacyPolicy)) }', login)
 
+    def test_apple_button_drops_attempt_cancelled_while_nonce_loads(self):
+        # A coordinator cancel while the nonce loads must not open the Apple sheet for the dead attempt.
+        apple = (ROOT/'App/AuthChannelAppleButton.swift').read_text()
+        nonce_task = apple.split('await self.model.coordinator.prepareAppleNonce(attempt)', 1)[1].split('private func present', 1)[0]
+        self.assertIn('guard self.model.coordinator.canCompleteAppleAuthorization(attempt) else {\n'
+                      '                    self.attempt = nil; self.window = nil\n                    return', nonce_task)
+        self.assertLess(nonce_task.index('canCompleteAppleAuthorization(attempt)'), nonce_task.index('self.present(rawNonce: rawNonce)'))
 
 if __name__ == '__main__':
     unittest.main()

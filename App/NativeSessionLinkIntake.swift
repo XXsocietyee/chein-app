@@ -14,8 +14,24 @@ import SwiftUI
             .onOpenURL { url in
                 // "Open in 城瘾" for a .usdz / .glb / .reality: held for the 显形 station's 3D model row.
                 if TemplateScanIncomingModel.shared.receive(url) { return }
+                #if DEBUG
+                // QA-290: DEBUG `chein://page/<pageId>` (and fixture `chein://ticket/k1`) open a native page directly.
+                if let request = DebugPageEntry.request(url) { open = request; return }
+                #endif
+                // G8: chein://mp/games/<name> opens the game page alone; the page's own gate decides what it shows.
+                if let request = CheinGameLink.request(for: CheinDeepLink.canonicalURL(url)) {
+                    if session.nativeEntry != nil { session.dismissNativeEntry() }
+                    landing = nil; open = request; return
+                }
                 session.receiveNativeURL(url)
                 takeEntry()
+            }
+            .onContinueUserActivity(TopicSpotlightIndexer.activityType) { activity in
+                // sys-spotlight: a theme from iPhone search opens topic-detail over the theme list (Back → list).
+                guard let id = TopicSpotlightIndexer.themeID(activity) else { return }
+                if session.nativeEntry != nil { session.dismissNativeEntry() }
+                landing = nil
+                open = CheinOpenRequest(page: "topic-detail", params: ["id": String(id), "openOver": "topic-list"])
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 session.receiveUniversalLink(activity)
@@ -24,7 +40,8 @@ import SwiftUI
             .onChange(of: session.pendingDeepLink, initial: true) { _, link in
                 if link != nil { takeDeepLink() }
             }
-            .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry))
+            .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
+            .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
                 get: { landing },
                 set: { next in
@@ -59,6 +76,12 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = NativeSessionLinkPage.request(link) {
+            // QA-310: `chein://mp/pages/club/detail/index?id=` (also a push tap or universal link to that page) opens the
+            // same native club page as `chein://club/<id>`, not the older reviewed sheet.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .miniProgramPage(let link) = entry.intent, link.page == PlayerLaunch.playerHomePage {
             // QA-232 / QA-231: a home link (and a hidden merchant/coop link that Lane G rewrote to home) selects the
             // native 首页 tab instead of opening the legacy home shell in the landing sheet.
@@ -71,6 +94,10 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = CheinOpenRequest(page: page)
+        } else if case .miniProgramPage(let link) = entry.intent, let request = NativeSessionLinkPage.request(link) {
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
             // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
             session.dismissNativeEntry()
@@ -101,6 +128,24 @@ enum NativeSessionLinkPage {
         }
     }
 
+    /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
+    static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
+        switch link.page {
+        case "subpackageA/pages/infomation/infomation": return CheinOpenRequest(page: "info-guide")
+        case "subpackageA/pages/infomationdetail/infomationdetail":
+            guard let id = link.query["id"], !id.isEmpty else { return nil }
+            return CheinOpenRequest(page: "info-detail", params: ["id": id])
+        case "subpackageMember/report-mine/index": return CheinOpenRequest(page: "report-list")
+        case ClubShareLink.page:
+            // QA-310: opens the same page and id as chein://club/<id>.
+            guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
+                  let raw = link.query["id"], let id = Int(raw), String(id) == raw,
+                  let target = NativeContentTarget(kind: .club, id: id) else { return nil }
+            return request(target)
+        default: return nil
+        }
+    }
+
     /// Only pages whose root route hands the `id` param to the lane (`CheinLane.screen`); the rest keep the landing.
     static func request(_ target: NativeContentTarget) -> CheinOpenRequest? {
         let page: String
@@ -108,8 +153,18 @@ enum NativeSessionLinkPage {
         case .activity: page = "activity-detail"
         case .club: page = "club-detail"
         case .topic: page = "topic-detail"
-        case .template, .poi, .post, .roamSession: return nil
+        // L2 (wave-1224): a post or template link opens its CheinUI page — L06 post-detail and L17 template-detail
+        // read a numeric `id` live — instead of the old entry landing sheet.
+        case .post: page = "post-detail"
+        case .template: page = "template-detail"
+        case .poi, .roamSession: return nil
         }
         return CheinOpenRequest(page: page, params: ["id": String(target.id)])
     }
+
+    /// Link keys of `pages/club/detail/index` that the native club page (L08 `club-detail`) has no entry for. It reads
+    /// only `id`: `tab` and `postId` are dropped (the page opens on its own default tab), and a `scan` / `owner` /
+    /// `scope` link (owner 扫码核销, owned-club picker) keeps the reviewed page, which owns those flows.
+    static let clubDetailUnsupportedKeys: Set<String> = ["tab", "postId", "topicId"]
+    static let clubDetailReviewedOnlyKeys: Set<String> = ["scan", "owner", "scope"]
 }

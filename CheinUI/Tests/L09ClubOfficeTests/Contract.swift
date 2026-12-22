@@ -12,7 +12,10 @@ enum L09ClubOfficeContract {
         "club-event-ops",
         "club-governance",
         "club-director",
+        "invite-log",
         "club-live-board"
+        , "station-codes"
+        , "lead-group"
     ]
 }
 

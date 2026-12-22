@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// Token stand-ins for prototype sizes CheinDesign does not name.
 /// Spacing uses the nearest token: 8 → `CheinRadius.xs`, 12 → `CheinRadius.s`,
@@ -60,7 +61,8 @@ struct L17Dialog: Equatable {
 
 enum L17Presented: Identifiable, Equatable {
     case menu(L17Menu)
-    case share(String)
+    /// `friend`: the live theme 发给朋友 sends; nil for every other share (a poster line, a template, a project).
+    case share(String, friend: CheinSendToChatRequest? = nil)
     case audit(String)
     case appeal(String)
     case clubs
@@ -81,6 +83,7 @@ enum L17Presented: Identifiable, Equatable {
     case prep
     case photo
     case loginHint
+    case guests
 
     var id: String {
         switch self {
@@ -106,6 +109,7 @@ enum L17Presented: Identifiable, Equatable {
         case .prep: return "prep"
         case .photo: return "photo"
         case .loginHint: return "login-hint"
+        case .guests: return "guests"
         }
     }
 

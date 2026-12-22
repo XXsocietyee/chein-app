@@ -76,9 +76,10 @@ struct DeregisterScreen: View {
             AccountNav()
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
-                AccountLargeTitle(title: C("账号注销", "Account deletion"))
-                    .padding(.bottom, -CheinRadius.xs)
-                content
+                VStack(spacing: 0) {
+                    AccountLargeTitle(title: C("账号注销", "Account deletion"))
+                    content
+                }
             }
             if showsConfirm {
                 // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
@@ -137,6 +138,8 @@ struct DeregisterScreen: View {
         .sheet(isPresented: $showingTickets) { ticketWallet }
         #endif
         .onDisappear {
+            // st-wechat-reconfirm: stop a running WeChat confirmation; a later code is dropped.
+            L15SettingsSource.data?.deregisterClosed()
             if phase == "submitting" { phase = formPhase }
             sending = false
             formBusy = false
@@ -576,6 +579,7 @@ struct DeregisterScreen: View {
                 }
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
+                .padding(.top, -CheinSpace.side)
             if phase == "verify-unavailable" {
                 Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check is unavailable, please re-check the deletion conditions.")))
                     .font(.chein(.subhead))
@@ -706,11 +710,14 @@ extension DeregisterScreen {
             if case .failed(let message) = stage {
                 return C(message, message)
             }
-            if case .form = stage {
+            switch stage {
+            case .form, .formViaWeChat:
                 agreed = false
                 code = ""
                 sent = false
                 smsHint = nil
+            default:
+                break
             }
             apply(stage)
             return nil
@@ -728,6 +735,12 @@ extension DeregisterScreen {
             liveBlockers = nil
             liveExecuteAfter = nil
             next = viaApple ? "wechat" : "normal"
+        case .formViaWeChat:
+            // st-wechat-reconfirm: the page's existing WeChat form (微信确认并申请注销).
+            liveApple = false
+            liveBlockers = nil
+            liveExecuteAfter = nil
+            next = "wechat"
         case .blocked(let reasons):
             liveBlockers = reasons
             next = "blocked"
@@ -741,7 +754,8 @@ extension DeregisterScreen {
         case .noPermission:
             next = "no-permission"
         case .verificationUnavailable:
-            liveError = hub.text(C("当前设备暂不支持该账号的身份验证方式，请稍后重试", "This device can’t complete this account’s verification method yet. Try again later"))
+            // st-account-delete: no offered method works on this phone. Say where the account can be deleted instead.
+            liveError = hub.text(C("这台手机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
             next = "error"
         case .failed(let message):
             liveError = message

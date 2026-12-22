@@ -38,7 +38,8 @@ struct HomePage: View {
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                        largeGlyph: true
                     ) { retry() }
                 } else if phase == "loading" {
                     // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).
@@ -83,9 +84,15 @@ struct HomePage: View {
             guard !isSample else { return }
             Task { await model.load(city: L01HomeCity.short(key, lang), lang: lang) }
         }
+        // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
+        // signs in, read them again instead of keeping the previous account's numbers.
+        .onChange(of: source.account?.id) { _, _ in
+            guard !isSample else { return }
+            Task { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) }
+        }
     }
 
-    private var content: L01HomeContent { isSample ? .sample : model.content }
+    private var content: L01HomeContent { isSample ? (state == "cover-missing" ? .coverMissing : .sample) : model.content }
 
     // MARK: top bar (`.nav` · `.a1-city` · `.t` · search `.glass-btn` · `.a1-bellb` + `.a1-badge`)
 
@@ -132,7 +139,7 @@ struct HomePage: View {
                         Text(verbatim: unread > 99 ? "99+" : "\(unread)")
                             .font(.chein(.caption, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(CheinPaper.onSeal)
+                            .foregroundStyle(CheinPaper.onAccent)
                             .padding(.horizontal, 5)
                             .frame(minWidth: 18, minHeight: 18)
                             .background(CheinPaper.hot, in: Capsule())
@@ -308,7 +315,7 @@ struct HomePage: View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
-                    L01LivePicture(local: card.localCover, url: card.coverURL)
+                    L01LivePicture(card.cover(sample: isSample), sample: card.localCover, title: card.title)
                         .frame(width: L01A1.stampWidth - 12, height: L01A1.stampHeight - 12)
                         .background(CheinPaper.well)
                 }
@@ -346,7 +353,7 @@ struct HomePage: View {
                     if index > 0 { L01A1Divider(inset: 86) }
                     Button { openCard(card) } label: {
                         HStack(spacing: 14) {
-                            L01LivePicture(local: card.localCover, url: card.coverURL)
+                            L01LivePicture(card.cover(sample: isSample), sample: card.localCover, title: card.title)
                                 .frame(width: 56, height: 56)
                                 .background(CheinPaper.well)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -483,7 +490,7 @@ struct HomePage: View {
     private func feedCard(_ card: L01LiveHomeCard) -> some View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                L01LivePicture(local: card.localCover, url: card.coverURL)
+                L01LivePicture(card.cover(sample: isSample), sample: card.localCover, title: card.title)
                     .frame(maxWidth: .infinity, minHeight: 210, maxHeight: 210)
                     .background(CheinPaper.well)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -692,6 +699,21 @@ struct L01HomeContent: Equatable {
         L01LiveHomeCard(id: "placeholder-\($0)", isActivity: false, title: "推荐主题名称", eyebrow: "主题", place: "城市")
     }
 
+    /// Review state: the sample home when its covers have no picture (no address, and an address that cannot load).
+    static let coverMissing: L01HomeContent = {
+        var content = sample
+        content.reco = sample.reco.enumerated().map { index, card in
+            L01LiveHomeCard(id: "no-cover-\(index)", isActivity: false, title: card.title, place: card.place,
+                            coverURL: index == 0 ? nil : "https://picture.invalid/\(index).jpg",
+                            beta: card.beta, productType: card.productType, stops: card.stops)
+        }
+        content.nearby = sample.nearby.enumerated().map { index, card in
+            L01LiveHomeCard(id: "no-cover-near-\(index)", isActivity: card.isActivity, title: card.title, time: card.time,
+                            distance: card.distance, productType: card.productType)
+        }
+        return content
+    }()
+
     /// Prototype values (`zzz-a1-1219f.js` home) for previews and the review host only.
     static let sample = L01HomeContent(
         pass: L01HomePass(
@@ -733,7 +755,11 @@ struct L01HomeContent: Equatable {
 }
 
 extension L01LiveHomeCard {
-    /// Bundled prototype cover under the live one (sample ids are the picture names).
+    /// QA-404: sample cards draw `localCover`; live cards (and their loading stand-ins) only their own cover.
+    /// A sample card without a bundled picture (the "cover-missing" review state) is drawn like a live one.
+    func cover(sample: Bool) -> L01Cover { sample && !localCover.isEmpty ? .sample : .live(url: coverURL) }
+
+    /// Bundled prototype cover of a sample card (sample ids are the picture names).
     var localCover: String {
         ["flavor-tour", "shanghai-slice", "heat-escape", "treasure-hunter", "midlife-day", "fe-night"].contains(id) ? id + ".jpg" : ""
     }
@@ -742,8 +768,8 @@ extension L01LiveHomeCard {
 // MARK: - A1 metrics and copy helpers
 
 enum L01A1 {
-    /// `.a1-sec` side margin (20 pt in the prototype).
-    static let side: CGFloat = 20
+    /// `.a1-sec` side margin, the page margin of the kit.
+    static let side = CheinPaperMetric.side
     static let gap: CGFloat = 16
     /// Section rhythm: 32 pt between a block and the next `.a1-head`.
     static let section: CGFloat = 32
@@ -949,7 +975,7 @@ struct L01HomePrivacySheet: View {
                 .padding(.top, 24)
                 .padding(.bottom, 14)
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-                CheinPaperA1Row(lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置只用于城市和漫游", "Location is only for your city and roams"),
+                CheinPaperA1Row(lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置用于城市、附近、打卡、玩法和漫游", "Location is for your city, nearby, check-ins, play and roams"),
                                 dense: true, chevron: false)
                 CheinPaperA1Row(lead: .icon("lock.fill", tint: CheinSealTone.tileStone), title: t("只在用到时收集", "Collected only when used"),
                                 dense: true, chevron: false, divider: true)

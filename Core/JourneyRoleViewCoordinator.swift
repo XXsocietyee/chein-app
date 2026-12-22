@@ -8,6 +8,8 @@ import Observation
     public let scope: PlaySessionScope; public let topicID: Int; public let nodeID: Int
     public private(set) var status: Status = .idle
     public private(set) var projection: JourneyRoleProjection?
+    /// r17 L15 meeting point from the same encounter read; nil when the node has none.
+    public private(set) var rendezvous: JourneyRendezvous?
     private let service: JourneyContentService
     private let currentSession: () -> PlayExperienceSession?
     private let unauthorized: (PlayExperienceSession) -> Void
@@ -25,7 +27,7 @@ import Observation
         guard identity != currentSession() else { return }
         close(); identity = currentSession()
     }
-    public func close() { generation &+= 1; projection = nil; status = .idle; loaded = false }
+    public func close() { generation &+= 1; projection = nil; rendezvous = nil; status = .idle; loaded = false }
     public func dismiss() { close(); status = .closed }
     public func load(expectedRunID: Int? = nil, minimumStateVersion: Int? = nil) async {
         synchronize()
@@ -36,23 +38,42 @@ import Observation
         guard !loaded, status != .loading, service.readsEnabled, scope.isValid, topicID > 0, nodeID > 0,
               let session = identity else { return }
         if case .topic(let id) = scope, id != topicID { return }
-        projection = nil; status = .loading; loaded = true
+        projection = nil; rendezvous = nil; status = .loading; loaded = true
         let stamp = generation
         do {
-            let result = try await service.roleView(scope: scope, topicID: topicID, nodeID: nodeID, token: session.token)
+            let beat = try await service.teamBeat(scope: scope, topicID: topicID, nodeID: nodeID, token: session.token)
+            let result = beat.role
             guard generation == stamp, currentSession() == session else { synchronize(); return }
             if let result {
                 guard expectedRunID.map({ $0 == result.runID }) ?? true,
                       minimumStateVersion.map({ result.stateVersion >= $0 }) ?? true else { projection = nil; status = .unavailable; return }
             }
-            projection = result; status = result == nil ? .absent : .ready
+            projection = result
+            rendezvous = beat.rendezvous.flatMap { $0.showsCard ? $0 : nil }
+            status = result == nil && rendezvous == nil ? .absent : .ready
         } catch {
             guard generation == stamp, currentSession() == session else { synchronize(); return }
-            projection = nil
+            projection = nil; rendezvous = nil
             if (error as? PlayExperienceError) == .unauthorized { unauthorized(session); synchronize(); status = .unavailable }
             else if (error as? PlayExperienceError) == .disabled { status = .absent }
             else { status = .unavailable }
         }
+    }
+    /// r17 L15: re-read while the team is still gathering. The current card stays until the reply, so the
+    /// station does not flash back to loading every few seconds.
+    public func recheckRendezvous() async {
+        guard status == .ready, rendezvous?.open == false, service.readsEnabled, let session = identity,
+              currentSession() == session else { return }
+        let stamp = generation
+        guard let beat = try? await service.teamBeat(scope: scope, topicID: topicID, nodeID: nodeID, token: session.token),
+              generation == stamp, currentSession() == session else { return }
+        if let role = beat.role {
+            guard expectedRunID.map({ $0 == role.runID }) ?? true,
+                  minimumStateVersion.map({ role.stateVersion >= $0 }) ?? true else { return }
+        }
+        projection = beat.role
+        rendezvous = beat.rendezvous.flatMap { $0.showsCard ? $0 : nil }
+        status = projection == nil && rendezvous == nil ? .absent : .ready
     }
     public func refresh() async {
         guard status != .loading else { return }

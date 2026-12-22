@@ -31,6 +31,9 @@ import MapKit
     /// MP index.wxml:1614-1620 回看旅程手记 (the 旅程手记 rows); nil hides the row.
     var journalRows: [PlayJournalRow]? = nil
     var journalAttributes: [PlayRouteAttribute] = []
+    /// r17 L12: server finish loop (next route, rating, result grid, ending gallery). Nil until the report reads.
+    var finishLoop: PostGameFinishLoop? = nil
+    var routeDestination: ((Int) -> AnyView)? = nil
     let onClose: () -> Void
     @State private var loadingBoard = false
     /// P-059: the route draws itself on the thumbnail and the metrics roll up from zero once, on appear.
@@ -141,6 +144,8 @@ import MapKit
                     }
                     .padding(.vertical, 4)
                 }
+                // r17 L12: the next route sits right under the title and share action (top toolbar), as on the mini program.
+                if let finishLoop { PlayFinishLoopSections(loop: finishLoop, routeDestination: routeDestination) }
                 if !metrics.isEmpty {
                     Section {
                         LazyVGrid(columns: metricColumns(metrics.count, accessibility: typeSize.isAccessibilitySize),
@@ -197,6 +202,13 @@ import MapKit
                                 Label("design.roam.medals.collection", systemImage: "square.grid.2x2")
                             }
                             .accessibilityIdentifier("nativeR2.city.finish.collection")
+                        }
+                        // c1-P2-13: MP 收尾页成就区「去徽章墙 ›」, when the collection link above is not already shown.
+                        if collectionDestination == nil {
+                            NavigationLink { FinishBadgeWallDestination() } label: {
+                                Label("finish.openBadgeWall", systemImage: "medal")
+                            }
+                            .accessibilityIdentifier("nativeR2.city.finish.badgeWall")
                         }
                     }
                 }
@@ -576,5 +588,13 @@ struct PlayFinishGameEnding: Equatable {
         self.title = title?.isEmpty == false ? title : nil
         self.summary = summary?.isEmpty == false ? summary : nil
         if self.title == nil && self.summary == nil { return nil }
+    }
+}
+
+/// c1-P2-13: the same badge wall the POI medal screen opens (`ObjectBadgeWallView`), read through the session.
+@MainActor private struct FinishBadgeWallDestination: View {
+    @EnvironmentObject private var session: AppSession
+    var body: some View {
+        ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader(), focusBadgeCode: nil)
     }
 }

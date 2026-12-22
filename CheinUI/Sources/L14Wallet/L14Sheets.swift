@@ -21,7 +21,7 @@ struct L14SheetRouter: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 if let primary {
-                    L14IconButton(system: "checkmark", label: session.t(primary.label)) {
+                    L14IconButton(system: "checkmark", label: session.t(primary.label), tint: CheinColor.primaryText) {
                         guard session.sheet == sheet else { return }
                         primary.run()
                     }
@@ -89,6 +89,7 @@ struct L14SheetRouter: View {
             CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
         case .support:
             supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
+            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: false) { session.callSupport() }
             supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: false) { session.go(CheinLink.to("complaint")) }
         case .pickTitle:
             if session.titles.isEmpty {
@@ -378,6 +379,7 @@ struct L14Host: View {
     @State private var screenWidth: CGFloat = 1
     @State private var peek: L14Session?
     @State private var innerNavigation = false
+    @State private var titleHelp = false
 
     var body: some View {
         ZStack {
@@ -553,9 +555,10 @@ struct L14Host: View {
                 .accessibilityLabel(Text(session.t(L14Copy.invoiceTitles)))
         case "withdraw-apply":
             L14IconButton(system: "clock", label: session.t(L14Copy.withdrawHistory), glass: true) { session.go("withdraw-history") }
-        case "invoice-title-edit":
-            // Ref: round glass Help circle top-right (FORMS-REVOLUT §5); opens the support sheet.
-            L14IconButton(system: "questionmark.circle", label: session.t(L14Copy.help), glass: true) { session.present(.support) }
+        case "invoice-title-edit" where L14InvoiceTitleEdit.formStates.contains(session.route.state):
+            // Ref: round glass Help circle top-right (FORMS-REVOLUT §5); proto forms-1219g help → 抬头怎么填 info sheet.
+            L14IconButton(system: "questionmark.circle", label: session.t(L14Copy.help), glass: true) { titleHelp = true }
+                .cheinInfoSheet(isPresented: $titleHelp, title: session.t(L14Copy.titleHelpTitle), message: session.t(L14Copy.titleHelpBody), button: session.t(L14Copy.gotIt))
         default:
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }

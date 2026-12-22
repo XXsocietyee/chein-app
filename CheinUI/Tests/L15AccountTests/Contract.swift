@@ -13,8 +13,12 @@ enum L15AccountContract {
         "about",
         "marketing",
         "privacy",
+        "consent-record",
         "legal",
         "deregister",
+        "my-data-copy",
+        "app-update",
+        "support-requests",
         "age-gate",
         "minor-mode",
         "guardian-auth"

@@ -94,7 +94,7 @@ struct MyTeamsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 bar
                 L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .largeTitle, weight: .heavy)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, CheinSpace.side)
                     .accessibilityAddTraits(.isHeader)
                     // Prototype .clubs-b-pt: margin 4px 16px 14px.
                     .padding(.top, 4)
@@ -278,7 +278,7 @@ struct MyTeamsView: View {
                 L10ReceivedInviteRow(invite: invite) { openInvite = invite }
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 18)
     }
 

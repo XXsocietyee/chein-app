@@ -1,3 +1,5 @@
+import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// Standard ticket sheet and 确认订单 card.
@@ -31,6 +33,9 @@ struct TopicPurchaseFlowHost: View {
     let onBindPhone: (@MainActor () -> Void)?
     let onIdentity: @MainActor (String, String?) -> Void
     let onPay: @MainActor () -> Void
+    /// Observed by the owner of this view, which rebuilds it on every change.
+    var phoneLink: TopicCheckoutLinkModel? = nil
+    var onPlay: (@MainActor () -> Void)? = nil
 
     @State private var options: [TopicPurchaseTicketOption] = []
     @State private var selectionID: String?
@@ -45,7 +50,10 @@ struct TopicPurchaseFlowHost: View {
     @State private var participantLoaded = false
     @State private var hasAccountName = false
     @State private var bindNote = false
+    /// An accepted promo code came back with the kept input and is checked again once.
+    @State private var recheckPromo = false
     @Environment(\.locale) private var locale
+    @Environment(\.cheinLang) private var lang
 
     private var selected: TopicPurchaseTicketOption? { options.first { $0.id == selectionID } }
 
@@ -54,9 +62,14 @@ struct TopicPurchaseFlowHost: View {
         return TopicPurchaseCheckout.present(phase, people: option?.people ?? 1, ticketName: option?.name ?? topicName, kind: option?.kind ?? .standard)
     }
 
+    /// The number the order carries.
+    private var orderPhone: String? { phoneLink?.orderPhone(bound: boundPhone) ?? boundPhone }
+
     private var mainlandMobile: String? {
-        TopicPurchaseParticipant(name: name, phone: boundPhone ?? "").mainlandMobile
+        TopicPurchaseParticipant(name: name, phone: orderPhone ?? "").mainlandMobile
     }
+
+    private var alreadyPurchased: Bool { phoneLink?.link.alreadyPurchased == true }
 
     private var quotedPay: Decimal? {
         if case .ready(let quote) = phase { return quote.payAmount }
@@ -211,7 +224,12 @@ struct TopicPurchaseFlowHost: View {
                 Button("action.back") { checkingOut = false }
             }
         }
-        .task { await refreshQuote(promo: nil) }
+        .task {
+            await refreshQuote(promo: promoApplied && phoneLink?.offered == true ? promoDraft : nil)
+            guard recheckPromo, !Task.isCancelled else { return }
+            recheckPromo = false
+            await applyPromo()
+        }
     }
 
     private var orderHead: some View {
@@ -251,7 +269,22 @@ struct TopicPurchaseFlowHost: View {
             if mainlandMobile != nil {
                 LabeledContent("topicPurchase.phoneBound") {
                     Text(verbatim: maskedPhone)
+                        .accessibilityLabel(Text(verbatim: phoneLink?.offered == true ? CheinPhoneLinkText.spoken(maskedPhone) : maskedPhone))
                 }
+                .accessibilityIdentifier("contextSelfPlay.phone")
+            } else if phoneLink?.offered == true {
+                Button(action: bindPhone) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Text(CheinPhoneLinkText.phone.text(lang))
+                        Spacer(minLength: CYDS.Space.x2)
+                        Text(CheinPhoneLinkText.linkRow.text(lang)).foregroundStyle(CYDS.Tone.text2)
+                        Image(systemName: "chevron.right").cyText(.meta).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("contextSelfPlay.phone")
             } else {
                 ProfileEditGapPhoneBindRow(maskedPhone: nil, onTapBindOrRebind: bindPhone)
@@ -265,8 +298,8 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private var maskedPhone: String {
-        guard let boundPhone else { return "" }
-        if case .masked(let text) = ProfileBoundPhoneDisplay.masking(boundPhone) { return text }
+        guard let orderPhone else { return "" }
+        if case .masked(let text) = ProfileBoundPhoneDisplay.masking(orderPhone) { return text }
         return appLocalized("topicPurchase.phoneBound", locale: locale)
     }
 
@@ -401,7 +434,17 @@ struct TopicPurchaseFlowHost: View {
         }
     }
 
-    private var consentAndPay: some View {
+    @ViewBuilder private var consentAndPay: some View {
+        if alreadyPurchased {
+            Label { Text(CheinPhoneLinkText.alreadyPurchased.text(lang)) } icon: { Image(systemName: "checkmark.circle.fill") }
+                .cyText(.cardTitle)
+                .accessibilityIdentifier("topicPurchase.owned")
+        } else {
+            consentRow
+        }
+    }
+
+    private var consentRow: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             Toggle("contextSelfPlay.consent", isOn: $consented)
                 .disabled(!canEditConsent)
@@ -413,7 +456,20 @@ struct TopicPurchaseFlowHost: View {
         }
     }
 
-    private var payButton: some View {
+    @ViewBuilder private var payButton: some View {
+        if alreadyPurchased {
+            Button(action: { onPlay?() }) {
+                Text(CheinPhoneLinkText.keepPlaying.text(lang)).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary))
+            .disabled(onPlay == nil)
+            .accessibilityIdentifier("topicPurchase.keepPlaying")
+        } else {
+            purchaseButton
+        }
+    }
+
+    private var purchaseButton: some View {
         Button(action: submit) {
             CYBusyLabel(busy: paying) {
                 Text(payIsFree ? "topicPurchase.free" : "contextSelfPlay.pay").frame(maxWidth: .infinity)
@@ -435,15 +491,40 @@ struct TopicPurchaseFlowHost: View {
         options = TopicPurchaseCheckout.ticketOptions(topicID: topicID, selfPlay: selfPlay, selfPlayPrice: catalogPrice, products: products)
         if selectionID == nil { selectionID = options.first?.id }
         catalogLoading = false
+        // The link form was pushed meanwhile; this runs again when the person is back.
+        if Task.isCancelled, phoneLink?.showsForm == true { return }
+        if phoneLink?.takeStalePhone() == true, participantLoaded {
+            boundPhone = await loadParticipant?()?.phone
+            reportIdentity()
+        }
         if !participantLoaded {
             let person = await loadParticipant?()
             boundPhone = person?.phone
             let loadedName = person?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             hasAccountName = !loadedName.isEmpty
             if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, hasAccountName { name = loadedName }
+            if let draft = phoneLink?.takeDraft() { restore(draft, accountName: loadedName) }
             participantLoaded = true
             reportIdentity()
         }
+    }
+
+    /// A rebuilt checkout continues where the person was. The consent stays unticked and the price is read again.
+    private func restore(_ draft: TopicCheckoutDraft, accountName: String) {
+        let kept = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !kept.isEmpty {
+            name = draft.name
+            hasAccountName = kept == accountName
+        }
+        promoDraft = draft.promoCode
+        recheckPromo = draft.promoApplied
+        guard let ticket = draft.ticketID, options.contains(where: { $0.id == ticket }) else { return }
+        selectionID = ticket
+        if draft.checkingOut { openCheckout() }
+    }
+
+    private var draft: TopicCheckoutDraft {
+        TopicCheckoutDraft(ticketID: selectionID, name: name, promoCode: promoDraft, promoApplied: promoApplied, checkingOut: checkingOut)
     }
 
     private func refreshQuote(promo: String?) async {
@@ -497,7 +578,9 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private func bindPhone() {
-        if let onBindPhone {
+        if let phoneLink, phoneLink.offered {
+            phoneLink.open(keeping: draft)
+        } else if let onBindPhone {
             onBindPhone()
         } else {
             bindNote = true
@@ -511,6 +594,8 @@ struct TopicPurchaseFlowHost: View {
     private func submit() {
         reportIdentity()
         guard canPay, canCreate else { return }
+        // Creating the order replaces this view; a refused number brings it back with the same input.
+        phoneLink?.keep(draft)
         onPay()
     }
 }

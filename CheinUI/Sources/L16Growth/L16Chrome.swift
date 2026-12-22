@@ -66,6 +66,8 @@ struct L16Dest: Identifiable {
     var pageID: String
     var state: String
     var param: String?
+    /// QA-256: the server member a `report` page reports (from a live profile). A label in `param` never is one.
+    var memberID: Int? = nil
 
     /// Only the host can supply the campaign, participation or appeal record.
     var growthSessionID: String? {
@@ -102,9 +104,12 @@ struct L16Dest: Identifiable {
 
 enum L16ReportRoute: Equatable {
     case preview, missingTarget, history
+    /// QA-256: a new report against a real member, submitted through the registered `CheinSafetyData`.
+    case member(Int)
 
-    init(_ dest: L16Dest, hosted: Bool, live: Bool = false) {
+    init(_ dest: L16Dest, hosted: Bool, live: Bool = false, safety: Bool = false) {
         let records = dest.pageID == "report-list" || dest.pageID == "report-detail"
+        if safety, dest.pageID == "report", let member = dest.memberID, member > 0 { self = .member(member); return }
         // A prototype label or case number cannot identify a real report target.
         if !hosted { self = .preview }
         // The native list and detail read the app's report reader (L16GrowthData.reports / report(id:)).
@@ -1049,10 +1054,19 @@ struct L16ShareSheet: View {
 
     var body: some View {
         L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(items.indices, id: \.self) { i in
-                        shareButton(items[i])
+            if L16Live.data != nil {
+                // Live: the system share sheet and a real copy, not the prototype targets' banner-only success.
+                let text = CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang)
+                CheinShareTargets(title: text, text: text, link: CheinShareLink.link()) {
+                    bus.showShare = false
+                    bus.say(CheinShareTargets.copied, lang: lang)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        ForEach(items.indices, id: \.self) { i in
+                            shareButton(items[i])
+                        }
                     }
                 }
             }
@@ -1231,8 +1245,8 @@ public struct L16Screen: View {
     @StateObject private var covers = L16Covers()
     @State private var stack: [L16Dest]
 
-    public init(pageID: String, state: String = "normal", param: String? = nil) {
-        _stack = State(initialValue: [L16Dest(pageID: pageID, state: state, param: param)])
+    public init(pageID: String, state: String = "normal", param: String? = nil, memberID: Int? = nil) {
+        _stack = State(initialValue: [L16Dest(pageID: pageID, state: state, param: param, memberID: memberID)])
     }
 
     public var body: some View {
@@ -1364,7 +1378,9 @@ public struct L16Screen: View {
     @ViewBuilder
     private func reportPage(_ dest: L16Dest) -> some View {
         let history = CheinSessionPage.path(for: "report-list")
-        switch L16ReportRoute(dest, hosted: sessionPage != nil, live: L16Live.data != nil) {
+        switch L16ReportRoute(dest, hosted: sessionPage != nil, live: L16Live.data != nil, safety: CheinSafety.data != nil) {
+        case .member(let memberID):
+            ReportPage(state: "normal", target: "用户", memberID: memberID)
         case .missingTarget:
             L16MissingReportTarget(canViewHistory: history != nil)
         case .history:

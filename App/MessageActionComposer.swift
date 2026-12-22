@@ -23,6 +23,7 @@ struct MessageComposerSubmission: Equatable {
         appearance = UUID()
         coordinator.onStateChange = { [weak self] in self?.update() }
         update()
+        if draft.isEmpty, coordinator.isCurrentAccount, let text = Self.keptDrafts.removeValue(forKey: draftKey) { draft = text }
     }
     func update() {
         state = coordinator.visibleState
@@ -37,7 +38,15 @@ struct MessageComposerSubmission: Equatable {
         appearance != nil && coordinator.isConfigured && coordinator.isCurrentAccount
             && state != .sending && state != .outcomeUnknown && state != .closed
     }
-    func retire() { appearance = nil; queued = nil; executing = nil; draft = "" }
+    func retire() {
+        // The session expired while typing: the text waits in memory for the same account and conversation.
+        if !coordinator.isCurrentAccount, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Self.keptDrafts[draftKey] = draft }
+        appearance = nil; queued = nil; executing = nil; draft = ""
+    }
+    private struct DraftKey: Hashable { let accountID: Int, conversationID: Int }
+    private static var keptDrafts: [DraftKey: String] = [:]
+    private var draftKey: DraftKey { DraftKey(accountID: coordinator.accountID, conversationID: coordinator.conversationID) }
+    static func forgetKeptDrafts() { keptDrafts.removeAll() }
     func invalidateQueued() { queued = nil }
     func prepare(_ operation: MessageComposerSubmission.Operation,
                  identity: MessagingReadIdentity?, canReply: Bool) -> MessageComposerSubmission? {

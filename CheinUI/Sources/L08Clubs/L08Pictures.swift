@@ -53,23 +53,14 @@ enum L08Pic {
 struct L08Photo: View {
     let path: String
     var mode: ContentMode = .fill
+    var symbol = "photo"
 
     var body: some View {
         if path.isEmpty {
             CheinPaper.card
         } else if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
             // Live data (club covers, member avatars) carries remote URLs.
-            Color.clear.overlay {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: mode)
-                    } else {
-                        CheinPaper.card
-                    }
-                }
-            }
-            .clipped()
-            .accessibilityHidden(true)
+            CheinRemotePicture(url: url, mode: mode, symbol: symbol, fill: CheinPaper.card, ink: CheinPaper.ink2)
         } else {
             CheinPicture(path, mode: mode)
         }
@@ -91,7 +82,7 @@ struct L08Face: View {
                     .padding(side / 4)
                     .background(CheinColor.secondaryFill)
             } else {
-                L08Photo(path: path)
+                L08Photo(path: path, symbol: "person.fill")
             }
         }
         .frame(width: side, height: side)

@@ -196,9 +196,11 @@ public struct L12LiveMembership: Sendable {
     public let libraryCount: Int?
     public let plans: [L12LivePlan]
     public let purchasesEnabled: Bool
+    /// US App Store: the page shows the Apple part (`L12PassShop`).
+    public let soldThroughApple: Bool
 
     public init(pageState: String, active: Bool, validTo: String?, daysTotal: Int?, daysRemaining: Int?,
-                libraryCount: Int?, plans: [L12LivePlan], purchasesEnabled: Bool) {
+                libraryCount: Int?, plans: [L12LivePlan], purchasesEnabled: Bool, soldThroughApple: Bool = false) {
         self.pageState = pageState
         self.active = active
         self.validTo = validTo
@@ -207,6 +209,7 @@ public struct L12LiveMembership: Sendable {
         self.libraryCount = libraryCount
         self.plans = plans
         self.purchasesEnabled = purchasesEnabled
+        self.soldThroughApple = soldThroughApple
     }
 }
 
@@ -322,12 +325,23 @@ public protocol L12PassesData: AnyObject {
     /// Signed out reads `.failed` after asking for sign-in; pages show their signed-out state from `isSignedIn`.
     func participations() async -> CheinLoad<[L12LiveRecord]>
     func participation(id: String) async -> CheinLoad<L12LiveRecord>
+
+    /// The pass sold through Apple; nil where the app has none (fixtures).
+    var passShop: L12PassShop? { get }
+}
+
+public extension L12PassesData {
+    var passShop: L12PassShop? { nil }
 }
 
 // MARK: - Mapping into the lane's display types
 
 enum L12Live {
     @MainActor static var data: L12PassesData? { CheinData.resolve(L12PassesData.self) }
+
+    /// QA-218 OWNER RULE: iOS v1 sells no passes. The live pass detail shows 通行证暂未开放: no price, no 购买 or
+    /// 登录后购买, and no product read, whatever the server answers.
+    static let passesSoldOnIOS = false
 
     static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
 
@@ -443,17 +457,7 @@ struct L12Cover: View {
 
     var body: some View {
         if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    Color.clear.overlay {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    }
-                    .clipped()
-                } else {
-                    CheinPaper.raised
-                }
-            }
-            .accessibilityHidden(true)
+            CheinRemotePicture(url: url, symbol: "ticket", fill: CheinPaper.raised, ink: CheinPaper.ink2)
         } else {
             CheinPicture(path)
         }

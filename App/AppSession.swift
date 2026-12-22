@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import SwiftUI
+import L05Journey
 
 @MainActor
 final class AppSession: ObservableObject {
@@ -463,12 +464,11 @@ final class AppSession: ObservableObject {
         return NativeFriendRemovalFlow(item: item, service: service, journal: journal, ownerKey: ownerKey)
     }
 
-    func makeNativeBlacklistFlow() -> NativeBlacklistFlow {
+    func makeNativeBlacklistFlow(observeResponse: ((Data, Int) -> Void)? = nil) -> NativeBlacklistFlow { // sees raw (body, status)
         let context = currentRuntimeDependencyContext
         let viewerRevision = compositionViewerRevision
         let ownerKey = context.flatMap { value in
-            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString,
-                value.session.namespace, String(value.session.accountID)])
+            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString, value.session.namespace, String(value.session.accountID)])
         }.map { "blacklist:" + $0.base64EncodedString() } ?? "blacklist:unconfigured"
         let journal = OperationDefaultsJournal(defaults: composition.storage.defaults)
         guard let context, let approval = composition.nativeBlacklistApproval(context) else {
@@ -482,9 +482,10 @@ final class AppSession: ObservableObject {
             }, transport: NativeBlacklistDispatchTransport { [weak self] request in
                 guard let self, self.compositionViewerRevision == viewerRevision,
                       self.currentRuntimeDependencyContext == context else { throw NativeBlacklistFailure.notSent }
-                return try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
+                let response = try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
                     stillApproved: { self.compositionViewerRevision == viewerRevision &&
                         self.currentRuntimeDependencyContext == context && self.composition.nativeBlacklistApproval(context) == approval })
+                observeResponse?(response.0, response.1); return response
             }, current: { [weak self] in
                 guard let self, self.compositionViewerRevision == viewerRevision else { return nil }
                 return self.currentRuntimeDependencyContext
@@ -649,7 +650,7 @@ final class AppSession: ObservableObject {
         change()
     }
 
-    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
+    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() }; if let old = account?.id, let new = newValue?.id, old != new { PlayNodesFileCache.shared.removeAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
     /// Survives logout so the next positive id can be classified as a return or a switch. Not a credential.
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
@@ -1330,8 +1331,9 @@ final class AppSession: ObservableObject {
                 guard let self, snapshot == captured, current() == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: captured.token)
             })
-        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator)
+        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator); coordinator.nodesOfflineCache = PlayNodesFileCache.shared
         registerPlayContinuationScope(scope)
+        coordinator.answerFix = { await PlayAnswerFix.current() }
         return coordinator
     }
     private lazy var cityOriginalJournal = CityOrientationTaskJournal(
@@ -3424,6 +3426,9 @@ final class AppSession: ObservableObject {
         guard let self, self.weChatContext == expected, expected.permitsLogin else { return false }
         return try self.commitChannelLogin(result, expected: expected.session)
     })
+    /// st-wechat-reconfirm: the delete page's WeChat reconfirmation on the same SDK adapter, through its separate purpose.
+    /// It returns the one-time code to the page only: no exchange, no commit, no token, no profile, no account switch.
+    lazy var accountDeleteWeChatReconfirm = AccountDeleteWeChatReconfirm(adapter: weChatSDKAdapter, member: { [weak self] in self?.account?.id })
     private let authChannelService: AuthChannelService?
     var authChannelSnapshot: AuthChannelSessionSnapshot {
         AuthChannelSessionSnapshot(epoch:gate.currentStamp,accountID:account?.id,isBusy:isWorking)
@@ -3436,19 +3441,18 @@ final class AppSession: ObservableObject {
         return try self.commitChannelLogin(result, expected: expected)
     })
     func commitChannelLogin(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool {
-        guard self.authChannelSnapshot == expected, self.account == nil, !self.isWorking else { return false }
-        try self.vault.write(result.token)
-        self.invalidateInvoiceLaunch()
-        self.invalidateWorkshopReadBindings()
+        guard self.account == nil else { return false }; return try commitNewSession(result, expected: expected)
+    }
+    lazy var phoneLinkFlow: AccountPhoneLinkFlow = makePhoneLinkFlow(auth: authChannelService)
+    func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
+        guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
+        try self.vault.write(result.token); if let old = account?.id, old != result.account.id { forgetMember() }
+        self.invalidateInvoiceLaunch(); self.invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
-        self.gate.invalidate()
-        sessionDefaults.set(false,forKey:self.restoreBlockedKey)
+        self.gate.invalidate(); sessionDefaults.set(false,forKey:self.restoreBlockedKey)
         if result.linkedMiniProgram { noteLinkedMiniProgramAccount() }; self.commitAuthenticatedSession(token: result.token, account: result.account);self.errorKey=nil
-        self.participantCoordinator.synchronizeSession();self.synchronizeRegistration()
-        self.clubActionCoordinator.synchronizeSession()
-        clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
-        self.merchantOnboardingCoordinator.synchronizeSession()
-        return true
+        self.participantCoordinator.synchronizeSession();self.synchronizeRegistration();self.clubActionCoordinator.synchronizeSession();self.merchantOnboardingCoordinator.synchronizeSession()
+        clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession(); return true
     }
     // Source-backed production factory, dormant until exact scoped approvals are injected.
     private var retainedOfficialActions: OfficialActionCoordinator?
@@ -3552,140 +3556,7 @@ final class AppSession: ObservableObject {
             guard let self, self.currentMemberHomeSession == captured else { return }
             self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
         })
-    struct OwnMediaImagePreviewIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaImagePreviewApproval(_ asset: OwnMediaAsset) -> OwnMediaImagePreviewApproval? {
-        guard asset.id > 0, asset.mediaType == .image, ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaImagePreviewApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaImagePreviewIdentity(_ asset: OwnMediaAsset) -> OwnMediaImagePreviewIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaImagePreviewApproval(asset)?.revision)
-    }
-    var ownMediaImagePreviewAccess: OwnMediaImagePreviewAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaImagePreviewApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaImagePreviewReader(asset) })
-    }
-    func makeOwnMediaImagePreviewReader(_ asset: OwnMediaAsset,
-                metadata: (any OwnMediaImagePreviewMetadataReading)? = nil,
-                imageReader: (any OwnMediaPrivateImageReading)? = nil) -> OwnMediaImagePreviewReader? {
-        let identity = ownMediaImagePreviewIdentity(asset)
-        guard let approval = ownMediaImagePreviewApproval(asset) else { return nil }
-        let reader = OwnMediaImagePreviewReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaImagePreviewIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaImagePreviewIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaImagePreviewIdentity(asset) == identity else { return nil }; return self.ownMediaImagePreviewApproval(asset)
-            }, listReader: ownMediaReader, metadata: metadata, imageReader: imageReader)
-        composition.ownMediaImagePreviewSelection.register(reader); return reader
-    }
-
-    struct OwnMediaApprovedLinkIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaApprovedLinkApproval(_ asset: OwnMediaAsset) -> OwnMediaApprovedLinkApproval? {
-        guard OwnMediaApprovedLinkReader.canCopy(asset), ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaApprovedLinkApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaApprovedLinkIdentity(_ asset: OwnMediaAsset) -> OwnMediaApprovedLinkIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaApprovedLinkApproval(asset)?.revision)
-    }
-    var ownMediaApprovedLinkAccess: OwnMediaApprovedLinkAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaApprovedLinkApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaApprovedLinkReader(asset) })
-    }
-    func makeOwnMediaApprovedLinkReader(_ asset: OwnMediaAsset,
-                transport: (any OwnMediaApprovedLinkDispatching)? = nil) -> OwnMediaApprovedLinkReader? {
-        let identity = ownMediaApprovedLinkIdentity(asset)
-        guard let approval = ownMediaApprovedLinkApproval(asset) else { return nil }
-        let reader = OwnMediaApprovedLinkReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaApprovedLinkIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaApprovedLinkIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaApprovedLinkIdentity(asset) == identity else { return nil }; return self.ownMediaApprovedLinkApproval(asset)
-            }, listReader: ownMediaReader, transport: transport)
-        composition.ownMediaApprovedLinkSelection.register(reader); return reader
-    }
-
     let ownMediaAudioPreviewLifetime = OwnMediaAudioPreviewLifetime()
-    struct OwnMediaAudioPreviewIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaAudioPreviewApproval(_ asset: OwnMediaAsset) -> OwnMediaAudioPreviewApproval? {
-        guard asset.id > 0, asset.mediaType == .audio, ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaAudioPreviewApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaAudioPreviewIdentity(_ asset: OwnMediaAsset) -> OwnMediaAudioPreviewIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaAudioPreviewApproval(asset)?.revision)
-    }
-    var ownMediaAudioPreviewAccess: OwnMediaAudioPreviewAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaAudioPreviewApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaAudioPreviewReader(asset) })
-    }
-    func makeOwnMediaAudioPreviewReader(_ asset: OwnMediaAsset,
-                metadata: (any OwnMediaAudioPreviewMetadataReading)? = nil,
-                audioReader: (any OwnMediaPrivateAudioReading)? = nil) -> OwnMediaAudioPreviewReader? {
-        let identity = ownMediaAudioPreviewIdentity(asset)
-        guard let approval = ownMediaAudioPreviewApproval(asset) else { return nil }
-        let reader = OwnMediaAudioPreviewReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaAudioPreviewIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaAudioPreviewIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaAudioPreviewIdentity(asset) == identity else { return nil }; return self.ownMediaAudioPreviewApproval(asset)
-            }, listReader: ownMediaReader, metadata: metadata, audioReader: audioReader)
-        composition.ownMediaAudioPreviewSelection.register(reader); ownMediaAudioPreviewLifetime.register(reader); return reader
-    }
 
     let memberIdentityAvatarLifetime = MemberIdentityAvatarLifetime()
     private var currentMemberIdentityAvatarApproval: MemberIdentityAvatarApproval? {
@@ -3716,50 +3587,6 @@ final class AppSession: ObservableObject {
     }
 
     let ownMediaModelPreviewLifetime = OwnMediaModelPreviewLifetime()
-    struct OwnMediaModelPreviewIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaModelPreviewApproval(_ asset: OwnMediaAsset) -> OwnMediaModelPreviewApproval? {
-        guard asset.id > 0, asset.mediaType == .model3D, ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaModelPreviewApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaModelPreviewIdentity(_ asset: OwnMediaAsset) -> OwnMediaModelPreviewIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaModelPreviewApproval(asset)?.revision)
-    }
-    var ownMediaModelPreviewAccess: OwnMediaModelPreviewAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaModelPreviewApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaModelPreviewReader(asset) })
-    }
-    func makeOwnMediaModelPreviewReader(_ asset: OwnMediaAsset,
-                metadata: (any OwnMediaModelPreviewMetadataReading)? = nil,
-                modelReader: (any OwnMediaPrivateModelReading)? = nil) -> OwnMediaModelPreviewReader? {
-        let identity = ownMediaModelPreviewIdentity(asset)
-        guard let approval = ownMediaModelPreviewApproval(asset) else { return nil }
-        let reader = OwnMediaModelPreviewReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaModelPreviewIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaModelPreviewIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaModelPreviewIdentity(asset) == identity else { return nil }; return self.ownMediaModelPreviewApproval(asset)
-            }, listReader: ownMediaReader, metadata: metadata, modelReader: modelReader)
-        composition.ownMediaModelPreviewSelection.register(reader); ownMediaModelPreviewLifetime.register(reader); return reader
-    }
 
     private var ownMediaService: OwnMediaService?
     private var currentOwnMediaSession: OwnMediaSession? {
@@ -6167,6 +5994,10 @@ final class AppSession: ObservableObject {
     }, journal: clubAdmissionJournal)
     private let roamLiveDependencies: NativeRoamLiveDependencies
     private var retainedRoamLiveSession: RoamLiveSessionController?
+    /// O5: a presence-off choice reaches the running walk at once (no more presence posts), whatever the server says.
+    func stopRoamPresenceSharing() {
+        retainedRoamLiveSession?.setPresenceSharing(false)
+    }
     func makeRoamLiveSessionController() -> RoamLiveSessionController {
         if let existing = retainedRoamLiveSession { return existing }
         let storage = RoamHistoryKeychainStorage()
@@ -6373,16 +6204,18 @@ final class AppSession: ObservableObject {
         return reader.messageKey == nil ? reader.teams : nil
     }
     /// Mini-program 官方线路: public preset-route reads, run with the signed-in token like the other roam reads.
+    /// QA-216: the backend serves them to guests too (`permitAll`, MP official-route pages work signed out), so a guest
+    /// reads them without a token (`ReviewedOfficialPresetRoutePublicRead`) instead of failing before any request.
     lazy var officialRouteReader: OfficialRouteReader? = {
         guard roamService != nil else { return nil }
         return OfficialRouteReader(
             list: { [weak self] in
-                guard let self, let service = self.roamService, let token = self.token else { throw APIError.unauthorized }
-                return try await service.officialRoutes(token: token)
+                guard let self, let service = self.roamService else { throw APIError.unauthorized }
+                return try await service.officialRoutes(token: self.token)
             },
             detail: { [weak self] id in
-                guard let self, let service = self.roamService, let token = self.token else { throw APIError.unauthorized }
-                return try await service.officialRoute(id: id, token: token)
+                guard let self, let service = self.roamService else { throw APIError.unauthorized }
+                return try await service.officialRoute(id: id, token: self.token)
             })
     }()
     /// Roam/city live writes use their own narrow, allowlisted wire (see RoamLiveWriteTransport), never the read-route firewall.
@@ -6712,6 +6545,8 @@ final class AppSession: ObservableObject {
     @Published var merchantClubAccessRevision: UInt64 = 0
     var isSignedIn: Bool { account != nil && token != nil }
     var sessionRevision: UInt64 { gate.currentStamp }
+    /// An expired session keeps the open page; see `ExpiredPageHold`.
+    private(set) var expiredPages = ExpiredPageHold()
     var contentDetailRevision: UInt64 { compositionViewerRevision }
     // Fresh owned-order detail supplies only registration identity. The bundle service resolves topic.
     var freeExploreBundleReadProvider: FreeExploreBundleReadProvider? {
@@ -7181,6 +7016,7 @@ final class AppSession: ObservableObject {
             invalidateSession: { [weak self] captured in
                 guard let self, self.complianceSession == captured else { return }
                 let step = self.retainedCompliance?.state.step, status = self.retainedCompliance?.state.status
+                if let step, step == .freshLogin || step == .completed { PlayNodesFileCache.shared.removeAll(); if let id = self.account?.id { L19CityPetLive.accountDeleted(id); DeletedAccountLocalData.remove(id) } }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
                 if let step, (step == .freshLogin || step == .completed) {
                     self.retainedCompliance?.restorePostInvalidationConfirmation(step: step, status: status)
@@ -7431,6 +7267,10 @@ final class AppSession: ObservableObject {
                          role: self.account?.effectiveRole, token: self.token,
                          viewerRevision: self.compositionViewerRevision)
         }
+        // QA-273: a 401 / expired-token answer on any shared-transport request runs the one expiry path below.
+        compositionTransport.onExpiredCredential = { [weak self] credential in
+            self?.expireIfCurrentCredential(credential)
+        }
         officialSourceObservation = composition.officialPublicEventReadSelection.invalidations.observe { [weak self] in
             // Existing root scope guards close stale official presentations. This
             // is not a login/session revision change and does not touch other grants.
@@ -7444,6 +7284,8 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
+        expiredPages.signedIn(accountID: account.id)
+        if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
         storedRoles?.record(account); cachedSessionAccount?.record(account)
         _ = runtimeDependencies
     }
@@ -7456,7 +7298,7 @@ final class AppSession: ObservableObject {
         defer { restorationFinished = true; synchronizeAccountMarketingEntry() }
         guard let accountSessionService, accountSessionService.storageScope == storageScope else { return }
         if sessionDefaults.bool(forKey:restoreBlockedKey) {
-            try? vault.clear()
+            try? vault.clear(); noteWidgetOwner(nil)
             return
         }
         invalidateInvoiceLaunch()
@@ -7474,7 +7316,7 @@ final class AppSession: ObservableObject {
                !sessionDefaults.bool(forKey: restoreBlockedKey) { sessionRestorationRetry.offer() }
         }
         do {
-            guard let saved=try vault.read() else { retryableRestoration = false; return }
+            guard let saved=try vault.read() else { retryableRestoration = false; noteWidgetOwner(nil); return }
             let restored=try await accountSessionService.currentAccount(token:saved,storedRole:storedRoles?.read())
             guard !Task.isCancelled, gate.isCurrent(operation) else { return }
             retryableRestoration = false
@@ -7489,11 +7331,11 @@ final class AppSession: ObservableObject {
             if SessionRestorationRetryPolicy.isUnreadableKeychainAtLaunch(error) { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
-            if error is URLError, let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
+            if SessionRestorationRetryPolicy.keepsSignedIn(error), let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
         }
     }
 
@@ -7589,7 +7431,7 @@ final class AppSession: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true, forKey: restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             errorKey = Self.messageKey(for: error)
@@ -7632,20 +7474,17 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
-        retainedPersonalLocationShareHost?.prepareLogout()
-        nativeWeChatPaymentAdapter.cancelPending()
+        forgetMember()
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token
         invalidateInvoiceLaunch()
         invalidateWorkshopReadBindings()
-        ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         gate.invalidate()
         // Persist a non-secret tombstone before deletion. A Keychain failure cannot
         // silently restore a logged-out account at the next cold start.
         sessionDefaults.set(true,forKey:restoreBlockedKey)
-        storedRoles?.clear(); cachedSessionAccount?.clear()
-        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
+        token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
@@ -7655,6 +7494,13 @@ final class AppSession: ObservableObject {
             // Captured old credential only. Completion cannot mutate a newer login.
             try? await accountSessionService.logout(token:oldToken)
         }
+    }
+    /// What this phone keeps for one member. Signing out and a changed member (phone linking) both call it, before `account` changes; add the next cache here.
+    private func forgetMember() {
+        DeletedAccountLocalData.clearCaches(); ClubPinnedNoticeReads.clearAll(); clearLinkedMiniProgramAccountNote()
+        retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release()
+        ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
+        storedRoles?.clear(); cachedSessionAccount?.clear(); roamArea = nil; searchMapSelection.select(nil); pendingDeepLink = nil
     }
 
     func activities(page:Int,keyword:String) async throws -> [ActivitySummary] {
@@ -7699,9 +7545,20 @@ final class AppSession: ObservableObject {
         }
     }
 
+    /// QA-273: the transport saw an expired-credential answer to a request carrying `credential`. Only the current
+    /// token expires the session (an old token's late 401 cannot sign out a newer account), and once expired the token
+    /// is nil, so a burst of 401s expires the session — and raises the one 登录已过期 notice — exactly once.
+    /// A user-confirmed sign-out in flight keeps its own path (its 401 already means "signed out").
+    func expireIfCurrentCredential(_ credential: String) {
+        guard let current = token, !logoutInFlight, !committingAuthenticatedSession, !phoneLinkFlow.holdsCredential,
+              credential == current || credential == "Bearer " + current else { return }
+        expireIfMatching(error: APIError.unauthorized, stamp: gate.currentStamp, credential: current)
+    }
+
     func expireIfMatching(error:Error,stamp:UInt64,credential:String?) {
         guard error as? APIError == .unauthorized, credential != nil,
-              gate.isCurrent(stamp), credential == token else { return }
+              gate.isCurrent(stamp), credential == token, !phoneLinkFlow.holdsCredential else { return }
+        expiredPages.sessionExpired(accountID: account?.id, current: stamp)
         sessionRestorationRetry.discard(); retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending(); weChatAuth.cancel(); authChannels.cancel()
         invalidateInvoiceLaunch()
@@ -7710,7 +7567,7 @@ final class AppSession: ObservableObject {
         gate.invalidate()
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear(); cachedSessionAccount?.clear()
-        clearLinkedMiniProgramAccountNote(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey="auth.expired"
+        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey="auth.expired" // QA-273: same per-account caches as logout()
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()

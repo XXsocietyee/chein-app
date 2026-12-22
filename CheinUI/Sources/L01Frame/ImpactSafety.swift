@@ -410,7 +410,7 @@ struct L01SafetyToggleRow: View {
             } else {
                 Toggle(title.text(lang), isOn: $isOn)
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .accessibilityLabel(Text(title.text(lang)))
             }
         }

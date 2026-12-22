@@ -31,13 +31,14 @@ sys.path.insert(0, str(TOOLS_DIR))
 
 import check_design_fixture_release_exclusion as exclusion  # noqa: E402
 import check_l2_environment_configs as l2  # noqa: E402
+import forbidden_hosts  # noqa: E402
 
 PROD_BASE_URL = "https://www.chengyinhub.com/prod-api/"
 PROD_HOST = "www.chengyinhub.com"
 PROD_REALM = "cn-prod"
 PROD_MARKET = "CN"
 PROD_BUNDLE_ID = "com.chengyinhub.chengyinApp"
-LEGACY_FORBIDDEN_HOST = "47.103.124.64"
+# The legacy forbidden host is the production DB host; compared by SHA-256 digest (tools/forbidden_hosts.py).
 
 FORBIDDEN_RELEASE_TOKENS = (
     "E2ETestHostOverride",
@@ -167,7 +168,7 @@ def check_production_base_url_and_identity(root: Path, failures: list[str]) -> N
     if not re.fullmatch(r"[A-Z0-9]{10}", team):
         failures.append(f"Resolved Release DEVELOPMENT_TEAM is missing or malformed: {team!r}")
 
-    if LEGACY_FORBIDDEN_HOST in resolved.get("QUESTIFY_API_BASE_URL", ""):
+    if forbidden_hosts.contains_forbidden_host(resolved.get("QUESTIFY_API_BASE_URL", "")):
         failures.append("Resolved Release QUESTIFY_API_BASE_URL references forbidden legacy host")
 
     release_text = files["Release.xcconfig"]

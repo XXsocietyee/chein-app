@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 
@@ -333,11 +334,17 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
         return items
     }
 
+    /// 1.0: merchant authoring is not served (`api/merchant/authoring/*`, CheinUnservedFeature.merchantAuthoring). Without
+    /// it the row is not drawn, and 其他工具 shows only when another row remains.
+    private var shownMerchantAuthoringDestination: (@MainActor () -> AnyView)? {
+        UnservedFeatureEntries.gated(merchantAuthoringDestination, shown: CheinUnservedFeature.merchantAuthoring.isShown)
+    }
+
     /// Native-only tools section (below 我的消息) has at least one row.
     private var showsOtherTools: Bool {
         if showsRecordLinks && (access.allows(.orders) || access.allows(.projects)) { return true }
         if businessReader != nil || marketingModel != nil || engagementReader != nil { return true }
-        if merchantAuthoringDestination != nil || coopCenterDestination != nil { return true }
+        if shownMerchantAuthoringDestination != nil || coopCenterDestination != nil { return true }
         return contentService != nil || cooperationFlowReader != nil
     }
 
@@ -567,7 +574,7 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                         MerchantMarketingEntry(model: marketingModel, isSourceVisible: true, suggestionDestination: marketingDestination,
                             recommendationOrigin: .init(merchantID: access.merchantID, readerScope: operationsReader?.scope))
                     }
-                    if let merchantAuthoringDestination {
+                    if let merchantAuthoringDestination = shownMerchantAuthoringDestination {
                         // Store AI drafts. Hidden until composition supplies an adopted authoring coordinator.
                         NavigationLink {
                             merchantAuthoringDestination()
@@ -858,34 +865,6 @@ struct MerchantCountRow: View {
 }
 #Preview("MerchantCountRow · dark sanity") {
     List { MerchantCountRow("merchant.todo.verify", value: 12) }.preferredColorScheme(.dark)
-}
-
-@MainActor
-struct MerchantSectionState<Value, Content: View>: View {
-    @ObservedObject var model: MerchantLoadModel<Value>
-    let retry: () -> Void
-    let content: (Value) -> Content
-    /// MP section-specific inline error title (cy-inline-error title=…); nil keeps the server reason only.
-    var failureTitle: LocalizedStringKey? = nil
-    var retryTitle: LocalizedStringKey = "action.retry"
-    init(model: MerchantLoadModel<Value>, retry: @escaping () -> Void,
-         failureTitle: LocalizedStringKey? = nil, retryTitle: LocalizedStringKey = "action.retry",
-         @ViewBuilder content: @escaping (Value) -> Content) {
-        self.model = model; self.retry = retry; self.content = content
-        self.failureTitle = failureTitle; self.retryTitle = retryTitle
-    }
-    var body: some View {
-        if let value = model.value {
-            if model.isLoading { ProgressView("merchant.refreshing").cyText(.meta) }
-            if let error = model.errorKey {
-                Text("merchant.stale").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                MerchantInlineFailure(errorKey: error, retry: retry, title: failureTitle, retryTitle: retryTitle)
-            }
-            content(value)
-        } else if let error = model.errorKey {
-            MerchantInlineFailure(errorKey: error, retry: retry, title: failureTitle, retryTitle: retryTitle)
-        } else { CYSkeleton(variant: .merchantMetric) }
-    }
 }
 
 /// Source 4-up quick action: borderless circular fill, short label beneath (pages/merchant/index).
