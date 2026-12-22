@@ -6,6 +6,11 @@ public enum L18Publish {
     /// Contract order. Titles and states are the prototype registrations in proto/pages.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(
+            id: "studio2-results",
+            title: "试玩结果",
+            states: ["normal", "v1", "v3", "sheet", "compare", "compare-miss", "compare-pending", "loading", "error", "closed", "unpublished"]
+        ),
+        CheinPageSpec(
             id: "studio2-invite",
             title: "请人试玩",
             states: ["normal", "iv-wait", "iv-one", "iv-two", "iv-many", "iv-full", "iv-qr", "iv-soon", "iv-expired", "iv-withdrawn", "iv-withdrawn-empty", "iv-new", "loading", "error", "iv-not-open"]
@@ -155,6 +160,8 @@ public struct L18PublishScreen: View {
             }
         case "ar-import":
             ARModelImportScreen(state: state)
+        case "studio2-results":
+            Studio2ResultsScreen(state: state, params: params)
         case "studio2-invite":
             Studio2InviteScreen(state: state, params: params)
         case "studio2-invite-join":

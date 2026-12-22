@@ -176,7 +176,6 @@ public struct L05JourneyFlow: View {
         case "p3-object-cards": ObjectCardsPage(state: state)
         case "game-recap": GameRecapCover(state: state)
         case "crew-diary": U3CrewDiaryPage(state: state)
-        case "crew-diary": CrewDiaryPage(state: state)
         default: L05ExternalPage(pageID: id, params: params)
         }
     }

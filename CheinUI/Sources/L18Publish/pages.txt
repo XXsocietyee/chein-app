@@ -10,6 +10,7 @@ topic-merchant-info
 topic-merchant-apply
 game-import
 ar-import
+studio2-results
 studio2-invite
 studio2-invite-join
 studio2-editor
