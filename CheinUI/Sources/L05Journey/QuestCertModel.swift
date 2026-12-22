@@ -8,31 +8,41 @@ import Foundation
 // Nothing here is declared again from the engine: these are this page's own small types, so one app file can map
 // the engine's replies onto them later.
 
-struct QuestCertCard: Identifiable, Hashable, Sendable, Decodable {
-    let cardId: UUID
-    let stages: Int
-    let partners: Int
-    let decisions: Int
+public struct QuestCertCard: Identifiable, Hashable, Sendable, Decodable {
+    public let cardId: UUID
+    public let stages: Int
+    public let partners: Int
+    public let decisions: Int
     /// Milliseconds since 1970.
-    let savedAt: Int64
-    let shareVersion: UUID
+    public let savedAt: Int64
+    public let shareVersion: UUID
     /// Milliseconds since 1970; nil when no link is open.
-    let shareExpiresAt: Int64?
+    public let shareExpiresAt: Int64?
 
-    var id: UUID { cardId }
+    public init(cardId: UUID, stages: Int, partners: Int, decisions: Int, savedAt: Int64, shareVersion: UUID, shareExpiresAt: Int64?) {
+        self.cardId = cardId
+        self.stages = stages
+        self.partners = partners
+        self.decisions = decisions
+        self.savedAt = savedAt
+        self.shareVersion = shareVersion
+        self.shareExpiresAt = shareExpiresAt
+    }
 
-    static let maxStages = 128
-    static let maxDecisions = 4
+    public var id: UUID { cardId }
+
+    public static let maxStages = 128
+    public static let maxDecisions = 4
 
     /// The engine's field limits.
-    var valid: Bool {
+    public var valid: Bool {
         (1...Self.maxStages).contains(stages) && (0...stages).contains(partners) &&
             (0...Self.maxDecisions).contains(decisions) && partners + decisions <= stages &&
             savedAt > 0 && (shareExpiresAt.map { $0 > savedAt } ?? true)
     }
 
     /// The same finished run with the same three numbers and time (the share version may differ).
-    func sameRun(as other: QuestCertCard) -> Bool {
+    public func sameRun(as other: QuestCertCard) -> Bool {
         cardId == other.cardId && savedAt == other.savedAt && stages == other.stages &&
             partners == other.partners && decisions == other.decisions
     }
@@ -41,31 +51,49 @@ struct QuestCertCard: Identifiable, Hashable, Sendable, Decodable {
 }
 
 /// One reply of the card routes, as the engine reads it.
-struct QuestCertPage: Sendable, Equatable {
-    var items: [QuestCertCard]
-    var hasMore: Bool = false
-    var removed: UUID? = nil
+public struct QuestCertPage: Sendable, Equatable {
+    public var items: [QuestCertCard]
+    public var hasMore: Bool
+    public var removed: UUID?
     /// Only on a share reply. Never logged, never stored.
-    var token: String? = nil
+    public var token: String?
 
-    static let size = 20
+    public init(items: [QuestCertCard], hasMore: Bool = false, removed: UUID? = nil, token: String? = nil) {
+        self.items = items
+        self.hasMore = hasMore
+        self.removed = removed
+        self.token = token
+    }
+
+    public static let size = 20
 }
 
 /// What the finished run gives the page: the three numbers come from the server's recap, never from a link.
-struct QuestCertRun: Sendable, Hashable {
-    let teamID: Int
-    let roomID: String
-    let revision: Int
-    let stages: Int
-    let partners: Int
-    let decisions: Int
+public struct QuestCertRun: Sendable, Hashable {
+    public let teamID: Int
+    public let roomID: String
+    public let revision: Int
+    public let stages: Int
+    public let partners: Int
+    public let decisions: Int
     /// Shown on the owner's own ticket only; never part of what other people see.
-    let title: String
-    let cover: String?
+    public let title: String
+    public let cover: String?
+
+    public init(teamID: Int, roomID: String, revision: Int, stages: Int, partners: Int, decisions: Int, title: String, cover: String?) {
+        self.teamID = teamID
+        self.roomID = roomID
+        self.revision = revision
+        self.stages = stages
+        self.partners = partners
+        self.decisions = decisions
+        self.title = title
+        self.cover = cover
+    }
 }
 
 /// The routes a reply is checked against.
-enum QuestCertRoute: Sendable, Equatable {
+public enum QuestCertRoute: Sendable, Equatable {
     case save(QuestCertRun)
     case list(before: UUID?)
     case read(UUID)

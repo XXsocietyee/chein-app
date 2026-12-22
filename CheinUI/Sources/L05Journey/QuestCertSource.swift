@@ -7,9 +7,9 @@ import CheinRoute
 // revision, consent), /cards (beforeCardId or cardId), /share-card and /revoke-card (cardId, expectedVersion),
 // /remove-card (cardId). They are not on the main server, so a real build gets `QuestCertNotOpen`, which answers
 // "not open yet" for every call, and the page shows that once with a way back. The app registers a live source with
-// `CheinData.register(QuestCertSource.self, …)` once the routes are on. The sample lives inside `#if DEBUG`.
+// `CheinData.register(QuestCertSource.self, …)` once the routes are on (the protocol and its types are public). The sample lives inside `#if DEBUG`.
 
-enum QuestCertReply: Sendable {
+public enum QuestCertReply: Sendable {
     case page(QuestCertPage)
     /// An authenticated "no such card" (the engine's 404): the only proof that a removal happened.
     case missing
@@ -20,7 +20,7 @@ enum QuestCertReply: Sendable {
     case failed
 }
 
-enum QuestCertRunReply: Sendable {
+public enum QuestCertRunReply: Sendable {
     case ready(QuestCertRun, alreadyKept: Bool)
     case notFinished
     case signedOut
@@ -28,8 +28,9 @@ enum QuestCertRunReply: Sendable {
     case failed
 }
 
+/// The app registers its live source with `CheinData.register(QuestCertSource.self, …)`.
 @MainActor
-protocol QuestCertSource: AnyObject {
+public protocol QuestCertSource: AnyObject {
     /// The https origin other people open; nil while the server has none.
     var shareOrigin: URL? { get }
     /// The finished run's recap (the three numbers come from here, never from the link that opened the page).
