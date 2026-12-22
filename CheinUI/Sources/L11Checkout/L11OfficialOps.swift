@@ -882,24 +882,24 @@ struct OfficialOrganizerView: View {
         L11OpsCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
-                Text(CheinCopy(zh: "原请求结果待确认；输入已保留，请查询或按原请求重试", en: "The original request's result is pending; your input is kept. Query it or retry the original request.").text(lang))
+                Text(CheinCopy(zh: "结果待确认，填写的内容已保留", en: "Not confirmed yet. Your input is saved.").text(lang))
                     .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
-                Button(CheinCopy(zh: "复制请求号", en: "Copy request ID").text(lang)) {
-                    store.toast(CheinCopy(zh: "请求号已复制", en: "Request ID copied").text(lang))
+                Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
+                    store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
                 }
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinPaper.coral)
                 .frame(minHeight: CheinHit.minimum)
-                CheinButton(CheinCopy(zh: "查询原请求", en: "Query the original request").text(lang), kind: .secondary, haptic: .light) {
-                    store.toast(CheinCopy(zh: "已查询原请求", en: "Original request queried").text(lang))
+                CheinButton(CheinCopy(zh: "查询发布结果", en: "Check publish result").text(lang), kind: .secondary, haptic: .light) {
+                    store.toast(CheinCopy(zh: "已查询发布结果", en: "Publish result checked").text(lang))
                 }
-                CheinButton(CheinCopy(zh: "按原输入重试", en: "Retry with the original input").text(lang), kind: .secondary, haptic: .light) {
-                    store.toast(CheinCopy(zh: "已按原输入重试", en: "Retried with the original input").text(lang))
+                CheinButton(CheinCopy(zh: "重新提交", en: "Submit again").text(lang), kind: .secondary, haptic: .light) {
+                    store.toast(CheinCopy(zh: "已重新提交", en: "Submitted again").text(lang))
                 }
-                CheinButton(CheinCopy(zh: "终止尚未执行的请求", en: "Stop the unexecuted request").text(lang), kind: .secondary, haptic: .warning) {
-                    store.toast(CheinCopy(zh: "已终止尚未执行的请求", en: "Unexecuted request stopped").text(lang))
+                CheinButton(CheinCopy(zh: "取消请求", en: "Cancel request").text(lang), kind: .secondary, haptic: .warning) {
+                    store.toast(CheinCopy(zh: "请求已取消", en: "Request cancelled").text(lang))
                 }
-                Text(CheinCopy(zh: "终止只针对未执行的原请求；已经提交的业务不会撤销。", en: "Stopping only affects the unexecuted original request; submitted work isn't undone.").text(lang))
+                Text(CheinCopy(zh: "已生效的内容不会撤销", en: "Changes already made are not undone").text(lang))
                     .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
             }
             .padding(CheinSpace.side)

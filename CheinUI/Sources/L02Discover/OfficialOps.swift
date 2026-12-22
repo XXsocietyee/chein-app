@@ -810,22 +810,22 @@ struct L02OfficialOrganizer: View {
     private var recoveryCard: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             Text(l02ops("发布活动", "Publish event", lang)).font(.chein(.subhead, weight: .bold))
-            Text(l02ops("原请求结果待确认；输入已保留，请查询或按原请求重试", "The original request result is unconfirmed. Your input is kept. Look it up or retry the original request.", lang))
+            Text(l02ops("结果待确认，填写的内容已保留", "Not confirmed yet. Your input is saved.", lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
-            CheinButton(l02ops("复制请求号", "Copy request number", lang), kind: .secondary) {
-                session.say(CheinCopy(zh: "请求号已复制", en: "Request number copied"), lang)
+            CheinButton(l02ops("复制编号", "Copy reference number", lang), kind: .secondary) {
+                session.say(CheinCopy(zh: "编号已复制", en: "Reference number copied"), lang)
             }
-            CheinButton(l02ops("查询原请求", "Look up the original request", lang), kind: .secondary) {
-                session.say(CheinCopy(zh: "已查询原请求", en: "Looked up the original request"), lang)
+            CheinButton(l02ops("查询发布结果", "Check publish result", lang), kind: .secondary) {
+                session.say(CheinCopy(zh: "已查询发布结果", en: "Publish result checked"), lang)
             }
-            CheinButton(l02ops("按原输入重试", "Retry with the original input", lang), kind: .secondary) {
-                session.say(CheinCopy(zh: "已按原输入重试", en: "Retried with the original input"), lang)
+            CheinButton(l02ops("重新提交", "Submit again", lang), kind: .secondary) {
+                session.say(CheinCopy(zh: "已重新提交", en: "Submitted again"), lang)
             }
-            CheinButton(l02ops("终止尚未执行的请求", "Stop the request that has not run", lang), kind: .secondary) {
-                session.say(CheinCopy(zh: "已终止尚未执行的请求", en: "Stopped the request that had not run"), lang)
+            CheinButton(l02ops("取消请求", "Cancel request", lang), kind: .secondary) {
+                session.say(CheinCopy(zh: "请求已取消", en: "Request cancelled"), lang)
             }
-            Text(l02ops("终止只针对未执行的原请求；已经提交的业务不会撤销。", "Stopping applies only to the original request that has not run. Work already submitted is not undone.", lang))
+            Text(l02ops("已生效的内容不会撤销", "Changes already made are not undone", lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
         }

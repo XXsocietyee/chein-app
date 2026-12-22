@@ -573,7 +573,7 @@ private struct L11OfficialSignupRecovery: View {
                 CheinPaperLeadIcon("arrow.clockwise")
             }
             .accessibilityIdentifier("gap.signup.retry")
-            CheinPaperRow(copied ? words("请求号已复制", "Request ID copied")
+            CheinPaperRow(copied ? words("编号已复制", "Reference number copied")
                               : appLocalized("playerGap.signup.copyRequest", locale: locale),
                           chevron: false, separator: 70, titleWeight: .semibold, action: copyRequestID) {
                 CheinPaperLeadIcon(copied ? "checkmark" : "doc.on.doc")
