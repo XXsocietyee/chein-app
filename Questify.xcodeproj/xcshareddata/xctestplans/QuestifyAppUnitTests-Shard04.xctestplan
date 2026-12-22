@@ -44,6 +44,7 @@
         "AppCompositionRootTests",
         "AppSecKeychainClearTests",
         "AppSessionPhoneLinkTests",
+        "ApplePassAppTests",
         "ApprovedReleaseCompositionTests",
         "ApprovedReleaseOriginalRecoveryTests",
         "ApprovedReleasePublicationPresentationTests",

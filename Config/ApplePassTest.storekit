@@ -1,0 +1,106 @@
+{
+  "identifier" : "ApplePassTest",
+  "nonRenewingSubscriptions" : [
+    {
+      "displayPrice" : "0.01",
+      "familyShareable" : false,
+      "internalID" : "A9A55001",
+      "localizations" : [
+        {
+          "description" : "30 days",
+          "displayName" : "Monthly pass",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "30 天",
+          "displayName" : "月度通行证",
+          "locale" : "zh_Hans"
+        }
+      ],
+      "productID" : "com.chengyinhub.chengyinApp.pass.month",
+      "referenceName" : "Test pass 30 days",
+      "type" : "NonRenewingSubscription"
+    },
+    {
+      "displayPrice" : "0.02",
+      "familyShareable" : false,
+      "internalID" : "A9A55002",
+      "localizations" : [
+        {
+          "description" : "365 days",
+          "displayName" : "Annual pass",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "365 天",
+          "displayName" : "年度通行证",
+          "locale" : "zh_Hans"
+        }
+      ],
+      "productID" : "com.chengyinhub.chengyinApp.pass.year",
+      "referenceName" : "Test pass 365 days",
+      "type" : "NonRenewingSubscription"
+    }
+  ],
+  "products" : [],
+  "settings" : {
+    "_applicationInternalID" : "",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

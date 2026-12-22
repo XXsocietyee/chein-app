@@ -46,6 +46,7 @@
         "AppSecKeychainClearTests",
         "AppSessionPhoneLinkTests",
         "AppStoreSubmissionReadinessSectionViewTests",
+        "ApplePassAppTests",
         "ApprovedReleaseAuthorPresentationTests",
         "ApprovedReleaseCompositionTests",
         "ApprovedReleaseOriginalRecoveryTests",
