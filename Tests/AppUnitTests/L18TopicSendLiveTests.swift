@@ -507,6 +507,35 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(ProjectEditCompositionRoute(request: request, baseURL: base)?.path == ProjectEditStoryContract.createPath)
 }
 
+// MARK: 查看结果 after a lost publish-draft answer
+
+@Test func aKeptPublishRequestIsResentOnlyWhileTheRouteIsStillADraft() {
+    #expect(L18PublishLive.l18KeptRequestStep(nil) == .resend)
+    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(draft: .init(isDraft: true))) == .resend)
+    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(review: .init(state: "DRAFT"))) == .resend)
+    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(draft: .init(isDraft: false), review: .init(state: "PENDING", pending: true))) == .sent)
+    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(review: .init(state: "REJECTED"))) == .sent)
+}
+
+// MARK: every new route through v2/create
+
+@MainActor @Test func freeExploreNewRouteGoesThroughV2WithItsRequestID() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = ProjectEditCoordinator(initial: .init(draft: ProjectEditDraft(product: .freeExplore)), service: service,
+                                        store: .init(storage: storage), currentSession: { owner.session })
+    await editor.load()
+    var wire = ProjectEditSyntheticFixtures.draft(product: .freeExplore)
+    wire.imgUrl = "https://media.example/cover.jpg"
+    wire.publishToCreative = false
+    for index in wire.chapters.indices { wire.chapters[index].blocks = nil }
+    L18PublishLive.l18UseV2(&wire)
+    #expect(wire.chapters.allSatisfy { $0.blocks != nil })
+    editor.prepare(wire, intent: .saveCloudDraft)
+    let confirmation = try #require(editor.confirmation)
+    #expect(try ProjectEditStoryContract.path(payload: confirmation.payload, baseline: nil) == ProjectEditStoryContract.createPath)
+    #expect(confirmation.payload["requestId"] == .string(confirmation.id.uuidString.lowercased()))
+}
+
 // MARK: place-country
 
 @MainActor @Test func placeCountryIsTheExactTwoFieldForm() throws {

@@ -137,6 +137,7 @@ extension L18PublishLive {
         if editor.state == .acknowledged { _ = editor.startNextNewTopic() }
         guard let baseline = editor.snapshot else { return .failed }
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else { return .failed }
+        Self.l18UseV2(&wire)
         Self.l18Dates(&wire)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         guard l18SaveLocal(wire, on: editor) else { return .failed }
@@ -196,6 +197,7 @@ extension L18PublishLive {
             guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else {
                 return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
             }
+            Self.l18UseV2(&wire)
             Self.l18Dates(&wire)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             // Publishable before a cloud draft is created for it (the server refuses one without a cover).
@@ -232,6 +234,18 @@ extension L18PublishLive {
         }
         if target.isLocked, target.canCheckOutcome { await target.checkOutcome() }
         if target.isLocked { return .unconfirmed(step: loaded == nil ? .draft : .publish, topicID: topicID) }
+        // 查看结果 after a lost publish-draft answer: look first. Never update over a send that may have arrived.
+        if l18PublishRequestID(topicID: topicID, session: session, create: false) != nil {
+            let status: TopicPublicationStatus? = target.supportsPublicationStatus ? (try? await target.readPublicationStatus(topicID: topicID)) : nil
+            switch Self.l18KeptRequestStep(status) {
+            case .resend:
+                return await l18PublishDraft(target, topicID: topicID, session: session)
+            case .sent:
+                l18PublishRequestID(topicID: topicID, session: session, create: false, clear: true)
+                target.discardLocalDraft()
+                return await l18Result(target, topicID: topicID, session: session)
+            }
+        }
         await l18ContinueIfAcknowledged(target)
         guard let baseline = target.snapshot else {
             return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text(target.messageKey))
@@ -294,8 +308,22 @@ extension L18PublishLive {
                 return .failed(step: .publish, topicID: topicID, network: Self.l18IsNetwork(error), message: nil)
             }
         }
-        // d. publish-draft (form fields `id`, `publishRequestId`). The id is kept until the server answers, so a send
-        // after a timeout repeats it and the server answers it once.
+        return await l18PublishDraft(target, topicID: topicID, session: session)
+    }
+
+    /// What a kept `publishRequestId` means once `publish-status` is read: still a draft (or no status to read) → send
+    /// `publish-draft` again with the same id, nothing else; anything else → it arrived.
+    enum L18KeptRequestStep: Equatable { case resend, sent }
+
+    static func l18KeptRequestStep(_ status: TopicPublicationStatus?) -> L18KeptRequestStep {
+        guard let status else { return .resend }
+        if status.draft?.isDraft == true || status.review?.state == "DRAFT" { return .resend }
+        return .sent
+    }
+
+    /// publish-draft (form fields `id`, `publishRequestId`). The id is kept until the server answers, so a send after a
+    /// timeout repeats it and the server answers it once.
+    private func l18PublishDraft(_ target: ProjectEditCoordinator, topicID: Int, session: AppSession) async -> L18TopicSendResult {
         guard let editorService = CreatorEditorProduction.topicEditor(session: session) else {
             return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text("projectEdit.unconfigured"))
         }
@@ -318,6 +346,19 @@ extension L18PublishLive {
         _ = l18PublishRequestID(topicID: topicID, session: session, create: false, clear: true)
         target.discardLocalDraft()
         return await l18Result(target, topicID: topicID, session: session)
+    }
+
+    /// Every new route of this page goes through `v2/create`, which carries `requestId`: a 自由探索 chapter without a
+    /// story flow gets the editor's own legacy-shaped one (its text, then its stops), marked as a stored flow
+    /// (`_nativeStoredStoryFlow`, local only), so `ProjectEditStoryContract.path` selects v2. City routes already do.
+    static func l18UseV2(_ wire: inout ProjectEditDraft) {
+        guard wire.product == .freeExplore else { return }
+        for index in wire.chapters.indices where wire.chapters[index].blocks == nil {
+            var blocks: [ProjectEditBlock] = [ProjectEditBlock(kind: .text, content: wire.chapters[index].description)]
+            blocks += wire.chapters[index].nodes.map { ProjectEditBlock(kind: .node, nodeID: $0.id) }
+            wire.chapters[index].blocks = blocks
+            wire.chapters[index].preserved["_nativeStoredStoryFlow"] = .bool(true)
+        }
     }
 
     /// After sending: `publish-status`. 已发布 only when the route is public and on sale; refused with the server's reason;

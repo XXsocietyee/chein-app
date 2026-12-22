@@ -329,9 +329,35 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(form.chapters.first?.id == "s100")
     #expect(form.chapters.first?.nodes.first?.id == "s1000")
     #expect(form.tickets.first?.id == "s500")
-    // A list whose length differs keeps the page's own ids (those rows stay new).
+    // A row with no stored row at its place stays new; the matching one still takes its key.
     var other = topicSendForm()
     other.tickets.append(TopicEditorScreen.Ticket(id: "t2", name: "亲子票", price: 59, stock: 10, child: true, saleStart: "", saleEnd: "", note: ""))
     L18TopicForm.rekey(&other, to: stored)
-    #expect(other.tickets.map { $0.id } == ["t1", "t2"])
+    #expect(other.tickets.map { $0.id } == ["s500", "t2"])
+}
+
+/// The review's example: open the cloud draft, delete stop 1, add a stop at the end, save on this device only, open
+/// again. Both lists have three stops, but no stop takes another stop's key.
+@Test func rekeyNeverHandsAStoredKeyToAnotherStop() {
+    var stored = topicSendDraft()
+    stored.chapters[0].id = "s100"
+    stored.chapters[0].stops = [
+        L18TopicStop(name: "站一", address: "一号路", about: "", minutes: 30, id: "s1000"),
+        L18TopicStop(name: "站二", address: "二号路", about: "", minutes: 30, id: "s1001"),
+        L18TopicStop(name: "站三", address: "三号路", about: "", minutes: 30, id: "s1002")
+    ]
+    var form = topicSendForm()
+    form.chapters[0].id = "s100"
+    form.chapters[0].nodes = [
+        TopicEditorScreen.Stop(id: "s1001", name: "站二", addr: "二号路", game: "", desc: "", visit: 30, radius: 300, photos: 1),
+        TopicEditorScreen.Stop(id: "s1002", name: "站三", addr: "三号路", game: "", desc: "", visit: 30, radius: 300, photos: 1),
+        TopicEditorScreen.Stop(id: "page-n9", name: "新站", addr: "新路", game: "", desc: "", visit: 30, radius: 300, photos: 1)
+    ]
+    L18TopicForm.rekey(&form, to: stored)
+    #expect(form.chapters[0].nodes.map { $0.id } == ["s1001", "s1002", "page-n9"])
+    // A row without a stored key takes the key at its place only when name and address match.
+    form.chapters[0].nodes[2] = TopicEditorScreen.Stop(id: "page-n10", name: "站三", addr: "三号路", game: "", desc: "", visit: 30, radius: 300, photos: 1)
+    form.chapters[0].nodes[1].id = "page-n11"
+    L18TopicForm.rekey(&form, to: stored)
+    #expect(form.chapters[0].nodes.map { $0.id } == ["s1001", "page-n11", "s1002"])
 }

@@ -126,21 +126,46 @@ enum L18TopicForm {
         return out
     }
 
-    /// A restored cloud draft: its rows take the stored keys by order, list by list, only where the lengths agree (the
-    /// form was saved together with that stored state). Anything else keeps the page's ids and stays a new row.
+    /// A restored cloud draft: its rows get the stored keys back. A row that already has a stored key keeps it. Any
+    /// other row takes the key at its own place only when that stored row is not taken and holds the same content
+    /// (chapter: title; stop: name and address; ticket: name and price). Everything else stays a new row.
     static func rekey(_ form: inout TopicEditorScreen.Draft, to stored: L18TopicDraft) {
-        if form.chapters.count == stored.chapters.count {
-            for index in form.chapters.indices {
+        let chapterKeys: Set<String> = Set(stored.chapters.map(\.id).filter { !$0.isEmpty })
+        var takenChapters: Set<String> = Set(form.chapters.map(\.id)).intersection(chapterKeys)
+        let stopKeys: Set<String> = Set(stored.chapters.flatMap { $0.stops.map(\.id) }.filter { !$0.isEmpty })
+        var takenStops: Set<String> = Set(form.chapters.flatMap { $0.nodes.map(\.id) }).intersection(stopKeys)
+        for index in form.chapters.indices {
+            if !chapterKeys.contains(form.chapters[index].id), index < stored.chapters.count {
                 let row = stored.chapters[index]
-                if !row.id.isEmpty { form.chapters[index].id = row.id }
-                guard form.chapters[index].nodes.count == row.stops.count else { continue }
-                for stop in form.chapters[index].nodes.indices where !row.stops[stop].id.isEmpty {
-                    form.chapters[index].nodes[stop].id = row.stops[stop].id
+                if !row.id.isEmpty, !takenChapters.contains(row.id), row.title == form.chapters[index].title {
+                    form.chapters[index].id = row.id
+                    takenChapters.insert(row.id)
+                }
+            }
+            // Stops match against the stored chapter with this chapter's key (or the one at its place).
+            let storedChapter: L18TopicChapter? = stored.chapters.first { $0.id == form.chapters[index].id }
+                ?? (index < stored.chapters.count ? stored.chapters[index] : nil)
+            guard let storedChapter else { continue }
+            for stop in form.chapters[index].nodes.indices where !stopKeys.contains(form.chapters[index].nodes[stop].id) {
+                guard stop < storedChapter.stops.count else { continue }
+                let row = storedChapter.stops[stop]
+                let page = form.chapters[index].nodes[stop]
+                if !row.id.isEmpty, !takenStops.contains(row.id), row.name == page.name, row.address == page.addr {
+                    form.chapters[index].nodes[stop].id = row.id
+                    takenStops.insert(row.id)
                 }
             }
         }
-        if form.tickets.count == stored.tickets.count {
-            for index in form.tickets.indices where !stored.tickets[index].id.isEmpty { form.tickets[index].id = stored.tickets[index].id }
+        let ticketKeys: Set<String> = Set(stored.tickets.map(\.id).filter { !$0.isEmpty })
+        var takenTickets: Set<String> = Set(form.tickets.map(\.id)).intersection(ticketKeys)
+        for index in form.tickets.indices where !ticketKeys.contains(form.tickets[index].id) {
+            guard index < stored.tickets.count else { continue }
+            let row = stored.tickets[index]
+            if !row.id.isEmpty, !takenTickets.contains(row.id), row.name == form.tickets[index].name,
+               row.price == String(form.tickets[index].price) {
+                form.tickets[index].id = row.id
+                takenTickets.insert(row.id)
+            }
         }
     }
 }
