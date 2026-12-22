@@ -1027,8 +1027,8 @@
       "kinds": [
         "file"
       ],
-      "purpose": "Caches 'MetricKitPending': anonymous MetricKit crash/hang diagnostics and daily aggregate metrics (app version/build, OS, device model; no account, device id or location) waiting for upload; upload flag off by default (docs/questify-2026/METRICKIT.md)",
-      "retention": "Newest 20 files; removed after a 2xx or a permanent 4xx upload response; system may purge Caches",
+      "purpose": "Caches 'MetricKitPending': MetricKit diagnostic payloads (crash, hang, CPU, disk-write and launch diagnostics plus the two timestamps; no account, device id or location) waiting for POST api/app/diagnostics, which runs only for a signed-in member when /api/config/features appDiagnostics is true (docs/questify-2026/METRICKIT.md)",
+      "retention": "Newest 20 payloads and at most 2 MB; removed after code 200 (accepted or duplicate), or a 400/413 refusal of that single payload; kept on 503, login-required, rate limit and network errors; system may purge Caches",
       "deletion": "Not tied to account; not cleared on logout (no account data). Deleting the app removes it"
     },
     {
