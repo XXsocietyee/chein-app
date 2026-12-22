@@ -3,14 +3,16 @@ import XCTest
 
 final class ProfileOrderTimelineTests: XCTestCase {
     private let now = OrderLifecycleTime.date("2026-10-11 12:00:00")!
+    /// A phone on Beijing time: the step times are the source's China wall clock.
+    private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     private func order(_ fields: String) throws -> ProfileOrder {
         try JSONDecoder().decode(ProfileOrder.self, from: Data(("{\"id\":1," + fields + "}").utf8))
     }
-    private func ids(_ order: ProfileOrder) -> [String] { order.sourceTimeline(now: now).map(\.id) }
+    private func ids(_ order: ProfileOrder) -> [String] { order.sourceTimeline(now: now, zone: shanghai).map(\.id) }
 
     func testUnpaidOrderStopsAtAwaitingPayment() throws {
         let row = try order(#""registrationStatus":1,"paymentStatus":1,"createTime":"2026-10-01 09:05:00""#)
-        let steps = row.sourceTimeline(now: now)
+        let steps = row.sourceTimeline(now: now, zone: shanghai)
         XCTAssertEqual(steps.map(\.id), ["created", "payment"])
         XCTAssertEqual(steps[0].time, "2026-10-01 09:05")
         XCTAssertEqual(steps[1].labelKey, "orderLifecycle.timeline.awaitingPayment")
@@ -21,12 +23,12 @@ final class ProfileOrderTimelineTests: XCTestCase {
     func testCancelledUnpaidOrderStopsAtCancelled() throws {
         let row = try order(#""registrationStatus":3,"paymentStatus":0"#)
         XCTAssertEqual(ids(row), ["created", "cancelled"])
-        XCTAssertNil(row.sourceTimeline(now: now)[0].time)
+        XCTAssertNil(row.sourceTimeline(now: now, zone: shanghai)[0].time)
     }
 
     func testPaidOrderWaitsForStoreRedemption() throws {
         let row = try order(#""registrationStatus":2,"paymentStatus":2,"paymentTime":"2026-10-01 10:00:00","payableAmount":20,"cmsActivity":{"startDate":"2026-10-20 09:00:00","endDate":"2026-10-20 12:00:00"}"#)
-        let steps = row.sourceTimeline(now: now)
+        let steps = row.sourceTimeline(now: now, zone: shanghai)
         XCTAssertEqual(steps.map(\.id), ["created", "paid", "verification"])
         XCTAssertEqual(steps[1].labelKey, "orderLifecycle.timeline.paid")
         XCTAssertEqual(steps[1].time, "2026-10-01 10:00")
@@ -36,12 +38,12 @@ final class ProfileOrderTimelineTests: XCTestCase {
 
     func testFreePaidOrderUsesFreeRegistrationLabel() throws {
         let row = try order(#""registrationStatus":2,"paymentStatus":2,"totalAmount":0,"payableAmount":0"#)
-        XCTAssertEqual(row.sourceTimeline(now: now)[1].labelKey, "profile.orderParity.timeline.free")
+        XCTAssertEqual(row.sourceTimeline(now: now, zone: shanghai)[1].labelKey, "profile.orderParity.timeline.free")
     }
 
     func testVerifiedOrderShowsFirstScanAndRedemption() throws {
         let row = try order(#""registrationStatus":2,"paymentStatus":2,"verificationStatus":1,"verificationTime":"2026-10-05 08:00:00","firstSuccessfulScanAt":"2026-10-05 07:59:00","payableAmount":20"#)
-        let steps = row.sourceTimeline(now: now)
+        let steps = row.sourceTimeline(now: now, zone: shanghai)
         XCTAssertEqual(steps.map(\.id), ["created", "paid", "first_scan", "verification"])
         XCTAssertEqual(steps[2].time, "2026-10-05 07:59")
         XCTAssertEqual(steps[3].labelKey, "orderLifecycle.timeline.verified")
@@ -51,23 +53,23 @@ final class ProfileOrderTimelineTests: XCTestCase {
 
     func testRefundStepUsesPayoutTimeThenUpdateTime() throws {
         let refunded = try order(#""registrationStatus":2,"paymentStatus":2,"payableAmount":20,"refundApplication":{"payoutStatus":1,"status":1,"refundAmount":20,"payoutTime":"2026-10-06 09:00:00","updateTime":"2026-10-06 08:00:00"}"#)
-        let last = try XCTUnwrap(refunded.sourceTimeline(now: now).last)
+        let last = try XCTUnwrap(refunded.sourceTimeline(now: now, zone: shanghai).last)
         XCTAssertEqual(last.id, "refund"); XCTAssertEqual(last.labelKey, "profile.orderParity.timeline.refunded")
         XCTAssertEqual(last.time, "2026-10-06 09:00"); XCTAssertEqual(last.state, .done)
         let refunding = try order(#""registrationStatus":2,"paymentStatus":2,"payableAmount":20,"refundApplication":{"status":0,"refundAmount":20,"payoutTime":"","updateTime":"2026-10-06 08:00:00"}"#)
-        let step = try XCTUnwrap(refunding.sourceTimeline(now: now).last)
+        let step = try XCTUnwrap(refunding.sourceTimeline(now: now, zone: shanghai).last)
         XCTAssertEqual(step.labelKey, "orderLifecycle.timeline.refunding")
         XCTAssertEqual(step.time, "2026-10-06 08:00"); XCTAssertEqual(step.state, .current)
     }
 
     func testManualRefundShowsServerReasonOrDefault() throws {
         let withReason = try order(#""registrationStatus":2,"paymentStatus":2,"payableAmount":20,"manualRefundCaseStatus":"NO_REFUND","refundInfo":{"refundable":false,"reason":"Synthetic reason"}"#)
-        let steps = withReason.sourceTimeline(now: now)
+        let steps = withReason.sourceTimeline(now: now, zone: shanghai)
         XCTAssertEqual(steps.map(\.id), ["created", "paid", "verification", "manual_refund"])
         XCTAssertEqual(steps[2].labelKey, "profile.orderParity.timeline.notVerified"); XCTAssertNil(steps[2].timeKey)
         XCTAssertEqual(steps[3].label, "Synthetic reason"); XCTAssertNil(steps[3].labelKey); XCTAssertEqual(steps[3].state, .done)
         let pending = try order(#""registrationStatus":2,"paymentStatus":2,"payableAmount":20,"manualRefundCaseStatus":"OPEN""#)
-        let last = try XCTUnwrap(pending.sourceTimeline(now: now).last)
+        let last = try XCTUnwrap(pending.sourceTimeline(now: now, zone: shanghai).last)
         XCTAssertEqual(last.labelKey, "profile.orderParity.timeline.manualDefault"); XCTAssertEqual(last.state, .current)
     }
 

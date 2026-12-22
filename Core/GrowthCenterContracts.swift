@@ -171,9 +171,10 @@ public enum GrowthCenterFormatting {
     }
     public static func nonnegative(_ value: Int?) -> Int? { value.flatMap { $0 >= 0 ? $0 : nil } }
     public static func mileage(_ value: Double?) -> Double? { value.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } }
-    /// Backend wall-clock China time. Validate and display as supplied, with no device-zone shift.
-    /// Reject offset-bearing/ambiguous values rather than stripping a zone silently.
-    public static func badgeMoment(_ value: String?) -> String? {
+    /// Backend wall-clock China time, read in Beijing and validated strictly. Earning a badge happened to the player
+    /// (rule 1), so the moment is shown as `yyyy-MM-dd HH:mm` in `zone`, by default the phone's; on a phone on Beijing
+    /// time that is the text as supplied. Reject offset-bearing/ambiguous values rather than stripping a zone silently.
+    public static func badgeMoment(_ value: String?, zone: TimeZone = .autoupdatingCurrent) -> String? {
         guard let value, value.count == 19 else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -182,7 +183,12 @@ public enum GrowthCenterFormatting {
         formatter.dateFormat = value.contains("T") ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd HH:mm:ss"
         formatter.isLenient = false
         guard let date = formatter.date(from: value), formatter.string(from: date) == value else { return nil }
-        return String(value.prefix(16)).replacingOccurrences(of: "T", with: " ")
+        let write = DateFormatter()
+        write.locale = Locale(identifier: "en_US_POSIX")
+        write.calendar = Calendar(identifier: .gregorian)
+        write.timeZone = zone
+        write.dateFormat = "yyyy-MM-dd HH:mm"
+        return write.string(from: date)
     }
 }
 private extension KeyedDecodingContainer {

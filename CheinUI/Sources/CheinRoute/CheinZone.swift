@@ -4,7 +4,7 @@ import Foundation
 /// lane (approved 2026-12-22):
 ///
 /// 1. Things that happened to the player use the phone's zone (`player`): messages, posts and replies, walks, runs,
-///    check-ins, stamps, visits, notifications, orders (when one was placed or paid).
+///    check-ins, stamps, visits, notifications, orders (when one was placed or paid, and until when it must be paid).
 /// 2. Events and sessions use the zone of their place (`place(_:)`): the zone id the server sends for the item, else
 ///    Beijing.
 /// 3. A server day without a time of day, money statements (wallet months, income, invoices, settlements) and a day
