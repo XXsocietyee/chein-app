@@ -118,12 +118,15 @@ public struct JourneyReportLive: Sendable, Equatable {
     public var nodes: [JourneyReportLiveNode]
     /// The public topic link (`PlayerJourneyShare.url`); nil hides Share.
     public var shareURL: URL?
+    /// When the run finished (`completedAt`, else `endedAt`, as the server sent it). Formatted on the phone in the
+    /// page's language; `dateText` (server text, Chinese) is used only when this is nil.
+    public var finishedAt: Date?
 
     public init(
         account: String, legacy: Bool, result: Result?, finished: Bool, inProgress: Bool,
         dateText: String?, nodesText: String?, elapsedText: String?, score: Int?, rank: Int?,
         penaltyText: String?, backpackItems: Int?, runID: String?, activityID: String?, topicID: String?,
-        nodes: [JourneyReportLiveNode], shareURL: URL?
+        nodes: [JourneyReportLiveNode], shareURL: URL?, finishedAt: Date? = nil
     ) {
         self.account = account
         self.legacy = legacy
@@ -142,6 +145,7 @@ public struct JourneyReportLive: Sendable, Equatable {
         self.topicID = topicID
         self.nodes = nodes
         self.shareURL = shareURL
+        self.finishedAt = finishedAt
     }
 }
 
@@ -298,6 +302,21 @@ enum JourneyReportLiveMapping {
     static func https(_ raw: String?) -> String? {
         guard let value = text(raw), let url = URL(string: value), url.scheme == "https", url.host?.isEmpty == false else { return nil }
         return value
+    }
+
+    /// The date line: the real finish time formatted in both languages ("12月10日" / "Dec 10"), else the server's
+    /// `dateText` as it is (never parsed), else nil.
+    static func date(_ report: JourneyReportLive, timeZone: TimeZone = .current) -> CheinCopy? {
+        guard let at = report.finishedAt else { return copy(report.dateText) }
+        func day(_ locale: String) -> String {
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = Locale(identifier: locale)
+            formatter.timeZone = timeZone
+            formatter.setLocalizedDateFormatFromTemplate("MMMd")
+            return formatter.string(from: at)
+        }
+        return CheinCopy(zh: day("zh-Hans"), en: day("en_US"))
     }
 
     /// The page state for a loaded head: in-progress / legacy / normal.

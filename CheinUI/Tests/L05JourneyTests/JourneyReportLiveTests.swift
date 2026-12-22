@@ -236,3 +236,27 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
     #expect(!empty.applyRefresh(.loaded(report()), account: "7"))
     #expect(empty.report == nil)
 }
+
+// MARK: Date line (review 12-22, follow-up)
+
+@Test func liveReportDateUsesTheFinishTimeInBothLanguages() {
+    var head = report()
+    // 2026-12-10 12:00 UTC.
+    head.finishedAt = Date(timeIntervalSince1970: 1_796_904_000)
+    let utc = TimeZone(identifier: "UTC")!
+    let date = JourneyReportLiveMapping.date(head, timeZone: utc)
+    #expect(date?.zh == "12月10日")
+    #expect(date?.en == "Dec 10")
+    // The server's Chinese text is not used when a real time is there.
+    #expect(date?.en.contains("月") == false)
+}
+
+@Test func liveReportDateFallsBackToTheServerText() {
+    let head = report()
+    #expect(head.finishedAt == nil)
+    // Shown as sent, never parsed.
+    #expect(JourneyReportLiveMapping.date(head) == CheinCopy(zh: "12月10日", en: "12月10日"))
+    var bare = report()
+    bare.dateText = nil
+    #expect(JourneyReportLiveMapping.date(bare) == nil)
+}
