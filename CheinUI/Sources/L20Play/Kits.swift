@@ -422,25 +422,27 @@ struct TypeKit: View {
     @State private var cool = 0
     @State private var revealed = false
     @State private var verdict: (Bool, String, String)?
+    @FocusState private var focused: Bool
     private let hints = ["传统上海民居大门外圈用坚固的条石围框。", "“库”是“箍”的谐音。"]
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "文字问答", title: "石库门的“石库”指的是门框的什么材料？打一个字。", system: "bubble.left")
-            CheinField("把你找到的字填在这里", text: $text)
+            // The return key submits; 提交 and the return key both end editing so the result is not under the keyboard.
+            CheinTextField("把你找到的字填在这里", text: $text, submitLabel: .done, focus: $focused, onSubmit: submit)
                 .accessibilityLabel(Text(L20Copy.s("答案").text(lang)))
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(L20Copy.s("完成").text(lang)) { focused = false }
+                    }
+                }
             if hintLevel > 0 {
                 FidAHint(text: "提示 \(hintLevel)/\(hints.count)　\(hints[hintLevel - 1])", en: "Hint \(hintLevel)/\(hints.count)  \(L20Copy.s(hints[hintLevel - 1]).en)")
             }
             if verdict?.0 != true {
                 FidAHintRow(level: hintLevel, count: hints.count, action: revealHint)
-                PButton(cool > 0 ? "\(cool) 秒后重试" : "提交", en: cool > 0 ? "Retry in \(cool) s" : nil, enabled: cool == 0, reason: cool > 0 ? "线索核对冷却中，5 秒后可再次提交" : nil) {
-                    let trimmed = text.trimmingCharacters(in: .whitespaces)
-                    guard !trimmed.isEmpty else { session.report("先写下答案"); return }
-                    let ok = trimmed.contains("石")
-                    verdict = (ok, ok ? "对了" : "线索核对冷却中", ok ? "“石箍门”——大门外圈的那副石框。" : "线索核对冷却中，5 秒后可再次提交")
-                    if !ok { cool = 5 }
-                }
+                PButton(cool > 0 ? "\(cool) 秒后重试" : "提交", en: cool > 0 ? "Retry in \(cool) s" : nil, enabled: cool == 0, reason: cool > 0 ? "线索核对冷却中，5 秒后可再次提交" : nil) { submit() }
             }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, points: verdict.0 ? (revealed ? "+15 解谜分" : "+90 解谜分") : nil, retry: verdict.0 ? nil : { self.verdict = nil }, onContinue: onContinue)
@@ -454,8 +456,20 @@ struct TypeKit: View {
         }
     }
 
+    /// 提交 and the return key. An empty answer only shows 先写下答案, as before.
+    private func submit() {
+        guard cool == 0, verdict?.0 != true else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { session.report("先写下答案"); return }
+        focused = false
+        let ok = trimmed.contains("石")
+        verdict = (ok, ok ? "对了" : "线索核对冷却中", ok ? "“石箍门”——大门外圈的那副石框。" : "线索核对冷却中，5 秒后可再次提交")
+        if !ok { cool = 5 }
+    }
+
     private func revealHint() {
         if hintLevel >= hints.count {
+            focused = false
             text = "石"
             revealed = true
             verdict = (true, "看了答案", "这一站记为「看了答案」，解谜分减半。")
