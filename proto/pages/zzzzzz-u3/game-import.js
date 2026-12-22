@@ -158,6 +158,7 @@ ${PG} .u3-gi-foot{position:sticky;bottom:0;z-index:8;padding:22px 16px 26px;back
 ${PG} .u3-gi-two{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
 ${PG} .u3-gi-w,${PG} .u3-gi-gb{height:54px;border-radius:27px;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:7px;transition:transform .2s cubic-bezier(.2,.9,.25,1.1),background .25s,color .25s}
 ${PG} .u3-gi-w{background:#fff;color:#000}
+#phone:has(.asheet.on) ${PG} .u3-gi-foot{opacity:0;pointer-events:none;transition:opacity .15s}
 ${PG} .u3-gi-w[aria-disabled="true"]{background:#2c2c2e;color:#636366;cursor:default}
 ${PG} .u3-gi-gb{background:#1c1c1e;color:#fff}
 ${PG} .u3-gi-w:not([aria-disabled="true"]):active,${PG} .u3-gi-gb:active{transform:scale(.96)}
