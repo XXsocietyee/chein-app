@@ -346,19 +346,27 @@ struct RoamTicketCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The game tickets lay out both lines (own line and 继续) on top of each other and show one, so the ticket keeps
-    /// its height when the game pauses or ends, at every Dynamic Type size. Same font and grey: no new colour.
-    private var gameLine: some View {
-        let resume = ticket.continuing ?? RoamTickets.resume(page: ticket.page, kind: ticket.kind, sub: ticket.sub, paused: ticket.page)
+    /// A game ticket with its own line lays out both lines (own line and 继续 · own line) on top of each other and
+    /// shows one, so the ticket keeps its height when the game pauses or ends, at every Dynamic Type size. Without its
+    /// own line no empty line is reserved (owner, #753): 继续 shows only while paused; the 86 pt minimum holds the
+    /// height at normal sizes, at the largest sizes the row may grow by that one line. Same font and grey.
+    @ViewBuilder private var gameLine: some View {
         let paused = ticket.continuing != nil
-        return ZStack(alignment: .topLeading) {
-            L01Text(ticket.sub ?? CheinCopy(zh: " ", en: " "))
-                .opacity(paused ? 0 : 1)
-                .accessibilityHidden(paused)
-            if let resume {
+        Group {
+            if let sub = ticket.sub {
+                let resume = ticket.continuing ?? RoamTickets.resume(page: ticket.page, kind: ticket.kind, sub: sub, paused: ticket.page)
+                ZStack(alignment: .topLeading) {
+                    L01Text(sub)
+                        .opacity(paused ? 0 : 1)
+                        .accessibilityHidden(paused)
+                    if let resume {
+                        L01Text(resume)
+                            .opacity(paused ? 1 : 0)
+                            .accessibilityHidden(!paused)
+                    }
+                }
+            } else if let resume = ticket.continuing {
                 L01Text(resume)
-                    .opacity(paused ? 1 : 0)
-                    .accessibilityHidden(!paused)
             }
         }
         .font(.chein(.caption))
