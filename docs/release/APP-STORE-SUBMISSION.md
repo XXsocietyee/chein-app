@@ -6,6 +6,8 @@ One file for the person who fills in App Store Connect. Checked on 2026-12-22 ag
 
 **Updated 2026-12-22, evening, after the owner's decisions:** 1.0 goes out in mainland China and the United States together. The US sells a month pass and a year pass through Apple's In-App Purchase. China sells nothing in the app. The first US routes are published right after Apple's approval.
 
+**Open question for the owner:** a review of this file says the passes may be meant for the US **and** China. Until the owner answers, parts 1, 3, 5 and 7 keep "US only". Do not create the passes in App Store Connect before that.
+
 How to read this file:
 
 - Text in a grey box is ready to copy.
@@ -144,6 +146,7 @@ Every row marked Yes is **linked to the person** and **not used for tracking**.
 | Product interaction | Yes | **Analytics**, App Functionality | Usage events: page opened, search sent, play started and so on. Only after consent and sign-in. | `App/PlayerParityBViews.swift:23-45` | `api/analytics/events/batch` |
 | Other data types | Yes | App Functionality | Chinese ID card number, only when a host registers to publish | `Core/PublisherIdentityRegistration.swift:30` | `api/publisher/identity` |
 | Fitness (steps) | Declared, but **not collected in this build** | App Functionality | The step reader exists but is never switched on: `App/ReviewedPlayerWriteLeases.swift:1805` does not pass a value for it | `App/IPhonePedometerProvider.swift:17` | none |
+| Other data types: phone model and iOS version | **Yes, as soon as PR #718 is in.** Not sent before that. | App Functionality | Sign-in sends the model name (for example "iPhone 17") and the iOS version, for the list of signed-in devices. Not the name you gave your phone, and no device number. | PR #718, `SignInDeviceFields` | the sign-in routes; the list needs server PR #470 |
 | Device ID | Declared, but **not collected in this build** | App Functionality | The device check is part of the same switched-off step feature | `App/AppAttestStepAssertionProvider.swift` | the enrolment route is marked missing: `Core/ChinaReviewedRouteCapability.swift:1626` |
 | Crash, performance, other diagnostics | **No for this build** | – | iOS crash reports are kept on the phone. The upload stops because its route is not allowed. | `App/PlatformTelemetryWiring.swift:41-49` | `api/app/diagnostics` (not on the deployed server) |
 | Push token | Not collected | – | The app never asks Apple for one: the upload route is not allowed | `Core/DevicePushTokenUpload.swift:17` | none |
@@ -166,6 +169,8 @@ For the first submission, keep Fitness and Device ID ticked, so that App Store C
 ### Compared with the privacy file in the app
 
 `Resources/PrivacyInfo.xcprivacy` lists 17 types. Two do not happen in this build: Fitness (`:139`) and Device ID (`:151`). Diagnostics are not listed, which is right **only while the upload stays closed**. If the server flag `appDiagnostics` and the route are opened, add Crash Data, Performance Data and Other Diagnostic Data to both places first. Mark them linked, because the upload carries the person's sign-in.
+
+Phone model and iOS version (PR #718) belong to Other Data Types. That type is already in the privacy file (`:218`), linked and for App Functionality. The answer in App Store Connect stays the same, but the note above that entry names only the ID card number. PR #718 should add the phone model and iOS version to the note. The privacy policy must name them too (part 8, L1).
 
 User ID lists only App Functionality (`:25`). Usage events also carry it, so add Analytics there in the next code change. Until then, tick both in App Store Connect.
 
@@ -230,6 +235,9 @@ Where: Me > Pass. Choose a plan, tap Buy. "Restore Purchases" is on the same pag
 Please test with the sandbox. Our server accepts sandbox purchases for the review account.
 On other storefronts the app sells nothing. Tickets in the app are for events at real places and cannot be bought in this version.
 
+NOT AVAILABLE IN THIS VERSION
+The app file contains three small HTML games: City Monopoly, City Mist and City Orienteering (the HTML version). They are not available in this version. A link to one of them shows "Not available yet". No server setting switches them on; that needs a new version of the app, which we would submit for review.
+
 USER CONTENT (1.2)
 Report: use the "..." menu on a post, comment, club, topic or chat. Block: in the same menus. Blocked content is hidden at once. The list of blocked people is under Messages > "..." > Blocked. Texts and pictures are checked by the server, and reports go to our team.
 
@@ -250,6 +258,7 @@ Give the review account some content before review: one club, one event ticket, 
 
 - "or with Apple" under account deletion. The server cannot do it yet (part 8, C1).
 - "Texts and pictures are checked by the server" for people who sign in with Apple or by phone (part 8, C2).
+- The paragraph about the three HTML games: one way past the switch must be closed first (part 8, C12).
 - The whole purchase part: the pass page, the product names, the path "Me > Pass" and the sandbox for the review account (part 8, C11).
 - The first launch, guest pages, menus and paths above were read in the code, not on a phone. Walk through them once with the final build, outside China or with the phone region set to another country.
 
@@ -281,6 +290,7 @@ Checked against Apple's text at developer.apple.com on **2026-12-22**. That page
 | 2.1 Complete app | **FAIL** | Dead ends in part 8: C4, C5, C6, C7. The review account is OWNER. |
 | 2.1 Sample data | PASS for the check, with a rest | `tools/check_release_sample_data.py` finds nothing new. 103 older sample entries are still in the code. Release switches samples off (`CheinUI/Sources/CheinRoute/CheinData.swift`, `samplesAllowed`). |
 | 2.3 Accurate metadata | OWNER | Use the text in part 1. Do not use the old descriptions. |
+| 2.3.1 No hidden features | **Not proven** until C12 is fixed | The three HTML games are inside the app and meant to be closed. Part 3 tells Apple. Cleaner: leave `proto/games` out of the App Store build. That is a code change and is not done. |
 | 2.5.1 Public APIs | UNKNOWN | No private API was looked for in a built app. Apple requires Xcode 26 or later with the iOS 26 SDK. |
 | 2.5.4 Background | PASS | Only `location` (`Config/Info.plist:41`), only while a run is held (`App/SessionBackgroundLocationTracker.swift:42-47`) |
 | 3.1.1 In-app purchase | PASS in China, **not built yet** in the US | China: `Core/ReleaseCommerce.swift` (`v1NoPurchase = true`) closes payment, payout, withdrawal and virtual goods. US: passes through Apple, with "Restore Purchases". Part 8, C11. No tips are offered. |
@@ -289,7 +299,7 @@ Checked against Apple's text at developer.apple.com on **2026-12-22**. That page
 | 3.1.3(e) Real-world events | PASS for this build | Event tickets are used at a real place. None are sold in the app. |
 | 3.1.5 | Not relevant | In the current text this number is about cryptocurrency. None found. |
 | 4.2 Enough function | PASS for China, **risk in the US** | Native map, walks, camera, clubs, chat, widgets. During the review there is no US route. The reviewer can start a roam, read Chinese routes, and buy a pass, but the pass opens nothing nearby. Apple may ask what the buyer gets (2.1, 3.1.1). The notes in part 3 say it openly. **One real US route published before the submission lowers this risk more than any note.** |
-| 4.7 HTML games | PASS for the App Store build | `Config/Release.xcconfig:15` sets NO, `scripts/release/archive.sh` checks the built app, `CheinUI/Sources/L19Games/L19Root.swift:162-168` shows "Not available yet". The game files are still inside the app. |
+| 4.7 HTML games | **Not proven** until C12 is fixed | `Config/Release.xcconfig:15` sets NO, `scripts/release/archive.sh` checks the built app, `CheinUI/Sources/L19Games/L19Root.swift:162-168` shows "Not available yet". The game files are still inside the app, so the review notes name them as not available (part 3). |
 | 4.8 Sign in with Apple | PASS in the code | Offered beside the phone number. WeChat sign-in is off (`Config/OwnerValues.xcconfig:8`). Whether the production server has its Apple setting: UNKNOWN. Without it, sign-in with Apple fails. |
 | 5.1.1 (i) Privacy policy | **FAIL** | No public web address. In the US market the app shows "This document isn't available yet" for the terms and the policy. The Chinese policy leaves out much of part 2. Part 8, C4 and L1. |
 | 5.1.1 (ii) Consent and permission texts | PASS for the check, LAWYER for the words | `tools/check_info_plist_usage.py` passes. The location text also promises team sharing, which does not work yet. |
@@ -420,7 +430,7 @@ Fix: PR #480 is in the server's `master` since 2026-12-22, switched off. Still t
 **C3. The app points to payment outside the app (3.1.3).**
 `CheinUI/Sources/L13Orders/OrderDetailView.swift:348` says "请在小程序内完成支付 / Pay in the mini-program". The order steps repeat it (`:811`, `:841`, text in `CheinUI/Sources/L13Orders/StateGapCopy.swift:22`).
 Fix: say only "待支付 / Payment pending". Also change "Tickets from the mini-program show up here" (`CheinUI/Sources/L13Orders/StateKit.swift:28`) to "Your tickets show up here". PR #732 changes the first file, but only its look.
-Status 2026-12-22: fixed in PR #765, which is reviewed and waits for the next build. Not compiled yet.
+Status 2026-12-22: in batch 13 (`ui/batch-1222-b13` at `be7217f23`), which waits for its compile. Fixed by PR #765.
 
 **C4. Terms and privacy policy are missing for US phones (5.1.1, 2.1).**
 On a phone with the US region, the app picks the US market (`Core/UserMarket.swift:14-20`). `Core/SettingsSourceLegalCatalog.swift:8` then returns nothing, and the page says "This document isn't available yet" (`CheinUI/Sources/L15Account/LegalScreen.swift:62`). A reviewer in the US will probably see this.
@@ -429,21 +439,21 @@ Fix: add approved English texts for the US. Until then, show the Chinese text wi
 **C5. "Live support" opens a page that says messaging is unavailable (1.5, 2.1).**
 `CheinUI/Sources/L15Account/AboutScreen.swift:300` opens the chat page with a name but no conversation. `CheinUI/Sources/L06Messages/Catalog.swift:149-151` accepts only a real conversation number, so line 194 shows the message.
 Fix: hide the row and keep the phone number, or open a real support conversation. PR #711 adds support records but does not change this row.
-Status 2026-12-22: fixed in PR #765, which is reviewed and waits for the next build. Not compiled yet. The row now opens feedback, a call, or copies the number.
+Status 2026-12-22: in batch 13 (`ui/batch-1222-b13` at `be7217f23`), which waits for its compile. Fixed by PR #765. The row now opens feedback, a call, or copies the number.
 
 **C6. Two rows in About only pretend (2.1, 5.6).** `CheinUI/Sources/L15Account/AboutScreen.swift`
 - "Check for updates" waits a moment and always says "Up to date" (`:94-97`, `:176-182`). PR #712 is about updates, but does not change this file.
 - "Rate on the App Store" only shows a short message and opens nothing (`:104-106`).
 
 Fix: remove both rows for version 1.0, or connect them to the App Store page.
-Status 2026-12-22: fixed in PR #765, which is reviewed and waits for the next build. Not compiled yet. The update row is hidden. The rating row appears only when the app's Apple ID is set (part 8, D9).
+Status 2026-12-22: in batch 13 (`ui/batch-1222-b13` at `be7217f23`), which waits for its compile. Fixed by PR #765. The update row is hidden. The rating row appears only when the app's Apple ID is set (part 8, D9).
 
 **C7. Other dead ends (2.1).**
 - Official events that are open always say "Sign-up isn't available here yet" for a signed-in person (`App/CheinDataL11CheckoutLive.swift:184`). Fix: connect the existing sign-up, or remove the button.
 - "View profile" from a Square post opens "Couldn't find this player" (`CheinUI/Sources/L02Discover/Square.swift:1464`, `CheinUI/Sources/L06Messages/Catalog.swift:128-130`). Fix: use the live `member-profile` page with the member number.
 - The new event page does not use the paid-ticket rule. `App/CheinDataL11CheckoutLive.swift:153-161` offers "Sign up" for an event with only paid tickets; the next sheet then filters those tickets out (`App/RegistrationSheetView.swift:266`). Fix: use `ReleaseCommerce.hidesPaidSignUp`, as `App/ActivityDetailView.swift:846` does.
 
-Status 2026-12-22: the second and third points are fixed in PR #765 (not compiled yet). The first one, sign-up for official events, is being written on the branch `ui/official-event-signup-1222`.
+Status 2026-12-22: in batch 13 (`ui/batch-1222-b13` at `be7217f23`), which waits for its compile. PR #781 fixes the first point, PR #765 the other two.
 
 Each of these needs one look on a phone, because it was found by reading only.
 
@@ -458,7 +468,12 @@ Fix: name the company, ask before the first use, and list it in the policy. Or s
 
 - `contract_ratchet.py`: 11 new failing tests that are not on the accepted list, three of them in `test_support_contact_copy`. They were run on Linux, so repeat them on the build Mac.
 
-Status 2026-12-22: PR #765 removes the two text keys. The other two are open.
+Status 2026-12-22, run on batch 13 (`ui/batch-1222-b13` at `be7217f23`): the script **still stops**. PR #800 brought both files under their limits (7842 and 4031 lines), and the two text keys are gone. Three checks still fail:
+- `check_scaffold.py`: the Xcode project file is not the same as the one the generator makes. Run `python3 tools/generate_project.py` on the batch.
+- `check_design_lint.py`: new design rule breaks, among them 8 groups in the motion part, for example `App/PlayRetentionLayer.swift:83`.
+- `contract_ratchet.py`: 6 new failing tests: one each in `test_app_composition_root`, `test_check_english_copy` and `test_location_purpose_text`, and three in `test_support_contact_copy`.
+
+The other seven checks of the script pass on that commit.
 Fix: add the two texts or correct the check, move code out of the two files, and repair the 11 tests. Do not raise the limits or extend the list just to pass.
 
 **C10. Smaller corrections.**
@@ -469,6 +484,11 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 **C11. The US passes are not built yet.**
 Nothing in the app or on the server sells a pass through Apple today. Two draft PRs are being written since 2026-12-22, on the branches `feature/apple-pass-1222` (server) and `ui/apple-pass-1222` (app). They are needed for the US. If they are late, China can go first, because the passes are sold in the US only.
 Test before the submission: buy, close the app while paying, restore on a second phone, Ask to Buy, refund, the same Apple account with two Chein accounts.
+
+**C12. One way past the switch for the HTML games (2.3.1, 4.7).**
+The switch closes the three game pages. A theme preview does not ask it: `CheinUI/Sources/L19Games/L19Model.swift:320-325` allows the built-in game when the play page is opened with a theme and no real play. The theme list (`L19ThemePicker.swift:487`) and the look editor (`L19ThemeEditor.swift:471`) open it that way. It then loads the HTML City Orienteering game. Batch 13 has the same rule.
+No button or link that reaches these two pages in the App Store build was found, but that is not proof.
+Fix: in the App Store build, allow a theme preview only when `CheinCityGames.previewBuild` is on. Safer: also leave `proto/games` out of that build, so that nothing can open it. No PR found.
 
 ### B. Server releases
 
