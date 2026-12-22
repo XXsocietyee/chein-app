@@ -277,8 +277,25 @@ public struct L19CityPetBox: Codable, Sendable, Equatable {
     public init() {}
 }
 
+/// When the kept box of an account goes: only when the player signs out or deletes the account. An expired session keeps
+/// it (nothing was chosen by the player, and the box is stored per account, so nobody else sees it).
+public enum L19CityPetKeepRule {
+    public enum Leave: Sendable, Equatable {
+        /// The player signed out.
+        case signedOut
+        /// The session expired (token refused); the player did nothing.
+        case expired
+        /// The account deletion went through (accepted or completed).
+        case deleted
+    }
+
+    public static func forgets(_ leave: Leave) -> Bool {
+        leave != .expired
+    }
+}
+
 /// 它记得 and the letters, per account, only on this phone (UserDefaults). The app removes an account's box on sign-out
-/// and account deletion (`forget(account:)`, called from the live provider).
+/// and account deletion (`forget(account:)`, called from the live provider), and keeps it after an expired session.
 @MainActor public final class L19CityPetStore {
     public static let shared = L19CityPetStore(defaults: .standard)
 

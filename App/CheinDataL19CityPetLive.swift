@@ -9,8 +9,12 @@ import L19Games
 /// album (`api/roam/stamp/list`). No new endpoint, no write. Story endings are not on the shelf: the app has no
 /// account-wide endings read (only per topic and run).
 ///
-/// 它记得 and the letters stay on this phone (`L19CityPetStore`); this provider removes an account's box when that account
-/// signs out, expires or is deleted (all three end with `session.account` leaving that account).
+/// 它记得 and the letters stay on this phone (`L19CityPetStore`). An account's box goes when the player signs out or
+/// deletes the account, never when the session only expires (`L19CityPetKeepRule`):
+/// - sign-out: `AppSession.logout()` releases `expiredPages` before `account` becomes nil;
+/// - expiry: `expireIfMatching` holds `expiredPages` for that account before `account` becomes nil, so the box stays;
+/// - deletion: it ends through that same expiry path, so the compliance coordinator's `invalidateSession` calls
+///   `L19CityPetLive.accountDeleted(_:)` first (one line, listed under "Shared entries" in the PR).
 @MainActor final class L19CityPetLive: L19CityPetData {
     private weak var session: AppSession?
     private var lastAccount: String?
@@ -32,8 +36,17 @@ import L19Games
     }
 
     private func accountChanged(to key: String?) {
-        if let old = lastAccount, old != key { L19CityPetStore.shared.forget(account: old) }
-        lastAccount = key
+        defer { lastAccount = key }
+        guard let old = lastAccount, old != key else { return }
+        // Runs inside `account`'s willSet, after logout() released or expireIfMatching held `expiredPages`.
+        let leave: L19CityPetKeepRule.Leave = session?.expiredPages.isHeld == true ? .expired : .signedOut
+        if L19CityPetKeepRule.forgets(leave) { L19CityPetStore.shared.forget(account: old) }
+    }
+
+    /// Account deletion accepted or completed (`AccountComplianceCoordinator`, step `.freshLogin` or `.completed`): the
+    /// box goes even though the session ends through the expiry path.
+    static func accountDeleted(_ accountID: Int) {
+        if L19CityPetKeepRule.forgets(.deleted) { L19CityPetStore.shared.forget(account: String(accountID)) }
     }
 
     var l19CityPetAccount: String? {
