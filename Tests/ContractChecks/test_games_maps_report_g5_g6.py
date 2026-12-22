@@ -35,7 +35,7 @@ class G5Maps(unittest.TestCase):
             self.assertLess(body.index('L19GameMapsRelay.attach'), body.index('L19GameGuard.install'))
         for dismantle in ('static func dismantleUIView', 'static func dismantleNSView'):
             self.assertIn('L19GameMapsRelay.detach(from: controller)', block(shell, dismantle, '\n    }'))
-        self.assertIn('pageID: model.pageID)', shell)
+        self.assertIn('pageID: model.pageID', shell)
 
     def test_only_the_orienteering_pages_get_wx(self):
         maps = code(MAPS)

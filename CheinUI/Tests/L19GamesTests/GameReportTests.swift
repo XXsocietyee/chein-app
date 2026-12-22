@@ -57,20 +57,25 @@ private func complete(_ reason: L19ReportReason = .stuck, note: String = "", con
 
 @Test func reportSendsOncePerTap() {
     var flow = L19ReportFlow()
-    #expect(!flow.begin(L19ReportDraft()))
+    let began1 = flow.begin(L19ReportDraft())
+    #expect(!began1)
     #expect(flow.phase == .editing)
-    #expect(flow.begin(complete()))
+    let began2 = flow.begin(complete())
+    #expect(began2)
     #expect(flow.phase == .sending)
     // A second tap while sending does nothing.
-    #expect(!flow.begin(complete()))
+    let began3 = flow.begin(complete())
+    #expect(!began3)
     flow.finish(.failed)
     #expect(flow.phase == .failed)
     // Failed keeps the text and allows one more try.
-    #expect(flow.begin(complete()))
+    let began4 = flow.begin(complete())
+    #expect(began4)
     flow.finish(.sent(ticketNo: "CK20261222-000123"))
     #expect(flow.phase == .sent(ticketNo: "CK20261222-000123"))
     // Sent never sends again.
-    #expect(!flow.begin(complete()))
+    let began5 = flow.begin(complete())
+    #expect(!began5)
     // A late answer does not change a finished flow.
     flow.finish(.failed)
     #expect(flow.phase == .sent(ticketNo: "CK20261222-000123"))

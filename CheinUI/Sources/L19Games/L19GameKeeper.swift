@@ -133,6 +133,7 @@ final class L19GameKeeper {
         relay.nav = { _ in }
         relay.failed = {}
         relay.giveUp = {}
+        relay.picture?.report = { _, _ in }
         // Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.
         web.evaluateJavaScript(L19GamePause.pauseCall, completionHandler: nil)
         web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
