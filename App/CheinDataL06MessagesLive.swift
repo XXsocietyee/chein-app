@@ -17,7 +17,7 @@ final class L06MessagesLive: L06MessagesData {
     private var composeReview: SquareWorkspaceReview?
     /// Drafts read for editing, by post id, so the edit keeps its version and lifecycle.
     private var editDrafts: [Int: SquareWorkspaceDraft] = [:]
-    /// u3 消息: read, mute, hide, notices and invitations (see the u3 im-list MARK below).
+    /// u3 消息: read, mute, hide and invitations (see the u3 im-list MARK below).
     let u3Lists: U3ImListLive
 
     init(session: AppSession) {
@@ -330,7 +330,7 @@ enum L06MessagesLiveTime {
     }
 }
 
-// MARK: - u3 im-list · live actions, notices, invitations (U3ImListView finds them through `L06Live.data`)
+// MARK: - u3 im-list · live actions and invitations (U3ImListView finds them through `L06Live.data`)
 
 /// The u3 消息 page reads `L06Live.data as? U3ImListActions` (and the live invitation protocol), so the registered
 /// `L06MessagesLive` adopts them and hands each call to `U3ImListLive`. It does not adopt `U3ImListLiveNotices`: the
