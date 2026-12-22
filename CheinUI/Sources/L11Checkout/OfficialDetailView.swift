@@ -641,7 +641,7 @@ struct OfficialDetailView: View {
                     store.toast(t("编号已复制", "Reference number copied"))
                 }) { CheinPaperLeadIcon("doc.on.doc") }
                 CheinPaperRow(t("取消请求", "Cancel request"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("请求已取消", "Request cancelled"))
+                    store.toast(t("请求已取消", "Request canceled"))
                 }) { CheinPaperLeadIcon("stop.circle", tint: CheinPaper.danger) }
             }
             L11PaperNote(

@@ -897,7 +897,7 @@ struct OfficialOrganizerView: View {
                     store.toast(CheinCopy(zh: "已重新提交", en: "Submitted again").text(lang))
                 }
                 CheinButton(CheinCopy(zh: "取消请求", en: "Cancel request").text(lang), kind: .secondary, haptic: .warning) {
-                    store.toast(CheinCopy(zh: "请求已取消", en: "Request cancelled").text(lang))
+                    store.toast(CheinCopy(zh: "请求已取消", en: "Request canceled").text(lang))
                 }
                 Text(CheinCopy(zh: "已生效的内容不会撤销", en: "Changes already made are not undone").text(lang))
                     .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)

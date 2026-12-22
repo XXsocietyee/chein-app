@@ -823,7 +823,7 @@ struct L02OfficialOrganizer: View {
                 session.say(CheinCopy(zh: "已重新提交", en: "Submitted again"), lang)
             }
             CheinButton(l02ops("取消请求", "Cancel request", lang), kind: .secondary) {
-                session.say(CheinCopy(zh: "请求已取消", en: "Request cancelled"), lang)
+                session.say(CheinCopy(zh: "请求已取消", en: "Request canceled"), lang)
             }
             Text(l02ops("已生效的内容不会撤销", "Changes already made are not undone", lang))
                 .font(.chein(.caption))
