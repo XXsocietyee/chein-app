@@ -189,6 +189,11 @@ public final class L19CityPlay: ObservableObject {
     private var visibleToSend: Bool?
     private var createRequest: UUID?
     private var inviteRequests: [String: UUID] = [:]
+    /// One presence call is out; another one asked for meanwhile is sent right after it (`read`).
+    private var presenceInFlight = false
+    private var presenceAgain = false
+    /// Bumped on every switch change, so an answer to an older call never puts the switch back.
+    private var visibleEpoch = 0
     /// This player is leaving on their own: the team going away then needs no line.
     private var leaving = false
     /// Invite ids the pill already showed, so it shows each once.
@@ -270,6 +275,8 @@ public final class L19CityPlay: ObservableObject {
         announced = []
         safetyAvailable = true
         blockedRefs = []
+        presenceInFlight = false
+        presenceAgain = false
     }
 
     /// A route answered 404 or `CREW_OFF`: hide everything until the next sign-in.
@@ -351,16 +358,35 @@ public final class L19CityPlay: ObservableObject {
     }
 
     /// One presence call. Carries `visible` only right after the player answered or moved the switch.
+    /// One presence call at a time, so the server never sees two switch changes in the wrong order: a call asked for while
+    /// one is out is folded into a follow-up that carries the newest choice. The last choice wins.
     func read() async {
         guard let data, let scope, available else { return }
+        guard !presenceInFlight else {
+            presenceAgain = true
+            return
+        }
+        presenceInFlight = true
         let stamp = generation
         let sending = visibleToSend
+        let epoch = visibleEpoch
         let answer = await data.l19Presence(scope: scope, visible: sending)
-        guard generation == stamp, onScreen || sending != nil else { return }
+        // An answer from before a reset (sign-out, another account) must not clear the flag of a call made since.
+        guard generation == stamp else { return }
+        presenceInFlight = false
+        // The player moved the switch again while this call was out: its answer is older than the choice on screen.
+        let superseded = epoch != visibleEpoch
+        if presenceAgain || (superseded && visibleToSend != nil) {
+            presenceAgain = false
+            if case .success(let presence) = answer { apply(presence, keepVisible: true) }
+            await read()
+            return
+        }
+        guard onScreen || sending != nil else { return }
         switch answer {
         case .success(let presence):
             if visibleToSend == sending { visibleToSend = nil }
-            apply(presence)
+            apply(presence, keepVisible: superseded)
             phase = .ready
             if notice == .offline { notice = nil }
             // In a team, the team is read in the same rhythm: a seat fills, or the leader ended it.
@@ -381,9 +407,9 @@ public final class L19CityPlay: ObservableObject {
         }
     }
 
-    private func apply(_ presence: L19CityPresence) {
-        asked = presence.asked
-        if visibleToSend == nil { visible = presence.visible }
+    private func apply(_ presence: L19CityPresence, keepVisible: Bool = false) {
+        if !keepVisible { asked = presence.asked }
+        if visibleToSend == nil, !keepVisible { visible = presence.visible }
         people = presence.people.filter { !blockedRefs.contains($0.personRef) }
         count = presence.count
         slots = L19CityPlayRules.slots(previous: slots, people: people)
@@ -422,6 +448,7 @@ public final class L19CityPlay: ObservableObject {
         asked = true
         notice = nil
         visibleToSend = on
+        visibleEpoch += 1
         Task { await self.read() }
     }
 
@@ -513,7 +540,13 @@ public final class L19CityPlay: ObservableObject {
             case .success(let joined): self.adopt(joined)
             case .failure(.gone), .failure(.badRequest): self.notice = .codeWrong
             case .failure(.full): self.notice = .teamFull
-            case .failure(.alreadyInTeam), .failure(.changed), .failure(.timeout): await self.readTeam()
+            case .failure(.alreadyInTeam), .failure(.changed):
+                await self.readTeam()
+            case .failure(.timeout), .failure(.offline):
+                // Read first; when there is no team yet, say that it is not confirmed instead of showing nothing.
+                await self.readTeam()
+                guard self.generation == stamp else { return }
+                if self.team == nil { self.notice = .unsure }
             case .failure(let failure):
                 self.fail(failure)
                 if self.available { self.notice = .tryAgain }
@@ -638,8 +671,34 @@ public final class L19CityPlay: ObservableObject {
         let stamp = generation
         Task {
             if leavingCurrent, let team = self.team {
-                if case .failure(let failure) = await data.l19CrewLeave(teamID: team.teamID), failure != .gone {
+                // Leave only for an invite that is still open: by its time, then by a fresh list. Otherwise the player
+                // would lose both, and a leader would end the team for everyone.
+                var open = invite.expiresAt > Date()
+                if open {
+                    let lists = await data.l19Invites()
                     guard self.generation == stamp else { return }
+                    switch lists {
+                    case .success(let lists):
+                        open = lists.received.contains { $0.inviteID == invite.inviteID }
+                    case .failure(let failure):
+                        self.fail(failure)
+                        if self.available { self.notice = .tryAgain }
+                        self.busy = false
+                        return
+                    }
+                }
+                guard open else {
+                    self.invites.removeAll { $0.inviteID == invite.inviteID }
+                    self.notice = .inviteGone
+                    self.busy = false
+                    return
+                }
+                self.leaving = true
+                let left = await data.l19CrewLeave(teamID: team.teamID)
+                self.leaving = false
+                // The account may have changed while the leave was out: then nothing more is sent.
+                guard self.generation == stamp else { return }
+                if case .failure(let failure) = left, failure != .gone {
                     self.fail(failure)
                     if self.available { self.notice = .tryAgain }
                     self.busy = false
@@ -659,8 +718,13 @@ public final class L19CityPlay: ObservableObject {
             case .failure(.full):
                 self.invites.removeAll { $0.inviteID == invite.inviteID }
                 self.notice = .teamFull
-            case .failure(.alreadyInTeam), .failure(.changed), .failure(.timeout):
+            case .failure(.alreadyInTeam), .failure(.changed):
                 await self.readTeam()
+            case .failure(.timeout), .failure(.offline):
+                // Read first; with no team yet, say it is not confirmed instead of showing nothing.
+                await self.readTeam()
+                guard self.generation == stamp else { return }
+                if self.team == nil { self.notice = .unsure }
             case .failure(let failure):
                 self.fail(failure)
                 if self.available { self.notice = .tryAgain }

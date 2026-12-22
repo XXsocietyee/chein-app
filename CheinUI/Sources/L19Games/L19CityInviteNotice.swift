@@ -63,7 +63,8 @@ public struct L19CityInviteNotice: View {
                 joinedWith = invite.fromNickname
                 play.accept(invite, leavingCurrent: true)
             }
-            Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) {}
+            // The 8 seconds may be over while the question was open: the pill goes now and lives on as the number.
+            Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) { play.noticeShown() }
         } message: { _ in
             Text(L19CityChannelCopy.leaveForInviteDetail.text(lang))
         }
