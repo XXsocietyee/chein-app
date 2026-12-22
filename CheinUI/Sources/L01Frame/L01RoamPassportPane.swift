@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // ui-1 roam-tab · A2 (design/ui1-1222 `ui1-roam/index.html`, `.pct` `.let` `.st4` `.sea` `.tl3`): the mini-program
@@ -35,9 +36,9 @@ struct RoamPassportPane: View {
         if live {
             guard let passport else { return [] }
             return [
-                make("trips", passport.trips.map(String.init)),
-                make("shops", passport.shops.map(String.init)),
-                make("days", passport.days.map(String.init)),
+                make("trips", passport.trips.map { "\($0)" }),
+                make("shops", passport.shops.map { "\($0)" }),
+                make("days", passport.days.map { "\($0)" }),
                 make("km", passport.kilometers.map { String(format: "%.1f", $0) })
             ].compactMap { $0 }
         }

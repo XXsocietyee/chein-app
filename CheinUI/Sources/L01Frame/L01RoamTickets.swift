@@ -111,7 +111,7 @@ struct RoamTicketRow: View {
     }
 
     /// Previews and CheinHost show the TestFlight row (state `app-store` shows the three-ticket row).
-    private static var debugPreview: Bool {
+    @MainActor private static var debugPreview: Bool {
         #if DEBUG
         return L01Live.provider == nil
         #else
@@ -381,7 +381,7 @@ struct RoamTabBackdrop: View {
                         .frame(width: RoamTabTokens.meDot - 7, height: RoamTabTokens.meDot - 7)
                 }
                 .padding(.top, RoamTabTokens.meTop - (RoamTabTokens.meDot + 32) / 2)
-                    .transition(.opacity)
+                .transition(.opacity)
             }
         }
         .accessibilityHidden(true)
