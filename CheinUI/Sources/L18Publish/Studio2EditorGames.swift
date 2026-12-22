@@ -119,18 +119,20 @@ struct Studio2EditorGameCard: View {
     var game: Studio2GameRef
     var action: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         Button(action: action) {
+            // proto `.bk`: the grey block on the white paper, 12 / 14 pt inside, 4 / 14 pt margin.
             Studio2EditorGameRow(game: game, chosen: false)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, CheinSpace.bannerInset)
+                .padding(.vertical, CheinFormMetrics.fieldGap)
+                .background(palette.ground, in: CheinRadius.continuous(CheinRadius.m))
+                .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(.plain)
         .padding(.top, 4)
-        .padding(.bottom, 14)
+        .padding(.bottom, CheinSpace.bannerInset)
         .accessibilityHint(s2c("轻点更换玩法", "Tap to change the gameplay").text(lang))
     }
 }
@@ -139,32 +141,33 @@ struct Studio2EditorGameRow: View {
     var game: Studio2GameRef
     var chosen: Bool
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 64
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: CheinFormMetrics.fieldGap) {
             AsyncImage(url: game.cover.flatMap(URL.init(string:))) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                Image(systemName: "gamecontroller").font(.chein(.title3)).foregroundStyle(.secondary)
+                Image(systemName: "gamecontroller").font(.chein(.title3)).foregroundStyle(palette.textSecondary)
             }
             .frame(width: side, height: side)
-            .background(Color(uiColor: .tertiarySystemFill))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(palette.systemFill)
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(game.title).font(.chein(.body, weight: .semibold)).foregroundStyle(.primary)
+                Text(game.title).font(.chein(.body, weight: .semibold)).foregroundStyle(palette.textPrimary)
                 let detail = Studio2EditorGames.detail(game, en: lang == .en)
                 if !detail.isEmpty {
-                    Text(detail).font(.chein(.footnote)).foregroundStyle(.secondary)
+                    Text(detail).font(.chein(.footnote)).foregroundStyle(palette.textSecondary)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: CheinRadius.xs)
             if let word = Studio2EditorGames.statusWord(game.status, en: lang == .en) {
-                Text(word).font(.chein(.footnote, weight: .semibold)).foregroundStyle(.secondary)
+                Text(word).font(.chein(.footnote, weight: .semibold)).foregroundStyle(palette.textSecondary)
             }
             if chosen {
-                Image(systemName: "checkmark").font(.chein(.body, weight: .semibold)).foregroundStyle(.primary)
+                Image(systemName: "checkmark").font(.chein(.body, weight: .semibold)).foregroundStyle(palette.textPrimary)
                     .accessibilityHidden(true)
             }
         }
@@ -182,6 +185,7 @@ struct Studio2EditorGamePicker: View {
     var onDone: (Studio2GameRef) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @State private var chosen: Studio2GameRef?
     @State private var query = ""
     @State private var pushed: L18Route?
@@ -189,6 +193,8 @@ struct Studio2EditorGamePicker: View {
     var body: some View {
         CheinNavigationRoot {
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(palette.ground.ignoresSafeArea())
                 .navigationTitle(s2c("玩法模板", "Gameplay templates").text(lang))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -216,49 +222,56 @@ struct Studio2EditorGamePicker: View {
             dismiss()
         })
         .presentationDetents([.large])
-        .tint(.primary)
-        .environment(\.colorScheme, .light)
-        .preferredColorScheme(.light)
+        .studio2Sheet()
+        .cheinMerchantSide()
         .onAppear { chosen = pick.current }
     }
 
     @ViewBuilder private var content: some View {
         if list.signedOut {
-            ContentUnavailableView {
-                Label(s2c("未登录", "Not signed in").text(lang), systemImage: "person.crop.circle")
-            } actions: {
-                Button(s2c("登录", "Sign in").text(lang), action: onSignIn).buttonStyle(.cheinPrimary)
-            }
+            L18Cuv(
+                icon: "person.crop.circle",
+                title: s2c("未登录", "Not signed in"),
+                button: s2c("登录", "Sign in"),
+                action: onSignIn
+            )
         } else if list.failed {
-            ContentUnavailableView {
-                Label(s2c("模板加载失败", "Couldn’t load templates").text(lang), systemImage: "exclamationmark.triangle")
-            } actions: {
-                Button(s2c("重试", "Try again").text(lang), action: onRetry).buttonStyle(.cheinPrimary)
-            }
+            L18Cuv(
+                icon: "exclamationmark.triangle",
+                title: s2c("模板加载失败", "Couldn’t load templates"),
+                button: s2c("重试", "Try again"),
+                action: onRetry
+            )
         } else {
             let mine = Studio2EditorGameList.rows(list.mine)
             let searching = mine.count > Studio2EditorGames.searchThreshold
-            let lists = List {
-                Section(s2c("我的模板", "My templates").text(lang)) {
-                    Button { pushed = L18Route("template-editor", params: ["from": "story"]) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "plus")
-                            Text(s2c("创建玩法", "Create gameplay").text(lang))
-                            Spacer()
-                            Image(systemName: "chevron.forward").font(.chein(.footnote, weight: .semibold)).foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
+            let lists = ScrollView {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    CheinFormGroupTitle(s2c("我的模板", "My templates").text(lang))
+                    Studio2Card {
+                        Button { pushed = L18Route("template-editor", params: ["from": "story"]) } label: {
+                            HStack(spacing: CheinFormMetrics.fieldGap) {
+                                Image(systemName: "plus")
+                                Text(s2c("创建玩法", "Create gameplay").text(lang))
+                                Spacer()
+                                Image(systemName: "chevron.forward").font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(palette.textTertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(palette.textPrimary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinFormMetrics.rowHeight)
+                            .contentShape(Rectangle())
                         }
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        .buttonStyle(Studio2RowPress())
+                        rows(list.mine, Studio2EditorGames.filter(mine, query: query))
                     }
-                    .buttonStyle(.plain)
-                    rows(list.mine, Studio2EditorGames.filter(mine, query: query))
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent)
+                .padding(.bottom, CheinSpace.sectionTop)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Color(uiColor: .systemGroupedBackground))
             if searching {
                 lists.searchable(text: $query, prompt: s2c("搜索模板", "Search templates").text(lang))
             } else {
@@ -271,6 +284,9 @@ struct Studio2EditorGamePicker: View {
         if case .loading = load {
             ForEach(0..<3, id: \.self) { _ in
                 Studio2EditorGameRow(game: Studio2GameRef(templateID: 0, title: "模板名称占位", players: "2–4", minutes: 20), chosen: false)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinFormMetrics.fieldGap)
+                    .overlay(alignment: .top) { Studio2Hairline() }
                     .redacted(reason: .placeholder)
                     .accessibilityHidden(true)
             }
@@ -278,9 +294,12 @@ struct Studio2EditorGamePicker: View {
             ForEach(shown, id: \.templateID) { game in
                 Button { chosen = game } label: {
                     Studio2EditorGameRow(game: game, chosen: chosen?.templateID == game.templateID)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, CheinFormMetrics.fieldGap)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(Studio2RowPress())
+                .overlay(alignment: .top) { Studio2Hairline() }
             }
         }
     }
