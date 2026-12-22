@@ -60,7 +60,11 @@ extension EnvironmentValues {
                 }
             }
             .sheet(isPresented: $panel) {
-                if let model { TeamSocialPanel(model: model, nodeID: nodeID, onFollow: { id in panel = false; onFollow(id) }) }
+                if let model {
+                    // Self-check: a sheet blocks the pause cover below it, so a member with the panel open sees the pause here.
+                    TeamSocialPanel(model: model, nodeID: nodeID, onFollow: { id in panel = false; onFollow(id) })
+                        .overlay { if model.state.blocksMember { TeamSocialPauseCover(state: model.state) } }
+                }
             }
             .fullScreenCover(isPresented: Binding(get: { model?.state.blocksMember == true }, set: { _ in })) {
                 if let model { TeamSocialPauseCover(state: model.state) }
