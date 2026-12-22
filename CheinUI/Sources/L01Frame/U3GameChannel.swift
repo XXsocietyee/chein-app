@@ -29,6 +29,7 @@ public struct L01GameChannel: View {
                 signIn: { visit.signIn() }
             ))
             #if os(iOS)
+            // native-ok: the approved page brings its own back bar; pushed pages keep the system bar and the edge swipe
             .toolbar(.hidden, for: .navigationBar)
             #endif
         } destination: { route in
