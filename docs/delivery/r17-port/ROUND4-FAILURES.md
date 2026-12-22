@@ -28,3 +28,30 @@ Nothing to fix on `ui/batch-r17-launch-1222`; no test was edited.
 Not proven, only likely: four classes fail with the same UIKit `InvalidTransition` and the favourites / avatar ones with
 `notConfigured`. That pattern fits the runner (first all-Intel run, x86 simulator) or launch-line state, not r17. A run of the
 same shard on the launch line itself (b19) would settle it; its runs so far stopped at core-linux, so they give no appunit answer.
+
+## Round 4 appunit 02 (14 of 2060) and 03 (22 of 2101)
+
+Logs `/tmp/claude-501/au02.log`, `/tmp/claude-501/au03.log`. Same two patterns as shard 04; none of these test files changed in r17.
+
+| Pattern | Classes | Verdict |
+|---|---|---|
+| A. favourites reader `notConfigured` | ProfileSettingsFavorites 10, ProfileFavoriteTopicRead 1 (02); ProfileFavoriteDetail 16 (03); ProfileFavoritesRead 6 (04) | **OLD, cause confirmed** (below) |
+| B. screen did not settle / `InvalidTransition` | RoamHomeResumeEntryRecovery 1, RoamPlaceDetailReadLifetime 2 (02); PlayBranchHistoryFixtureHandshake 2, RoamAnniversaryHistoryRecovery 2 (03) | **OLD**, not proven; same as the four shard 04 classes, most likely the Intel x86 simulator |
+| Release audit | ReleasePlayerServiceAuditTests 2: `signupDocument` non-nil | **OLD**: launch line `2fdb7f3a1` (QA-059). Tests build with Base.xcconfig; Release.xcconfig leaves `QUESTIFY_SIGNUP_NOTICE_URL` empty, so the store build has nil. The launch-line owner decides; the test is not touched |
+
+**A, the mechanism.** Since launch line `6e3389c38` (QA-119, 12-20) the saved-post list reads
+`GET api/v1/community/me/bookmarks` (`Core/AccountCollectionService.swift`), not `api/creativesquare/list`. The
+favourites approval (`ProfileFavoritesReadRoute.paths`) still lists only `api/topic/like_list` and
+`api/creativesquare/list`. A query-bearing `api/v1/community/*` request passes the composition root's early query
+gate only through `admitsPlayerWriteQuery` (`App/AppCompositionRoot.swift`), which requires
+`deployment.playerWritesEnabled`. Production builds the deployment with `productionGatesEnabled` and
+`playerWritesEnabled` (as `AcceptanceR2GateTests` does); `ProfileFavoritesHarness` builds it with neither, so the
+transport refuses the bookmarks read and the reader reports `notConfigured`. Not r17 code.
+
+**A, the harness fix is not made yet.** Turning on `playerWritesEnabled` in the harness is what production has,
+but it opens every player write route too. `testTransportDefaultNilAndWrongRequestsDispatchNothing` passes today
+and asserts that `api/topic/like` is refused through this harness; with player writes on it may be admitted.
+Without a local AppUnit run that cannot be checked, so the change waits for a decision: (1) set
+`playerWritesEnabled: true` in the harness and let the next CI run show whether that test still holds, or (2) the
+launch-line session adds a community-read approval for the bookmarks route to the favourites grant. No assertion
+was changed.
