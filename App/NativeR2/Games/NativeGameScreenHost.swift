@@ -322,6 +322,7 @@ extension PlayKitScreen {
                 if let feedback = projection.feedback, !feedback.isEmpty, nativeWrongReply == nil {
                     Text(verbatim: feedback).fixedSize(horizontal: false, vertical: true)
                 }
+                PlayKitCloseHintLine(count: projection.closeHint)
                 nativeOutcomeExtras
             } header: {
                 Text("nativeGames.result.title")
