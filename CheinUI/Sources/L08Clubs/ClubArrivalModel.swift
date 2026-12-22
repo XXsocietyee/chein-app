@@ -27,17 +27,18 @@ public struct ClubArrivalPosition: Equatable, Sendable {
     }
 }
 
-/// What the server's yes carries: the time and 第 N 次 come only from here.
+/// What the server's yes carries: the time and 第 N 次 come only from here. The yes is the stamp; time and count
+/// are extras, shown only when they came.
 public struct ClubArrivalStamp: Equatable, Sendable {
-    public let at: Date
+    public let at: Date?
     /// `inPerson.count`.
-    public let visits: Int
+    public let visits: Int?
     /// `inPerson.remainingToNext`.
     public let remainingToNext: Int?
     /// `alreadyCheckedIn`: the first stamp is shown again.
     public let already: Bool
 
-    public init(at: Date, visits: Int, remainingToNext: Int? = nil, already: Bool = false) {
+    public init(at: Date?, visits: Int?, remainingToNext: Int? = nil, already: Bool = false) {
         self.at = at
         self.visits = visits
         self.remainingToNext = remainingToNext
@@ -49,8 +50,8 @@ public struct ClubArrivalStamp: Equatable, Sendable {
 public enum ClubArrivalAnswer: Equatable, Sendable {
     /// The only yes.
     case stamped(ClubArrivalStamp)
-    /// Metres still to go into the 200 m circle.
-    case tooFar(metres: Int)
+    /// Metres still to go into the 200 m circle; nil when the server sent no distance (never invented).
+    case tooFar(metres: Int?)
     case tooEarly(opensAt: Date?)
     /// The fix was not good enough (or the event has no meeting point): the leader's code works.
     case positionUnclear
@@ -64,8 +65,10 @@ public enum ClubArrivalAnswer: Equatable, Sendable {
     case signedOut
     /// The switch is off or the event can't take arrivals.
     case notOpen
-    /// Anything else (write not recorded, unknown code): try again.
+    /// A real refusal (write not recorded, unknown code): try again.
     case failed
+    /// Sent, but no answer came back: it may have been stamped. Holding again finds out (the server is idempotent).
+    case noAnswer
 
     public var isYes: Bool { if case .stamped = self { return true } else { return false } }
 
@@ -73,8 +76,8 @@ public enum ClubArrivalAnswer: Equatable, Sendable {
     public static func from(errorCode: String?, httpCode: Int? = nil, distanceM: Int? = nil, radiusM: Int? = nil, opensAt: Date? = nil) -> ClubArrivalAnswer {
         switch errorCode ?? "" {
         case "CHECKIN_TOO_FAR":
-            let radius = radiusM ?? 200
-            return .tooFar(metres: max(1, (distanceM ?? radius + 1) - radius))
+            guard let distanceM else { return .tooFar(metres: nil) }
+            return .tooFar(metres: max(1, distanceM - (radiusM ?? 200)))
         case "CHECKIN_TOO_EARLY": return .tooEarly(opensAt: opensAt)
         case "CHECKIN_CLOSED": return .ended
         case "CHECKIN_NOT_ELIGIBLE": return .notSignedUp
@@ -122,22 +125,22 @@ final class ClubArrivalLoop: ClubArrivalSource {
         return Self.answer(await data.checkIn(activityID: id, groupCode: code))
     }
 
-    /// The loop's outcome → the page's answer. A yes needs the time and 第 N 次 from the server, or it is no yes.
+    /// The loop's outcome → the page's answer. The server's yes stays a yes; time and 第 N 次 only when they came.
     static func answer(_ outcome: L08CheckinOutcome) -> ClubArrivalAnswer {
         switch outcome {
         case .checkedIn(let stamp):
-            guard let at = stamp.checkedInAt, let visits = stamp.inPersonCount else { return .failed }
-            return .stamped(ClubArrivalStamp(at: at, visits: visits, remainingToNext: stamp.remainingToNext, already: stamp.alreadyCheckedIn))
+            return .stamped(ClubArrivalStamp(at: stamp.checkedInAt, visits: stamp.inPersonCount,
+                                             remainingToNext: stamp.remainingToNext, already: stamp.alreadyCheckedIn))
         case .tooFar(let distance, _):
-            return .tooFar(metres: max(1, (distance ?? 201) - 200))
+            return .tooFar(metres: distance.map { max(1, $0 - 200) })
         case .tooEarly(let opensAt, _): return .tooEarly(opensAt: opensAt)
         // No permission or no fix (nothing was sent), or a fix worse than the server takes: the leader's code works.
         case .noLocation, .inaccurate: return .positionUnclear
         case .off: return .notOpen
         case .signedOut: return .signedOut
         case .rejected(let code, _): return ClubArrivalAnswer.from(errorCode: code)
-        // Sent but not confirmed (offline, malformed): claim nothing; the server is idempotent, so holding again is safe.
-        case .unknown: return .failed
+        // Sent but not confirmed (offline, malformed): claim nothing either way; the server is idempotent, so holding again finds out.
+        case .unknown: return .noAnswer
         }
     }
 }
@@ -375,11 +378,15 @@ struct ClubArrivalWords: Equatable {
             return ClubArrivalWords(title: CheinCopy(zh: "到了就按住", en: "Hold when you're here"),
                                     detail: CheinCopy(zh: "只在按下时看一次位置，不保存", en: "Location is read once, while you hold. Not saved."), action: nil)
         case .some(.stamped(let stamp)):
-            let time = ClubArrivalClock.time(stamp.at, zone: zone)
-            return ClubArrivalWords(title: CheinCopy(zh: "你到了", en: "You're here"),
-                                    detail: CheinCopy(zh: "\(time) · 第 \(stamp.visits) 次亲临现场", en: "\(time) · in person, time \(stamp.visits)"), action: nil)
+            // Only what the server sent: the time, 第 N 次, both, or nothing.
+            let time = stamp.at.map { ClubArrivalClock.time($0, zone: zone) }
+            let zh = [time, stamp.visits.map { "第 \($0) 次亲临现场" }].compactMap { $0 }.joined(separator: " · ")
+            let en = [time, stamp.visits.map { "in person, time \($0)" }].compactMap { $0 }.joined(separator: " · ")
+            return ClubArrivalWords(title: CheinCopy(zh: "你到了", en: "You're here"), detail: CheinCopy(zh: zh, en: en), action: nil)
         case .some(.tooFar(let metres)):
-            return ClubArrivalWords(title: CheinCopy(zh: "还差 \(L08ArrivalOutcome.distance(metres, zh: true))", en: "\(L08ArrivalOutcome.distance(metres, zh: false)) to go"),
+            let title = metres.map { CheinCopy(zh: "还差 \(L08ArrivalOutcome.distance($0, zh: true))", en: "\(L08ArrivalOutcome.distance($0, zh: false)) to go") }
+                ?? CheinCopy(zh: "还没到集合点", en: "Not at the meeting point yet")
+            return ClubArrivalWords(title: title,
                                     detail: CheinCopy(zh: "集合点在\(place.zh)", en: "Meeting point: \(place.en)"), action: .meetingPoint)
         case .some(.tooEarly(let opensAt)):
             let title = opensAt.map { CheinCopy(zh: "\(ClubArrivalClock.time($0, zone: zone)) 起可以盖章", en: "Stamping opens at \(ClubArrivalClock.time($0, zone: zone))") }
@@ -412,6 +419,9 @@ struct ClubArrivalWords: Equatable {
         case .some(.failed):
             return ClubArrivalWords(title: CheinCopy(zh: "没盖上", en: "Not stamped"),
                                     detail: CheinCopy(zh: "再按一次", en: "Hold again"), action: .retry)
+        case .some(.noAnswer):
+            return ClubArrivalWords(title: CheinCopy(zh: "没收到回答", en: "No answer yet"),
+                                    detail: CheinCopy(zh: "再按一次就知道", en: "Hold again to find out"), action: .retry)
         }
     }
 }

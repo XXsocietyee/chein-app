@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 import Testing
 @testable import L08Clubs
@@ -89,7 +90,7 @@ private func sh(_ text: String) -> Date {
 
 @Test func onlyTheYesIsAYes() {
     let answers: [ClubArrivalAnswer] = [.tooFar(metres: 10), .tooEarly(opensAt: nil), .positionUnclear, .noPermission, .ended,
-                                        .notSignedUp, .wrongCode, .offline, .signedOut, .notOpen, .failed]
+                                        .notSignedUp, .wrongCode, .offline, .signedOut, .notOpen, .failed, .noAnswer, .tooFar(metres: nil)]
     for answer in answers { #expect(!answer.isYes) }
     #expect(ClubArrivalAnswer.stamped(ClubArrivalStamp(at: Date(), visits: 1)).isYes)
 }
@@ -272,9 +273,9 @@ private func sh(_ text: String) -> Date {
     }
     let copy = CheinCopy(zh: "", en: "")
     #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: at, count: 7))) == .stamped(ClubArrivalStamp(at: at, visits: 7, remainingToNext: 3)))
-    // No time or no count from the server: no stamp.
-    #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: nil, count: 7))) == .failed)
-    #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: at, count: nil))) == .failed)
+    // The server stamped: a yes, with only what came.
+    #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: nil, count: 7))) == .stamped(ClubArrivalStamp(at: nil, visits: 7, remainingToNext: 3)))
+    #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: at, count: nil))) == .stamped(ClubArrivalStamp(at: at, visits: nil, remainingToNext: 3)))
     #expect(ClubArrivalLoop.answer(.tooFar(distanceM: 1400, message: copy)) == .tooFar(metres: 1200))
     #expect(ClubArrivalLoop.answer(.tooEarly(opensAt: at, message: copy)) == .tooEarly(opensAt: at))
     #expect(ClubArrivalLoop.answer(.noLocation) == .positionUnclear)
@@ -284,5 +285,69 @@ private func sh(_ text: String) -> Date {
     #expect(ClubArrivalLoop.answer(.rejected(code: "CHECKIN_CODE_INVALID", message: copy)) == .wrongCode)
     #expect(ClubArrivalLoop.answer(.rejected(code: "CHECKIN_NOT_ELIGIBLE", message: copy)) == .notSignedUp)
     #expect(ClubArrivalLoop.answer(.rejected(code: "CHECKIN_CLOSED", message: copy)) == .ended)
-    #expect(ClubArrivalLoop.answer(.unknown(message: copy)) == .failed)
+    #expect(ClubArrivalLoop.answer(.unknown(message: copy)) == .noAnswer)
+}
+
+// MARK: review on #777: never say more than the server did
+
+private let shanghaiZone = TimeZone(identifier: "Asia/Shanghai")!
+private func say(_ answer: ClubArrivalAnswer) -> ClubArrivalWords {
+    ClubArrivalWords.of(answer, place: CheinCopy(zh: "外白渡桥北堍", en: "Garden Bridge"), startLine: CheinCopy(zh: "", en: ""), zone: shanghaiZone)
+}
+
+@Test func tooFarWithoutADistanceInventsNone() {
+    let copy = CheinCopy(zh: "", en: "")
+    #expect(ClubArrivalLoop.answer(.tooFar(distanceM: nil, message: copy)) == .tooFar(metres: nil))
+    #expect(ClubArrivalAnswer.from(errorCode: "CHECKIN_TOO_FAR") == .tooFar(metres: nil))
+    let words = say(.tooFar(metres: nil))
+    #expect(words.title.zh == "还没到集合点")
+    #expect(words.title.en == "Not at the meeting point yet")
+    #expect(words.detail.zh == "集合点在外白渡桥北堍")
+    #expect(words.action == .meetingPoint)
+}
+
+@Test func checkedInWithoutACountIsStillAYes() {
+    let at = Date(timeIntervalSince1970: 1_798_197_120) // 19:12 in Shanghai
+    let words = say(.stamped(ClubArrivalStamp(at: at, visits: nil)))
+    #expect(ClubArrivalAnswer.stamped(ClubArrivalStamp(at: at, visits: nil)).isYes)
+    #expect(words.title.zh == "你到了")
+    #expect(words.detail.zh == "19:12")
+}
+
+@Test func checkedInWithoutATimeIsStillAYes() {
+    #expect(say(.stamped(ClubArrivalStamp(at: nil, visits: 7))).title.zh == "你到了")
+    #expect(say(.stamped(ClubArrivalStamp(at: nil, visits: 7))).detail.zh == "第 7 次亲临现场")
+    #expect(say(.stamped(ClubArrivalStamp(at: nil, visits: nil))).detail.zh == "")
+    #expect(say(.stamped(ClubArrivalStamp(at: Date(timeIntervalSince1970: 1_798_197_120), visits: 7))).detail.zh == "19:12 · 第 7 次亲临现场")
+}
+
+@Test func noAnswerIsNotARefusal() {
+    #expect(say(.noAnswer).title.zh == "没收到回答")
+    #expect(say(.noAnswer).detail.zh == "再按一次就知道")
+    #expect(say(.noAnswer).title.en == "No answer yet")
+    #expect(say(.noAnswer).action == .retry)
+    #expect(say(.failed).title.zh == "没盖上")
+    #expect(ClubArrivalCode.offered(signedUp: true, answer: .noAnswer))
+}
+
+/// The club-loop layer answering "sent, nothing came back" to both check-ins.
+@MainActor
+private final class SilentLoop: L08ClubLoopData {
+    func isOn(_ feature: L08ClubLoopFeature) async -> Bool { true }
+    func rsvp(activityID: Int) async -> CheinLoad<L08EventRsvp> { .loading }
+    func reply(activityID: Int, choice: L08RsvpChoice) async -> L08LoopWrite<L08EventRsvp> { .off }
+    func calendar(clubID: Int?, past: Bool) async -> CheinLoad<[L08CalendarRow]> { .loading }
+    func calendarSubscription(clubID: Int?) async -> CheinLoad<L08CalendarSubscription> { .loading }
+    func subscribeCalendar(clubID: Int?) async -> L08LoopWrite<L08CalendarSubscription> { .off }
+    func unsubscribeCalendar(clubID: Int?) async -> L08LoopWrite<L08CalendarSubscription> { .off }
+    func checkIn(activityID: Int) async -> L08CheckinOutcome { .unknown(message: CheinCopy(zh: "", en: "")) }
+    func checkIn(activityID: Int, groupCode: String) async -> L08CheckinOutcome { .unknown(message: CheinCopy(zh: "", en: "")) }
+    func medals() async -> CheinLoad<L08MedalBoard> { .loading }
+}
+
+@MainActor
+@Test func unknownAfterAHoldAndAfterACode() async {
+    let loop = ClubArrivalLoop(SilentLoop())
+    #expect(await ClubArrivalCheck.run(source: loop, eventID: "100") == .noAnswer)
+    #expect(await loop.checkIn(eventID: "100", code: "K7Q3MZ") == .noAnswer)
 }

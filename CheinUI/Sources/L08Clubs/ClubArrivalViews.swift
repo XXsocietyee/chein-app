@@ -433,7 +433,7 @@ struct ClubArrivalStampView: View {
                 .scaleEffect(1 - progress * 0.05)
                 .opacity(stamp == nil ? 1 : 0)
             if let stamp {
-                ClubArrivalMedal(glyph: glyph, line: "\(ClubArrivalClock.day(stamp.at, zone: zone)) \(CheinCopy(zh: "到场", en: "here").text(lang))", metal: true)
+                ClubArrivalMedal(glyph: glyph, line: stamp.at.map { "\(ClubArrivalClock.day($0, zone: zone)) \(CheinCopy(zh: "到场", en: "here").text(lang))" }, metal: true)
                     .padding(14)
                     .rotationEffect(.degrees(-8))
                     .scaleEffect(landed || reduceMotion ? 1 : 1.55)
@@ -581,8 +581,9 @@ struct ClubArrivalCodeView: View {
             VStack(spacing: 0) {
                 ring
                     .padding(.top, 24)
-                Text(wrong ? ClubArrivalWords.of(.wrongCode, place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: ""), zone: zone).title.text(lang)
-                     : CheinCopy(zh: "领队手机上的码", en: "The code on the leader's phone").text(lang))
+                // A refusal or no answer names itself (码不对, 没收到回答…); the six characters stay in the field.
+                Text(answer.flatMap { $0.isYes ? nil : ClubArrivalWords.of($0, place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: ""), zone: zone).title.text(lang) }
+                     ?? CheinCopy(zh: "领队手机上的码", en: "The code on the leader's phone").text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
