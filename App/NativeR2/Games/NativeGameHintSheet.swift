@@ -98,6 +98,8 @@ import SwiftUI
 
     private var confirmMessage: String {
         guard let level = confirmLevel, let row = model.row(level) else { return "" }
+        // r17 #9: seeing the answer always says this stop scores 0, free or charged.
+        if row.isAnswer { return appLocalized("playHelp.confirm.answer", locale: locale) }
         return row.state == .cost
             ? appLocalized("playHelp.confirm.cost \(row.cost)", locale: locale)
             : appLocalized("playHelp.confirm.free", locale: locale)
@@ -125,6 +127,8 @@ import SwiftUI
                 } label: {
                     Text(LocalizedStringKey(row.typeLabelKey)).foregroundStyle(.primary)
                 }
+                // r17 #10 ladder v2: level and topic exactly as the server sends them.
+                if let tag = row.tag { Text(verbatim: tag).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("playHelp.tag.\(row.level)") }
                 if let content = row.content { contentView(content, type: row.contentType ?? row.type, level: row.level) }
                 if let charged = row.chargedPoints, charged > 0 {
                     Group {
@@ -164,9 +168,11 @@ import SwiftUI
         switch row.state {
         case .review: return Text("playHelp.review")
         case .gated: return Text("playHelp.gated")
-        case .free: return Text("playHelp.free")
+        case .free: return row.arrivalFree ? Text("playHelp.arrivalFree") : Text("playHelp.free")
         case .cost: return Text("playHelp.cost \(row.cost)")
         case .unavailable: return Text("playHelp.unavailable")
+        // r17 #9: server sentence (「先试一次或 60 秒后」); older servers never send `.locked`.
+        case .locked: return row.lockText.map { Text(verbatim: $0) } ?? Text("playHelp.locked")
         }
     }
 

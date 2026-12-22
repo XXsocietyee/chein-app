@@ -142,6 +142,14 @@ public struct PlayCompletionReview: Equatable {
     /// U05-03: recovery state of this run's last basic submission (checking the original receipt,
     /// still pending, confirmed, definitely failed, or a run conflict). Nil when there is none.
     public private(set) var submitRecovery: PlaySubmitRecoveryState?
+    /// r17 #9: the latest server cost facts per node from an answer reply (overrides the node read until reload).
+    public private(set) var answerCosts: [Int: PlayAnswerCost] = [:]
+    /// r17 #9: when the server cooldown for a node ends (from `retryAfterSec`). The submit stays disabled until then.
+    public private(set) var answerCooldowns: [Int: Date] = [:]
+    /// The cost line and tries for a node: the latest reply first, then the node read.
+    public func answerCost(nodeID: Int) -> PlayAnswerCost? {
+        answerCosts[nodeID] ?? extras[nodeID]?.answerCost
+    }
     /// U05-01/02: the last definite arrival refusal for this run, with server-approved replacements.
     public private(set) var arrivalFailure: PlayArrivalFailure?
     /// Read-only free-exploration chapters. Set for an offline or expired read; a live route keeps using `snapshot`.
@@ -360,7 +368,7 @@ public struct PlayCompletionReview: Equatable {
                 advancedReadyNodeIDs = []
             }
             authorityMode = mode
-            self.snapshot = snapshot; extras = document.extras; castPayload = document.castPayload; loadedSession = session
+            self.snapshot = snapshot; extras = document.extras; answerCosts = [:]; castPayload = document.castPayload; loadedSession = session
             if mode != .cityOrientation {
                 // Discard only in-memory orientation state. Free exploration does
                 // not read, clear or rewrite its durable pause records.
@@ -553,6 +561,10 @@ public struct PlayCompletionReview: Equatable {
         unresolved = !hintUnknownNodes.isEmpty || leaderOutcomeUnknown || !pendingThoughtKeys.isEmpty
         issue = .rejected(refusal.code, refusal.message)
         submitRecovery = .failed(nodeID: review.nodeID, refusal: refusal)
+        // r17 #9: keep the server's latest cost / cooldown / tries for this stop; the view only shows them.
+        if let cost = refusal.answerCost { answerCosts[review.nodeID] = cost }
+        if case .cooldown(let wait)? = refusal.answerRefusal { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
+        else if let wait = refusal.answerCost?.retryAfterSec, wait > 0 { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
         var arrival = refusal.arrivalReason != nil
         if case .location = review.evidence { arrival = true }
         if case .stationArrival = review.evidence { arrival = true }
@@ -733,7 +745,8 @@ public struct PlayCompletionReview: Equatable {
             onUnauthorized: { [weak self] in
                 guard let self, self.currentSession() == session else { return }
                 self.onUnauthorized(session)
-            })
+            },
+            useConfirmed: { level, requestID in await service.help(.useConfirmed(level: level, requestID: requestID), runID: runID, nodeID: nodeID, token: token) })
     }
     /// Free exploration reads its own ending only after authoritative redemption.
     /// No orientation leaderboard or completion command is inferred from card count.

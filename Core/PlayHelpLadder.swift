@@ -64,6 +64,9 @@ public enum PlayHelpAction: String, Sendable { case use, skip }
     public let identity: PlayHelpIdentity
     let view: () async -> PlayHelpReply
     let use: (_ level: Int, _ requestID: String) async -> PlayHelpReply
+    /// r17 #10: the ANSWER level after the player confirmed "this stop scores 0" (`confirmZeroScore: true`).
+    /// Nil falls back to `use` (older hosts and fixtures), and the server keeps its own unlock gate either way.
+    let useConfirmed: ((_ level: Int, _ requestID: String) async -> PlayHelpReply)?
     let skip: (_ requestID: String) async -> PlayHelpReply
     let receipt: () async -> PlayHelpReply
     let isCurrent: () -> Bool
@@ -73,14 +76,17 @@ public enum PlayHelpAction: String, Sendable { case use, skip }
     public init(identity: PlayHelpIdentity, view: @escaping () async -> PlayHelpReply,
                 use: @escaping (Int, String) async -> PlayHelpReply, skip: @escaping (String) async -> PlayHelpReply,
                 receipt: @escaping () async -> PlayHelpReply, isCurrent: @escaping () -> Bool = { true },
-                onSkipped: @escaping () async -> Void = {}, onUnauthorized: @escaping () -> Void = {}) {
+                onSkipped: @escaping () async -> Void = {}, onUnauthorized: @escaping () -> Void = {},
+                useConfirmed: ((Int, String) async -> PlayHelpReply)? = nil) {
         self.identity = identity; self.view = view; self.use = use; self.skip = skip; self.receipt = receipt
+        self.useConfirmed = useConfirmed
         self.isCurrent = isCurrent; self.onSkipped = onSkipped; self.onUnauthorized = onUnauthorized
     }
 }
 
 public struct PlayHelpRow: Equatable, Identifiable {
-    public enum State: String, Equatable { case review, gated, free, cost, unavailable }
+    /// `locked` (r17 #9): the ANSWER level before one attempt or 90 s at the stop. The server sends the wait text.
+    public enum State: String, Equatable { case review, gated, free, cost, unavailable, locked }
     public enum Problem: Equatable {
         /// Sent, no definitive answer. The only action is to resend the same id.
         case pending
@@ -98,7 +104,15 @@ public struct PlayHelpRow: Equatable, Identifiable {
     public internal(set) var chargedPoints: Int?
     public internal(set) var balanceAfter: Int?
     public internal(set) var problem: Problem?
+    /// r17 #10 ladder v2, server text shown as is: 「去哪看 · 地点」. Nil for older ladders.
+    public internal(set) var tag: String? = nil
+    /// r17 #9 server text for a locked ANSWER level: 「先试一次或 60 秒后」.
+    public internal(set) var lockText: String? = nil
+    /// r17 #10: the one free hint per arrival (`freeReason == "ARRIVAL"`).
+    public internal(set) var arrivalFree = false
     public var id: Int { level }
+    /// The ANSWER level always confirms "this stop scores 0" before its first unlock, free or charged.
+    public var isAnswer: Bool { type == "ANSWER" }
     public var pending: Bool { problem == .pending }
     public var tappable: Bool { pending || state == .review || state == .free || state == .cost }
     /// First unlocks confirm; a re-view or a resend of the same request does not.
@@ -115,6 +129,10 @@ public struct PlayHelpProjection: Equatable {
     public let skipLevel: Int?
     /// `remainingFreeUses` as sent. Missing or malformed stays nil and is never shown as 0.
     public let freeLeft: Int?
+    /// r17 #10 `hintReady`: the entry may pulse; nothing ever opens the panel by itself.
+    public var ready: PlayHelpReady? = nil
+    /// r17 #10 "can't find the place": free directions, separate from the paid hint ladder.
+    public var directionAvailable = false
 
     public static let disabled = PlayHelpProjection(enabled: false, rows: [], skipLevel: nil, freeLeft: nil)
 
@@ -145,17 +163,51 @@ public struct PlayHelpProjection: Equatable {
             let state: PlayHelpRow.State
             if usable && unlocked { state = .review }
             else if usable && !previousUnlocked { state = .gated }
+            else if usable && layer["locked"].bool == true { state = .locked }
             else if usable && layer["free"].bool == true { state = .free }
             else if usable, let cost, cost > 0 { state = .cost }
             else if usable, cost == 0 { state = .free }
             else { state = .unavailable }
-            rows.append(PlayHelpRow(level: level, type: type, state: state, cost: state == .cost ? (cost ?? 0) : 0,
-                                    content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil))
+            var row = PlayHelpRow(level: level, type: type, state: state, cost: state == .cost ? (cost ?? 0) : 0,
+                                  content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil)
+            row.tag = layer["tag"].text.flatMap { $0.isEmpty ? nil : $0 }
+            row.lockText = layer["lockText"].text
+            row.arrivalFree = state == .free && layer["freeReason"].text == "ARRIVAL"
+            rows.append(row)
             previousUnlocked = unlocked
         }
         let free = view["remainingFreeUses"].integer.flatMap { $0 >= 0 ? $0 : nil }
-        return PlayHelpProjection(enabled: !rows.isEmpty || skip != nil, rows: rows, skipLevel: skip, freeLeft: free)
+        var projection = PlayHelpProjection(enabled: !rows.isEmpty || skip != nil, rows: rows, skipLevel: skip, freeLeft: free)
+        projection.ready = PlayHelpReady(view["hintReady"])
+        projection.directionAvailable = view["direction"]["available"].bool == true
+        return projection
     }
+}
+
+/// r17 #10 `hintReadyAfter{wrong, idleSec}` as the server reports it. `ready` pulses the hint entry; it never opens it.
+public struct PlayHelpReady: Equatable, Sendable {
+    public let ready: Bool
+    public let wrong: Int?
+    public let idleSec: Int?
+    /// Seconds since arrival when the view was read. Nil when the server does not know the arrival time.
+    public let sinceArrivalSec: Int?
+
+    public init?(_ raw: PlayWireValue) {
+        guard raw.object != nil else { return nil }
+        ready = raw["ready"].bool == true
+        wrong = raw["wrong"].integer.flatMap { $0 > 0 ? $0 : nil }
+        idleSec = raw["idleSec"].integer.flatMap { $0 > 0 ? $0 : nil }
+        sinceArrivalSec = raw["sinceArrivalSec"].integer.flatMap { $0 >= 0 ? $0 : nil }
+    }
+
+    /// Seconds until the idle threshold, when both numbers are known and it has not passed yet.
+    public var secondsUntilIdleReady: Int? {
+        guard !ready, let idleSec, let sinceArrivalSec else { return nil }
+        return max(0, idleSec - sinceArrivalSec)
+    }
+
+    /// The wrong count is a server fact from the answer reply; the threshold comes from the same view.
+    public func readyAfter(wrongCount: Int) -> Bool { ready || (wrong.map { wrongCount >= $0 } ?? false) }
 }
 
 /// UG-07 detail lines. Only server numbers; a missing number is left out, never written as 0.
@@ -167,6 +219,8 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
     case bonus(Int)
     case helpDeduction(Int)
     case skipDeduction(Int)
+    /// r17 #9: wrong answers cost 15 each down to the 40 floor; only sent when non-zero.
+    case wrongDeduction(Int)
     case netScore(Int)
     case pointsCharged(Int)
     case level(level: Int, type: String, free: Bool, points: Int?)
@@ -181,6 +235,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         case .bonus: return "bonus"
         case .helpDeduction: return "help"
         case .skipDeduction: return "skip"
+        case .wrongDeduction: return "wrong"
         case .netScore: return "net"
         case .pointsCharged: return "points"
         case .level(let level, _, _, _): return "level.\(level)"
@@ -200,6 +255,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
             if let bonus = raw["bonus"].integer, bonus != 0 { out.append(.bonus(bonus)) }
             if let help = raw["helpDeduction"].integer, help != 0 { out.append(.helpDeduction(help)) }
             if let skip = raw["skipDeduction"].integer, skip != 0 { out.append(.skipDeduction(skip)) }
+            if let wrong = raw["wrongDeduction"].integer, wrong > 0 { out.append(.wrongDeduction(wrong)) }
             if let net = raw["netScore"].integer { out.append(.netScore(net)) }
         }
         if let points = raw["pointsCharged"].integer, points > 0 { out.append(.pointsCharged(points)) }
@@ -244,6 +300,17 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
     public var identity: PlayHelpIdentity { client.identity }
     public var enabled: Bool { projection.enabled }
     public var freeLeft: Int? { projection.freeLeft }
+    /// r17 #10: the entry pulses once the server says ready, or once the answer reply's wrong count reaches the threshold.
+    public private(set) var pulse = false
+    public var directionAvailable: Bool { projection.directionAvailable }
+    /// Server wrong count from the latest answer reply. Never counted locally.
+    public func noteWrong(_ wrongCount: Int) {
+        if projection.ready?.readyAfter(wrongCount: wrongCount) == true { pulse = true }
+    }
+    /// Idle threshold reached while the stop stays open. The host schedules it from `projection.ready`.
+    public func noteIdleReached() { if projection.ready != nil { pulse = true } }
+    /// Opening the panel stops the pulse.
+    public func clearPulse() { pulse = false }
     public var showsSkip: Bool { (projection.skipLevel != nil && !skipped) || skipPending }
 
     public init(client: PlayHelpClient, store: any PlayHelpRequestStore,
@@ -270,6 +337,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
             return
         }
         apply(PlayHelpProjection.project(data, identity: client.identity, poolTrimEnabled: poolTrimEnabled), keepContent: false)
+        pulse = projection.ready?.ready == true
     }
 
     public func row(_ level: Int) -> PlayHelpRow? { rows.first { $0.level == level } }
@@ -286,7 +354,12 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         }
         let ticket = epoch
         busy = true; busyLevel = level; notice = nil
-        let reply = await client.use(level, requestID)
+        let reply: PlayHelpReply
+        if row.isAnswer, row.state != .review, let confirmedUse = client.useConfirmed {
+            reply = await confirmedUse(level, requestID)
+        } else {
+            reply = await client.use(level, requestID)
+        }
         guard current(ticket) else { return }
         busy = false; busyLevel = nil
         switch reply {
