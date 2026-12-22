@@ -348,11 +348,11 @@ struct MarketGiftScreen: View {
     }
     #else
     private func sampleClaimCode() {
-        session.report(CheinCopy(zh: "兑换服务尚未接入", en: "Code redemption is not available yet."), lang: lang, haptic: .error)
+        session.report(CheinCopy(zh: "兑换暂不可用", en: "Code redemption isn't available"), lang: lang, haptic: .error)
     }
 
     private func sampleClaimGift() {
-        session.report(CheinCopy(zh: "礼品领取服务尚未接入", en: "Gift claiming is not available yet."), lang: lang, haptic: .error)
+        session.report(CheinCopy(zh: "领取暂不可用", en: "Gift claiming isn't available"), lang: lang, haptic: .error)
     }
     #endif
 }

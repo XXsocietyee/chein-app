@@ -474,7 +474,7 @@ struct L17TopicDetail: View {
     /// A live topic whose route has no chapters yet.
     @ViewBuilder private var noChapters: some View {
         if L17Data.chapters.isEmpty {
-            L17Text(L17Copy("路线还在准备中，开放后会在这里出现", "The route is still being prepared. It will appear here once it opens"), style: .footnote, color: CheinColor.textSecondary)
+            L17Text(L17Copy("路线准备中", "Route coming soon"), style: .footnote, color: CheinColor.textSecondary)
                 .padding(.vertical, CheinRadius.s)
         }
     }
@@ -2177,7 +2177,7 @@ struct L17SessionSheet: View {
                     L17EmptyState(
                         symbol: "calendar",
                         title: L17Copy("场次暂未开放", "Sessions not available yet"),
-                        detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open."),
+                        detail: L17Copy("开放后在这里显示", "Sessions appear here once open"),
                         compact: true
                     )
                     .frame(maxWidth: .infinity)
@@ -3151,13 +3151,13 @@ struct L17TopicTickets: View {
                         guard !reduceMotion else { return }
                         withAnimation(CheinMotion.push.speed(0.4).repeatForever(autoreverses: true)) { pulse = true }
                     }
-                L17Text(L17Copy("正在取票", "Getting tickets"), style: .subhead, color: CheinPaper.ink2)
+                L17Text(L17Copy("正在加载门票", "Loading tickets"), style: .subhead, color: CheinPaper.ink2)
             }
             .padding(.horizontal, CheinPaperMetric.side)
             .accessibilityElement(children: .combine)
         case "error":
             stateBox {
-                L17Text(L17Copy("主题票没取到", "Couldn’t get the topic tickets"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
+                L17Text(L17Copy("门票加载失败", "Couldn’t load tickets"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
                 smallPill(retrying ? nil : L17Copy("重试", "Try again"), busy: retrying) { retry() }
             }
         case "empty":
