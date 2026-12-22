@@ -62,7 +62,6 @@
         "CYThemeLookPaletteTests",
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
-        "CheinCityMessagesTests",
         "CheinCommunityLiveResultTests",
         "CheinServerBlocklistContractTests",
         "CityAcquisitionNormalEntryTests",

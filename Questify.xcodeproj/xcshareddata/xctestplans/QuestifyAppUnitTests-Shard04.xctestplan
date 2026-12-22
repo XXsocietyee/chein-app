@@ -67,7 +67,6 @@
         "ChanceKitPaletteTests",
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
-        "CheinCityMessagesTests",
         "CheinCommunityLiveResultTests",
         "CheinUsageLiveTests",
         "CityAcquisitionNormalEntryTests",

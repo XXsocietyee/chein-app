@@ -1385,46 +1385,6 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "9DA9E8C2852130AD3CDC967D";
 		};
-		"7BF8B2A0D84DD4C6F7789FB6" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/CheinCityMessagesPhrases.swift";
-			"sourceTree" = "<group>";
-		};
-		"8ADC5E7AB88E5F6CB90E9E15" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "7BF8B2A0D84DD4C6F7789FB6";
-		};
-		"BFDF5E07D6776E1611990D36" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/CheinCityMessagesRules.swift";
-			"sourceTree" = "<group>";
-		};
-		"B7B4D71E207D7757F0DA2896" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "BFDF5E07D6776E1611990D36";
-		};
-		"F4F70B0AF1A9F2B6D10617E7" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/CheinCityMessagesScreen.swift";
-			"sourceTree" = "<group>";
-		};
-		"74B6C700D1ECAB22DA2014FC" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "F4F70B0AF1A9F2B6D10617E7";
-		};
-		"FFEFD52CD45D7E514DFD61EB" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/CheinCityScreens.swift";
-			"sourceTree" = "<group>";
-		};
-		"F6EDA00BCB3238A276C1854B" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "FFEFD52CD45D7E514DFD61EB";
-		};
 		"4E31DB1F7E7A5315A364B024" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -46222,10 +46182,6 @@
 				"6DCB9FA8E8CDFB5181779662",
 				"0BCE06B5952A42C2E8E2C50C",
 				"9DA9E8C2852130AD3CDC967D",
-				"7BF8B2A0D84DD4C6F7789FB6",
-				"BFDF5E07D6776E1611990D36",
-				"F4F70B0AF1A9F2B6D10617E7",
-				"FFEFD52CD45D7E514DFD61EB",
 				"4E31DB1F7E7A5315A364B024",
 				"C2D1411E09487D19777D0989",
 				"F51DF31C944780DB272AAC49",
@@ -50762,7 +50718,6 @@
 				"1DBBBF965BA56EF7EA020FC3",
 				"F098F7982409CDEFED9C3F18",
 				"741EC3A7B1D8C7EFE3CA4147",
-				"4DE1EF7F9F096CFED09B5098",
 				"D1363E31552DA15A32FCD921",
 				"0F95A3DE28D54ADC7F176B23",
 				"244D48B4F0873AE2CB7206DC",
@@ -51682,10 +51637,6 @@
 				"2D563A4687400D0FCA5EDB83",
 				"ADAA037C4B4AC87974605046",
 				"0B3589F1E7F85C1AADF65CB3",
-				"8ADC5E7AB88E5F6CB90E9E15",
-				"B7B4D71E207D7757F0DA2896",
-				"74B6C700D1ECAB22DA2014FC",
-				"F6EDA00BCB3238A276C1854B",
 				"2D41E1E341E288DAD4CD77E4",
 				"12804E261B0A923409AB8528",
 				"A6D18ED917B6B90AF83B28BC",
@@ -57248,16 +57199,6 @@
 		"3FF70D0DBC25543953C1AA01" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "741EC3A7B1D8C7EFE3CA4147";
-		};
-		"4DE1EF7F9F096CFED09B5098" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "Tests/AppUnitTests/CheinCityMessagesTests.swift";
-			"sourceTree" = "<group>";
-		};
-		"8044C8CB389FB1E49C5B1D6C" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "4DE1EF7F9F096CFED09B5098";
 		};
 		"D1363E31552DA15A32FCD921" = {
 			"isa" = "PBXFileReference";
@@ -65095,7 +65036,6 @@
 				"4914BD8FA21D118BC7B2C7E5",
 				"2630C6A5B8B93D7B39E6FEDC",
 				"3FF70D0DBC25543953C1AA01",
-				"8044C8CB389FB1E49C5B1D6C",
 				"E20BDC091B27A9AAC84547C5",
 				"586E15461724BF4E20C38F73",
 				"FA425068C8B2E4BCE8801B6B",
