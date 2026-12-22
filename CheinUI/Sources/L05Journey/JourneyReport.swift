@@ -173,6 +173,8 @@ struct JourneyReportPage: View {
     /// The run's stops, coordinates, saved track and memory times. Live data fills it; previews use the DEBUG sample.
     /// Nil (or no coordinates) → no map: the page starts with the title and the three numbers.
     var route: JourneyReportRoute? = JourneyReportRoute.fixture
+    /// C1 你走过的路 + C2 附近还有一条 (JourneyReportExtras.swift); nil or empty hides them.
+    var extras: JourneyReportExtras? = JourneyReportExtras.fixture
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var covers: [L05Cover] = []
@@ -396,6 +398,7 @@ struct JourneyReportPage: View {
                 }
             }
             .padding(.top, CheinRadius.s)
+            JourneyReportExtrasView(extras: extras, finished: !inProgress)
         }
     }
 
