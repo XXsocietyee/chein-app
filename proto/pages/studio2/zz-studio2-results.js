@@ -21,15 +21,20 @@
   E.GROUPS = { lt5: '不到 5 组', g5: '5–9 组', g10: '10–24 组', g25: '25–99 组', g100: '100 组以上' };
   /* share ranges: pending · none · few (<40%) · half (40–69%) · most (≥70%) */
   E.RANK = { none: 0, few: 1, half: 2, most: 3 };
-  E.WORD = { pending: '待积累', none: '没有', few: '少数', half: '一半左右', most: '多数' };
-  E.STEPS = { pending: 0, none: 0, few: 1, half: 2, most: 3 };
-  E.WIDTH = { pending: 0, none: 3, few: 9, half: 25, most: 46 }; // road width in the 92 pt column; 0 = dotted only
+  /* noData: a self-reported fact (left midway, second hint) that no group chose to report. Never ranked or compared. */
+  E.WORD = { pending: '待积累', noData: '没人说', none: '没有', few: '少数', half: '一半左右', most: '多数' };
+  E.STEPS = { pending: 0, noData: 0, none: 0, few: 1, half: 2, most: 3 };
+  E.WIDTH = { pending: 0, noData: 0, none: 3, few: 9, half: 25, most: 46 }; // road width in the 92 pt column; 0 = dotted only
   E.readable = (s) => s !== 'pending' && s in E.RANK;
   E.groupsPending = (g) => !g || g === 'lt5';
   /* a chapter's pass share is pending when the server says so, or when the whole week started with fewer than 5 groups */
   E.passed = (week, i) => (E.groupsPending(week.started) ? 'pending' : week.chapters[i].passed);
   E.fact = (week, i, k) => (E.groupsPending(week.started) ? 'pending' : week.chapters[i][k]);
-  E.finished = (week) => (E.groupsPending(week.started) || E.groupsPending(week.finished) ? 'pending' : week.finished);
+  /* null when the chapter's game cannot be answered wrong (a sealed note, a coin flip): the row is left out */
+  E.wrong = (week, i) => (week.chapters[i].wrong === null ? null : E.fact(week, i, 'wrong'));
+  /* 走完 is the share of the started groups that finished */
+  E.finished = (week) => (E.groupsPending(week.started) ? 'pending' : week.finished);
+  /* the week starts Monday 00:00 UTC (08:00 in China); the dates are shown as they are */
   /* headline: the chapter with the lowest share · two equal lowest · nothing readable yet */
   E.headline = (week, n) => {
     const idx = []; for (let i = 0; i < n; i++) if (E.readable(E.passed(week, i))) idx.push(i);
@@ -74,11 +79,12 @@
     { id: 'c3', title: '靠窗的位子', q: '窗边留着的票根，是几点的？' },
     { id: 'c4', title: '外白渡桥', q: '桥上一共有几盏灯？' },
   ];
-  const c = (passed, wrong, slow, deepHint) => ({ passed, wrong: wrong || 'pending', slow: slow || 'pending', deepHint: deepHint || 'pending' });
+  const c = (passed, wrong, slow, left, deepHint) => ({ passed, wrong: wrong === null ? null : wrong || 'pending', slow: slow || 'pending', left: left || 'pending', deepHint: deepHint || 'pending' });
   const WEEKS = {
-    1: { monday: '2026-11-30', started: 'lt5', finished: 'lt5', chapters: [c('pending'), c('pending'), c('pending'), c('pending')] },
-    2: { monday: '2026-12-07', started: 'g10', finished: 'lt5', chapters: [c('most', 'few', 'few'), c('most', 'few', 'few'), c('few', 'half', 'half'), c('pending')] },
-    3: { monday: '2026-12-14', started: 'g25', finished: 'g5', chapters: [c('most', 'few', 'few', 'none'), c('most', 'few', 'few', 'few'), c('half', 'few', 'few'), c('half', 'few', 'few')] },
+    1: { monday: '2026-11-30', started: 'lt5', finished: 'pending', chapters: [c('pending'), c('pending'), c('pending'), c('pending')] },
+    2: { monday: '2026-12-07', started: 'g10', finished: 'pending', chapters: [c('most', 'few', 'few', 'noData', 'noData'), c('most', 'few', 'few', 'noData', 'noData'), c('few', 'half', 'half', 'few', 'noData'), c('pending')] },
+    /* chapter 1 is a sealed note: nobody can answer it wrong, so it sends no wrong value */
+    3: { monday: '2026-12-14', started: 'g25', finished: 'few', chapters: [c('most', null, 'few', 'noData', 'none'), c('most', 'few', 'few', 'noData', 'few'), c('half', 'few', 'few', 'few', 'few'), c('half', 'few', 'few', 'noData', 'noData')] },
   };
   const PLAN = { chapter: 2, from: 2, to: 3, change: '提示', before: '再看看桌上。', after: '票根压在杯子下面，时间印在右上角。', goal: 'half' };
   const planFor = (state) => {
@@ -151,6 +157,8 @@
 .${PG} .mt3 i:last-child,.${PG}-shx .mt3 i:last-child{border-radius:0 4px 4px 0}
 .${PG} .mt3 i.f,.${PG}-shx .mt3 i.f{background:#111}
 .${PG}-shx .lab{font-size:15px;font-weight:700;margin-top:16px}
+.${PG}-shx .said{font-size:12.5px;color:#8a8a8a;margin-top:12px}
+.${PG}-shx .said+.fc{margin-top:2px}
 .${PG}-shx .one{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}
 .${PG}-shx .one button{border:0;background:#f0f1f1;color:#111;border-radius:16px;height:66px;font-size:13.5px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
 .${PG}-shx .one button[aria-checked="true"]{background:#111;color:#fff}
@@ -214,10 +222,13 @@
       <div class="ft">路越宽，走过这一章的队伍越多。</div>`;
   }
   function sheetHTML(week, i) {
-    const F = [['wrong', '答错过'], ['slow', '停了 2 分钟以上'], ['deepHint', '看过第二条提示']];
+    const row = (t, s) => `<div class="r${E.readable(s) && s !== 'none' ? '' : ' na'}" role="group" aria-label="${t}，${E.WORD[s]}"><span>${t}</span>${meter(s)}<em>${E.WORD[s]}</em></div>`;
+    const wr = E.wrong(week, i);
     return `<div class="hx"><b id="${PG}-sht" tabindex="-1">第 ${i + 1} 章 · ${esc(CH[i].title)}</b><button class="rb cl" aria-label="关闭">${ic('x')}</button></div>
       <div class="qz"><small>谜题</small>${esc(CH[i].q)}</div>
-      <div class="fc">${F.map(([k, t]) => { const s = E.fact(week, i, k); return `<div class="r${E.readable(s) && s !== 'none' ? '' : ' na'}" role="group" aria-label="${t}，${E.WORD[s]}"><span>${t}</span>${meter(s)}<em>${E.WORD[s]}</em></div>`; }).join('')}</div>
+      <div class="fc">${wr === null ? '' : row('答错过', wr)}${row('停了 2 分钟以上', E.fact(week, i, 'slow'))}</div>
+      <div class="said">愿意告诉你的组里</div>
+      <div class="fc">${row('中途离开', E.fact(week, i, 'left'))}${row('看过第二条提示', E.fact(week, i, 'deepHint'))}</div>
       <div class="lab" id="${PG}-one">只改一处</div>
       <div class="one" role="radiogroup" aria-labelledby="${PG}-one">${[['quiz', '问题'], ['clue', '提示'], ['pin', '地点'], ['game', '玩法']].map(([a, b]) => `<button role="radio" data-o="${b}" aria-checked="false">${ic(a)}${b}</button>`).join('')}</div>
       <button class="kb go" disabled>选一处来改</button>`;
@@ -296,7 +307,7 @@
       const sg = $('.sgm'), knob = $('i', sg);
       const slide = (anim) => { const b = $('[aria-checked="true"]', sg); if (!anim) knob.style.transition = 'none'; knob.style.width = b.offsetWidth + 'px'; knob.style.transform = `translateX(${b.offsetLeft}px)`; if (!anim) { void knob.offsetWidth; knob.style.transition = ''; } };
 
-      const targets = () => { const d = week(); return [E.groupsPending(d.started) ? 0 : 46, ...CH.map((_, i) => E.WIDTH[E.passed(d, i)]), E.finished(d) === 'pending' ? 0 : Math.min(34, E.WIDTH[E.passed(d, CH.length - 1)] || 34)]; };
+      const targets = () => { const d = week(); return [E.groupsPending(d.started) ? 0 : 46, ...CH.map((_, i) => E.WIDTH[E.passed(d, i)]), Math.min(E.WIDTH[E.finished(d)], E.WIDTH[E.passed(d, CH.length - 1)] || E.WIDTH[E.finished(d)])]; };
       const draw = (wv) => {
         const crd = $('.crd'), H = crd.offsetHeight, rows = $$('.cr', crd), s0 = $('[data-r="s"]'), z = $('[data-r="z"]');
         const st = [[0, wv[0]], [s0.offsetHeight - 14, wv[0]]];
@@ -313,7 +324,7 @@
         $('.S').textContent = E.subline(d);
         const a = $('.a'), z = $('.z');
         a.textContent = E.GROUPS[d.started]; a.classList.toggle('na', E.groupsPending(d.started));
-        z.textContent = E.finished(d) === 'pending' ? '待积累' : E.GROUPS[d.finished]; z.classList.toggle('na', E.finished(d) === 'pending');
+        z.textContent = E.WORD[E.finished(d)]; z.classList.toggle('na', !E.readable(E.finished(d)));
         const h = E.headline(d, n), lows = h.kind === 'stuck' || h.kind === 'pair' ? h.chapters : [];
         $$('.cr').forEach((b, i) => {
           const s = E.passed(d, i);
