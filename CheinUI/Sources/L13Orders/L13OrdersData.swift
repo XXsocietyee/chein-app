@@ -30,6 +30,9 @@ public enum L13EntryCode: Sendable {
     /// A multi-seat order issues one seat at a time; the code is shown on the old seat chooser for now.
     case chooseSeat(count: Int)
     case needsSignIn
+    /// O8: the ticket was already scanned (已签到). Shown as the used state; never retried, so a second
+    /// check-in with the same ticket is refused.
+    case alreadyUsed
     case failed(message: String)
 }
 
