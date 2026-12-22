@@ -20,7 +20,6 @@ extension EnvironmentValues {
     let onFollow: (Int) -> Void
     @Environment(\.playerGapService) private var service
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.teamSignalChip) private var signalChip
     @State private var model: TeamSocialCoordinator?
     @State private var panel = false
     /// Bumped when a stop opens after polling stopped for a lone player.
@@ -38,10 +37,9 @@ extension EnvironmentValues {
         content
             .environment(\.teamSocial, live)
             .safeAreaInset(edge: .top, spacing: 0) {
-                // One team row: follow the leader, then r17 L34 找队友 and 队伍 side by side.
-                if live != nil || signalChip != nil {
+                if let live {
                     HStack(spacing: CYSpacing.sm) {
-                        if let live, let follow = live.state.follow(currentNodeID: nodeID) {
+                        if let follow = live.state.follow(currentNodeID: nodeID) {
                             Button { onFollow(follow) } label: {
                                 Group {
                                     if let name = live.state.leaderNodeName { Text("teamSocial.follow \(name)") } else { Text("teamSocial.followUnknown") }
@@ -52,15 +50,12 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("teamSocial.follow")
                         }
                         Spacer(minLength: 0)
-                        if let signalChip { signalChip }
-                        if let live {
-                            let voting = live.state.vote.map { !$0.closed } == true
-                            Button { panel = true } label: {
-                                Label(LocalizedStringKey(Self.chipKey(live.state)), systemImage: "person.3")
-                            }
-                            .buttonStyle(CYPillButtonStyle(style: voting ? .primary : .tertiary, fullWidth: false))
-                            .accessibilityIdentifier("teamSocial.open")
+                        let voting = live.state.vote.map { !$0.closed } == true
+                        Button { panel = true } label: {
+                            Label(LocalizedStringKey(Self.chipKey(live.state)), systemImage: "person.3")
                         }
+                        .buttonStyle(CYPillButtonStyle(style: voting ? .primary : .tertiary))
+                        .accessibilityIdentifier("teamSocial.open")
                     }
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .padding(.vertical, CYSpacing.xs)
