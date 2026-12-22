@@ -44,7 +44,10 @@ enum NativeGameKits {
         .mixer: ["SUBMIT_MIXER"]
     ]
     static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
-        if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
+        // r17 #12: the multi-slot accusation (SUBMIT_ACCUSATION) is confirmed by the same 这是最终指认 sheet.
+        if accusation {
+            return kind == .qa && (action == PlayKitPublishedWrites.accusationAction || action == PlayKitPublishedWrites.accusationSlotsAction)
+        }
         return directActions[kind]?.contains(action) == true
     }
     /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
@@ -623,6 +626,7 @@ extension PlayKitScreen {
                     verdictTitle: nativeVerdictTitle,
                     feedback: (nativeWrongReply == nil) ? projection.feedback : nil
                 ) {
+                    PlayKitCloseHintLine(count: projection.closeHint)
                     nativeOutcomeExtras
                 }
                 .listRowBackground(Color.clear)

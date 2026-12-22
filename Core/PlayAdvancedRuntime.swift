@@ -64,7 +64,8 @@ public enum PlayKitActionCatalog {
         "barter": ["SUBMIT_BARTER"], "mixer": ["SUBMIT_MIXER"],
         "compass": ["START_CHALLENGE", "SUBMIT_COMPASS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "shout": ["START_CHALLENGE", "SUBMIT_SHOUT", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
-        "qa": ["SUBMIT_QA"], "branch": ["CHOOSE"], "estimate": ["SUBMIT_ESTIMATE"],
+        // r17 #12: multi-slot accusation (SUBMIT_ACCUSATION) is judged on the qa segment.
+        "qa": ["SUBMIT_QA", "SUBMIT_ACCUSATION"], "branch": ["CHOOSE"], "estimate": ["SUBMIT_ESTIMATE"],
         "pricePair": ["SUBMIT_PRICE_PAIR"], "hiddenObject": ["SUBMIT_HIDDEN_OBJECT"],
         "countdown": ["START_CHALLENGE", "SUBMIT_COUNTDOWN"], "stopwatch": ["START_CHALLENGE", "SUBMIT_STOPWATCH"],
         "blindTaste": ["SUBMIT_BLIND_TASTE"], "diyName": ["SUBMIT_DIY_NAME"], "steps": ["SUBMIT_STEPS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],

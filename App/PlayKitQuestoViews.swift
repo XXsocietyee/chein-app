@@ -3,7 +3,8 @@ import SwiftUI
 /// Write outlet for the UG kits. A nil hangman closure is replaced by the advanced SUBMIT_HANGMAN
 /// review. A nil accusation closure is replaced by prepare("SUBMIT_QA") when UG-03 is publishable.
 typealias PlayKitHangmanWrite = ([String: PlayWireValue]) -> Void
-typealias PlayKitAccusationWrite = (String) -> Void
+/// Suspect id + r17 #12 statement picks (slot id → option id; empty for a plain accusation).
+typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
 
 // MARK: - UG-01 hangman (pages/play/components/playkit-hangman)
 
@@ -389,6 +390,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
         }
         // MP `hm__err`: one line, wrongFeedback || 还不对，再看看题面, only after a wrong submit (怎么填 is already above).
         wrongLine
+        if !projection.solved { PlayKitCloseHintLine(count: PlayKitCloseHint.read(segment["closeHint"])) }
         PlayKitLetterPoolActions(enabled: enabled, canClear: pool?.hasPlacedCandidates == true,
             canSubmit: pool?.isComplete == true && pool?.hasPlacedCandidates == true && !cooldown.active,
             identifierPrefix: "playkit.hangman", submitIdentifier: "playkit.submit.hangman",
@@ -793,6 +795,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @ScaledMetric(relativeTo: .title3) private var suspectInitial: CGFloat = 52
     @ScaledMetric(relativeTo: .largeTitle) private var confirmInitial: CGFloat = 72
     @State private var unavailable = false
+    /// r17 #12: how / why picks; changing a pick costs no attempt.
+    @State private var picks: [String: String] = [:]
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -818,9 +822,12 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     }
                 }
                 if projection.wrongAttempt {
-                    Text(verbatim: projection.retryNote.isEmpty ? appLocalized("playkit.accusation.wrong", locale: locale) : projection.retryNote)
+                    Text(verbatim: projection.retryNote.isEmpty
+                         ? appLocalized(projection.slots.isEmpty ? "playkit.accusation.wrong" : "playkit.accusation.statementsWrong", locale: locale)
+                         : projection.retryNote)
                         .cyText(.meta).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("playkit.accusation.wrong")
+                    PlayKitCloseHintLine(count: projection.closeHint)
                 }
                 if !projection.suspects.isEmpty {
                     deck
@@ -967,10 +974,13 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     private func confirmPanel(_ suspect: PlayKitAccusationProjection.Suspect) -> some View {
-        PlayKitAccusationConfirmPanel(suspect: suspect, unavailable: unavailable, initialSize: confirmInitial, onConfirm: {
+        PlayKitAccusationConfirmPanel(suspect: suspect, unavailable: unavailable, initialSize: confirmInitial,
+                                      slots: projection.slots, picks: $picks,
+                                      confirmEnabled: projection.statementsComplete(picks), onConfirm: {
             guard let accuse else { unavailable = true; return }
+            guard projection.statementsComplete(picks) else { return }
             confirmOpen = false
-            accuse(suspect.id)
+            accuse(suspect.id, projection.slots.isEmpty ? [:] : picks.filter { key, _ in projection.slots.contains { $0.id == key } })
         }, onCancel: { confirmOpen = false })
     }
 
@@ -1064,6 +1074,10 @@ typealias PlayKitAccusationWrite = (String) -> Void
     let suspect: PlayKitAccusationProjection.Suspect
     let unavailable: Bool
     let initialSize: CGFloat
+    /// r17 #12: how / why slots; empty = the plain "pick a suspect" accusation.
+    let slots: [PlayKitAccusationProjection.StatementSlot]
+    @Binding var picks: [String: String]
+    let confirmEnabled: Bool
     let onConfirm: () -> Void
     let onCancel: () -> Void
     @Environment(\.locale) private var locale
@@ -1077,6 +1091,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
         } footer: {
             VStack(spacing: CYDS.Space.x2) {
                 CYButton("playkit.accusation.confirm", action: onConfirm)
+                    .disabled(!confirmEnabled)
                     .accessibilityIdentifier("playkit.accusation.confirm")
                 CYButton("playkit.accusation.thinkAgain", variant: .secondary, action: onCancel)
                     .accessibilityIdentifier("playkit.accusation.cancel")
@@ -1098,6 +1113,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
             Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 .multilineTextAlignment(.center).accessibilityIdentifier("playkit.accusation.unavailable")
         }
+        PlayKitStatementPickers(slots: slots, picks: $picks)
     }
 }
 
@@ -1157,5 +1173,36 @@ struct PlayKitCenteredFlow: Layout {
         }
         if !row.indices.isEmpty { rows.append(row) }
         return rows
+    }
+}
+
+// MARK: - r17 #12 statement slots + close hint
+
+/// One menu picker per accusation statement slot (how / why). Native menu style; no slot = nothing drawn.
+struct PlayKitStatementPickers: View {
+    let slots: [PlayKitAccusationProjection.StatementSlot]
+    @Binding var picks: [String: String]
+    var body: some View {
+        ForEach(slots) { slot in
+            Picker(selection: Binding(get: { picks[slot.id] ?? "" }, set: { picks[slot.id] = $0.isEmpty ? nil : $0 })) {
+                Text("playkit.accusation.pickStatement").tag("")
+                ForEach(slot.options) { option in Text(verbatim: option.label).tag(option.id) }
+            } label: {
+                Text(verbatim: slot.label)
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("playkit.accusation.slot." + slot.id)
+        }
+    }
+}
+
+/// 「很接近了：N 处或更少错误」. Count only; nil draws nothing.
+struct PlayKitCloseHintLine: View {
+    let count: Int?
+    var body: some View {
+        if let count {
+            Text("playkit.closeHint \(count)").font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("playkit.closeHint")
+        }
     }
 }

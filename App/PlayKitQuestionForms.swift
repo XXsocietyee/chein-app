@@ -50,6 +50,10 @@ extension PlayKitScreen {
         if let echo = CastBranchEcho(branch: raw) {
             CastBranchEchoLabel(echo: echo, config: castContext?.config)
         }
+        if let name = PlayKitBranchRemember.name(raw) {
+            Text("cast.branch.remembers \(name)").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                .accessibilityIdentifier("playkit.branch.remember")
+        }
         if let title = raw["currentStep"]["title"].text { Text(verbatim: title).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader) }
         if let body = raw["currentStep"]["body"].text { Text(verbatim: body).cyText(.body).foregroundStyle(CYColor.textSecondary) }
         if projection.options.isEmpty, !projection.complete {

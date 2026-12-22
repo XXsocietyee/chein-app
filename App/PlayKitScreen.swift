@@ -315,9 +315,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     var accusationWrite: PlayKitAccusationWrite? {
         if let ugAccusationWrite { return ugAccusationWrite }
         guard UGGameplay.accusationPublishable else { return nil }
-        return { id in
-            if usesNativeGame { nativePrepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
-            else { prepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+        return { id, slots in
+            let write = PlayKitPublishedWrites.accusation(suspectID: id, slots: slots)
+            if usesNativeGame { nativePrepare(write.action, write.detail) }
+            else { prepare(write.action, write.detail) }
         }
     }
     /// UG-03: a PICK qa whose node turned accusation on. Its end screen reads the server verdict itself.
@@ -338,6 +339,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 PlayGameResultLine(outcome: outcome, open: !projection.complete)
             }
             if let feedback = projection.feedback, !feedback.isEmpty { Text(verbatim: feedback) }
+            PlayKitCloseHintLine(count: projection.closeHint)
             if presentation != .inline,
                PlayGameOutcome.showsContinue(complete: projection.complete, pending: model.pending != nil, phase: model.phase) {
                 CYPillButton("playkit.story.continue") { dismiss() }

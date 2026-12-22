@@ -247656,6 +247656,74 @@
         }
       }
     },
+    "playkit.accusation.statementsWrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reasoning doesn't hold yet. Keep investigating."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推理还不成立，继续调查"
+          }
+        }
+      }
+    },
+    "playkit.accusation.statements": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your reasoning"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的推理"
+          }
+        }
+      }
+    },
+    "playkit.accusation.pickStatement": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择"
+          }
+        }
+      }
+    },
+    "playkit.closeHint %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close: %lld or fewer wrong"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "很接近了：%lld 处或更少错误"
+          }
+        }
+      }
+    },
     "playx.answer.cooldown %lld": {
       "extractionState": "manual",
       "localizations": {
