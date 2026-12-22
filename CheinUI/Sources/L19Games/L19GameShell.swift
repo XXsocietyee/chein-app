@@ -127,7 +127,7 @@ struct L19GameShell: View {
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID), !gaveUp {
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
-                          onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true })
+                          onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID)
                     // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
@@ -447,6 +447,8 @@ private struct L19WebBox: UIViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    /// G5: the page whose map button may open Apple Maps (`L19GameMaps.applies`).
+    var pageID = ""
 
     func makeCoordinator() -> L19GameHapticRelay {
         let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
@@ -466,6 +468,7 @@ private struct L19WebBox: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = false
         // The guard forwards to the relay, so the relay must be the delegate before it is installed.
         web.navigationDelegate = context.coordinator
+        L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
         L19GameGuard.install(on: web, game: url, giveUp: onGiveUp) { [url, navPhase] in l19LoadGame($0, url: url, navPhase: navPhase) }
         l19Bind(web, command: command)
         return web
@@ -486,6 +489,7 @@ private struct L19WebBox: UIViewRepresentable {
         let controller = uiView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
+        L19GameMapsRelay.detach(from: controller)
     }
 }
 #elseif os(macOS)
@@ -498,6 +502,8 @@ private struct L19WebBox: NSViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    /// G5: the page whose map button may open Apple Maps (`L19GameMaps.applies`).
+    var pageID = ""
 
     func makeCoordinator() -> L19GameHapticRelay {
         let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
@@ -511,6 +517,7 @@ private struct L19WebBox: NSViewRepresentable {
         web.allowsBackForwardNavigationGestures = false
         // The guard forwards to the relay, so the relay must be the delegate before it is installed.
         web.navigationDelegate = context.coordinator
+        L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
         L19GameGuard.install(on: web, game: url, giveUp: onGiveUp) { [url, navPhase] in l19LoadGame($0, url: url, navPhase: navPhase) }
         l19Bind(web, command: command)
         return web
@@ -528,6 +535,7 @@ private struct L19WebBox: NSViewRepresentable {
         let controller = nsView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
+        L19GameMapsRelay.detach(from: controller)
     }
 }
 #endif
