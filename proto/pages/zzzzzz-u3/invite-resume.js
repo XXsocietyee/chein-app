@@ -61,6 +61,7 @@
     const card = (extra) => `<div class="u3-card3${turned ? ' f' : ''}${extra || ''}" data-u3-card>${turned ? '<span class="u3-tap" data-u3-again></span>' : ''}<div class="in">${front(state)}${back(k)}</div></div>`;
     const later = `<button class="u3-later" data-u3-later>${esc(L('以后再说', 'Not now'))}</button>`;
     const none = `<button class="wbtn u3-none" data-u3-none>${esc(L('没有邀请', 'No invitation'))}</button>`;
+    const done = `<button class="wbtn u3-none" data-u3-none>${esc(L('完成', 'Done'))}</button>`;
     switch (state) {
       case 'found-team': case 'found-event': case 'found-theme':
         return { head: head(L('已找到邀请', 'Invitation found'), L(d.sub[0], d.sub[1])), card: card(),
@@ -69,9 +70,9 @@
         return { head: head(L('已加入该小队', 'Already on this team'), L(d.sub[0], d.sub[1])), card: card(),
           foot: `<button class="wbtn" data-push="team-detail" data-params='{"id":"tm1"}' data-u3-go>${esc(L('查看小队', 'View team'))}</button>${later}` };
       case 'full':
-        return { head: head(L('小队已满', 'Team is full'), L('请联系阿柚', 'Contact Ayou')), card: card(), foot: none };
+        return { head: head(L('小队已满', 'Team is full'), L('请联系阿柚', 'Contact Ayou')), card: card(), foot: done };
       case 'expired':
-        return { head: head(L('邀请已过期', 'Invitation expired'), L('请阿柚重新发送', 'Ask Ayou for a new invitation')), card: card(), foot: none };
+        return { head: head(L('邀请已过期', 'Invitation expired'), L('请阿柚重新发送', 'Ask Ayou for a new invitation')), card: card(), foot: done };
       case 'not-ours':
         return { head: head(L('无效的邀请链接', 'Invalid invitation link'), ''), card: card(' u3-shake'), foot: none };
       case 'error':
