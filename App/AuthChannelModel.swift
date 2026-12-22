@@ -16,9 +16,6 @@ final class AuthChannelModel: ObservableObject {
     /// Phone number and password: in memory only, until the answer, the page closes or the app goes to the background.
     @Published var password = ""
     @Published private(set) var usesPassword = false
-    /// Signed in with a password: the two fields stay for the second the page takes to go away, because iCloud Keychain
-    /// reads them then to offer saving. `clear` ends it.
-    private var keepsFieldsForKeychain = false
     /// The server's `passwordSignIn` flag; off until it was read.
     @Published private(set) var passwordOffered = false
     /// One-app: the country of the last phone sign-in attempt (nil after an Apple attempt). The view hands it to
@@ -36,7 +33,6 @@ final class AuthChannelModel: ObservableObject {
         coordinator.onStateChange = { [weak self] in
             guard let self, self.coordinator.ownsPresentation(self.presentation) else { return }
             self.state = self.coordinator.state
-            if self.state.signedIn, !self.password.isEmpty { self.keepsFieldsForKeychain = true }
             if self.state.passwordDisabled, self.passwordOffered { self.passwordOffered = false; self.leavePasswordForm() }
         }
     }
@@ -60,7 +56,7 @@ final class AuthChannelModel: ObservableObject {
         if usesPassword { usesPassword = false }
     }
     /// The embedded page is popped while its sheet stays: the number is the sheet's, the password goes.
-    func leavePage() { if !keepsFieldsForKeychain { leavePasswordForm() } }
+    func leavePage() { leavePasswordForm() }
     func wipePassword() { if !password.isEmpty { password = "" } }
     func passwordChanged() {
         guard !password.isEmpty, coordinator.ownsPresentation(presentation) else { return }
@@ -77,7 +73,7 @@ final class AuthChannelModel: ObservableObject {
         signInCountry = country
         schedule { [weak self, coordinator] in
             await coordinator.loginWithPassword(phone: phoneValue, password: passwordValue, intent: intent)
-            if let self, !self.keepsFieldsForKeychain { self.wipePassword() }
+            self?.wipePassword()
         }
     }
     var canStart: Bool { coordinator.ownsPresentation(presentation) && !isScheduled && coordinator.canStart }
@@ -127,19 +123,7 @@ final class AuthChannelModel: ObservableObject {
     func clear() {
         taskIdentity = nil
         task?.cancel(); task = nil; isScheduled = false
-        coordinator.cancel(presentation: presentation); code = ""
-        if keepsFieldsForKeychain {
-            Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                self?.clearFields()
-            }
-        } else {
-            clearFields()
-        }
-    }
-    private func clearFields() {
-        keepsFieldsForKeychain = false
-        phone = ""
+        coordinator.cancel(presentation: presentation); code = ""; phone = ""
         leavePasswordForm()
     }
     func phoneChanged() {

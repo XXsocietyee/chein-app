@@ -78,9 +78,8 @@ private final class PasswordWire: HTTPTransport {
         XCTAssertEqual(session.account?.id, 7); XCTAssertEqual(vault.value, "synthetic-7"); XCTAssertEqual(vault.writes, 1)
         XCTAssertEqual(wire.count("/api/login/password"), 1); XCTAssertEqual(model.signInCountry, .china)
         XCTAssertFalse("\(defaults.persistentDomain(forName: suite) ?? [:])".contains(secret))
-        // The fields go with the page.
+        XCTAssertEqual(model.password, "", "wiped with the answer")
         model.clear()
-        try await Task.sleep(nanoseconds: 1_300_000_000)
         XCTAssertEqual(model.password, ""); XCTAssertEqual(model.phone, "")
     }
 

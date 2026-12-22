@@ -147,6 +147,16 @@ private func configuration() throws -> APIConfiguration { try APIConfiguration(b
         XCTAssertTrue(try on(#"{"code":200,"data":{"passwordSignIn":true}}"#))
     }
 
+    /// The signed-out flag read goes out on `composition.makeTransport()`; the production wrapper there lets it pass.
+    func testTheProductionTransportPassesTheFlagReadWithoutASession() async throws {
+        let wire = PasswordTransport(#"{"code":200,"data":{"passwordSignIn":true}}"#)
+        let api = try APIConfiguration(baseURL: XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL)))
+        let reader = LaunchFeatureFlagsReader(configuration: api, transport: ChinaReviewedProductionTransport(underlying: wire), approved: true, currentIdentity: { nil })
+        guard case .loaded(let flags) = await reader.load(token: nil) else { return XCTFail("refused") }
+        XCTAssertTrue(flags.isOn("passwordSignIn"))
+        XCTAssertEqual(wire.requests.count, 1); XCTAssertNil(wire.requests.first?.value(forHTTPHeaderField: "Authorization")); XCTAssertNil(wire.requests.first?.httpBody)
+    }
+
     func testTheOfflineQueueKnowsNoneOfTheRoutes() async throws {
         let api = try configuration()
         let requests = [try PasswordSignInContract.signInRequest(configuration: api, phone: number, password: secret),
@@ -419,7 +429,7 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
     }
 
     func testFailures() async {
-        let issues: [(LoginPasswordFailure, LoginPasswordIssue)] = [(.wrongCode, .wrongCode), (.invalidPassword, .tooSimple), (.network, .network),
+        let issues: [(LoginPasswordFailure, LoginPasswordIssue)] = [(.wrongCode, .wrongCode), (.invalidPassword, .tooSimple),
             (.unreachable, .network), (.refused, .refused), (.codeTooSoon, .codeTooSoon), (.dailyLimit, .dailyLimit), (.codeNotSent, .codeNotSent)]
         for (failure, issue) in issues {
             let host = SettingsHost(); host.flow.open(); host.service.saves = [failure]
@@ -430,6 +440,24 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
             let host = SettingsHost(); host.flow.open(); host.service.saves = [failure]
             await host.flow.save(code: "123456", password: secret)
             XCTAssertEqual(host.flow.state.outcome, outcome); XCTAssertEqual(host.expired, failure == .signInExpired ? ["old-token"] : [])
+        }
+    }
+
+    /// The password may be saved and the code used: the status decides, and nothing is saved twice.
+    func testALostAnswerIsSettledByTheStatus() async {
+        func read(_ isSet: Bool) -> Result<LoginPasswordStatus, LoginPasswordFailure> {
+            .success(LoginPasswordStatus(enabled: true, available: true, isSet: isSet, phoneMasked: nil))
+        }
+        let cases: [(before: Bool?, after: Result<LoginPasswordStatus, LoginPasswordFailure>, saved: Bool)] = [
+            (false, read(true), true), (false, read(false), false), (true, read(true), false), (nil, read(true), false), (false, .failure(.network), false)
+        ]
+        for (before, after, saved) in cases {
+            let host = SettingsHost(); host.flow.open(); host.service.saves = [.network]
+            if let before { host.service.statuses = [read(before)]; _ = await host.flow.status() }
+            host.service.statuses = [after]
+            await host.flow.save(code: "123456", password: secret)
+            XCTAssertEqual(host.flow.state.outcome, saved ? .saved : nil); XCTAssertEqual(host.flow.state.issue, saved ? nil : .answerLost)
+            XCTAssertEqual(host.service.saved.count, 1)
         }
     }
 
@@ -460,7 +488,7 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
     }
 
     func testNoSecretInDescriptions() async {
-        let host = SettingsHost(); host.flow.open(); host.service.saves = [.network]
+        let host = SettingsHost(); host.flow.open(); host.service.saves = [.unreachable]
         await host.flow.save(code: "135790", password: secret)
         var text = ""
         dump(host.flow.state, to: &text)

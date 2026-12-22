@@ -5,6 +5,8 @@ public enum LoginPasswordWork: Equatable { case sendingCode, saving }
 /// The line under the field it belongs to.
 public enum LoginPasswordIssue: Equatable {
     case wrongCode, tooSimple, tooLong, codeNotSent, codeTooSoon, dailyLimit, network, refused
+    /// The answer to a save never came and the password is not known to be saved. The code may be used up.
+    case answerLost
 }
 
 /// How the page ends.
@@ -40,6 +42,8 @@ public final class LoginPasswordFlow {
     private let now: () -> Date
     /// Replaced when the page closes; an answer for an older value belongs to a closed page.
     private var page = UUID()
+    /// From the last status that was read, so a lost answer to the first save can be settled.
+    private var wasSet: Bool?
 
     public init(service: (any LoginPasswordServing)?, session: @escaping () -> AuthChannelSessionSnapshot,
                 token: @escaping () -> String?,
@@ -57,7 +61,9 @@ public final class LoginPasswordFlow {
         let reply = await service.status(token: token)
         guard session() == snapshot else { return nil }
         if case .failure(.signInExpired) = reply { onSignInExpired(token) }
-        return try? reply.get()
+        let status = try? reply.get()
+        if let status { wasSet = status.isSet }
+        return status
     }
 
     public func open() { reset() }
@@ -110,6 +116,14 @@ public final class LoginPasswordFlow {
         let failure = await service.save(code: code, password: password, token: token)
         if failure == .signInExpired { onSignInExpired(token) }
         guard opened == page else { return }
+        if failure == .network {
+            // The save may have worked and used the code, so it is not sent again: the server is asked once.
+            let before = wasSet
+            let read = await status()
+            guard opened == page else { return }
+            guard session() == snapshot else { return end(outcome: .signedOut) }
+            return before == false && read?.isSet == true ? end(outcome: .saved) : end(.answerLost)
+        }
         if let failure { return fail(failure) }
         // This session keeps its token. An answer for another session is not this member's.
         end(outcome: session() == snapshot ? .saved : .signedOut)
