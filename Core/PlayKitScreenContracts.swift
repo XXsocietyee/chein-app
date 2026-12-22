@@ -276,6 +276,16 @@ public enum PlayKitInputContract {
             try validateAlbum(action: action, payload: payload, segment: segment)
             return
         }
+        if kind == PlayKitMixerBarterWrites.mixerKind {
+            guard action == PlayKitMixerBarterWrites.mixerAction, segment.object != nil else { throw PlayExperienceError.invalidAction }
+            try PlayKitMixerProjection(segment: segment).validate(payload)
+            return
+        }
+        if kind == PlayKitMixerBarterWrites.barterKind {
+            guard action == PlayKitMixerBarterWrites.barterAction, segment.object != nil else { throw PlayExperienceError.invalidAction }
+            try PlayKitBarterProjection(segment: segment).validate(payload)
+            return
+        }
         guard let kind = PlayKitScreenKind(rawValue: kind) else { return } // Other existing kits keep their established boundary.
         guard segment.object != nil, !PlayKitScreenProjection(kind: kind, segment: segment).complete else { throw PlayExperienceError.invalidAction }
         let keys = Set(payload.keys)

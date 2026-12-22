@@ -61,6 +61,8 @@ public enum PlayKitActionCatalog {
         "typeIn": ["START_CHALLENGE", "SUBMIT_TYPE_IN"], "timeWindow": [], "musicCorner": [], "walk": [], "gameTimer": [], "stickerBook": [], "bingo": [],
         // UG-01 and the album completion are play actions. Album carries image URLs, not a price or payment.
         "hangman": ["SUBMIT_HANGMAN"], "album": ["SUBMIT_ALBUM"],
+        // r17 L02: mixer and barter, own sheets like hangman (PlayKitMixerBarterContracts).
+        "mixer": ["SUBMIT_MIXER"], "barter": ["SUBMIT_BARTER"],
         "trueFalse": ["SUBMIT_TRUE_FALSE"], "imageGuess": ["SUBMIT_IMAGE_GUESS"],
         "jigsaw": ["SUBMIT_JIGSAW"], "scratchCard": ["SUBMIT_SCRATCH_CARD"]
     ]
