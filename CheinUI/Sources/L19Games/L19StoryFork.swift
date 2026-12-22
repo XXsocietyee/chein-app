@@ -6,24 +6,19 @@ import SwiftUI
 // The station's branch playkit (`branch:choose` → `CHOOSE` with the option id of the server's current step). The
 // station page (`L19LiveKitSheet`) already carries this kit through the playkit runtime; this card presents that same
 // kit and sends through that same runtime (`L19GamesData.l19ChooseFork`), never a second submit path. The server
-// decides where the player goes. Options, texts, pictures and lock reasons are the server's only. One submit at a
+// decides where the player goes. Options and texts are the server's only: a step has `title`, `body` and 1–12
+// options, an option has `id` and `label` (no picture, no lock; score / effects stay on the server). One submit at a
 // time; a retry after an unknown result keeps the original idempotency key (the runtime's frozen pending command); a
 // version conflict reads again and lets the player choose again. No promise the server does not make.
 
-/// One option of the server's current step.
+/// One option of the server's current step (`id`, `label`), in server order.
 public struct L19StoryForkOption: Sendable, Equatable, Identifiable {
     public let id: String
     public let text: String
-    /// The server's picture; nil draws a text card.
-    public let imageURL: URL?
-    /// The server's reason when this option cannot be taken; nil when it can.
-    public let lockReason: String?
 
-    public init(id: String, text: String, imageURL: URL? = nil, lockReason: String? = nil) {
+    public init(id: String, text: String) {
         self.id = id
         self.text = text
-        self.imageURL = imageURL
-        self.lockReason = lockReason
     }
 }
 
@@ -131,6 +126,15 @@ struct L19StoryForkSheet: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinSpace.side)
             }
+            // 12 options scroll; the note and the one button stay reachable at every text size.
+            .safeAreaInset(edge: .bottom) {
+                if case .loaded = load {
+                    footer
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, 10)
+                        .background(CheinColor.sheet)
+                }
+            }
             .background(CheinColor.sheet)
             .navigationTitle(title)
             .toolbar {
@@ -177,7 +181,14 @@ struct L19StoryForkSheet: View {
             if !read.body.isEmpty {
                 L19Text(text: read.body)
             }
-            options(read)
+            VStack(spacing: 10) {
+                ForEach(read.options) { option in optionRow(option) }
+            }
+        }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 10) {
             if let note {
                 L19Text(text: text(note), style: .footnote, color: isError(note) ? CheinColor.destructive : CheinColor.textSecondary)
                     .accessibilityIdentifier("play.story.fork.note")
@@ -196,56 +207,24 @@ struct L19StoryForkSheet: View {
         }
     }
 
-    /// Two options side by side when there is room, stacked at accessibility sizes (ViewThatFits).
-    private func options(_ read: L19StoryForkRead) -> some View {
-        let pictures = read.options.contains { $0.imageURL != nil }
-        let cards = ForEach(read.options) { option in optionCard(option, pictures: pictures, picked: pick != nil) }
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 10) { cards }
-            VStack(spacing: 10) { cards }
-        }
-    }
-
-    private func optionCard(_ option: L19StoryForkOption, pictures: Bool, picked: Bool) -> some View {
+    /// A full-width text row: the label on as many lines as it needs, at least 52 pt, white ring when selected.
+    private func optionRow(_ option: L19StoryForkOption) -> some View {
         let selected = pick == option.id
-        let locked = option.lockReason != nil
         return Button {
-            guard !locked, !busy, !self.locked else { return }
+            guard !busy, !locked else { return }
             if reduceMotion { pick = option.id } else { withAnimation(.easeOut(duration: 0.2)) { pick = option.id } }
         } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                if pictures {
-                    AsyncImage(url: option.imageURL) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        } else {
-                            CheinColor.strong
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 128)
-                    .clipped()
-                    .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    L19Text(text: option.text, style: .body, weight: .semibold)
-                    if let reason = option.lockReason {
-                        L19Text(text: reason, style: .footnote, color: CheinColor.textSecondary)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .topLeading)
-            .background(CheinColor.raised, in: CheinRadius.continuous(18))
-            .clipShape(CheinRadius.continuous(18))
-            .overlay(CheinRadius.continuous(18).strokeBorder(CheinColor.textPrimary, lineWidth: selected ? 3 : 0))
-            .opacity(locked || (self.locked && !selected) ? 0.45 : (picked && !selected ? 0.5 : 1))
+            L19Text(text: option.text, style: .body, weight: .semibold)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .background(CheinColor.raised, in: CheinRadius.continuous(18))
+                .overlay(CheinRadius.continuous(18).strokeBorder(CheinColor.textPrimary, lineWidth: selected ? 3 : 0))
+                .opacity(pick != nil && !selected ? 0.5 : 1)
         }
         .buttonStyle(.plain)
-        .disabled(locked || busy || self.locked)
+        .disabled(busy || locked)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(option.lockReason ?? "")
         .sensoryFeedback(.selection, trigger: selected)
         .accessibilityIdentifier("play.story.fork.option")
     }
@@ -273,10 +252,16 @@ struct L19StoryForkSheet: View {
                 // An earlier choice is unsettled: show why, keep the options locked, offer only the exact retry.
                 if note == nil { note = .unknown }
             case .card(locked: false):
-                if let pick, !read.options.contains(where: { $0.id == pick && $0.lockReason == nil }) { self.pick = nil }
+                if let pick, !read.options.contains(where: { $0.id == pick }) { self.pick = nil }
+                // One option is already selected: the player only taps 走这边 (as the mini-program).
+                if let only = Self.preselected(read) { pick = only }
             }
         }
         load = next
+    }
+
+    static func preselected(_ read: L19StoryForkRead) -> String? {
+        read.options.count == 1 ? read.options[0].id : nil
     }
 
     private func choose() {

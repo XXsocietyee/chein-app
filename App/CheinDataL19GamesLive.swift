@@ -129,12 +129,7 @@ import QuestifyCore
         }
         let step = segment["currentStep"]
         let options = projection.options.map { option in
-            L19StoryForkOption(
-                id: option.id,
-                text: option.label,
-                imageURL: Self.httpsURL(option.raw["image"].text ?? option.raw["imageUrl"].text),
-                lockReason: option.raw["locked"].bool == true ? (Self.trimmed(option.raw["lockReason"].text) ?? "") : nil
-            )
+            L19StoryForkOption(id: option.id, text: option.label)
         }
         return .loaded(L19StoryForkRead(
             stationID: stationID,
@@ -205,10 +200,6 @@ import QuestifyCore
         state.playKit["branch"].object != nil ? state.playKit["branch"] : state.branch
     }
 
-    private static func httpsURL(_ raw: String?) -> URL? {
-        guard let raw = trimmed(raw), let url = URL(string: raw), url.scheme?.lowercased() == "https" else { return nil }
-        return url
-    }
 
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {

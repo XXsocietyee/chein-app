@@ -55,4 +55,12 @@ import Testing
         #expect(L19StoryForkOutcome.settle(sent: true, refusal: nil, stale: false, unavailable: false, unsettled: false) == .moved)
         #expect(L19StoryForkOutcome.settle(sent: false, refusal: nil, stale: false, unavailable: true, unsettled: false) == .unavailable)
     }
+
+    // One option is already selected; two or more wait for the player's pick.
+    @Test func singleOptionIsPreselected() {
+        let one = L19StoryForkRead(stationID: 1, title: "", body: "", options: [L19StoryForkOption(id: "a", text: "A")])
+        let two = L19StoryForkRead(stationID: 1, title: "", body: "", options: [L19StoryForkOption(id: "a", text: "A"), L19StoryForkOption(id: "b", text: "B")])
+        #expect(L19StoryForkSheet.preselected(one) == "a")
+        #expect(L19StoryForkSheet.preselected(two) == nil)
+    }
 }
