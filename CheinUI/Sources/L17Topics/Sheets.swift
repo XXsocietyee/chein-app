@@ -154,7 +154,7 @@ struct L17AuditSheet: View {
                 }
             }
             if appealed {
-                L17Text(L17Copy("申诉已提交，等待平台复核", "Appeal submitted, waiting for another look"), style: .footnote, color: CheinColor.warning)
+                L17Text(L17Copy("申诉已提交，等待平台复核", "Appeal submitted. Awaiting review."), style: .footnote, color: CheinColor.warning)
             }
             if status == "未通过" && !appealed && !L17Live.isLive {
                 CheinButton(L17Copy("申诉", "Appeal").text(lang)) { session.present(.appeal(projectID)) }
