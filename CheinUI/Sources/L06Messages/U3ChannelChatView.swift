@@ -53,6 +53,10 @@ struct U3ChannelChatView: View {
     @State var closingPollID: String?
     @State var blockAsk = false
     @State var viewerStart: Int?
+    /// A live chat's photo picker (the engine's), opened after the ＋ sheet closed.
+    @State var nextLivePicture = false
+    /// The live picture the full-screen viewer opens on.
+    @State var livePhotoID: String?
     @FocusState var fieldFocused: Bool
 
     init(kind: L06ChatView.Kind, route: L06Route, embedded: Bool = false, above: AnyView? = nil, visible: Bool = true) {
@@ -113,7 +117,9 @@ struct U3ChannelChatView: View {
             }
             .overlay { viewerOverlay }
             .sheet(item: $sheet, onDismiss: openNextSheet) { which in
-                U3ChannelChatSheetBody(which: which, isGroup: isGroup, members: model.members, admin: isAdmin, searchable: searchRows, close: { sheet = nil }, choose: choose)
+                U3ChannelChatSheetBody(which: which, isGroup: isGroup, members: model.members, admin: isAdmin, searchable: searchRows, close: { sheet = nil }, choose: choose,
+                                       offers: live.isOn ? liveOffers : nil,
+                                       routes: live.isOn && live.attach.route && !isTeam ? liveRoutes : nil)
                     .environmentObject(session)
             }
             .alert(
@@ -143,24 +149,48 @@ struct U3ChannelChatView: View {
                 isPresented: Binding(get: { failedID != nil }, set: { if !$0 { failedID = nil } }),
                 titleVisibility: .visible
             ) {
-                Button(session.text(failedUnconfirmed ? CheinCopy(zh: "再查一次", en: "Check again") : CheinCopy(zh: "重新发送", en: "Send again"))) {
-                    guard let failedID else { return }
-                    if live.isOn {
-                        Task { @MainActor in await live.retry(failedID) }
-                    } else {
-                        model.resend(failedID, session: session)
+                if failedChoosesAgain {
+                    // The upload failed: the engine uploads only what its own picker returned, so the way on is a new pick.
+                    Button(session.text(CheinCopy(zh: "重新选一张", en: "Choose again"))) {
+                        guard let failedID else { return }
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(350))
+                            reportLiveSend(await live.chooseAgain(failedID))
+                        }
+                    }
+                } else {
+                    Button(session.text(failedUnconfirmed ? CheinCopy(zh: "再查一次", en: "Check again") : CheinCopy(zh: "重新发送", en: "Send again"))) {
+                        guard let failedID else { return }
+                        if live.isOn {
+                            Task { @MainActor in await live.retry(failedID) }
+                        } else {
+                            model.resend(failedID, session: session)
+                        }
                     }
                 }
-                // A message that may still arrive stays on screen until it is checked.
-                if !failedUnconfirmed {
+                // A message that may still arrive stays on screen until it is checked; a refused attachment the engine
+                // keeps stays too (it can only be sent again).
+                if !failedUnconfirmed, !live.isOn || live.canDiscard(failedID ?? "") {
                     Button(session.text(CheinCopy(zh: "删除", en: "Delete")), role: .destructive) {
                         guard let failedID else { return }
-                        if live.isOn { live.discard(failedID) } else { model.messages.removeAll { $0.id == failedID } }
+                        if live.isOn {
+                            if !live.discard(failedID) {
+                                session.toast(CheinCopy(zh: "没有删除，请再试一次", en: "Couldn't delete it. Try again"), haptic: .error)
+                            }
+                        } else {
+                            model.messages.removeAll { $0.id == failedID }
+                        }
                     }
                 }
             } message: {
                 if failedUnconfirmed {
                     Text(session.text(CheinCopy(zh: "还没收到服务器的答复，可能已经发出。再查一次会先确认，不会重复发送。", en: "The server hasn't answered yet; it may already be sent. Checking again confirms first and won't send it twice.")))
+                }
+            }
+            .fullScreenCover(isPresented: Binding(get: { livePhotoID != nil }, set: { if !$0 { livePhotoID = nil } })) {
+                if let start = livePhotoID {
+                    U3ChatLiveViewer(paths: live.picturePaths, current: start, follow: { live.pictureID(following: $0) },
+                                     close: { livePhotoID = nil })
                 }
             }
             .sensoryFeedback(.success, trigger: voteTick)
@@ -807,7 +837,8 @@ struct U3ChannelChatView: View {
                     if editingID != nil { model.draft = "" }
                     editingID = nil
                     model.replyID = nil
-                }
+                },
+                plusLabel: live.isOn ? livePlusLabel : nil
             )
         } else if !["loading", "error", "missing", "no-permission", "not-member", "signed-out"].contains(phase) {
             U3ChannelChatComposer(
@@ -824,7 +855,7 @@ struct U3ChannelChatView: View {
                     model.replyID = nil
                 },
                 onMention: { if isGroup, !live.isOn { sheet = .mention } },
-                plusLabel: live.isOn ? session.text(CheinCopy(zh: "发起投票", en: "Start a poll")) : nil
+                plusLabel: live.isOn ? livePlusLabel : nil
             )
         }
     }
@@ -881,6 +912,18 @@ struct U3ChannelChatView: View {
 
     func choose(_ choice: U3ChannelChatSheetBody.Choice) {
         switch choice {
+        case .open(let next) where live.isOn && next == .photos:
+            // A live chat's pictures come from the engine's own picker, never the sample grid.
+            nextLivePicture = true
+            sheet = nil
+        case .route(let topic) where live.isOn:
+            sheet = nil
+            guard let id = Int(topic.id), id > 0, !isTeam else { return }
+            let route = U3ChatLiveRoute(topicID: id, title: topic.title.zh, detail: topic.detail.zh)
+            Task { @MainActor in reportLiveSend(await live.sendAttachment(.route(route))) }
+        case .place where live.isOn:
+            // No live places (see U3ChatLiveAttachment).
+            sheet = nil
         case .open(let next):
             nextSheet = next
             sheet = nil
@@ -919,6 +962,12 @@ struct U3ChannelChatView: View {
     }
 
     func openNextSheet() {
+        if nextLivePicture {
+            nextLivePicture = false
+            // The engine's photo picker opens from the app's own presenter once this sheet is gone.
+            Task { @MainActor in reportLiveSend(await live.sendPicture()) }
+            return
+        }
         guard let nextSheet else { return }
         self.nextSheet = nil
         sheet = nextSheet
@@ -1016,8 +1065,10 @@ struct U3ChannelChatView: View {
 
     /// A tap on a picture opens `chat-photos` (another lane) once it exists; until then the lane's own viewer.
     func openPhoto(_ id: String) {
-        // A live picture has no full-screen viewer here yet (the lane's viewer draws bundled pictures only).
-        if live.isOn { return }
+        if live.isOn {
+            livePhotoID = id
+            return
+        }
         if CheinRoute.canOpen("chat-photos") || L06Messages.pages.contains(where: { $0.id == "chat-photos" }) {
             session.go("chat-photos", context: ["id": isGroup ? model.serverID : model.peer, "msg": id])
             return
@@ -1094,6 +1145,12 @@ struct U3ChannelChatView: View {
         return live.sendState(failedID) == .notConfirmed
     }
 
+    /// A live picture whose upload failed: choose again or delete, no retry that cannot work.
+    var failedChoosesAgain: Bool {
+        guard let failedID, live.isOn else { return false }
+        return live.needsChoosingAgain(failedID)
+    }
+
     var failedTitle: CheinCopy {
         failedUnconfirmed
             ? CheinCopy(zh: "还没确认这条消息是否发出", en: "Not confirmed yet")
@@ -1104,17 +1161,54 @@ struct U3ChannelChatView: View {
     /// Pictures, places and routes are not connected yet.
     var plusAction: (() -> Void)? {
         guard live.isOn else { return { sheet = .send } }
-        guard isGroup, live.allowed.poll else { return nil }
-        return { sheet = .poll }
+        let offers = liveOffers
+        guard !offers.isEmpty else { return nil }
+        // Only a poll: straight to the poll form.
+        if offers == [.poll] { return { sheet = .poll } }
+        return { sheet = .send }
+    }
+
+    /// The route sheet's rows: the provider's topic read.
+    var liveRoutes: @MainActor (_ keyword: String, _ page: Int) async -> U3ChatLiveRoutePage? {
+        let store = live
+        return { keyword, page in await store.data?.routes(keyword: keyword, page: page, conversationID: store.conversationID) }
+    }
+
+    /// The ＋ tiles a live chat shows: what the engine can send here. A team's chat has no places or routes.
+    var liveOffers: Set<U3ChannelChatSheet> {
+        var out: Set<U3ChannelChatSheet> = []
+        if live.attach.picture { out.insert(.photos) }
+        if live.attach.route, !isTeam { out.insert(.routes) }
+        if isGroup, live.allowed.poll { out.insert(.poll) }
+        return out
+    }
+
+    /// What ＋ offers, for VoiceOver.
+    var livePlusLabel: String {
+        var zh: [String] = [], en: [String] = []
+        let offers = liveOffers
+        if offers.contains(.photos) { zh.append("图片"); en.append("a photo") }
+        if offers.contains(.routes) { zh.append("路线"); en.append("a route") }
+        if offers.contains(.poll) { zh.append("投票"); en.append("a poll") }
+        return session.text(CheinCopy(zh: "发送" + zh.joined(separator: "、"), en: "Send " + en.joined(separator: ", ")))
     }
 
     /// Appears at once as sending; sent only with the server's answer.
     func sendLive(_ text: String) {
         Task { @MainActor in
-            switch await live.send(text) {
+            let result = await live.send(text)
+            // Nothing started: the text goes back into the field.
+            if result == nil || result == .busy, model.draft.isEmpty { model.draft = text }
+            reportLiveSend(result)
+        }
+    }
+
+    /// One line about a send that did not go through; nothing for a sent one beyond the tap feedback.
+    func reportLiveSend(_ result: U3ChatLiveSendResult?) {
+        switch result {
             case .busy?:
-                if model.draft.isEmpty { model.draft = text }
-                session.toast(CheinCopy(zh: "上一条消息还没确认，先处理它", en: "Your last message isn't confirmed yet. Check it first"), haptic: .warning)
+                // Not confirmed, or a refused attachment the engine keeps: either way the last one comes first.
+                session.toast(CheinCopy(zh: "先处理上一条还没发出的消息", en: "Deal with your last unsent message first"), haptic: .warning)
             case .failed?:
                 session.toast(CheinCopy(zh: "没有发出，轻点消息旁的图标重试", en: "Not sent. Tap the icon beside it to try again"), haptic: .error)
             case .notConfirmed?:
@@ -1124,8 +1218,7 @@ struct U3ChannelChatView: View {
             case .sent?:
                 session.bump(.light)
             case nil:
-                if model.draft.isEmpty { model.draft = text }
-            }
+                break
         }
     }
 
