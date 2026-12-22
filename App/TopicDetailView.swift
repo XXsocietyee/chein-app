@@ -946,7 +946,7 @@ struct TopicDetailView: View {
                     .accessibilityIdentifier("topic.story")
             }
         }
-        TopicDepartSection(items: TopicDepartNotes.items(for: value))
+        TopicDepartSection(items: TopicDepartNotes.items(for: value, hidesPrices: startHost?.passIncluded(value) ?? false))
         if value.productType == 2 {
             sessionsSectionCard(value)
         }

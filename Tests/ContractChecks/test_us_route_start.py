@@ -49,6 +49,10 @@ class UsRouteStart(unittest.TestCase):
         self.assertEqual(len(page), 6)
         self.assertEqual(page, app)
 
+    def test_both_route_pages_hide_prices_by_the_same_rule(self):
+        self.assertIn('departNotes(for: topic, hidesPrices: passIncluded)', read('CheinUI/Sources/L17Topics/Topics.swift'))
+        self.assertIn('items(for: value, hidesPrices: startHost?.passIncluded(value) ?? false)', read('App/TopicDetailView.swift'))
+
     def test_a_failed_start_reads_the_route_again(self):
         page = read('CheinUI/Sources/L17Topics/Topics.swift')
         self.assertIn('await loadLive()', page.split('case .refresh, .failed:', 1)[1][:260])
