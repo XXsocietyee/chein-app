@@ -481,7 +481,7 @@ struct L02MyLikes: View {
 
 /// Direction A 朱印 page metrics (prototype `.a1-*` side margin is 20 pt).
 enum L02A1 {
-    static let side: CGFloat = 20
+    static let side = CheinPaperMetric.side
 }
 
 fileprivate enum L02SNMetric {

@@ -865,7 +865,7 @@ struct L17TopicDetail: View {
             .padding(.top, 4)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     /// The publisher name (avatar + name) shows only with a name; the rating only with a score.
@@ -884,7 +884,7 @@ struct L17TopicDetail: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(CheinPaper.card, in: CheinRadius.continuous(16))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, hasPublisher || topic.rating > 0 ? 6 : 14)
         } else if let status {
             HStack(spacing: 10) {
@@ -898,7 +898,7 @@ struct L17TopicDetail: View {
                 }
             }
             .font(.chein(.subhead, weight: .medium))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             // `.r2a-status` sits 18 pt under the hero text; the publisher row already holds a 44 pt hit height.
             .padding(.top, hasPublisher || topic.rating > 0 ? 0 : 18)
         }
@@ -968,7 +968,7 @@ struct L17TopicDetail: View {
                         }
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, CheinSpace.side)
                 // `.r2a-stats` sits 26 pt under the hero text; the publisher row already holds a 44 pt hit height.
                 .padding(.top, hasPublisher || topic.rating > 0 ? 10 : 26)
             }
@@ -1020,7 +1020,7 @@ struct L17TopicDetail: View {
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("查看谁会去", "See who is going").text(lang)))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 22)
             if ended {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
@@ -1032,7 +1032,7 @@ struct L17TopicDetail: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 8)
             }
             CheinPaperList {
@@ -1103,7 +1103,7 @@ struct L17TopicDetail: View {
                     .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink2)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 18)
             .padding(.bottom, 12)
             HStack(alignment: .top, spacing: 6) {
@@ -1125,7 +1125,7 @@ struct L17TopicDetail: View {
                     .accessibilityValue(Text(index < stampedStops ? L17Copy("已盖章", "Stamped").text(lang) : L17Copy("未盖章", "Not stamped").text(lang)))
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 
@@ -1145,7 +1145,7 @@ struct L17TopicDetail: View {
                 .monospacedDigit()
                 .foregroundStyle(CheinPaper.ink2)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 18)
         .padding(.bottom, 12)
         HStack(alignment: .top, spacing: 6) {
@@ -1165,7 +1165,7 @@ struct L17TopicDetail: View {
                 .accessibilityLabel(Text(L17Copy("第\(index + 1)站，未盖章", "Stop \(index + 1), not stamped").text(lang)))
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` (system
@@ -1175,7 +1175,7 @@ struct L17TopicDetail: View {
             if startDidFail || passIncluded { L17StartLine(failed: startDidFail) }
             dockButtons
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 10)
         .padding(.bottom, 8)
     }

@@ -31,7 +31,7 @@ public enum CheinSealTone {
 
 public enum CheinSealMetric {
     /// `.a1-pad` / list side inset.
-    public static let side: CGFloat = 20
+    public static let side = CheinPaperMetric.side
     /// `.a1-sec` margin-top.
     public static let section: CGFloat = 32
     /// `.a1-list` / `.a1-fcard .im` corner.

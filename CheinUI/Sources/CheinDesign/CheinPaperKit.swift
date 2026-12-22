@@ -25,8 +25,8 @@ extension CheinPaper {
     public static let roamBlue = CheinPalette.player.textTertiary
     public static let roamOrange = CheinPalette.player.warning
     public static let roamTag = CheinPalette.player.textSecondary
-    /// The 20 pt page margin of the 朱印 pages (`.a1-list` / `.a1-head` margin).
-    public static let side: CGFloat = 20
+    /// The page margin of the 朱印 pages (`.a1-list` / `.a1-head`).
+    public static let side = CheinPaperMetric.side
 }
 
 extension Font {
