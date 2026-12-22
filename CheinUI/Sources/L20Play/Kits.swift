@@ -1883,7 +1883,7 @@ struct WalkKit: View {
                 if motionOff {
                     Txt("运动与健身未开启 · 改用定位按距离算，走 900 米同样完成", en: "Motion & Fitness is off · Location measures the distance instead; walking 900 m counts the same", style: .footnote, role: .secondary)
                 }
-                PButton(live ? "计步中 · 走起来" : (motionOff ? "开始按距离计步" : "同步微信运动"), en: live ? "Counting steps · keep walking" : (motionOff ? "Start counting by distance" : nil), enabled: left > 0 && !live) { sync() }
+                PButton(live ? "计步中 · 走起来" : (motionOff ? "开始按距离计步" : "同步 iPhone 步数"), en: live ? "Counting steps · keep walking" : (motionOff ? "Start counting by distance" : "Sync iPhone steps"), enabled: left > 0 && !live) { sync() }
             }
         }
         .onChange(of: left) { _, next in

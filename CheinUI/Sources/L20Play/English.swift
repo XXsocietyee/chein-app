@@ -65,6 +65,7 @@ enum L20EN {
         "带上一位朋友": "Bring a friend",
         "到时再说": "Decide later",
         "先点开始": "Tap Start first",
+        "同步 iPhone 步数": "Sync iPhone steps",
         // play-proof pass seal title (`P.sealHold` title; not in proto/i18n.js).
         "门牌上的年份": "The year on the door plate",
         "先写下答案": "Write an answer first",

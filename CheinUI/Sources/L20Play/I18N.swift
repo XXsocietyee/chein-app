@@ -183,7 +183,6 @@ enum L20I18N {
         "右转去嘉澜庭": "Turn right to Jialan Court",
         "同意并拍照": "Agree and take photo",
         "同意并继续": "Agree and continue",
-        "同步微信运动": "Sync WeChat Steps",
         "同行者榜": "Companions leaderboard",
         "后面的人会看到它": "Those who come after will see it",
         "向右转": "Turn right",
