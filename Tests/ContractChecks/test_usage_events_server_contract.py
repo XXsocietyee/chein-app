@@ -32,11 +32,14 @@ def moments():
     text = read('Core/UsageMoments.swift')
     waiting = names(text.split('awaitingServer: Set<String> = [', 1)[1].split(']', 1)[0])
     body = text.split('public var events: [UsageEvent] {', 1)[1].split('private func topic(', 1)[0]
-    sent = set(re.findall(r'(?:UsageEvent|topic|roam|route)\("([a-z_]+)"', body))
+    sent = set(re.findall(r'(?:UsageEvent|topic|roam|route|cityGame)\("([a-z_]+)"', body))
     sent |= {n for pair in re.findall(r'done \? "([a-z_]+)" : "([a-z_]+)"', body) for n in pair}
     sent |= {n for group in re.findall(r'\[([^\]]*)\]\.map \{', body) for n in names(group)}
     keys = set(re.findall(r'\["(\w+)":|, "(\w+)": \.|properties\["(\w+)"\]', body))
-    return sent, waiting, {k for group in keys for k in group if k}
+    # G7: the city-game helper adds the game key to every one of its events.
+    helper = text.split('private func cityGame(', 1)[1].split('\n    }\n', 1)[0]
+    keys |= set(re.findall(r'all\["(\w+)"\]', helper))
+    return sent, waiting, {k for group in keys for k in (group if isinstance(group, tuple) else (group,)) if k}
 
 
 class UsageEventsServerContract(unittest.TestCase):
@@ -61,10 +64,22 @@ class UsageEventsServerContract(unittest.TestCase):
 
     def test_no_moment_carries_a_property_the_server_forbids(self):
         _, _, keys = moments()
-        self.assertEqual(keys, {'resultCount', 'categoryId', 'channel', 'reason', 'shops', 'pois', 'nodeId'})
+        self.assertEqual(keys, {'resultCount', 'categoryId', 'channel', 'reason', 'shops', 'pois', 'nodeId', 'game', 'resumed'})
         for key in keys:
             bare = re.sub('[^a-z0-9]', '', key.lower())
             self.assertFalse([word for word in SERVER['sensitivePropertyKeys'] if word in bare], key)
+
+    def test_city_game_moments_wait_for_the_server(self):
+        # G7: the server does not list these names yet; nothing may be sent until it does.
+        sent, waiting, _ = moments()
+        city = {'city_game_start', 'city_game_finish', 'city_game_fail'}
+        self.assertLessEqual(city, sent)
+        self.assertLessEqual(city, waiting)
+        self.assertEqual(city & client_allowed(), set())
+        text = read('Core/UsageMoments.swift')
+        helper = text.split('private func cityGame(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('biz: "city_game"', helper)
+        self.assertNotIn('id:', helper, 'no bizId')
 
     def test_new_screens_reach_analytics_only_through_the_seam(self):
         for path in (ROOT / 'CheinUI/Sources').rglob('*.swift'):

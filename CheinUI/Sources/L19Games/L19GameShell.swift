@@ -296,6 +296,8 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     private(set) var broken = false
     /// G1/G2: share or save a game picture (L19GamePicture.swift); nil where the page gets no picture script.
     var picture: L19GamePictureRelay?
+    /// G7: counts starts, finishes and failures (L19GameCount.swift); nil where the page is not counted.
+    var counter: L19GameCounter?
     private var reported = false
 
     init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
@@ -306,6 +308,7 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     private func fail(_ error: Error?) {
         if let error = error as NSError?, error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         broken = true
+        counter?.failed(crash: error == nil)
         guard !reported else { return }
         reported = true
         failed()
@@ -314,6 +317,7 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         reported = false
         started?.end()
+        counter?.loaded()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -412,6 +416,10 @@ private struct L19WebBox: UIViewRepresentable {
         relay.nav = onNav
         relay.failed = onFailure
         relay.giveUp = onGiveUp
+        // G7: a continued game keeps its own counter.
+        if relay.counter == nil, let game = L19GameCount.game(pageID: pageID, navPhase: navPhase, fixture: L19FixtureWorld.active) {
+            relay.counter = L19GameCounter(game: game)
+        }
         // A continued game keeps its own picture relay: that one is wired into its web view.
         if let pictureGame, relay.picture == nil { relay.picture = L19GamePictureRelay(game: pictureGame, report: onPicture) }
         relay.picture?.report = onPicture
@@ -465,6 +473,7 @@ private struct L19WebBox: UIViewRepresentable {
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
         L19GameMapsRelay.detach(from: controller)
         if coordinator.picture != nil { controller.removeScriptMessageHandler(forName: L19GamePicture.channel) }
+        coordinator.counter?.detach(from: controller)
     }
 }
 #elseif os(macOS)
@@ -490,6 +499,9 @@ private struct L19WebBox: NSViewRepresentable {
         relay.nav = onNav
         relay.failed = onFailure
         relay.giveUp = onGiveUp
+        if relay.counter == nil, let game = L19GameCount.game(pageID: pageID, navPhase: navPhase, fixture: L19FixtureWorld.active) {
+            relay.counter = L19GameCounter(game: game)
+        }
         return relay
     }
 
@@ -527,6 +539,7 @@ private struct L19WebBox: NSViewRepresentable {
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
         L19GameMapsRelay.detach(from: controller)
+        coordinator.counter?.detach(from: controller)
     }
 }
 #endif
@@ -574,6 +587,7 @@ private extension L19WebBox {
         configuration.userContentController.add(relay, name: L19GameHaptic.channel)
         configuration.userContentController.add(relay, name: L19GameNav.channel)
         relay.picture?.attach(to: configuration)
+        relay.counter?.attach(to: configuration)
         return configuration
     }
 }

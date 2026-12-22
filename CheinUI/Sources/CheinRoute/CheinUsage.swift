@@ -7,6 +7,10 @@
     func searchSubmitted(results: Int?, categoryID: Int?)
     func topicPosterSaved(id: Int, saved: Bool)
     func postLinkCopied(id: Int)
+    /// G7, the owner's city games. `game` is `monopoly`, `mist` or `orienteering`; `reason` is `load` or `crash`.
+    func cityGameStarted(game: String, resumed: Bool)
+    func cityGameFinished(game: String)
+    func cityGameFailed(game: String, reason: String)
 }
 
 @MainActor public enum CheinUsage {

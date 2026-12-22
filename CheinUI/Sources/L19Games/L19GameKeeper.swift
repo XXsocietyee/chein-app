@@ -119,6 +119,8 @@ final class L19GameKeeper {
         let web = entry.web
         web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
         web.evaluateJavaScript(L19GamePause.resumeCall, completionHandler: nil)
+        // G7: a continued game counts as started again (resumed).
+        relay.counter?.continued()
         announce()
         show(web)
         return web
@@ -153,6 +155,8 @@ final class L19GameKeeper {
         relay.failed = {}
         relay.giveUp = {}
         relay.picture?.report = { _, _ in }
+        // G7: a paused game counts nothing until it is continued.
+        relay.counter?.paused()
         // Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.
         web.evaluateJavaScript(L19GamePause.pauseCall, completionHandler: nil)
         web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
