@@ -242,7 +242,7 @@ enum L20EN {
         "+60 解谜分": "+60 puzzle points",
         "先拍一张": "Take a photo first",
         "反面": "Back",
-        "已获证词 3 条 · 指错了可以重新指认": "3 testimonies collected · If you accuse the wrong person, you can try again",
+        "已获证词 3 条": "3 testimonies collected",
         "确认指认 周伯？": "Confirm you mean Zhou Bo?",
         "确认指认 林眠？": "Confirm you mean Lin Mian?",
         "确认指认 小苏？": "Confirm you mean Xiao Su?",

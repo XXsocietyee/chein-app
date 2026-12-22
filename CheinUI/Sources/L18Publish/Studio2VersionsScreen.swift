@@ -83,7 +83,7 @@ struct Studio2VersionsScreen: View {
             unavailable(title: t("暂无版本", "No versions"), symbol: "square.stack", detail: nil,
                         action: t("返回", "Back")) { leave() }
         case .failed:
-            unavailable(title: t("读不到版本", "Unable to load versions"), symbol: "exclamationmark.triangle", detail: nil,
+            unavailable(title: t("加载失败", "Couldn't load"), symbol: "exclamationmark.triangle", detail: nil,
                         action: t("重试", "Try again")) { Task { await store.load() } }
         }
     }

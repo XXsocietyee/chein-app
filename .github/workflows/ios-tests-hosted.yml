@@ -5,6 +5,8 @@ name: iOS tests (GitHub-hosted)
 #   cheinui  - CheinUI package tests (iOS Simulator)
 #   core     - QuestifyCoreTests via `swift test` (pure domain, macOS host)
 #   appunit  - QuestifyAppUnitTests in 4 shard schemes (iOS Simulator)
+#   core-linux - QuestifyCoreTests on Linux (early signal; only when named in `suites`,
+#                never part of the default). Shims: Tests/LinuxShims/README.md.
 # Every job runs Debug with CODE_SIGNING_ALLOWED=NO and uploads its log and
 # xcresult. Triage lives in docs/questify-2026/TEST-TRIAGE.md. The self-hosted
 # ios-ci.yml is separate.
@@ -16,7 +18,7 @@ on:
         required: false
         default: macos-26
       suites:
-        description: 'Suites to run, comma separated (cheinui,core,appunit); empty = all'
+        description: 'Suites to run, comma separated (cheinui,core,appunit,core-linux); empty = all Mac suites'
         required: false
         default: ''
       shards:
@@ -28,13 +30,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # A run that asks for core-linux alone has its own group, so it never cancels a Mac run that waits.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}${{ inputs.suites == 'core-linux' && '-linux' || '' }}
   cancel-in-progress: true
 env:
   MIN_XCODE_MAJOR: '26'
 
 jobs:
   gate:
+    # core-linux alone needs no macOS runner, so it does not ask the gate.
+    if: inputs.suites != 'core-linux'
     uses: ./.github/workflows/mac-gate.yml
     permissions:
       contents: read
@@ -176,6 +181,103 @@ jobs:
           path: |
             results/${{ env.SCHEME }}.xml
             logs/${{ env.SCHEME }}.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  core-linux:
+    # Early signal beside `core`: same tests, Linux runner, shims from Tests/LinuxShims.
+    # Independent of gate/plan; runs only when `suites` names it.
+    if: github.event_name == 'workflow_dispatch' && (contains(format(',{0},', inputs.suites), ',core-linux,') || contains(format(',{0},', inputs.suites), ', core-linux,'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    container:
+      image: swift:6.3.3-noble@sha256:d537278870c89bf370127584b7953f11885b9255b64970e681f7473a7cebfbc6
+    defaults:
+      run:
+        shell: bash
+    env:
+      SCHEME: QuestifyCoreTests-Linux
+      SWIFT_IMAGE: swift-6.3.3-noble
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          apt-get update -qq && apt-get install -y -qq python3 zlib1g-dev >/dev/null
+          swift --version
+          nproc; free -g
+      - name: Restore .build
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        # One entry per Swift image, manifest and swift-crypto pin (no SHA in the key): about 2.5 GB,
+        # so it cannot push the Mac DerivedData caches out of the repository's 10 GB. No broader
+        # restore key: swift-crypto has `#if canImport(CryptoKit)` and must never be recompiled next
+        # to the CryptoKit shim of an older build.
+        with:
+          path: |
+            .build
+            !.build/**/QuestifyCoreLinuxTestRunner
+          key: core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift', 'Tests/LinuxShims/fetch_swift_crypto.sh') }}
+      - name: swift build (Debug)
+        id: build
+        run: |
+          set +e
+          mkdir -p results logs
+          start=$(date +%s)
+          bash Tests/LinuxShims/fetch_swift_crypto.sh || exit 1
+          # Pass 1: Core and the tests as usual. SwiftPM then writes its XCTest list, which does not
+          # compile for @MainActor classes with sync and async tests (Swift 6.3 on Linux), so this
+          # pass ends red at that one generated file. Real compile errors show up here.
+          swift build --package-path . -c debug --build-tests 2>&1 | tee "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Build complete)'
+          # The script turns SwiftPM's list into the runner's entry point (no test added or dropped).
+          if ! python3 Tests/LinuxShims/make_linux_test_entry.py .build Tests/LinuxShims/Runner >> "logs/$SCHEME-build.log" 2>&1; then
+            tail -n 60 "logs/$SCHEME-build.log"; exit 1
+          fi
+          tail -n 1 "logs/$SCHEME-build.log"
+          # Pass 2: same sources, tests as a library plus the runner executable.
+          QUESTIFY_LINUX_TEST_RUNNER=1 swift build --package-path . -c debug --product QuestifyCoreLinuxTestRunner 2>&1 \
+            | tee -a "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Build of product|complete)'
+          status=${PIPESTATUS[0]}
+          echo "build seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$status" = 0 ] || tail -n 60 "logs/$SCHEME-build.log"
+          exit "$status"
+      - name: Save .build
+        # Right after a good build, so a red test run still leaves the cache for the next run.
+        if: steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: |
+            .build
+            !.build/**/QuestifyCoreLinuxTestRunner
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Run tests (one process per class, parallel)
+        run: |
+          start=$(date +%s)
+          python3 Tests/LinuxShims/run_linux_tests.py .build/debug/QuestifyCoreLinuxTestRunner Tests/LinuxShims/Runner/tests.json \
+            "results/$SCHEME.xml" "logs/$SCHEME.log" | tee "logs/$SCHEME-failures.txt"
+          echo "test seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Green when nothing outside Tests/LinuxShims/linux-known-failures.txt fails.
+          python3 Tests/LinuxShims/check_known_failures.py "results/$SCHEME.xml" "logs/$SCHEME.log" Tests/LinuxShims/linux-known-failures.txt \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "logs/$SCHEME.log" ] || cp "logs/$SCHEME-build.log" "logs/$SCHEME.log" 2>/dev/null || true
+          python3 tools/ci/xcresult_summary.py "$SCHEME" "results/$SCHEME.xml" "logs/$SCHEME.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: results-${{ env.SCHEME }}
+          path: |
+            results/${{ env.SCHEME }}.xml
+            logs/${{ env.SCHEME }}.log
+            logs/${{ env.SCHEME }}-build.log
+            logs/${{ env.SCHEME }}-failures.txt
           retention-days: 14
           if-no-files-found: ignore
 
