@@ -24,49 +24,70 @@
 
   /* ---------------- the 42 games: [id, name, hint, icon] in six groups (verbatim from the spec) ---------------- */
   const GM = [['随机与计时', [['coinFlip', '抛硬币', '', 'M12 3a9 9 0 100 18 9 9 0 000-18zM9.5 9.5h5M12 9.5V16'], ['diceRoll', '掷骰子', '', 'M7 4h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7a3 3 0 013-3zM9 9h.01M15 15h.01M15 9h.01M9 15h.01'], ['reaction', '反应挑战', '', 'M13 3L5 14h6l-1 7 8-11h-6z'], ['ballShake', '摇动挑战', '摇够次数就过关', 'M8 5h8v14H8zM4.5 9v6M19.5 9v6'], ['quietHold', '静止保持', '拿稳几秒，不要动', 'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2'], ['countdown', '倒计时', '时间到之前按下去', 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9'], ['stopwatch', '秒表', '凭感觉停在指定的秒数', 'M12 6a7.5 7.5 0 100 15 7.5 7.5 0 000-15zM12 10v4M10 3h4'], ['random', '随机抽取', '从你写的几项里抽一个', 'M4 8h3c5 0 5 8 10 8h3M17 13l3 3-3 3M4 16h3M14 8h6M17 5l3 3-3 3']]],
-    ['问答与剧情', [['qa', '知识问答', '2 到 8 个选项，一个对的', 'M5 5h14v10H11l-4 4v-4H5zM9 10h6'], ['branch', '剧情分支', '选哪边，就走哪边', 'M12 21v-7M12 14c0-4-6-3-6-9M12 14c0-4 6-3 6-9M3.5 7.5L6 5l2.5 2.5M15.5 7.5L18 5l2.5 2.5'], ['trueFalse', '判断题', '真的还是假的', 'M4 12l3 3 5-6M15 9l5 6M20 9l-5 6'], ['typeIn', '输入短答', '打出一样的字才算对', 'M4 7h16v10H4zM8 10v4M12 14h4'], ['estimate', '数字估算', '猜一个数，差一点也算', 'M5 17V9M9.5 17v-5M14 17V7M18.5 17v-3M3 20h18'], ['predict', '结果预测', '猜猜接下来会怎样', 'M12 4a7 7 0 00-4 12.7V19h8v-2.3A7 7 0 0012 4zM10 22h4'], ['blindTaste', '盲猜风味', '看线索，猜味道', 'M6 4h12l-1.5 7a4.6 4.6 0 01-9 0zM12 15v5M8.5 20h7'], ['profile', '偏好画像', '选你喜欢的，给一段话', 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c0-4 3-6 7-6s7 2 7 6'], ['note', '封存短笺', '写一张，只有自己看', 'M4 6h16v12H4zM4 7l8 6 8-6'], ['diyName', '自由命名', '给它起个名字', 'M4 20l1-4L16.5 4.5l3 3L8 19z'], ['musicCorner', '音乐角', '听一段，认出来', 'M9 18V6l10-2v12M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z']]],
+    ['问答与剧情', [['qa', '知识问答', '2 到 8 个选项，一个对的', 'M5 5h14v10H11l-4 4v-4H5zM9 10h6'], ['branch', '剧情分支', '每个选择有自己的结果', 'M12 21v-7M12 14c0-4-6-3-6-9M12 14c0-4 6-3 6-9M3.5 7.5L6 5l2.5 2.5M15.5 7.5L18 5l2.5 2.5'], ['trueFalse', '判断题', '真的还是假的', 'M4 12l3 3 5-6M15 9l5 6M20 9l-5 6'], ['typeIn', '输入短答', '打出一样的字才算对', 'M4 7h16v10H4zM8 10v4M12 14h4'], ['estimate', '数字估算', '猜一个数，差一点也算', 'M5 17V9M9.5 17v-5M14 17V7M18.5 17v-3M3 20h18'], ['predict', '结果预测', '猜猜接下来会怎样', 'M12 4a7 7 0 00-4 12.7V19h8v-2.3A7 7 0 0012 4zM10 22h4'], ['blindTaste', '盲猜风味', '看线索，猜味道', 'M6 4h12l-1.5 7a4.6 4.6 0 01-9 0zM12 15v5M8.5 20h7'], ['profile', '偏好画像', '选你喜欢的，给一段话', 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c0-4 3-6 7-6s7 2 7 6'], ['note', '封存短笺', '写一张，只有自己看', 'M4 6h16v12H4zM4 7l8 6 8-6'], ['diyName', '自由命名', '给它起个名字', 'M4 20l1-4L16.5 4.5l3 3L8 19z'], ['musicCorner', '音乐角', '听一段，认出来', 'M9 18V6l10-2v12M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z']]],
     ['排序、配对与交换', [['sort', '顺序排列', '', 'M8 5v14M5 16l3 3 3-3M14 7h6M14 12h5M14 17h3'], ['match', '左右配对', '左边连右边', 'M5 6h.01M5 12h.01M5 18h.01M19 6h.01M19 12h.01M19 18h.01M7 6l10 6M7 12l10-6M7 18h10'], ['classify', '双组分类', '每样东西放进一组', 'M4 5h7v14H4zM13 5h7v14h-7z'], ['compare', '比较双选', '挑出符合的两项', 'M4 18V9h6v9zM14 18V5h6v13z'], ['pricePair', '价格配对', '找出对的两个价签', 'M4 12V5h7l9 9-7 7zM8 9h.01'], ['silentOrder', '默契排序', '不说话，一起排好', 'M5 7h9M5 12h14M5 17h6'], ['barter', '物品交换', '用一件换一件', 'M4 9h14l-3.5-3.5M20 15H6l3.5 3.5']]],
     ['图像与文字', [['scratchCard', '刮刮卡', '', 'M4 6h16v12H4zM7 14l4-5 3 4 3-4'], ['jigsaw', '九宫格拼图', '把九块拼回去', 'M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16'], ['bingo', '九宫格连线', '连成三格就过关', 'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M19 12h.01M5 19h.01M12 19h.01M5 5l14 14'], ['hiddenObject', '寻找目标', '在一堆里找到它', 'M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4 4M11 9v4M9 11h4'], ['imageGuess', '看图猜物', '看一眼，说是什么', 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5'], ['hangman', '猜字拼词', '一个字一个字猜', 'M5 6h4v5H5zM15 6h4v5h-4zM10 13h4v5h-4z']]],
-    ['探索与档案', [['scan', '扫指定码', '扫到贴在现场的码', 'M4 8V5.5A1.5 1.5 0 015.5 4H8M16 4h2.5A1.5 1.5 0 0120 5.5V8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16M8 20H5.5A1.5 1.5 0 014 18.5V16M7 12h10'], ['walk', '距离探索', '走够 10 到 300 米', 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0113 0c0 5.3-6.5 11-6.5 11zM12 8v4'], ['photoCheck', '图像识别', '对着形状拍一张', 'M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z'], ['compass', '方向探索', '转到对的方向', 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z'], ['steps', '步数', '走够 5 到 300 步', 'M8 4c2 0 3 2 3 5s-1 4-3 4-2.5-2-2.5-4.5S6.5 4 8 4zM16 9c2 0 2.5 2 2.5 4.5S17.5 18 16 18s-3-1-3-4 1-5 3-5zM7 16h2.5M14.5 21H17']]],
+    ['探索与档案', [['scan', '扫指定码', '扫到贴在现场的码', 'M4 8V5.5A1.5 1.5 0 015.5 4H8M16 4h2.5A1.5 1.5 0 0120 5.5V8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16M8 20H5.5A1.5 1.5 0 014 18.5V16M7 12h10'], ['walk', '距离探索', '走够 10 到 300 米', 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0113 0c0 5.3-6.5 11-6.5 11zM12 8v4'], ['photoCheck', '图像识别', '拍到指定的东西', 'M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z'], ['compass', '方向探索', '转到对的方向', 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z'], ['steps', '步数', '走够 5 到 300 步', 'M8 4c2 0 3 2 3 5s-1 4-3 4-2.5-2-2.5-4.5S6.5 4 8 4zM16 9c2 0 2.5 2 2.5 4.5S17.5 18 16 18s-3-1-3-4 1-5 3-5zM7 16h2.5M14.5 21H17']]],
     ['创作与时段', [['timeWindow', '限时开放', '只在这段时间能答', 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2'], ['slowTask', '慢动作任务', '慢慢做，做满几秒', 'M4 16c4 0 4-8 8-8s4 8 8 8'], ['shout', '发声挑战', '喊出来，或者点四下', 'M5 10v4h3l5 4V6l-5 4zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11'], ['mixer', '声音混合', '推到对的位置', 'M6 4v16M12 4v16M18 4v16M4 15h4M10 8h4M16 13h4'], ['dailySign', '每日签到', '来一次，盖一次', 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9.5 15l2 2 3.5-4']]]];
   const ALL = GM.flatMap(([h, a]) => a.map((x) => ({ id: x[0], name: x[1], hint: x[2], icon: x[3], group: h })));
   const byId = (id) => ALL.find((g) => g.id === id);
 
   /* ---------------- row types and limits per game (data, not 42 screens) ----------------
-     question{need} · answer{min,max,pool?} · options{min,max,ok,fixed?} · order{min,max} · pairs{min,max,level?}
-     groups{min,max} · number{min,max} (with tolerance) · count{min,max,unit,def} · window · none */
+     question{need} · answer{min,max,pool?,code?} · options{min,max,ok,fixed?,out?,off?} · order{min,max}
+     pairs{min,max,level?,pick?} · groups{min,max} · number{min,max} (tolerance, unit) · count{min,max,unit,def,choices?}
+     window · picture · none. Limits follow the studio engine (StudioKitRules.parse): every option, item and label
+     is one line of at most 80 characters with no "|". */
   const Q = { t: 'question', need: true };
   const Qo = { t: 'question', need: false };
   const cnt = (min, max, unit, def) => ({ t: 'count', min, max, unit, def });
   const opt = (min, max, ok, fixed) => ({ t: 'options', min, max, ok, fixed });
+  const OUT = (min, max) => ({ t: 'options', min, max, ok: 0, out: true }); // each choice has its own result line
+  const OFF = { t: 'options', min: 2, max: 2, ok: 1, off: true }; // 到不了现场也能过关
+  const PIC = { t: 'picture' };
   const ROWS = {
     coinFlip: [{ t: 'none' }], diceRoll: [{ t: 'none' }],
     reaction: [Qo, cnt(300, 10000, '毫秒', 1000)], ballShake: [Qo, cnt(3, 24, '次', 10)], quietHold: [Qo, cnt(2, 15, '秒', 5)],
     countdown: [Qo, cnt(3, 30, '秒', 10)], stopwatch: [Qo, cnt(2, 30, '秒', 5)], random: [Qo, opt(2, 8, 0)],
-    qa: [Q, opt(2, 8, 1)], branch: [Q, opt(2, 8, 0)], trueFalse: [Q, opt(2, 2, 1, ['对', '错'])], typeIn: [Q, { t: 'answer', min: 1, max: 20 }],
-    estimate: [Q, { t: 'number', min: 0, max: 999999 }], predict: [Q, opt(2, 8, 1)], blindTaste: [Q, opt(2, 6, 1)], profile: [Q, opt(2, 8, 0)],
+    qa: [Q, opt(2, 8, 1)], branch: [Q, OUT(2, 4)], trueFalse: [Q, opt(2, 2, 1, ['对', '错'])], typeIn: [Q, { t: 'answer', min: 1, max: 20 }],
+    estimate: [Q, { t: 'number', min: 0, max: 999999 }], predict: [Q, opt(2, 8, 1)], blindTaste: [Q, opt(2, 6, 1)], profile: [Q, OUT(2, 6)],
     note: [Q], diyName: [Q], musicCorner: [Q, opt(3, 8, 1)],
     sort: [Q, { t: 'order', min: 2, max: 8 }], match: [Q, { t: 'pairs', min: 2, max: 4 }], classify: [Q, { t: 'groups', min: 2, max: 8 }],
-    compare: [Q, opt(3, 8, 2)], pricePair: [Q, opt(3, 8, 2)], silentOrder: [Q, { t: 'order', min: 2, max: 8 }], barter: [Q, { t: 'pairs', min: 2, max: 4 }],
-    scratchCard: [{ t: 'answer', min: 1, max: 16 }], jigsaw: [{ t: 'none' }], bingo: [Qo, opt(9, 9, 0)], hiddenObject: [Q, opt(3, 8, 1)],
-    imageGuess: [Q, opt(2, 6, 1)], hangman: [Qo, { t: 'answer', min: 2, max: 8, pool: { min: 5, max: 16 } }],
-    scan: [{ t: 'answer', min: 1, max: 64 }], walk: [Qo, cnt(10, 300, '米', 50)], photoCheck: [Q], compass: [Qo, cnt(0, 359, '度', 90)], steps: [Qo, cnt(5, 300, '步', 30)],
-    timeWindow: [Q, { t: 'window' }], slowTask: [Q, cnt(2, 30, '秒', 8)], shout: [Qo], mixer: [Qo, { t: 'pairs', min: 2, max: 4, level: true }], dailySign: [{ t: 'none' }],
+    compare: [Q, opt(3, 8, 2)], pricePair: [Q, opt(3, 8, 2)], silentOrder: [Q, { t: 'order', min: 2, max: 8 }], barter: [Q, { t: 'pairs', min: 2, max: 4, pick: true }],
+    scratchCard: [{ t: 'answer', min: 1, max: 16 }], jigsaw: [PIC], bingo: [Qo, opt(9, 9, 0)], hiddenObject: [Q, opt(3, 8, 1)],
+    imageGuess: [Q, PIC, opt(2, 6, 1)], hangman: [Qo, { t: 'answer', min: 2, max: 8, pool: { min: 5, max: 16 } }],
+    scan: [{ t: 'answer', min: 3, max: 24, code: 'CHEIN-' }, OFF], walk: [Qo, cnt(10, 300, '米', 50), OFF],
+    photoCheck: [Q, { t: 'count', min: 0, max: 2, unit: '', def: 0, choices: ['矩形', '文字', '条码'] }, OFF],
+    compass: [Qo, cnt(0, 359, '度', 90), OFF], steps: [Qo, cnt(5, 300, '步', 30), OFF],
+    timeWindow: [Q, { t: 'window' }, OFF], slowTask: [Q, cnt(2, 30, '秒', 8)], shout: [Qo], mixer: [Qo, { t: 'pairs', min: 2, max: 4, level: true }], dailySign: [{ t: 'none' }],
   };
-  P.studio2Games = { ALL, ROWS }; // read-only, for the review panel and tests
+  /* the ten built-in pictures for 九宫格拼图 and 看图猜物 */
+  const PICS = [
+    ['moon', '月亮', 'M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z'],
+    ['sun', '太阳', 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],
+    ['star', '星星', 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z'],
+    ['leaf', '叶子', 'M5 19C5 10 10 5 20 4c-1 10-6 15-15 15zM5 19l8-8'],
+    ['key', '钥匙', 'M8 11a4 4 0 100 8 4 4 0 000-8zM11 13l9-9M17 7l2 2M15 9l2 2'],
+    ['boat', '帆船', 'M3 16h18l-2.5 4h-13zM12 3v13M12 4l6 9h-6'],
+    ['bird', '鸟', 'M4 13c3 0 5-2 6-5 1-2 3-3 5-3s3 1 3.5 2.5L21 8l-2.5 1c0 5-4 9-9 9H4l3-3c-2 0-3-1-3-2z'],
+    ['clock', '时钟', 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2'],
+    ['door', '门', 'M6 21V4a1 1 0 011-1h10a1 1 0 011 1v17M3 21h18M14.5 12h.01'],
+    ['bell', '铃铛', 'M6 16v-5a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0'],
+  ];
+  P.studio2Games = { ALL, ROWS, PICS }; // read-only, for the review panel and tests
 
   /* ---------------- content (in memory for this tab) ---------------- */
   const blank = (id) => {
     const c = { q: '' };
     ROWS[id].forEach((r) => {
       if (r.t === 'answer') { c.answer = ''; if (r.pool) c.pool = ''; }
-      if (r.t === 'options') { c.opts = r.fixed ? r.fixed.slice() : Array(r.min).fill(''); c.ok = []; }
+      if (r.t === 'options') { c.opts = r.fixed ? r.fixed.slice() : Array(r.min).fill(''); c.ok = []; if (r.out) c.outs = Array(r.min).fill(''); }
       if (r.t === 'order') c.order = ['', ''];
-      if (r.t === 'pairs') c.pairs = [['', r.level ? 1 : ''], ['', r.level ? 2 : '']];
+      if (r.t === 'pairs') { c.pairs = [['', r.level ? 1 : ''], ['', r.level ? 2 : '']]; if (r.pick) c.ok = []; }
       if (r.t === 'groups') c.groups = [{ n: '', items: [''] }, { n: '', items: [''] }];
-      if (r.t === 'number') { c.num = ''; c.tol = ''; }
+      if (r.t === 'number') { c.num = ''; c.tol = ''; c.unit = ''; }
       if (r.t === 'count') c.count = r.def;
       if (r.t === 'window') { c.from = '09:00'; c.to = '18:00'; }
+      if (r.t === 'picture') c.pic = '';
     });
     return c;
   };
@@ -77,16 +98,27 @@
   /* ---------------- validation (one function per row type) ---------------- */
   const trim = (s) => String(s == null ? '' : s).trim();
   const dupIn = (a) => { const s = a.map(trim).filter(Boolean); return new Set(s).size !== s.length; };
+  // one line, at most n characters, no "|" (the engine's field separator)
+  const badText = (s, n = 80) => [...trim(s)].length > n || /[|\n\r\u0000-\u001f\u007f]/.test(String(s == null ? '' : s));
+  const TEXT80 = '每项最多 80 字，不能有 | 或换行';
   const V = {
     question: (r, c) => (r.need && !trim(c.q) ? '写一个问题' : ''),
     answer: (r, c) => {
+      if (r.code) {
+        const s = trim(c.answer).toUpperCase();
+        if (!s) return '写码的结尾';
+        if (!/^[A-Z0-9]+$/.test(s) || s.length < r.min || s.length > r.max) return `结尾 ${r.min} 到 ${r.max} 个字母或数字`;
+        return '';
+      }
       const a = [...trim(c.answer)];
       if (!a.length) return '写答案';
       if (a.length < r.min || a.length > r.max) return `答案 ${r.min} 到 ${r.max} 个字`;
+      if (badText(c.answer)) return TEXT80;
       if (r.pool) {
         const p = [...trim(c.pool).replace(/[\s,，、]/g, '')];
         if (new Set(p).size !== p.length) return '备选字有重复';
         if (p.length < r.pool.min || p.length > r.pool.max) return `备选字 ${r.pool.min} 到 ${r.pool.max} 个`;
+        if (p.includes('|')) return TEXT80;
         if (a.some((ch) => !p.includes(ch))) return '备选字里要有答案的每个字';
       }
       return '';
@@ -96,7 +128,14 @@
       if (o.some((x) => !trim(x))) return '有空的项';
       if (o.length < r.min) return `至少 ${r.min} 项`;
       if (o.length > r.max) return `最多 ${r.max} 项`;
+      if (o.some((x) => badText(x))) return TEXT80;
       if (dupIn(o)) return '有重复的项';
+      if (r.out) {
+        const outs = c.outs || [];
+        if (outs.length !== o.length || outs.some((x) => !trim(x))) return '每个选择都要写选了之后';
+        if (outs.some((x) => badText(x, 300))) return '选了之后最多 300 字，不能有 | 或换行';
+      }
+      if (r.off && trim(c.answer)) { const code = trim(c.answer).toUpperCase(); if (o.some((x) => x.toUpperCase().includes(code))) return '选项里不能有码'; }
       const k = (c.ok || []).filter((i) => i < o.length).length;
       if (r.ok === 1 && k !== 1) return k ? '只能有一个对的' : '还没选对的一项';
       if (r.ok === 2 && k !== 2) return '选两个对的';
@@ -106,16 +145,20 @@
       const o = (c.order || []).map(trim).filter(Boolean);
       if (o.length < r.min) return `至少 ${r.min} 项`;
       if (o.length > r.max) return `最多 ${r.max} 项`;
+      if ((c.order || []).some((x) => badText(x))) return TEXT80;
       if (dupIn(o)) return '有重复的项';
       return '';
     },
     pairs: (r, c) => {
       const p = c.pairs || [];
-      if (p.length < r.min) return `至少 ${r.min} 对`;
-      if (p.length > r.max) return `最多 ${r.max} 对`;
-      if (p.some(([a, b]) => !trim(a) || (!r.level && !trim(b)))) return '每对两边都要写';
+      if (p.length < r.min) return `至少 ${r.min} ${r.pick ? '行' : '对'}`;
+      if (p.length > r.max) return `最多 ${r.max} ${r.pick ? '行' : '对'}`;
+      if (p.some(([a, b]) => !trim(a) || (!r.level && !trim(b)))) return r.pick ? '两边每行都要写' : '每对两边都要写';
       if (r.level && p.some(([, b]) => !(b >= 0 && b <= 3))) return '位置 0 到 3';
-      if (dupIn(p.map((x) => x[0])) || (!r.level && dupIn(p.map((x) => x[1])))) return '有重复的项';
+      if (p.some(([a, b]) => badText(a) || (!r.level && badText(b)))) return TEXT80;
+      // the engine needs every text unique across both columns
+      if (r.level ? dupIn(p.map((x) => x[0])) : dupIn(p.map((x) => x[0]).concat(p.map((x) => x[1])))) return '有重复的项';
+      if (r.pick) { const k = c.ok || []; if (!(k.length === 2 && k[0] >= 0 && k[0] < p.length && k[1] >= 0 && k[1] < p.length)) return '两边各标一个对的'; }
       return '';
     },
     groups: (r, c) => {
@@ -125,18 +168,23 @@
       if (items.some((x) => !x.length)) return '两组都要放东西';
       const n = items[0].length + items[1].length;
       if (n < r.min || n > r.max) return `一共 ${r.min} 到 ${r.max} 样`;
+      if (g.some((x) => badText(x.n) || x.items.some((t) => badText(t)))) return TEXT80;
       if (dupIn(items.flat())) return '有重复的项';
       return '';
     },
     number: (r, c) => {
       const n = trim(c.num); const t = trim(c.tol);
-      if (n === '' || !/^\d+(\.\d+)?$/.test(n)) return '写一个数';
+      if (n === '' || !/^(0|[1-9]\d*)$/.test(n)) return '写一个整数';
       if (+n < r.min || +n > r.max) return `${r.min} 到 ${r.max}`;
-      if (t !== '' && !/^\d+(\.\d+)?$/.test(t)) return '误差写一个数';
+      if (t !== '' && (!/^(0|[1-9]\d*)$/.test(t) || +t > r.max)) return '误差写一个整数';
+      if (!trim(c.unit)) return '写单位';
+      if (badText(c.unit)) return TEXT80;
       return '';
     },
     count: (r, c) => (!(Number.isInteger(+c.count) && +c.count >= r.min && +c.count <= r.max) ? `${r.min} 到 ${r.max} ${r.unit}` : ''),
-    window: (r, c) => (!c.from || !c.to ? '写开始和结束' : c.to <= c.from ? '结束要晚于开始' : ''),
+    // the window may run past midnight; only the same start and end is wrong
+    window: (r, c) => (!c.from || !c.to ? '写开始和结束' : c.to === c.from ? '开始和结束不能相同' : ''),
+    picture: (r, c) => (PICS.some((x) => x[0] === c.pic) ? '' : '选一张图'),
     none: () => '',
   };
   const errors = (id, c) => ROWS[id].map((r) => ({ t: r.t, e: V[r.t](r, c) })).filter((x) => x.e);
@@ -283,6 +331,33 @@
 .studio2-games .g-kb{height:52px;border-radius:26px;background:#000;color:#fff;font-weight:600;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;padding:0 22px;cursor:pointer}
 .studio2-games .g-lst.try .g-it.hit .g-n,.studio2-games .g-lst.try .g-it.hit .g-o{background:#111;color:#fff;box-shadow:none}
 .studio2-games .g-lst.try .g-it.miss{opacity:.45}
+/* engine rows: off-site answer, outcomes, code, choice, pictures, barter */
+.studio2-games .g-lb{font-size:13px;font-weight:700;color:#7a7a7a;padding:16px 6px 0}
+.studio2-games .g-oc{padding:0 16px 10px 64px;margin-top:-6px}
+.studio2-games .g-oc .g-t{display:block;outline:none;font-size:14px;font-weight:500;color:#555;border-left:2px solid #e6e7e7;padding:2px 0 2px 10px;overflow-wrap:anywhere}
+.studio2-games .g-code{display:flex;align-items:center;gap:2px;min-width:0}
+.studio2-games .g-code b{font:600 20px/1.3 ui-monospace,Menlo,monospace;color:#7a7a7a;flex:0 0 auto}
+.studio2-games .g-code input{font-family:ui-monospace,Menlo,monospace;text-transform:uppercase;min-width:0}
+.studio2-games .g-chs{display:flex;background:#efefef;border-radius:14px;padding:3px;gap:3px;margin-top:6px}
+.studio2-games .g-chs button{flex:1;min-width:0;border:0;background:none;height:38px;border-radius:11px;font-weight:600;color:#6b6b6b;cursor:pointer}
+.studio2-games .g-chs button.on{background:#111;color:#fff}
+.studio2-games .g-pics{display:flex;gap:4px;margin-top:8px}
+.studio2-games .g-pics button{flex:1 1 0;min-width:0;max-width:44px;aspect-ratio:1;border:0;border-radius:10px;background:#efefef;color:#111;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.studio2-games .g-pics button svg.i{width:62%;height:62%}
+.studio2-games .g-pics button.on{background:#111;color:#fff}
+.studio2-games .g-lst .g-pr.pick{grid-template-columns:44px minmax(0,1fr) 18px minmax(0,1fr) 44px 36px;padding-left:0}
+.studio2-games .g-lst .g-pr.pick .g-o{margin-left:9px}
+.studio2-games .g-lst .g-pr.pick.try{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);padding:4px 10px;gap:0}
+.studio2-games .g-ph{display:grid;grid-template-columns:1fr 1fr;padding:12px 16px 0 52px}
+.studio2-games .g-lst.try .g-ph{padding-left:16px}
+.studio2-games .g-tb{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px;padding:0 8px;border-radius:12px;overflow-wrap:anywhere}
+.studio2-games .g-lst .g-it.g-tb{width:100%;padding:0}
+.studio2-games .g-pr .g-tb.on{background:#111;color:#fff}
+.studio2-games .g-o.no.g-hol{background:#fff;color:#111;box-shadow:inset 0 0 0 1.5px #c6c6c6}
+.studio2-games .g-ans .g-card{display:flex;align-items:center;gap:6px;min-width:0}
+.studio2-games .g-un{color:#7a7a7a;font-size:15px;font-weight:600;flex:0 0 auto}
+.studio2-games .g-two>.g-card{min-width:0}
+.studio2-games .g-card input{min-width:0}
 /* loading · error */
 .studio2-games .g-sk{background:#e6e7e7;border-radius:12px;position:relative;overflow:hidden}
 .studio2-games .g-sk:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.6) 50%,transparent 80%);animation:g-sh 1.3s linear infinite;transform:translateX(-100%)}
@@ -406,10 +481,13 @@
     options2: ['点圆圈标出对的两项。', '点你认为对的两项。', '答对了。'],
     options0: ['每行写一项。', '点一项看看。', ''],
     answer: ['玩家要打出一样的字。', '打出答案。', '答对了。'],
-    number: ['写准确的数和允许的误差。', '猜一个数。', '在误差里，算对。'],
+    number: ['写准确的数、允许的误差和单位。', '猜一个数。', '在误差里，算对。'],
+    out: ['每个选择写一句选了之后的结果。', '点一项，看它的结果。', ''],
+    pick: ['两边各标一个对的。', '两边各点一个。', '换对了。'],
+    code: ['写贴在现场的码。', '打出码的结尾。', '答对了。'],
   };
   const mainRow = (id) => ROWS[id].find((r) => r.t !== 'question') || ROWS[id][0];
-  const leadKey = (id) => { const r = mainRow(id); return r.t === 'options' ? 'options' + r.ok : r.t; };
+  const leadKey = (id) => { const r = mainRow(id); return r.t === 'options' ? (r.out ? 'out' : 'options' + r.ok) : r.t === 'pairs' && r.pick ? 'pick' : r.t === 'answer' && r.code ? 'code' : r.t; };
   const lead = (id, k) => { const L = LEAD[leadKey(id)]; return L ? L[k] : (k === 0 ? byId(id).hint : ''); };
 
   const errLine = (e) => (e ? `<div class="g-em" role="alert">${ic('warn')}${esc(e)}</div>` : '');
@@ -420,20 +498,28 @@
       const e = E(r.t);
       if (r.t === 'question') return `<div class="g-qi${r.need ? '' : ' sm'}${e ? ' err' : ''}" contenteditable="true" spellcheck="false" role="textbox" data-f="q" data-ph="${r.need ? '写下问题' : '说明（可不写）'}" aria-label="问题">${esc(c.q)}</div>${errLine(e)}`;
       if (r.t === 'none') return '<div class="g-nb">这个游戏不用写内容</div>';
-      if (r.t === 'answer') return `<div class="g-card${e ? ' err' : ''}"><label>${id === 'scratchCard' ? '刮开后的字' : id === 'scan' ? '码里的内容' : '答案'} · ${r.min}–${r.max} 字</label><input data-f="answer" maxlength="${r.max}" value="${esc(c.answer)}" placeholder="写答案" autocomplete="off"></div>${r.pool ? `<div class="g-card"><label>备选字 · ${r.pool.min}–${r.pool.max} 个，不重复</label><input data-f="pool" value="${esc(c.pool)}" placeholder="比如：邮差梧桐老周信" autocomplete="off"></div>` : ''}${errLine(e)}`;
+      if (r.t === 'answer' && r.code) return `<div class="g-card${e ? ' err' : ''}"><label>码 · ${r.min}–${r.max} 个字母或数字</label><div class="g-code"><b aria-hidden="true">${esc(r.code)}</b><input data-f="answer" maxlength="${r.max}" value="${esc(c.answer)}" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="码的结尾，前面是 ${esc(r.code)}"></div></div>${errLine(e)}`;
+      if (r.t === 'answer') return `<div class="g-card${e ? ' err' : ''}"><label>${id === 'scratchCard' ? '刮开后的字' : '答案'} · ${r.min}–${r.max} 字</label><input data-f="answer" maxlength="${r.max}" value="${esc(c.answer)}" placeholder="写答案" autocomplete="off"></div>${r.pool ? `<div class="g-card"><label>备选字 · ${r.pool.min}–${r.pool.max} 个，不重复</label><input data-f="pool" value="${esc(c.pool)}" placeholder="比如：邮差梧桐老周信" autocomplete="off"></div>` : ''}${errLine(e)}`;
       if (r.t === 'options') {
         const dupes = new Set(); const seen = new Set(); c.opts.forEach((x) => { const k = trim(x); if (k && seen.has(k)) dupes.add(k); seen.add(k); });
         const rows = c.opts.map((t, i) => {
           const mark = r.ok ? `<button class="g-o${c.ok.includes(i) ? ' on' : ''}" data-ok="${i}" aria-label="对的一项" aria-pressed="${c.ok.includes(i)}">${ic('check')}</button>` : `<span class="g-o no" aria-hidden="true">${i + 1}</span>`;
           const del = r.fixed || c.opts.length <= r.min ? '<span></span>' : `<button class="g-g g-del" data-del="${i}" aria-label="删掉第 ${i + 1} 项">${ic('minus')}</button>`;
-          return `<div class="g-it${show && dupes.has(trim(t)) ? ' dupe' : ''}">${mark}<span class="g-t" ${r.fixed ? '' : 'contenteditable="true" spellcheck="false" role="textbox"'} data-f="opt" data-i="${i}" data-ph="第 ${i + 1} 项" aria-label="第 ${i + 1} 项">${esc(t)}</span>${del}</div>`;
+          const out = r.out ? `<div class="g-oc"><span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="out" data-i="${i}" data-ph="选了之后 · 必填" aria-label="第 ${i + 1} 项选了之后">${esc((c.outs || [])[i] || '')}</span></div>` : '';
+          return `<div class="g-it${show && dupes.has(trim(t)) ? ' dupe' : ''}">${mark}<span class="g-t" ${r.fixed ? '' : 'contenteditable="true" spellcheck="false" role="textbox"'} data-f="opt" data-i="${i}" data-ph="${r.out ? `选择 ${i + 1}` : `第 ${i + 1} 项`}" aria-label="第 ${i + 1} 项">${esc(t)}</span>${del}</div>${out}`;
         }).join('');
-        return `<div class="g-lst${e ? ' err' : ''}" data-l="opts">${rows}</div>${errLine(e)}${!r.fixed && c.opts.length < r.max ? `<button class="g-addr" data-add="opts">${ic('plus')}加一项</button>` : ''}`;
+        return `${r.off ? '<div class="g-lb">到不了现场也能过关</div>' : ''}<div class="g-lst${e ? ' err' : ''}" data-l="opts">${rows}</div>${errLine(e)}${!r.fixed && c.opts.length < r.max ? `<button class="g-addr" data-add="opts">${ic('plus')}加一项</button>` : ''}`;
       }
       if (r.t === 'order') {
         const dupes = new Set(); const seen = new Set(); c.order.forEach((x) => { const k = trim(x); if (k && seen.has(k)) dupes.add(k); seen.add(k); });
         const rows = c.order.map((t, i) => `<div class="g-it${show && dupes.has(trim(t)) ? ' dupe' : ''}"><span class="g-n">${i + 1}</span><span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="ord" data-ph="第 ${i + 1} 项" aria-label="第 ${i + 1} 项">${esc(t)}</span><button class="g-g" data-grip aria-label="移动第 ${i + 1} 项，上下方向键排序">${ic('grip')}</button></div>`).join('');
         return `<div class="g-lst${e ? ' err' : ''}" data-l="order">${rows}</div>${errLine(e)}${c.order.length < r.max ? `<button class="g-addr" data-add="order">${ic('plus')}加一项</button>` : ''}`;
+      }
+      if (r.t === 'pairs' && r.pick) {
+        const k = c.ok || [];
+        const mk = (side, i) => `<button class="g-o${k[side] === i ? ' on' : ''}" data-px="${side}" data-i="${i}" aria-label="${side ? '能换的' : '你有的'}第 ${i + 1} 项是对的" aria-pressed="${k[side] === i}">${ic('check')}</button>`;
+        const rows = c.pairs.map(([a, b], i) => `<div class="g-pr pick">${mk(0, i)}<span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="pa" data-i="${i}" data-ph="你有的" aria-label="你有的第 ${i + 1} 项">${esc(a)}</span>${ic('swap')}<span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="pb" data-i="${i}" data-ph="能换的" aria-label="能换的第 ${i + 1} 项">${esc(b)}</span>${mk(1, i)}${c.pairs.length > r.min ? `<button class="g-g g-del" data-delp="${i}" aria-label="删掉第 ${i + 1} 行">${ic('minus')}</button>` : '<span></span>'}</div>`).join('');
+        return `<div class="g-lst${e ? ' err' : ''}"><div class="g-gh g-ph"><span>你有的</span><span>能换的</span></div>${rows}</div>${errLine(e)}${c.pairs.length < r.max ? `<button class="g-addr" data-add="pairs">${ic('plus')}加一行</button>` : ''}`;
       }
       if (r.t === 'pairs') {
         const rows = c.pairs.map(([a, b], i) => `<div class="g-pr"><span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="pa" data-i="${i}" data-ph="${r.level ? '音轨' : '左边'}" aria-label="第 ${i + 1} 对 左边">${esc(a)}</span>${ic('swap')}${r.level ? `<span class="g-lv" role="radiogroup" aria-label="位置">${[0, 1, 2, 3].map((v) => `<button role="radio" data-lv="${i}" data-v="${v}" aria-checked="${b === v}"${b === v ? ' class="on"' : ''}>${v}</button>`).join('')}</span>` : `<span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="pb" data-i="${i}" data-ph="右边" aria-label="第 ${i + 1} 对 右边">${esc(b)}</span>`}${c.pairs.length > r.min ? `<button class="g-g g-del" data-delp="${i}" aria-label="删掉第 ${i + 1} 对">${ic('minus')}</button>` : '<span></span>'}</div>`).join('');
@@ -443,7 +529,9 @@
         const total = c.groups.reduce((n, x) => n + x.items.length, 0);
         return c.groups.map((gr, k) => `<div class="g-lst${e ? ' err' : ''}"><div class="g-gh">${k ? '第二组' : '第一组'} · <span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="gn" data-k="${k}" data-ph="组名" aria-label="${k ? '第二组' : '第一组'}组名">${esc(gr.n)}</span></div>${gr.items.map((t, i) => `<div class="g-it"><span class="g-o no" aria-hidden="true">${i + 1}</span><span class="g-t" contenteditable="true" spellcheck="false" role="textbox" data-f="gi" data-k="${k}" data-i="${i}" data-ph="放进这组的东西" aria-label="${k ? '第二组' : '第一组'}第 ${i + 1} 样">${esc(t)}</span><span></span></div>`).join('')}</div>${total < r.max ? `<button class="g-addr" data-add="grp" data-k="${k}">${ic('plus')}加到${k ? '第二组' : '第一组'}</button>` : ''}`).join('') + errLine(e);
       }
-      if (r.t === 'number') return `<div class="g-two"><div class="g-card${e ? ' err' : ''}"><label>准确的数</label><input data-f="num" inputmode="decimal" value="${esc(c.num)}" placeholder="0"></div><div class="g-card"><label>误差 ±</label><input data-f="tol" inputmode="decimal" value="${esc(c.tol)}" placeholder="0"></div></div>${errLine(e)}`;
+      if (r.t === 'number') return `<div class="g-two"><div class="g-card${e ? ' err' : ''}"><label>准确的数</label><input data-f="num" inputmode="numeric" value="${esc(c.num)}" placeholder="0"></div><div class="g-card"><label>误差 ±</label><input data-f="tol" inputmode="numeric" value="${esc(c.tol)}" placeholder="0"></div></div><div class="g-card${e ? ' err' : ''}"><label>单位</label><input data-f="unit" maxlength="80" value="${esc(c.unit)}" placeholder="比如：分钟" autocomplete="off"></div>${errLine(e)}`;
+      if (r.t === 'count' && r.choices) return `<div class="g-card${e ? ' err' : ''}"><label>照片里要有</label><div class="g-chs" role="radiogroup" aria-label="照片里要有">${r.choices.map((t, v) => `<button role="radio" data-ch="${v}" aria-checked="${c.count === v}"${c.count === v ? ' class="on"' : ''}>${esc(t)}</button>`).join('')}</div></div>${errLine(e)}`;
+      if (r.t === 'picture') return `<div class="g-card${e ? ' err' : ''}"><label>选一张图</label><div class="g-pics" role="radiogroup" aria-label="选一张图">${PICS.map(([k, n, d]) => `<button role="radio" data-pic="${k}" aria-label="${n}" aria-checked="${c.pic === k}"${c.pic === k ? ' class="on"' : ''}>${svg(d)}</button>`).join('')}</div></div>${errLine(e)}`;
       if (r.t === 'count') {
         const step = r.max - r.min > 1000 ? 100 : 1;
         return `<div class="g-card${e ? ' err' : ''}"><div class="g-stp"><button class="g-rb" data-cs="-${step}" aria-label="减少">${ic('minus')}</button><b><span data-cv>${c.count}</span><small>${esc(r.unit)}</small></b><button class="g-rb" data-cs="${step}" aria-label="增加">${ic('plus')}</button></div><input type="range" min="${r.min}" max="${r.max}" step="${step}" value="${c.count}" data-f="count" aria-label="${esc(r.unit)}"><div class="g-rng"><span>${r.min}</span><span>${r.max} ${esc(r.unit)}</span></div></div>${errLine(e)}`;
@@ -455,18 +543,28 @@
 
   function tryHTML(id, c, solved) {
     const r = mainRow(id);
+    const off = ROWS[id].find((x) => x.off);
     const q = trim(c.q) ? `<div class="g-qi" aria-live="polite">${esc(c.q)}</div>` : '';
+    const optsTry = (o) => `<div class="g-lst try" data-l="tryo">${c.opts.map((t, i) => `<button class="g-it g-tb" data-pick="${i}"><span class="g-o no g-hol">${i + 1}</span><span class="g-t">${esc(t || '—')}</span><span></span></button>`).join('')}</div>`;
+    const pic = PICS.find((x) => x[0] === c.pic);
+    const picStage = pic ? `<div class="g-tst"><div class="g-pa"><div class="g-bigi">${svg(pic[2])}<span>${esc(pic[1])}</span></div></div></div>` : '';
+    let main;
     if (r.t === 'order') {
       const A = c.order.map(trim).filter(Boolean);
       const s = solved ? A : (M.shuf && M.shuf.join('\u0001') !== A.join('\u0001') && M.shuf.slice().sort().join() === A.slice().sort().join() ? M.shuf : (M.shuf = shuffle(A)));
-      return `${q}<div class="g-lst try${solved ? ' good' : ''}" data-l="try">${s.map((t, i) => `<div class="g-it" tabindex="-1"><span class="g-n">${i + 1}</span><span class="g-t">${esc(t)}</span><button class="g-g" data-grip aria-label="移动 ${esc(t)}，上下方向键排序">${ic('grip')}</button></div>`).join('')}</div>`;
-    }
-    if (r.t === 'options' && r.ok) {
-      return `${q}<div class="g-lst try" data-l="tryo">${c.opts.map((t, i) => `<button class="g-it" style="border:0;width:100%;text-align:left;color:inherit;cursor:pointer" data-pick="${i}"><span class="g-o no" style="background:#fff;color:#111;box-shadow:inset 0 0 0 1.5px #c6c6c6">${i + 1}</span><span class="g-t">${esc(t || '—')}</span><span></span></button>`).join('')}</div>`;
-    }
-    if (r.t === 'answer' && id !== 'scratchCard' && id !== 'scan') return `${q}<div class="g-ans"><div class="g-card"><input data-f="guess" placeholder="打出答案" autocomplete="off" aria-label="答案"></div><button class="g-kb" data-gx="guess">试试</button></div>`;
-    if (r.t === 'number') return `${q}<div class="g-ans"><div class="g-card"><input data-f="guess" inputmode="decimal" placeholder="0" aria-label="猜一个数"></div><button class="g-kb" data-gx="guess">试试</button></div>`;
-    return `${q}<div class="g-tst"><div class="g-pa" data-stage></div></div>`;
+      main = `<div class="g-lst try${solved ? ' good' : ''}" data-l="try">${s.map((t, i) => `<div class="g-it" tabindex="-1"><span class="g-n">${i + 1}</span><span class="g-t">${esc(t)}</span><button class="g-g" data-grip aria-label="移动 ${esc(t)}，上下方向键排序">${ic('grip')}</button></div>`).join('')}</div>`;
+    } else if (r.t === 'options' && !r.off && (r.ok || r.out)) main = optsTry(r);
+    else if (r.t === 'picture') {
+      const o = ROWS[id].find((x) => x.t === 'options');
+      main = picStage + (o ? optsTry(o) : '');
+    } else if (r.t === 'pairs' && r.pick) {
+      main = `<div class="g-lst try" data-l="tryp"><div class="g-gh g-ph"><span>你有的</span><span>能换的</span></div>${c.pairs.map(([a, b], i) => `<div class="g-pr pick try"><button class="g-tb" data-tp="0" data-i="${i}">${esc(a || '—')}</button>${ic('swap')}<button class="g-tb" data-tp="1" data-i="${i}">${esc(b || '—')}</button></div>`).join('')}</div>`;
+    } else if (r.t === 'answer' && r.code) main = `<div class="g-ans"><div class="g-card"><div class="g-code"><b aria-hidden="true">${esc(r.code)}</b><input data-f="guess" placeholder="码的结尾" autocomplete="off" autocapitalize="characters" aria-label="码的结尾"></div></div><button class="g-kb" data-gx="guess">试试</button></div>`;
+    else if (r.t === 'answer' && id !== 'scratchCard') main = `<div class="g-ans"><div class="g-card"><input data-f="guess" placeholder="打出答案" autocomplete="off" aria-label="答案"></div><button class="g-kb" data-gx="guess">试试</button></div>`;
+    else if (r.t === 'number') main = `<div class="g-ans"><div class="g-card"><input data-f="guess" inputmode="numeric" placeholder="0" aria-label="猜一个数">${trim(c.unit) ? `<small class="g-un">${esc(c.unit)}</small>` : ''}</div><button class="g-kb" data-gx="guess">试试</button></div>`;
+    else main = `<div class="g-tst"><div class="g-pa" data-stage></div></div>`;
+    const alt = off ? `<div class="g-lb">到不了现场也能过关</div>${optsTry(off)}` : '';
+    return q + main + alt;
   }
 
   function writeHTML(state) {
@@ -562,10 +660,11 @@
       const q = body.querySelector('[data-f=q]'); if (q) c.q = q.textContent.trim();
       if (R('order')) c.order = [...body.querySelectorAll('[data-f=ord]')].map((x) => x.textContent.trim());
       if (R('options') && !R('options').fixed) c.opts = [...body.querySelectorAll('[data-f=opt]')].map((x) => x.textContent.trim());
+      if (R('options') && R('options').out) c.outs = [...body.querySelectorAll('[data-f=out]')].map((x) => x.textContent.trim());
       if (R('pairs')) body.querySelectorAll('[data-f=pa]').forEach((x) => { c.pairs[+x.dataset.i][0] = x.textContent.trim(); });
       if (R('pairs') && !R('pairs').level) body.querySelectorAll('[data-f=pb]').forEach((x) => { c.pairs[+x.dataset.i][1] = x.textContent.trim(); });
       if (R('groups')) { body.querySelectorAll('[data-f=gn]').forEach((x) => { c.groups[+x.dataset.k].n = x.textContent.trim(); }); body.querySelectorAll('[data-f=gi]').forEach((x) => { c.groups[+x.dataset.k].items[+x.dataset.i] = x.textContent.trim(); }); }
-      ['answer', 'pool', 'num', 'tol', 'from', 'to'].forEach((f) => { const n = body.querySelector(`[data-f=${f}]`); if (n) c[f] = n.value; });
+      ['answer', 'pool', 'num', 'tol', 'unit', 'from', 'to'].forEach((f) => { const n = body.querySelector(`[data-f=${f}]`); if (n) c[f] = n.value; });
       const cn = body.querySelector('[data-f=count]'); if (cn) c.count = +cn.value;
     }
     // scroll only this page's own scroller so the first error sits in view (never the phone frame)
@@ -584,12 +683,14 @@
           redraw(); toErr();
           return;
         }
+        if (R('answer') && R('answer').code) c.answer = trim(c.answer).toUpperCase();
         M.show = false; M.pick = { game: id, question: c.q, content: JSON.parse(JSON.stringify(c)) };
         leave(); setTimeout(() => P.toast(`已加入「${byId(id).name}」`), 60);
       } else if (a === 'guess') {
         const v = trim(body.querySelector('[data-f=guess]').value);
         const r = mainRow(id); let ok;
-        if (r.t === 'number') ok = v !== '' && Math.abs(+v - +c.num) <= (+c.tol || 0);
+        if (r.t === 'number') ok = /^\d+$/.test(v) && Math.abs(+v - +c.num) <= (+c.tol || 0);
+        else if (r.code) ok = v.toUpperCase() === trim(c.answer).toUpperCase() && v !== '';
         else ok = v === trim(c.answer);
         ld.textContent = ok ? lead(id, 2) : '不对，再试试';
       }
@@ -608,7 +709,7 @@
         readAll();
         const k = ad.dataset.add;
         if (k === 'order') { c.order.push(''); redraw('[data-f=ord]'); }
-        else if (k === 'opts') { c.opts.push(''); redraw('[data-f=opt]'); }
+        else if (k === 'opts') { c.opts.push(''); if (c.outs) c.outs.push(''); redraw('[data-f=opt]'); }
         else if (k === 'pairs') { c.pairs.push(['', R('pairs').level ? 0 : '']); redraw('[data-f=pa]'); }
         else if (k === 'grp') { c.groups[+ad.dataset.k].items.push(''); redraw(`[data-f=gi][data-k="${ad.dataset.k}"]`); }
         return;
@@ -616,9 +717,19 @@
       const ok = e.target.closest('[data-ok]');
       if (ok) { readAll(); const i = +ok.dataset.ok; const r = R('options'); if (r.ok === 1) c.ok = c.ok.includes(i) ? [] : [i]; else c.ok = c.ok.includes(i) ? c.ok.filter((x) => x !== i) : c.ok.concat(i).slice(-r.ok); redraw(); return; }
       const dl = e.target.closest('[data-del]');
-      if (dl) { readAll(); const i = +dl.dataset.del; c.opts.splice(i, 1); c.ok = c.ok.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)); redraw(); return; }
+      if (dl) { readAll(); const i = +dl.dataset.del; c.opts.splice(i, 1); if (c.outs) c.outs.splice(i, 1); c.ok = c.ok.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)); redraw(); return; }
       const dp = e.target.closest('[data-delp]');
-      if (dp) { readAll(); c.pairs.splice(+dp.dataset.delp, 1); redraw(); return; }
+      if (dp) {
+        readAll(); const i = +dp.dataset.delp; c.pairs.splice(i, 1);
+        if (R('pairs').pick && c.ok) c.ok = c.ok.map((x) => (x === i ? -1 : x > i ? x - 1 : x));
+        redraw(); return;
+      }
+      const px = e.target.closest('[data-px]'); // barter: one right item on each side
+      if (px) { readAll(); const side = +px.dataset.px; const i = +px.dataset.i; const k = (c.ok || []).slice(0, 2); while (k.length < 2) k.push(-1); k[side] = k[side] === i ? -1 : i; c.ok = k; redraw(); return; }
+      const ch = e.target.closest('[data-ch]');
+      if (ch) { readAll(); c.count = +ch.dataset.ch; redraw(); return; }
+      const pc = e.target.closest('[data-pic]');
+      if (pc) { readAll(); c.pic = c.pic === pc.dataset.pic ? '' : pc.dataset.pic; redraw(); return; }
       const lv = e.target.closest('[data-lv]');
       if (lv) { readAll(); c.pairs[+lv.dataset.lv][1] = +lv.dataset.v; redraw(); return; }
       const cs = e.target.closest('[data-cs]');
@@ -636,7 +747,7 @@
       }
       if (e.key === 'Backspace' && !t.textContent && (f === 'ord' || f === 'opt')) {
         readAll(); const arr = f === 'ord' ? c.order : c.opts; const all = [...body.querySelectorAll(`[data-f=${f}]`)]; const i = all.indexOf(t);
-        if (arr.length > 1 && !(f === 'opt' && arr.length <= R('options').min)) { e.preventDefault(); arr.splice(i, 1); if (f === 'opt') c.ok = c.ok.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)); redraw(); const n = body.querySelectorAll(`[data-f=${f}]`)[Math.max(0, i - 1)]; if (n) { n.focus(); const s = getSelection(); s.selectAllChildren(n); s.collapseToEnd(); } }
+        if (arr.length > 1 && !(f === 'opt' && arr.length <= R('options').min)) { e.preventDefault(); arr.splice(i, 1); if (f === 'opt') { c.ok = c.ok.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)); if (c.outs) c.outs.splice(i, 1); } redraw(); const n = body.querySelectorAll(`[data-f=${f}]`)[Math.max(0, i - 1)]; if (n) { n.focus(); const s = getSelection(); s.selectAllChildren(n); s.collapseToEnd(); } }
       }
     });
     // live: errors clear as soon as the form is right
@@ -660,14 +771,25 @@
     }
     const O = body.querySelector('[data-l=tryo]');
     if (O) {
-      const need = r.ok; const got = new Set();
+      const orow = ROWS[id].find((x) => x.t === 'options'); const got = new Set();
       O.addEventListener('click', (e) => {
         const b = e.target.closest('[data-pick]'); if (!b) return;
         const i = +b.dataset.pick;
-        if (c.ok.includes(i)) { b.classList.add('hit'); got.add(i); if (got.size >= need) ld.textContent = lead(id, 2); }
+        if (orow.out) { O.querySelectorAll('[data-pick]').forEach((x) => x.classList.toggle('hit', x === b)); ld.textContent = trim((c.outs || [])[i]) || '—'; return; }
+        if (!orow.ok) { O.querySelectorAll('[data-pick]').forEach((x) => x.classList.toggle('hit', x === b)); return; }
+        if (c.ok.includes(i)) { b.classList.add('hit'); got.add(i); if (got.size >= orow.ok) ld.textContent = '答对了。'; }
         else { b.classList.add('miss'); ld.textContent = '不对，再试试'; }
       });
-      return;
+    }
+    const T = body.querySelector('[data-l=tryp]');
+    if (T) {
+      const sel = [-1, -1];
+      T.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tp]'); if (!b) return;
+        const side = +b.dataset.tp; sel[side] = +b.dataset.i;
+        T.querySelectorAll(`[data-tp="${side}"]`).forEach((x) => x.classList.toggle('on', x === b));
+        if (sel[0] >= 0 && sel[1] >= 0) ld.textContent = sel[0] === (c.ok || [])[0] && sel[1] === (c.ok || [])[1] ? lead(id, 2) : '不对，再试试';
+      });
     }
     const pa = body.querySelector('[data-stage]');
     if (pa) stage(pa, id, id === 'scratchCard' ? trim(c.answer) : '');
