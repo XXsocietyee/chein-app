@@ -11,6 +11,7 @@ privacy
 consent-record
 legal
 deregister
+signed-in-devices
 my-data-copy
 support-requests
 age-gate

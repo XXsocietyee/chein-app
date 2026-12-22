@@ -16,6 +16,7 @@ enum L15AccountContract {
         "consent-record",
         "legal",
         "deregister",
+        "signed-in-devices",
         "my-data-copy",
         "app-update",
         "support-requests",

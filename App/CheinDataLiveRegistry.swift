@@ -31,6 +31,7 @@ import CheinRoute
         L14WalletLiveRegistration.register(session)
         L15AccountProfileLiveRegistration.register(session)
         L15SettingsLiveRegistration.register(session)
+        SignedInDevicesLiveRegistration.register(session)
         SupportRequestsLiveRegistration.register(session) // st-support: 客服记录
         PrivacyYourDataLiveRegistration.register(session)
         L16GrowthLiveRegistration.register(session)

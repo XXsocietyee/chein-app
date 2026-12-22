@@ -18,6 +18,7 @@ public enum L15Account {
         CheinPageSpec(id: "consent-record", title: "我同意过的", states: ["normal", "loading", "loading-more", "end", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),
+        CheinPageSpec(id: "signed-in-devices", title: "登录的设备", states: ["normal", "loading", "only-this", "error", "signed-out", "rate-limited", "unavailable"]),
         CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "request-limit", "wechat", "unavailable", "confirm"]),
         // ui-1 st-update D1 (proto member/st-update.js): the 需要更新 cover as a host page. The app shows it from
         // `L15AppUpdateGate`; as a page id it renders only where samples are allowed (CheinHost, previews).
@@ -167,6 +168,8 @@ struct AccountPageBody: View {
             LegalScreen(state: route.state, params: route.params)
         case "deregister":
             DeregisterScreen(state: route.state)
+        case "signed-in-devices":
+            SignedInDevicesScreen(state: route.state)
         case "my-data-copy":
             MyDataCopyScreen(state: route.state)
         case "support-requests":
