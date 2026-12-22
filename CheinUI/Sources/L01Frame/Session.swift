@@ -670,9 +670,9 @@ final class L01Session: ObservableObject {
     func shareOutcome(_ index: Int) {
         let copies = [
             CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"),
-            CheinCopy(zh: "已分享到朋友圈", en: "已 Share to Moments"),
+            CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments"),
             CheinCopy(zh: "已复制链接", en: "Link copied"),
-            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster 已生成，长按可 Save"),
+            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Touch and hold to save"),
             CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
         ]
         // F10: the sheet has no real share target or link; outside previews say so instead of a fake success.
