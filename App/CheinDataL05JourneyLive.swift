@@ -275,5 +275,205 @@ import L05Journey
 @MainActor enum L05JourneyLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L05JourneyData.self, L05JourneyLive(session: session))
+        CheinData.register(JourneyReportData.self, L05JourneyReportLive(session: session))
+    }
+}
+
+// MARK: - journey-report (ui-1 live-report)
+
+/// ui-1 live-report: live data for the new 本局战报 page (`JourneyReportPage`, page id `journey-report`).
+/// Reads what the older `App/JourneyReportViews.swift` (`PlayerJourneyReportModel`) reads, through the same clients:
+/// - head: `JourneyLoopSource.report` → `PlayerJourneyProjection.report` (run id check, gone / denied / auth)
+/// - memory: `JourneyLoopSource.memory` → `PlayerJourneyProjection.memory`
+/// - stops + own choices: `PlayExperienceService.nodes` (`/api/play/nodes`, the read the play page already makes)
+/// - nearby: `finishNearbyRouteEnabled` + `ProductionPlayFinishRouteReader` + `PlayFinishRouteCard.pick`
+///   (as `SessionPlayRuntimeView.mountTeamAndFinish`).
+/// Read only: no write, no new endpoint. Every value the server does not send stays nil.
+@MainActor final class L05JourneyReportLive: JourneyReportData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    /// Only with a valid token: a signed-out session has no account here.
+    var journeyReportAccount: String? {
+        guard let session, let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let account = session.account else { return nil }
+        return String(account.id)
+    }
+
+    private func scope(_ ask: JourneyReportAsk) -> JourneyRunScope {
+        var scope = JourneyRunScope()
+        scope.activityID = ask.activityID
+        scope.topicID = ask.topicID
+        scope.runID = ask.runID
+        return scope
+    }
+
+    // MARK: Head
+
+    func journeyReport(_ ask: JourneyReportAsk) async -> CheinLoad<JourneyReportLive> {
+        guard let session, let account = journeyReportAccount, let token = session.token else {
+            return .failed(message: JourneyReportFailure.signedOut.rawValue)
+        }
+        guard ask.activityID != nil || ask.topicID != nil else { return .failed(message: JourneyReportFailure.missing.rawValue) }
+        guard let source = session.composition.playerJourneySource() else { return .failed(message: JourneyReportFailure.error.rawValue) }
+        let run = scope(ask)
+        let envelope: JourneyEnvelope
+        do {
+            envelope = try await source.report(activityID: run.activityID, topicID: run.topicID, runID: run.runID, token: token)
+        } catch {
+            return .failed(message: JourneyReportFailure.error.rawValue)
+        }
+        // The answer belongs to the account that asked; a switch during the read drops it.
+        guard journeyReportAccount == account else { return .failed(message: JourneyReportFailure.signedOut.rawValue) }
+        switch PlayerJourneyProjection.report(envelope, scope: run, surface: .report) {
+        case .ready(let report):
+            let share = PlayerJourneyShare.url(report: report, scope: run, source: source, token: token)
+            return .loaded(Self.head(report, account: account, shareURL: share))
+        case .auth:
+            return .failed(message: JourneyReportFailure.signedOut.rawValue)
+        case .missing:
+            return .failed(message: JourneyReportFailure.missing.rawValue)
+        case .gone:
+            return .failed(message: JourneyReportFailure.gone.rawValue)
+        case .denied:
+            return .failed(message: JourneyReportFailure.noPermission.rawValue)
+        case .failed, .loading:
+            return .failed(message: JourneyReportFailure.error.rawValue)
+        }
+    }
+
+    static func head(_ report: JourneyReport, account: String, shareURL: URL?) -> JourneyReportLive {
+        let result: JourneyReportLive.Result?
+        switch report.result {
+        case .legitimate: result = .cleared
+        case .assisted: result = .assisted
+        case .ended: result = .ended
+        case .inProgress: result = .inProgress
+        case .notStarted: result = .notStarted
+        case nil: result = nil
+        }
+        let nodes = report.nodes.map { node in
+            JourneyReportLiveNode(
+                id: node.id, name: node.name,
+                assist: node.mode.map { mode -> JourneyReportLiveNode.Assist in mode == .skipped ? .skipped : .revealed },
+                score: node.score, photoURL: JourneyNodePhoto.url(node.photoURL)?.absoluteString
+            )
+        }
+        return JourneyReportLive(
+            account: account, legacy: report.legacy, result: result, finished: report.finished, inProgress: report.inProgress,
+            dateText: report.dateLabel, nodesText: report.nodesText, elapsedText: report.elapsedText,
+            score: report.score, rank: report.rank, penaltyText: report.penaltyText, backpackItems: report.rewardItems,
+            runID: report.runID, activityID: report.activityID, topicID: report.topicID, nodes: nodes, shareURL: shareURL
+        )
+    }
+
+    // MARK: Memory
+
+    func journeyReportMemory(_ ask: JourneyReportAsk, runID: String?) async -> CheinLoad<JourneyReportLiveMemory> {
+        guard let session, let account = journeyReportAccount, let token = session.token else {
+            return .failed(message: JourneyReportFailure.signedOut.rawValue)
+        }
+        guard let source = session.composition.playerJourneySource() else { return .failed(message: JourneyReportFailure.error.rawValue) }
+        let run = runID ?? ask.runID
+        let envelope: JourneyEnvelope
+        do {
+            envelope = try await source.memory(activityID: ask.activityID, topicID: ask.topicID, runID: run, token: token)
+        } catch {
+            return .failed(message: JourneyReportFailure.error.rawValue)
+        }
+        guard journeyReportAccount == account else { return .failed(message: JourneyReportFailure.signedOut.rawValue) }
+        switch PlayerJourneyProjection.memory(envelope, runID: run) {
+        case .ready(let memory):
+            return .loaded(Self.memory(memory))
+        case .empty:
+            return .empty
+        case .failed, .loading, .idle:
+            return .failed(message: JourneyReportFailure.error.rawValue)
+        }
+    }
+
+    static func memory(_ memory: JourneyMemory) -> JourneyReportLiveMemory {
+        JourneyReportLiveMemory(
+            participants: memory.participants,
+            moments: memory.moments.map { moment in
+                JourneyReportLiveMoment(id: moment.id, dayText: moment.dayText, place: moment.name, timeText: moment.timeText,
+                                        text: moment.text, pictureURL: moment.pictureURL)
+            }
+        )
+    }
+
+    // MARK: Play (stops + own choices)
+
+    private func playScope(_ ask: JourneyReportAsk) -> PlaySessionScope? {
+        if let id = ask.activityID.flatMap(Int.init), id > 0 { return .activity(id) }
+        if let id = ask.topicID.flatMap(Int.init), id > 0 { return .topic(id) }
+        return nil
+    }
+
+    private func playService() -> PlayExperienceService? {
+        guard let session, let api = session.regionalConfiguration?.apiConfiguration else { return nil }
+        return PlayExperienceService(configuration: api, transport: session.runtimeHTTPTransport, enabled: [.reads])
+    }
+
+    func journeyReportPlay(_ ask: JourneyReportAsk, runID: String?) async -> CheinLoad<JourneyReportLivePlay> {
+        guard let session, let account = journeyReportAccount, let token = session.token else {
+            return .failed(message: JourneyReportFailure.signedOut.rawValue)
+        }
+        guard let scope = playScope(ask), let service = playService() else { return .empty }
+        let document: PlayExperienceDocument
+        do {
+            document = try await service.nodes(scope: scope, token: token)
+        } catch {
+            return .failed(message: JourneyReportFailure.error.rawValue)
+        }
+        guard journeyReportAccount == account else { return .failed(message: JourneyReportFailure.signedOut.rawValue) }
+        return .loaded(Self.play(document.base, runID: runID))
+    }
+
+    /// Stops with their coordinates, and the choices of the signed-in player's OWN route state (the route-state read
+    /// is per account; a teammate's log is never read). The route state describes the current session of this
+    /// topic: when it names another session than the report's run, its choices are dropped.
+    static func play(_ base: PlayNodesResult, runID: String?) -> JourneyReportLivePlay {
+        let stops = base.nodes.map { node in
+            JourneyReportLiveStop(nodeID: node.id, name: node.name, latitude: node.latitude, longitude: node.longitude)
+        }
+        var choices: [JourneyReportLiveChoice] = []
+        if let route = base.routeState, let log = route.decisionLog, ownRun(route.sessionID, runID: runID) {
+            choices = log.entries.map { entry in
+                JourneyReportLiveChoice(fromNodeID: entry.fromNodeID, toNodeID: entry.toNodeID, at: entry.recordedAt?.displayText)
+            }
+        }
+        // No saved-track read and no walked distance exist for a play run today: left empty / nil.
+        return JourneyReportLivePlay(topicName: base.topicName, stops: stops, choices: choices)
+    }
+
+    static func ownRun(_ sessionID: Int?, runID: String?) -> Bool {
+        guard let sessionID, let runID else { return true }
+        return String(sessionID) == runID
+    }
+
+    // MARK: Nearby
+
+    func journeyReportNearby(_ ask: JourneyReportAsk, report: JourneyReportLive, play: JourneyReportLivePlay?) async -> JourneyReportLiveNearby? {
+        guard let session, report.finished, !report.inProgress, let account = journeyReportAccount, report.account == account else { return nil }
+        guard await session.finishNearbyRouteEnabled(), journeyReportAccount == account,
+              let reader = session.playFinishRouteReader() else { return nil }
+        // Origin: the last completed stop with a coordinate (Core `PlayFinishOrigin.resolve`); the device location is
+        // never sampled. The report lists completed stops, so each located one counts as done.
+        // `doneAt` is the stop's place in the report, so the last listed stop wins.
+        var order: [String: Double] = [:]
+        for (index, node) in report.nodes.enumerated() where order[node.id] == nil { order[node.id] = Double(index + 1) }
+        let origin = PlayFinishOrigin.resolve((play?.stops ?? []).map { stop in
+            let at = order[String(stop.nodeID)]
+            return (done: at != nil, latitude: stop.latitude, longitude: stop.longitude, doneAt: at)
+        })
+        guard let origin, let rows = try? await reader.rows(origin: origin), journeyReportAccount == account else { return nil }
+        let activity = (report.activityID ?? ask.activityID).flatMap(Int.init)
+        let topic = (report.topicID ?? ask.topicID).flatMap(Int.init)
+        guard let card = PlayFinishRouteCard.pick(rows, currentActivityID: activity, currentTopicID: topic, now: Date()) else { return nil }
+        return JourneyReportLiveNearby(activityID: card.activityID, title: card.title, coverURL: card.coverURL, distanceMeters: card.distanceMeters)
     }
 }

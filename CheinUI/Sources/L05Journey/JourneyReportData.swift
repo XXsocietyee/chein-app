@@ -1,0 +1,397 @@
+import Foundation
+import CheinRoute
+import CheinDesign
+
+// ui-1 live-report: live data for the 本局战报 page (`journey-report`, `JourneyReportPage`).
+//
+// The app registers `JourneyReportData` (App/CheinDataL05JourneyReportLive.swift). It reads what the older
+// `App/JourneyReportViews.swift` reads, through the same Core clients:
+//   head    `JourneyLoopSource.report` → `PlayerJourneyProjection.report`      (GET /api/play/player-journey/report)
+//   memory  `JourneyLoopSource.memory` → `PlayerJourneyProjection.memory`      (本局回忆, the stop times)
+//   play    `PlayExperienceService.nodes`                                      (stop coordinates + own route state)
+//   nearby  `ProductionPlayFinishRouteReader` + `PlayFinishRouteCard.pick`     (only when `finishNearbyRoute` is on)
+// Each part loads alone and fails alone. The head (title + three numbers) never waits for the others.
+// A value the server does not send stays nil and is left out of the page. Nothing here is a sample.
+
+/// Which run the page shows. Built only from the page's own link params; ids are plain decimal ids.
+public struct JourneyReportAsk: Hashable, Sendable {
+    public var activityID: String?
+    public var topicID: String?
+    public var runID: String?
+
+    public init(activityID: String? = nil, topicID: String? = nil, runID: String? = nil) {
+        self.activityID = activityID
+        self.topicID = topicID
+        self.runID = runID
+    }
+
+    /// The link params this page reads (`journey-report?activityId=…&topicId=…&runId=…`).
+    public static let paramKeys = ["activityId", "topicId", "runId"]
+
+    /// Only the keys this page reads; the hosted root passes these through.
+    public static func params(_ raw: [String: String]) -> [String: String] {
+        raw.filter { paramKeys.contains($0.key) }
+    }
+
+    /// Nil when the link names neither an activity nor a topic (the page's `missing-param` state).
+    /// An id that is not a plain decimal id drops the whole ask rather than reading another run.
+    public static func from(_ params: [String: String]) -> JourneyReportAsk? {
+        var ask = JourneyReportAsk()
+        for (key, value) in params {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            guard isID(trimmed) else { return nil }
+            switch key {
+            case "activityId": ask.activityID = trimmed
+            case "topicId": ask.topicID = trimmed
+            case "runId": ask.runID = trimmed
+            default: break
+            }
+        }
+        guard ask.activityID != nil || ask.topicID != nil else { return nil }
+        return ask
+    }
+
+    /// Same rule as Core `JourneyLoopSource.isID`: 1–19 digits, no leading zero.
+    static func isID(_ value: String) -> Bool {
+        guard (1...19).contains(value.utf8.count), value.utf8.first != 48 else { return false }
+        return value.utf8.allSatisfy { (48...57).contains($0) }
+    }
+}
+
+/// Why a part did not load. The raw value is the page state it shows (`CheinLoad.failed(message:)`).
+public enum JourneyReportFailure: String, Sendable, CaseIterable {
+    case signedOut = "signed-out"
+    case missing = "missing-param"
+    case gone = "gone"
+    case noPermission = "no-permission"
+    case error = "error"
+
+    /// Unknown messages read as `error`.
+    public static func state(_ message: String) -> String {
+        (JourneyReportFailure(rawValue: message) ?? .error).rawValue
+    }
+}
+
+// MARK: - Head (report)
+
+public struct JourneyReportLiveNode: Sendable, Equatable {
+    public enum Assist: String, Sendable { case skipped, revealed }
+    public var id: String
+    public var name: String?
+    public var assist: Assist?
+    /// Nil: this stop is not scored (never 0).
+    public var score: Int?
+    /// The player's own photo at this stop (https only; anything else is dropped by the mapping).
+    public var photoURL: String?
+
+    public init(id: String, name: String?, assist: Assist?, score: Int?, photoURL: String?) {
+        self.id = id
+        self.name = name
+        self.assist = assist
+        self.score = score
+        self.photoURL = photoURL
+    }
+}
+
+public struct JourneyReportLive: Sendable, Equatable {
+    public enum Result: String, Sendable { case cleared, assisted, ended, inProgress, notStarted }
+
+    /// The account this report was read for. The page drops it when the signed-in account changes.
+    public var account: String
+    public var legacy: Bool
+    public var result: Result?
+    public var finished: Bool
+    public var inProgress: Bool
+    public var dateText: String?
+    /// "3/5" as the server projection writes it.
+    public var nodesText: String?
+    public var elapsedText: String?
+    public var score: Int?
+    public var rank: Int?
+    /// "-30" (only when scored and above 0).
+    public var penaltyText: String?
+    public var backpackItems: Int?
+    public var runID: String?
+    public var activityID: String?
+    public var topicID: String?
+    public var nodes: [JourneyReportLiveNode]
+    /// The public topic link (`PlayerJourneyShare.url`); nil hides Share.
+    public var shareURL: URL?
+
+    public init(
+        account: String, legacy: Bool, result: Result?, finished: Bool, inProgress: Bool,
+        dateText: String?, nodesText: String?, elapsedText: String?, score: Int?, rank: Int?,
+        penaltyText: String?, backpackItems: Int?, runID: String?, activityID: String?, topicID: String?,
+        nodes: [JourneyReportLiveNode], shareURL: URL?
+    ) {
+        self.account = account
+        self.legacy = legacy
+        self.result = result
+        self.finished = finished
+        self.inProgress = inProgress
+        self.dateText = dateText
+        self.nodesText = nodesText
+        self.elapsedText = elapsedText
+        self.score = score
+        self.rank = rank
+        self.penaltyText = penaltyText
+        self.backpackItems = backpackItems
+        self.runID = runID
+        self.activityID = activityID
+        self.topicID = topicID
+        self.nodes = nodes
+        self.shareURL = shareURL
+    }
+}
+
+// MARK: - Memory (本局回忆)
+
+public struct JourneyReportLiveMoment: Sendable, Equatable {
+    public var id: String
+    public var dayText: String?
+    /// The stop's name; the ruler takes its time by this name (`JourneyReportRoute.timed(by:)`).
+    public var place: String?
+    public var timeText: String?
+    public var text: String?
+    public var pictureURL: URL?
+
+    public init(id: String, dayText: String?, place: String?, timeText: String?, text: String?, pictureURL: URL?) {
+        self.id = id
+        self.dayText = dayText
+        self.place = place
+        self.timeText = timeText
+        self.text = text
+        self.pictureURL = pictureURL
+    }
+}
+
+public struct JourneyReportLiveMemory: Sendable, Equatable {
+    public var participants: Int?
+    public var moments: [JourneyReportLiveMoment]
+
+    public init(participants: Int?, moments: [JourneyReportLiveMoment]) {
+        self.participants = participants
+        self.moments = moments
+    }
+}
+
+// MARK: - Play (stop coordinates + own choices)
+
+public struct JourneyReportLiveStop: Sendable, Equatable {
+    public var nodeID: Int
+    public var name: String?
+    public var latitude: Double?
+    public var longitude: Double?
+
+    public init(nodeID: Int, name: String?, latitude: Double?, longitude: Double?) {
+        self.nodeID = nodeID
+        self.name = name
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+public struct JourneyReportLiveChoice: Sendable, Equatable {
+    public var fromNodeID: Int
+    public var toNodeID: Int
+    /// `PlayBranchHistoryTime.displayText` as the server sent it.
+    public var at: String?
+
+    public init(fromNodeID: Int, toNodeID: Int, at: String?) {
+        self.fromNodeID = fromNodeID
+        self.toNodeID = toNodeID
+        self.at = at
+    }
+}
+
+public struct JourneyReportLiveTrackPoint: Sendable, Equatable {
+    public var latitude: Double
+    public var longitude: Double
+
+    public init(latitude: Double, longitude: Double) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+public struct JourneyReportLivePlay: Sendable, Equatable {
+    public var topicName: String?
+    public var stops: [JourneyReportLiveStop]
+    /// The signed-in player's own `PlayRouteState.decisionLog` (the route-state read is per account). Empty when
+    /// the run kept none, or when the route state belongs to another run than the report.
+    public var choices: [JourneyReportLiveChoice]
+    /// The saved walking track of this run, oldest first. The app has no such read for a play run today, so the
+    /// provider leaves it empty; the line then falls back to a walking route between the stops.
+    public var track: [JourneyReportLiveTrackPoint]
+    /// The walked distance the server reports; nil today (no field in the report).
+    public var walkedMeters: Double?
+
+    public init(topicName: String?, stops: [JourneyReportLiveStop], choices: [JourneyReportLiveChoice],
+                track: [JourneyReportLiveTrackPoint] = [], walkedMeters: Double? = nil) {
+        self.topicName = topicName
+        self.stops = stops
+        self.choices = choices
+        self.track = track
+        self.walkedMeters = walkedMeters
+    }
+}
+
+// MARK: - Nearby (附近还有一条)
+
+public struct JourneyReportLiveNearby: Sendable, Equatable {
+    public var activityID: Int
+    public var title: String?
+    public var coverURL: String?
+    public var distanceMeters: Double?
+
+    public init(activityID: Int, title: String?, coverURL: String?, distanceMeters: Double?) {
+        self.activityID = activityID
+        self.title = title
+        self.coverURL = coverURL
+        self.distanceMeters = distanceMeters
+    }
+}
+
+// MARK: - Provider
+
+@MainActor public protocol JourneyReportData: AnyObject {
+    /// The signed-in account id, nil when signed out. A loaded report for another account is never shown.
+    var journeyReportAccount: String? { get }
+
+    /// The head: result, numbers, rows and the stop list. `.failed(message:)` carries a `JourneyReportFailure`.
+    func journeyReport(_ ask: JourneyReportAsk) async -> CheinLoad<JourneyReportLive>
+
+    /// 本局回忆 for the run the head answered with (`runID`). `.empty` = no moments.
+    func journeyReportMemory(_ ask: JourneyReportAsk, runID: String?) async -> CheinLoad<JourneyReportLiveMemory>
+
+    /// Stop coordinates and the player's own choices for this run. `.failed` / `.empty` → no map, no 你走过的路.
+    func journeyReportPlay(_ ask: JourneyReportAsk, runID: String?) async -> CheinLoad<JourneyReportLivePlay>
+
+    /// One nearby route, or nil (feature off, nothing open, failed). Called only for a finished run.
+    func journeyReportNearby(_ ask: JourneyReportAsk, report: JourneyReportLive, play: JourneyReportLivePlay?) async -> JourneyReportLiveNearby?
+}
+
+// MARK: - Mapping (live values → the page's own models)
+
+enum JourneyReportLiveMapping {
+    static func text(_ raw: String?) -> String? {
+        guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        return value
+    }
+
+    static func copy(_ raw: String?) -> CheinCopy? {
+        text(raw).map { CheinCopy(zh: $0, en: $0) }
+    }
+
+    static func https(_ raw: String?) -> String? {
+        guard let value = text(raw), let url = URL(string: value), url.scheme == "https", url.host?.isEmpty == false else { return nil }
+        return value
+    }
+
+    /// The page state for a loaded head: in-progress / legacy / normal.
+    static func state(_ report: JourneyReportLive) -> String {
+        if report.inProgress { return "in-progress" }
+        if report.legacy { return "legacy" }
+        return "normal"
+    }
+
+    static func kind(_ assist: JourneyReportLiveNode.Assist?) -> CheinCopy? {
+        switch assist {
+        case .skipped: return CheinCopy(zh: "已跳过", en: "Skipped")
+        case .revealed: return CheinCopy(zh: "已揭晓", en: "Revealed")
+        case nil: return nil
+        }
+    }
+
+    /// Stops in the report's order, with coordinates from the play read (matched by node id) and photos from the
+    /// report; times from the memory timeline. Nil when the report has no stop.
+    static func route(report: JourneyReportLive, play: JourneyReportLivePlay?, memory: JourneyReportLiveMemory?) -> JourneyReportRoute? {
+        guard !report.nodes.isEmpty else { return nil }
+        var located: [String: JourneyReportLiveStop] = [:]
+        for stop in play?.stops ?? [] where located[String(stop.nodeID)] == nil { located[String(stop.nodeID)] = stop }
+        let stops: [JourneyReportStop] = report.nodes.enumerated().map { index, node in
+            let play = located[node.id]
+            let name = copy(node.name) ?? copy(play?.name) ?? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)")
+            return JourneyReportStop(
+                id: node.id, name: name, kind: kind(node.assist), score: node.score,
+                point: point(play?.latitude, play?.longitude), time: nil, photo: https(node.photoURL)
+            )
+        }
+        let track = (play?.track ?? []).compactMap { point($0.latitude, $0.longitude) }
+        var route = JourneyReportRoute(stops: stops, track: track, walkedMeters: play?.walkedMeters)
+        if let moments = memory?.moments {
+            route = route.timed(by: moments.compactMap { moment in
+                text(moment.place).map { (place: $0, time: text(moment.timeText)) }
+            })
+        }
+        return route
+    }
+
+    /// A coordinate the map can draw: both values, finite, in range, and not the 0,0 placeholder.
+    static func point(_ latitude: Double?, _ longitude: Double?) -> JourneyReportPoint? {
+        guard let latitude, let longitude, latitude.isFinite, longitude.isFinite,
+              (-90...90).contains(latitude), (-180...180).contains(longitude),
+              !(latitude == 0 && longitude == 0) else { return nil }
+        return JourneyReportPoint(latitude, longitude)
+    }
+
+    /// C1 + C2. Choices only from the player's own log, with the play read's stop names; nearby only when the
+    /// provider found one.
+    static func extras(play: JourneyReportLivePlay?, nearby: JourneyReportLiveNearby?) -> JourneyReportExtras? {
+        var names: [Int: CheinCopy] = [:]
+        for stop in play?.stops ?? [] { if let name = copy(stop.name), names[stop.nodeID] == nil { names[stop.nodeID] = name } }
+        let choices = JourneyReportChoice.rows((play?.choices ?? []).map { ($0.fromNodeID, $0.toNodeID, $0.at) }, names: names)
+        let card = nearby.flatMap { live -> JourneyReportNearby? in
+            JourneyReportNearby.shown(featureOn: true, card: JourneyReportNearby(
+                activityID: live.activityID, title: text(live.title), cover: https(live.coverURL),
+                distanceMeters: live.distanceMeters, origin: .lastStop
+            ))
+        }
+        guard !choices.isEmpty || card != nil else { return nil }
+        return JourneyReportExtras(choices: choices, nearby: card)
+    }
+
+    /// 完成节点 · 用时 · 解谜分. Each one only when the server sent it.
+    static func numbers(_ report: JourneyReportLive) -> [JourneyReportNumber] {
+        var items: [JourneyReportNumber] = []
+        if let nodes = text(report.nodesText) {
+            items.append(JourneyReportNumber(value: nodes.replacingOccurrences(of: "/", with: " / "), label: CheinCopy(zh: "完成节点", en: "Stops done")))
+        }
+        if !report.inProgress, let elapsed = text(report.elapsedText) {
+            items.append(JourneyReportNumber(value: elapsed, label: CheinCopy(zh: "用时", en: "Time")))
+        }
+        if let score = report.score {
+            items.append(JourneyReportNumber(value: "\(score)", label: CheinCopy(zh: "解谜分", en: "Puzzle points")))
+        }
+        return items
+    }
+
+    static func pill(_ report: JourneyReportLive) -> CheinCopy {
+        if report.inProgress { return CheinCopy(zh: "进行中", en: "In progress") }
+        if report.legacy { return CheinCopy(zh: "主题记录", en: "Theme record") }
+        switch report.result {
+        case .cleared: return CheinCopy(zh: "通关", en: "Cleared")
+        case .assisted: return CheinCopy(zh: "协助完成", en: "Completed with help")
+        case .ended, .notStarted, .inProgress, nil: return CheinCopy(zh: "已结束", en: "Ended")
+        }
+    }
+
+    static func rank(_ value: Int?) -> CheinCopy? {
+        guard let value, value > 0 else { return nil }
+        return CheinCopy(zh: "第 \(value) 名", en: "No. \(value)")
+    }
+
+    /// "-30" → "−30 分".
+    static func penalty(_ raw: String?) -> CheinCopy? {
+        guard let value = text(raw) else { return nil }
+        let digits = value.trimmingCharacters(in: CharacterSet(charactersIn: "-−"))
+        guard !digits.isEmpty else { return nil }
+        return CheinCopy(zh: "−\(digits) 分", en: "−\(digits) pts")
+    }
+
+    static func backpack(_ count: Int?) -> CheinCopy? {
+        guard let count, count >= 0 else { return nil }
+        return CheinCopy(zh: "\(count) 件", en: count == 1 ? "1 item" : "\(count) items")
+    }
+}

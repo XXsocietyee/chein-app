@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -175,6 +176,10 @@ struct JourneyReportPage: View {
     var route: JourneyReportRoute? = JourneyReportRoute.fixture
     /// C1 你走过的路 + C2 附近还有一条 (JourneyReportExtras.swift); nil or empty hides them.
     var extras: JourneyReportExtras? = JourneyReportExtras.fixture
+    /// Link params (`activityId` / `topicId` / `runId`). Read only when live data (`JourneyReportData`) is
+    /// registered; then `route` / `extras` above are ignored and every value comes from the provider.
+    var params: [String: String] = [:]
+    @State private var live = JourneyReportLiveState()
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var covers: [L05Cover] = []
@@ -208,13 +213,30 @@ struct JourneyReportPage: View {
             return false
         }
     }
-    private var blocked: Bool {
-        ["loading", "missing-param", "signed-out", "gone", "no-permission", "error"].contains(state)
+    private static let blockingStates = ["loading", "missing-param", "signed-out", "gone", "no-permission", "error"]
+    /// Live: no report yet (or one of another account) reads as loading, never as an empty 通关 page.
+    private var blockedState: String? {
+        if Self.blockingStates.contains(state) { return state }
+        if isLive && report == nil { return "loading" }
+        return nil
     }
+    private var blocked: Bool { blockedState != nil }
 
-    /// The stops reached so far (in progress: the first three), with their route facts.
+    private var provider: JourneyReportData? { CheinData.resolve(JourneyReportData.self) }
+    private var isLive: Bool { provider != nil }
+    /// The live report, only while it belongs to the signed-in account.
+    private var report: JourneyReportLive? {
+        guard let report = live.report, report.account == provider?.journeyReportAccount else { return nil }
+        return report
+    }
+    private var shownRoute: JourneyReportRoute? { isLive ? (report == nil ? nil : live.route) : route }
+    private var shownExtras: JourneyReportExtras? { isLive ? (report == nil ? nil : live.extras) : extras }
+
+    /// The stops reached so far (in progress: the first three in the sample), with their route facts.
+    /// Live: the stops the report lists.
     private var stops: [JourneyReportStop] {
-        Array((route?.stops ?? []).prefix(doneCount))
+        if isLive { return shownRoute?.stops ?? [] }
+        return Array((route?.stops ?? []).prefix(doneCount))
     }
 
     /// What the path depends on; the path is rebuilt only when this changes.
@@ -224,7 +246,7 @@ struct JourneyReportPage: View {
     }
 
     private var pathInput: PathInput {
-        guard !blocked, var shown = route else { return PathInput(route: nil, legs: nil) }
+        guard !blocked, var shown = shownRoute else { return PathInput(route: nil, legs: nil) }
         shown.stops = stops
         return PathInput(route: shown, legs: walkingLegs)
     }
@@ -237,7 +259,7 @@ struct JourneyReportPage: View {
 
     /// Located stops that need walking directions (no saved track).
     private var walkingKey: [JourneyReportPoint] {
-        guard let route, route.track.count < 2 else { return [] }
+        guard let route = shownRoute, route.track.count < 2 else { return [] }
         return stops.compactMap(\.point)
     }
 
@@ -247,7 +269,8 @@ struct JourneyReportPage: View {
             title: pageTitle,
             showsLargeTitle: blocked,
             overImage: hero != nil,
-            trailing: blocked ? nil : L05BarAction(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), action: presentShare)
+            // Live: the bottom 分享 is a system share of the server's link; the sample share sheet is not used.
+            trailing: blocked || isLive ? nil : L05BarAction(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), action: presentShare)
         ) {
             ScrollView {
                 VStack(spacing: 0) {
@@ -269,7 +292,8 @@ struct JourneyReportPage: View {
                 if !blocked { JourneyReportPalette.ground.ignoresSafeArea() }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !blocked { cta }
+                // Live and finished without a share link: no empty bar.
+                if !blocked && (!isLive || inProgress || report?.shareURL != nil) { cta }
             }
         }
         .overlay {
@@ -291,11 +315,87 @@ struct JourneyReportPage: View {
             openMemorySheet()
         }
         .onChange(of: pathInput) { _, _ in rebuildPath() }
+        .onChange(of: stops.count) { _, count in ruler.configure(count: count) }
         .onChange(of: state) { _, _ in
             ruler.configure(count: stops.count)
             openMemorySheet()
         }
         .task(id: walkingKey) { await loadWalking() }
+        .task(id: live.loadKey(JourneyReportAsk.from(params))) { await loadLive() }
+        .onAppear { dropForeignAccount() }
+    }
+
+    // MARK: Live data
+
+    /// Head first; memory + play, then nearby, each alone. Nothing waits for the map.
+    private func loadLive() async {
+        guard let provider else {
+            // No provider: previews / CheinHost keep the sample. A release build never shows it.
+            if !CheinData.samplesAllowed { state = JourneyReportFailure.missing.rawValue }
+            return
+        }
+        guard let ask = JourneyReportAsk.from(params) else {
+            live = JourneyReportLiveState(reload: live.reload)
+            state = JourneyReportFailure.missing.rawValue
+            return
+        }
+        guard let account = provider.journeyReportAccount else {
+            live = JourneyReportLiveState(reload: live.reload)
+            state = JourneyReportFailure.signedOut.rawValue
+            return
+        }
+        live = JourneyReportLiveState(reload: live.reload)
+        state = "loading"
+        let head = await provider.journeyReport(ask)
+        guard !Task.isCancelled, provider.journeyReportAccount == account else { return }
+        switch head {
+        case .loaded(let value) where value.account == account:
+            live.report = value
+            live.route = JourneyReportLiveMapping.route(report: value, play: nil, memory: nil)
+            state = JourneyReportLiveMapping.state(value)
+        case .loaded:
+            // Read for another account: never shown.
+            state = JourneyReportFailure.gone.rawValue
+            return
+        case .failed(let message):
+            state = JourneyReportFailure.state(message)
+            return
+        case .empty, .loading:
+            state = JourneyReportFailure.gone.rawValue
+            return
+        }
+        guard let value = live.report else { return }
+        async let memory = provider.journeyReportMemory(ask, runID: value.runID)
+        async let play = provider.journeyReportPlay(ask, runID: value.runID)
+        let (memoryLoad, playLoad) = await (memory, play)
+        guard !Task.isCancelled, provider.journeyReportAccount == account, live.report == value else { return }
+        switch memoryLoad {
+        case .loaded(let moments): live.memory = moments.moments.isEmpty && moments.participants == nil ? .empty : .ready(moments)
+        case .empty: live.memory = .empty
+        case .failed, .loading: live.memory = .failed
+        }
+        if case .loaded(let value) = playLoad { live.play = value }
+        live.route = JourneyReportLiveMapping.route(report: value, play: live.play, memory: live.memory.value)
+        live.extras = JourneyReportLiveMapping.extras(play: live.play, nearby: nil)
+        guard value.finished, !value.inProgress else { return }
+        let nearby = await provider.journeyReportNearby(ask, report: value, play: live.play)
+        guard !Task.isCancelled, provider.journeyReportAccount == account, live.report == value else { return }
+        live.extras = JourneyReportLiveMapping.extras(play: live.play, nearby: nearby)
+    }
+
+    /// Signed out or switched account while the page was away: drop what was read and read again.
+    /// Back from 登录 while signed out: read again.
+    private func dropForeignAccount() {
+        guard isLive else { return }
+        if let loaded = live.report, loaded.account != provider?.journeyReportAccount {
+            live = JourneyReportLiveState(reload: live.reload + 1)
+        } else if live.report == nil, state == JourneyReportFailure.signedOut.rawValue, provider?.journeyReportAccount != nil {
+            reloadLive()
+        }
+    }
+
+    private func reloadLive() {
+        live.reload += 1
     }
 
     private func loadWalking() async {
@@ -315,7 +415,7 @@ struct JourneyReportPage: View {
 
     @ViewBuilder
     private var blockedBody: some View {
-        switch state {
+        switch blockedState ?? state {
         case "loading":
             VStack(spacing: CheinRadius.s) {
                 ProgressView()
@@ -334,7 +434,9 @@ struct JourneyReportPage: View {
         case "no-permission":
             reportStatus(symbol: "lock", title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
         case "error":
-            reportStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Battle report hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) { state = "normal" }
+            reportStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Battle report hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
+                if isLive { reloadLive() } else { state = "normal" }
+            }
         default:
             EmptyView()
         }
@@ -370,14 +472,101 @@ struct JourneyReportPage: View {
     private func reportBody(_ hero: JourneyReportPath?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let hero {
-                JourneyReportHero(path: hero, stops: stops, pill: pill, title: L05ReportData.theme, subtitle: subtitle(hero), ruler: ruler)
+                JourneyReportHero(path: hero, stops: stops, pill: pill, title: titleCopy, subtitle: subtitle(hero), ruler: ruler)
             } else {
-                JourneyReportTitleBlock(pill: pill, title: L05ReportData.theme, subtitle: subtitle(nil), onMap: false)
+                JourneyReportTitleBlock(pill: pill, title: titleCopy, subtitle: subtitle(nil), onMap: false)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs)
             }
-            JourneyReportNumbers(items: numbers)
-                .padding(.top, hero == nil ? CheinRadius.m : CheinRadius.l - 2)
+            if !numbers.isEmpty {
+                JourneyReportNumbers(items: numbers)
+                    .padding(.top, hero == nil ? CheinRadius.m : CheinRadius.l - 2)
+            }
+            if let report {
+                liveRows(report)
+                    .padding(.top, CheinRadius.s)
+                liveNodes(report)
+            } else {
+                sampleRows
+            }
+            JourneyReportExtrasView(extras: shownExtras, finished: !inProgress)
+        }
+    }
+
+    /// Live rows: each only when the server sent its value. 名次 has no sheet here (the live board is not wired);
+    /// 同行席位 is left out (no seat count in the report, and `journey-seats` has no live page yet).
+    private func liveRows(_ report: JourneyReportLive) -> some View {
+        let rank = inProgress ? nil : JourneyReportLiveMapping.rank(report.rank)
+        let penalty = JourneyReportLiveMapping.penalty(report.penaltyText)
+        let backpack = legacy ? nil : JourneyReportLiveMapping.backpack(report.backpackItems)
+        let memory = !legacy
+        return Group {
+            if rank != nil || penalty != nil || backpack != nil || memory {
+                JourneyReportGroup {
+                    if let rank {
+                        JourneyReportRow(title: CheinCopy(zh: "名次", en: "Rank"), value: rank, strong: true, divider: false)
+                    }
+                    if let penalty {
+                        JourneyReportRow(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: penalty, divider: rank != nil)
+                    }
+                    if let backpack {
+                        JourneyReportRow(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: backpack, divider: rank != nil || penalty != nil)
+                    }
+                    if memory {
+                        JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), divider: rank != nil || penalty != nil || backpack != nil) {
+                            present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func liveNodes(_ report: JourneyReportLive) -> some View {
+        if !report.nodes.isEmpty {
+            Text(CheinCopy(zh: "节点", en: "Stops").text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(JourneyReportPalette.ink)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side + 6)
+                .accessibilityAddTraits(.isHeader)
+            JourneyReportGroup {
+                ForEach(Array(report.nodes.enumerated()), id: \.offset) { index, node in
+                    let photo = JourneyReportLiveMapping.https(node.photoURL)
+                    JourneyReportNodeRow(
+                        number: index + 1,
+                        name: JourneyReportLiveMapping.copy(node.name) ?? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)"),
+                        kind: JourneyReportLiveMapping.kind(node.assist),
+                        score: node.score,
+                        photo: photo,
+                        divider: index > 0,
+                        action: photoAction(photo)
+                    )
+                }
+            }
+            .padding(.top, CheinRadius.s)
+        }
+    }
+
+    private func photoAction(_ photo: String?) -> (() -> Void)? {
+        guard let photo else { return nil }
+        return { presentPhoto(photo) }
+    }
+
+    private func presentPhoto(_ url: String) {
+        live.photo = url
+        present("nodephoto", full: false, title: nil)
+    }
+
+    private var titleCopy: CheinCopy {
+        guard isLive else { return L05ReportData.theme }
+        return JourneyReportLiveMapping.copy(live.play?.topicName) ?? pageTitle
+    }
+
+    /// The prototype's rows and stops (previews / CheinHost only).
+    private var sampleRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
             JourneyReportGroup {
                 if !inProgress {
                     JourneyReportRow(title: CheinCopy(zh: "名次", en: "Rank"), value: CheinCopy(zh: "第 3 名", en: "3rd place"), strong: true, divider: false, action: presentRank)
@@ -414,11 +603,11 @@ struct JourneyReportPage: View {
                 }
             }
             .padding(.top, CheinRadius.s)
-            JourneyReportExtrasView(extras: extras, finished: !inProgress)
         }
     }
 
     private var pill: CheinCopy {
+        if let report { return JourneyReportLiveMapping.pill(report) }
         if inProgress { return CheinCopy(zh: "进行中", en: "In progress") }
         if legacy { return CheinCopy(zh: "主题记录", en: "Theme record") }
         return CheinCopy(zh: "通关", en: "Cleared")
@@ -426,12 +615,17 @@ struct JourneyReportPage: View {
 
     /// Date · place, plus the walked distance only when the run saved a track and the server sent its length.
     private func subtitle(_ hero: JourneyReportPath?) -> CheinCopy {
-        guard hero?.source == .track, !inProgress, let meters = route?.walkedMeters else { return L05ReportData.event }
+        let base: CheinCopy = isLive ? (JourneyReportLiveMapping.copy(report?.dateText) ?? CheinCopy(zh: "", en: "")) : L05ReportData.event
+        guard hero?.source == .track, !inProgress, let meters = shownRoute?.walkedMeters else { return base }
         let km = String(format: "%.2f", meters / 1000)
-        return CheinCopy(zh: "\(L05ReportData.event.zh) · \(km) 公里", en: "\(L05ReportData.event.en) · \(km) km")
+        let join = base.zh.isEmpty ? "" : " · "
+        return CheinCopy(zh: "\(base.zh)\(join)\(km) 公里", en: "\(base.en)\(join)\(km) km")
     }
 
-    private var doneCount: Int { inProgress ? 3 : L05ReportData.nodes.count }
+    private var doneCount: Int {
+        if isLive { return report?.nodes.count ?? 0 }
+        return inProgress ? 3 : L05ReportData.nodes.count
+    }
 
     private var visibleNodes: [L05Node] {
         Array(L05ReportData.nodes.prefix(doneCount))
@@ -439,6 +633,7 @@ struct JourneyReportPage: View {
 
     /// 完成节点 · 用时 · 解谜分 (C1/C2 order). A value the run has not produced yet is left out, never "—".
     private var numbers: [JourneyReportNumber] {
+        if isLive { return report.map(JourneyReportLiveMapping.numbers) ?? [] }
         let total = L05ReportData.nodes.count
         var items = [JourneyReportNumber(value: "\(doneCount) / \(total)", label: CheinCopy(zh: "完成节点", en: "Stops done"))]
         if !inProgress { items.append(JourneyReportNumber(value: "1:42", label: CheinCopy(zh: "用时", en: "Time"))) }
@@ -450,7 +645,15 @@ struct JourneyReportPage: View {
         L05RptCTA(vertical: typeSize.isAccessibilitySize || inProgress) {
             if inProgress {
                 L05BusyButton(title: CheinCopy(zh: "刷新结果", en: "Refresh results"), kind: .secondary) {
-                    toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date")
+                    if isLive { reloadLive() } else { toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date") }
+                }
+            } else if isLive {
+                // 结算 stays out until `journey-settle` has a live page (it would open 链接已失效 today).
+                if let url = report?.shareURL {
+                    ShareLink(item: url) {
+                        Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                    }
+                    .buttonStyle(JourneyReportCapsuleStyle(prominent: true))
                 }
             } else {
                 Button(CheinCopy(zh: "结算", en: "Settle").text(lang)) {
@@ -471,13 +674,17 @@ struct JourneyReportPage: View {
                 case "rank":
                     L05RankBoard()
                 case "memory":
-                    memorySheet
+                    if isLive { liveMemorySheet } else { memorySheet }
                 default:
-                    CheinPicture(L05Pic.cover(0), mode: .fit)
-                        .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
-                        .accessibilityElement()
-                        .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
+                    if isLive {
+                        livePhoto
+                    } else {
+                        CheinPicture(L05Pic.cover(0), mode: .fit)
+                            .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                            .accessibilityElement()
+                            .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
+                    }
                     L05SheetClose(title: CheinCopy(zh: "关闭", en: "Close"))
                         .padding(.top, CheinRadius.s)
                 }
@@ -522,6 +729,96 @@ struct JourneyReportPage: View {
                     .l05RptStagger(index)
             }
         }
+    }
+
+    @ViewBuilder
+    private var livePhoto: some View {
+        if let photo = live.photo, let url = URL(string: photo) {
+            AsyncImage(url: url) { image in
+                image.resizable().aspectRatio(contentMode: .fit)
+            } placeholder: {
+                ProgressView().tint(CheinColor.textPrimary).frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+            .accessibilityElement()
+            .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
+        }
+    }
+
+    /// 本局回忆 from the server: own stops and own photos (companions' photos only with the server's consent fact).
+    @ViewBuilder
+    private var liveMemorySheet: some View {
+        switch live.memory {
+        case .loading:
+            L05Skeleton()
+        case .empty:
+            L05Text(copy: CheinCopy(zh: "这一局还没有回忆", en: "This run has no memories yet"), style: .body, weight: .bold, align: .center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinSpace.sectionTop)
+        case .failed:
+            VStack(spacing: CheinSpace.side) {
+                L05Text(copy: CheinCopy(zh: "回忆暂未加载", en: "Memories haven't loaded"), style: .body, weight: .bold, align: .center)
+                    .frame(maxWidth: .infinity)
+                L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry")) { reloadLive() }
+            }
+            .padding(.vertical, CheinSpace.sectionTop)
+        case .ready(let memory):
+            if let participants = memory.participants, participants > 0 {
+                L05Text(copy: CheinCopy(zh: "\(participants) 人同行", en: participants == 1 ? "1 person" : "\(participants) people"), style: .footnote, color: CheinColor.textSecondary)
+                    .padding(.bottom, CheinRadius.s)
+            }
+            ForEach(Array(memory.moments.enumerated()), id: \.offset) { index, moment in
+                liveMemoryRow(moment)
+                    .l05RptStagger(index)
+            }
+        }
+    }
+
+    private func liveMemoryRow(_ moment: JourneyReportLiveMoment) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let day = JourneyReportLiveMapping.copy(moment.dayText) {
+                L05Text(copy: day, style: .caption, color: CheinColor.textTertiary)
+                    .padding(.vertical, CheinRadius.xs - 2)
+            }
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                Circle()
+                    .fill(JourneyReportPalette.ink)
+                    .frame(width: CheinRadius.s - 2, height: CheinRadius.s - 2)
+                    .padding(.top, CheinRadius.xs - 2)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        if let place = JourneyReportLiveMapping.copy(moment.place) {
+                            L05Text(copy: place, style: .body, weight: .bold)
+                        }
+                        Spacer(minLength: CheinRadius.xs)
+                        if let time = JourneyReportLiveMapping.text(moment.timeText) {
+                            Text(time)
+                                .font(.chein(.caption))
+                                .monospacedDigit()
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                    }
+                    if let note = JourneyReportLiveMapping.copy(moment.text) {
+                        L05Text(copy: note, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    if let url = moment.pictureURL, url.scheme == "https" {
+                        AsyncImage(url: url) { image in
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            JourneyReportPalette.line
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side / 2 - 2)
+                        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
+                        .padding(.top, CheinRadius.xs / 2)
+                        .accessibilityHidden(true)
+                    }
+                }
+            }
+            .padding(.bottom, CheinRadius.s + 2)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func memoryRow(_ beat: L05Memory) -> some View {
@@ -574,4 +871,33 @@ enum L05RptPhotoRatio {
         #endif
         return 4.0 / 3.0
     }
+}
+
+/// What the live page has read so far. Each part is nil / `.loading` until it arrives and stays so on failure.
+struct JourneyReportLiveState: Equatable {
+    enum Memory: Equatable {
+        case loading, empty, failed
+        case ready(JourneyReportLiveMemory)
+
+        var value: JourneyReportLiveMemory? {
+            if case .ready(let memory) = self { return memory }
+            return nil
+        }
+    }
+
+    var reload = 0
+    var report: JourneyReportLive?
+    var route: JourneyReportRoute?
+    var play: JourneyReportLivePlay?
+    var extras: JourneyReportExtras?
+    var memory: Memory = .loading
+    /// The stop photo the photo sheet shows.
+    var photo: String?
+
+    struct LoadKey: Hashable {
+        var ask: JourneyReportAsk?
+        var reload: Int
+    }
+
+    func loadKey(_ ask: JourneyReportAsk?) -> LoadKey { LoadKey(ask: ask, reload: reload) }
 }
