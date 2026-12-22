@@ -486,10 +486,10 @@ enum L02Live {
     }
 }
 
-/// A live cover when the server sent one, otherwise the prototype picture.
-/// QA-272: a cover that cannot load (ATS-blocked `http://`, a dead link, a non-image body) used to leave the
-/// stamp an empty grey fill; it now falls back to the prototype picture. `http://` and protocol-relative
-/// `//host/…` links are read over https, since the app has no ATS exception for plain http.
+/// A live cover when the server sent one. A cover that is missing or cannot load (ATS-blocked `http://`, a dead link,
+/// a non-image body) shows the shared placeholder; the prototype picture stands in only where no live data is
+/// registered (previews, CheinHost, tests). `http://` and protocol-relative `//host/…` links are read over https,
+/// since the app has no ATS exception for plain http.
 struct L02LivePicture: View {
     let url: String?
     let fallback: String
@@ -505,17 +505,25 @@ struct L02LivePicture: View {
         return link
     }
 
+    /// A bundled sample never stands in for a live picture (QA-404).
+    static func showsSample(_ state: CheinPictureState, live: Bool, title: String) -> Bool {
+        !live && (state == .noAddress || (state == .failed && title.isEmpty))
+    }
+
     var body: some View {
+        let live = L02Live.data != nil
         if let link = Self.link(url) {
-            CheinRemotePicture(url: link) { state in
-                if state == .failed, title.isEmpty {
-                    CheinPicture(fallback)
-                } else {
-                    CheinPicturePlaceholder(state, title: title, fill: CheinPaper.raised, ink: CheinPaper.ink2)
-                }
-            }
+            CheinRemotePicture(url: link) { state in stand(state, live: live) }
         } else {
+            stand(.noAddress, live: live)
+        }
+    }
+
+    @ViewBuilder private func stand(_ state: CheinPictureState, live: Bool) -> some View {
+        if Self.showsSample(state, live: live, title: title) {
             CheinPicture(fallback)
+        } else {
+            CheinPicturePlaceholder(state, title: title, fill: CheinPaper.raised, ink: CheinPaper.ink2)
         }
     }
 }
