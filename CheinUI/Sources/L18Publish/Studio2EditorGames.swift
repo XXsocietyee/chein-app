@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -143,9 +144,7 @@ struct Studio2EditorGameRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: game.cover.flatMap(URL.init(string:))) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
+            CheinRemotePicture(url: game.cover.flatMap(URL.init(string:))) { _ in
                 Image(systemName: "gamecontroller").font(.chein(.title3)).foregroundStyle(.secondary)
             }
             .frame(width: side, height: side)
