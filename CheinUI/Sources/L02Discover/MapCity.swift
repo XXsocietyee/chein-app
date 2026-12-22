@@ -1090,7 +1090,7 @@ struct L02CityPicker: View {
                 Text(letter)
                     .font(.chein(.caption, weight: .bold))
                     // zzz-a1-1219f.js `.idx button{color:var(--accent)}`; the scrubbed letter lifts to ink.
-                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.accent)
+                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.textSecondary)
                     .frame(width: CheinHit.minimum, height: row)
             }
         }

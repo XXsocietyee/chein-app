@@ -919,13 +919,16 @@ struct DiscordCalendarPage: View {
                 .overlay(alignment: .bottom) {
                     if cell.hasEvent {
                         Circle()
-                            .fill(selected ? CheinColor.textPrimary : CheinColor.accent)
+                            .fill(selected ? CheinColor.primaryText : CheinColor.accent)
                             // Prototype `.dcal .gd button i`: a 5 pt dot, 5 pt above the cell's bottom edge.
                             .frame(width: 5, height: 5)
                             .padding(.bottom, 5)
                     }
                 }
             .background(selected ? CheinColor.accent : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                if cell.isToday && !selected { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.textSecondary, lineWidth: 1) }
+            }
             .opacity(cell.inMonth ? 1 : 0.35)
             .contentShape(Rectangle())
         }

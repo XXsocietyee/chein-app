@@ -5406,6 +5406,8 @@ extension TopicEditorScreen {
                 .background {
                     if on {
                         Circle().fill(CheinColor.accent).frame(width: 42, height: 42)
+                    } else if today {
+                        Circle().strokeBorder(CheinColor.textSecondary, lineWidth: 1).frame(width: 42, height: 42)
                     }
                 }
                 .contentShape(Rectangle())
