@@ -89,8 +89,9 @@ flowchart LR
 - **Carried by:** the same dialog with its existing 联系客服 button (`contact: true`, already used by `MP:utils/withdraw-cs.js`).
 - **Change:** new text; the order may use the verified number as its contact while the accounts stay separate.
 - **Text:**
-  - 两个账号都有内容 / Both accounts have content
-  - 138\*\*\*\*8001 的账号里也有票或印章。先付款，合并交给客服，两边都会保留。 / The account for 138\*\*\*\*8001 also has tickets or stamps. Pay now; support will join them. Both are kept.
+  - 这个号码需要客服处理 / Support needs to look at this number
+  - 先付款，合并交给客服，两边都会保留。 / Pay now; support will join the accounts. Both are kept.
+  - The frozen-account case in section 2 uses the same title and message, so the screen never reveals which case it is.
   - 继续支付 / Continue to pay · 联系客服 / Contact support · 取消 / Cancel
 - **Main action:** 继续支付 / Continue to pay. From the profile it is 知道了 / Got it, with no Cancel.
 - **First build:** 知道了 and 联系客服 only, in both places. The owner said yes to 继续支付 (decision 4); it waits for the server change in `chengyin`, branch `feature/account-link-support-1222`.
@@ -146,7 +147,7 @@ flowchart LR
 - **Wants:** the same as frame 5.
 - **Carried by:** the same alert as frame 10. Support opens the existing 联系我们 menu (`contact()` in `APP:CheinUI/Sources/L15Account/AboutScreen.swift`).
 - **Change:** text; the menu can also be opened from here.
-- **Text:** same title and message as frame 5; from the profile the message drops 先付款 / Pay now.
+- **Text:** same title and message as frame 5; from the profile the message is 合并交给客服，两边都会保留。 / Support will join the accounts. Both are kept.
   - From checkout: 继续支付 / Continue to pay · 联系客服 / Contact support · 取消 / Cancel
   - From the profile: 联系客服 / Contact support · 取消 / Cancel
 - **Main action:** checkout: 继续支付. Profile: 联系客服.
@@ -165,9 +166,9 @@ flowchart LR
 | Number is free | 3, 9 | Masked number in the row | Everything |
 | Number on an empty account | 4, 10 | The same question. The person stays in this account. | Everything |
 | This account empty, other has content | 4, 10 | One question, then the other account | Purchase; the other account untouched |
-| Both have content | 5, 11 | Pay now, support joins later | Both accounts untouched until support acts |
+| Both have content | 5, 11 | 这个号码需要客服处理 / Support needs to look at this number. Pay now, support joins later. | Both accounts untouched until support acts |
 | Join waited over 10 minutes | 4, 10 | 确认已过期，请重新验证手机号 / This took too long. Confirm your number again. Back to 1 or 6. | Purchase |
-| Other account frozen, or both already have their own WeChat or Apple sign-in | 5, 11 | 这个号码需要客服处理 / Support needs to look at this number. Same buttons. No reason shown. | Everything |
+| Other account frozen, or both already have their own WeChat or Apple sign-in | 5, 11 | 这个号码需要客服处理 / Support needs to look at this number. Same message and buttons as the row above. No reason shown. | Everything |
 | Cancel at any point | all | Back one step, no warning | Ticket, name, promo code |
 
 **Privacy rule for every frame:** show only the masked number. Never what the other account holds, a nickname, photo, count, city, date or order. Phone numbers get reassigned, so the other account may belong to a stranger.
