@@ -77,6 +77,11 @@ final class RoutePlaythroughHarnessTests: XCTestCase {
             for done in 0...ordered.count {
                 let snap = try snapshot(route, ordered, done: done)
                 let at = "\(label) · \(done)/\(ordered.count)"
+                // The play page players land on (CheinUI `L19LivePlay`) lists `visibleNodes`; its open cards are the stops
+                // that are neither done nor locked. Exactly the next stop is open, and none once the route is done.
+                XCTAssertEqual(snap.visibleNodes.count, ordered.count, "\(at): a stop is missing from the station list")
+                let open = snap.visibleNodes.filter { !snap.isDone($0) && !snap.isLocked($0) }.map(\.id)
+                XCTAssertEqual(open, done < ordered.count ? [ordered[done].id] : [], "\(at): the station list has no single open stop")
                 if done < ordered.count {
                     // The reader of the next stop's chapter stops exactly at that stop's game card.
                     let next = ordered[done]
