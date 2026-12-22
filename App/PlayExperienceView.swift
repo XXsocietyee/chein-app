@@ -121,6 +121,10 @@ import MapKit
                 if model.phase == .loading {
                     CYSkeleton().padding(CYSpacing.lg).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .accessibilityIdentifier("playMode.loading")
+                } else if model.storyArchive?.isEmpty == false {
+                    // r17-L21 (cloud-5 P1-6): offline city orientation shows its read-only copy, not only the error.
+                    PlayOrientationOfflineArchiveList(model: model)
+                        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
                 } else {
                     VStack(spacing: CYSpacing.md) {
                         if model.available {
