@@ -182,6 +182,67 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(L21ShopScreens.itemID(nil, state: "ended", page: .find, sample: true) == "c2")
 }
 
+// After an account change nothing of the old account stays (review: account change).
+@MainActor @Test func anAccountChangeForgetsTheOldFind() async {
+    let source = L21ShopFake(item: L21ShopFake.sample(found: L21ShopFake.found))
+    let flow = L21ShopFlow(itemID: "42", source: source)
+    flow.remember(account: "a")
+    await flow.loadItem()
+    flow.recordPlace = true
+    #expect(flow.phase == .found(L21ShopFake.found))
+    flow.restart(for: "b")
+    #expect(flow.account == "b")
+    #expect(flow.item == nil)
+    #expect(flow.phase == .loading)
+    #expect(flow.recordPlace == false)
+    #expect(flow.code.isEmpty)
+}
+
+@MainActor @Test func anAnswerForTheOldAccountIsDropped() async {
+    var source = L21ShopFake()
+    source.delay = 50_000_000
+    let flow = await placedFlow(source)
+    async let taking: Void = flow.take(with: goodFix)
+    try? await Task.sleep(nanoseconds: 10_000_000)
+    flow.restart(for: "b")
+    await taking
+    #expect(flow.phase == .loading)
+}
+
+// While hidden the server sends no shop: the title is the hint, 藏在<district> or 还藏着, and there is no 去这家店.
+@Test func aHiddenObjectNeverHasAnEmptyTitle() {
+    var item = L21ShopItem(id: "9", availability: .hiddenNotNow, locked: true, name: nil, story: nil, hint: nil,
+                           shopName: nil, address: nil, districtName: "静安")
+    #expect(item.hiddenTitle(english: false) == "藏在静安")
+    #expect(item.hiddenTitle(english: true) == "Hidden in 静安")
+    #expect(!item.canGo)
+    item.districtName = nil
+    #expect(item.hiddenTitle(english: false) == "还藏着")
+    #expect(item.hiddenTitle(english: true) == "Still hidden")
+    let hinted = L21ShopItem(id: "9", availability: .hiddenNotNow, locked: true, name: nil, story: nil, hint: "晚上 8 点以后",
+                             shopName: nil, address: nil)
+    #expect(hinted.hiddenTitle(english: false) == "晚上 8 点以后")
+    #expect(L21ShopFake.sample().canGo)
+}
+
+// A request of the old account never unlocks the page of the new one.
+@MainActor @Test func anOldRequestDoesNotUnlockTheNewAccount() async {
+    var source = L21ShopFake()
+    source.delay = 100_000_000
+    let flow = await placedFlow(source)
+    async let old: Void = flow.take(with: goodFix)
+    try? await Task.sleep(nanoseconds: 20_000_000)
+    flow.restart(for: "b")
+    await flow.load(arSupported: true)
+    flow.placedOnTable()
+    async let new: Void = flow.take(with: goodFix)
+    try? await Task.sleep(nanoseconds: 20_000_000)
+    await old
+    #expect(flow.busy)
+    await new
+    #expect(!flow.busy)
+}
+
 // MARK: the tick
 
 @MainActor @Test func theTickIsOffAtEveryStart() async {

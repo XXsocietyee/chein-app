@@ -22,6 +22,7 @@ struct L21ShopFindScreen: View {
     private let review: Bool
     /// The page loads once; coming back from 举报 or 登录 keeps what it shows (again only after signed-out).
     @State private var started = false
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var nav: L21Nav
 
     init(initial: String, itemID: String?, isRoot: Bool) {
@@ -38,12 +39,22 @@ struct L21ShopFindScreen: View {
             .task {
                 guard L21ShopScreens.shouldLoad(started: started, flow: flow) else { return }
                 started = true
+                flow.remember(account: L21ShopScreens.account())
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .find) {
                     flow.review(initial, item: item)
                 } else {
                     await flow.load(arSupported: L21ShopDevice.arSupported)
                 }
             }
+            .onAppear { checkAccount() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { checkAccount() } }
+    }
+
+    /// Another account signed in (or out) while the page was open or behind another page: start again.
+    private func checkAccount() {
+        guard started, !review, L21ShopScreens.accountChanged(flow) else { return }
+        flow.restart(for: L21ShopScreens.account())
+        Task { await flow.load(arSupported: L21ShopDevice.arSupported) }
     }
 }
 
@@ -53,6 +64,7 @@ struct L21ShopItemScreen: View {
     @StateObject private var flow: L21ShopFlow
     private let review: Bool
     @State private var started = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(state: String, itemID: String?) {
         let source = L21ShopSources.resolve(page: "sc-item")
@@ -67,18 +79,32 @@ struct L21ShopItemScreen: View {
             .task {
                 guard L21ShopScreens.shouldLoad(started: started, flow: flow) else { return }
                 started = true
+                flow.remember(account: L21ShopScreens.account())
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .item) {
                     flow.reviewItem(initial, item: item)
                 } else {
                     await flow.loadItem()
                 }
             }
+            .onAppear { checkAccount() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { checkAccount() } }
+    }
+
+    private func checkAccount() {
+        guard started, !review, L21ShopScreens.accountChanged(flow) else { return }
+        flow.restart(for: L21ShopScreens.account())
+        Task { await flow.loadItem() }
     }
 }
 
 enum L21ShopScreens {
     private static let findItems = ["hidden": "c9", "ended": "c2"]
     private static let itemItems = ["normal": "c1", "hidden": "c9", "limited": "c2", "locked": "c8", "locked-hidden": "c9"]
+
+    /// The signed-in account, as every page reads it (`Studio2Account`).
+    @MainActor static func account() -> String? { CheinData.resolve(Studio2Account.self)?.id() }
+
+    @MainActor static func accountChanged(_ flow: L21ShopFlow) -> Bool { account() != flow.account }
 
     /// Load on the first appearance, and again only when the page waits for a sign-in; never without an item id.
     @MainActor static func shouldLoad(started: Bool, flow: L21ShopFlow) -> Bool {
@@ -272,7 +298,8 @@ private struct L21ShopPage: View {
     private var menuItems: [MenuItem] {
         switch flow.phase {
         case let .found(found):
-            return (found.locationRecorded ? [.wherePlace] : []) + [.directions, .delete, .report]
+            let go = flow.item?.canGo == true
+            return (found.locationRecorded && go ? [.wherePlace] : []) + (go ? [.directions] : []) + [.delete, .report]
         case .seeking, .placed, .stand, .tooDark:
             return [.code, .report]
         default:
@@ -320,13 +347,13 @@ private struct L21ShopPage: View {
                 textButton(t("去设置", "Settings")) { openSettings() }
             }
         case .notHere:
-            outline(flow.item, title: flow.item?.shopName ?? "", line: flow.item?.address) {
-                primary(t("去这家店", "Go to this shop")) { maps = true }
+            outline(flow.item, title: flow.item?.shopName ?? hiddenTitle, line: flow.item?.address) {
+                if flow.item?.canGo == true { primary(t("去这家店", "Go to this shop")) { maps = true } }
             }
         case .notNow:
-            outline(flow.item, title: flow.item?.hint ?? flow.item?.shopName ?? "", line: nil) { EmptyView() }
+            outline(flow.item, title: hiddenTitle, line: nil) { EmptyView() }
         case .ended:
-            outline(flow.item, title: flow.item?.name ?? flow.item?.shopName ?? "", line: endedLine) { EmptyView() }
+            outline(flow.item, title: flow.item?.name ?? flow.item?.shopName ?? hiddenTitle, line: endedLine) { EmptyView() }
         case .seeking, .placed, .tooDark:
             shop
         case .stand:
@@ -336,6 +363,11 @@ private struct L21ShopPage: View {
         case let .found(found):
             second(found)
         }
+    }
+
+    /// Never an empty title: the hint, 藏在<district> or 还藏着.
+    private var hiddenTitle: String {
+        flow.item?.hiddenTitle(english: lang == .en) ?? t("还藏着", "Still hidden")
     }
 
     private var endedLine: String? {
@@ -522,7 +554,7 @@ private struct L21ShopPage: View {
             if let item = flow.item {
                 onStand(item).padding(.top, 60)
                 heading(item.name ?? "").padding(.top, 24)
-                line(item.shopName).padding(.top, 6)
+                if let shop = item.shopName, !shop.isEmpty { line(shop).padding(.top, 6) }
             }
         } bottom: {
             tick
@@ -685,7 +717,7 @@ private struct L21ShopWhereSheet: View {
                 .accessibilityAddTraits(.isHeader)
             if let item {
                 L21Group {
-                    L21Row(title: item.shopName, subtitle: item.address) { L21RowIcon(symbol: "mappin") }
+                    L21Row(title: item.shopName ?? "", subtitle: item.address) { L21RowIcon(symbol: "mappin") }
                 }
             }
             Button(lang == .en ? "OK" : "好") { dismiss() }

@@ -40,17 +40,36 @@ struct L21ShopItem: Equatable, Sendable {
     let name: String?
     let story: String?
     let hint: String?
-    let shopName: String
-    let address: String
+    /// `place.merchantName`; nil while a hidden object is still hidden (the server leaves out the shop).
+    let shopName: String?
+    /// `place.address`; nil while hidden.
+    let address: String?
+    /// `place.districtName`; also sent while hidden.
+    var districtName: String? = nil
     /// `window.endsAt` of a limited item.
     var endsAt: Date? = nil
     /// The shop's time zone (`place.timeZone`), for dates shown to the person.
     var timeZone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-    /// The model, already downloaded by the source (`model.url` is a short-lived signed URL).
+    /// The model, already downloaded by the source (`model.url` is a short-lived signed URL). The page only reads it.
+    /// Contract for the source: the file lives in the app's Caches directory under `L21Shop/<account>/<itemId>.<usdz|glb>`
+    /// (never Documents, never backed up); it is replaced on the next `item(id:)` read, and the account's folder is removed
+    /// on sign-out or account change. The system may also purge Caches at any time: the source downloads again.
     var modelFile: URL? = nil
     /// Debug samples only: the flat sticker that stands in for a model.
     var sampleArt: String? = nil
     var found: L21ShopFound? = nil
+}
+
+extension L21ShopItem {
+    /// 去这家店 and 导航过去 need a shop and its address.
+    var canGo: Bool { !(shopName ?? "").isEmpty && !(address ?? "").isEmpty }
+
+    /// The title of the outline while the object is hidden: its hint, else 藏在<district>, else 还藏着. Never empty.
+    func hiddenTitle(english: Bool) -> String {
+        if let hint, !hint.isEmpty { return hint }
+        if let districtName, !districtName.isEmpty { return english ? "Hidden in \(districtName)" : "藏在\(districtName)" }
+        return english ? "Still hidden" : "还藏着"
+    }
 }
 
 /// What proves the person is in the shop.
@@ -112,6 +131,7 @@ enum L21ShopFailure: Error, Equatable, Sendable {
 }
 
 /// The data the two pages need. The live implementation lives in the app; nothing registered means "not open yet".
+/// `item(id:)` hands over the model as a local file (see `L21ShopItem.modelFile` for where it is kept and when it goes).
 protocol L21ShopSource: Sendable {
     func item(id: String) async throws -> L21ShopItem
     /// `POST /api/collectible/collect`. `recordPlace` is sent true only with a position proof.
@@ -189,8 +209,9 @@ struct L21ShopSampleSource: L21ShopSource {
             name: hidden ? nil : sample.name.zh,
             story: hidden ? nil : sample.story.zh,
             hint: sample.hint?.zh,
-            shopName: sample.shop.zh,
-            address: sample.address.zh,
+            shopName: hidden ? nil : sample.shop.zh,
+            address: hidden ? nil : sample.address.zh,
+            districtName: sample.district.zh,
             endsAt: sample.id == "c2" ? Date(timeIntervalSince1970: 1_765_814_400) : nil,
             sampleArt: sample.art,
             found: found ? L21ShopFound(findID: "f-" + sample.id, collectorNo: sample.number ?? 4, foundAt: Date(timeIntervalSince1970: 1_766_043_720),

@@ -119,6 +119,32 @@ final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
 }
 #endif
 
+#if canImport(RealityKit)
+/// Loads the model without blocking the main thread: RealityKit's asynchronous load (`loadModelAsync`, a Combine
+/// publisher that reads and decodes the file in the background and delivers on the main queue).
+@MainActor
+enum L21ShopModelLoader {
+    static func load(_ file: URL) async throws -> ModelEntity {
+        var request: AnyCancellable?
+        return try await withCheckedThrowingContinuation { continuation in
+            var done = false
+            request = Entity.loadModelAsync(contentsOf: file)
+                .sink(receiveCompletion: { completion in
+                    if case let .failure(error) = completion, !done {
+                        done = true
+                        continuation.resume(throwing: error)
+                    }
+                    _ = request
+                }, receiveValue: { model in
+                    guard !done else { return }
+                    done = true
+                    continuation.resume(returning: model)
+                })
+        }
+    }
+}
+#endif
+
 // MARK: - the stand (RealityKit without the camera)
 
 /// The object alone on the stand: one light, drag to turn, a clear end of loading. `light` 0 … 1 lights it up
@@ -130,6 +156,8 @@ struct L21ShopStand: View {
     let turnable: Bool
     @State private var yaw: Double = -0.45
     @State private var dragStart: Double?
+    /// Decided once per drag: true turns the object, false leaves the drag to the scroll view around the stand.
+    @State private var dragTurns: Bool?
     @State private var loaded = false
     @State private var failed = false
     @Environment(\.cheinLang) private var lang
@@ -152,7 +180,9 @@ struct L21ShopStand: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(turn, including: turnable && !outline ? .all : .subviews)
+        // Simultaneous, so a mostly vertical drag that starts on the stand still scrolls the page around it; only a
+        // mostly horizontal one turns the object.
+        .simultaneousGesture(turn, including: turnable && !outline ? .all : .subviews)
         .accessibilityElement()
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(.isImage)
@@ -164,6 +194,11 @@ struct L21ShopStand: View {
             @unknown default: break
             }
         }
+    }
+
+    /// A drag turns the object only when it is mostly horizontal.
+    static func turns(width: CGFloat, height: CGFloat) -> Bool {
+        abs(width) > abs(height) * 1.2
     }
 
     private var label: String {
@@ -199,14 +234,20 @@ struct L21ShopStand: View {
     }
 
     private var turn: some Gesture {
-        DragGesture(minimumDistance: 2)
+        DragGesture(minimumDistance: 8)
             .onChanged { value in
+                if dragTurns == nil {
+                    dragTurns = L21ShopStand.turns(width: value.translation.width, height: value.translation.height)
+                }
+                guard dragTurns == true else { return }
                 if dragStart == nil { dragStart = yaw }
                 yaw = (dragStart ?? yaw) + value.translation.width * 0.011
             }
             .onEnded { value in
+                let turned = dragTurns == true
                 dragStart = nil
-                guard !reduceMotion else { return }
+                dragTurns = nil
+                guard turned, !reduceMotion else { return }
                 // let go and it runs out a little
                 withAnimation(.easeOut(duration: 0.6)) { yaw += (value.predictedEndTranslation.width - value.translation.width) * 0.004 }
             }
@@ -273,7 +314,7 @@ private struct L21ShopStandScene: L21ShopRepresentable {
         coordinator.loading = file
         Task { @MainActor in
             do {
-                let model = try Entity.loadModel(contentsOf: file)
+                let model = try await L21ShopModelLoader.load(file)
                 let size = model.visualBounds(relativeTo: nil).extents
                 let longest = max(size.x, max(size.y, size.z))
                 if longest > 0 { model.scale = SIMD3(repeating: 0.3 / longest) }
@@ -385,7 +426,7 @@ struct L21ShopARScene: UIViewRepresentable {
         view.addGestureRecognizer(UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tap(_:))))
         Task { @MainActor in
             do {
-                let model = try Entity.loadModel(contentsOf: file)
+                let model = try await L21ShopModelLoader.load(file)
                 let size = model.visualBounds(relativeTo: nil).extents
                 let longest = max(size.x, max(size.y, size.z))
                 if longest > 0 { model.scale = SIMD3(repeating: 0.25 / longest) }
