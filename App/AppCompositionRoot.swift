@@ -3671,6 +3671,9 @@ extension KeychainTokenStore: AppTokenStorage {}
                   let grant = playerWriteGrant(context),
                   ReviewedProductionFormMutationRoute.acceptsPlayerWrite(request, baseURL: api.baseURL, token: captured.token, context: context, grant: grant) {
             guard captured.isSignedInContentViewer else { throw APIError.notConfigured }
+        } else if ReviewedSupportTicketRoute.accepts(request, baseURL: api.baseURL) {
+            // G6: POST api/support/ticket (report a game problem); the server permits guests. Not money.
+            guard deployment.regional.market == .china else { throw APIError.notConfigured }
         } else {
             guard request.httpMethod == "POST", deployment.reads.contains(.homeAndSearch),
                   captured.isPublicTemplateViewer,

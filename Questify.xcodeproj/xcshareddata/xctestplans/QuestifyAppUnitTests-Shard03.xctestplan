@@ -168,6 +168,7 @@
         "G8JourneySTests",
         "G8JourneyTTests",
         "GameJournalCompositionAndPlaySummarySectionViewTests",
+        "GameReportG6Tests",
         "GrowthAndLeaderboardParitySectionViewTests",
         "GrowthBadgeExploreViewTests",
         "GrowthLeaderboardExploreViewTests",
