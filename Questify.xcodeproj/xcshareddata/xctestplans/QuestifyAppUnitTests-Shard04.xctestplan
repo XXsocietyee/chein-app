@@ -497,6 +497,8 @@
         "PublisherLifecycleMPFirstLeaseTests",
         "PublishingAIDraftCandidateRetentionAppTests",
         "PublishingAIPromptControlsTests",
+        "QA201LiveEventDetailTests",
+        "QA218PassesNotSoldTests",
         "QuestLiveActivityComponentsTests",
         "QuestLiveActivityMappingTests",
         "QuestLiveActivityUpdateBudgetTests",

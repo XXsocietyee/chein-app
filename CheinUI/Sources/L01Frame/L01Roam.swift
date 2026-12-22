@@ -41,7 +41,8 @@ struct RoamPage: View {
         case .loading: return "loading"
         case .empty: return "empty"
         case .failed: return "error"
-        case .loaded(let value): return value.tickets.isEmpty ? "empty" : "normal"
+        // QA-206: no topic templates is not an empty 附近活动 band; only a read with neither is "empty".
+        case .loaded(let value): return value.tickets.isEmpty && value.activities.isEmpty ? "empty" : "normal"
         }
     }
 

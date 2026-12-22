@@ -493,6 +493,8 @@
         "PublishingAIDraftInitialIdeaTests",
         "PublishingAIPromptControlsTests",
         "PublishingAIQuotaSectionTests",
+        "QA206RoamNearbyTests",
+        "QA218PassesNotSoldTests",
         "QuestLiveActivityComponentsTests",
         "QuestLiveActivityMappingTests",
         "QuestLiveActivityUpdateBudgetTests",

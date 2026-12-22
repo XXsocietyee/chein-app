@@ -173,6 +173,15 @@ struct PassMarketState: Equatable {
     @Namespace private var hero
 
     var body: some View {
+        if MPCommerceGate.passesSoldOnIOS {
+            market
+        } else {
+            // QA-218: iOS v1 sells no passes — 通行证暂未开放, no product list, price or buy button, and no read.
+            PassesNotOpenView(title: "mp.pass.title")
+        }
+    }
+
+    private var market: some View {
         PassMarketView(state: binding.state, initialTab: initialTab,
                        onReload: { binding.load(quiet: $0) },
                        onOpenProduct: bindings.passDetail == nil ? nil : { route = .pass(productID: $0) },
