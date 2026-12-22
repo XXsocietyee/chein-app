@@ -61,7 +61,11 @@ final class CityPlayTests: XCTestCase {
                 ["personRef": "c", "nickname": "Kiki", "avatar": "http://x.test/c.png", "relation": "club", "invite": "in_your_team"]
             ],
             "invites": [
-                ["inviteId": 41, "from": ["nickname": "木木"], "scope": [:], "title": "城市定向", "expiresAt": laterMs],
+                ["inviteId": 41, "from": ["nickname": "木木"], "scope": ["kind": "CITY_GAME", "id": "orienteering", "city": "310100"],
+                 "title": "城市定向", "expiresAt": laterMs],
+                ["inviteId": 44, "from": ["nickname": "event"], "scope": ["kind": "EVENT", "id": "12"], "expiresAt": laterMs],
+                ["inviteId": 45, "from": ["nickname": "no scope"], "expiresAt": laterMs],
+                ["inviteId": 46, "from": ["nickname": "mist"], "scope": ["kind": "CITY_GAME", "id": "mist"], "expiresAt": laterMs],
                 ["inviteId": 42, "from": ["nickname": "old"], "expiresAt": pastMs],
                 ["inviteId": 43, "expiresAt": laterMs]
             ]
@@ -77,7 +81,9 @@ final class CityPlayTests: XCTestCase {
         XCTAssertNil(presence?.people[2].avatar, "only https pictures")
         XCTAssertEqual(presence?.people[2].relation, .club)
         XCTAssertEqual(presence?.people[2].invite, .inYourTeam)
-        XCTAssertEqual(presence?.invites.map(\.inviteID), ["41"], "expired and fromless invites are left out")
+        XCTAssertEqual(presence?.invites.map(\.inviteID), ["41", "46"],
+                       "expired, fromless, scopeless and EVENT invites are left out; another game is kept for the channel to filter")
+        XCTAssertEqual(presence?.invites.first?.gameID, "orienteering")
         XCTAssertNil(L19CityPlayDecode.presence(json(["visible": true]), now: now), "asked is required")
         let bare = L19CityPlayDecode.presence(json(["asked": true, "visible": false]), now: now)
         XCTAssertEqual(bare?.nextInSeconds, L19CityPlayRules.fallbackPoll)
@@ -97,11 +103,21 @@ final class CityPlayTests: XCTestCase {
         XCTAssertEqual(L19CityPlayDecode.sentInvite(json(["inviteId": "s1", "state": "ACCEPTED", "expiresAt": laterMs]), now: now)?.state, .accepted)
         XCTAssertNil(L19CityPlayDecode.sentInvite(json(["state": "PENDING", "expiresAt": laterMs]), now: now))
         let lists = L19CityPlayDecode.inviteLists(json([
-            "received": [["inviteId": 1, "from": ["nickname": "A"], "expiresAt": laterMs]],
-            "sent": [["inviteId": 2, "state": "SENT", "expiresAt": laterMs, "personRef": "r"], ["inviteId": 3, "state": "SENT"]]
+            "received": [["inviteId": 1, "from": ["nickname": "A"], "scope": ["kind": "CITY_GAME", "id": "orienteering"], "expiresAt": laterMs],
+                         ["inviteId": 5, "from": ["nickname": "E"], "scope": ["kind": "EVENT", "id": "9"], "expiresAt": laterMs]],
+            "sent": [["inviteId": 2, "state": "SENT", "expiresAt": laterMs, "to": ["nickname": "阿树", "avatar": "https://x.test/a.png"]],
+                     ["inviteId": 3, "state": "SENT"]]
         ]), now: now)
         XCTAssertEqual(lists?.received.count, 1)
-        XCTAssertEqual(lists?.sent.map(\.personRef), ["r"])
+        XCTAssertEqual(lists?.sent.map(\.toNickname), ["阿树"], "sent rows carry `to`, no personRef")
+        XCTAssertEqual(lists?.sent.first?.toAvatar?.absoluteString, "https://x.test/a.png")
+        XCTAssertEqual(L19CityPlayDecode.sentInvite(json(["inviteId": 7, "state": "RECEIVED", "expiresAt": laterMs]), now: now)?.state,
+                       .received, "RECEIVED is not 已过期")
+        XCTAssertEqual(L19CityPlayDecode.inviteEnd(json(["state": "CANCELLED"])), .cancelled)
+        XCTAssertEqual(L19CityPlayDecode.inviteEnd(json(["state": "EXPIRED"])), .expired)
+        XCTAssertEqual(L19CityPlayDecode.inviteEnd(json(["state": "ACCEPTED"])), .accepted)
+        XCTAssertEqual(L19CityPlayDecode.inviteEnd(json(["code": 200, "data": ["state": "DECLINED"]])), .declined)
+        XCTAssertEqual(L19CityPlayDecode.inviteEnd(json([:])), .unknown)
         XCTAssertEqual(L19CityPlayDecode.inviteLists(json([:]), now: now)?.sent, [])
 
         let person = L19CityPerson(personRef: "r", nickname: "R", avatar: nil, relation: .friend, invite: .canInvite)
@@ -129,6 +145,10 @@ final class CityPlayTests: XCTestCase {
         XCTAssertEqual(L19CityPlayFailure.from(status: 404, errorCode: "PERSON_UNAVAILABLE"), .personUnavailable)
         XCTAssertEqual(L19CityPlayFailure.from(status: 401, errorCode: nil), .signedOut)
         XCTAssertEqual(L19CityPlayFailure.from(status: 503, errorCode: nil), .failed)
+        XCTAssertEqual(L19CityPlayFailure.from(status: 404, errorCode: "PLAY_TOGETHER_OFF"), .off)
+        XCTAssertEqual(L19CityPlayFailure.from(status: 409, errorCode: "PLAY_TOGETHER_OFF"), .off, "by name, whatever the status")
+        XCTAssertEqual(L19CityPlayFailure.from(status: 400, errorCode: "INVITE_BAD_REQUEST"), .badRequest)
+        XCTAssertEqual(L19CityPlayFailure.from(status: 409, errorCode: "INVITE_BAD_REQUEST"), .badRequest)
     }
 
     // MARK: - Code
@@ -260,28 +280,163 @@ final class CityPlayTests: XCTestCase {
         XCTAssertNotEqual(data.createRequests[2], data.createRequests[0], "a new team is a new request")
     }
 
-    func testInviteTimeoutReadsTheSentListThenReusesTheRequest() async {
+    func testInviteTimeoutSendsTheSameRequestOnceMore() async {
         let data = L19CityFakeData()
         let person = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .friend, invite: .canInvite)
         data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 1, people: [person], invites: []))
-        data.inviteSend = .failure(.timeout)
-        data.lists = .success(L19CityInviteLists(received: [], sent: []))
+        // No answer, then the same invite on the immediate resend.
+        data.inviteSendQueue = [.failure(.timeout),
+                                .success(L19CitySentInvite(inviteID: "9", state: .waiting, expiresAt: Date().addingTimeInterval(600)))]
         let play = L19CityPlay()
         play.connect(data)
         play.gameOpened(pageID: "orienteering")
         await settle()
         play.invite(person)
         await settle()
+        XCTAssertEqual(data.inviteRequests.count, 2, "sent once more after the timeout")
+        XCTAssertEqual(data.inviteRequests[0], data.inviteRequests[1], "with the same requestId")
+        XCTAssertEqual(play.sent["r1"]?.inviteID, "9")
+        XCTAssertNil(play.notice)
+        XCTAssertEqual(data.listReads, 0, "the sent list is not used to find the invite: it has no personRef")
+        play.cancelInvite(to: person)
+        await settle()
+        XCTAssertNil(play.sent["r1"])
+    }
+
+    func testTwoTimeoutsSayNotConfirmedAndKeepTheRequestForRetry() async {
+        let data = L19CityFakeData()
+        let person = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .friend, invite: .canInvite)
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 1, people: [person], invites: []))
+        data.inviteSend = .failure(.timeout)
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        play.invite(person)
+        await settle()
+        XCTAssertEqual(data.inviteRequests.count, 2, "only one automatic resend")
         XCTAssertEqual(play.notice, .unsure)
         data.inviteSend = .success(L19CitySentInvite(inviteID: "9", state: .waiting, expiresAt: Date().addingTimeInterval(600)))
         play.invite(person)
         await settle()
-        XCTAssertEqual(data.inviteRequests.count, 2)
-        XCTAssertEqual(data.inviteRequests[0], data.inviteRequests[1])
+        XCTAssertEqual(Set(data.inviteRequests).count, 1, "the player's own retry keeps the same requestId")
         XCTAssertEqual(play.sent["r1"]?.inviteID, "9")
+    }
+
+    func testReceivedOnSendOffersAcceptAndNeverAcceptsByItself() async {
+        let data = L19CityFakeData()
+        let person = L19CityPerson(personRef: "r1", nickname: "木木", avatar: nil, relation: .friend, invite: .canInvite)
+        let theirs = L19CityInvite(inviteID: "77", fromNickname: "木木", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(600))
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 1, people: [person], invites: []))
+        data.inviteSend = .success(L19CitySentInvite(inviteID: "77", state: .received, expiresAt: Date().addingTimeInterval(600)))
+        data.lists = .success(L19CityInviteLists(received: [theirs], sent: []))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        play.invite(person)
+        await settle()
+        XCTAssertNil(play.sent["r1"], "RECEIVED is not stored as a sent invite")
+        XCTAssertEqual(play.received(from: person), theirs)
+        XCTAssertTrue(play.invites.contains(theirs))
+        XCTAssertEqual(L19CityPlayRules.button(for: person, sent: play.sent["r1"], received: play.received(from: person)), .accept(theirs))
+        XCTAssertEqual(data.accepts, 0, "never accepted by itself")
+        XCTAssertNil(play.team)
+    }
+
+    func testAServerSentInviteWithoutAnIdShowsWaitingWithoutWithdraw() {
+        let person = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .friend, invite: .sent)
+        XCTAssertEqual(L19CityPlayRules.button(for: person, sent: nil), .sent(minutes: 0), "waiting, time unknown")
+        let play = L19CityPlay()
+        XCTAssertNil(play.sent["r1"], "no id here, so the view offers no 撤回; nothing is guessed from a nickname")
+    }
+
+    func testOnlyThisGamesInvitesAreKept() async {
+        let data = L19CityFakeData()
+        let ours = L19CityInvite(inviteID: "1", fromNickname: "A", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(600))
+        let otherGame = L19CityInvite(inviteID: "2", fromNickname: "B", fromAvatar: nil, title: nil,
+                                      expiresAt: Date().addingTimeInterval(600), gameID: "mist")
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 0, people: [], invites: [ours, otherGame]))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertEqual(play.invites, [ours], "another game's invite is left out")
+        XCTAssertEqual(play.arriving, ours)
+    }
+
+    func testCancelAnsweredAcceptedReadsTheTeamAndTheListAgain() async {
+        let data = L19CityFakeData()
+        let person = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .friend, invite: .canInvite)
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 1, people: [person], invites: []))
+        data.inviteSend = .success(L19CitySentInvite(inviteID: "9", state: .waiting, expiresAt: Date().addingTimeInterval(600)))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        play.invite(person)
+        await settle()
+        let teamReads = data.statusReads, presenceReads = data.visibleSent.count
+        data.cancel = .success(.accepted)
+        data.status = .success(teamOf(2))
         play.cancelInvite(to: person)
         await settle()
         XCTAssertNil(play.sent["r1"])
+        XCTAssertGreaterThan(data.statusReads, teamReads, "they were faster: the team is read")
+        XCTAssertGreaterThan(data.visibleSent.count, presenceReads, "and the list")
+        XCTAssertEqual(play.team?.count, 2)
+
+        data.cancel = .success(.expired)
+        play.invite(person)
+        await settle()
+        play.cancelInvite(to: person)
+        await settle()
+        XCTAssertNil(play.sent["r1"], "EXPIRED removes the row")
+    }
+
+    func testAlreadyInTeamOnAcceptAsksToLeaveFirstWhenTheTeamDidNotChange() async {
+        let data = L19CityFakeData()
+        let invite = L19CityInvite(inviteID: "41", fromNickname: "木木", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(600))
+        data.status = .success(teamOf(2))
+        data.accept = .failure(.alreadyInTeam)
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        play.accept(invite)
+        await settle()
+        XCTAssertEqual(play.leaveFirst, invite, "the existing 'leave first' question instead of nothing")
+        play.leaveFirstShown()
+        XCTAssertNil(play.leaveFirst)
+    }
+
+    func testBlockAndReportSendTheScopeTheListWasReadWith() async {
+        let data = L19CityFakeData()
+        let person = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .friend, invite: .canInvite)
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 1, people: [person], invites: []))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering", city: "310100")
+        await settle()
+        // The switch goes off: block and report still work with the scope the list was read with.
+        data.presence = .failure(.off)
+        await play.read()
+        XCTAssertFalse(play.available)
+        play.block(person)
+        play.report(person, reason: "SPAM", note: "  ")
+        await settle()
+        XCTAssertEqual(data.blockScopes, [L19CityScope(city: "310100")])
+        XCTAssertEqual(data.reportScopes, [L19CityScope(city: "310100")])
+
+        let scope = L19CityScope(city: "310100")
+        let block = L19CityPlayRequest.block(scope: scope)
+        XCTAssertEqual(block["scope"] as? [String: String], ["kind": "CITY_GAME", "id": "orienteering", "city": "310100"])
+        XCTAssertEqual(block.count, 1)
+        let report = L19CityPlayRequest.report(scope: L19CityScope(city: nil), reason: "SPAM", note: " too loud ")
+        XCTAssertEqual(report["scope"] as? [String: String], ["kind": "CITY_GAME", "id": "orienteering"], "city left out when there is none")
+        XCTAssertEqual(report["reason"] as? String, "SPAM")
+        XCTAssertEqual(report["note"] as? String, "too loud")
+        XCTAssertNil(L19CityPlayRequest.report(scope: scope, reason: "OTHER", note: "   ")["note"], "an empty note is left out")
     }
 
     func testInviteGoneSaysExpired() async {
@@ -582,6 +737,13 @@ final class L19CityFakeData: L19CityPlayData {
     var status: L19CityResult<L19CityTeam?> = .success(nil)
     var create: L19CityResult<L19CityTeam> = .failure(.failed)
     var inviteSend: L19CityResult<L19CitySentInvite> = .failure(.failed)
+    /// Answers used first, one per send, before `inviteSend`.
+    var inviteSendQueue: [L19CityResult<L19CitySentInvite>] = []
+    var cancel: L19CityResult<L19CityInviteEnd> = .success(.cancelled)
+    private(set) var listReads = 0
+    private(set) var accepts = 0
+    private(set) var blockScopes: [L19CityScope] = []
+    private(set) var reportScopes: [L19CityScope] = []
     var lists: L19CityResult<L19CityInviteLists> = .success(L19CityInviteLists(received: [], sent: []))
     var accept: L19CityResult<L19CityTeam> = .failure(.failed)
     var report: L19CityResult<Bool> = .success(true)
@@ -639,12 +801,24 @@ final class L19CityFakeData: L19CityPlayData {
     func l19PresenceLeave(scope: L19CityScope) async { leaves += 1 }
     func l19InviteSend(requestID: UUID, scope: L19CityScope, personRef: String) async -> L19CityResult<L19CitySentInvite> {
         inviteRequests.append(requestID)
-        return inviteSend
+        return inviteSendQueue.isEmpty ? inviteSend : inviteSendQueue.removeFirst()
     }
-    func l19Invites() async -> L19CityResult<L19CityInviteLists> { lists }
-    func l19InviteAccept(inviteID: String) async -> L19CityResult<L19CityTeam> { accept }
-    func l19InviteDecline(inviteID: String) async -> L19CityResult<Bool> { .success(true) }
-    func l19InviteCancel(inviteID: String) async -> L19CityResult<Bool> { .success(true) }
-    func l19PersonBlock(personRef: String) async -> L19CityResult<Bool> { .success(true) }
-    func l19PersonReport(personRef: String, reason: String, note: String?) async -> L19CityResult<Bool> { report }
+    func l19Invites() async -> L19CityResult<L19CityInviteLists> {
+        listReads += 1
+        return lists
+    }
+    func l19InviteAccept(inviteID: String) async -> L19CityResult<L19CityTeam> {
+        accepts += 1
+        return accept
+    }
+    func l19InviteDecline(inviteID: String) async -> L19CityResult<L19CityInviteEnd> { .success(.declined) }
+    func l19InviteCancel(inviteID: String) async -> L19CityResult<L19CityInviteEnd> { cancel }
+    func l19PersonBlock(personRef: String, scope: L19CityScope) async -> L19CityResult<Bool> {
+        blockScopes.append(scope)
+        return .success(true)
+    }
+    func l19PersonReport(personRef: String, scope: L19CityScope, reason: String, note: String?) async -> L19CityResult<Bool> {
+        reportScopes.append(scope)
+        return report
+    }
 }

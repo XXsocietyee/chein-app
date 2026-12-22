@@ -99,15 +99,20 @@ public struct L19CityInvite: Identifiable, Equatable, Sendable {
     public let fromAvatar: URL?
     public let title: String?
     public let expiresAt: Date
+    /// The game of the invite's `scope` (`kind` is always `CITY_GAME`: other kinds are left out when decoding). The
+    /// channel keeps only invites of its own game; another city of the same game is fine.
+    public let gameID: String
 
     public var id: String { inviteID }
 
-    public init(inviteID: String, fromNickname: String, fromAvatar: URL?, title: String?, expiresAt: Date) {
+    public init(inviteID: String, fromNickname: String, fromAvatar: URL?, title: String?, expiresAt: Date,
+                gameID: String = "orienteering") {
         self.inviteID = inviteID
         self.fromNickname = fromNickname
         self.fromAvatar = fromAvatar
         self.title = title
         self.expiresAt = expiresAt
+        self.gameID = gameID
     }
 }
 
@@ -115,6 +120,9 @@ public struct L19CityInvite: Identifiable, Equatable, Sendable {
 public struct L19CitySentInvite: Equatable, Sendable {
     public enum State: Equatable, Sendable {
         case waiting, accepted, expired
+        /// The answer to a send: this person already has an open invite to this player, and `inviteID` is that invite.
+        /// Nothing was sent; the row offers accept instead.
+        case received
     }
 
     public let inviteID: String
@@ -131,6 +139,7 @@ public struct L19CitySentInvite: Equatable, Sendable {
     public static func state(_ raw: String?, expiresAt: Date, now: Date = Date()) -> State {
         switch raw?.uppercased() {
         case "ACCEPTED": return .accepted
+        case "RECEIVED": return .received
         case "PENDING", "SENT", "WAITING": return expiresAt > now ? .waiting : .expired
         default: return .expired
         }
@@ -161,12 +170,34 @@ public struct L19CityPresence: Equatable, Sendable {
 
 /// One invite this player sent; `personRef` only when the server returns it.
 public struct L19CitySentRow: Equatable, Sendable {
-    public let personRef: String?
+    /// The server sends no `personRef` here (`to {nickname, avatar}` only), so a row is never matched to a person by it.
+    public let toNickname: String?
+    public let toAvatar: URL?
     public let invite: L19CitySentInvite
 
-    public init(personRef: String?, invite: L19CitySentInvite) {
-        self.personRef = personRef
+    public init(toNickname: String?, toAvatar: URL?, invite: L19CitySentInvite) {
+        self.toNickname = toNickname
+        self.toAvatar = toAvatar
         self.invite = invite
+    }
+}
+
+/// The answer to `cancel` and `decline`: `{state}`.
+public enum L19CityInviteEnd: Equatable, Sendable {
+    case cancelled, expired
+    /// The other person accepted before the cancel arrived.
+    case accepted
+    case declined
+    case unknown
+
+    public static func from(_ raw: String?) -> L19CityInviteEnd {
+        switch raw?.uppercased() {
+        case "CANCELLED", "CANCELED": return .cancelled
+        case "EXPIRED": return .expired
+        case "ACCEPTED": return .accepted
+        case "DECLINED": return .declined
+        default: return .unknown
+        }
     }
 }
 
@@ -211,12 +242,12 @@ public enum L19CityPlayFailure: Error, Equatable, Sendable {
     /// Maps an HTTP status and the answer's `errorCode` (nil when it has none).
     public static func from(status: Int, errorCode: String?) -> L19CityPlayFailure {
         switch errorCode?.uppercased() {
-        case "CREW_OFF": return .off
+        case "CREW_OFF", "PLAY_TOGETHER_OFF": return .off
         case "CREW_GONE", "INVITE_GONE": return .gone
         case "CREW_FULL", "TEAM_FULL": return .full
         case "ALREADY_IN_CREW", "ALREADY_IN_TEAM": return .alreadyInTeam
         case "CREW_CHANGED": return .changed
-        case "CREW_BAD_REQUEST": return .badRequest
+        case "CREW_BAD_REQUEST", "INVITE_BAD_REQUEST": return .badRequest
         case "INVITE_LIMIT": return .limit
         case "PERSON_UNAVAILABLE": return .personUnavailable
         default: break
@@ -264,15 +295,34 @@ public protocol L19CityPlayData: AnyObject {
     func l19Invites() async -> L19CityResult<L19CityInviteLists>
     /// `POST /api/play/invites/{id}/accept` (answers like a team).
     func l19InviteAccept(inviteID: String) async -> L19CityResult<L19CityTeam>
-    /// `POST /api/play/invites/{id}/decline`.
-    func l19InviteDecline(inviteID: String) async -> L19CityResult<Bool>
-    /// `POST /api/play/invites/{id}/cancel`.
-    func l19InviteCancel(inviteID: String) async -> L19CityResult<Bool>
+    /// `POST /api/play/invites/{id}/decline` → `{state}`. Nothing is shown from it.
+    func l19InviteDecline(inviteID: String) async -> L19CityResult<L19CityInviteEnd>
+    /// `POST /api/play/invites/{id}/cancel` → `{state}`: `CANCELLED` / `EXPIRED`, or `ACCEPTED` when the other was faster.
+    func l19InviteCancel(inviteID: String) async -> L19CityResult<L19CityInviteEnd>
 
-    /// `POST /api/play/people/{personRef}/block`. A `personRef` is not a member id, so the app's own block route is not used.
-    func l19PersonBlock(personRef: String) async -> L19CityResult<Bool>
-    /// `POST /api/play/people/{personRef}/report {reason, note?}`; `reason` is a `CheinReportReason` code.
-    func l19PersonReport(personRef: String, reason: String, note: String?) async -> L19CityResult<Bool>
+    /// `POST /api/play/people/{personRef}/block {scope}`. A `personRef` is not a member id, so the app's own block route
+    /// is not used. `scope` is the one the list was read with.
+    func l19PersonBlock(personRef: String, scope: L19CityScope) async -> L19CityResult<Bool>
+    /// `POST /api/play/people/{personRef}/report {scope, reason, note?}`; `reason` is a `CheinReportReason` code.
+    func l19PersonReport(personRef: String, scope: L19CityScope, reason: String, note: String?) async -> L19CityResult<Bool>
+}
+
+// MARK: - Request bodies
+
+/// Bodies the live client sends where the contract asks for more than one value. Tested in L19GamesTests.
+public enum L19CityPlayRequest {
+    /// `POST /api/play/people/{personRef}/block`: `{scope}`. Without it the server answers `400 INVITE_BAD_REQUEST`.
+    public static func block(scope: L19CityScope) -> [String: Any] {
+        ["scope": scope.json]
+    }
+
+    /// `POST /api/play/people/{personRef}/report`: `{scope, reason, note?}`. An empty note is left out; at most 200
+    /// characters.
+    public static func report(scope: L19CityScope, reason: String, note: String?) -> [String: Any] {
+        var body: [String: Any] = ["scope": scope.json, "reason": reason]
+        if let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty { body["note"] = String(note.prefix(200)) }
+        return body
+    }
 }
 
 // MARK: - Reading the answers
@@ -377,12 +427,21 @@ public enum L19CityPlayDecode {
         )
     }
 
+    /// An invite of any game reads only with a readable `scope` of kind `CITY_GAME`: an `EVENT` invite would join an
+    /// event team, whose answer is not a team of this channel. The game id is kept for the channel to match.
     static func invite(_ object: Any?, now: Date) -> L19CityInvite? {
         guard let object = object as? [String: Any], let id = id(object["inviteId"]),
               let from = object["from"] as? [String: Any], let nickname = text(from["nickname"]),
+              let scope = object["scope"] as? [String: Any], text(scope["kind"])?.uppercased() == L19CityScope.kind,
+              let game = text(scope["id"]),
               let expiresAt = date(object["expiresAt"]), expiresAt > now else { return nil }
         return L19CityInvite(inviteID: id, fromNickname: String(nickname.prefix(40)), fromAvatar: url(from["avatar"]),
-                             title: text(object["title"]), expiresAt: expiresAt)
+                             title: text(object["title"]), expiresAt: expiresAt, gameID: game)
+    }
+
+    /// `{state}` of cancel and decline.
+    public static func inviteEnd(_ data: Data) -> L19CityInviteEnd {
+        L19CityInviteEnd.from(text(object(data)?["state"]))
     }
 
     /// `{asked, visible, nextInSeconds, count, people, invites}`. `asked` and `visible` are required; a person or invite
@@ -414,7 +473,8 @@ public enum L19CityPlayDecode {
         let received = ((object["received"] as? [Any]) ?? []).compactMap { invite($0, now: now) }
         let sent = ((object["sent"] as? [Any]) ?? []).compactMap { item -> L19CitySentRow? in
             guard let row = item as? [String: Any], let invite = sentInvite(row, now: now) else { return nil }
-            return L19CitySentRow(personRef: text(row["personRef"]) ?? text((row["to"] as? [String: Any])?["personRef"]), invite: invite)
+            let to = row["to"] as? [String: Any]
+            return L19CitySentRow(toNickname: text(to?["nickname"]).map { String($0.prefix(40)) }, toAvatar: url(to?["avatar"]), invite: invite)
         }
         return L19CityInviteLists(received: received, sent: sent)
     }
@@ -520,7 +580,7 @@ public final class L19CityPlaySample: L19CityPlayData {
 
     public func l19Invites() async -> L19CityResult<L19CityInviteLists> {
         if let failure { return .failure(failure) }
-        return .success(L19CityInviteLists(received: [], sent: sent.map { L19CitySentRow(personRef: $0.key, invite: $0.value) }))
+        return .success(L19CityInviteLists(received: [], sent: sent.values.map { L19CitySentRow(toNickname: nil, toAvatar: nil, invite: $0) }))
     }
 
     public func l19InviteAccept(inviteID: String) async -> L19CityResult<L19CityTeam> {
@@ -531,21 +591,21 @@ public final class L19CityPlaySample: L19CityPlayData {
         return .success(joined)
     }
 
-    public func l19InviteDecline(inviteID: String) async -> L19CityResult<Bool> {
-        failure.map { .failure($0) } ?? .success(true)
+    public func l19InviteDecline(inviteID: String) async -> L19CityResult<L19CityInviteEnd> {
+        failure.map { .failure($0) } ?? .success(.declined)
     }
 
-    public func l19InviteCancel(inviteID: String) async -> L19CityResult<Bool> {
+    public func l19InviteCancel(inviteID: String) async -> L19CityResult<L19CityInviteEnd> {
         if let failure { return .failure(failure) }
         sent = sent.filter { $0.value.inviteID != inviteID }
-        return .success(true)
+        return .success(.cancelled)
     }
 
-    public func l19PersonBlock(personRef: String) async -> L19CityResult<Bool> {
+    public func l19PersonBlock(personRef: String, scope: L19CityScope) async -> L19CityResult<Bool> {
         failure.map { .failure($0) } ?? .success(true)
     }
 
-    public func l19PersonReport(personRef: String, reason: String, note: String?) async -> L19CityResult<Bool> {
+    public func l19PersonReport(personRef: String, scope: L19CityScope, reason: String, note: String?) async -> L19CityResult<Bool> {
         failure.map { .failure($0) } ?? .success(true)
     }
 
