@@ -212,7 +212,7 @@ struct ClubArrivalInvitationView: View {
 
     private var subLine: CheinCopy {
         switch invite.over {
-        case .ended: return invite.album ? CheinCopy(zh: "照片只给去过的人看", en: "Photos are for people who went") : CheinCopy(zh: "", en: "")
+        case .ended: return CheinCopy(zh: "", en: "")
         case .cancelled: return CheinCopy(zh: "", en: "")
         case nil: break
         }
