@@ -93,7 +93,7 @@ public enum PlayClientCapabilities {
     /// STORY_BLOCKS (MP pages/play/utils/client-capabilities.js:20).
     public static let storyBlocks = ["node", "text", "image", "audio", "dream", "mood", "reveal", "odd", "voice",
                                      "thought", "divider", "gallery", "branch", "cap", "line"]
-    /// `PlayNodeTask.resolve`: validationMethod 0–7.
+    /// `PlayNodeTask.resolve`: validationMethod 0–7, and 8/9/10 which finish by arrival after the kit.
     static let answers = ["answer.arrive", "answer.text", "answer.photo", "answer.choice", "answer.scan",
                           "answer.gps", "answer.preference", "answer.sensor"]
     /// `PlayCompletionEvidence.sensor` accepts exactly these sensor types.
@@ -106,10 +106,10 @@ public enum PlayClientCapabilities {
     static let features = ["hangman.pool", "qa.letterPool", "qa.table", "role.views"]
     static let base = ["chapter.blocks", "station.list", "media.image", "media.audio", "media.photo",
                        "location.gps", "route.branch", "theme.runtime"]
-    /// Advanced sections rendered by `PlayKitScreenKind` plus the Questo hangman in `PlayAdvancedView`.
-    /// The list is not `PlayKitScreenKind` alone: hangman is not a second screen kind.
+    /// Advanced sections rendered by `PlayKitScreenKind` plus the Questo hangman and album sheets in `PlayAdvancedView`.
+    /// The list is not `PlayKitScreenKind` alone: hangman and album have their own native sheets.
     static var gameSections: [String] {
-        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman"]).map { "game." + $0.lowercased() }
+        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman", "album"]).map { "game." + $0.lowercased() }
     }
     public static var keys: [String] {
         Array(Set(base + storyBlocks.map { "chapter.blocks." + $0 } + answers + kitAnswers + sensors + features + gameSections)).sorted()

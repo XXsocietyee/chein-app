@@ -298,7 +298,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         case .silentOrder: interactiveSilentOrderForm
         case .musicCorner: interactiveMusicCornerForm
         case .diyName, .slowTask, .timeWindow: legacyBody
-        // MP 以物换物 / 调音台 exist only in the native shell; without it the kit says it is unavailable.
+        // 以物换物 / 调音台 always draw in the native shell (`usesNativeGame`); this branch is unreachable.
         case .barter, .mixer: CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable")
         case .ballShake: interactiveBallShakeForm
         case .quietHold: interactiveQuietHoldForm

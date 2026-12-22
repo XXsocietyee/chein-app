@@ -208,6 +208,27 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         }
         return false
     }
+    /// TEST seeds put a raw label such as `E2E 站点：qa_pick` in `description` (and sometimes `name`).
+    /// Players see the hook or story instead; a seed label is never shown.
+    public static func isSeedLabel(_ raw: String?) -> Bool {
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
+        return text.hasPrefix("E2E ") || text.hasPrefix("E2E站点") || text.contains("E2E 站点")
+    }
+    private static func visibleText(_ raw: String?) -> String? {
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, !isSeedLabel(text) else { return nil }
+        return text
+    }
+    /// Station title. A seed label falls back to the hook, then stays empty so the page can use its untitled placeholder.
+    public var playerName: String? {
+        Self.visibleText(name) ?? Self.visibleText(hookText)
+    }
+    /// Lead line under the title: story, then hook, then a description that is not a seed label.
+    /// Same order as MP `utils/game-shell.js`.
+    public var playerLead: String? {
+        Self.visibleText(storyText) ?? Self.visibleText(hookText) ?? Self.visibleText(description)
+    }
+    /// Description shown on sheets that print the station description. Seed labels are dropped.
+    public var playerDescription: String? { Self.visibleText(description) }
     public static let maxQueueMetricValue = 100_000
     public static func sanitizeQueueCount(_ value: Int?) -> Int? {
         guard let value, value >= 0, value <= maxQueueMetricValue else { return nil }
