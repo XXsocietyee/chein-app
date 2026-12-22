@@ -637,6 +637,7 @@
         "TemplateTimerOutcomeEditorTests",
         "TemplateTimerRehearsalViewTests",
         "TestFlightInternalAndExternalSmokeSectionViewTests",
+        "ThemeLookAccentTextContrastTests",
         "ThreeDocumentMasterCrosswalkSectionViewTests",
         "TicketWalletPendingOrderNavigationTests",
         "TicketWalletPlayEntryTests",
