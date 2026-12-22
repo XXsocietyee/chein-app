@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Presentation only: an internal error key is never user-facing copy or a business result.
@@ -47,7 +48,8 @@ enum WorkshopLicenseLibraryPresentation {
                             let original = ModInstallationIdentity(licenseId: item.licenseId, moduleId: item.moduleId,
                                 releaseId: item.purchasedVersionId, contentHash: item.terms.contentHash, termsHash: item.terms.hash)
                             ModInstallationOriginalRecoveryLink(reference: original, makeController: { session.makeModInstallationController(reference: $0) })
-                            ModUpgradeOriginalRecoveryLink(reference: original)
+                            // 1.0: creator upgrades are not served (`api/mod-upgrade/*`, CheinUnservedFeature.creatorWork).
+                            if CheinUnservedFeature.creatorWork.isShown { ModUpgradeOriginalRecoveryLink(reference: original) }
                             if item.status == "ACTIVE" {
                                 let reference = ModInstallationIdentity(licenseId: item.licenseId, moduleId: item.moduleId,
                                     releaseId: item.purchasedVersionId, contentHash: item.terms.contentHash, termsHash: item.terms.hash)
@@ -56,7 +58,7 @@ enum WorkshopLicenseLibraryPresentation {
                                         guard let pair = session.makeModInstallationWithOriginalReader(reference: reference) else { return nil }
                                         return (pair.controller, pair.originalReader)
                                     })
-                                ModUpgradeLicenseLink(reference: reference)
+                                if CheinUnservedFeature.creatorWork.isShown { ModUpgradeLicenseLink(reference: reference) }
                             }
                         }
                     }

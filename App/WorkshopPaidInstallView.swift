@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedItem) -> WorkshopPaidInstallController?
@@ -122,7 +123,10 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                             if let at = outcome.installedAt { InstallFact("installedAt", at) }
                             installText("materializationRequired").fixedSize(horizontal: false, vertical: true)
                             WorkshopPaidInstalledTextEntry(makeReference: { controller.installedTextReference(outcome, appearance: displayed) }, makeController: makeText)
-                            WorkshopPaidProfessionalEntry(makeReference: { controller.installedTextReference(outcome, appearance: displayed) }, makeController: makeProfessional)
+                            // 1.0: professional work is not served (`api/workshop/purchased/professional-*`, CheinUnservedFeature.creatorWork).
+                            if CheinUnservedFeature.creatorWork.isShown {
+                                WorkshopPaidProfessionalEntry(makeReference: { controller.installedTextReference(outcome, appearance: displayed) }, makeController: makeProfessional)
+                            }
                         } header: { installText("result") }
                     }
                     Section {
@@ -137,7 +141,9 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                                 }
                                 if receipt.state == .installed {
                                     WorkshopPaidInstalledTextEntry(makeReference: { controller.installedTextReference(receipt, appearance: displayed) }, makeController: makeText)
-                                    WorkshopPaidProfessionalEntry(makeReference: { controller.installedTextReference(receipt, appearance: displayed) }, makeController: makeProfessional)
+                                    if CheinUnservedFeature.creatorWork.isShown { // 1.0: professional work is not served
+                                        WorkshopPaidProfessionalEntry(makeReference: { controller.installedTextReference(receipt, appearance: displayed) }, makeController: makeProfessional)
+                                    }
                                 }
                                 if !receipt.state.terminal {
                                     Button { controller.reviewRecovery(receipt, appearance: displayed) } label: { installText("reviewSameRequest") }
