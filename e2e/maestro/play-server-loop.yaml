@@ -79,7 +79,7 @@ env:
             - tapOn:
                 id: "play.live.submit"
       - extendedWaitUntil:
-          visible: ".*已确认.*|.*已通关.*|.*等服务器确认.*|.*没有通过.*"
+          visible: ".*已确认.*|.*已通关.*|.*等待确认.*|.*没有通过.*"
           timeout: 30000
       - assertNotVisible:
           id: "play.live.pending"

@@ -774,7 +774,7 @@ struct RoamMapPage: View {
 }
 
 enum L03RoamMapLive {
-    static let noPast = CheinCopy(zh: "还没有漫游记录，走一圈就会出现在这里", en: "No roams yet. Take a walk and it will show up here")
+    static let noPast = CheinCopy(zh: "还没有漫游记录", en: "No roams yet")
     static let here = CheinCopy(zh: "当前位置", en: "Current area")
     static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No places around here yet")
     static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load places. Check your network or location")
