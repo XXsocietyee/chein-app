@@ -4,12 +4,13 @@ import FoundationNetworking
 #endif
 @testable import QuestifyCore
 
-/// G6 (docs/games/GAME-HOST-1222.md): `POST /api/support/ticket` (chengyin master `ApiSupportController`) is the one
-/// support route the China production composition may call. The plural `/api/support/tickets` family has no controller
-/// and stays refused.
+/// G6 (docs/games/GAME-HOST-1222.md): `POST /api/support/ticket` (chengyin master `ApiSupportController`) sends a ticket.
+/// st-support (客服记录): the two read-only projections `tickets/list` and `tickets/detail` (backend #438) join the same
+/// grant. Every other child of the plural family stays refused.
 final class SupportTicketRouteGrantTests: XCTestCase {
     func testTheSingularTicketRouteIsAdmittedAndServed() {
-        XCTAssertEqual(ChinaReviewedRouteCapability.supportTicketOwnerGrant, ["/api/support/ticket"])
+        XCTAssertEqual(ChinaReviewedRouteCapability.supportTicketOwnerGrant,
+                       ["/api/support/ticket", "/api/support/tickets/list", "/api/support/tickets/detail"])
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/support/ticket"))
         XCTAssertFalse(ChinaReviewedRouteCapability.isBackendMissing("/api/support/ticket"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admissionCandidatePaths.contains("/api/support/ticket"))
@@ -21,11 +22,19 @@ final class SupportTicketRouteGrantTests: XCTestCase {
         XCTAssertNil(ChinaReviewedRouteCapability.forcedOff("/api/support/ticket"))
     }
 
-    func testThePluralTicketsFamilyStaysRefused() {
+    func testTheTwoReadProjectionsAreAdmitted() {
+        for path in ["/api/support/tickets/list", "/api/support/tickets/detail"] {
+            XCTAssertFalse(ChinaReviewedRouteCapability.isBackendMissing(path), path)
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)
+        }
+    }
+
+    func testTheRestOfThePluralTicketsFamilyStaysRefused() {
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/support/tickets"), .missing)
-        for path in ["/api/support/tickets", "/api/support/tickets/list", "/api/support/tickets/detail",
-                     "/api/support/tickets/request", "/api/support/tickets/reply", "/api/support/tickets/attachments/bytes"] {
-            XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing(path), path)
+        XCTAssertFalse(ChinaReviewedRouteCapability.backendAbsentGrantPaths.contains("/api/support/tickets/"))
+        for path in ["/api/support/tickets", "/api/support/tickets/request", "/api/support/tickets/reply",
+                     "/api/support/tickets/attachments/bytes", "/api/support/tickets/list/1", "/api/support/tickets/detail/x"] {
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
     }
@@ -41,7 +50,7 @@ final class SupportTicketRouteGrantTests: XCTestCase {
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
     }
 
-    func testTheProductionTransportSendsItAndStillRefusesThePluralRoute() async throws {
+    func testTheProductionTransportSendsItAndStillRefusesTheOtherPluralRoutes() async throws {
         let china = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
         let wire = SupportTicketRecorder()
         let transport = ChinaReviewedProductionTransport(underlying: wire)
@@ -50,8 +59,8 @@ final class SupportTicketRouteGrantTests: XCTestCase {
         _ = try await transport.send(ticket)
         XCTAssertEqual(wire.calls, 1)
         do {
-            _ = try await transport.send(URLRequest(url: china.appendingPathComponent("api/support/tickets/list")))
-            XCTFail("the plural tickets family has no backend")
+            _ = try await transport.send(URLRequest(url: china.appendingPathComponent("api/support/tickets/reply")))
+            XCTFail("only the two read projections of the plural family are granted")
         } catch APIError.notConfigured {
         }
         XCTAssertEqual(wire.calls, 1)

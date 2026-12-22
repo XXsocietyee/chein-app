@@ -1,3 +1,6 @@
+import CheinRoute
+import Foundation
+import L15Account
 import SwiftUI
 
 /// Original ordinary Mine destination, without registration/merchant/club creation context.
@@ -9,5 +12,85 @@ import SwiftUI
                 Label { supportTicketReadText("title") } icon: { Image(systemName: "questionmark.bubble") }
             }.accessibilityIdentifier("account.supportTickets")
         }
+    }
+}
+
+// MARK: st-support (ui-1 1222) · 客服记录 live data for CheinUI `support-requests` (L15Account `SupportRequestsData`)
+
+/// Maps Core `SupportTicketReadReader` (r463 read lease, owner-checked, 8 MB cap, POST `api/support/tickets/list` and
+/// `api/support/tickets/detail`) into the lane's types. Read-only: no reply, no close, no attachment bytes.
+/// No reader (no lease selected, not China, signed out) or a denial / 409 `CS_CAPABILITY_NOT_ENABLED` → `.off`, so the
+/// page and its settings entry stay hidden instead of showing an error. Nothing is logged.
+@MainActor final class SupportRequestsLive: SupportRequestsData {
+    private let session: AppSession
+    private var reader: (identity: AppSession.SupportTicketReadIdentity, value: SupportTicketReadReader)?
+
+    init(session: AppSession) { self.session = session }
+
+    var isSignedIn: Bool { session.isSignedIn }
+
+    private func currentReader() -> SupportTicketReadReader? {
+        let identity = session.supportTicketReadIdentity
+        if let reader, reader.identity == identity, reader.value.isCurrent { return reader.value }
+        reader?.value.retire()
+        reader = nil
+        guard let value = session.makeSupportTicketReadReader() else { return nil }
+        reader = (identity, value)
+        return value
+    }
+
+    func supportRequests(cursor: Int64) async -> SupportRequestsRead<SupportRequestPage> {
+        guard session.isSignedIn else { return .signedOut }
+        guard let reader = currentReader(), reader.allows(.history) else { return .off }
+        do {
+            let page = try await reader.history(before: max(0, cursor))
+            let rows = page.list.compactMap(Self.summary)
+            return .loaded(SupportRequestPage(items: rows, next: page.has_more ? page.next_cursor : nil))
+        } catch {
+            return Self.outcome(error)
+        }
+    }
+
+    func supportRequest(number: String) async -> SupportRequestsRead<SupportRequestDetail> {
+        guard session.isSignedIn else { return .signedOut }
+        guard SupportTicketReadRoute.validNumber(number), let reader = currentReader(), reader.allows(.detail) else { return .off }
+        do {
+            let detail = try await reader.detail(number: number)
+            guard let summary = Self.summary(detail.ticket) else { return .failed }
+            // The member's own words only; staff, bot and system messages are not shown (no staff answers on #438).
+            let texts = detail.messages.filter { $0.sender_type == "MEMBER" }.map(\.content)
+            var steps: [SupportRequestStep] = []
+            if reader.allows(.timeline), let timeline = try? await reader.timeline(number: number) {
+                // Events come newest first; the page lists them oldest first.
+                steps = timeline.events.reversed().compactMap { event in
+                    SupportRequestStepKind.from(actor: event.actor_type, event: event.event_type, result: event.result_state).map {
+                        SupportRequestStep(id: String(event.id), kind: $0,
+                                           at: SupportRequestsRules.date(event.created_at, zone: detail.ticket.timezone))
+                    }
+                }
+            }
+            return .loaded(SupportRequestDetail(summary: summary, texts: texts, steps: steps))
+        } catch {
+            return Self.outcome(error)
+        }
+    }
+
+    private static func summary(_ ticket: SupportTicketReadTicket) -> SupportRequestSummary? {
+        guard let status = SupportRequestStatus(rawValue: ticket.status) else { return nil }
+        return SupportRequestSummary(number: ticket.ticket_no, subject: ticket.subject, status: status, category: ticket.category,
+                                     createdAt: SupportRequestsRules.date(ticket.create_time, zone: ticket.timezone))
+    }
+
+    private static func outcome<T>(_ error: Error) -> SupportRequestsRead<T> {
+        switch error as? SupportTicketReadFailure {
+        case .disabled?, .denied?: return .off
+        default: return .failed
+        }
+    }
+}
+
+@MainActor enum SupportRequestsLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(SupportRequestsData.self, SupportRequestsLive(session: session))
     }
 }
