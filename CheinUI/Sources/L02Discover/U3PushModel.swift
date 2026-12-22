@@ -37,18 +37,6 @@ enum U3PushContract {
     static func messageThread(_ conversationID: String) -> String { messageThreadPrefix + conversationID }
 }
 
-/// One switch for the whole server contract: on in DEBUG, off in release until the server PR is merged and live
-/// (README rule 6 / u3b README: not live → hidden, not faked).
-enum U3PushCapability {
-    #if DEBUG
-    static let serverContract = true
-    #else
-    static let serverContract = false
-    #endif
-    /// 导航过去 / 打开票 on the start reminder. Off everywhere until the server sends `activityId` with it.
-    static let startActions = false
-}
-
 // MARK: - Ask once
 
 /// What the system said about notifications, without importing UserNotifications.

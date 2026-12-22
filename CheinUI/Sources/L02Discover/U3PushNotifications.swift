@@ -1,6 +1,7 @@
 import SwiftUI
 import MapKit
 import CheinDesign
+import CheinRoute
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
@@ -16,6 +17,15 @@ import UserNotifications
 //   - `U3PushLocalClear`: sign-out / account switch clears delivered notifications and the badge.
 // The words are the server's (docs/api/push-notifications.md in the server repository), Chinese only:
 // 活动即将开始 · <name>发来一条消息 (never the text) · 退款已处理 · 报名成功 · 候补名额通知. No pictures: the server attaches none.
+
+/// One switch for the whole server contract: on where samples are allowed (previews, CheinHost), off in every signed-in
+/// build until the server PR is merged and live (u3b README: not live → hidden, not faked).
+enum U3PushCapability {
+    static var serverContract: Bool { CheinData.samplesAllowed }
+    /// 导航过去 / 打开票 on the start reminder. Off everywhere until the server sends `activityId` with it (agreed 12-22,
+    /// comes with the server's push draft).
+    static let startActions = false
+}
 
 // MARK: - Sample notifications (DEBUG / #Preview / the ask's sample only)
 
