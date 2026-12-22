@@ -59,8 +59,7 @@ struct LeadGroupScreen: View {
                 await store.load()
                 presetOnce()
             }
-            .onAppear { LeadGroupAwake.set(true) }
-            .onDisappear { LeadGroupAwake.set(false) }
+            .leadGroupKeepsAwake()
             .environment(\.colorScheme, .dark)
             .cheinPageColorScheme(.dark)
             .cheinRoleBoundary(fixed: .dark)
@@ -126,12 +125,36 @@ struct LeadGroupScreen: View {
     }
 }
 
-/// Keeps the screen on while this page is shown, and only then.
+/// How many of the page's screens (the evening, the roll call, the stop screen) are showing. Pushing the roll call
+/// or covering with the stop screen makes the evening disappear, so one on/off flag would let the phone sleep there.
+struct LeadGroupAwakeCount: Equatable {
+    private(set) var holders = 0
+    var isOn: Bool { holders > 0 }
+    mutating func hold() { holders += 1 }
+    mutating func release() { holders = max(0, holders - 1) }
+}
+
+/// Keeps the screen on while any screen of this page is shown, and only then.
 enum LeadGroupAwake {
-    @MainActor static func set(_ on: Bool) {
+    @MainActor private static var count = LeadGroupAwakeCount()
+
+    @MainActor static func hold() { count.hold(); apply() }
+    @MainActor static func release() { count.release(); apply() }
+
+    @MainActor private static func apply() {
         #if canImport(UIKit) && os(iOS)
-        UIApplication.shared.isIdleTimerDisabled = on
+        if UIApplication.shared.isIdleTimerDisabled != count.isOn {
+            UIApplication.shared.isIdleTimerDisabled = count.isOn
+        }
         #endif
+    }
+}
+
+extension View {
+    /// The screen stays on while this view is shown (counted with the page's other screens).
+    func leadGroupKeepsAwake() -> some View {
+        onAppear { LeadGroupAwake.hold() }
+            .onDisappear { LeadGroupAwake.release() }
     }
 }
 
@@ -438,6 +461,7 @@ struct LeadGroupRollView: View {
             .background(CheinColor.ground)
         }
         .cheinHaptic(.success, trigger: doneTick)
+        .leadGroupKeepsAwake()
     }
 
     private var goTitle: String {

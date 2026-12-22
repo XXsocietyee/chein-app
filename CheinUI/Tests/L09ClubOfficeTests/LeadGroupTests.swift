@@ -265,3 +265,21 @@ private let people = [
     #expect(store.roll.isHere("c", in: .gather))
     #expect(store.outbox.isEmpty)
 }
+
+@Test func leadGroupScreenStaysOnAcrossItsScreens() {
+    var awake = LeadGroupAwakeCount()
+    awake.hold()                 // the evening
+    awake.hold()                 // the roll call is pushed …
+    awake.release()              // … and the evening disappears under it
+    #expect(awake.isOn)
+    awake.hold()                 // back on the evening
+    awake.release()              // the roll call is gone
+    awake.hold()                 // the stop screen covers it
+    awake.release()
+    #expect(awake.isOn)
+    awake.release()              // the stop screen closes …
+    awake.hold(); awake.release() // … the evening appears, then the page is left
+    #expect(!awake.isOn)
+    awake.release()              // an extra release never goes below zero
+    #expect(awake.holders == 0)
+}

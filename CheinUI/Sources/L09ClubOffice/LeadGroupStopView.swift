@@ -96,6 +96,7 @@ struct LeadGroupStopView: View {
             Text(CheinCopy(zh: "\(store.total) 个人都会收到「原地等我」", en: "All \(store.total) get “Wait where you are”").text(lang))
         }
         .onAppear { if holding { progress = 0.55 } }
+        .leadGroupKeepsAwake()
     }
 
     // MARK: circle
