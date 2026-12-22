@@ -119,6 +119,32 @@ final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
 }
 #endif
 
+#if canImport(RealityKit)
+/// Loads the model without blocking the main thread: RealityKit's asynchronous load (`loadModelAsync`, a Combine
+/// publisher that reads and decodes the file in the background and delivers on the main queue).
+@MainActor
+enum L21ShopModelLoader {
+    static func load(_ file: URL) async throws -> ModelEntity {
+        var request: AnyCancellable?
+        return try await withCheckedThrowingContinuation { continuation in
+            var done = false
+            request = Entity.loadModelAsync(contentsOf: file)
+                .sink(receiveCompletion: { completion in
+                    if case let .failure(error) = completion, !done {
+                        done = true
+                        continuation.resume(throwing: error)
+                    }
+                    _ = request
+                }, receiveValue: { model in
+                    guard !done else { return }
+                    done = true
+                    continuation.resume(returning: model)
+                })
+        }
+    }
+}
+#endif
+
 // MARK: - the stand (RealityKit without the camera)
 
 /// The object alone on the stand: one light, drag to turn, a clear end of loading. `light` 0 … 1 lights it up
@@ -273,7 +299,7 @@ private struct L21ShopStandScene: L21ShopRepresentable {
         coordinator.loading = file
         Task { @MainActor in
             do {
-                let model = try Entity.loadModel(contentsOf: file)
+                let model = try await L21ShopModelLoader.load(file)
                 let size = model.visualBounds(relativeTo: nil).extents
                 let longest = max(size.x, max(size.y, size.z))
                 if longest > 0 { model.scale = SIMD3(repeating: 0.3 / longest) }
@@ -385,7 +411,7 @@ struct L21ShopARScene: UIViewRepresentable {
         view.addGestureRecognizer(UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tap(_:))))
         Task { @MainActor in
             do {
-                let model = try Entity.loadModel(contentsOf: file)
+                let model = try await L21ShopModelLoader.load(file)
                 let size = model.visualBounds(relativeTo: nil).extents
                 let longest = max(size.x, max(size.y, size.z))
                 if longest > 0 { model.scale = SIMD3(repeating: 0.25 / longest) }
