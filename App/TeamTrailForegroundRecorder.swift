@@ -13,7 +13,7 @@ import UIKit
     var points: [TeamTrailPoint] { trail.points }
 
     static var isAuthorized: Bool {
-        guard CLLocationManager.locationServicesEnabled() else { return false }
+        guard UsageConsentLocationGate.allows, CLLocationManager.locationServicesEnabled() else { return false }
         switch CLLocationManager().authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways: return true
         default: return false
@@ -47,7 +47,7 @@ import UIKit
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard self.manager === manager else { return }
-        guard UIApplication.shared.applicationState == .active else { stop(); return }
+        guard UIApplication.shared.applicationState == .active, UsageConsentLocationGate.allows else { stop(); return }
         for location in locations where location.horizontalAccuracy >= 0 {
             guard let raw = RoamCoordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
                   let center = try? RuntimeLocationProjection.gcj02MapCenter(.init(coordinate: raw, datum: .wgs84)) else { continue }

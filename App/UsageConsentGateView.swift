@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// UserDefaults holds only the agreed or refused document versions and pending request IDs, never tokens.
 final class UserDefaultsUsageConsentStorage: UsageConsentStorage, @unchecked Sendable {
@@ -274,3 +277,108 @@ struct UsageConsentSignInRequirement: View {
         }
     }
 }
+
+// MARK: - Location waits for the agreement
+
+/// Owner 2026-12-22: the app reads the phone's position only while the current agreement is in force. After a refusal
+/// or a withdrawal, a location button shows the agreement first.
+///
+/// - A tap calls `ensure()`.
+/// - A read the page starts by itself, or repeats in a loop, checks `allows` first and stays silent, so a refusal is
+///   not asked again on every read.
+///
+/// Two reads do not wait: the SOS sheet's own coordinate (`PlayEmergencyLocationConformer`), and the dot iOS draws on
+/// a map, which the app never receives.
+@MainActor enum UsageConsentLocationGate {
+    /// Posted when the person agrees here, for a page that was waiting to read.
+    static let agreed = Notification.Name("questify.usageConsent.locationAgreed")
+
+    static var allows: Bool { UsageConsentEnvironment.policy.granted }
+
+    /// True when location may be read. Without a window to show the agreement in, the answer is no.
+    static func ensure() async -> Bool {
+        if allows { return true }
+        #if canImport(UIKit)
+        return await UsageConsentLocationWindow.shared.ask()
+        #else
+        return false
+        #endif
+    }
+
+    /// Ends the location sessions that are running now, for a withdrawal. Each one hears that its purpose was revoked,
+    /// so a roam pauses and a city run keeps its walked distance.
+    static func stopSessions() {
+        let ledger = SessionBackgroundLocationTracker.shared.ledger
+        for purpose in ledger.activePurposes { ledger.revoke(purpose) }
+    }
+}
+
+#if canImport(UIKit)
+/// The launch agreement in its own window, so any page or sheet can ask. Everyone who asks while it is open gets the
+/// same answer.
+@MainActor private final class UsageConsentLocationWindow {
+    static let shared = UsageConsentLocationWindow()
+    private var window: UIWindow?
+    private var waiting: [CheckedContinuation<Bool, Never>] = []
+
+    func ask() async -> Bool {
+        await withCheckedContinuation { reply in
+            waiting.append(reply)
+            if window == nil { show() }
+        }
+    }
+
+    private func show() {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else { answer(false); return }
+        let controller = UIHostingController(rootView: UsageConsentLocationSheet { [weak self] in self?.answer($0) })
+        controller.view.backgroundColor = .clear
+        controller.overrideUserInterfaceStyle = .dark
+        controller.view.accessibilityViewIsModal = true
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = controller
+        window.windowLevel = .alert + 1
+        window.backgroundColor = .clear
+        window.isHidden = false
+        self.window = window
+    }
+
+    private func answer(_ granted: Bool) {
+        window?.isHidden = true
+        window?.rootViewController = nil
+        window = nil
+        if granted {
+            // The agreement just named every use of location, so the app's own primer does not repeat it before iOS asks.
+            CYPermissionSystemPrompt.notePrimed(.location)
+            NotificationCenter.default.post(name: UsageConsentLocationGate.agreed, object: nil)
+        }
+        let replies = waiting
+        waiting = []
+        replies.forEach { $0.resume(returning: granted) }
+    }
+}
+
+private struct UsageConsentLocationSheet: View {
+    let onAnswer: (Bool) -> Void
+    @State private var presented = false
+
+    var body: some View {
+        Color.clear
+            .ignoresSafeArea()
+            .onAppear { presented = true }
+            .cySheet(isPresented: $presented, onDismiss: { onAnswer(UsageConsentLocationGate.allows) }) {
+                Group {
+                    UsageConsentGateView(market: RegionalLaunchConfiguration.market, includesLocation: true, onAgree: {
+                        try? UsageConsentEnvironment.policy.agree(agreementChecked: true)
+                        presented = false
+                    }, onDecline: {
+                        UsageConsentEnvironment.policy.decline()
+                        presented = false
+                    })
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
+            }
+    }
+}
+#endif

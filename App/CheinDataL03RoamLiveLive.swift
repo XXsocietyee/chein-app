@@ -147,7 +147,7 @@ import QuestifyCore
 
     func nearbyPlaces(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]> {
         guard let session, session.account != nil else { return .empty }
-        if session.roamArea == nil {
+        if session.roamArea == nil, UsageConsentLocationGate.allows {
             _ = try? await session.locateRoamArea()
         }
         let reader: RoamSessionReader = session.roamReader
@@ -207,7 +207,7 @@ import QuestifyCore
         if let area = session.roamArea {
             latitude = area.coordinate.latitude
             longitude = area.coordinate.longitude
-        } else if let area = try? await session.locateRoamArea() {
+        } else if UsageConsentLocationGate.allows, let area = try? await session.locateRoamArea() {
             latitude = area.coordinate.latitude
             longitude = area.coordinate.longitude
         } else {
