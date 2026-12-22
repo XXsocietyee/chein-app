@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # Screenshot plan — Chein 1.0.0 (2026-12-10)
 
 Ten App Store screenshots per language, in store order, for the 6.9" and 6.1" iPhone slots. Each one maps to an existing DEBUG design fixture (`--design-fixture <id>`), so it renders without a network, an account or a real city walk. No PNG is committed. The list tells the story in the order a new player meets the app: find something to play → play it on the street → the city games → rewards → people.

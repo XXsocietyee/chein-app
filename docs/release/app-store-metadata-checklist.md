@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # App Store metadata checklist
 
 Not submitted. Not signed. The owner fills App Store Connect and submits. This file does not contain a signing identity, a privacy-policy URL, or store listing copy.

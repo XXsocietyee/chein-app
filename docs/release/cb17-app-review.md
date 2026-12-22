@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # CB17 — App Store review checklist
 
 Checked against `origin/rc/20261108` at `67053ccb33c0e1ad35a7508f8546ae9076fd82e5` (2026-11-08 PT).

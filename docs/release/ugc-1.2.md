@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # App Store Guideline 1.2 (User-Generated Content) Completeness
 
 ## Shared Infrastructure

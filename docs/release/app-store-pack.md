@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # App Store pack: Chein 1.0 (player app)
 
 Draft for the first TestFlight / App Store submission. Not submitted, not signed, not uploaded. Docs and config only. The owner approves every field before it goes into App Store Connect.

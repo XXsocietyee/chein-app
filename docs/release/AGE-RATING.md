@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # Age rating answers: Chein / 城瘾 1.0 (draft)
 
 Draft for the owner, not filed in App Store Connect. Copy each question's exact wording from App Store Connect when filing; the rows below give the answer and the evidence in the Release build of `crit/safety` (from `native/launch-1217`).
