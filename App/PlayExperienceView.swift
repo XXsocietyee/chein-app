@@ -2101,10 +2101,13 @@ struct PlayThemeMusicKey: Equatable {
             }
             if let node {
                 nodeSections(node: node, context: context)
-            } else {
+            } else if PlayTaskOutcomePresentation.showsNodeUnavailable(state: outcomeState, hasNode: false) {
+                // Only after a finished read; during a reload the result card above says 正在核对当前进度.
                 Text("playx.node.unavailable")
             }
         }
+        // QA-095: the open stop has no 刷新 card, so pull to refresh reads again (same condition as the other lists).
+        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
     }
 
     private func nodeWithConfirms(context: PlayInteractionContext?) -> some View {
@@ -2685,7 +2688,7 @@ struct PlayThemeMusicKey: Equatable {
         let unsynced = model.remoteRunSaveFailed || model.routeNotice == .unsynced
         return PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,
                                                      hasIssue: model.issue != nil || unsynced, hasRecovery: recovery,
-                                                     recordedDone: nodeDone)
+                                                     recordedDone: nodeDone, hasNode: node != nil)
     }
     /// Seconds left on the server's answer cooldown for this stop.
     private func answerWait(at date: Date) -> Int {

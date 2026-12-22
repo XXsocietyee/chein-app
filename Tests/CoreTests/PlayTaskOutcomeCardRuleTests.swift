@@ -16,12 +16,12 @@ final class PlayTaskOutcomeCardRuleTests: XCTestCase {
         PlayTaskOutcomePresentation(snapshot: snapshot, nodeID: 1, phase: "ready", isCurrentRead: true, unresolved: false).state
     }
     private func shows(_ state: State, unresolved: Bool = false, issue: Bool = false,
-                       recovery: Bool = false, done: Bool = false) -> Bool {
+                       recovery: Bool = false, done: Bool = false, hasNode: Bool = true) -> Bool {
         PlayTaskOutcomePresentation.showsCard(state: state, unresolved: unresolved, hasIssue: issue,
-                                              hasRecovery: recovery, recordedDone: done)
+                                              hasRecovery: recovery, recordedDone: done, hasNode: hasNode)
     }
 
-    func testOpenUntouchedStopHidesTheResultCard() throws {
+    func testOpenReadableUntouchedStopHidesTheResultCard() throws {
         let open = state(try snapshot(#"{"nodeId":1,"done":false}"#))
         XCTAssertEqual(open, .pending)
         XCTAssertFalse(shows(open))
@@ -41,6 +41,21 @@ final class PlayTaskOutcomeCardRuleTests: XCTestCase {
             XCTAssertTrue(shows(value, issue: true), "\(value)")
             XCTAssertTrue(shows(value, recovery: true), "\(value)")
             XCTAssertTrue(shows(value, done: true), "\(value)")
+        }
+    }
+
+    func testUnreadableStopKeepsTheCardInEveryState() {
+        // A reload clears the snapshot: the card (正在核对当前进度, 刷新) stays instead of an empty page.
+        for value in quiet + reported { XCTAssertTrue(shows(value, hasNode: false), "\(value)") }
+    }
+
+    func testNodeUnavailableOnlyAfterAFinishedRead() {
+        XCTAssertFalse(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .awaitingRead, hasNode: false))
+        XCTAssertFalse(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .loading, hasNode: false))
+        XCTAssertTrue(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .unavailable, hasNode: false))
+        XCTAssertTrue(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .failed, hasNode: false))
+        for value in quiet + reported {
+            XCTAssertFalse(PlayTaskOutcomePresentation.showsNodeUnavailable(state: value, hasNode: true), "\(value)")
         }
     }
 }
