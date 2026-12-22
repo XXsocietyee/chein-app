@@ -46,6 +46,7 @@ import SwiftUI
                         .e1ActionRow()
                 }
             case .ready:
+                if let meet = model.rendezvous { rendezvousSection(meet) }
                 if let projection = model.projection {
                     Section {
                         VStack(alignment: .leading, spacing: CYSpacing.md) {
@@ -95,9 +96,16 @@ import SwiftUI
                 .accessibilityIdentifier("roleView.otherRoles")
             }
             ForEach(projection.views) { view in
-                roleCard(view, solo: projection.assignment == .solo)
+                // r17 L15: several clue pieces in one hand keep their role headings, like SOLO.
+                roleCard(view, solo: projection.assignment == .solo || projection.views.count > 1)
             }
-            if projection.assignment != .solo {
+            if let pieces = projection.fragments {
+                Text("roleView.fragments \(pieces.held) \(pieces.total)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("roleView.fragments")
+            } else if projection.assignment != .solo {
                 Text("roleView.teammatesOther")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -151,6 +159,47 @@ import SwiftUI
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, typeSize.isAccessibilitySize ? CYSpacing.sm : 0)
+    }
+
+    /// r17 L15 meeting point: gathering = who is here and who is still coming; open = the author's text.
+    /// While gathering it re-reads every 8 s (mini-program `_meetT`); the server closes the station's check meanwhile.
+    @ViewBuilder private func rendezvousSection(_ meet: JourneyRendezvous) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                Group {
+                    if meet.open { if let title = meet.title { Text(verbatim: title) } }
+                    else { Text("roleView.meet.title \(meet.arrived) \(meet.total)") }
+                }
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                if meet.open {
+                    if let body = meet.body {
+                        Text(verbatim: body).cyText(.body).foregroundStyle(CYColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if meet.timedOut { Text("roleView.meet.timedOut").font(.footnote).foregroundStyle(.secondary) }
+                } else {
+                    if !meet.waiting.isEmpty {
+                        Text("roleView.meet.waiting \(meet.waiting.joined(separator: "、"))").cyText(.body)
+                            .foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if meet.waitSeconds > 0 { Text("roleView.meet.wait \(meet.waitMinutes)").font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowInsets(Self.gutter)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("roleView.meet")
+        }
+        .task(id: meet.open ? "open" : "wait") {
+            while !Task.isCancelled, model.rendezvous?.open == false {
+                try? await Task.sleep(nanoseconds: PlayerGapService.rendezvousRecheckSeconds * 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                await model.recheckRendezvous()
+            }
+        }
     }
 
     private static var gutter: EdgeInsets {

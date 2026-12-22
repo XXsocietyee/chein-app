@@ -87,6 +87,7 @@ public enum ChinaReviewedRouteCapability {
         if videoBountyOwnerGrant.contains(key) { return true }
         if hostTipSurfaceGrant.contains(key) { return true }
         if playerParityBOwnerGrant.contains(key) { return true }
+        if teamSocialOwnerGrant.contains(key) { return true }
         if playerGapOwnerGrant.contains(key) { return true }
         if creatorStudioOwnerGrant.contains(key) { return true }
         if clubAndMerchantCoopOwnerGrant.contains(key) { return true }
@@ -325,6 +326,18 @@ public enum ChinaReviewedRouteCapability {
         "/api/map/place-search",
         "/api/map/weather",
         "/api/search/unified"
+    ]
+
+    /// r17 L15 team social layer (PlayerGapService.teamSocialPaths): synced session, team vote, imposter mode and the
+    /// club director takeover. Non-money; the server checks team membership / leader, and club EVENT_OPERATE.
+    private static let teamSocialOwnerGrant: Set<String> = [
+        "/api/team/social/state",
+        "/api/team/social/sync",
+        "/api/team/social/imposter",
+        "/api/team/social/vote/open",
+        "/api/team/social/vote/cast",
+        "/api/team/social/vote/close",
+        "/api/team/social/director"
     ]
 
     /// Parity package P-B (PlayerGapService.parityBPaths): organiser shared-run control, the lead's group member
