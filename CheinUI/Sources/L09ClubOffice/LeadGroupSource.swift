@@ -18,6 +18,8 @@ import Foundation
     func leadGroupEvening(eventID: Int) async -> CheinLoad<LeadGroupEvening>
     /// One change, carrying its own id so a resend is taken once.
     func leadGroupSend(eventID: Int, _ item: LeadGroupEnvelope) async -> LeadGroupSendResult
+    /// The signed-in account, so waiting changes are stored per account. Nil: nothing is stored on the phone.
+    var leadGroupAccountID: String? { get }
 }
 
 public enum LeadGroupMessage {
@@ -36,6 +38,9 @@ enum LeadGroupData {
     private(set) var sent: [LeadGroupEnvelope] = []
 
     init(state: String) { self.state = state }
+
+    /// Samples never store anything.
+    var leadGroupAccountID: String? { nil }
 
     static let names = ["林然", "乔乔", "周也", "小满", "阿宁", "老陈", "一一", "木子", "可可", "大山", "思远", "云朵"]
     static let selfIn: Set<Int> = [0, 1, 4, 5, 6, 7, 8, 9]

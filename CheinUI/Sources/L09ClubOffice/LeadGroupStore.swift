@@ -115,7 +115,7 @@ import SwiftUI
             if first { phase = .failed }
         case .loaded(let value):
             evening = value
-            if first, !isSample { outbox = LeadGroupOutboxStore.read(eventID: id) }
+            if first, !isSample { outbox = LeadGroupOutboxStore.read(account: source.leadGroupAccountID, eventID: id) }
             // What the server confirmed, then what the leader changed since and the server has not taken yet.
             var next = LeadGroupRoll(people: value.people, here: value.here)
             var checked = min(max(0, value.done), value.steps.count)
@@ -228,7 +228,7 @@ import SwiftUI
 
     private func save() {
         guard let id = eventID, !isSample else { return }
-        LeadGroupOutboxStore.write(outbox, eventID: id)
+        LeadGroupOutboxStore.write(outbox, account: source?.leadGroupAccountID, eventID: id)
     }
 
     // MARK: stop first
@@ -295,21 +295,36 @@ import SwiftUI
     #endif
 }
 
-/// The outbox survives the app being closed: ids and counts only, never a name.
-enum LeadGroupOutboxStore {
-    static func key(_ eventID: Int) -> String { "lead-group.outbox.\(eventID)" }
+/// The outbox survives the app being closed: ids and counts only, never a name. It is kept per account and event,
+/// so the next person signed in on this phone never sends someone else's changes, and nothing is stored without an
+/// account. The app removes every entry at sign-out and when the session ends (`clearAll`, or the same prefix).
+public enum LeadGroupOutboxStore {
+    /// Every key starts with this. `App/AppSession.swift` clears by it at sign-out; a test pins it.
+    public static let prefix = "lead-group.outbox."
 
-    static func read(eventID: Int) -> LeadGroupOutbox {
-        guard let data = UserDefaults.standard.data(forKey: key(eventID)),
+    static func key(account: String, eventID: Int) -> String { "\(prefix)\(account).\(eventID)" }
+
+    static func read(account: String?, eventID: Int, defaults: UserDefaults = .standard) -> LeadGroupOutbox {
+        guard let account, !account.isEmpty,
+              let data = defaults.data(forKey: key(account: account, eventID: eventID)),
               let box = try? JSONDecoder().decode(LeadGroupOutbox.self, from: data) else { return LeadGroupOutbox() }
         return box
     }
 
-    static func write(_ box: LeadGroupOutbox, eventID: Int) {
+    static func write(_ box: LeadGroupOutbox, account: String?, eventID: Int, defaults: UserDefaults = .standard) {
+        guard let account, !account.isEmpty else { return }
+        let key = key(account: account, eventID: eventID)
         if box.isEmpty {
-            UserDefaults.standard.removeObject(forKey: key(eventID))
+            defaults.removeObject(forKey: key)
         } else if let data = try? JSONEncoder().encode(box) {
-            UserDefaults.standard.set(data, forKey: key(eventID))
+            defaults.set(data, forKey: key)
+        }
+    }
+
+    /// Sign-out and account deletion: every waiting change of every account and event is gone.
+    public static func clearAll(defaults: UserDefaults = .standard) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            defaults.removeObject(forKey: key)
         }
     }
 }
