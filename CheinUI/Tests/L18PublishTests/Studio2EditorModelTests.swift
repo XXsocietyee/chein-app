@@ -225,6 +225,7 @@ private func flowDraft() -> Studio2Draft {
 @Test func studio2EditorFlowSummaryWalksBetweenPlaces() {
     let metres = Studio2EditorFlow.walkMetres(flowDraft())
     #expect(metres > 550 && metres < 650)
+    #expect(metres == Studio2Place.routeMetres(flowDraft().chapters.compactMap(\.place)))
     #expect(Studio2EditorFlow.summary(flowDraft(), en: false) == "3 章 · 2 个地点 · 步行约 0.6 公里")
 }
 

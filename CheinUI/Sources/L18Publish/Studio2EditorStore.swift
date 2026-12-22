@@ -2,17 +2,6 @@ import CheinRoute
 import Foundation
 import SwiftUI
 
-/// Who is writing: the app registers this at sign-in (see the PR's "Shared entries"). `id` is nil when signed out.
-/// Drafts are kept per account by `Studio2DraftStore`.
-@MainActor
-public final class Studio2EditorAccount {
-    public let id: () -> String?
-
-    public init(id: @escaping () -> String?) {
-        self.id = id
-    }
-}
-
 /// Text that could not be written to disk stays here for the rest of the session, so leaving the page after a
 /// failed save never loses it; the next open of the same draft picks it up and saves again.
 @MainActor

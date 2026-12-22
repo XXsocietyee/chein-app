@@ -281,7 +281,7 @@ struct Studio2EditorScreen: View {
                 break
             }
         }
-        if let account = CheinData.resolve(Studio2EditorAccount.self) {
+        if let account = CheinData.resolve(Studio2Account.self) {
             guard let id = account.id() else {
                 store.load(files: nil, signedIn: false, chapterID: nil)
                 return

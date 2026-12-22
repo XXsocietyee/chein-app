@@ -499,25 +499,10 @@ enum Studio2EditorFlow {
         return rest
     }
 
-    /// Straight-line walk between consecutive chapter places, in metres.
+    /// The walk through the chapters' places in story order: `Studio2Place.routeMetres`, the one route length
+    /// studio2 uses, so the flow and the test report agree.
     static func walkMetres(_ draft: Studio2Draft) -> Double {
-        let places = draft.chapters.compactMap(\.place)
-        guard places.count > 1 else { return 0 }
-        var total = 0.0
-        for index in 1..<places.count {
-            total += metres(places[index - 1], places[index])
-        }
-        return total
-    }
-
-    static func metres(_ a: Studio2Place, _ b: Studio2Place) -> Double {
-        let radius = 6_371_000.0
-        let lat1 = a.latitude * .pi / 180
-        let lat2 = b.latitude * .pi / 180
-        let dLat = lat2 - lat1
-        let dLon = (b.longitude - a.longitude) * .pi / 180
-        let h = sin(dLat / 2) * sin(dLat / 2) + cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2)
-        return 2 * radius * asin(min(1, sqrt(h)))
+        Studio2Place.routeMetres(draft.chapters.compactMap(\.place))
     }
 
     /// `4 章 · 3 个地点 · 步行约 1.5 公里`.
