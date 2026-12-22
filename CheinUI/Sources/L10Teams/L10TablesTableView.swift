@@ -113,7 +113,7 @@ struct L10TablesTableView: View {
         switch kind {
         case .leader(let initial):
             Text(verbatim: initial)
-                .font(.chein(big ? .title : .subhead, weight: .semibold))
+                .font(.chein(big ? .title1 : .subhead, weight: .semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .foregroundStyle(Color.black)
                 .frame(width: seat, height: seat)
@@ -141,7 +141,7 @@ struct L10TablesTableView: View {
                 }
         case .next:
             Image(systemName: "plus")
-                .font(.chein(big ? .title : .subhead, weight: .regular))
+                .font(.chein(big ? .title1 : .subhead, weight: .regular))
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .foregroundStyle(Color.white)
                 .frame(width: seat, height: seat)
