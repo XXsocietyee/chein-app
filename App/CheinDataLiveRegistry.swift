@@ -32,6 +32,10 @@ import CheinRoute
         CheinSafetyLiveRegistration.register(session)
         CheinCommunityLiveRegistration.register(session)
         L19FinishLiveRegistration.register(session)
+        #if DEBUG
+        // `--fixture-world`: fixture data sources for the non-game domains replace the live ones (handoff/fixtures).
+        CheinDataFixtureWorldRegistration.install()
+        #endif
     }
 
     static func clear() {
