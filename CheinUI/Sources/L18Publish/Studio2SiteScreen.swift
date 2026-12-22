@@ -27,6 +27,9 @@ struct Studio2SiteScreen: View {
     @State private var route: L18Route?
     /// What happens once the visit cover is gone: its hours page, or the editor at that chapter.
     @State private var afterVisit: AfterVisit?
+    /// The list is on screen (not under the hours page, the editor or the visit): the turn to colour waits for it.
+    @State private var listVisible = false
+    @State private var forcedOpened = false
 
     private enum AfterVisit: Equatable {
         case hours(String)
@@ -59,24 +62,34 @@ struct Studio2SiteScreen: View {
             .cheinRoleBoundary(fixed: .light)
             .preferredColorScheme(.light)
             .task {
-                await model.load(state: state)
-                openForcedState()
+                // First time: load with the skeleton. Coming back: refresh quietly after pending writes.
+                await model.appear(state: state)
+                if !forcedOpened {
+                    forcedOpened = true
+                    openForcedState()
+                }
             }
             .navigationDestination(item: $hoursRoute) { item in
                 Studio2SiteHoursPage(model: model, chapterID: item.chapterID)
             }
-            .fullScreenCover(item: $visit, onDismiss: visitClosed) { current in
-                Studio2SiteVisitCover(model: model, visit: current) { end in
-                    switch end {
-                    case .kept: afterVisit = .hours(current.chapterID)
-                    case .editChapter: afterVisit = .editor(current.chapterID)
-                    case .closed: afterVisit = nil
-                    }
-                    visit = nil
-                }
-            }
+            #if os(iOS)
+            .fullScreenCover(item: $visit, onDismiss: visitClosed, content: visitCover)
+            #else
+            .sheet(item: $visit, onDismiss: visitClosed, content: visitCover)
+            #endif
             .l18Push($route)
             .accessibilityIdentifier("studio2-site")
+    }
+
+    private func visitCover(_ current: Studio2SiteVisit) -> some View {
+        Studio2SiteVisitCover(model: model, visit: current) { end in
+            switch end {
+            case .kept: afterVisit = .hours(current.chapterID)
+            case .editChapter: afterVisit = .editor(current.chapterID)
+            case .closed: afterVisit = nil
+            }
+            visit = nil
+        }
     }
 
     @ViewBuilder
@@ -122,7 +135,10 @@ struct Studio2SiteScreen: View {
                         Studio2SiteDoorCard(number: door.number, chapter: door.chapter, status: status,
                                             photo: model.photo(for: door.chapter),
                                             sample: status == .never ? nil : model.samplePictures[door.chapter.id],
-                                            fading: model.justChecked == door.chapter.id)
+                                            pending: model.justChecked == door.chapter.id,
+                                            listVisible: listVisible) {
+                            if model.justChecked == door.chapter.id { model.justChecked = nil }
+                        }
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -137,7 +153,8 @@ struct Studio2SiteScreen: View {
             .padding(.bottom, 24)
         }
         .background(.background.secondary)
-        .onDisappear { model.justChecked = nil }
+        .onAppear { listVisible = true }
+        .onDisappear { listVisible = false }
     }
 
     private func open(_ chapterID: String, status: Studio2SiteStatus) {
@@ -218,20 +235,23 @@ struct Studio2SiteDoorCard: View {
     let status: Studio2SiteStatus
     let photo: Data?
     let sample: String?
-    /// Just checked: starts grey and turns to colour.
-    let fading: Bool
+    /// Just checked: grey until the list is on screen, then it turns to colour once.
+    let pending: Bool
+    let listVisible: Bool
+    /// The turn ran (or was skipped under Reduce Motion): the list stops marking this door.
+    var turned: () -> Void = {}
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title3) private var minHeight: CGFloat = 98
     @ScaledMetric(relativeTo: .title3) private var mark: CGFloat = 40
-    @State private var coloured = true
+    @State private var ran = false
 
     private var en: Bool { lang == .en }
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
 
     private var hasPicture: Bool { status != .never && (photo != nil || sample != nil) }
-    private var grey: Bool { status == .expired || status == .answerGone || !coloured }
+    private var grey: Bool { status == .expired || status == .answerGone || (pending && !ran) }
 
     private var line: String {
         switch status {
@@ -291,10 +311,20 @@ struct Studio2SiteDoorCard: View {
         .accessibilityLabel(t("第 \(number) 章 \(chapter.title)，\(chapter.place?.name ?? "")，\(line)", "Chapter \(number) \(chapter.title), \(chapter.place?.name ?? ""), \(line)"))
         .accessibilityHint(status.counts ? t("打开营业时间", "Opens the opening hours") : t("去门口拍一张", "Starts the check at the door"))
         .accessibilityAddTraits(.isButton)
-        .onAppear {
-            guard fading, !reduceMotion else { return }
-            coloured = false
-            withAnimation(.easeOut(duration: 0.7).delay(0.15)) { coloured = true }
+        .task(id: pending && listVisible) {
+            guard pending, listVisible else {
+                if !pending { ran = false } // ready for the next check of this door
+                return
+            }
+            if reduceMotion {
+                ran = true
+                turned()
+                return
+            }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            withAnimation(.easeOut(duration: 0.7)) { ran = true }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            turned()
         }
     }
 }
@@ -330,6 +360,8 @@ struct Studio2SitePicture: View {
 
 /// The layout of the list with placeholder doors while the draft loads.
 private struct Studio2SiteLoading: View {
+    @Environment(\.cheinLang) private var lang
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -346,7 +378,7 @@ private struct Studio2SiteLoading: View {
             .padding(.horizontal, 14)
         }
         .redacted(reason: .placeholder)
-        .accessibilityLabel(Text("加载中"))
+        .accessibilityLabel(Text(lang == .en ? "Loading" : "加载中"))
         .background(.background.secondary)
     }
 }

@@ -51,8 +51,11 @@ enum Studio2SiteWheelchair: String, Codable, CaseIterable, Sendable {
 }
 
 /// The opening hours page of one place. `days` is Monday first and always seven long; nil = closed all day.
+/// Only the weekdays in `filled` were entered by the author: the others are unknown, never open or closed.
 struct Studio2SiteHours: Codable, Equatable, Sendable {
     var days: [Studio2SiteDay?]
+    /// Weekdays (0 = Monday) the author set.
+    var filled: Set<Int> = []
     /// When the player arrives, in minutes after midnight (may pass 1440 = after midnight of that night).
     var arrive: Int
     /// 没开门时去: optional.
@@ -60,9 +63,16 @@ struct Studio2SiteHours: Codable, Equatable, Sendable {
     var standAt: String
     var wheelchair: Studio2SiteWheelchair?
 
+    /// Nothing entered yet: every weekday unknown.
     static let fresh = Studio2SiteHours(
-        days: Array(repeating: Studio2SiteDay(open: 10 * 60, close: 22 * 60), count: 7),
+        days: Array(repeating: nil, count: 7), filled: [],
         arrive: 15 * 60 + 20, rainPlace: "", standAt: "", wheelchair: nil)
+
+    var closedDays: [Int] { Studio2SiteLogic.closedDays(week, at: arrive, filled: filled) }
+
+    func title(english: Bool = false) -> String {
+        Studio2SiteLogic.hoursTitle(week, at: arrive, filled: filled, english: english)
+    }
 
     /// Seven days, whatever was stored.
     var week: [Studio2SiteDay?] {
@@ -209,26 +219,39 @@ enum Studio2SiteLogic {
         return false
     }
 
-    /// The weekdays (0 = Monday) that are closed when the player arrives.
-    static func closedDays(_ days: [Studio2SiteDay?], at minute: Int) -> [Int] {
-        (0..<7).filter { !isOpen(days, weekday: $0, at: minute) }
+    static let everyDay: Set<Int> = Set(0..<7)
+
+    /// The entered weekdays (0 = Monday) that are closed when the player arrives. Unknown days are never listed.
+    static func closedDays(_ days: [Studio2SiteDay?], at minute: Int, filled: Set<Int> = everyDay) -> [Int] {
+        (0..<7).filter { filled.contains($0) && !isOpen(days, weekday: $0, at: minute) }
+    }
+
+    /// The entered weekdays that are open when the player arrives.
+    static func openDays(_ days: [Studio2SiteDay?], at minute: Int, filled: Set<Int> = everyDay) -> [Int] {
+        (0..<7).filter { filled.contains($0) && isOpen(days, weekday: $0, at: minute) }
     }
 
     static let weekdayZH = ["一", "二", "三", "四", "五", "六", "日"]
     static let weekdayEN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
-    /// 周一没开门 / 只有周六开门 / 哪天都没开门 / 每天都开门.
-    static func hoursTitle(_ days: [Studio2SiteDay?], at minute: Int, english: Bool = false) -> String {
-        let closed = closedDays(days, at: minute)
-        let open = (0..<7).filter { !closed.contains($0) }
-        if closed.count == 7 { return english ? "Closed every day" : "哪天都没开门" }
-        if closed.isEmpty { return english ? "Open every day" : "每天都开门" }
-        if closed.count > 3 {
-            return english ? "Only open " + open.map { weekdayEN[$0] }.joined(separator: ", ")
-                : "只有周" + open.map { weekdayZH[$0] }.joined(separator: "、") + "开门"
+    /// 周一没开门 / 只有周六开门 / 哪天都没开门 / 每天都开门 / 还没填几点开门.
+    /// Unknown weekdays are never called open or closed: "every day" and "only" need all seven entered.
+    static func hoursTitle(_ days: [Studio2SiteDay?], at minute: Int, filled: Set<Int> = everyDay, english: Bool = false) -> String {
+        let known = filled.intersection(everyDay)
+        if known.isEmpty { return english ? "Hours not filled in" : "还没填几点开门" }
+        let closed = closedDays(days, at: minute, filled: known)
+        let open = openDays(days, at: minute, filled: known)
+        let complete = known.count == 7
+        func list(_ days: [Int]) -> String {
+            english ? days.map { weekdayEN[$0] }.joined(separator: ", ") : days.map { weekdayZH[$0] }.joined(separator: "、")
         }
-        return english ? "Closed " + closed.map { weekdayEN[$0] }.joined(separator: ", ")
-            : "周" + closed.map { weekdayZH[$0] }.joined(separator: "、") + "没开门"
+        if open.isEmpty && complete { return english ? "Closed every day" : "哪天都没开门" }
+        if closed.isEmpty && complete { return english ? "Open every day" : "每天都开门" }
+        if closed.isEmpty { return english ? "Open " + list(open) : "周" + list(open) + "开门" }
+        if closed.count > 3 && complete && !open.isEmpty {
+            return english ? "Only open " + list(open) : "只有周" + list(open) + "开门"
+        }
+        return english ? "Closed " + list(closed) : "周" + list(closed) + "没开门"
     }
 
     /// 15:20, or 次日 1:00 past midnight.

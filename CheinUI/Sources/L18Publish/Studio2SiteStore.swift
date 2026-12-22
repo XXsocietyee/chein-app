@@ -22,9 +22,10 @@ struct Studio2SiteFile: Codable, Equatable, Sendable {
     /// Drops what no longer belongs to the draft: chapters that are gone, and checks or hours whose place changed.
     /// Returns the photo files that were dropped with them, so the store can delete them.
     mutating func prune(to draft: Studio2Draft) -> [String] {
-        let places = Dictionary(uniqueKeysWithValues: draft.chapters.compactMap { chapter in
+        // Two chapters with one id must not stop the app: the first one wins.
+        let places = Dictionary(draft.chapters.compactMap { chapter in
             chapter.place.map { (chapter.id, Studio2SiteLogic.placeKey($0)) }
-        })
+        }, uniquingKeysWith: { first, _ in first })
         var dropped: [String] = []
         for (id, check) in checks where places[id] != check.placeKey {
             if let file = check.photoFile { dropped.append(file) }
@@ -74,13 +75,24 @@ struct Studio2SiteStore: Sendable {
         try write(encoder.encode(site), to: file)
     }
 
-    /// Writes an already cleaned JPEG (`Studio2SitePhoto.clean`) for a chapter and returns its file name.
-    /// Each visit gets a new name, so a half-written photo never replaces the one a saved check points to.
-    func savePhoto(_ jpeg: Data, chapterID: String) throws -> String {
+    /// A new file name for a chapter's photo. Each visit gets its own, so a half-written photo never replaces the
+    /// one a saved check points to.
+    static func photoName(chapterID: String) throws -> String {
+        "\(try checked(chapterID))-\(UUID().uuidString).jpg"
+    }
+
+    /// Writes an already cleaned JPEG (`Studio2SitePhoto.clean`) under `name` (`photoName`).
+    func savePhoto(_ jpeg: Data, named name: String) throws {
         guard !jpeg.isEmpty else { throw Failure.emptyPhoto }
+        guard let url = photoURL(name) else { throw Failure.invalidIdentifier }
         try prepare()
-        let name = "\(try Self.checked(chapterID))-\(UUID().uuidString).jpg"
-        try write(jpeg, to: folder.appendingPathComponent(name, isDirectory: false))
+        try write(jpeg, to: url)
+    }
+
+    /// Writes an already cleaned JPEG for a chapter under a new name and returns it.
+    func savePhoto(_ jpeg: Data, chapterID: String) throws -> String {
+        let name = try Self.photoName(chapterID: chapterID)
+        try savePhoto(jpeg, named: name)
         return name
     }
 

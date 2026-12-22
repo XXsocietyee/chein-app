@@ -47,7 +47,12 @@ struct Studio2SiteVisitCover: View {
                 // The system camera fills the cover; its own Cancel closes the visit.
                 Studio2SiteCameraPicker { data in
                     showCamera = false
-                    if let data { Task { await use(data) } } else { finish(.closed) }
+                    if let data {
+                        reading = true
+                        Task { await use(data) }
+                    } else {
+                        finish(.closed)
+                    }
                 }
                 .ignoresSafeArea()
             } else {
@@ -213,58 +218,75 @@ struct Studio2SiteVisitCover: View {
         }
     }
 
-    /// No live camera: refused (say how to allow it), or none on this device. The library is always offered.
+    /// The photo step when the camera is not on screen: refused (say how to allow it), none on this device, or back
+    /// from a photo that could not be read. 拍照 is the main button whenever the camera may be used; the library is
+    /// always offered. While a photo is being cleaned, only a progress view shows.
     @ViewBuilder
     private var photoStep: some View {
-        VStack(spacing: 14) {
-            if access == .denied {
-                ContentUnavailableView {
-                    Label(t("相机没打开", "Camera is off"), systemImage: "camera")
-                } description: {
-                    Text(t("在 设置 里允许使用相机", "Allow the camera in Settings"))
-                }
-                #if os(iOS)
-                Button(t("打开设置", "Open Settings")) { Studio2SiteCamera.openSettings() }
-                    .buttonStyle(.cheinText)
-                    .frame(minHeight: 44)
-                #endif
-            } else if access == .unknown {
-                ProgressView()
-                    .frame(minHeight: 120)
-            } else {
-                ContentUnavailableView(t("拍下整个门口", "Take the whole door"), systemImage: "door.left.hand.open")
-            }
-            if access != .unknown {
-                PhotosPicker(selection: $library, matching: .images) {
-                    Label(t("从相册选一张", "Choose from library"), systemImage: "photo")
-                }
-                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                .disabled(reading)
-                #if DEBUG
-                if model.isSample {
-                    Button(t("用示例照片", "Use sample photo")) {
-                        visit.samplePicture = model.samplePictures[visit.chapterID] ?? "city-camera.jpg"
-                        visit.step = 1
+        if reading {
+            ProgressView(t("正在处理照片", "Preparing the photo"))
+                .frame(maxWidth: .infinity, minHeight: 240)
+        } else {
+            VStack(spacing: 14) {
+                if access == .denied {
+                    ContentUnavailableView {
+                        Label(t("相机没打开", "Camera is off"), systemImage: "camera")
+                    } description: {
+                        Text(t("在 设置 里允许使用相机", "Allow the camera in Settings"))
                     }
-                    .buttonStyle(.cheinText)
-                    .frame(minHeight: 44)
+                    #if os(iOS)
+                    Button(t("打开设置", "Open Settings")) { Studio2SiteCamera.openSettings() }
+                        .buttonStyle(.cheinText)
+                        .frame(minHeight: 44)
+                    #endif
+                } else if access == .unknown {
+                    ProgressView()
+                        .frame(minHeight: 120)
+                } else {
+                    ContentUnavailableView(t("拍下整个门口", "Take the whole door"), systemImage: "door.left.hand.open")
                 }
-                #endif
                 if unreadable {
                     Text(t("这张照片打不开", "This photo cannot be opened"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                if access == .allowed {
+                    Button(t("拍照", "Take photo")) {
+                        unreadable = false
+                        showCamera = true
+                    }
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                }
+                if access != .unknown {
+                    PhotosPicker(selection: $library, matching: .images) {
+                        Label(t("从相册选一张", "Choose from library"), systemImage: "photo")
+                    }
+                    .buttonStyle(CheinButtonStyle(access == .allowed ? .secondary : .primary, fullWidth: true))
+                    #if DEBUG
+                    if model.isSample {
+                        Button(t("用示例照片", "Use sample photo")) {
+                            visit.samplePicture = model.samplePictures[visit.chapterID] ?? "city-camera.jpg"
+                            visit.step = 1
+                        }
+                        .buttonStyle(.cheinText)
+                        .frame(minHeight: 44)
+                    }
+                    #endif
+                }
             }
-        }
-        .onChange(of: library) {
-            guard let item = library else { return }
-            reading = true
-            Task {
-                let data = try? await item.loadTransferable(type: Data.self)
-                library = nil
-                if let data { await use(data) } else { unreadable = true }
-                reading = false
+            .onChange(of: library) {
+                guard let item = library else { return }
+                reading = true
+                Task {
+                    let data = try? await item.loadTransferable(type: Data.self)
+                    library = nil
+                    if let data {
+                        await use(data)
+                    } else {
+                        unreadable = true
+                        reading = false
+                    }
+                }
             }
         }
     }

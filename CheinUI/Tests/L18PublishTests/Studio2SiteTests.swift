@@ -261,3 +261,102 @@ private func studio2SiteBerlin() -> Calendar {
     let store = try? Studio2SiteStore(accountID: "a", draftID: "d", root: FileManager.default.temporaryDirectory)
     #expect(store?.photoURL("../site.json") == nil)
 }
+
+// MARK: hours nobody entered
+
+@Test func studio2SiteHoursNobodyEnteredAreUnknown() {
+    var hours = Studio2SiteHours.fresh
+    #expect(hours.title() == "还没填几点开门")
+    #expect(hours.title(english: true) == "Hours not filled in")
+    #expect(hours.closedDays.isEmpty)
+    // One day entered: only that day is named, never 每天都开门 or 只有.
+    hours.days[5] = Studio2SiteDay(open: 540, close: 1320)
+    hours.filled = [5]
+    #expect(hours.title() == "周六开门")
+    hours.days[0] = nil
+    hours.filled.insert(0)
+    #expect(hours.closedDays == [0])
+    #expect(hours.title() == "周一没开门")
+    // Five closed but two unknown: no "只有".
+    hours.filled = [0, 1, 2, 3, 5]
+    hours.days[1] = nil; hours.days[2] = nil; hours.days[3] = nil
+    hours.days[5] = nil
+    #expect(hours.title() == "周一、二、三、四、六没开门")
+}
+
+// MARK: the model: coming back while a write is slow, and the wheelchair answer
+
+@MainActor
+private func studio2SiteModelOnDisk() async throws -> (Studio2SiteModel, URL) {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("studio2-site-\(UUID().uuidString)", isDirectory: true)
+    let draft = Studio2Draft(id: "d1", title: "雨夜的来信", chapters: [studio2SiteChapter()])
+    try Studio2DraftStore(accountID: "acct_1", root: root).save(draft)
+    let model = Studio2SiteModel(draftID: "d1", accountID: "acct_1", root: root)
+    await model.appear()
+    return (model, root)
+}
+
+@MainActor
+@Test func studio2SiteComingBackDuringASlowWriteKeepsTheChange() async throws {
+    let (model, root) = try await studio2SiteModelOnDisk()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(model.phase == .ready)
+    model.beforeWrite = { try? await Task.sleep(nanoseconds: 400_000_000) }
+
+    var hours = Studio2SiteHours.fresh
+    hours.rainPlace = "二楼走廊"
+    hours.days[0] = Studio2SiteDay(open: 600, close: 1260)
+    hours.filled = [0]
+    // Leaving the hours page starts the save…
+    let saving = Task { await model.keepHours(hours, chapterID: "c3") }
+    while model.hours("c3") != hours { await Task.yield() }
+    // …and the list appears again before the disk has it.
+    await model.appear()
+    #expect(model.phase == .ready) // no skeleton
+    #expect(model.hours("c3") == hours)
+    #expect(await saving.value)
+    // A second change after coming back is not overwritten by anything older.
+    var later = hours
+    later.standAt = "门口右手边"
+    #expect(await model.keepHours(later, chapterID: "c3"))
+    await model.appear()
+    #expect(model.hours("c3") == later)
+    let disk = try Studio2SiteStore(accountID: "acct_1", draftID: "d1", root: root).load()
+    #expect(disk.hours["c3"]?.hours == later)
+}
+
+@MainActor
+@Test func studio2SiteWheelchairAnswerFillsAnEmptyHoursRow() async throws {
+    let (model, root) = try await studio2SiteModelOnDisk()
+    defer { try? FileManager.default.removeItem(at: root) }
+    var visit = try #require(model.visit(for: "c3"))
+    visit.photo = nil
+    visit.step = 1
+    visit.answer(true)
+    visit.answer(true)
+    visit.answer(false) // 轮椅进不去
+    #expect(visit.isDone)
+    #expect(await model.keep(visit))
+    #expect(model.hours("c3").wheelchair == .steps)
+    #expect(model.status(model.draft.chapters[0]).counts)
+    // An answer the author already set is not replaced.
+    var set = model.hours("c3")
+    set.wheelchair = .oneStep
+    #expect(await model.keepHours(set, chapterID: "c3"))
+    var again = try #require(model.visit(for: "c3"))
+    again.step = 1
+    again.answer(true); again.answer(true); again.answer(true)
+    #expect(await model.keep(again))
+    #expect(model.hours("c3").wheelchair == .oneStep)
+    // Nothing was claimed about opening hours.
+    #expect(model.hours("c3").filled.isEmpty)
+}
+
+@Test func studio2SitePruneSurvivesTwoChaptersWithOneID() {
+    var file = Studio2SiteFile()
+    let a = studio2SiteChapter(id: "same")
+    let b = studio2SiteChapter(id: "same", place: studio2SitePlace("外白渡桥", latitude: 31.2449, longitude: 121.4904))
+    file.checks["same"] = Studio2SiteCheck(chapterID: "same", placeKey: Studio2SiteLogic.placeKey(a.place!), checkedAt: Date(), photoFile: nil, answers: [:])
+    _ = file.prune(to: Studio2Draft(id: "d1", chapters: [a, b]))
+    #expect(file.checks["same"] != nil) // the first chapter wins; no crash
+}

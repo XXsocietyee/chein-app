@@ -33,8 +33,9 @@ struct Studio2SiteHoursPage: View {
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
     private var week: [Studio2SiteDay?] { hours.week }
     private var axis: ClosedRange<Int> { Studio2SiteLogic.axis(week) }
-    private var closed: [Int] { Studio2SiteLogic.closedDays(week, at: hours.arrive) }
-    private var title: String { Studio2SiteLogic.hoursTitle(week, at: hours.arrive, english: en) }
+    private var closed: [Int] { hours.closedDays }
+    private var title: String { hours.title(english: en) }
+    private func isFilled(_ index: Int) -> Bool { hours.filled.contains(index) }
     private var names: [String] { en ? Studio2SiteLogic.weekdayEN : Studio2SiteLogic.weekdayZH }
     private var arriveText: String { Studio2SiteLogic.clock(hours.arrive, english: en) }
 
@@ -99,9 +100,16 @@ struct Studio2SiteHoursPage: View {
             .padding(.bottom, 8)
         }
         .sheet(item: $editing) { edit in
-            Studio2SiteDaySheet(weekday: edit.weekday, start: week[edit.weekday]) { day in
+            Studio2SiteDaySheet(weekday: edit.weekday, start: week[edit.weekday], filled: isFilled(edit.weekday),
+                                offerSame: hours.filled.isEmpty) { day, sameEveryDay in
                 hours.days = week
-                hours.days[edit.weekday] = day
+                if sameEveryDay {
+                    hours.days = Array(repeating: day, count: 7)
+                    hours.filled = Studio2SiteLogic.everyDay
+                } else {
+                    hours.days[edit.weekday] = day
+                    hours.filled.insert(edit.weekday)
+                }
                 hours.arrive = Studio2SiteLogic.snappedArrival(hours.arrive, axis: Studio2SiteLogic.axis(hours.week))
             }
         }
@@ -123,7 +131,12 @@ struct Studio2SiteHoursPage: View {
         Chart {
             ForEach(0..<7, id: \.self) { index in
                 let stretches = bars(index)
-                if stretches.isEmpty {
+                if !isFilled(index) {
+                    // Not filled in: a light, empty bar. Never drawn as open or closed.
+                    BarMark(x: .value("day", names[index]), yStart: .value("time", -axis.upperBound), yEnd: .value("time", -axis.lowerBound), width: .fixed(20))
+                        .foregroundStyle(Color.secondary.opacity(0.06))
+                        .cornerRadius(10)
+                } else if stretches.isEmpty {
                     BarMark(x: .value("day", names[index]), yStart: .value("time", -axis.upperBound), yEnd: .value("time", -axis.lowerBound), width: .fixed(20))
                         .foregroundStyle(Color.secondary.opacity(0.12))
                         .cornerRadius(10)
@@ -190,14 +203,16 @@ struct Studio2SiteHoursPage: View {
                     editing = Studio2SiteDayEdit(weekday: index)
                 } label: {
                     Text(names[index])
-                        .font(.subheadline.weight(closed.contains(index) ? .regular : .semibold))
-                        .foregroundStyle(closed.contains(index) ? Color.secondary : Color.primary)
+                        .font(.subheadline.weight(closed.contains(index) || !isFilled(index) ? .regular : .semibold))
+                        .foregroundStyle(closed.contains(index) || !isFilled(index) ? Color.secondary : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(t("周\(Studio2SiteLogic.weekdayZH[index])，\(Studio2SiteLogic.dayText(week[index]))", "\(Studio2SiteLogic.weekdayEN[index]), \(Studio2SiteLogic.dayText(week[index], english: true))"))
-                .accessibilityValue(closed.contains(index) ? t("那时没开门", "closed then") : t("那时开门", "open then"))
+                .accessibilityLabel(isFilled(index)
+                    ? t("周\(Studio2SiteLogic.weekdayZH[index])，\(Studio2SiteLogic.dayText(week[index]))", "\(Studio2SiteLogic.weekdayEN[index]), \(Studio2SiteLogic.dayText(week[index], english: true))")
+                    : t("周\(Studio2SiteLogic.weekdayZH[index])，未填", "\(Studio2SiteLogic.weekdayEN[index]), not filled in"))
+                .accessibilityValue(!isFilled(index) ? "" : closed.contains(index) ? t("那时没开门", "closed then") : t("那时开门", "open then"))
                 .accessibilityHint(t("改营业时间", "Edit hours"))
             }
         }
@@ -233,17 +248,22 @@ struct Studio2SiteDayEdit: Identifiable {
 /// One weekday's hours: open or closed, from and to (to may be next day), and an optional break.
 struct Studio2SiteDaySheet: View {
     let weekday: Int
-    let done: (Studio2SiteDay?) -> Void
+    /// The first day set on this page: offer 每天都一样 for the other six.
+    let offerSame: Bool
+    let done: (Studio2SiteDay?, Bool) -> Void
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @State private var isOpen: Bool
     @State private var day: Studio2SiteDay
+    @State private var sameEveryDay = false
 
-    init(weekday: Int, start: Studio2SiteDay?, done: @escaping (Studio2SiteDay?) -> Void) {
+    init(weekday: Int, start: Studio2SiteDay?, filled: Bool, offerSame: Bool, done: @escaping (Studio2SiteDay?, Bool) -> Void) {
         self.weekday = weekday
+        self.offerSame = offerSame
         self.done = done
-        _isOpen = State(initialValue: start != nil)
+        // A day not filled in yet starts as open 10:00–22:00 for the author to adjust; it counts only after 好.
+        _isOpen = State(initialValue: !filled || start != nil)
         _day = State(initialValue: start ?? Studio2SiteDay(open: 10 * 60, close: 22 * 60))
     }
 
@@ -279,6 +299,12 @@ struct Studio2SiteDaySheet: View {
                         }
                     }
                 }
+                if offerSame {
+                    Section {
+                        Toggle(t("每天都一样", "Same every day"), isOn: $sameEveryDay)
+                            .toggleStyle(.chein)
+                    }
+                }
                 if isOpen {
                     Section {
                         Toggle(t("中间休息", "Break"), isOn: hasBreak)
@@ -308,7 +334,7 @@ struct Studio2SiteDaySheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(t("好", "Done")) {
-                        done(isOpen ? day : nil)
+                        done(isOpen ? day : nil, offerSame && sameEveryDay)
                         dismiss()
                     }
                 }
