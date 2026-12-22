@@ -81,6 +81,8 @@ struct L10TablesMember: Equatable {
     let name: String
     /// Prototype picture path; nil in a live build (the server sends no faces).
     var picture: String?
+    /// This member is me (/api/team/info lists me among the members; I am not one more).
+    var isMe = false
 }
 
 enum L10TablesSeat: Equatable {
@@ -100,8 +102,16 @@ enum L10TablesSeat: Equatable {
 
 extension L10TablesTeam {
     /// What every seat shows. Faces of the others appear only when `mine == .joined`; never before the yes.
+    /// Joined with the member list from /api/team/info: the list already contains me, so nobody is counted twice.
     func seats(mine: L10TablesMine, members: [L10TablesMember] = []) -> [L10TablesSeat] {
-        (0..<size).map { index in
+        if mine == .joined, !members.isEmpty {
+            return (0..<size).map { index in
+                guard index < members.count else { return .free }
+                let member = members[index]
+                return member.isMe ? .me(waiting: false) : .member(name: member.name, picture: member.picture)
+            }
+        }
+        return (0..<size).map { index in
             if mine.seated && index == taken { return .me(waiting: mine == .asking) }
             if index < taken {
                 if mine == .joined, index < members.count { return .member(name: members[index].name, picture: members[index].picture) }
@@ -110,38 +120,51 @@ extension L10TablesTeam {
             return !mine.seated && index == taken ? .next : .free
         }
     }
+
+    /// Free seats as the page says them. Joined with /info: size minus the members (me among them).
+    /// Joined before /info answered: my seat is drawn after the taken ones, so one fewer.
+    func spotsLeft(mine: L10TablesMine, members: [L10TablesMember] = []) -> Int {
+        guard mine.seated else { return missing }
+        if mine == .joined, !members.isEmpty { return max(0, size - members.count) }
+        return max(0, size - taken - 1)
+    }
 }
 
 // MARK: - words (zh-Hans from the spec, en alongside)
 
 enum L10TablesWords {
-    /// 还差 N 人 / 人齐了.
+    /// 剩余 N 位 / 已满.
     static func missing(_ count: Int) -> CheinCopy {
-        switch count {
-        case ..<1: return CheinCopy(zh: "人齐了", en: "Team is full")
-        case 1: return CheinCopy(zh: "还差 1 人", en: "1 more needed")
-        default: return CheinCopy(zh: "还差 \(count) 人", en: "\(count) more needed")
-        }
+        count < 1 ? full : CheinCopy(zh: "剩余 \(count) 位", en: count == 1 ? "1 spot left" : "\(count) spots left")
     }
 
-    static func leads(_ leader: String) -> CheinCopy { CheinCopy(zh: "\(leader)带队", en: "Led by \(leader)") }
-    static func waiting(_ leader: String) -> CheinCopy { CheinCopy(zh: "等\(leader)同意", en: "Waiting for \(leader)") }
-    static let joined = CheinCopy(zh: "你在这一队了", en: "You're on this team")
-    static let refused = CheinCopy(zh: "这一队没有同意", en: "This team said no")
-    static let full = CheinCopy(zh: "满了", en: "Full")
-    /// A request that did not reach the server (or came back refused for a reason other than the seat).
-    static let failed = CheinCopy(zh: "没成，再试一次", en: "Didn't go through. Try again.")
-    /// Someone took the last seat while my request travelled.
-    static let justFull = CheinCopy(zh: "刚刚满了", en: "Just filled up")
-    static let elsewhere = CheinCopy(zh: "看看别的桌子", en: "Try another table")
-    static let myTeam = CheinCopy(zh: "我的这一队", en: "My team")
+    static func leads(_ leader: String) -> CheinCopy { CheinCopy(zh: "队长 \(leader)", en: "Captain \(leader)") }
+    static let pending = CheinCopy(zh: "待确认", en: "Pending")
+    static let joined = CheinCopy(zh: "已加入", en: "Joined")
+    static let refused = CheinCopy(zh: "未通过", en: "Not approved")
+    static let full = CheinCopy(zh: "已满", en: "Full")
+    static let failed = CheinCopy(zh: "未成功，请重试", en: "Failed. Try again")
+    static let unconfirmed = CheinCopy(zh: "未确认", en: "Not confirmed")
+    static let refresh = CheinCopy(zh: "刷新", en: "Refresh")
+    static let myTeam = CheinCopy(zh: "我的队伍", en: "My team")
+    static let create = CheinCopy(zh: "创建队伍", en: "Create team")
+    static let withdraw = CheinCopy(zh: "撤回申请", en: "Withdraw")
+    static let invite = CheinCopy(zh: "邀请好友", en: "Invite")
+    static let back = CheinCopy(zh: "返回", en: "Back")
+    static let ended = CheinCopy(zh: "已结束", en: "Ended")
+    static let noSpots = CheinCopy(zh: "暂无空位", en: "No spots")
+    static let noTeams = CheinCopy(zh: "暂无队伍", en: "No teams")
+    static let ticketValid = CheinCopy(zh: "票仍有效", en: "Your ticket stays valid")
+    static let leave = CheinCopy(zh: "退出队伍", en: "Leave team")
+    static let disband = CheinCopy(zh: "解散队伍", en: "Disband team")
+    static func applicant(_ name: String) -> CheinCopy { CheinCopy(zh: "申请人 \(name)", en: "Applicant \(name)") }
 
-    /// What VoiceOver reads for a table (the picture itself is hidden).
+    /// What VoiceOver reads for a table (the picture itself is hidden). VoiceOver labels stay complete.
     static func sentence(_ team: L10TablesTeam, mine: L10TablesMine) -> CheinCopy {
-        var zh = "\(team.title)，\(team.leader)带队，\(team.taken) 人，一共 \(team.size) 个位子"
-        var en = "\(team.title), led by \(team.leader), \(team.taken) of \(team.size) seats taken"
+        var zh = "\(team.title)，队长 \(team.leader)，\(team.taken) 人，一共 \(team.size) 个位子"
+        var en = "\(team.title), captain \(team.leader), \(team.taken) of \(team.size) seats taken"
         if team.full {
-            zh += "，满了"
+            zh += "，已满"
             en += ", full"
         } else if let distance = team.distance {
             zh += "，离你 \(distance)"
@@ -149,11 +172,11 @@ enum L10TablesWords {
         }
         switch mine {
         case .asking:
-            zh += "，等\(team.leader)同意"
-            en += ", waiting for \(team.leader)"
+            zh += "，待确认"
+            en += ", pending"
         case .joined:
-            zh += "，你在这一队"
-            en += ", you're on this team"
+            zh += "，已加入"
+            en += ", joined"
         case .refused, .none:
             break
         }
@@ -169,6 +192,8 @@ enum L10TablesAnswer: Equatable {
     /// Back to no request (withdrawn).
     case cleared
     case failed(CheinCopy)
+    /// The request was sent and its outcome is not known: /api/team/my decides, never a second tap.
+    case unconfirmed
     case signedOut
 
     /// /api/team/apply. `.done` only means the request arrived; nothing has colour yet.
@@ -176,22 +201,25 @@ enum L10TablesAnswer: Equatable {
         switch result {
         case .done: return .asking
         case .signedOut: return .signedOut
-        case .rejected, .notSent, .unknown: return .failed(L10LiveCopy.writeFailure(result))
+        case .unknown: return .unconfirmed
+        case .rejected, .notSent: return .failed(L10LiveCopy.writeFailure(result))
         }
     }
 
-    /// /api/team/withdraw.
+    /// /api/team/withdraw. Whatever it says, /api/team/my is read afterwards: the leader may have said yes meanwhile.
     static func afterWithdraw(_ result: L10TeamWriteResult) -> L10TablesAnswer {
         switch result {
         case .done: return .cleared
         case .signedOut: return .signedOut
-        case .rejected, .notSent, .unknown: return .failed(L10LiveCopy.writeFailure(result))
+        case .unknown: return .unconfirmed
+        case .rejected, .notSent: return .failed(L10LiveCopy.writeFailure(result))
         }
     }
 
-    /// Where I am with `teamID`, from /api/team/my (+ my applications) and the nearby row's `applied`.
-    static func mine(teamID: Int, rows: [L10TeamRowData], applied: Bool) -> L10TablesMine {
-        guard let row = rows.first(where: { $0.id == teamID }) else { return applied ? .asking : .none }
+    /// Where I am with `teamID`. Order: /api/team/my, then the answer to my own last write (`local`), then the nearby
+    /// row's `applied` (which can be older than my withdrawal).
+    static func mine(teamID: Int, rows: [L10TeamRowData], local: L10TablesMine? = nil, applied: Bool) -> L10TablesMine {
+        guard let row = rows.first(where: { $0.id == teamID }) else { return local ?? (applied ? .asking : .none) }
         switch row.group {
         case .lead, .ok: return .joined
         case .wait: return .asking
@@ -234,6 +262,18 @@ struct L10TablesGate: Equatable {
     mutating func end() { sending = nil }
 }
 
+/// Answers that started before the last write are dropped: a slow read never puts an old state back.
+struct L10TablesFreshness: Equatable {
+    private(set) var writes = 0
+
+    mutating func wrote() { writes += 1 }
+
+    /// The stamp a read takes when it starts.
+    var stamp: Int { writes }
+
+    func isCurrent(_ stamp: Int) -> Bool { stamp == writes }
+}
+
 /// The team name typed on the table: counted in characters (an emoji is one), never cut while it is typed.
 enum L10TablesName {
     static let limit = 12
@@ -253,6 +293,26 @@ enum L10TablesCode {
     /// Capitals and digits only; spaces and dashes are dropped; at most six.
     static func clean(_ raw: String) -> String {
         String(raw.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(6))
+    }
+
+    /// Exactly six letters or digits (spaces and dashes allowed between them).
+    static func exact(_ raw: String) -> String? {
+        let bare = raw.uppercased().filter { $0 != " " && $0 != "-" }
+        guard bare.count == 6, bare.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        return bare
+    }
+
+    /// A scanned QR code: exactly six characters, or our own join link (`…pages/team/join/index?code=` or
+    /// `https://www.chengyinhub.com/team/join?code=`). Any other code or web address is not recognised.
+    static func fromScan(_ value: String) -> String? {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let code = exact(text) { return code }
+        guard let parts = URLComponents(string: text) else { return nil }
+        let path = parts.path.hasPrefix("/") ? parts.path : "/" + parts.path
+        let ours = path.hasSuffix("/pages/team/join/index")
+            || (path == "/team/join" && (parts.host ?? "").lowercased().hasSuffix("chengyinhub.com"))
+        guard ours, let raw = parts.queryItems?.first(where: { $0.name == "code" })?.value else { return nil }
+        return exact(raw)
     }
 }
 
