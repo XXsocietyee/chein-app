@@ -7,6 +7,9 @@ import Testing
     func searchSubmitted(results: Int?, categoryID: Int?) {}
     func topicPosterSaved(id: Int, saved: Bool) {}
     func postLinkCopied(id: Int) {}
+    func cityGameStarted(game: String, resumed: Bool) {}
+    func cityGameFinished(game: String) {}
+    func cityGameFailed(game: String, reason: String) {}
 }
 
 @MainActor @Suite(.serialized) struct CheinUsageTests {
