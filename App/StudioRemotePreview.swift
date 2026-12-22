@@ -249,7 +249,12 @@ extension StudioRemoteReport {
                 let report: StudioRemoteReport = try await api.send(.preview(story))
                 guard !Task.isCancelled, api.current, api.revision == viewer else { return }
                 guard report.matches(story) else { throw APIError.malformedResponse }
-                result = report
+                // A route survey started on this device adds the walking and opening-hours checks.
+                let survey = (try? StudioRouteSurveyRecord.load(story)).flatMap { saved in
+                    (try? StudioRouteSurveyRecord(story)) == saved ? nil : saved
+                }
+                let local = StudioTrialSimulation(story: story, record: survey).report
+                result = report.applyingLocalChecks(local, for: story)
                 if !report.advice(for: story).isEmpty { marks = try? StudioAdviceMarks(api: api, story: story) }
             } catch {
                 if !Task.isCancelled { failed = true }

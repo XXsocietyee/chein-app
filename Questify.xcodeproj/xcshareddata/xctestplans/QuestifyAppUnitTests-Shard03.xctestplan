@@ -634,6 +634,7 @@
         "StudioRouteSurveyTests",
         "StudioSiteBindingHoursTests",
         "StudioSiteTests",
+        "StudioStoryValidatorTests",
         "StudioTrialPanelTests",
         "StudioVaultTests",
         "SupportTicketR463HostTests",
