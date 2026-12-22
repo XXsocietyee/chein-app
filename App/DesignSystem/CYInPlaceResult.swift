@@ -479,38 +479,3 @@ struct CYStreakRow: View {
 
 // MARK: - Moment seal
 
-/// `Moment/Art` Seal at 96 pt (skill-r2 SR2-07 / SR2-11): the one playful object of a result moment (结算, 俱乐部已创建).
-/// Lands from 1.6× and −24° to 1× and −8° on `CYMotion.celebrate`, with one heavy impact. Reduce Motion: it fades in place.
-struct CYMomentSeal: View {
-    let text: Text
-    let landed: Bool
-    private static func didLand(_ old: Bool, _ new: Bool) -> Bool { new }
-    @QuestifyReduceMotion private var reduceMotion
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 96
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                .fill(LinearGradient(colors: [CYCityPalette.coin, CYCityPalette.gold], startPoint: .top, endPoint: .bottom))
-            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.5), lineWidth: 3)
-            RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
-                .strokeBorder(Color.black.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                .padding(size * 0.1)
-            text
-                .cyText(.sectionTitle)
-                .foregroundStyle(Color.black.opacity(0.75))
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-                .padding(.horizontal, size * 0.14)
-        }
-        .frame(width: size, height: size)
-        .rotationEffect(.degrees(landed || reduceMotion ? -8 : -24))
-        .scaleEffect(landed || reduceMotion ? 1 : 1.6)
-        .opacity(landed ? 1 : 0)
-        .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
-        .animation(reduceMotion ? CYMotion.fade : CYMotion.celebrate, value: landed)
-        .cyHaptic(.impactHeavy, trigger: landed, where: Self.didLand)
-        .accessibilityHidden(true)
-    }
-}
