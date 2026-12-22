@@ -964,7 +964,7 @@ struct L17TopicDetail: View {
         var items: [(String, CheinCopy, CheinCopy)] = []
         if stationCount > 0 { items.append(("\(stationCount)", L17Copy("站", ""), L17Copy("站点", "Stops"))) }
         if routeKm > 0 {
-            items.append((routeKm.formatted(.number.precision(.fractionLength(0...1))), L17Copy("公里", "km"), L17Copy("全程", "Distance")))
+            items.append((L17Live.kilometres(routeKm), L17Copy("公里", "km"), L17Copy("全程", "Distance")))
         }
         if topic.hours > 0 { items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time"))) }
         if let level = topic.difficulty { items.append((level.text(lang), L17Copy("", ""), L17Copy("难度", "Difficulty"))) }
@@ -3423,7 +3423,7 @@ struct L17TopicTickets: View {
         var items: [(String, CheinCopy)] = []
         if topic.hours > 0 { items.append(("\(topic.hours * 60)", L17Copy("分钟", "min"))) }
         let km = topic.km > 0 ? topic.km : (provider == nil ? (L17TdSampleRoute.km[topic.id] ?? 0) : 0)
-        if km > 0 { items.append((km.formatted(.number.precision(.fractionLength(0...2))), L17Copy("公里", "km"))) }
+        if km > 0 { items.append((L17Live.kilometres(km), L17Copy("公里", "km"))) }
         if provider != nil {
             if topic.nodes > 0 { items.append(("\(topic.nodes)", L17Copy("站", "stops"))) }
         } else {
