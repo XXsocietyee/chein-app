@@ -742,6 +742,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
                 return true
             }
             guard reviewed else { return U3ChatLiveSend(clientID: nil, result: .failed) }
+        case .held:
+            // A request from before this page is only checked again or let go, never sent as a new one.
+            return U3ChatLiveSend(clientID: nil, result: .failed)
         case .route(let route):
             // As MessagingHistoryView.sendPickedRoute: the reviewed share source when the engine reads it, else the plain card.
             if owner.writer.canSendRoute && owner.writer.canReadRouteShareSource {
@@ -829,6 +832,69 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         default:
             // Submitting, unknown or anything else: no answer means not confirmed.
             return U3ChatLiveSend(clientID: clientID, result: .notConfirmed)
+        }
+    }
+
+    func held(conversationID id: Int) -> [U3ChatLiveHeld] {
+        sync()
+        guard let session, session.account != nil, let identity = session.messagingReader.identity else { return [] }
+        var out: [U3ChatLiveHeld] = []
+        // Text: MessageActionCoordinator keeps its one intent in memory for the app run (not across a restart).
+        if let sender = session.messageSender(for: id), let clientID = sender.pendingClientMessageID, let text = sender.pendingText {
+            switch sender.visibleState {
+            case .sending, .outcomeUnknown:
+                _ = ledger.begin(owner: String(identity.accountID), conversation: String(id), id: clientID)
+                out.append(U3ChatLiveHeld(clientID: clientID, kind: .text(text), refused: false))
+            default:
+                break
+            }
+        }
+        // Attachments: IMExpandedCoordinator, restored from its journal after a restart as outcomeUnknown.
+        if let owner = session.imExpandedCoordinator(for: id), owner.isCurrent {
+            let intent: IMOutgoingIntent?
+            let refused: Bool
+            switch owner.visibleState {
+            case .submitting(.send(let value)): intent = value; refused = false
+            case .outcomeUnknown(.send(let value)):
+                intent = value
+                if case .image = value.payload { refused = owner.ordinaryReceiptState == .notFound } else { refused = false }
+            case .rejected(.send(let value)): intent = value; refused = true
+            default: intent = nil; refused = false
+            }
+            if let intent {
+                heldAttachment[id] = intent.clientMessageID
+                let kind: U3ChatLiveHeld.Kind
+                switch intent.payload {
+                case .image: kind = .picture
+                case .route(let topicID): kind = .route(U3ChatLiveRoute(topicID: topicID, title: ""))
+                case .voice: kind = .other("语音")
+                case .file: kind = .other("文件")
+                case .video: kind = .other("视频")
+                case .staticLocation, .location: kind = .other("位置")
+                }
+                out.append(U3ChatLiveHeld(clientID: intent.clientMessageID, kind: kind, refused: refused))
+            }
+        }
+        return out
+    }
+
+    func letGo(clientID: String, conversationID id: Int) -> Bool {
+        sync()
+        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else { return false }
+        // A picture: the upload owner lets the send owner go first, then settles its own reservation.
+        if case .image? = Self.heldIntent(owner)?.payload, let upload = session.imImageUploadCoordinator(for: id) {
+            guard upload.discardRefused(clientMessageID: clientID) else { return false }
+        } else {
+            guard owner.discardRefusedSend(clientMessageID: clientID) else { return false }
+        }
+        if heldAttachment[id] == clientID { heldAttachment[id] = nil }
+        return true
+    }
+
+    private static func heldIntent(_ owner: IMExpandedCoordinator) -> IMOutgoingIntent? {
+        switch owner.visibleState {
+        case .outcomeUnknown(.send(let intent)), .rejected(.send(let intent)), .submitting(.send(let intent)): return intent
+        default: return nil
         }
     }
 

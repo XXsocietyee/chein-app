@@ -173,7 +173,13 @@ struct U3ChannelChatView: View {
                 if !failedUnconfirmed, !live.isOn || live.canDiscard(failedID ?? "") {
                     Button(session.text(CheinCopy(zh: "删除", en: "Delete")), role: .destructive) {
                         guard let failedID else { return }
-                        if live.isOn { live.discard(failedID) } else { model.messages.removeAll { $0.id == failedID } }
+                        if live.isOn {
+                            if !live.discard(failedID) {
+                                session.toast(CheinCopy(zh: "没有删除，请再试一次", en: "Couldn't delete it. Try again"), haptic: .error)
+                            }
+                        } else {
+                            model.messages.removeAll { $0.id == failedID }
+                        }
                     }
                 }
             } message: {

@@ -95,6 +95,15 @@ private final class FakeChatData: U3ChatLiveData {
     func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach { offers }
     func pickPicture(conversationID: Int) async -> Data? { picked }
     var routePages: [U3ChatLiveRoutePage?] = []
+    var heldRequests: [U3ChatLiveHeld] = []
+    var letGoAnswer = true
+    private(set) var letGoIDs: [String] = []
+    func held(conversationID: Int) -> [U3ChatLiveHeld] { heldRequests }
+    func letGo(clientID: String, conversationID: Int) -> Bool {
+        letGoIDs.append(clientID)
+        if letGoAnswer { heldRequests.removeAll { $0.clientID == clientID } }
+        return letGoAnswer
+    }
     func routes(keyword: String, page: Int, conversationID: Int) async -> U3ChatLiveRoutePage? {
         routePages.isEmpty ? nil : routePages.removeFirst()
     }
@@ -831,4 +840,71 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     // The re-read started before the send and answers after it, without the new message.
     let merged = U3ChatLiveStore.merged([text(1, "a"), text(2, "b"), text(9, "刚发的", from: me)], [text(2, "b"), text(3, "c")], mode: .latest)
     #expect(merged.map(\.id) == [1, 2, 3, 9])
+}
+
+// MARK: - Held requests (ui-3 on #783, A to C)
+
+@MainActor
+@Test func aHeldPictureComesBackAsOneRowAndACheckLeavesOneMessage() async {
+    let data = FakeChatData()
+    let sent = U3ChatLiveMessage(id: 50, sender: me, body: .picture, sentAt: nil)
+    data.latestPages = [page([text(1, "a")]), page([text(1, "a"), sent])]
+    data.heldRequests = [U3ChatLiveHeld(clientID: "h1", kind: .picture, refused: false)]
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "h1", result: .sent(sent))]
+    let (store, box) = await openStore(data)
+    #expect(store.pending.count == 1)
+    #expect(store.pending[0].clientID == "h1")
+    #expect(store.sendState(store.pending[0].localID) == .notConfirmed)
+    #expect(box.messages.last?.kind == .image)
+    #expect(box.messages.last?.src == U3ChatLive.noCover)
+    // Opening again does not add a second row for the same request.
+    await store.open()
+    #expect(store.pending.count == 1)
+    // 再查一次 finds it: exactly one message, no second bubble.
+    await store.retry(store.pending[0].localID)
+    #expect(data.retriedAttachments == ["h1"])
+    #expect(store.pending.isEmpty)
+    #expect(box.messages.filter { $0.id == "live-50" }.count == 1)
+}
+
+@MainActor
+@Test func aRefusedHeldPictureCanBeDeletedAndFreesPlus() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.heldRequests = [U3ChatLiveHeld(clientID: "nf", kind: .picture, refused: true)]
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "new", result: .sent(U3ChatLiveMessage(id: 51, sender: me, body: .picture, sentAt: nil)))]
+    let (store, _) = await openStore(data)
+    let local = store.pending[0].localID
+    #expect(store.sendState(local) == .failed)
+    #expect(store.canDiscard(local))
+    #expect(store.discard(local))
+    #expect(data.letGoIDs == ["nf"])
+    #expect(store.pending.isEmpty)
+    // ＋ is free again.
+    #expect(await store.sendPicture() == .sent(U3ChatLiveMessage(id: 51, sender: me, body: .picture, sentAt: nil)))
+}
+
+@MainActor
+@Test func anEngineThatHoldsOnKeepsTheRow() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.heldRequests = [U3ChatLiveHeld(clientID: "r1", kind: .route(U3ChatLiveRoute(topicID: 3, title: "")), refused: true)]
+    data.letGoAnswer = false
+    let (store, box) = await openStore(data)
+    #expect(box.messages.last?.kind == .route)
+    #expect(store.discard(store.pending[0].localID) == false)
+    #expect(store.pending.count == 1)
+}
+
+@MainActor
+@Test func aHeldTextComesBackAndIsCheckedWithItsID() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.heldRequests = [U3ChatLiveHeld(clientID: "t1", kind: .text("还在吗"), refused: false)]
+    let (store, box) = await openStore(data)
+    #expect(box.messages.last?.text.zh == "还在吗")
+    #expect(await store.send("新的") == .busy)
+    await store.retry(store.pending[0].localID)
+    #expect(data.retriedIDs == ["t1"])
+    #expect(data.retriedRefused == [false])
 }

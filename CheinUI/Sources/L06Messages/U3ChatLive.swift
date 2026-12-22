@@ -254,6 +254,33 @@ public struct U3ChatLiveRoutePage: Sendable, Equatable {
 public enum U3ChatLiveAttachment: Sendable, Equatable {
     case picture(Data)
     case route(U3ChatLiveRoute)
+    /// A request the engine still holds from before this page (a voice, file or place from the old screen, say):
+    /// it can only be checked again or deleted, never sent as a new one.
+    case held(String)
+}
+
+/// A request the engines still hold for this chat when the page opens (another visit, or after a restart for the
+/// journal-backed ones). The page shows it as a row so it can be checked or deleted, instead of blocking ＋ unseen.
+public struct U3ChatLiveHeld: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        case text(String)
+        /// No bytes any more: drawn as a grey tile with 图片.
+        case picture
+        case route(U3ChatLiveRoute)
+        /// What the old screen sent (voice, file, place…), by a short label.
+        case other(String)
+    }
+
+    public let clientID: String
+    public let kind: Kind
+    /// The server refused it, or said it does not have it: 重新发送 / 删除. Otherwise not confirmed: 再查一次.
+    public let refused: Bool
+
+    public init(clientID: String, kind: Kind, refused: Bool) {
+        self.clientID = clientID
+        self.kind = kind
+        self.refused = refused
+    }
 }
 
 /// What ＋ can send in this chat. A team's chat never offers routes.
@@ -356,6 +383,10 @@ public protocol U3ChatLiveData: AnyObject {
     func pickPicture(conversationID: Int) async -> Data?
     /// Themes for the route sheet (`page` from 1), the same read as the old screen's route picker. nil = failed.
     func routes(keyword: String, page: Int, conversationID: Int) async -> U3ChatLiveRoutePage?
+    /// What the engines still hold for this chat (unanswered or refused requests), read when the page opens.
+    func held(conversationID: Int) -> [U3ChatLiveHeld]
+    /// Lets the engine go of a refused attachment request (`discardRefusedSend`): nothing is sent. False = it holds on.
+    func letGo(clientID: String, conversationID: Int) -> Bool
     /// Sends a picture (the one just picked) or a route through the engine.
     func send(_ attachment: U3ChatLiveAttachment, conversationID: Int) async -> U3ChatLiveSend
     /// The engine's own retry for an attachment: it checks the receipt first and sends the same request again only
@@ -828,6 +859,7 @@ final class U3ChatLiveStore: ObservableObject {
             lastRead = now()
             apply(page, mode: .replace)
             phase = .ready
+            restoreHeld()
             push()
             readPolls()
             await markRead(afterNewMessages: false)
@@ -835,6 +867,26 @@ final class U3ChatLiveStore: ObservableObject {
             messages = []
             phase = failure == .signedOut ? .signedOut : .failed(failure)
             push()
+        }
+    }
+
+    /// Requests the engines still hold become rows again (once per client id), so they can be checked or deleted.
+    private func restoreHeld() {
+        guard let data else { return }
+        let known = Set(pending.compactMap(\.clientID))
+        for item in data.held(conversationID: conversationID) where !known.contains(item.clientID) {
+            serial += 1
+            let localID = "live-local-\(serial)"
+            let text: String
+            let attachment: U3ChatLiveAttachment?
+            switch item.kind {
+            case .text(let value): text = value; attachment = nil
+            case .picture: text = ""; attachment = .picture(Data())
+            case .route(let route): text = ""; attachment = .route(route)
+            case .other(let label): text = label; attachment = .held(label)
+            }
+            pending.append(Pending(localID: localID, clientID: item.clientID, text: text,
+                                   state: item.refused ? .failed : .notConfirmed, at: now(), attachment: attachment))
         }
     }
 
@@ -1058,6 +1110,7 @@ final class U3ChatLiveStore: ObservableObject {
         switch attachment {
         case .picture: guard attach.picture else { return nil }
         case .route: guard attach.route, kind != .team else { return nil }
+        case .held: return nil
         }
         guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
         serial += 1
@@ -1104,8 +1157,13 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// Only a failed message can be taken off the screen; a not confirmed one may still arrive. (A failed picture is
     /// not retried: see `needsChoosingAgain`.)
-    func discard(_ localID: String) {
-        guard let index = pending.firstIndex(where: { $0.localID == localID }), canDiscard(localID) else { return }
+    @discardableResult
+    func discard(_ localID: String) -> Bool {
+        guard let index = pending.firstIndex(where: { $0.localID == localID }), canDiscard(localID) else { return false }
+        // A refused attachment request: the engine lets go first (nothing is sent), or the row stays.
+        if pending[index].attachment != nil, let clientID = pending[index].clientID {
+            guard let data, data.letGo(clientID: clientID, conversationID: conversationID) else { return false }
+        }
         pending.remove(at: index)
         U3ChatLiveNames.localPictures[localID] = nil
         push()
@@ -1113,11 +1171,10 @@ final class U3ChatLiveStore: ObservableObject {
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
 
-    /// A failed row can go, except a refused attachment request: the engine keeps that one (it has no way to let a
-    /// refused send go), so it stays on screen to be sent again rather than blocking the chat unseen.
+    /// A failed row can go. For a refused attachment request the engine lets go of it first (`letGo`).
     func canDiscard(_ localID: String) -> Bool {
-        guard let row = pending.first(where: { $0.localID == localID }), row.state == .failed else { return false }
-        return row.attachment == nil || row.clientID == nil
+        guard let row = pending.first(where: { $0.localID == localID }) else { return false }
+        return row.state == .failed
     }
 
     /// The server bubble id a local picture became once sent (for the open viewer).
@@ -1363,10 +1420,13 @@ final class U3ChatLiveStore: ObservableObject {
             let copy = CheinCopy(zh: row.text, en: row.text)
             var bubble = L06Bubble(id: row.localID, author: "me", kind: .text, text: copy)
             switch row.attachment {
-            case .picture?:
+            case .picture(let bytes)?:
                 bubble.kind = .image
                 bubble.text = CheinCopy(zh: "图片", en: "Photo")
-                bubble.src = U3ChatLive.localPicturePath(row.localID)
+                // A held picture has no bytes any more: a grey tile.
+                bubble.src = bytes.isEmpty ? U3ChatLive.noCover : U3ChatLive.localPicturePath(row.localID)
+            case .held(let label)?:
+                bubble.text = CheinCopy(zh: label, en: label)
             case .route(let route)?:
                 bubble.kind = .route
                 bubble.text = route.title.isEmpty ? CheinCopy(zh: "路线", en: "Route") : CheinCopy(zh: route.title, en: route.title)
