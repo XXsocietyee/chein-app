@@ -142,7 +142,7 @@
       const paintSheet = () => {
         const rows = s.up.map((e, i) => (e.cancelled ? '' : tickable(e)
           ? `<button type="button" class="ccal-ck" role="checkbox" aria-checked="${s.picks.has(i)}" data-k="${i}"><u aria-hidden="true">${two(e.d)}</u><span class="ccal-tx"><b>${esc(e.t)}</b><small>${e.mo}月 ${esc(when(e))}</small></span><i aria-hidden="true">${ic('check')}</i></button>`
-          : `<div class="ccal-ck no" role="checkbox" aria-checked="false" aria-disabled="true" aria-label="${esc(e.t)}，${e.mo}月${e.d}日，时间待定，不能加"><u aria-hidden="true">${two(e.d)}</u><span class="ccal-tx"><b>${esc(e.t)}</b><small>${e.mo}月 ${e.wd} 时间待定</small></span></div>`)).join('');
+          : `<div class="ccal-ck no" role="checkbox" aria-checked="false" aria-disabled="true" aria-label="${esc(e.t)}，${e.mo}月${e.d}日，时间待定，无法添加"><u aria-hidden="true">${two(e.d)}</u><span class="ccal-tx"><b>${esc(e.t)}</b><small>${e.mo}月 ${e.wd} 时间待定</small></span></div>`)).join('');
         const n = s.picks.size;
         sh.innerHTML = `<h4>添加到日历</h4><div class="ccal-rows">${rows}</div><button type="button" class="ccal-wb${n ? '' : ' off'}" data-ccal="go"${n ? '' : ' aria-disabled="true"'}>${n ? `添加 ${n} 场` : '选择活动'}</button>`;
       };
