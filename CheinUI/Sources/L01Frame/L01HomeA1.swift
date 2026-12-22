@@ -802,7 +802,7 @@ enum L01A1 {
     }
 
     static func price(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String? {
-        guard let price = card.price else { return nil }
+        guard let price = card.price, CheinRoutePrice.shows(price, isEvent: card.isActivity) else { return nil }
         return price == 0 ? CheinCopy(zh: "免费", en: "Free").text(lang) : CheinCopy(zh: "¥\(price) 起", en: "From ¥\(price)").text(lang)
     }
 

@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 
@@ -673,8 +674,8 @@ import UIKit
         }
         let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var label = Text(verbatim: item.name) + Text(verbatim: ", ")
-            + Text("homeFeed.status.price") + Text(verbatim: " ") + price + Text(verbatim: ", ")
-            + Text("homeFeed.status.time") + Text(verbatim: " ") + time
+        if item.showsPrice { label = label + Text("homeFeed.status.price") + Text(verbatim: " ") + price + Text(verbatim: ", ") }
+        label = label + Text("homeFeed.status.time") + Text(verbatim: " ") + time
         // A card with no place shows no 地点 row (MP `v2-status`), so VoiceOver does not speak one either.
         if !place.isEmpty, place != HomeFeedSurfaceState.unknownText {
             label = label + Text(verbatim: ", ") + Text("homeFeed.place") + Text(verbatim: " ") + PageTemplateVoiceOver.spoken(place, locale: locale)
@@ -1222,6 +1223,13 @@ extension HomeFeedItem {
     var accessibilityKey: String {
         switch id { case .activity(let id): return "activity.\(id)"; case .topic(let id): return "topic.\(id)" }
     }
+    /// `CheinRoutePrice` for this row: an activity is an event, a topic is a route.
+    var showsPrice: Bool {
+        switch id {
+        case .activity: return CheinRoutePrice.shows(amount ?? 0, isEvent: true)
+        case .topic: return CheinRoutePrice.shows(amount ?? 0)
+        }
+    }
 }
 
 /// Kit image card for the rails: cover, title, then one meta line (date · place · price, em dash when unknown).
@@ -1242,7 +1250,7 @@ struct HomeFeedShelfCard: View {
         let date = QuestifyCardText.date(item.startDate, sourceTimeZone: sourceTimeZone, locale: locale, displayTimeZone: timeZone)
         // Currency + 起/From come from the shared price key; an unknown price is left out of the line
         // (MP `metaParts` only pushes known parts), never 0 and never a placeholder dash.
-        let price: String? = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale)
+        let price: String? = HomeFeedMoney.display(item.showsPrice ? item.amount : nil, currencyCode: item.currencyCode, locale: locale)
             .map { appLocalized("activity.pinned.price \($0)", locale: locale) }
         let line = railMeta ?? [QuestifyCardText.metaLine(date: date, place: item.place), price].compactMap { $0 }.joined(separator: " · ")
         if showsFeaturedFacts, !dynamicTypeSize.isAccessibilitySize {
@@ -1730,9 +1738,11 @@ struct HomeFeedCard: View {
             .resizable()
             .scaledToFill()
     }
-    private var priceRow: some View {
-        statusRow("homeFeed.status.price", tabular: true) {
-            Text("activity.pinned.price \(HomeFeedMoney.streamPrice(item.amount, currencyCode: item.currencyCode, locale: locale))")
+    @ViewBuilder private var priceRow: some View {
+        if item.showsPrice {
+            statusRow("homeFeed.status.price", tabular: true) {
+                Text("activity.pinned.price \(HomeFeedMoney.streamPrice(item.amount, currencyCode: item.currencyCode, locale: locale))")
+            }
         }
     }
     private var timeRow: some View {

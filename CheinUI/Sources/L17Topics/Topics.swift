@@ -148,7 +148,7 @@ fileprivate enum L17TdDetailData {
     ]
     static func departNotes(for topic: L17Topic, hidesPrices: Bool = false) -> [CheinCopy] {
         let cart = L17Cart(topicID: topic.id)
-        let prices: [CheinCopy] = hidesPrices ? [] : topic.price == 0 ? [L17Copy("请在场次页查看票种", "See session options for tickets")] : [
+        let prices: [CheinCopy] = hidesPrices || !CheinRoutePrice.shows(topic.price) ? [] : topic.price == 0 ? [L17Copy("请在场次页查看票种", "See session options for tickets")] : [
             L17Copy("标准单人票 ¥\(cart.unit)", "Standard solo ticket ¥\(cart.unit)"),
             L17Copy("双人同玩票 ¥\(cart.price(for: 1)) · 2 人同玩一张票", "Pair ticket ¥\(cart.price(for: 1)) · two people, one ticket")
         ]
@@ -2254,7 +2254,9 @@ struct L17SessionSheet: View {
             }
             Spacer(minLength: L17Metric.tight)
             VStack(alignment: .trailing, spacing: 2) {
-                L17Text(item.price == 0 ? L17Copy("免费", "Free") : L17Copy("¥\(item.price)", "¥\(item.price)"), style: .subhead, weight: .semibold)
+                if CheinRoutePrice.shows(item.price) {
+                    L17Text(item.price == 0 ? L17Copy("免费", "Free") : L17Copy("¥\(item.price)", "¥\(item.price)"), style: .subhead, weight: .semibold)
+                }
                 if item.soldOut {
                     L17Text(L17Copy("已售罄", "Sold out"), style: .caption, color: CheinColor.destructive)
                 } else if let remaining = item.remaining {

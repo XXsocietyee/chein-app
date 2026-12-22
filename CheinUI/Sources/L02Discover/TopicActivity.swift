@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // MARK: - topic-list (推荐主题 · 全部)
 // proto/integrated-1218 home-search/zzz-a1-1219f.js `topic-list` (Direction A 朱印, ref handoff/parity-ref-1220/topic-list.png):
@@ -340,7 +341,7 @@ struct L02TopicList: View {
 
     /// ¥39 / 免费, or nil for a theme without a price (never ¥0 or 免费 for "unknown").
     static func listPrice(_ topic: L02Topic, _ lang: CheinLang) -> String? {
-        if topic.unknownPrice { return nil }
+        if topic.unknownPrice || !CheinRoutePrice.shows(topic.price) { return nil }
         return topic.price == 0 ? L02Copy.free.text(lang) : "¥\(topic.price)"
     }
 
