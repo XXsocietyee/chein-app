@@ -1,6 +1,6 @@
 # r17 L30: App Store launch track: 城瘾 / Chein 1.0.0
 
-Lane L30, 2026-12-22. Branch `feat/r17-L30` (from `origin/main`). Docs only. **Nothing was submitted, uploaded, signed or changed in App Store Connect.**
+Lane L30, 2026-12-22. Branch `feat/r17-L30` (from `origin/main`; the correct base for shipping work is `origin/ui/preview-1220`, see §1.1). Docs only. **Nothing was submitted, uploaded, signed or changed in App Store Connect.**
 
 Audited tree: the launch line `origin/ui/preview-1220` @ `afc0a425b` (descends from `native/launch-1217`), not `main`. Section 1 explains why. All paths below are on that tree unless marked *(main)*.
 
@@ -41,6 +41,28 @@ The launch line is close. Its code side mostly meets App Review: the v1 no-purch
 **Action (owner/integrator):** choose one of these.
 - (a) Rebase or replay every `feat/r17-*` app commit onto `ui/preview-1220` (preferred).
 - (b) Merge `ui/preview-1220` into `main` before integrating r17.
+
+### 1.1 Correct base for r17 app work (round 2, binding for lanes and the integrator)
+
+**The correct base for any chein-app change that is meant to ship in 1.0.x is `origin/ui/preview-1220`, not `origin/main`.**
+
+- `origin/ui/preview-1220` @ `afc0a425b` (2026-12-22) contains `origin/native/launch-1217` @ `2edac7b99`, which produced TestFlight 1.0.0 (23). It has the owner's v1 no-purchase gate (`Core/ReleaseCommerce.swift`), `location`-only background mode, iPhone-only device family and the current store copy.
+- `origin/main` @ `5767f2adf` is 11,504 commits behind it. The r17 BRIEF says "chein-app: `feat/r17-<lane>` from `origin/main`". That line is wrong for anything that ships. Every pushed r17 app lane (this one included) was cut from `main`.
+- Nothing is rebased or force-pushed here. Existing `feat/r17-*` branches keep their history.
+- If the launch line moves on, the base is whichever branch App Store Connect's next archive is cut from. Record that branch and commit here before integrating.
+
+How to land an r17 app lane (integrator):
+```sh
+git fetch origin ui/preview-1220 feat/r17-<lane>
+git switch -c integrate/r17-<lane>-launch origin/ui/preview-1220
+git cherry-pick $(git rev-list --reverse origin/main..origin/feat/r17-<lane>)   # lane commits only
+# resolve against the launch line, build, run the unit tests, then open a PR into ui/preview-1220
+```
+Check before you archive: `git merge-base --is-ancestor origin/ui/preview-1220 HEAD` must succeed, and `git merge-base --is-ancestor HEAD origin/main` must fail. An archive whose HEAD sits on `main` must not be uploaded.
+
+This lane (L30) changes docs and one offline Python check only (`docs/release/r17-launch.md`, `Tests/ContractChecks/test_r17_launch_doc.py`). Both files are new on every line, so `git cherry-pick` onto `ui/preview-1220` applies without conflicts.
+
+Backend dependency (Sign in with Apple token revocation, B8). The launch-line app sends `authorizationCode` only in the APPLE path of account deletion. There it is posted with `identityToken`; Apple login sends only `identityToken`. Revocation therefore needs three things. (1) The chengyin backend with token capture and revocation: chengyin `feat/r17-L30`, which merges `feature/apple-auth-1222`. (2) The APPLE deletion proof on the backend: chengyin `feature/deregister-apple-proof-1222`. (3) The app's deletion form allowlist (`AccountComplianceContractGlue.acceptsApply`) opened for `identityToken` + `rawNonce` + `authorizationCode`, plus a nonce on the deletion re-auth (chengyin `docs/api/apple-auth.md` §3.3). (2) and (3) belong to the Apple-auth session and are not duplicated here.
 
 L30 tried to cherry-pick `393f50f3c` onto `main`. It conflicts in 7 files (`App/ReviewedPlayerWriteLeases.swift`, three test plans, `ReviewedChinaLaunchCompositionTests.swift`, `ReleasePlayerServiceAuditTests.swift` deleted on `main`). L30 aborted it, because resolving that without a Swift compiler is not safe. A one-off Info.plist kill switch on `main` was written and then reverted. It would duplicate `ReleaseCommerce` and conflict with it at merge time.
 

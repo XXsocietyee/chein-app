@@ -89,6 +89,14 @@ class R17LaunchDocTests(unittest.TestCase):
             self.assertIn(key, perms)
         self.assertNotIn('NSLocationAlwaysAndWhenInUseUsageDescription` | ✓', perms)
 
+    def test_correct_launch_base_documented(self):
+        base = section(self.doc, '### 1.1 Correct base for r17 app work', 'L30 tried to cherry-pick')
+        self.assertIn('**The correct base for any chein-app change that is meant to ship in 1.0.x is `origin/ui/preview-1220`, not `origin/main`.**', base)
+        self.assertIn('git merge-base --is-ancestor origin/ui/preview-1220 HEAD', base)
+        self.assertIn('origin/native/launch-1217', base)
+        self.assertIn('feature/deregister-apple-proof-1222', base)
+        self.assertIn('see \u00a71.1', self.doc.split('\n', 3)[2])
+
     def test_self_check_section_present(self):
         self.assertIn('## 10. Self-check', self.doc)
 
