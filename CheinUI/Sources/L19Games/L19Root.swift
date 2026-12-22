@@ -137,7 +137,9 @@ struct L19Stage: View {
         switch model.pageID {
         case "play-session":
             Group {
-                if model.livePlayGated {
+                if let recovery = L19Recovery.of(model.state) {
+                    L19PlayRecoveryView(recovery: recovery)
+                } else if model.livePlayGated {
                     L19LivePlayGate()
                 } else if model.liveRun {
                     L19LivePlay()
@@ -145,9 +147,19 @@ struct L19Stage: View {
                     L19GameShell()
                 }
             }
-            .task(id: model.routeParams) { await model.loadLivePlay() }
-        case "monopoly", "city-fog", "orienteering":
-            if model.localGameAllowed {
+            .task(id: model.routeParams) {
+                // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
+                if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
+                    await model.resumeLive(.relaunch)
+                } else {
+                    await model.loadLivePlay()
+                }
+            }
+            .modifier(L19ScenePhaseResume())
+        case "monopoly", "city-fog", "orienteering", "orient-world":
+            if model.state == L19Recovery.web.rawValue {
+                L19PlayRecoveryView(recovery: .web)
+            } else if model.cityGameAllowed {
                 L19GameShell()
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
@@ -158,8 +170,6 @@ struct L19Stage: View {
         case "theme-picker":
             L19ThemePicker()
                 .cheinPerfOpen(.themePicker)
-        case "orient-world":
-            L19ThemePicker(world: true)
         case "theme-editor":
             L19ThemeEditor()
         case "xmas-intro":

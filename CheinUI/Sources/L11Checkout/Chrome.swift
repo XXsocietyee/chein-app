@@ -987,28 +987,86 @@ struct L11Kicker: View {
 }
 
 /// `sealSteps`: progress as seals — reached stops stamped, the rest dashed, one label under each.
+/// With `current` (official-detail 活动流程): the current stop is ringed and labelled in the accent, and the stops are
+/// joined by a rail — solid seal red after a reached stop, dashed otherwise (`.r2ta-steps>div+div::before`).
 struct L11SealSteps: View {
     let done: Int
     let items: [(glyph: String, label: String)]
+    var current: Int?
+
+    private static let angles: [Double] = [-5, 3, -2, 6, -4, 2]
+    private var size: CGFloat { 44 }
+    private var gap: CGFloat { 8 }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: gap) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 VStack(spacing: 8) {
-                    CheinPaperSeal(item.glyph, size: 44, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: index < done)
+                    if index == current {
+                        currentSeal(item.glyph, angle: Self.angles[index % 6])
+                    } else {
+                        CheinPaperSeal(item.glyph, size: size, angle: Self.angles[index % 6], stamped: index < done)
+                    }
                     Text(item.label)
-                        .font(.chein(.caption))
-                        .foregroundStyle(index <= done ? CheinPaper.ink : CheinPaper.ink3)
+                        // `.r2ta-steps span`: 13 pt 500, the current stop 600.
+                        .font(current == nil ? Font.chein(.caption) : Font.chein(.footnote, weight: index == current ? .semibold : .medium))
+                        .foregroundStyle(labelColor(index))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity)
             }
         }
+        .background(alignment: .top) {
+            if current != nil { rails }
+        }
         .padding(.horizontal, CheinPaperMetric.side)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(items.map { $0.label }.joined(separator: ", ")))
         .accessibilityValue(Text("\(done)/\(items.count)"))
+    }
+
+    private func labelColor(_ index: Int) -> Color {
+        guard current != nil else { return index <= done ? CheinPaper.ink : CheinPaper.ink3 }
+        if index == current { return CheinPaper.coral }
+        return index < done ? CheinPaper.ink : CheinPaper.ink2
+    }
+
+    private func currentSeal(_ glyph: String, angle: Double) -> some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.12, style: .continuous)
+        return Text(glyph)
+            .font(.cheinSerif(size * 0.54, relativeTo: .body))
+            .dynamicTypeSize(.large)
+            .foregroundStyle(CheinPaper.coral)
+            .frame(width: size, height: size)
+            .background {
+                shape.fill(CheinPaper.coral.opacity(0.14))
+                shape.strokeBorder(CheinPaper.coral, lineWidth: 1.6)
+            }
+            .rotationEffect(.degrees(angle))
+            .accessibilityHidden(true)
+    }
+
+    private var rails: some View {
+        GeometryReader { geo in
+            let count = max(items.count, 1)
+            let column = (geo.size.width - gap * CGFloat(count - 1)) / CGFloat(count)
+            ForEach(Array(items.indices.dropFirst()), id: \.self) { index in
+                let start = CGFloat(index - 1) * (column + gap) + column / 2 + size / 2 + 6
+                let end = CGFloat(index) * (column + gap) + column / 2 - size / 2 - 6
+                let reached = index - 1 < done
+                Path { path in
+                    path.move(to: CGPoint(x: start, y: size / 2))
+                    path.addLine(to: CGPoint(x: max(start, end), y: size / 2))
+                }
+                .stroke(
+                    reached ? CheinPaper.seal.opacity(0.7) : CheinPaper.line,
+                    style: StrokeStyle(lineWidth: 1.5, dash: reached ? [] : [4, 3])
+                )
+            }
+        }
+        .frame(height: size)
+        .accessibilityHidden(true)
     }
 }
 

@@ -167,9 +167,21 @@ public enum CheinApp {
     /// True only under `CheinAppRoot(previewPage:)` (CheinHost and #Preview): no live session, fixture pages.
     static var previewHost = false
 
+    private static var installedLang: CheinLang?
+
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
         CheinPerf.launchBegan()
+        // PERF-1224: CheinAppRoot.init runs on every parent body pass (scene phase, avatar, open request); the routing
+        // closures only depend on `lang`, so re-installing them for the same language is skipped.
+        guard installedLang != lang else { return }
+        let first = installedLang == nil
+        installedLang = lang
+        if first {
+            // PERF-1224: register the 1.4 MB display-serif face off the main thread instead of on the first serif title.
+            // `Font.cheinSerif` reads the face's one-time `static let` registration, so CheinDesign needs no new API.
+            Task.detached(priority: .userInitiated) { _ = Font.cheinSerif(12, relativeTo: .body) }
+        }
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
@@ -191,6 +203,7 @@ public enum CheinApp {
 
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
+public typealias CheinLoginPhoneRegion = L01PhoneRegion
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {
@@ -241,8 +254,9 @@ public struct CheinAppRoot: View {
                 .l11CheckoutOrders {
                     AnyView(CheinOrdersSheet(destination: destination))
                 }
-                // O1-1224: warm the 开始漫游 route list once signed in, so the roam start opens on the form.
-                .task(id: account?.id) { L03RoamLive.prefetchStart() }
+                // O1-1224: warm the 开始漫游 route list once signed in, so the roam start opens on the form; a new
+                // account drops the previous account's list first.
+                .task(id: account?.id) { L03RoamLive.resetStartPrefetch() }
         } else {
             shell.cheinMessagesPreview(true).l11CheckoutPreview(true)
         }

@@ -177,6 +177,78 @@ final class UGCSafetyContext {
     }
 }
 
+/// A block or unblock the server did not confirm. The block list changes only after the server confirms
+/// (`UGCBlockedUsersStore.block` / `unblock`), so the person keeps the state they had before the tap.
+struct UGCBlockFailure: Equatable {
+    let unblock: Bool
+    let signedOut: Bool
+
+    var titleKey: String { unblock ? "ugc.safety.unblock.failed" : "ugc.safety.block.failed" }
+    var messageKey: String { signedOut ? "ugc.safety.error.signedOut" : "ugc.safety.error.submitFailed" }
+
+    /// Sends the change and returns nil only when the server confirmed it.
+    @MainActor
+    static func send(
+        unblock: Bool,
+        safety: UGCSafetyContext?,
+        memberID: Int?,
+        authorName: String?,
+        clubID: Int?
+    ) async -> UGCBlockFailure? {
+        guard let safety else { return UGCBlockFailure(unblock: unblock, signedOut: true) }
+        do {
+            if unblock {
+                try await safety.unblockUser(memberID: memberID, authorName: authorName, clubID: clubID)
+            } else {
+                try await safety.blockUser(memberID: memberID, authorName: authorName, clubID: clubID)
+            }
+            return nil
+        } catch UGCContentSafetyError.signedOut {
+            return UGCBlockFailure(unblock: unblock, signedOut: true)
+        } catch {
+            return UGCBlockFailure(unblock: unblock, signedOut: false)
+        }
+    }
+}
+
+private struct UGCBlockFailureAlert: ViewModifier {
+    @Environment(\.locale) private var locale
+    @Binding var failure: UGCBlockFailure?
+    let retry: (UGCBlockFailure) -> Void
+
+    func body(content: Content) -> some View {
+        content.alert(
+            Text(verbatim: safetyText(failure?.titleKey ?? "ugc.safety.block.failed")),
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+            presenting: failure
+        ) { shown in
+            if shown.signedOut {
+                Button(role: .cancel) {} label: { Text(verbatim: actionText("action.close")) }
+            } else {
+                Button { retry(shown) } label: { Text(verbatim: actionText("action.retry")) }
+                Button(role: .cancel) {} label: { Text(verbatim: actionText("action.cancel")) }
+            }
+        } message: { shown in
+            Text(verbatim: safetyText(shown.messageKey))
+        }
+    }
+
+    private func safetyText(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(key), table: "UGCSafety", locale: locale))
+    }
+
+    private func actionText(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(key), locale: locale))
+    }
+}
+
+extension View {
+    /// Says that a block or unblock did not go through, with a retry.
+    func ugcBlockFailureAlert(_ failure: Binding<UGCBlockFailure?>, retry: @escaping (UGCBlockFailure) -> Void) -> some View {
+        modifier(UGCBlockFailureAlert(failure: failure, retry: retry))
+    }
+}
+
 /// Filters content belonging to any blocked `memberID` or `authorName` reactively across feeds,
 /// comments, chats, and reviews without requiring boilerplate observation at every call site.
 struct UGCBlockedFilterContainer<Content: View, BlockedPlaceholder: View>: View {
@@ -241,6 +313,7 @@ struct UGCBlockedNoticeBanner: View {
     let clubID: Int?
 
     @State private var busy = false
+    @State private var failure: UGCBlockFailure?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
@@ -273,11 +346,7 @@ struct UGCBlockedNoticeBanner: View {
             }
             if memberID != nil || authorName != nil {
                 Button {
-                    Task {
-                        busy = true
-                        defer { busy = false }
-                        try? await safety?.unblockUser(memberID: memberID, authorName: authorName, clubID: clubID)
-                    }
+                    Task { await unblock() }
                 } label: {
                     Text("ugc.safety.action.unblock", tableName: "UGCSafety")
                         .cyText(.caption)
@@ -293,6 +362,17 @@ struct UGCBlockedNoticeBanner: View {
         .background(CYColor.warningSoft, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ugc.safety.blockedBanner")
+        .ugcBlockFailureAlert($failure) { _ in Task { await unblock() } }
+    }
+
+    /// The banner leaves by itself once the server confirms and the block list changes; until then it stays.
+    private func unblock() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        failure = await UGCBlockFailure.send(
+            unblock: true, safety: safety, memberID: memberID, authorName: authorName, clubID: clubID
+        )
     }
 }
 
@@ -320,6 +400,8 @@ struct UGCReportSheet: View {
     @State private var errorKey: LocalizedStringKey?
     @State private var serverErrorMessage: String?
     @State private var completedMessage: String?
+    /// The report went through but the block that goes with it did not.
+    @State private var blockFailure: UGCBlockFailure?
     /// QA-256: the 补充说明 field's focus, so the keyboard Done and a scroll can put the keyboard away.
     @FocusState private var detailsFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -402,6 +484,7 @@ struct UGCReportSheet: View {
             .task {
                 await reloadCapabilities()
             }
+            .ugcBlockFailureAlert($blockFailure) { _ in Task { await blockAuthor() } }
         }
         .cySheet(detents: [.large])
     }
@@ -607,6 +690,17 @@ struct UGCReportSheet: View {
         announce(key)
     }
 
+    private func blockAuthor() async {
+        blockFailure = await UGCBlockFailure.send(
+            unblock: false,
+            safety: safety,
+            memberID: presentation.authorMemberID,
+            authorName: presentation.authorName,
+            clubID: presentation.clubID
+        )
+        if blockFailure == nil { onBlocked?() }
+    }
+
     private func submit() async {
         guard let selectedReason, !submitting else { return }
         guard let safety else {
@@ -628,14 +722,7 @@ struct UGCReportSheet: View {
                 requestID: reportRequestID
             )
             reportRequestID = UUID().uuidString.lowercased()
-            if alsoBlockAuthor {
-                try? await safety.blockUser(
-                    memberID: presentation.authorMemberID,
-                    authorName: presentation.authorName,
-                    clubID: presentation.clubID
-                )
-                onBlocked?()
-            }
+            if alsoBlockAuthor { await blockAuthor() }
             completedMessage = msg ?? ""
             announce("ugc.safety.submitted.title")
             onSubmitted?()
@@ -671,6 +758,7 @@ struct UGCSafetyMenuButton: View {
     var onBlocked: (() -> Void)? = nil
 
     @State private var reportPresented: UGCReportPresentationTarget?
+    @State private var blockFailure: UGCBlockFailure?
     @State private var confirmBlock = false
     @State private var showSupport = false
     @State private var feedbackMessage: String?
@@ -787,39 +875,24 @@ struct UGCSafetyMenuButton: View {
             headline: String(localized: LocalizedStringResource("ugc.safety.sheet.title", table: "UGCSafety", locale: locale)),
             subtitle: feedbackMessage.map { String(localized: LocalizedStringResource(String.LocalizationValue($0), table: "UGCSafety", locale: locale)) }
         )
+        .ugcBlockFailureAlert($blockFailure) { failed in
+            Task { await toggleBlock(unblock: failed.unblock) }
+        }
     }
 
+    /// Only a confirmed change shows the success card; a failure used to show the same green card and success haptic.
     private func toggleBlock(unblock: Bool) async {
-        guard let safety else {
-            feedbackMessage = "ugc.safety.error.signedOut"
-            showFeedback = true
-            return
-        }
-        do {
-            if unblock {
-                try await safety.unblockUser(
-                    memberID: presentation.authorMemberID,
-                    authorName: presentation.authorName,
-                    clubID: presentation.clubID
-                )
-                feedbackMessage = "ugc.safety.unblock.done"
-            } else {
-                try await safety.blockUser(
-                    memberID: presentation.authorMemberID,
-                    authorName: presentation.authorName,
-                    clubID: presentation.clubID
-                )
-                feedbackMessage = "ugc.safety.block.done"
-                onBlocked?()
-            }
-            showFeedback = true
-        } catch UGCContentSafetyError.signedOut {
-            feedbackMessage = "ugc.safety.error.signedOut"
-            showFeedback = true
-        } catch {
-            feedbackMessage = "ugc.safety.error.submitFailed"
-            showFeedback = true
-        }
+        blockFailure = await UGCBlockFailure.send(
+            unblock: unblock,
+            safety: safety,
+            memberID: presentation.authorMemberID,
+            authorName: presentation.authorName,
+            clubID: presentation.clubID
+        )
+        guard blockFailure == nil else { return }
+        feedbackMessage = unblock ? "ugc.safety.unblock.done" : "ugc.safety.block.done"
+        showFeedback = true
+        if !unblock { onBlocked?() }
     }
 }
 
@@ -839,6 +912,8 @@ struct UGCReviewSafetyFooter: View {
 
     @State private var reportPresented: UGCReportPresentationTarget?
     @State private var confirmBlock = false
+    @State private var blocking = false
+    @State private var blockFailure: UGCBlockFailure?
 
     init(
         target: UGCSafetyReportTarget,
@@ -901,6 +976,7 @@ struct UGCReviewSafetyFooter: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(blocking)
                 .accessibilityLabel(Text("ugc.safety.action.block", tableName: "UGCSafety"))
                 .accessibilityIdentifier("ugc.safety.footer.block")
             }
@@ -916,10 +992,19 @@ struct UGCReviewSafetyFooter: View {
             secondaryTitle: String(localized: LocalizedStringResource("ugc.safety.block.cancel", table: "UGCSafety", locale: locale)),
             onPrimary: {
                 confirmBlock = false
-                Task {
-                    try? await safety?.blockUser(memberID: authorMemberID, authorName: authorName, clubID: clubID)
-                }
+                Task { await block() }
             }
+        )
+        .ugcBlockFailureAlert($blockFailure) { _ in Task { await block() } }
+    }
+
+    /// The person's content hides by itself once the server confirms; until then it stays visible.
+    private func block() async {
+        guard !blocking else { return }
+        blocking = true
+        defer { blocking = false }
+        blockFailure = await UGCBlockFailure.send(
+            unblock: false, safety: safety, memberID: authorMemberID, authorName: authorName, clubID: clubID
         )
     }
 }

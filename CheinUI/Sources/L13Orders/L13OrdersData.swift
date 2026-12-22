@@ -53,6 +53,8 @@ public enum L13CouponCodePhase: Sendable, Equatable {
     case expired
     /// Invalidated or no longer available.
     case void
+    /// The shop withdrew the coupon, or it no longer exists (`coupon-detail` · revoked).
+    case revoked
     case notMine
     case needsSignIn
     /// Background: the code is dropped until the page is active again.
@@ -110,6 +112,8 @@ public protocol L13CouponCodeSession: AnyObject {
 @MainActor
 public protocol L13OrdersData: AnyObject {
     var access: L13Access { get }
+    /// Who may read 票夹 only (`l13LoadTickets`); defaults to `access`. Orders, coupons and writes always use `access`.
+    var ticketAccess: L13Access { get }
     /// `POST api/registration/list` (all pages), newest first.
     func orders() async -> CheinLoad<[L13Order]>
     /// `api/registration/info` for one order (deep links, refresh after a write).
@@ -128,10 +132,16 @@ public protocol L13OrdersData: AnyObject {
     func entryCode(ticketID: String) async -> L13EntryCode
     /// 出示核销码 for one owned coupon (`coupon-detail?id=`); nil when the app has no coupon-code session to give.
     func couponCode(id: String) -> L13CouponCodeSession?
+    /// 接收活动消息 for one order's organiser. Nil when this build has no consent write (the toggle keeps its
+    /// local state); a refused or unknown result shows the page's consent-failed footer.
+    func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult?
 }
 
 public extension L13OrdersData {
     func couponCode(id: String) -> L13CouponCodeSession? { nil }
+    func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult? { nil }
+    /// Who may read 票夹 (ticket-wallet, ticket-detail). Every provider but the Debug fixture wallet uses `access`.
+    var ticketAccess: L13Access { access }
 }
 
 /// Copy the live pages need beyond the prototype's own lines.
@@ -193,7 +203,7 @@ extension L13Session {
     }
 
     func l13LoadTickets(_ data: L13OrdersData) async -> String {
-        if data.access == .signedOut { return "signed-out" }
+        if data.ticketAccess == .signedOut { return "signed-out" }
         switch await data.tickets() {
         case .loaded(let rows):
             liveTickets = rows

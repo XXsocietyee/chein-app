@@ -3,7 +3,7 @@ import Foundation
 /// Pure value-type contract modeling the end-to-end TestFlight and App Store Connect
 /// archive sign-off checklist (`docs/release-readiness-checklist.md` & `Config/Base.xcconfig`).
 public enum ReleaseArchiveAndTestFlightChecklistContract {
-    public static let forbiddenLegacyHost = "47.103.124.64"
+    public static let forbiddenLegacyHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
     public static let placeholderBundleIdentifiers: Set<String> = [
         "invalid.example.questify.ios",
         "com.example.questify",
@@ -215,7 +215,7 @@ public enum ReleaseArchiveAndTestFlightChecklistContract {
               !host.contains("example") else {
             return [.missingOrNonHTTPSAPIBaseURL]
         }
-        if host == forbiddenLegacyHost || rawURL.contains(forbiddenLegacyHost) {
+        if ForbiddenProductionHost.matches(host) || ForbiddenProductionHost.occurs(in: rawURL) {
             return [.forbiddenLegacyHostAPIBaseURL]
         }
         return []

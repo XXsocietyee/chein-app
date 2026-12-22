@@ -210,6 +210,9 @@ struct AccountProfile {
     var stagedAvatar: Data? = nil
     var stagedWorkCount: Int = 0
     var stagedQR: Bool = false
+    /// 常驻城市 (proto forms-1219g profile-edit picker). The live provider has no field for it yet, so it stays on
+    /// this device for the session.
+    var city: String = ""
 
     static let sample = AccountProfile(
         name: "城瘾玩家",
@@ -243,6 +246,9 @@ struct AccountAddress: Identifiable, Equatable {
     var id: String
     var name: String
     var phone: String
+    /// 与我的关系 / 设为默认参与人 (proto forms-1219g address-edit). The live provider saves name and phone only.
+    var relation: String = ""
+    var isDefault: Bool = false
 }
 
 struct AccountPerson: Identifiable {
@@ -1041,9 +1047,11 @@ struct AccountSpinner: View {
     var color: Color = CheinColor.textSecondary
     var size: CGFloat = CheinSpace.titleToContent + 4
     var line: CGFloat = 2
+    /// PERF-1224: the spin pauses while the spinner is off screen.
+    @State private var onScreen = false
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { context in
             let turn: Double = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
             Circle()
                 .trim(from: 0, to: 0.75)
@@ -1052,6 +1060,8 @@ struct AccountSpinner: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 

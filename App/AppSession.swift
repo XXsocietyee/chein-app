@@ -463,12 +463,11 @@ final class AppSession: ObservableObject {
         return NativeFriendRemovalFlow(item: item, service: service, journal: journal, ownerKey: ownerKey)
     }
 
-    func makeNativeBlacklistFlow() -> NativeBlacklistFlow {
+    func makeNativeBlacklistFlow(observeResponse: ((Data, Int) -> Void)? = nil) -> NativeBlacklistFlow { // sees raw (body, status)
         let context = currentRuntimeDependencyContext
         let viewerRevision = compositionViewerRevision
         let ownerKey = context.flatMap { value in
-            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString,
-                value.session.namespace, String(value.session.accountID)])
+            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString, value.session.namespace, String(value.session.accountID)])
         }.map { "blacklist:" + $0.base64EncodedString() } ?? "blacklist:unconfigured"
         let journal = OperationDefaultsJournal(defaults: composition.storage.defaults)
         guard let context, let approval = composition.nativeBlacklistApproval(context) else {
@@ -482,9 +481,10 @@ final class AppSession: ObservableObject {
             }, transport: NativeBlacklistDispatchTransport { [weak self] request in
                 guard let self, self.compositionViewerRevision == viewerRevision,
                       self.currentRuntimeDependencyContext == context else { throw NativeBlacklistFailure.notSent }
-                return try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
+                let response = try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
                     stillApproved: { self.compositionViewerRevision == viewerRevision &&
                         self.currentRuntimeDependencyContext == context && self.composition.nativeBlacklistApproval(context) == approval })
+                observeResponse?(response.0, response.1); return response
             }, current: { [weak self] in
                 guard let self, self.compositionViewerRevision == viewerRevision else { return nil }
                 return self.currentRuntimeDependencyContext
@@ -6167,6 +6167,10 @@ final class AppSession: ObservableObject {
     }, journal: clubAdmissionJournal)
     private let roamLiveDependencies: NativeRoamLiveDependencies
     private var retainedRoamLiveSession: RoamLiveSessionController?
+    /// O5: a presence-off choice reaches the running walk at once (no more presence posts), whatever the server says.
+    func stopRoamPresenceSharing() {
+        retainedRoamLiveSession?.setPresenceSharing(false)
+    }
     func makeRoamLiveSessionController() -> RoamLiveSessionController {
         if let existing = retainedRoamLiveSession { return existing }
         let storage = RoamHistoryKeychainStorage()
@@ -6714,6 +6718,8 @@ final class AppSession: ObservableObject {
     @Published var merchantClubAccessRevision: UInt64 = 0
     var isSignedIn: Bool { account != nil && token != nil }
     var sessionRevision: UInt64 { gate.currentStamp }
+    /// An expired session keeps the open page; see `ExpiredPageHold`.
+    private(set) var expiredPages = ExpiredPageHold()
     var contentDetailRevision: UInt64 { compositionViewerRevision }
     // Fresh owned-order detail supplies only registration identity. The bundle service resolves topic.
     var freeExploreBundleReadProvider: FreeExploreBundleReadProvider? {
@@ -7450,6 +7456,8 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
+        expiredPages.signedIn(accountID: account.id)
+        if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
         storedRoles?.record(account); cachedSessionAccount?.record(account)
         _ = runtimeDependencies
     }
@@ -7462,7 +7470,7 @@ final class AppSession: ObservableObject {
         defer { restorationFinished = true; synchronizeAccountMarketingEntry() }
         guard let accountSessionService, accountSessionService.storageScope == storageScope else { return }
         if sessionDefaults.bool(forKey:restoreBlockedKey) {
-            try? vault.clear()
+            try? vault.clear(); noteWidgetOwner(nil)
             return
         }
         invalidateInvoiceLaunch()
@@ -7480,7 +7488,7 @@ final class AppSession: ObservableObject {
                !sessionDefaults.bool(forKey: restoreBlockedKey) { sessionRestorationRetry.offer() }
         }
         do {
-            guard let saved=try vault.read() else { retryableRestoration = false; return }
+            guard let saved=try vault.read() else { retryableRestoration = false; noteWidgetOwner(nil); return }
             let restored=try await accountSessionService.currentAccount(token:saved,storedRole:storedRoles?.read())
             guard !Task.isCancelled, gate.isCurrent(operation) else { return }
             retryableRestoration = false
@@ -7495,11 +7503,11 @@ final class AppSession: ObservableObject {
             if SessionRestorationRetryPolicy.isUnreadableKeychainAtLaunch(error) { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
-            if error is URLError, let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
+            if SessionRestorationRetryPolicy.keepsSignedIn(error), let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
         }
     }
 
@@ -7595,7 +7603,7 @@ final class AppSession: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true, forKey: restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             errorKey = Self.messageKey(for: error)
@@ -7643,6 +7651,7 @@ final class AppSession: ObservableObject {
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token
+        expiredPages.release()
         invalidateInvoiceLaunch()
         invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
@@ -7718,6 +7727,7 @@ final class AppSession: ObservableObject {
     func expireIfMatching(error:Error,stamp:UInt64,credential:String?) {
         guard error as? APIError == .unauthorized, credential != nil,
               gate.isCurrent(stamp), credential == token else { return }
+        expiredPages.sessionExpired(accountID: account?.id, current: stamp)
         sessionRestorationRetry.discard(); retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending(); weChatAuth.cancel(); authChannels.cancel()
         invalidateInvoiceLaunch()

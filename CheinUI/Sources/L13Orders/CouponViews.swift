@@ -207,8 +207,11 @@ struct L13CouponDetailView: View {
         case .void: live = "unavailable"
         case .notMine: live = "not-mine"
         case .waiting: live = "not-started"
-        case .needsSignIn: live = "live-login"
-        case .failed, .serviceDisabled: live = "error"
+        case .needsSignIn: live = "login-pending"
+        case .revoked: live = "revoked"
+        // The server switched code issuance off (source 503): the prototype's `disabled` block, not a retry.
+        case .serviceDisabled: live = "disabled"
+        case .failed: live = "error"
         case .ready: live = next.pollDelayed ? "poll-error" : "normal"
         case .loading, .paused, .off: live = "normal"
         }
@@ -265,9 +268,18 @@ struct L13CouponDetailView: View {
                         session.toast(L13Copy.notYet, haptic: .warning)
                     }
                 }
-            case "live-login":
-                L13BusyStatus(title: L13LiveCopy.couponLogin, symbol: "person.crop.circle", actionTitle: L13LiveCopy.signIn, waits: false) {
+            case "login-pending":
+                // `R.empty({ icon: 'person', title: 登录状态待确认, action: 登录 })`.
+                L13BusyStatus(title: L13StateCopy.couponLoginPending, symbol: "person.fill", actionTitle: L13StateCopy.signIn, waits: false) {
                     session.go("login")
+                }
+            case "revoked":
+                // `R.empty({ seal: '撤', title: 优惠券已撤销, sub: 商家已撤回这张券 })`: a result, no action.
+                L13BusyStatus(title: L13StateCopy.couponRevoked, detail: L13StateCopy.couponRevokedDetail, seal: "撤", waits: false)
+            case "disabled":
+                // `R.empty({ icon: 'qr', title: 核销码暂不可用, sub: 请联系客服, action: 联系客服 })`.
+                L13BusyStatus(title: L13StateCopy.couponDisabled, detail: L13StateCopy.couponDisabledDetail, symbol: "qrcode", actionTitle: L13Copy.contact, waits: false) {
+                    session.sheet = .customerService
                 }
             case "loading":
                 // `coupon-detail` loading: the coupon ticket with a pulsing code well and 生成中…. A live coupon not
@@ -755,4 +767,16 @@ struct L13CouponDetailView: View {
             }
         }
     }
+}
+
+#Preview("coupon-detail · login-pending") {
+    L13OrdersRoot(pageID: "coupon-detail", state: "login-pending")
+}
+
+#Preview("coupon-detail · revoked") {
+    L13OrdersRoot(pageID: "coupon-detail", state: "revoked")
+}
+
+#Preview("coupon-detail · disabled") {
+    L13OrdersRoot(pageID: "coupon-detail", state: "disabled")
 }

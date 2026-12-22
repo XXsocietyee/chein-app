@@ -686,7 +686,7 @@ struct L01RoamIntroEntrySheet: View {
                 .frame(height: 0.5)
                 .accessibilityHidden(true)
             L01Text(title)
-                .font(.chein(.headline))
+                .font(.chein(.subhead, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, CheinSpace.side)

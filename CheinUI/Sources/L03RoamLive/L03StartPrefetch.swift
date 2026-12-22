@@ -18,11 +18,20 @@ enum L03StartPrefetch {
         return nil
     }
 
+    /// Drops the cached list and any read in flight (account change: the list belongs to the signed-in account).
+    static func reset() {
+        inFlight?.cancel()
+        inFlight = nil
+        cached = nil
+    }
+
     /// Starts the read when signed in and nothing fresh is cached or in flight.
     static func start() {
         guard let data = L03Wire.data, data.isSignedIn, warm == nil, inFlight == nil else { return }
         inFlight = Task { @MainActor in
             let result = await data.officialRoutes()
+            // A reset (account change) cancelled this read: leave the newer state alone.
+            guard !Task.isCancelled else { return result }
             if case .loaded = result { cached = (Date(), result) }
             inFlight = nil
             return result
@@ -42,4 +51,10 @@ enum L03StartPrefetch {
 public extension L03RoamLive {
     /// Warm the 开始漫游 route list (no-op without a live provider or when signed out).
     @MainActor static func prefetchStart() { L03StartPrefetch.start() }
+
+    /// Forget the warm list (call when the signed-in account changes), then warm it again for the new account.
+    @MainActor static func resetStartPrefetch() {
+        L03StartPrefetch.reset()
+        L03StartPrefetch.start()
+    }
 }

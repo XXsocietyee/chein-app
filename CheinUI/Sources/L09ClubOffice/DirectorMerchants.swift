@@ -54,6 +54,20 @@ struct L09DirInvite: Identifiable {
     }
 }
 
+extension L09DirInvite {
+    /// The sheet's rows as invitation-book entries (reply window from the recruiting deadline, not tracked here).
+    var bookEntry: L09MerchantInvite {
+        let state: L09MerchantInvite.Status = switch status {
+        case .invited: .pending
+        case .declined: .declined
+        case .expired: .expired
+        case .accepted: .accepted
+        }
+        return L09MerchantInvite(id: id, merchantID: shop.zh, stopID: id, status: state,
+                                 sentAt: .distantPast, replyBy: .distantFuture)
+    }
+}
+
 enum L09DirMerchantFixture {
     static let deadline = CheinCopy(zh: "8月30日", en: "Aug 30")
 
@@ -130,6 +144,9 @@ struct L09DirMerchantsSheet: View {
     @State private var withdrawn: Set<String> = []
     @State private var asking: L09DirInvite?
     @State private var confirmWithdraw = false
+    /// O10: withdrawals go through the invitation rules (audit kept in the book; the 邀请记录 section waits for
+    /// owner approval of proposal review-o10-club-loop, PR #595).
+    @State private var book = L09InviteBook(invites: L09DirMerchantFixture.invites.map(\.bookEntry))
 
     private var stops: [L09DirStop] { L09DirMerchantFixture.stops }
     private var takenCount: Int { stops.filter { $0.taken == .taken }.count + (applied ? 1 : 0) }
@@ -195,8 +212,14 @@ struct L09DirMerchantsSheet: View {
                     cancelTitle: CheinCopy(zh: "再想想", en: "Not now"),
                     onConfirm: {
                         confirmWithdraw = false
-                        withdrawn.insert(invite.id)
-                        office.report(CheinCopy(zh: "已撤回邀约", en: "Invitation withdrawn"), .success)
+                        // The desk is only reachable with a director grant; the sample console is the owner's.
+                        switch book.revoke(invite.id, by: "director", grants: [.owner], at: Date()) {
+                        case .success:
+                            withdrawn.insert(invite.id)
+                            office.report(CheinCopy(zh: "已撤回邀约", en: "Invitation withdrawn"), .success)
+                        case .failure:
+                            office.report(CheinCopy(zh: "对方已回复，不能撤回", en: "Already answered — can't withdraw"), .error)
+                        }
                     }
                 )
             }
@@ -519,7 +542,7 @@ struct L09DirShopCard: View {
 // MARK: - 邀请商家 form (forms-1219g `club-director`: f-empty · f-focused · f-filled · f-error · f-loading)
 
 struct L09DirInviteForm: View {
-    /// f-empty · f-focused · f-filled · f-error · f-loading, or `merchant-confirm` (f-filled with the confirm card up).
+    /// f-empty · f-focused · f-filled · f-error · f-loading, or `merchant-confirm` (the filled form, as its reference).
     let initial: String
     var presetShop: L09DirShop?
     /// The director's own page (CheinHost f-states): back + help in the bar. Pushed in the invite sheet: system back.
@@ -568,7 +591,8 @@ struct L09DirInviteForm: View {
         _message = State(initialValue: sampleMessage)
         _forcedError = State(initialValue: initial == "f-error")
         _loading = State(initialValue: initial == "f-loading")
-        _confirming = State(initialValue: initial == "merchant-confirm")
+        // Reference club-director@merchant-confirm is the filled form itself; the confirm card opens only on 发送邀请.
+        _confirming = State(initialValue: false)
     }
 
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }

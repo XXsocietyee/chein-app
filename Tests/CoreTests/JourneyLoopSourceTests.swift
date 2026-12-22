@@ -189,8 +189,11 @@ final class JourneyLoopSourceTests: XCTestCase {
     }
 
     func testProductionHostsAndTheProductionClassAreRefused() throws {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let wire = Wire()
-        for host in ["https://chengyinhub.com", "https://api.chengyinhub.cn", "https://47.103.124.64"] {
+        for host in ["https://chengyinhub.com", "https://api.chengyinhub.cn", "https://203.0.113.77"] {
             XCTAssertThrowsError(try JourneyLoopSource(configuration: APIConfiguration(baseURL: URL(string: host)!), transport: wire)) { error in
                 XCTAssertEqual(error as? JourneyRefusal, .productionEndpoint, host)
             }
