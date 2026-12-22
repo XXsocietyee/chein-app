@@ -134,9 +134,10 @@ enum GParityReplies {
         ["api/team/invite-qrcode": refused ? T.refused(403, "你不是该队伍成员") : T.ok(#"{"teamId":4,"inviteCode":"AB23CD","qrState":"UNAVAILABLE"}"#)]
     }
     static func teamTrail(available: Bool) -> [String: T.Reply] {
-        ["api/team/trail/state": T.ok(available ? #"{"available":true,"share":true,"decided":false}"# : #"{"available":false}"#),
-         "api/team/trail/consent": T.ok(#"{"available":true,"share":true}"#),
-         "api/team/trail/sync": T.ok(#"{"available":true,"share":true,"teams":[{"key":"t1","name":"狐狸队","done":2,"pts":[[30.25,120.15],[30.26,120.16]]},{"key":"t2","name":"白鹭队","done":1,"pts":[[30.24,120.14]]}]}"#)]
+        ["api/team/area/state": T.ok(available ? #"{"available":true,"share":true,"decided":false}"# : #"{"available":false}"#),
+         "api/team/area/consent": T.ok(#"{"available":true,"share":true,"decided":true,"mutual":true}"#),
+         // Teammates only: one entry per teammate, one coarse point each (made-up coordinates).
+         "api/team/area/sync": T.ok(#"{"available":true,"share":true,"decided":true,"mutual":true,"teams":[{"key":"m1","name":"小狐","avatar":"","done":2,"pts":[[30.25,120.15]],"ago":20},{"key":"m2","name":"白鹭","avatar":"","done":1,"pts":[[30.24,120.14]],"ago":45}]}"#)]
     }
     static func leadMember(refused: Bool) -> [String: T.Reply] {
         ["api/club/lead/arrive": T.ok("{}", msg: "已签到"),

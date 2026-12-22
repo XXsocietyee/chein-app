@@ -40,7 +40,7 @@ struct L10TeamTitleBlock: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -85,7 +85,7 @@ struct L10TeamTopicCard: View {
         .buttonStyle(L10Press())
         .disabled(action == nil)
         .accessibilityElement(children: .combine)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -170,7 +170,7 @@ struct L10TeamSeatsCard: View {
         .padding(.top, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     @ViewBuilder private func seatView(_ seat: L10TeamSeat) -> some View {
@@ -233,7 +233,7 @@ struct L10TeamSectionTitle: View {
             .foregroundStyle(CheinPaper.ink)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 30)
             .padding(.bottom, 12)
     }
@@ -374,7 +374,7 @@ struct L10TeamLeaveBar: View {
             .font(.chein(.footnote))
             .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 32)
     }
 }
@@ -387,7 +387,7 @@ struct L10TeamCard<Content: View>: View {
         VStack(spacing: 0) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
     }
 }
 

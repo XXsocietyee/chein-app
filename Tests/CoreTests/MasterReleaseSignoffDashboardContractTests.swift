@@ -29,7 +29,7 @@ final class MasterReleaseSignoffDashboardContractTests: XCTestCase {
         XCTAssertEqual(byID[.mapVisualSpecMV01ToMV41]?.requiredUnits, 41)
         XCTAssertEqual(byID[.miniProgramNinetyNinePages]?.requiredUnits, 99)
         XCTAssertEqual(byID[.appStoreSubmissionReadiness]?.requiredUnits, 8)
-        XCTAssertEqual(byID[.regionalEndpointAllowlist]?.pillar.referenceCode, "CN/US != 47.103.124.64")
+        XCTAssertEqual(byID[.regionalEndpointAllowlist]?.pillar.referenceCode, "CN/US != prod-db-host")
         XCTAssertEqual(byID[.commerceWalletAndNonCashRewardSafety]?.pillar.referenceCode, "W17.4")
     }
 
@@ -61,7 +61,7 @@ final class MasterReleaseSignoffDashboardContractTests: XCTestCase {
     func testViolatingAnyHighRiskFailClosedGateBlocksReleaseCandidate() {
         let unsafeGatePosture = MasterReleaseSignoffDashboardContract.HighRiskGatePosture(
             paymentAndCashDisabled: true,
-            legacyHost4710312464Rejected: false,
+            forbiddenProductionHostRejected: false,
             locationSharingDefaultOff: true,
             meetingNFCDormant: true,
             h5ContainerRejectedAsDesignOnly: true,

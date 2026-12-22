@@ -12,7 +12,7 @@ public enum L11Checkout {
         CheinPageSpec(
             id: "official-detail",
             title: "官方活动",
-            states: ["normal", "joined", "ended", "loading", "error", "refreshing", "missing", "unavailable", "network", "data", "paused", "settling", "offline", "invalid", "soon", "wait-start", "unsupported", "theme", "explore", "blocked", "policy", "recovery", "organizer", "collective", "collective-plain", "topic-miss"]
+            states: ["normal", "joined", "ended", "loading", "error", "refreshing", "missing", "unavailable", "network", "data", "paused", "settling", "offline", "invalid", "soon", "wait-start", "unsupported", "theme", "explore", "blocked", "policy", "recovery", "organizer", "collective", "collective-plain", "topic-miss", "checkin-soon", "checkin-open", "checkin-code", "checked-in", "checkin-closed", "contact-host"]
         ),
         CheinPageSpec(
             id: "checkout",
@@ -95,6 +95,9 @@ public struct L11CheckoutRoot: View {
     public var body: some View {
         if previewEnabled {
             L11CheckoutPreview(pageID: pageID, state: state, params: params)
+        } else if L11LiveDetailRoute.isLive(pageID), let data = CheinData.resolve(L11CheckoutData.self) {
+            // QA-201: the event pages read the server (guests too); a field it does not send stays hidden.
+            L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data)
         } else if L11Official.ids.contains(pageID) {
             // No official-ops route in the data layer yet: the honest state, never sample duties.
             L11OfficialUnavailable(pageID: pageID)

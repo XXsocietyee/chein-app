@@ -210,6 +210,9 @@ struct AccountProfile {
     var stagedAvatar: Data? = nil
     var stagedWorkCount: Int = 0
     var stagedQR: Bool = false
+    /// 常驻城市 (proto forms-1219g profile-edit picker). The live provider has no field for it yet, so it stays on
+    /// this device for the session.
+    var city: String = ""
 
     static let sample = AccountProfile(
         name: "城瘾玩家",
@@ -243,6 +246,9 @@ struct AccountAddress: Identifiable, Equatable {
     var id: String
     var name: String
     var phone: String
+    /// 与我的关系 / 设为默认参与人 (proto forms-1219g address-edit). The live provider saves name and phone only.
+    var relation: String = ""
+    var isDefault: Bool = false
 }
 
 struct AccountPerson: Identifiable {
@@ -257,10 +263,14 @@ struct AccountPerson: Identifiable {
 enum AccountSample {
     static let takenNicknames = ["城瘾玩家", "探索者", "城市漫游者", "admin"]
     static let prefOptions = ["城市探索", "美食寻味", "夜游", "摄影", "历史人文", "解谜推理", "亲子", "户外徒步", "约会"]
+    #if DEBUG
     static let addresses = [
         AccountAddress(id: "a1", name: "林野", phone: "13800008001"),
         AccountAddress(id: "a2", name: "周小满", phone: "13912345678")
     ]
+    #else
+    static let addresses: [AccountAddress] = []
+    #endif
     static let people = [
         AccountPerson(id: "u2", name: C("阿柚", "A-You"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Society"), mutual: true, avatar: "member/memoji-1.webp"),
         AccountPerson(id: "u3", name: C("老周", "Lao Zhou"), sub: C("Lv.3 · 外滩夜行俱乐部", "Lv.3 · Bund Night Walk Club"), mutual: false, avatar: "member/memoji-2.webp"),
@@ -276,7 +286,11 @@ enum AccountSample {
     static let picPool = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "midlife-day.jpg", "heat-escape.jpg", "home-bg.jpg", "club_apply_hero.jpg"]
     /// proto addWx: the uploaded contact QR stands in as the brand mark.
     static let wechatPicture = "member/logo.webp"
+    #if DEBUG
     static let devicePhone = "13800008001"
+    #else
+    static let devicePhone = ""
+    #endif
     static let cheinID = "CY208816"
 
     static func nicknameIssue(_ raw: String, current: String) -> CheinCopy? {
@@ -1033,9 +1047,11 @@ struct AccountSpinner: View {
     var color: Color = CheinColor.textSecondary
     var size: CGFloat = CheinSpace.titleToContent + 4
     var line: CGFloat = 2
+    /// PERF-1224: the spin pauses while the spinner is off screen.
+    @State private var onScreen = false
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { context in
             let turn: Double = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
             Circle()
                 .trim(from: 0, to: 0.75)
@@ -1044,6 +1060,8 @@ struct AccountSpinner: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 

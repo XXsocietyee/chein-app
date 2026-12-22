@@ -1,0 +1,74 @@
+import Foundation
+import Testing
+@testable import L03RoamLive
+
+// ui-1 place-card: the hand-over params, what is left out, and the copy the facts and rows show.
+
+@Test func placeCardNeedsNameAndCoordinate() {
+    #expect(PlaceCardPlace(params: [:]) == nil)
+    #expect(PlaceCardPlace(params: ["name": "永嘉路红砖街角"]) == nil)
+    #expect(PlaceCardPlace(params: ["name": " ", "lat": "31.2", "lng": "121.4"]) == nil)
+    // The mini-program's zero sentinel is not a place.
+    #expect(PlaceCardPlace(params: ["name": "A", "lat": "0", "lng": "121.4"]) == nil)
+    #expect(PlaceCardPlace(params: ["name": "A", "lat": "95", "lng": "121.4"]) == nil)
+    #expect(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4"]) != nil)
+}
+
+@Test func placeCardLeavesOutWhatTheServerDidNotSend() throws {
+    let place = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "addr": "  ", "phone": "", "photo": "http://x/y.jpg"]))
+    #expect(place.address == nil)
+    #expect(place.phone == nil)
+    #expect(place.phoneURL == nil)
+    #expect(place.opening == nil)
+    #expect(place.meeting == nil)
+    #expect(place.photo == nil) // https only
+    #expect(place.poiID == nil)
+    #expect(place.favourited == false)
+}
+
+@Test func placeCardParamsRoundTrip() throws {
+    let place = PlaceCardPlace(
+        name: "永嘉路红砖街角", subtitle: "集合点 · 上海徐汇", latitude: 31.2095, longitude: 121.4553,
+        address: "永嘉路与陕西南路路口", phone: "021-6433 0000", opening: "全天",
+        photo: URL(string: "https://example.com/p.jpg"), meeting: Date(timeIntervalSince1970: 1_798_351_200),
+        poiID: 3, favourited: true
+    )
+    let back = try #require(PlaceCardPlace(params: place.params))
+    #expect(back == place)
+    #expect(back.phoneURL?.absoluteString == "tel:02164330000")
+}
+
+@Test func placeCardMeetingAcceptsIsoAndEpoch() {
+    let iso = PlaceCardPlace.date("2026-12-27T06:00:00Z")
+    let seconds = PlaceCardPlace.date("1798351200")
+    let millis = PlaceCardPlace.date("1798351200000")
+    #expect(iso != nil)
+    #expect(iso == seconds)
+    #expect(seconds == millis)
+    #expect(PlaceCardPlace.date("soon") == nil)
+}
+
+@Test func placeCardCopy() throws {
+    #expect(PlaceCardText.minutes(240, .zh) == "4 分钟")
+    #expect(PlaceCardText.minutes(240, .en) == "4 min")
+    #expect(PlaceCardText.minutes(20, .zh) == "1 分钟")
+    #expect(PlaceCardText.minutes(5400, .zh) == "1 小时 30 分")
+    #expect(PlaceCardText.meters(290, .zh) == "290 米")
+    #expect(PlaceCardText.meters(290, .en) == "290 m")
+    #expect(PlaceCardText.meters(1250, .zh) == "1.3 公里")
+    #expect(PlaceCardText.meters(2000, .en) == "2 km")
+    let date = try #require(PlaceCardPlace.date("2026-12-27T06:00:00Z"))
+    let shanghai = try #require(TimeZone(identifier: "Asia/Shanghai"))
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: shanghai) == "12 月 27 日 14:00")
+    #expect(PlaceCardText.meeting(date, .en, timeZone: shanghai) == "Dec 27, 14:00")
+}
+
+@Test func placeCardAmapIsWalkingToTheGivenCoordinate() throws {
+    let place = PlaceCardPlace(name: "A", latitude: 31.2, longitude: 121.4)
+    let url = try #require(place.amapURL)
+    #expect(url.scheme == "iosamap")
+    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    #expect(items.first { $0.name == "t" }?.value == "2")
+    #expect(items.first { $0.name == "dev" }?.value == "0")
+    #expect(items.first { $0.name == "dlat" }?.value == "31.2")
+}

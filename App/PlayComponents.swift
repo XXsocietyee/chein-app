@@ -32,14 +32,6 @@ struct G01JourneyNotice: View {
     }
 }
 
-struct G01JourneyActionStyle: ViewModifier {
-    var primary = false
-    @ViewBuilder func body(content: Content) -> some View {
-        if primary { content.buttonStyle(.cy(.primary, fullWidth: false)) }
-        else { content.buttonStyle(.cy(.secondary, fullWidth: false)) }
-    }
-}
-
 /// G11 (DESIGN-SYSTEM §2 "actions live in pop-ups"): an in-play confirm as a bottom sheet with its two buttons pinned
 /// at the bottom, in place of a system action sheet. Inside theme play the sheet takes the look's pop-up surface.
 /// Same title, message and button copy as the dialog it replaces. A swipe down closes it without confirming.
@@ -121,32 +113,6 @@ struct PlayResolvedConfirmSheet: ViewModifier {
     private func confirm() {
         isPresented = false
         onConfirm()
-    }
-}
-
-/// G11 §6.10 (refs-1201/edgeglow.jpg): the screen edge glows once when a station is completed during this visit.
-/// The first read of a run only records its count, so opening a run that already has done stations stays quiet.
-/// Decoration only; Reduce Motion turns it off inside `motionR2EdgeGlow`.
-struct PlayArrivalEdgeGlow: ViewModifier {
-    /// Stations done in the current read; nil while there is no read.
-    let doneCount: Int?
-    @State private var pulse = false
-
-    func body(content: Content) -> some View {
-        content
-            .motionR2EdgeGlow(when: pulse)
-            .onChange(of: doneCount) { old, new in
-                guard let old, let new, new > old else { return }
-                fire()
-            }
-    }
-
-    private func fire() {
-        pulse = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1))
-            pulse = false
-        }
     }
 }
 

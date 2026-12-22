@@ -52,7 +52,10 @@ final class ReleasePreflightAndUIReadinessContractTests: XCTestCase {
     }
 
     func testAPIBaseURLValidationRejectsLegacyMiniProgramHostAndInsecureURLs() {
-        let legacyHost = ReleasePreflightAndUIReadinessContract.forbiddenLegacyMiniProgramHost
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
+        let legacyHost = "203.0.113.77"
         XCTAssertEqual(
             ReleasePreflightAndUIReadinessContract.validateAPIBaseURL("https://\(legacyHost)/api"),
             .failure(.legacyMiniProgramHostRejected)

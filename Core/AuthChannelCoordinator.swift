@@ -91,6 +91,8 @@ public final class AuthChannelCoordinator {
     private var generation = UUID()
     private var presentation: AuthChannelPresentation?
     private var appleAttempt: AuthChannelAppleAttempt?
+    /// The rawNonce fetched for `appleAttempt` (its SHA-256 is in `request.nonce`). Dropped with the attempt.
+    private var appleRawNonce: String?
 
     public init(service: (any AuthChannelServing)?, appleConfigurationVerified: Bool = false,
                 appleSignInApproved: Bool? = nil,
@@ -168,7 +170,7 @@ public final class AuthChannelCoordinator {
     }
     private func finish(_ id: UUID) {
         guard generation == id else { return }
-        state.work = nil; appleAttempt = nil; publish()
+        state.work = nil; appleAttempt = nil; appleRawNonce = nil; publish()
     }
     private func issue(for error: Error, sms: Bool = false) -> AuthChannelIssue? {
         if error is CancellationError || (error as? URLError)?.code == .cancelled {
@@ -249,20 +251,33 @@ public final class AuthChannelCoordinator {
         appleAttempt = attempt
         return attempt
     }
+    /// Fetches the backend rawNonce for this attempt before the native sheet opens. nil (old backend, refused route,
+    /// network) means the sheet opens without a nonce; the backend's shadow mode still accepts that sign-in.
+    public func prepareAppleNonce(_ attempt: AuthChannelAppleAttempt) async -> String? {
+        guard appleAttempt == attempt, state.work == .appleAuthorization, let service else { return nil }
+        let raw = await service.appleLoginNonce()
+        guard appleAttempt == attempt, state.work == .appleAuthorization, isCurrent(attempt.id, attempt.snapshot) else { return nil }
+        appleRawNonce = raw
+        return raw
+    }
     /// UI scheduling must not replace a newer phone task with an old/duplicate callback.
     public func canCompleteAppleAuthorization(_ attempt: AuthChannelAppleAttempt) -> Bool {
         appleAttempt == attempt && state.work == .appleAuthorization && service != nil
             && isCurrent(attempt.id, attempt.snapshot)
     }
     public func completeAppleAuthorization(_ attempt: AuthChannelAppleAttempt, identityToken: String,
-                                           givenName: String? = nil, familyName: String? = nil) async {
+                                           givenName: String? = nil, familyName: String? = nil,
+                                           authorizationCode: String? = nil) async {
         guard appleAttempt == attempt, state.work == .appleAuthorization, let service else { return }
+        let rawNonce = appleRawNonce
+        appleRawNonce = nil // one-time, like the server key
         defer { finish(attempt.id) }
         guard isCurrent(attempt.id, attempt.snapshot) else { return }
         state.work = .appleExchange; publish()
         do {
             try Task.checkCancellation()
-            let result = try await service.loginWithApple(identityToken: identityToken, givenName: givenName, familyName: familyName)
+            let result = try await service.loginWithApple(identityToken: identityToken, givenName: givenName, familyName: familyName,
+                                                          rawNonce: rawNonce, authorizationCode: authorizationCode)
             try await validateAndCommit(result, id: attempt.id, snapshot: attempt.snapshot, service: service)
         } catch {
             guard isCurrent(attempt.id, attempt.snapshot) else { return }
@@ -271,6 +286,7 @@ public final class AuthChannelCoordinator {
     }
     public func failAppleAuthorization(_ attempt: AuthChannelAppleAttempt, issue: AuthChannelIssue) {
         guard appleAttempt == attempt else { return }
+        appleRawNonce = nil
         if isCurrent(attempt.id, attempt.snapshot) { state.issue = issue }
         finish(attempt.id)
     }
@@ -296,7 +312,7 @@ public final class AuthChannelCoordinator {
     /// Call on dismissal, navigation, external sign-in/logout, and before a new form.
     /// Pending transport may have reached the server; invalidation only prevents commit.
     public func cancel() {
-        generation = UUID(); appleAttempt = nil
+        generation = UUID(); appleAttempt = nil; appleRawNonce = nil
         state.work = nil; state.issue = nil; state.requiresAppUpdate = false; state.smsSent = false; state.signedIn = false
         publish()
     }

@@ -98,7 +98,7 @@ import L16Growth
             let board = try await reader.leaderboard(query: query)
             var rows: [L16LiveBoardRow] = []
             for (index, entry) in board.list.enumerated() {
-                let name = GrowthCenterFormatting.nonempty(entry.nickname) ?? "城瘾玩家"
+                let name = GrowthCenterFormatting.nonempty(entry.nickname) ?? cheinLiveText("chein.live.player.fallbackName")
                 rows.append(L16LiveBoardRow(rank: entry.rank ?? index + 1, name: name, avatarURL: entry.avatar,
                                             points: max(0, entry.score ?? 0)))
             }
@@ -349,10 +349,10 @@ import L16Growth
         draft.contact = contact
         if let invalid = draft.validation(topics: complaintTopicCache) {
             switch invalid {
-            case .topic: return .rejected(message: "请选择要投诉的活动")
-            case .reasonShort: return .rejected(message: "投诉内容至少写 5 个字")
-            case .reasonLong: return .rejected(message: "投诉内容不能超过 500 字")
-            case .contactLong: return .rejected(message: "联系方式不能超过 50 字")
+            case .topic: return .rejected(message: cheinLiveText("chein.live.complaint.pickEvent"))
+            case .reasonShort: return .rejected(message: cheinLiveText("chein.live.complaint.reasonShort"))
+            case .reasonLong: return .rejected(message: cheinLiveText("chein.live.complaint.reasonLong"))
+            case .contactLong: return .rejected(message: cheinLiveText("chein.live.complaint.contactLong"))
             }
         }
         guard let review = draft.review(topics: complaintTopicCache) else { return .rejected(message: "") }

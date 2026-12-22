@@ -4,7 +4,7 @@ import Foundation
 /// contract (`docs/release-readiness-checklist.md` & `PROGRESS.md` CI stabilization).
 public enum ReleasePreflightAndUIReadinessContract {
     /// Legacy mini-program host that must never be used as `QUESTIFY_API_BASE_URL` in release archives.
-    public static let forbiddenLegacyMiniProgramHost = "47.103.124.64"
+    public static let forbiddenLegacyMiniProgramHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
     /// Default unconfigured bundle identifiers in `Config/Base.xcconfig` and release checklist docs.
     public static let placeholderBundleIdentifier = "invalid.example.questify.ios"
     public static let legacyPlaceholderBundleIdentifier = "com.example.questify"
@@ -94,7 +94,7 @@ public enum ReleasePreflightAndUIReadinessContract {
         case containsCredentialsQueryOrFragment
     }
 
-    /// Validates `QUESTIFY_API_BASE_URL` for release readiness, explicitly rejecting `47.103.124.64`.
+    /// Validates `QUESTIFY_API_BASE_URL` for release readiness, explicitly rejecting the production DB host (SHA-256 digest compare).
     public static func validateAPIBaseURL(_ rawURL: String?) -> Result<URL, APIBaseURLViolation> {
         guard let trimmed = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty,
@@ -104,7 +104,7 @@ public enum ReleasePreflightAndUIReadinessContract {
               !host.isEmpty else {
             return .failure(.missingOrMalformed)
         }
-        if host == forbiddenLegacyMiniProgramHost || trimmed.contains(forbiddenLegacyMiniProgramHost) {
+        if ForbiddenProductionHost.matches(host) || ForbiddenProductionHost.occurs(in: trimmed) {
             return .failure(.legacyMiniProgramHostRejected)
         }
         guard components.scheme?.lowercased() == "https" else {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// High-risk write endpoints that must remain fail-closed (blocked by default) across both
@@ -123,7 +124,7 @@ public struct RegionalEndpointAuditReport: Equatable, Sendable {
             violations.isEmpty
     }
 
-    /// True when no legacy `47.103.124.64` URLs or policy violations were detected.
+    /// True when no legacy production DB host URLs or policy violations were detected.
     public var passesReleasePreflight: Bool {
         rejectedLegacyMiniProgramURLs.isEmpty && violations.isEmpty
     }
@@ -148,17 +149,18 @@ public struct RegionalEndpointAuditReport: Equatable, Sendable {
 }
 
 /// Pure auditor enforcing `CN` vs `US` endpoint allowlist isolation, default fail-closed blocking
-/// of high-risk write endpoints, and rejection of the legacy mini-program host `47.103.124.64`.
+/// of high-risk write endpoints, and rejection of the legacy mini-program host (the production DB host,
+/// compared by SHA-256 digest via `ForbiddenProductionHost`).
 public enum RegionalEndpointAllowlistAudit {
     /// Legacy mini-program IP host that must never be used in any regional configuration or endpoint URL.
-    public static let forbiddenLegacyMiniProgramHost = "47.103.124.64"
+    public static let forbiddenLegacyMiniProgramHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
 
     /// Canonical list of high-risk write routes audited on every release preflight check.
     public static var requiredHighRiskWriteRoutes: [String] {
         RegionalHighRiskWriteRoute.canonicalPaths
     }
 
-    /// Returns true if the candidate URL string or `URL` targets the legacy mini-program host `47.103.124.64`.
+    /// Returns true if the candidate URL string or `URL` targets the legacy mini-program host (digest compare).
     public static func targetsLegacyMiniProgramHost(_ rawURL: String?) -> Bool {
         guard let trimmed = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else {
@@ -166,10 +168,10 @@ public enum RegionalEndpointAllowlistAudit {
         }
         if let components = URLComponents(string: trimmed),
            let host = components.host?.lowercased(),
-           host == forbiddenLegacyMiniProgramHost {
+           ForbiddenProductionHost.matches(host) {
             return true
         }
-        return trimmed.contains(forbiddenLegacyMiniProgramHost)
+        return ForbiddenProductionHost.occurs(in: trimmed)
     }
 
     /// Evaluates whether a single endpoint URL or route is permitted for the active regional market.
@@ -406,4 +408,78 @@ public enum RegionalEndpointAllowlistAudit {
             releaseBlockers: blockers
         )
     }
+}
+
+/// Production hosts that must never be contacted, stored only as SHA-256 digests.
+///
+/// This repository is public, so the production database host is never written here in plain text
+/// (same scheme as the backend repository's `ci/forbidden_hosts_gate.py`; Python twin:
+/// `tools/forbidden_hosts.py`). Guards hash candidates and compare digests instead of literals:
+/// - `matches(_:)` replaces `host == <literal>`;
+/// - `occurs(in:)` replaces `text.contains(<literal>)` by hashing every IPv4-shaped substring.
+/// Extra hosts may be supplied at runtime via `QUESTIFY_EXTRA_FORBIDDEN_HOSTS` (comma separated).
+/// Tests use it to plant a documentation-range (TEST-NET) address and drive the same digest path.
+public enum ForbiddenProductionHost {
+    /// SHA-256 of the production database host's dotted IPv4 form.
+    public static let productionDatabaseHostSHA256 =
+        "d8c695fe7dd5f6ffc048b72c96621f7e7d13d3ec23b76aab523514183e7474d9"
+    public static let extraHostsEnvironmentKey = "QUESTIFY_EXTRA_FORBIDDEN_HOSTS"
+    /// Stand-in wherever UI text or diagnostics used to print the address.
+    public static let redactedLabel = "生产库主机（仅存 SHA-256 摘要）"
+
+    public static func sha256Hex(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Built-in digest plus digests of `QUESTIFY_EXTRA_FORBIDDEN_HOSTS` entries.
+    public static var digests: Set<String> {
+        var result: Set<String> = [productionDatabaseHostSHA256]
+        let extra = ProcessInfo.processInfo.environment[extraHostsEnvironmentKey] ?? ""
+        for entry in extra.split(separator: ",") {
+            let host = entry.trimmingCharacters(in: .whitespaces).lowercased()
+            if !host.isEmpty { result.insert(sha256Hex(host)) }
+        }
+        return result
+    }
+
+    /// Exact comparison: true when `host` is a forbidden host.
+    public static func matches(_ host: String) -> Bool {
+        digests.contains(sha256Hex(host))
+    }
+
+    /// Substring comparison: true when any IPv4-shaped substring of `text` is a forbidden host.
+    public static func occurs(in text: String) -> Bool {
+        let hashes = digests
+        let bytes = Array(text.utf8)
+        for start in bytes.indices where isDigit(bytes[start]) {
+            for end in ipv4Ends(bytes, from: start)
+            where hashes.contains(sha256Hex(String(decoding: bytes[start..<end], as: UTF8.self))) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// End offsets of every `d{1,3}.d{1,3}.d{1,3}.d{1,3}` run beginning at `start`.
+    private static func ipv4Ends(_ bytes: [UInt8], from start: Int) -> [Int] {
+        var frontier = [start]
+        for octet in 0..<4 {
+            var next: [Int] = []
+            for position in frontier {
+                var cursor = position
+                while cursor < bytes.count, cursor - position < 3, isDigit(bytes[cursor]) {
+                    cursor += 1
+                    if octet == 3 {
+                        next.append(cursor)
+                    } else if cursor < bytes.count, bytes[cursor] == UInt8(ascii: ".") {
+                        next.append(cursor + 1)
+                    }
+                }
+            }
+            frontier = next
+        }
+        return frontier
+    }
+
+    private static func isDigit(_ byte: UInt8) -> Bool { byte >= 0x30 && byte <= 0x39 }
 }

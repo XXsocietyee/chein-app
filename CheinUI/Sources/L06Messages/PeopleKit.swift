@@ -534,6 +534,12 @@ struct L06PeopleReportSheet: View {
             }
             return
         }
+        // No safety provider: only previews / CheinHost may play the sample receipt.
+        guard CheinData.samplesAllowed else {
+            busy = false
+            session.toast("这里暂时还不能举报", "Reporting isn't available here yet", haptic: .warning)
+            return
+        }
         l06PeopleAfter(700) {
             busy = false
             close()
