@@ -108,8 +108,8 @@ func fiveObjectsToARow(count: Int, rows: Int) {
 }
 
 @Test func aHiddenItemTakesOnlyTheDistrictFromThePlace() {
-    let place = L21CabinetPlace(merchantID: "5", merchantName: "河畔咖啡", address: "静安区南苏州路 1247 号", districtName: "静安",
-                                timeZone: "Asia/Shanghai")
+    let place = L21CabinetPlace(merchantID: "5", merchantName: "河畔咖啡", address: "静安区南苏州路 1247 号", cityName: "上海",
+                                districtName: "静安", latitude: 31.2421, longitude: 121.4605, timeZone: "Asia/Shanghai")
     let covered = L21CabinetEntry(id: "9", locked: true, name: nil, hint: "晚上 8 点以后", thumbnailURL: nil, place: place, found: nil)
     #expect(covered.districtName == "静安")
     #expect(covered.shopName == nil && covered.merchantID == nil)
@@ -121,6 +121,15 @@ func fiveObjectsToARow(count: Int, rows: Int) {
     // An open one keeps its shop.
     let open = L21CabinetEntry(id: "1", locked: false, name: "河畔铜壶", hint: nil, thumbnailURL: nil, place: place, found: nil)
     #expect(open.shopName == "河畔咖啡" && open.merchantID == "5")
+}
+
+@Test func aHiddenPlaceAsTheServerSendsItWithOnlyCityDistrictAndTimeZone() {
+    let place = L21CabinetPlace(cityName: "上海", districtName: "徐汇", timeZone: "Asia/Shanghai")
+    let covered = L21CabinetEntry(id: "12", locked: true, name: nil, hint: "周五晚上", thumbnailURL: nil, place: place, found: nil)
+    #expect(covered.look == .covered)
+    #expect(covered.districtName == "徐汇")
+    #expect(covered.shopName == nil && covered.merchantID == nil && covered.thumbnailURL == nil)
+    #expect(L21Cabinet.label(covered, english: false) == "盖着的一件，周五晚上")
 }
 
 @Test func aFoundHiddenItemIsShownLikeAnyFoundOne() {

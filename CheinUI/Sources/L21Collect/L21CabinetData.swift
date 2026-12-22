@@ -68,7 +68,7 @@ struct L21CabinetEntry: Identifiable, Equatable, Sendable {
     init(id: String, locked: Bool, name: String?, hint: String?, thumbnailURL: URL?, place: L21CabinetPlace,
          found: L21ShopFound?) {
         let covered = locked && found == nil
-        self.init(id: id, districtName: place.districtName, locked: locked, name: name, hint: hint,
+        self.init(id: id, districtName: place.districtName ?? "", locked: locked, name: name, hint: hint,
                   shopName: covered ? nil : place.merchantName, merchantID: covered ? nil : place.merchantID,
                   thumbnailURL: thumbnailURL, found: found,
                   timeZone: place.timeZone.flatMap(TimeZone.init(identifier:)) ?? TimeZone(identifier: "Asia/Shanghai") ?? .current)
@@ -82,14 +82,18 @@ struct L21CabinetEntry: Identifiable, Equatable, Sendable {
     }
 }
 
-/// The Item's `place` as the server sends it. Only `L21CabinetEntry` reads it, and for a hidden object not found
-/// only `districtName`.
+/// The Item's `place` as the server sends it, every field optional (backend PR 425): while an object is hidden,
+/// `place` carries only `cityName`, `districtName` and `timeZone`; `merchantId`, `merchantName`, `address`, `lat` and
+/// `lng` are null. Only `L21CabinetEntry` reads it, and for a hidden object not found only `districtName`.
 struct L21CabinetPlace: Equatable, Sendable {
-    let merchantID: String?
-    let merchantName: String?
-    let address: String?
-    let districtName: String
-    let timeZone: String?
+    var merchantID: String? = nil
+    var merchantName: String? = nil
+    var address: String? = nil
+    var cityName: String? = nil
+    var districtName: String? = nil
+    var latitude: Double? = nil
+    var longitude: Double? = nil
+    var timeZone: String? = nil
 }
 
 /// One district as the server sends it.
