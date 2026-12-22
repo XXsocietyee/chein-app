@@ -33,7 +33,7 @@ enum L03POICopy {
 }
 
 enum POISheet: Identifiable, Equatable {
-    case photo, featured, challenge, review, share
+    case featured, challenge, review, share
     var id: String { String(describing: self) }
     var tall: Bool { self == .challenge || self == .review }
 }
@@ -48,6 +48,7 @@ struct POIDetailPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String?
     @State private var photo = 0
+    @State private var photoShown = false
     @State private var saved = false
     @State private var saving = false
     @State private var credit = false
@@ -144,6 +145,7 @@ struct POIDetailPage: View {
             }
         }
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
+        .cheinCover(isPresented: $photoShown) { photoViewer }
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: photoTaps)
         .cheinHaptic(.medium, trigger: camTaps)
@@ -221,7 +223,7 @@ struct POIDetailPage: View {
     private var hero: some View {
         Button {
             photo = 0
-            sheet = .photo
+            photoShown = true
         } label: {
             CheinPicture(L03Data.covers[0])
                 .frame(maxWidth: .infinity)
@@ -358,7 +360,7 @@ struct POIDetailPage: View {
         Button {
             photo = index
             photoTaps += 1
-            sheet = .photo
+            photoShown = true
         } label: {
             CheinPicture(plates[index])
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -516,18 +518,20 @@ struct POIDetailPage: View {
         return L03Text.startChallenge.text(lang)
     }
 
+    /// `photo` (`cover: true`): the photo on a full screen, under the kit's round ✕.
+    private var photoViewer: some View {
+        L03Photo(path: plates[min(photo, plates.count - 1)], radius: CheinRadius.m)
+            .accessibilityLabel(L03Text.fullPhoto.text(lang))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinHit.minimum + CheinRadius.s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(CheinColor.ground.ignoresSafeArea())
+    }
+
     @ViewBuilder private func sheetBody(_ item: POISheet) -> some View {
         switch item {
         case .share:
             L03ShareSheet { sheet = nil }
-        case .photo:
-            VStack(spacing: CheinSpace.cardGap) {
-                L03Photo(path: plates[min(photo, plates.count - 1)], radius: CheinRadius.m)
-                    .l03Settle()
-                    .accessibilityLabel(L03Text.fullPhoto.text(lang))
-            }
-            .padding(CheinSpace.side)
-            .l03SheetBody(L03Text.fullPhoto.text(lang)) { sheet = nil }
         case .featured:
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03Photo(path: L03Data.covers[2])
