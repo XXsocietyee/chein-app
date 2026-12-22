@@ -24,7 +24,10 @@ import SwiftUI
     @State private var continueReason: String?
     /// The one playkit sheet over the pack. Opening another replaces it; closing the panel closes it.
     @State private var openKit: PlayAdvancedKitSheet?
-    @Environment(\.playNativeDeviceHost) private var nativeDeviceHost
+    @Environment(\.playNativeDeviceHost) private var environmentDeviceHost
+    /// QA-093: this page is pushed, so the station page's environment does not reach it. The host provider comes from
+    /// its own `device`; the environment is only a fallback.
+    private var nativeDeviceHost: PlayNativeDeviceProvider? { device?.nativeDeviceHost ?? environmentDeviceHost }
     @State private var kitDirty = false
     @State private var albumCapture = false
     @State private var showingAlbumRetry = false
@@ -54,6 +57,8 @@ import SwiftUI
                                                    enabled: stationBGMOn, approvedHosts: approvedArtworkHosts)
         }
         .onDisappear { PlayBackgroundMusic.shared.stopStation() }
+        // QA-093: the page hosts the camera / library sheets while no kit sheet is open; an open kit sheet hosts them itself.
+        .modifier(PlayNativeDeviceSheets(provider: nativeDeviceHost))
     }
     /// MP advanced-game 随机卡: 已翻开 N / M, the drawn cards (label · content), then 翻开一张 (翻开中… while sending),
     /// off once every card is drawn. The server draws (`DRAW`); nothing is picked on the phone.

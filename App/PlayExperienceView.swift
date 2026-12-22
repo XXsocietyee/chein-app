@@ -2014,7 +2014,10 @@ struct PlayThemeMusicKey: Equatable {
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
-            .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
+            .onDisappear { journey?.roleContent.close(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
+            // QA-093: this stop page hosts its own camera / library sheets (it is often pushed, so the play page's
+            // environment never reaches it). 特殊玩法 pushed from here shares `device`; leaving keeps its capture.
+            .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost, onLeave: { device?.cancel() }))
     }
 
 
@@ -3511,8 +3514,8 @@ struct PlayLeadGatherAvatars: View {
             }
         }
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
-        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))
-        .onDisappear { session.playNativeDeviceProvider.cancel() }
+        // QA-093: a page pushed over this station (特殊玩法) hosts its own sheets; covering this page must not cancel them.
+        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))
     }
 }
 

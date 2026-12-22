@@ -71,6 +71,30 @@ import CoreLocation
         provider.leaveSheetHost(page)
         XCTAssertFalse(provider.presentsSheets(page))
     }
+    /// QA-093: with no mounted host nobody presents the library; the capture fails at once and the button works again.
+    func testLibraryCaptureWithoutHostFailsAtOnceAndLeavesCoordinatorIdle() async throws {
+        let native = PlayNativeDeviceProvider(grants: [.photo])
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "fixture", token: "synthetic")
+        let context = try PlayDeviceContext(session: session, scope: .topic(4), nodeID: 8)
+        do { _ = try await native.captureLibraryPhoto(context: context); XCTFail() }
+        catch { XCTAssertEqual(error as? PlayExperienceError, .unsupported) }
+        XCTAssertFalse(native.showingLibraryPicker)
+        let device = PlayDeviceCaptureCoordinator(provider: RuntimePlayDeviceProvider(native: native, location: RuntimeAppTestLocation(), grants: [.photo], isCurrent: { true }),
+                                                  current: { context })
+        XCTAssertTrue(device.supportsLibraryPhotos)
+        await device.capture(.photo, usePhotoLibrary: true)
+        XCTAssertEqual(device.issue, .unsupported); XCTAssertFalse(device.busy); XCTAssertNil(device.output)
+        XCTAssertFalse(native.showingLibraryPicker); XCTAssertFalse(native.runsCaptureForAnotherHost(UUID()))
+    }
+    /// QA-093: a pushed page finds the host provider from its own capture coordinator, not from the page under it.
+    func testCaptureCoordinatorHandsOutTheSessionNativeProvider() {
+        let native = PlayNativeDeviceProvider(grants: [.photo, .scan])
+        let scoped = PlayDeviceCaptureCoordinator(provider: RuntimePlayDeviceProvider(native: native, location: RuntimeAppTestLocation(), grants: [.photo], isCurrent: { true }),
+                                                  current: { nil })
+        XCTAssertTrue(scoped.nativeDeviceHost === native)
+        XCTAssertTrue(PlayDeviceCaptureCoordinator(provider: native, current: { nil }).nativeDeviceHost === native)
+        XCTAssertNil(PlayDeviceCaptureCoordinator(current: { nil }).nativeDeviceHost)
+    }
 
     func testScopedDeviceWrapperCannotElevateNativeProvider() {
         let provider = RuntimePlayDeviceProvider(native: PlayNativeDeviceProvider(grants: []), location: RuntimeAppTestLocation(), grants: [.photo, .scan, .motion], isCurrent: { true })

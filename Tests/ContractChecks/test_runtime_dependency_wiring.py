@@ -97,5 +97,7 @@ class RuntimeDependencyWiringTests(unittest.TestCase):
         self.assertEqual(self.read('Tests/CoreTests/RuntimeDependencyTests.swift').count('func test'), 8)
         self.assertEqual(self.read('Tests/CoreTests/NearbyMerchantCoordinatorTests.swift').count('func test'), 19)
         # 18: QA-093 (cf3e453ed) added testOnlyTheInnermostSheetHostPresentsDeviceSheets.
-        self.assertEqual(self.read('Tests/AppUnitTests/RuntimeDependencyAppTests.swift').count('func test'), 18)
+        # 20: QA-093 (pushed play pages) added testLibraryCaptureWithoutHostFailsAtOnceAndLeavesCoordinatorIdle and
+        # testCaptureCoordinatorHandsOutTheSessionNativeProvider.
+        self.assertEqual(self.read('Tests/AppUnitTests/RuntimeDependencyAppTests.swift').count('func test'), 20)
 if __name__ == '__main__': unittest.main()
