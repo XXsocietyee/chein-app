@@ -213,7 +213,7 @@ private struct ChanceSymbolSize {
     var body: some View {
         Group {
             JourneyRoleViewSection(model: model.roleContent)
-            if model.visible, let problem = model.problem {
+            if model.visible, !model.waitingForTeam, let problem = model.problem {
                 Section {
                     Text(verbatim: problem.skill).font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)

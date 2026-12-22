@@ -556,6 +556,8 @@ extension PlayKitScreen {
     @State private var unavailable = false
     /// r17 #12: how / why picks; the accuse button waits until every slot has one.
     @State private var picks: [String: String] = [:]
+    /// r17 L15: set only in a team; the leader can send the server's suspects to a team vote.
+    @Environment(\.teamSocial) private var team
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -572,6 +574,9 @@ extension PlayKitScreen {
             if projection.showsEnding { ending } else { investigation }
         }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
+        .onChange(of: team?.state.teamAccusationPick, initial: true) { _, pick in
+            if let pick, let index = projection.suspects.firstIndex(where: { $0.id == pick }) { current = index }
+        }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         .sensoryFeedback(.error, trigger: projection.wrongAttempt) { old, next in !old && next }
         .sensoryFeedback(.success, trigger: won) { old, next in !old && next }
@@ -671,6 +676,16 @@ extension PlayKitScreen {
                         Label("playkit.accusation.next", systemImage: "chevron.right")
                     }
                     .accessibilityIdentifier("playkit.accusation.next")
+                }
+                if let team, team.state.isLeader, projection.suspects.count > 1 {
+                    Button {
+                        let options = projection.suspects.map { TeamSocialState.Option(id: $0.id, label: $0.name) }
+                        Task { await team.openAccusation(options: options, nodeID: nil) }
+                    } label: {
+                        Label("teamSocial.teamVote", systemImage: "person.3")
+                    }
+                    .disabled(team.busy)
+                    .accessibilityIdentifier("playkit.accusation.teamVote")
                 }
             } header: {
                 Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)")
