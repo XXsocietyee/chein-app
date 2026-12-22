@@ -214,6 +214,7 @@
         "K40HomeDiscoveryCompositionTests",
         "K40RoamOfficialTasksCompositionTests",
         "L01ProfileReadTests",
+        "L18TemplateSaveTests",
         "LanguageSwitcherTests",
         "MPFirstCMAGrantTests",
         "MPFirstClubWriteRouteR10Tests",

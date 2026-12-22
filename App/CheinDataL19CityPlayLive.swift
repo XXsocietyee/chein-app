@@ -16,6 +16,7 @@ enum L19CityPlayLiveRegistration {
     static func register(_ session: AppSession) {
         let live = L19CityPlayLive(session: session)
         CheinData.register((any L19CityPlayData).self, live)
+        CheinData.register((any L19CityPhrasesData).self, live as any L19CityPhrasesData)
         L19CityPlay.shared.connect(live)
     }
 
@@ -26,7 +27,7 @@ enum L19CityPlayLiveRegistration {
 }
 
 @MainActor
-final class L19CityPlayLive: L19CityPlayData {
+final class L19CityPlayLive: L19CityPlayData, L19CityPhrasesData {
     static let flag = "playTogether"
     /// Every call; a slower answer counts as a timeout (state is read first, then the same request id is sent again).
     static let timeout: TimeInterval = 10
@@ -40,9 +41,16 @@ final class L19CityPlayLive: L19CityPlayData {
     // MARK: - Switch and city
 
     func l19PlayTogetherOn() async -> Bool {
-        guard let session, let reader = session.g6FeatureFlagsReader() else { return false }
-        if case .loaded(let flags) = await reader.load(token: session.token) { return flags.isOn(Self.flag) }
-        return false
+        await l19PlayTogether() == .on
+    }
+
+    /// No reader (no reviewed configuration) is off; a read that did not answer is `unknown`, read again later.
+    func l19PlayTogether() async -> L19CitySwitch {
+        guard let session, let reader = session.g6FeatureFlagsReader() else { return .off }
+        switch await reader.load(token: session.token) {
+        case .loaded(let flags): return flags.isOn(Self.flag) ? .on : .off
+        case .unavailable: return .unknown
+        }
     }
 
     /// The app keeps no single "current city code" on the session yet, so the scope goes without `city` (allowed by the
@@ -140,6 +148,25 @@ final class L19CityPlayLive: L19CityPlayData {
 
     // MARK: - Requests
 
+    // MARK: - Phrases of the team (`POST /api/play/crew/phrases/send`)
+
+    func l19SendPhrase(teamID: Int, conversationID: Int, phrase: L19CityPhrase, requestID: UUID) async -> L19CityPhraseAnswer {
+        guard teamID > 0, conversationID > 0 else { return .failed }
+        let body: [String: Any] = [
+            "teamId": teamID, "conversationId": conversationID, "phraseId": phrase.rawValue,
+            "requestId": requestID.uuidString.lowercased(),
+        ]
+        switch await send(.post("api/play/crew/phrases/send", body)) {
+        case .success(let answer):
+            return L19CityPhraseAnswer.from(status: answer.1, envelope: Self.envelopeCode(answer.0),
+                                            errorCode: L19CityPlayDecode.errorCode(answer.0))
+        case .failure(.timeout): return .timeout
+        case .failure(.off): return .off
+        case .failure(.signedOut): return .signedOut
+        case .failure: return .failed
+        }
+    }
+
     enum Route {
         case get(String, [URLQueryItem])
         case post(String, [String: Any])
@@ -184,6 +211,11 @@ final class L19CityPlayLive: L19CityPlayData {
 
     /// The answer's data, or why there is none. A 200 whose `{code}` envelope carries another code counts as that code.
     private func call(_ route: Route) async -> L19CityResult<Data> {
+        await send(route).flatMap { Self.result(data: $0.0, status: $0.1) }
+    }
+
+    /// The raw answer and its status, for routes with their own error words (the phrases).
+    private func send(_ route: Route) async -> L19CityResult<(Data, Int)> {
         guard let session else { return .failure(.signedOut) }
         guard let token = session.token else { return .failure(.signedOut) }
         guard let base = session.currentRuntimeDependencyContext?.baseURL,
@@ -202,7 +234,7 @@ final class L19CityPlayLive: L19CityPlayData {
         } catch {
             return .failure(.failed)
         }
-        return Self.result(data: answer.0, status: answer.1)
+        return .success(answer)
     }
 
     static func failure(_ error: URLError) -> L19CityPlayFailure {

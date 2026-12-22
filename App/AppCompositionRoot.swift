@@ -2253,6 +2253,30 @@ extension KeychainTokenStore: AppTokenStorage {}
                 return (session, context.session.token)
             })
     }
+    /// 创建玩法 (`template-editor`, L18Publish): one `POST api/template/draft` / `api/template/publish` with the viewer's own
+    /// token, only when the submit approval names that path. The viewer and context are checked again after the reply.
+    func makeL18TemplateWriteSend(context: RuntimeDependencyContext, approval: OperationEndpointApproval, path: String,
+        currentRuntime: @escaping () -> RuntimeDependencyContext?) -> ((URLRequest) async throws -> (Data, Int))? {
+        guard ["api/template/draft", "api/template/publish"].contains(path),
+              let deployment, let api = deployment.regional.apiConfiguration,
+              api.baseURL.absoluteString.utf8.elementsEqual(context.baseURL.absoluteString.utf8),
+              deployment.regional.market == context.market,
+              let captured = current(), captured.isSignedInContentViewer,
+              captured.accountID == context.session.accountID, captured.epoch == context.session.epoch,
+              captured.token.map({ Data($0.utf8) }) == Data(context.session.token.utf8),
+              ContentDraftContextFence.matches(currentRuntime(), context),
+              approval.allows(configuration: api, namespace: context.session.namespace, accountID: context.session.accountID, path: path) else { return nil }
+        let underlying = self.underlying
+        return { [weak self] request in
+            guard let self, self.current() == captured, ContentDraftContextFence.matches(currentRuntime(), context),
+                  request.url?.path == api.baseURL.appendingPathComponent(path).path,
+                  request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) == Data(context.session.token.utf8) else { throw CancellationError() }
+            try Task.checkCancellation()
+            let result = try await underlying.send(request)
+            guard self.current() == captured, ContentDraftContextFence.matches(currentRuntime(), context) else { throw CancellationError() }
+            return result
+        }
+    }
     /// Dedicated owned-participant caller; generic send and unrelated grants remain default-deny.
     func makeProfileParticipantTransport(context: RuntimeDependencyContext, access: ProfileParticipantAccess,
         currentRuntime: @escaping () -> RuntimeDependencyContext?, stillCurrent: @escaping () -> Bool) -> ProfileParticipantTransport? {
