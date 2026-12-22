@@ -10,7 +10,7 @@ private final class Visit {}
     let visit = Visit()
     visits.opened(ObjectIdentifier(visit))
     #expect(visits.closed(ObjectIdentifier(visit)))
-    #expect(!visits.closed(ObjectIdentifier(visit)))
+    #expect(visits.closed(ObjectIdentifier(visit)) == false)
 }
 
 @Test func aVisitThatEndsLateDoesNotEndTheNextOne() {
