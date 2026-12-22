@@ -376,8 +376,35 @@ import QuestifyCore
             narrations: result.chapters.compactMap { L19ChapterNarration(id: $0.id, title: Self.trimmed($0.name) ?? "", rawURL: $0.audioURL) },
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
-            }
+            },
+            chapters: chapters(snapshot)
         )
+    }
+
+    /// ui-1 play-chapter: the run's chapters in server order. A chapter is open by the app's one rule
+    /// (`ChapterArrivalLock`, FE-STORY 7.14): a stop of that chapter was reached (visited, arrived or done) and the
+    /// server has not locked it; a missing `chapterLocked` with no stop reached stays locked. Locked chapters keep only
+    /// their number and the server's title (`L19PlayChapter` drops the rest).
+    static func chapters(_ snapshot: PlaySnapshot) -> [L19PlayChapter] {
+        let result: PlayNodesResult = snapshot.result
+        return result.chapters.enumerated().map { (pair: (offset: Int, element: PlayChapter)) -> L19PlayChapter in
+            let index: Int = pair.offset
+            let chapter: PlayChapter = pair.element
+            let nodes: [PlayNode] = snapshot.visibleNodes.filter { $0.chapterID == chapter.id }
+            let reached: Bool = nodes.contains { node in
+                (snapshot.isVisited(node) && !snapshot.isStoryLocked(node)) || snapshot.isDone(node) || node.arrived == true
+            }
+            let title: String? = Self.trimmed(chapter.name)
+            return L19PlayChapter(
+                id: chapter.id,
+                number: index + 1,
+                title: title,
+                text: chapter.description,
+                pictureURL: chapter.images.first,
+                narration: L19ChapterNarration(id: chapter.id, title: title ?? "", rawURL: chapter.audioURL),
+                open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked)
+            )
+        }
     }
 
     /// ui-1 play-story: the station's `advancedConfigJson` has an enabled `branch` section (MP advanced-game branch).

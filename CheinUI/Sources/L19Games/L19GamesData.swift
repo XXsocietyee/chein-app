@@ -231,6 +231,9 @@ public struct L19PlayRead: Sendable, Equatable {
     public let narrations: [L19ChapterNarration]
     /// ui-1 play-story: the server's decision log (own route), as plain data for the run report. Empty when none.
     public let decisions: [L19StoryDecision]
+    /// ui-1 play-chapter: the run's chapters in server order (open ones with their text, picture and recording; locked
+    /// ones with their number and the title only when the server sends it). Empty draws no 章节 and no chapter page.
+    public let chapters: [L19PlayChapter]
 
     public init(
         scope: L19PlayScope,
@@ -247,7 +250,8 @@ public struct L19PlayRead: Sendable, Equatable {
         retryAllowed: Bool = false,
         contentVersion: String? = nil,
         narrations: [L19ChapterNarration] = [],
-        decisions: [L19StoryDecision] = []
+        decisions: [L19StoryDecision] = [],
+        chapters: [L19PlayChapter] = []
     ) {
         self.scope = scope
         self.title = title
@@ -264,6 +268,7 @@ public struct L19PlayRead: Sendable, Equatable {
         self.contentVersion = contentVersion
         self.narrations = narrations
         self.decisions = decisions
+        self.chapters = chapters
     }
 
     /// The same read with other stations (used by the live side to close ended forks).

@@ -1,0 +1,239 @@
+import CheinAssets
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+// ui-1 play-chapter, phone A2 (design/ui1-1222 `ui1-play/index.html` · 这一章的旁白): the chapter page of a live run.
+// Full-screen cover over play-session, Close leading (`.cancellationAction`), back to the play page. Picture on top
+// (270 pt, the phone's gradient into the ground), the small chapter line, the title, the text, and the narration bar
+// when the chapter has a recording. No picture: the page starts with the title. Nothing is drawn for a field the
+// server did not send. Reading size follows Dynamic Type; lines stay within about 36 Chinese characters; the reading
+// position (paragraph) is kept in `L19Session.chapterMarks` while the run is open. The narration never starts by
+// itself and stops when the page closes (`L19NarrationBar.onDisappear`).
+
+struct L19ChapterPage: View {
+    let chapter: L19PlayChapter
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    /// The paragraph at the top of the page; `-1` is the heading. Restored from and saved to the run's marks.
+    @State private var anchor: Int?
+    @State private var restored = false
+    /// Phone A2 `.chp`: 270 pt picture. Not text, so it does not grow with Dynamic Type.
+    private let pictureHeight: CGFloat = 270
+    /// Phone A2 `.ctx`: the text starts 34 pt into the bottom of the picture (inside the gradient).
+    private let overlap: CGFloat = 34
+    /// About 36 Chinese characters of the reading style; grows with Dynamic Type so the count stays the same.
+    @ScaledMetric(relativeTo: .title3) private var measure: CGFloat = 36 * 20
+    /// Phone A2 `.ctx p`: line height 1.72 at 18.5 px.
+    @ScaledMetric(relativeTo: .title3) private var leading: CGFloat = 13
+    /// Phone A2 `.ctx`: 20 pt sides.
+    private let sides: CGFloat = 20
+
+    var body: some View {
+        CheinNavigationRoot {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let url = chapter.pictureURL {
+                        picture(url)
+                    }
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        heading.id(-1)
+                        ForEach(Array(chapter.paragraphs.enumerated()), id: \.offset) { index, paragraph in
+                            Text(paragraph)
+                                .font(.chein(.title3))
+                                .lineSpacing(leading)
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .id(index)
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .frame(maxWidth: measure, alignment: .leading)
+                    .padding(.horizontal, sides)
+                    .padding(.top, chapter.pictureURL == nil ? 8 : -overlap)
+                    .padding(.bottom, CheinSpace.sectionTop)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                }
+            }
+            .scrollPosition(id: $anchor, anchor: .top)
+            .modifier(L19ChapterPictureEdge(underBar: chapter.pictureURL != nil))
+            .background(CheinColor.ground)
+            .safeAreaInset(edge: .bottom) {
+                if let narration = chapter.narration {
+                    L19NarrationBar(narration: narration)
+                        .padding(.bottom, 8)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { close }
+            }
+        }
+        .cheinOwnsNavigation()
+        .onAppear {
+            guard !restored else { return }
+            restored = true
+            anchor = model.chapterMarks[chapter.id]
+        }
+        .onChange(of: anchor) { _, value in
+            guard restored else { return }
+            model.chapterMarks[chapter.id] = value
+        }
+        .accessibilityIdentifier("play.chapter.page")
+    }
+
+    /// Phone A2: 第二章 (13 pt semibold grey) over the title (28 pt heavy). Without a server title the chapter line is the
+    /// title, drawn once.
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if chapter.title != nil {
+                Text(L19ChapterCopy.mark(chapter.number, lang: lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+            Text(chapter.title ?? L19ChapterCopy.mark(chapter.number, lang: lang))
+                .font(.chein(.title1, weight: .heavy))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func picture(_ url: URL) -> some View {
+        CheinAsyncImage(url: url) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            CheinColor.raised
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: pictureHeight)
+        .clipped()
+        .overlay {
+            // Phone A2 `.chp:after`: darker under the bar, clear in the middle, the ground at the bottom.
+            LinearGradient(stops: [
+                .init(color: CheinColor.ground.opacity(0.5), location: 0),
+                .init(color: CheinColor.ground.opacity(0), location: 0.35),
+                .init(color: CheinColor.ground.opacity(0), location: 0.5),
+                .init(color: CheinColor.ground, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var close: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close) { model.closeLiveChapter() }
+        } else {
+            Button(L19ChapterCopy.close.text(lang)) { model.closeLiveChapter() }
+        }
+    }
+}
+
+/// With a picture the page runs under the bar (phone A2: the picture starts at the top edge, Close floats over it).
+private struct L19ChapterPictureEdge: ViewModifier {
+    let underBar: Bool
+
+    func body(content: Content) -> some View {
+        if underBar {
+            content
+                .ignoresSafeArea(.container, edges: .top)
+                #if os(iOS)
+                .toolbarBackground(.hidden, for: .navigationBar)
+                #endif
+        } else {
+            content
+        }
+    }
+}
+
+/// 章节 in the live play page: the chapters the player can open again, and the locked ones still ahead (dimmed, lock,
+/// title only when the server sends it). Drawn only when the run has listed chapters.
+struct L19ChapterSection: View {
+    let chapters: [L19PlayChapter]
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @ScaledMetric(relativeTo: .body) private var thumb: CGFloat = 44
+
+    var body: some View {
+        let rows = L19PlayChapter.listed(chapters)
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
+                L19Text(text: L19ChapterCopy.chapters.text(lang), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, chapter in
+                        if index > 0 {
+                            CheinColor.separator.frame(height: 1).padding(.leading, CheinSpace.side + thumb + 12)
+                        }
+                        row(chapter)
+                    }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            }
+            .accessibilityIdentifier("play.chapter.list")
+        }
+    }
+
+    private func row(_ chapter: L19PlayChapter) -> some View {
+        Button {
+            model.openLiveChapter(chapter.id)
+        } label: {
+            HStack(spacing: 12) {
+                thumbnail(chapter)
+                VStack(alignment: .leading, spacing: 2) {
+                    if chapter.title != nil {
+                        L19Text(text: L19ChapterCopy.mark(chapter.number, lang: lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                    }
+                    L19Text(text: chapter.title ?? L19ChapterCopy.mark(chapter.number, lang: lang), style: .body, weight: .semibold,
+                            color: chapter.open ? CheinColor.textPrimary : CheinColor.textSecondary)
+                    if let note = note(chapter) {
+                        L19Text(text: note, style: .caption, color: CheinColor.textSecondary)
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L19Press())
+        .disabled(!chapter.open)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(chapter.open ? "play.chapter.row" : "play.chapter.row.locked")
+    }
+
+    private func note(_ chapter: L19PlayChapter) -> String? {
+        if !chapter.open { return L19ChapterCopy.locked.text(lang) }
+        return chapter.narration == nil ? nil : L19ChapterCopy.narrated.text(lang)
+    }
+
+    @ViewBuilder private func thumbnail(_ chapter: L19PlayChapter) -> some View {
+        let shape = CheinRadius.continuous(CheinRadius.s)
+        Group {
+            if !chapter.open {
+                Image(systemName: "lock.fill")
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: thumb, height: thumb)
+                    .background(CheinColor.raised, in: shape)
+            } else if let url = chapter.pictureURL {
+                CheinAsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    CheinColor.raised
+                }
+                .frame(width: thumb, height: thumb)
+                .clipShape(shape)
+            } else {
+                Image(systemName: "book.pages")
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: thumb, height: thumb)
+                    .background(CheinColor.raised, in: shape)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}

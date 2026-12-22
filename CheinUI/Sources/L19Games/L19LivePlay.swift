@@ -39,12 +39,15 @@ struct L19LivePlay: View {
                         stationCard(station, submission: read.submission)
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    // ui-1 play-chapter: the chapters to read again, and the locked ones ahead.
+                    L19ChapterSection(chapters: read.chapters)
+                        .padding(.horizontal, CheinSpace.side)
                     Color.clear.frame(height: CheinSpace.rowHeight)
                 }
             }
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
-            .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
+            .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
                 if let station = model.liveStation(ref.id), station.fork, !station.done {
                     L19StoryForkSheet(stationID: ref.id)
                         .environmentObject(model)
@@ -62,11 +65,24 @@ struct L19LivePlay: View {
                         .presentationDragIndicator(.visible)
                 }
             }
+            // ui-1 play-chapter: the chapter page, a full-screen cover with its own leading Close.
+            .cheinCover(item: $model.liveChapter, showsClose: false) { ref in
+                if let chapter = model.liveChapterRead(ref.id) {
+                    L19ChapterPage(chapter: chapter)
+                        .environmentObject(model)
+                }
+            }
         }
     }
 
     private func refresh() {
         Task { await model.loadLivePlay() }
+    }
+
+    /// A chapter unlocked while the station sheet was up opens now, then the page reads again.
+    private func stopClosed() {
+        model.showPendingChapter()
+        refresh()
     }
 
     private func checkAgain() {
