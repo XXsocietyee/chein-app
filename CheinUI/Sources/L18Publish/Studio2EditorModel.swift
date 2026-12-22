@@ -11,31 +11,22 @@ import Foundation
 
 /// The five lines or blocks the slash menu and the insert button offer, in menu order.
 public enum Studio2EditorInsert: String, CaseIterable, Sendable {
-    case place, puzzle, fork, dialogue, clue
+    case place, game, fork, dialogue, clue
 
     var name: (zh: String, en: String) {
         switch self {
         case .place: return ("地点", "Place")
-        case .puzzle: return ("谜题", "Puzzle")
+        case .game: return ("玩法", "Gameplay")
         case .fork: return ("选择分支", "Choice")
         case .dialogue: return ("对话", "Dialogue")
         case .clue: return ("线索卡", "Clue card")
         }
     }
 
-    /// The grey second label in the menu (empty when none).
-    var detail: (zh: String, en: String) {
-        switch self {
-        case .place: return ("在地图上指路", "Shows the way on the map")
-        case .puzzle: return ("文字 · 选项 · 拍照", "Text · choice · photo")
-        default: return ("", "")
-        }
-    }
-
     var systemImage: String {
         switch self {
         case .place: return "mappin.and.ellipse"
-        case .puzzle: return "questionmark.circle"
+        case .game: return "gamecontroller"
         case .fork: return "arrow.triangle.branch"
         case .dialogue: return "bubble.left"
         case .clue: return "doc.text"
@@ -46,7 +37,7 @@ public enum Studio2EditorInsert: String, CaseIterable, Sendable {
     var keys: [String] {
         switch self {
         case .place: return ["didian", "dd", "place"]
-        case .puzzle: return ["miti", "mt", "puzzle", "quiz"]
+        case .game: return ["wanfa", "wf", "game", "gameplay"]
         case .fork: return ["xuanze", "fenzhi", "xzfz", "choice", "fork"]
         case .dialogue: return ["duihua", "dh", "dialogue", "chat"]
         case .clue: return ["xiansuoka", "xiansuo", "xsk", "clue"]
@@ -109,7 +100,11 @@ enum Studio2EditorCount {
         case .placeGate:
             return 0
         case .puzzle(let puzzle):
-            return count(puzzle.question) + (puzzle.answers + puzzle.options + puzzle.hints).reduce(0) { $0 + count($1) }
+            // Older drafts only; they open as a paragraph with the question.
+            return count(puzzle.question)
+        case .game:
+            // A template's name is not the author's writing.
+            return 0
         case .fork(let choices):
             return choices.reduce(0) { $0 + count($1.label) }
         case .dialogue(_, let line):
@@ -231,8 +226,19 @@ enum Studio2EditorDocument {
         .text(Studio2Paragraph(style: style, runs: []))
     }
 
+    /// A puzzle saved before 22 Dec opens as a paragraph with its question, so none of the author's text is lost.
+    /// Nothing writes a puzzle any more; a chapter picks a gameplay template instead.
+    static func upgraded(_ blocks: [Studio2Block]) -> [Studio2Block] {
+        blocks.compactMap { block in
+            guard case .puzzle(let puzzle) = block else { return block }
+            let question = puzzle.question.trimmingCharacters(in: .whitespacesAndNewlines)
+            return question.isEmpty ? nil : .text(Studio2Paragraph(style: .body, runs: [Studio2Run(question)]))
+        }
+    }
+
     /// Every block is followed by a paragraph to type in, and a chapter always has one.
     static func normalized(_ blocks: [Studio2Block]) -> [Studio2Block] {
+        let blocks = upgraded(blocks)
         var out: [Studio2Block] = []
         for (index, block) in blocks.enumerated() {
             if case .text(var paragraph) = block {
@@ -362,7 +368,7 @@ enum Studio2EditorDocument {
         return blocks
     }
 
-    /// One field holding several entries ("三下、3") → the entries. Used for puzzle answers and options.
+    /// One field holding several entries ("三下、3") → the entries.
     static func splitList(_ raw: [String]) -> [String] {
         raw.joined(separator: "、")
             .split(whereSeparator: { "、,，;；/\n".contains($0) })
@@ -412,11 +418,11 @@ enum Studio2EditorDocument {
         return nil
     }
 
-    /// The empty block the menu inserts for `kind` (nil for a place, which is a chip in the text).
+    /// The empty block the menu inserts for `kind` (nil for a place, which is a chip in the text, and for gameplay,
+    /// which opens the template list first).
     static func block(for kind: Studio2EditorInsert, speaker: String) -> Studio2Block? {
         switch kind {
-        case .place: return nil
-        case .puzzle: return .puzzle(Studio2Puzzle())
+        case .place, .game: return nil
         case .fork: return .fork([Studio2Choice(), Studio2Choice()])
         case .dialogue: return .dialogue(speaker: speaker, line: "")
         case .clue: return .clue(title: "", body: "")
@@ -487,12 +493,13 @@ enum Studio2EditorArrival {
     static func target(_ focus: Focus, in blocks: [Studio2Block]) -> (block: Int, field: Int?)? {
         switch focus {
         case .question, .hint, .game:
-            guard let index = blocks.firstIndex(where: { if case .puzzle = $0 { return true } else { return false } }) else { return nil }
-            switch focus {
-            case .question: return (index, 0)
-            case .hint: return (index, 3)
-            default: return (index, nil)
+            // Questions and hints live in the gameplay template now, which is not edited here: scroll to the
+            // chapter's first gameplay card.
+            let index = blocks.firstIndex { block in
+                if case .game = block { return true }
+                return false
             }
+            return index.map { ($0, nil) }
         case .place:
             let index = blocks.firstIndex { block in
                 switch block {
