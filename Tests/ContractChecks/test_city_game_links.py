@@ -54,7 +54,7 @@ class LanguageNotice(unittest.TestCase):
         root = code('CheinUI/Sources/L19Games/L19Root.swift')
         self.assertEqual(root.count('L19LanguageNoticeGate'), 1)
         # one gate per page: an answer for one game never counts for the next one
-        self.assertRegex(root, r'L19LanguageNoticeGate \{ L19GameShell\(\) \}\s+\.id\(model\.pageID\)')
+        self.assertRegex(root, r'L19LanguageNoticeGate \{ L19GameShell\(\) \} \}\s+\.id\(model\.pageID\)')
         play = case_body(root, 'case "play-session":')
         self.assertNotIn('L19LanguageNoticeGate', play)
 

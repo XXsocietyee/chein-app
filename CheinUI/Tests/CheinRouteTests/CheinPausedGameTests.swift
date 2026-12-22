@@ -30,6 +30,9 @@ import Testing
     #expect(CheinGamePause.continues("city-fog", paused: "city-fog"))
     #expect(!CheinGamePause.continues("monopoly", paused: "city-fog"))
     #expect(!CheinGamePause.continues("monopoly", paused: nil))
+    // Both orienteering pages are the same game: it continues, and nothing is asked.
+    #expect(CheinGamePause.continues("orient-world", paused: "orienteering"))
+    #expect(CheinGamePause.switchPrompt(opening: "orienteering", paused: "orient-world") == nil)
 }
 
 @MainActor
