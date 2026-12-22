@@ -729,7 +729,7 @@ private func picture(clearCorners: Bool, alpha: Bool) -> CGImage {
     await flow.load(routeByServer: false)
     flow.draft = oldPictureDraft(withModel: false)
     await flow.send { nil }
-    #expect(flow.note == "小图要重新做，请重新选模型")
+    #expect(flow.note == "需要透明背景的 PNG，请重新选择模型")
     #expect(flow.draft.thumbnailAssetID == nil)
     #expect(sample.items.first?.status == .draft)
     #expect(L21StudioFailure.from(code: 422, errorCode: "COLLECTIBLE_THUMBNAIL_NOT_PNG", message: "") == .thumbnailNotPNG)

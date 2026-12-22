@@ -320,23 +320,23 @@ struct L21StudioCaptureView: View {
             }
             switch step {
             case .ready:
-                Button(t("开始绕圈", "Start walking around")) { session?.startCapturing() }
+                Button(t("开始扫描", "Start scan")) { session?.startCapturing() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 importButton
             case .capturing:
-                Button(pass == 1 ? t("翻过来，扫底下", "Turn it over") : t("做模型", "Build the model")) { next() }
+                Button(pass == 1 ? t("扫描底部", "Scan underside") : t("生成模型", "Build model")) { next() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                     .disabled(!passDone)
             case .flip:
-                Button(t("翻好了", "It's turned over")) { secondPass() }
+                Button(t("继续", "Continue")) { secondPass() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                Button(t("底下不用扫", "Skip the underside")) { finish() }
+                Button(t("跳过底部", "Skip underside")) { finish() }
                     .buttonStyle(.cheinText)
             case .failed:
-                Button(t("再扫一次", "Scan again")) { restart() }
+                Button(t("重新扫描", "Rescan")) { restart() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             case .noCamera:
-                Button(t("去设置", "Open Settings")) {
+                Button(t("前往设置", "Open Settings")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
@@ -357,17 +357,17 @@ struct L21StudioCaptureView: View {
 
     private var headline: String {
         switch step {
-        case .starting: return t("对准要扫的东西", "Point at the object")
-        case .ready: return t("框住它", "Fit the box to it")
+        case .starting: return t("对准物体", "Aim at the object")
+        case .ready: return t("框选物体", "Frame the object")
         case .capturing:
-            if dark { return t("太暗了", "Too dark") }
-            if passDone { return t("这一圈好了", "This round is done") }
-            return pass == 1 ? t("绕着它走一圈", "Walk around it") : t("再绕一圈", "Once more around")
+            if dark { return t("光线不足", "Low light") }
+            if passDone { return t("本圈完成", "Round complete") }
+            return pass == 1 ? t("绕着它走一圈", "Walk around it") : t("扫描底部", "Scan the underside")
         case .flip: return t("翻过来", "Turn it over")
-        case .finishing: return t("正在收好照片", "Saving the pictures")
-        case .failed: return t("没扫成", "The scan stopped")
-        case .noRoom: return t("手机空间不够", "Not enough space")
-        case .noCamera: return t("没有相机权限", "No camera access")
+        case .finishing: return t("正在保存照片", "Saving photos")
+        case .failed: return t("扫描未成功", "Scan failed")
+        case .noRoom: return t("存储空间不足", "Not enough storage")
+        case .noCamera: return t("无相机权限", "No camera access")
         }
     }
 

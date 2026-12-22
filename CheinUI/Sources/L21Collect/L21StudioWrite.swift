@@ -28,7 +28,7 @@ struct L21StudioWrite: View {
                 if let marks = marks(.name) {
                     markedButton(.name, marks, font: .chein(.largeTitle, weight: .bold), label: t("名字，有一句要改", "Name; one part has to change"))
                 } else {
-                    TextField("", text: text(\.name), prompt: Text(t("它叫什么", "What is it called")))
+                    TextField("", text: text(\.name), prompt: Text(t("名称", "Name")))
                         .font(.chein(.largeTitle, weight: .bold))
                         .multilineTextAlignment(.center)
                         .textFieldStyle(.plain)
@@ -63,7 +63,7 @@ struct L21StudioWrite: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .cheinFormDock {
-            CheinCapsuleButton(t("交去审核", "Send for review"), isLoading: flow.busy || state == "f-loading") { send() }
+            CheinCapsuleButton(t("提交审核", "Submit for review"), isLoading: flow.busy || state == "f-loading") { send() }
                 .disabled(!flow.canSend || state == "f-loading")
         }
     }
@@ -73,7 +73,7 @@ struct L21StudioWrite: View {
     @ViewBuilder private var reason: some View {
         if state == "rejected" || flow.state == "f-error" {
             VStack(alignment: .leading, spacing: 2) {
-                Text(state != "rejected" && flow.hasMarks ? t("改一下标出来的那句", "Change the marked sentence") : t("没通过", "Sent back"))
+                Text(state != "rejected" && flow.hasMarks ? t("请修改标出的内容", "Edit the marked text") : t("未通过", "Not approved"))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(L21StudioInk.ink)
                 Text(state == "rejected" ? (flow.item?.reviewReason ?? "") : (flow.textRejected ?? ""))
@@ -99,10 +99,10 @@ struct L21StudioWrite: View {
             L21StudioModelView(file: nil, label: t("模型，可以转", "The model; it turns"))
         } else {
             VStack(spacing: 8) {
-                Text(t("还没有模型", "No model yet"))
+                Text(t("无模型", "No model"))
                     .font(.chein(.subhead))
                     .foregroundStyle(L21StudioInk.soft)
-                Button(flow.canScan ? t("去扫", "Scan it") : t("选择文件", "Choose a file")) {
+                Button(flow.canScan ? t("扫描", "Scan") : t("选择文件", "Choose a file")) {
                     flow.state = flow.canScan ? "intro" : "no-lidar"
                 }
                 .buttonStyle(.cheinPrimary)
@@ -145,7 +145,7 @@ struct L21StudioWrite: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 8)
         } else {
-            TextField("", text: text(\.story), prompt: Text(t("它是怎么来的", "How it came to be")), axis: .vertical)
+            TextField("", text: text(\.story), prompt: Text(t("故事", "Story")), axis: .vertical)
                 .font(.chein(.body))
                 .lineLimit(2...8)
                 .multilineTextAlignment(.center)
@@ -172,7 +172,7 @@ struct L21StudioWrite: View {
 
     @ViewBuilder private func count(_ text: String, limit: Int) -> some View {
         if let left = L21StudioText.remaining(text, limit: limit) {
-            Text(left >= 0 ? t("还能写 \(left) 字", "\(left) left") : t("多了 \(-left) 字", "\(-left) too many"))
+            Text(left >= 0 ? t("剩余 \(left) 字", "\(left) left") : t("超出 \(-left) 字", "\(-left) over"))
                 .font(.chein(.footnote).monospacedDigit())
                 .foregroundStyle(L21StudioInk.soft)
                 .padding(.top, 4)
@@ -189,10 +189,7 @@ struct L21StudioWrite: View {
     @ViewBuilder private var when: some View {
         switch flow.draft.when.kind {
         case .always:
-            Text(t("开着门就能找到", "Found whenever you are open"))
-                .font(.chein(.subhead))
-                .foregroundStyle(L21StudioInk.soft)
-                .padding(.top, 14)
+            EmptyView()
         case .days:
             days
         case .hours:
@@ -217,9 +214,9 @@ struct L21StudioWrite: View {
 
     private var daysLine: String {
         switch flow.draft.when.issue(now: flow.now(), zone: flow.zone) {
-        case .endBeforeStart: return t("结束不能早于开始", "The end can't be before the start")
+        case .endBeforeStart: return t("结束日期早于开始日期", "End is before start")
         case .tooLong: return t("最长 \(L21StudioWhen.maxDays) 天", "\(L21StudioWhen.maxDays) days at most")
-        case .over: return t("这几天已经过了", "These days are over")
+        case .over: return t("日期已过", "Dates have passed")
         default: return t("\(flow.draft.when.dayCount) 天", "\(flow.draft.when.dayCount) days")
         }
     }
@@ -250,7 +247,7 @@ struct L21StudioWrite: View {
             L21StudioHours(from: Binding(get: { flow.draft.when.fromHour }, set: { flow.draft.when.fromHour = $0; flow.save() }),
                            to: Binding(get: { flow.draft.when.toHour }, set: { flow.draft.when.toHour = $0; flow.save() }))
             if flow.draft.when.issue(now: flow.now(), zone: flow.zone) == .sameHour {
-                Text(t("开始和结束不能相同", "Start and end can't be the same"))
+                Text(t("开始与结束相同", "Start equals end"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(L21StudioInk.ink)
             }
@@ -258,7 +255,7 @@ struct L21StudioWrite: View {
                 if let marks = marks(.hint) {
                     markedButton(.hint, marks, font: .chein(.body), label: t("给玩家的提示，有一句要改", "Hint for players; one part has to change"))
                 } else {
-                    TextField("", text: hintText, prompt: Text(t("给玩家一句提示", "One hint for players")), axis: .vertical)
+                    TextField("", text: hintText, prompt: Text(t("提示", "Hint")), axis: .vertical)
                         .font(.chein(.body))
                         .lineLimit(1...3)
                         .textFieldStyle(.plain)

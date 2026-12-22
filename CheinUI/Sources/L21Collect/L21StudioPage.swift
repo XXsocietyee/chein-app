@@ -89,7 +89,7 @@ struct L21StudioPage: View {
                 flow.refused = (name, check)
                 flow.state = "blocked"
             case .unreadable:
-                flow.note = t("这个文件打不开", "This file can't be opened")
+                flow.note = t("无法打开文件", "Can't open file")
             }
         }
         .cheinHaptic(.success, trigger: sentTick)
@@ -157,13 +157,14 @@ struct L21StudioPage: View {
     }
 
     private var darkCopy: some View {
-        let words: (String, String) = {
+        // The step's name and its control; only the photo count is a second line.
+        let words: (String, String?) = {
             switch flow.state {
-            case "ready": return (t("框住它", "Fit the box to it"), t("框要贴着它的边", "Keep the box close to its edges"))
+            case "ready": return (t("框选物体", "Frame the object"), nil)
             case "capturing": return (t("绕着它走一圈", "Walk around it"), t("33 张照片", "33 pictures"))
-            case "low-light": return (t("太暗了", "Too dark"), t("开一盏灯再继续", "Turn on a light, then go on"))
-            case "flip": return (t("翻过来", "Turn it over"), t("底朝外放好", "Underside facing out"))
-            default: return (t("放在桌上", "Put it on a table"), t("四周留出走一圈的地方", "Leave room to walk around it"))
+            case "low-light": return (t("光线不足", "Low light"), nil)
+            case "flip": return (t("翻过来", "Turn it over"), nil)
+            default: return (t("放置物体", "Place the object"), nil)
             }
         }()
         return VStack(spacing: 6) {
@@ -171,9 +172,11 @@ struct L21StudioPage: View {
                 .font(.chein(.title1, weight: .bold))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
-            Text(words.1)
-                .font(.chein(.subhead))
-                .foregroundStyle(.white.opacity(0.65))
+            if let line = words.1 {
+                Text(line)
+                    .font(.chein(.subhead).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.65))
+            }
             Group {
                 switch flow.state {
                 case "intro":
@@ -182,16 +185,16 @@ struct L21StudioPage: View {
                     Button(t("导入模型文件", "Import a model file")) { importing = true }
                         .buttonStyle(.cheinText)
                 case "ready":
-                    Button(t("开始绕圈", "Start walking around")) { flow.state = "capturing" }
+                    Button(t("开始扫描", "Start scan")) { flow.state = "capturing" }
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 case "capturing", "low-light":
-                    Button(t("翻过来，扫底下", "Turn it over")) { flow.state = "flip" }
+                    Button(t("扫描底部", "Scan underside")) { flow.state = "flip" }
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                         .disabled(true)
                 case "flip":
-                    Button(t("翻好了", "It's turned over")) { flow.state = "capturing" }
+                    Button(t("继续", "Continue")) { flow.state = "capturing" }
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                    Button(t("底下不用扫", "Skip the underside")) { flow.state = "processing" }
+                    Button(t("跳过底部", "Skip underside")) { flow.state = "processing" }
                         .buttonStyle(.cheinText)
                 default:
                     EmptyView()
@@ -212,17 +215,17 @@ struct L21StudioPage: View {
                 L21StudioRing(lit: Int((builder.progress * 72).rounded()), dim: false)
                     .frame(maxWidth: 340, maxHeight: 340)
                     .accessibilityElement()
-                    .accessibilityLabel(Text(t("正在做模型", "Building the model")))
+                    .accessibilityLabel(Text(t("正在生成模型", "Building model")))
                     .accessibilityValue(Text("\(Int((builder.progress * 100).rounded()))%"))
                 Spacer(minLength: 0)
                 VStack(spacing: 6) {
-                    Text(t("正在做模型", "Building the model"))
+                    Text(t("正在生成模型", "Building model"))
                         .font(.chein(.title1, weight: .bold))
                         .foregroundStyle(.white)
-                    Text(t("\(Int((builder.progress * 100).rounded()))% · 可以先去别的页面", "\(Int((builder.progress * 100).rounded()))% · you can go to other pages"))
+                    Text(verbatim: "\(Int((builder.progress * 100).rounded()))%")
                         .font(.chein(.subhead).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.65))
-                    Button(t("先离开", "Leave for now")) { leave() }
+                    Button(t("离开", "Leave")) { leave() }
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                         .padding(.top, 10)
                 }
@@ -238,13 +241,13 @@ struct L21StudioPage: View {
         darkFrame(title: nil) {
             VStack(spacing: 6) {
                 Spacer(minLength: 0)
-                Text(t("没做成", "It didn't work"))
+                Text(t("未成功", "Failed"))
                     .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(.white)
-                Text(t("照片不够清楚", "The pictures weren't clear enough"))
+                Text(t("照片不够清晰", "Photos not clear enough"))
                     .font(.chein(.subhead))
                     .foregroundStyle(.white.opacity(0.65))
-                Button(t("再扫一次", "Scan again")) {
+                Button(t("重新扫描", "Rescan")) {
                     flow.discardBuild()  // only the failed scan; the draft's model stays
                     flow.state = flow.canScan ? "intro" : "no-lidar"
                 }
@@ -304,17 +307,17 @@ struct L21StudioPage: View {
                 }
         }
         .cheinMerchantSide()
-        .confirmationDialog(t("换一个码？", "Change the code?"), isPresented: $confirmCode, titleVisibility: .visible) {
-            Button(t("换码", "Change code")) { Task { await flow.newCode() } }
+        .confirmationDialog(t("更换柜台码？", "Change the counter code?"), isPresented: $confirmCode, titleVisibility: .visible) {
+            Button(t("更换", "Change")) { Task { await flow.newCode() } }
         } message: {
-            Text(t("打印出来的卡会马上不能用", "The printed card stops working at once"))
+            Text(t("已打印的卡片将立即失效。", "Printed cards stop working at once."))
         }
-        .confirmationDialog(t("下架它？", "Take it down?"), isPresented: $confirmRetire, titleVisibility: .visible) {
+        .confirmationDialog(t("下架此收藏品？", "Take this collectible down?"), isPresented: $confirmRetire, titleVisibility: .visible) {
             Button(t("下架", "Take down"), role: .destructive) { Task { await flow.retire() } }
         } message: {
-            Text(t("下架后不能恢复。已经收下的人还留着", "This can't be undone. People who have it keep it"))
+            Text(t("下架后无法恢复，已收藏的用户仍会保留。", "This can't be undone. People who collected it keep it."))
         }
-        .confirmationDialog(t("清空这份草稿？", "Clear this draft?"), isPresented: $confirmClear, titleVisibility: .visible) {
+        .confirmationDialog(t("清空草稿？", "Clear draft?"), isPresented: $confirmClear, titleVisibility: .visible) {
             Button(t("清空", "Clear"), role: .destructive) {
                 flow.clearDraft()
                 flow.state = "f-empty"
@@ -331,19 +334,19 @@ struct L21StudioPage: View {
         } else if Self.checkStates.contains(state) {
             check
         } else if state == "no-lidar" {
-            honest(t("选一个模型文件", "Choose a model file"), t("这台手机没有激光雷达，扫不了", "This phone has no LiDAR, so it can't scan"),
+            honest(t("选择模型文件", "Choose a model file"), t("此设备不支持扫描", "This device can't scan"),
                    button: t("选择文件", "Choose a file"), footnote: t("USDZ 或 GLB · 最大 10 MB", "USDZ or GLB · up to 10 MB")) { importing = true }
         } else if state == "signed-out" {
-            honest(t("先登录", "Sign in first"), nil, button: t("登录", "Sign in")) { nav.open("login") }
+            honest(t("请先登录", "Sign in"), nil, button: t("登录", "Sign in")) { nav.open("login") }
         } else if state == "no-permission" {
             honest(t("只有店主和店长能做", "Only the owner or a manager can do this"), nil, button: t("返回", "Back")) { leave() }
         } else if state == "limit" {
             // COLLECTIBLE_LIMIT_REACHED: six per shop that are not taken down. The items are on the merchant home.
-            honest(t("一家店最多 6 个", "Six per shop at most"), nil, button: t("去下架一个", "Take one down")) { leave() }
+            honest(t("每家店最多 6 个", "6 per shop max"), nil, button: t("前往下架", "Go to take down")) { leave() }
         } else if state == "loading" {
             loading
         } else {
-            honest(t("招牌收藏品", "Signature collectible"), t("还没开放", "Not open yet"), button: t("返回", "Back")) { leave() }
+            honest(t("招牌收藏品", "Signature collectible"), t("暂未开放", "Not available yet"), button: t("返回", "Back")) { leave() }
         }
     }
 
@@ -396,7 +399,7 @@ struct L21StudioPage: View {
         let meta: String = {
             if state == "blocked", let check = flow.refused?.check {
                 switch check {
-                case .wrongType: return t("只收 USDZ 和 GLB", "USDZ and GLB only")
+                case .wrongType: return t("仅支持 USDZ、GLB", "USDZ or GLB only")
                 case .tooLarge(let bytes): return L21StudioFiles.megabytes(bytes)
                 case .fine: return ""
                 }
@@ -423,12 +426,12 @@ struct L21StudioPage: View {
                     .font(.chein(.subhead).monospacedDigit())
                     .foregroundStyle(L21StudioInk.soft)
                 if state == "heavy" {
-                    Text(t("文件偏大，有些手机转起来会慢", "A large file; some phones will turn it slowly"))
+                    Text(t("文件较大", "Large file"))
                         .font(.chein(.subhead))
                         .foregroundStyle(L21StudioInk.ink)
                         .padding(.top, 8)
                 } else if state == "blocked" {
-                    Text(t("超过 10 MB 或不是 USDZ / GLB，换一个文件", "Over 10 MB or not USDZ / GLB; choose another file"))
+                    Text(t("需 10 MB 以内的 USDZ 或 GLB", "USDZ or GLB, 10 MB max"))
                         .font(.chein(.subhead))
                         .foregroundStyle(L21StudioInk.ink)
                         .padding(.top, 8)
@@ -443,17 +446,17 @@ struct L21StudioPage: View {
         }
         .cheinFormDock {
             if state == "blocked" {
-                CheinCapsuleButton(t("换一个文件", "Choose another file")) { importing = true }
+                CheinCapsuleButton(t("更换文件", "Change file")) { importing = true }
             } else {
-                CheinCapsuleButton(t("用这个", "Use this")) { flow.useCandidate(); flow.state = "details" }
+                CheinCapsuleButton(t("使用", "Use")) { flow.useCandidate(); flow.state = "details" }
                     .disabled(model == nil)
                 if state == "preview" {
-                    CheinCapsuleButton(t("再扫一次", "Scan again"), kind: .secondary, haptic: .light) {
+                    CheinCapsuleButton(t("重新扫描", "Rescan"), kind: .secondary, haptic: .light) {
                         flow.dropCandidate()  // only the new scan; the draft's model stays until 用这个
                         flow.state = flow.canScan ? "intro" : "no-lidar"
                     }
                 } else {
-                    CheinCapsuleButton(t("换一个文件", "Choose another file"), kind: .secondary, haptic: .light) { importing = true }
+                    CheinCapsuleButton(t("更换文件", "Change file"), kind: .secondary, haptic: .light) { importing = true }
                 }
             }
         }
@@ -493,17 +496,17 @@ struct L21StudioPage: View {
                 case .review:
                     row(t("审核中", "In review"), detail: nil)
                 case .retired:
-                    row(t("已下架", "Taken down"), detail: t("收下的人还留着", "People who have it keep it"))
+                    row(t("已下架", "Taken down"), detail: nil)
                 case .live, .paused:
                     Toggle(isOn: Binding(get: { flow.item?.status == .live }, set: { on in Task { await flow.show(on) } })) {
-                        Text(status == .live ? t("正在店里展示", "On show in the shop") : t("先收起来了", "Put away for now"))
+                        Text(status == .live ? t("正在店内展示", "On display") : t("已暂停展示", "Paused"))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(L21StudioInk.ink)
                     }
                     .toggleStyle(.switch)
                     .tint(L21StudioInk.ink)
                     .disabled(flow.busy)
-                    .accessibilityLabel(Text(t("在店里展示", "On show in the shop")))
+                    .accessibilityLabel(Text(t("店内展示", "On display in the shop")))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                     .background(L21StudioInk.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -513,8 +516,8 @@ struct L21StudioPage: View {
                 if status.showsNumbers, let item {
                     Grid(horizontalSpacing: 9) {
                         GridRow {
-                            number(item.weekFinds, t("这周找到它的人", "Found it this week"))
-                            number(item.collectors, t("一共", "In all"))
+                            number(item.weekFinds, t("本周找到", "Found this week"))
+                            number(item.collectors, t("累计", "Total"))
                         }
                     }
                 }
@@ -526,7 +529,7 @@ struct L21StudioPage: View {
         }
         .cheinFormDock {
             if case .code(let code) = face {
-                CheinCapsuleButton(t("打印这张卡", "Print this card"), systemImage: "printer") { printCard(code) }
+                CheinCapsuleButton(t("打印卡片", "Print card"), systemImage: "printer") { printCard(code) }
                 if let shareFile {
                     ShareLink(item: shareFile, preview: SharePreview(item?.name ?? "", image: Image(systemName: "doc.richtext"))) {
                         Label(t("分享", "Share"), systemImage: "square.and.arrow.up")
@@ -534,7 +537,7 @@ struct L21StudioPage: View {
                     .buttonStyle(.cheinText)
                 }
             } else if status == .retired {
-                CheinCapsuleButton(t("再做一个", "Make another")) { flow.startAgain() }
+                CheinCapsuleButton(t("新建", "Create")) { flow.startAgain() }
             }
         }
         // The shared card is drawn again whenever the code (换一个码), the picture or the language changes, so a
@@ -586,7 +589,7 @@ struct L21StudioPage: View {
 
     private var counterMenu: some View {
         Menu {
-            Button(t("换一个码", "Change the code"), systemImage: "arrow.triangle.2.circlepath") { confirmCode = true }
+            Button(t("更换柜台码", "Change counter code"), systemImage: "arrow.triangle.2.circlepath") { confirmCode = true }
             Button(t("下架", "Take down"), systemImage: "archivebox", role: .destructive) { confirmRetire = true }
         } label: {
             Label(t("更多", "More"), systemImage: "ellipsis")
@@ -598,9 +601,9 @@ struct L21StudioPage: View {
     private var writeMenu: some View {
         Menu {
             if flow.canScan {
-                Button(t("重扫", "Scan again"), systemImage: "camera.viewfinder") { flow.state = "intro" }
+                Button(t("重新扫描", "Rescan"), systemImage: "camera.viewfinder") { flow.state = "intro" }
             }
-            Button(t("换一个模型文件", "Choose another model file"), systemImage: "doc") { importing = true }
+            Button(t("更换模型文件", "Change model file"), systemImage: "doc") { importing = true }
             Button(t("清空", "Clear"), systemImage: "trash", role: .destructive) { confirmClear = true }
         } label: {
             Label(t("更多", "More"), systemImage: "ellipsis")
@@ -611,12 +614,12 @@ struct L21StudioPage: View {
     private func printCard(_ code: String) {
         let name = flow.item?.name ?? flow.draft.name
         guard let pdf = L21StudioPrint.pdf(name: name, picture: picture, code: code, lang: lang) else {
-            flow.note = t("这张卡没做出来，再试一次", "The card couldn't be made; try again")
+            flow.note = t("未成功，请重试", "Failed. Try again")
             return
         }
         shareFile = L21StudioCardFile(pdf: pdf, name: name)
         if !L21StudioPrint.present(pdf, jobName: name) {
-            flow.note = t("这台设备不能打印，用分享存成 PDF", "This device can't print; share it as a PDF")
+            flow.note = t("此设备不支持打印", "Printing not available")
         }
     }
 

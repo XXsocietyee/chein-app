@@ -132,7 +132,7 @@ import Foundation
         let relative = L21StudioFiles.relativePath(of: url)
         guard candidate?.relativePath != relative, draft.model?.relativePath != relative else { return }
         let bytes = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        candidate = L21StudioModelFile(relativePath: relative, displayName: lang("扫描的模型", "Scanned model"), bytes: bytes, origin: .scan)
+        candidate = L21StudioModelFile(relativePath: relative, displayName: lang("扫描模型", "Scanned model"), bytes: bytes, origin: .scan)
     }
 
     /// Where a new collectible starts: a build that went on while the shop was away, else the camera on a phone that
@@ -154,9 +154,9 @@ import Foundation
         if draft.itemID != item.id {
             let redo = draft.take(item, zone: zone, today: L21StudioDay(now(), in: zone))
             if redo.contains(.model) {
-                note = lang("模型没通过，要重新做一个", "The model was refused; make a new one")
+                note = lang("模型未通过审核，请重新生成", "Model not approved. Make a new one")
             } else if redo.contains(.picture) {
-                note = lang("模型的小图没通过，要重新选模型", "The model's picture was refused; choose the model again")
+                note = lang("预览图未通过审核，请重新选择模型", "Preview not approved. Choose the model again")
             }
         } else {
             draft.version = item.version
@@ -191,11 +191,11 @@ import Foundation
         if draft.modelAssetID == nil || draft.thumbnailAssetID == nil, let model = draft.model {
             let url = L21StudioFiles.url(for: model.relativePath)
             guard L21StudioFiles.checkModel(name: url.lastPathComponent, bytes: model.bytes) == .fine else {
-                note = lang("这个文件超过 10 MB", "This file is over 10 MB"); return
+                note = lang("文件超过 10 MB", "File over 10 MB"); return
             }
             if draft.thumbnailAssetID == nil {
                 guard let picture = await thumbnail() else {
-                    note = lang("这个文件做不出小图，换一个 USDZ", "No picture can be made from this file; use a USDZ"); return
+                    note = lang("需要透明背景的 PNG，请换用 USDZ", "Needs a PNG with a clear background. Use a USDZ"); return
                 }
                 switch await source.upload(picture, kind: .thumbnail) {
                 case .failed(let f): return fail(f)
@@ -255,7 +255,7 @@ import Foundation
             draft.thumbnailAssetID = nil
             save()
             guard draft.model != nil else {
-                note = lang("小图要重新做，请重新选模型", "The small picture has to be made again. Choose the model again.")
+                note = lang("需要透明背景的 PNG，请重新选择模型", "Needs a PNG with a clear background. Choose the model again")
                 return
             }
             return await steps(thumbnail: thumbnail, again: false)
@@ -381,7 +381,7 @@ import Foundation
             markFields()
             state = "f-error"
         case .versionConflict, .stateConflict, .notFound:
-            note = lang("这件刚在别处改过，已重新读取", "It was changed elsewhere; read again")
+            note = lang("内容已更新，请重新确认", "Updated elsewhere. Check again")
             Task { await load(routeByServer: true) }
         default:
             if let page = failure.page { state = page } else { note = message(failure) }
@@ -390,15 +390,15 @@ import Foundation
 
     func message(_ failure: L21StudioFailure) -> String {
         switch failure {
-        case .notOpen: return lang("还没开放", "Not open yet")
-        case .signedOut: return lang("先登录", "Sign in first")
+        case .notOpen: return lang("暂未开放", "Not available yet")
+        case .signedOut: return lang("请先登录", "Sign in")
         case .noPermission: return lang("只有店主和店长能做", "Only the owner or a manager can do this")
         case .textRejected(let m), .mediaInvalid(let m), .badRequest(let m), .server(let m): return m
-        case .limitReached: return lang("一家店最多 6 件", "A shop can have 6 at most")
-        case .stateConflict, .versionConflict, .notFound: return lang("这件刚在别处改过，已重新读取", "It was changed elsewhere; read again")
-        case .inFlight: return lang("上一次还在交，稍后再试", "The last one is still on its way; try again shortly")
-        case .offline: return lang("没连上网络，再试一次", "No connection; try again")
-        case .thumbnailNotPNG: return lang("小图要重新做，请重新选模型", "The small picture has to be made again. Choose the model again.")
+        case .limitReached: return lang("每家店最多 6 个", "6 per shop max")
+        case .stateConflict, .versionConflict, .notFound: return lang("内容已更新，请重新确认", "Updated elsewhere. Check again")
+        case .inFlight: return lang("提交处理中，请稍后重试", "Still submitting. Try again later")
+        case .offline: return lang("网络异常", "No connection")
+        case .thumbnailNotPNG: return lang("需要透明背景的 PNG，请重新选择模型", "Needs a PNG with a clear background. Choose the model again")
         }
     }
 
