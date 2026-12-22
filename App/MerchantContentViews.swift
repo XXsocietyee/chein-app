@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor struct MerchantContentHomeView: View {
@@ -13,9 +14,13 @@ import SwiftUI
         ScrollView {
             LazyVStack(spacing: 18) {
                 MerchantContentBoundary()
-                NavigationLink { MerchantOfferWithdrawalRecoveryEntry() } label: {
-                    Label("原供给撤回结果", systemImage: "clock.arrow.circlepath")
-                }.accessibilityIdentifier("merchant.offerWithdrawal.originalRecovery")
+                // 1.0: the original offer-withdrawal request is not served (`api/merchant/offer-withdrawal/*`,
+                // CheinUnservedFeature.merchantAuthoring); the served C8 withdrawal stays in the merchant pages.
+                if CheinUnservedFeature.merchantAuthoring.isShown {
+                    NavigationLink { MerchantOfferWithdrawalRecoveryEntry() } label: {
+                        Label("原供给撤回结果", systemImage: "clock.arrow.circlepath")
+                    }.accessibilityIdentifier("merchant.offerWithdrawal.originalRecovery")
+                }
                 ForEach(Array(routes.enumerated()), id: \.element.id) { index, query in
                     NavigationLink {
                         // Source citynode/index; without a host destination keep the generic document.

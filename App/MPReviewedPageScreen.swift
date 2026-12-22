@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Opens a page-map path on the screen that already exists. A path with no composable screen keeps the
@@ -1244,8 +1245,10 @@ import SwiftUI
         RoamBrowserView(reader: session.roamReader, nearbyEventsReader: session.roamNearbyEventsReader, nearbyPlayersReader: session.roamNearbyPlayersReader,
                         onChooseArea: {}, onOpenAccount: { openSignIn?() }, experienceReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader,
                         tileMemoryReader: session.roamTileMemoryReader, sessionFactReader: session.roamSessionFactReader,
-                        cityDestination: { AnyView(SessionCityPlayerView().environmentObject(session)) },
-                        territoryDestination: { AnyView(SessionRoamTerritoryView().environmentObject(session)) },
+                        // 1.0: the native territory and dice game is not served (CheinUnservedFeature.territoryGame). Both
+                        // destinations go, or the menu would fall back to 城市经营, which reads the same unserved board.
+                        cityDestination: CheinUnservedFeature.territoryGame.isShown ? { () -> AnyView in AnyView(SessionCityPlayerView().environmentObject(session)) } : nil,
+                        territoryDestination: CheinUnservedFeature.territoryGame.isShown ? { () -> AnyView in AnyView(SessionRoamTerritoryView().environmentObject(session)) } : nil,
                         // r7 residual P2: the reviewed roam host hands 登录 to its team pages too (RNEAR-5).
                         nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView(onSignIn: openSignIn).environmentObject(session)) },
                         stampDestination: { AnyView(SessionRoamStampCameraView().environmentObject(session)) },

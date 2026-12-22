@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 
@@ -23,7 +24,8 @@ import UIKit
             switch destination {
             case .journey(let scope):
                 VStack(spacing: 0) {
-                    if let recovery=session.cityOriginalRecovery(scope:scope) {
+                    // 1.0: city board receipts (`api/city-game/*`) are not served (CheinUnservedFeature.territoryGame).
+                    if CheinUnservedFeature.territoryGame.isShown, let recovery=session.cityOriginalRecovery(scope:scope) {
                         CityOrientationOriginalRecoveryView(model:recovery)
                     }
                 if let model = session.playExperience(for: scope) {

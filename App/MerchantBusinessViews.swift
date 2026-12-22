@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor final class MerchantBusinessViewModel: ObservableObject {
@@ -320,8 +321,11 @@ import SwiftUI
         List {
             if reader.isOfflineExample { Text("merchant.business.synthetic").cyText(.meta).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("merchant.business.synthetic") }
             // Entry does not grant report access; the destination rechecks original APP permissions.
-            NavigationLink { SessionCityMerchantValueView() } label: { CityMerchantValueCopy.text("merchantTitle") }
-                .accessibilityIdentifier("cityValue.merchant.entry")
+            // 1.0: city value is not served (`api/merchant/city-value/*`, CheinUnservedFeature.merchantAuthoring).
+            if CheinUnservedFeature.merchantAuthoring.isShown {
+                NavigationLink { SessionCityMerchantValueView() } label: { CityMerchantValueCopy.text("merchantTitle") }
+                    .accessibilityIdentifier("cityValue.merchant.entry")
+            }
             if let access = accessModel.access(for: reader) {
                 Section {
                     Text(access.name ?? "#\(access.merchantID)").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
