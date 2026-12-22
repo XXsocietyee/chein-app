@@ -27,6 +27,17 @@ EVIDENCE = {
     'ProductInteraction': ('Core/AnalyticsEventClient.swift', 'actorScope: "member:\\(accountID)"'),
 }
 
+# r17-L27: diagnostics events carry an error kind or a wait, never text. The day one of them reaches the client's
+# allow-list the manifest must declare its type; until then nothing diagnostic is collected and nothing is declared.
+DIAGNOSTIC_EVENTS = {
+    'client_perf': 'PerformanceData',
+    'kit_fail': 'OtherDiagnosticData',
+    'tap_dead': 'OtherDiagnosticData',
+    'verdict_wait': 'OtherDiagnosticData',
+    'flow_dead_end': 'OtherDiagnosticData',
+    'client_error': 'OtherDiagnosticData',
+}
+
 
 class PrivacyManifestContract(unittest.TestCase):
     def setUp(self):
@@ -50,6 +61,13 @@ class PrivacyManifestContract(unittest.TestCase):
             purposes = ['AppFunctionality', 'Analytics'] if key == PREFIX + 'ProductInteraction' else ['AppFunctionality']
             self.assertEqual(item['NSPrivacyCollectedDataTypePurposes'],
                              ['NSPrivacyCollectedDataTypePurpose' + purpose for purpose in purposes], key)
+
+    def test_diagnostic_events_are_declared_when_they_are_sent(self):
+        client = (ROOT / 'Core/AnalyticsEventClient.swift').read_text()
+        allowed = client.split('allowedEvents: Set<String> = [', 1)[1].split(']', 1)[0]
+        for event, data_type in DIAGNOSTIC_EVENTS.items():
+            if '"' + event + '"' in allowed:
+                self.assertIn(PREFIX + data_type, self.declared, f'{event} is sent but {data_type} is not declared')
 
     def test_no_duplicate_types(self):
         types = [item[PREFIX] for item in self.manifest['NSPrivacyCollectedDataTypes']]

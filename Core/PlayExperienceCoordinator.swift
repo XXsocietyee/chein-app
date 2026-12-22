@@ -121,6 +121,8 @@ public struct PlayCompletionReview: Equatable {
             elapsedSeconds: clock.elapsed(monotonicNow: ProcessInfo.processInfo.systemUptime), now: Date(),
             score: leaderboard?.me.score, rank: leaderboard?.me.rank))
     }
+    /// r17-L33: the snapshot on screen is the last good read kept through an offline reload (read-only, never writable).
+    public private(set) var showsLastGoodRead = false
     public private(set) var extras: [Int: PlayNodeExtras] = [:]
     public private(set) var chapterStories: [Int: ChapterStoryDocument] = [:]
     /// G8 map_hud: MP `utils/walking-sync.js` beats from the same nodes read (`PlayExperienceDocument.corridorBeats`).
@@ -175,12 +177,64 @@ public struct PlayCompletionReview: Equatable {
     /// U05-03: recovery state of this run's last basic submission (checking the original receipt,
     /// still pending, confirmed, definitely failed, or a run conflict). Nil when there is none.
     public private(set) var submitRecovery: PlaySubmitRecoveryState?
+    /// r17 #9: the latest server cost facts per node from an answer reply (overrides the node read until reload).
+    public private(set) var answerCosts: [Int: PlayAnswerCost] = [:]
+    /// r17 #9: when the server cooldown for a node ends (from `retryAfterSec`). The submit stays disabled until then.
+    public private(set) var answerCooldowns: [Int: Date] = [:]
+    /// Seconds left of the server cooldown for a node; 0 when it may answer now.
+    public func answerCooldownLeft(nodeID: Int, now: Date = Date()) -> Int {
+        answerCooldowns[nodeID].map { max(0, Int($0.timeIntervalSince(now).rounded(.up))) } ?? 0
+    }
+    /// The cost line and tries for a node: the latest reply first, then the node read.
+    public func answerCost(nodeID: Int) -> PlayAnswerCost? {
+        answerCosts[nodeID] ?? extras[nodeID]?.answerCost
+    }
+    /// A node read carries what is left of a cooldown started on another device or before a relaunch.
+    private func adoptAnswerCooldowns() {
+        let now = Date()
+        answerCooldowns = extras.compactMapValues { extra in
+            (extra.answerCost?.retryAfterSec).flatMap { $0 > 0 ? now.addingTimeInterval(TimeInterval($0)) : nil }
+        }
+    }
+    /// r17 L10: finished stops, for the lines a stop says after it is done.
+    public var walkDoneNodeIDs: Set<Int> {
+        guard let snapshot else { return [] }
+        return Set(snapshot.visibleNodes.filter { snapshot.isDone($0) }.map(\.id))
+    }
+    /// r17 L13/L10: characters speak at most once a minute on one run, whichever page asks.
+    public static let characterLineGap: TimeInterval = 60
+    private var lastCharacterLineAt: Date?
+    /// A character's line for this moment (`ARRIVE` near a stop, `IDLE` after a long stay), or nil to stay quiet.
+    /// An older server, a failed read or a run that has moved on is quiet too.
+    public func characterLine(concept: String, nodeID: Int, now: Date = Date()) async -> ReactiveLine? {
+        if let last = lastCharacterLineAt, now.timeIntervalSince(last) < Self.characterLineGap { return nil }
+        guard hasCurrentMediaSnapshot else { return nil }
+        lastCharacterLineAt = now
+        return await quietLine { try await $0.reactiveLine(scope: $1, concept: concept, channel: "npc", nodeID: nodeID, token: $2) }
+    }
+    /// The closing line of a finished run.
+    public func finaleLine() async -> ReactiveLine? {
+        await quietLine { try await $0.reactiveLine(scope: $1, concept: "RUN_END", channel: "finale", token: $2) }
+    }
+    /// The companion's line on the way to a stop.
+    public func companionLine() async -> ReactiveLine? {
+        await quietLine { try await $0.companionLine(scope: $1, token: $2) }
+    }
+    private func quietLine(_ read: (PlayExperienceService, PlaySessionScope, String) async throws -> ReactiveLine?) async -> ReactiveLine? {
+        guard let session = loadedSession, session == currentSession() else { return nil }
+        let line = try? await read(service, scope, session.token)
+        return loadedSession == session && currentSession() == session ? line : nil
+    }
     /// U05-01/02: the last definite arrival refusal for this run, with server-approved replacements.
     public private(set) var arrivalFailure: PlayArrivalFailure?
     /// Read-only free-exploration chapters. Set for an offline or expired read; a live route keeps using `snapshot`.
     public private(set) var storyArchive: FreeExplorationStoryArchive?
     public private(set) var storyArchiveSource: FreeExplorationArchiveSource?
     private let storyArchiveStore: (any FreeExplorationStoryArchiveStore)?
+    /// r17-L16 §8: city orientation keeps the last accepted nodes payload per account + session. Nil keeps no copy.
+    @ObservationIgnored public var nodesOfflineCache: (any PlayNodesOfflineCaching)?
+    /// True when the nodes read failed offline and the screen shows the kept copy. Writes stay off until a live read.
+    public private(set) var offlineCached = false
     /// §23.2: the arrival reading from a real success receipt only; never from a refusal or a read.
     public var arrivalReading: PlayArrivalReading? { reward.flatMap(PlayArrivalReading.init(receipt:)) }
     /// U05-02: route-level notice (configuration withdrawn, ended, switched to the fallback route).
@@ -289,7 +343,7 @@ public struct PlayCompletionReview: Equatable {
     }
     private func retireChildRead(generation request: UInt64) {
         guard generation == request else { return }
-        generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]
+        generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]; showsLastGoodRead = false
         reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []
         // Keep durable completion/pause records and pending thought keys intact.
         // Nothing about a changed mode proves an earlier mutation's outcome.
@@ -307,7 +361,7 @@ public struct PlayCompletionReview: Equatable {
         snapshot != nil && loadedSession != nil && loadedSession == currentSession() && (phase == .ready || phase == .unknown)
     }
     /// A read-only projection must not enable completion, hint or leader controls.
-    public var canWrite: Bool { !service.enabled.isDisjoint(with: [.classicCompletion, .hints, .leader, .thoughtClaims]) && phase == .ready && !unresolved && !thoughtSyncInFlight && pendingThoughtKeys.isEmpty && loadedSession != nil && loadedSession == currentSession() }
+    public var canWrite: Bool { !service.enabled.isDisjoint(with: [.classicCompletion, .hints, .leader, .thoughtClaims]) && phase == .ready && !unresolved && !thoughtSyncInFlight && pendingThoughtKeys.isEmpty && loadedSession != nil && loadedSession == currentSession() && !offlineCached }
     /// Arrival uses the existing classic-completion channel. The grant stays off until a composition turns it on.
     public var canSubmitArrival: Bool { service.enabled.contains(.classicCompletion) && canWrite }
     /// Run state and durable pause records require their own reviewed capability.
@@ -323,8 +377,14 @@ public struct PlayCompletionReview: Equatable {
     public func load() async {
         guard phase != .submitting else { return }
         generation &+= 1; let request = generation
+        // r17-L33: a reload that cannot reach the server (underpass, metro) keeps the last good read of the same session.
+        let lastGood: PlaySnapshot? = snapshot
+        let lastGoodSession: PlayExperienceSession? = loadedSession
+        let lastGoodCast: PlayWireValue = castPayload
+        let lastGoodExtras: [Int: PlayNodeExtras] = extras
         phase = .loading; issue = nil; snapshot = nil; castPayload = .null; extras = [:]; cachedCompletion = nil; retryReadbackVerified = false
-        storyArchive = nil; storyArchiveSource = nil
+        showsLastGoodRead = false
+        storyArchive = nil; storyArchiveSource = nil; offlineCached = false
         guard let session = currentSession(), scope.isValid else { phase = .failed; issue = .staleSession; return }
         if authorityOwner != session {
             reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; leadNotice = nil
@@ -368,7 +428,7 @@ public struct PlayCompletionReview: Equatable {
                     submitRecovery = .pending(nodeID: nodeID)
                 }
             }
-            let document = try await service.nodes(scope: scope, token: session.token)
+            let (document, rawNodes) = try await service.nodesWithRaw(scope: scope, token: session.token)
             try check(session, request)
             let route = document.base.routeState?.isBranch == true ? try await service.route(scope: scope, token: session.token) : nil
             try check(session, request)
@@ -397,7 +457,8 @@ public struct PlayCompletionReview: Equatable {
                 advancedReadyNodeIDs = []
             }
             authorityMode = mode
-            self.snapshot = snapshot; extras = document.extras; castPayload = document.castPayload; loadedSession = session
+            if mode == .cityOrientation { nodesOfflineCache?.write(rawNodes, key: key) }
+            self.snapshot = snapshot; extras = document.extras; answerCosts = [:]; adoptAnswerCooldowns(); castPayload = document.castPayload; loadedSession = session
             if mode != .cityOrientation {
                 // Discard only in-memory orientation state. Free exploration does
                 // not read, clear or rewrite its durable pause records.
@@ -434,7 +495,14 @@ public struct PlayCompletionReview: Equatable {
                 let topicID: Int? = { if case .topic(let id) = scope { return id }; return nil }()
                 await loadExpiredStory(session: session, topicID: topicID, topicName: nil, generation: request)
             } else if offline {
+                if showCachedNodes(session: session, generation: request) { return }
                 await showCachedStory(session: session, generation: request)
+                // Read-only: the phase stays .failed, so canWrite and media authority stay off until a real readback succeeds.
+                if phase == .failed, storyArchive == nil, let lastGood, lastGoodSession == session,
+                   generation == request, currentSession() == session {
+                    loadedSession = session; snapshot = lastGood; castPayload = lastGoodCast; extras = lastGoodExtras
+                    showsLastGoodRead = true
+                }
             }
         }
     }
@@ -622,6 +690,10 @@ public struct PlayCompletionReview: Equatable {
         unresolved = !hintUnknownNodes.isEmpty || leaderOutcomeUnknown || !pendingThoughtKeys.isEmpty
         issue = .rejected(refusal.code, refusal.message)
         submitRecovery = .failed(nodeID: review.nodeID, refusal: refusal)
+        // r17 #9: keep the server's latest cost / cooldown / tries for this stop; the view only shows them.
+        if let cost = refusal.answerCost { answerCosts[review.nodeID] = cost }
+        if case .cooldown(let wait)? = refusal.answerRefusal { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
+        else if let wait = refusal.answerCost?.retryAfterSec, wait > 0 { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
         var arrival = refusal.arrivalReason != nil
         if case .location = review.evidence { arrival = true }
         if case .stationArrival = review.evidence { arrival = true }
@@ -823,7 +895,8 @@ public struct PlayCompletionReview: Equatable {
             onUnauthorized: { [weak self] in
                 guard let self, self.currentSession() == session else { return }
                 self.onUnauthorized(session)
-            })
+            },
+            useConfirmed: { level, requestID in await service.help(.useConfirmed(level: level, requestID: requestID), runID: runID, nodeID: nodeID, token: token) })
     }
     /// MP pages/play/index.js `loadMilestone` (finish 城市探索 rail): nil until read, and stays nil on any failure.
     public private(set) var milestone: PlayMilestone?
@@ -1032,6 +1105,8 @@ public struct PlayCompletionReview: Equatable {
               String(hasCurrentMediaSnapshot), String(service.enabled.contains(.runPersistence)),
               String(loadedSession != nil && loadedSession == currentSession()), String(runStorageBusy))
         #endif
+        // r17-L16: the kept offline copy is read-only; the run clock is not restored or started from it.
+        if offlineCached { return }
         guard gameplayMode == .cityOrientation, hasCurrentMediaSnapshot,
               service.enabled.contains(.runPersistence), let session = loadedSession, session == currentSession(), !runStorageBusy else { return }
         runStorageBusy = true; defer { runStorageBusy = false }
@@ -1169,7 +1244,7 @@ public struct PlayCompletionReview: Equatable {
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false; pendingThoughtKeys = []; thoughtClaimSessionID = nil; thoughtSyncPhase = .idle
         chapterStories = [:]; corridorBeats = []; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
         compatibility = nil; contentVersion = nil
-        generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
+        generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; showsLastGoodRead = false; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
         ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; clock.restore(nil); phase = .idle
         submitRecovery = nil; arrivalFailure = nil
     }
@@ -1190,7 +1265,14 @@ public struct PlayCompletionReview: Equatable {
     /// Live mode-2 read: merge unlocked chapters into the encrypted archive. Never re-sends a visit.
     /// An unplayable ticket reads `/api/play/history` instead. Failures here do not fail the play load.
     private func refreshStoryArchive(snapshot: PlaySnapshot, session: PlayExperienceSession, generation request: UInt64) async {
-        guard snapshot.result.mode == PlayGameplayMode.freeExploration.rawValue else { return }
+        if snapshot.result.mode != PlayGameplayMode.freeExploration.rawValue {
+            // r17-L21 (cloud-5 P1-6): city orientation keeps a read-only copy of this read, replaced on every live read.
+            guard let store = storyArchiveStore,
+                  let built = FreeExplorationStoryArchive(orientationSnapshot: snapshot, chapterStories: chapterStories, owner: PlayRecoveryOwner(session: session)) else { return }
+            guard generation == request, currentSession() == session else { return }
+            try? await store.writeStoryArchive(built, key: PlayRunStorageKey.make(session: session, scope: scope))
+            return
+        }
         if snapshot.result.playable == false {
             await loadExpiredStory(session: session, topicID: snapshot.result.topicID, topicName: snapshot.result.topicName, generation: request)
             return
@@ -1220,6 +1302,22 @@ public struct PlayCompletionReview: Equatable {
         } catch {
             await showCachedStory(session: session, generation: request)
         }
+    }
+    /// r17-L16 §8: read-only city orientation from the kept nodes payload. Branch routes need a live route read, so they stay failed.
+    private func showCachedNodes(session: PlayExperienceSession, generation request: UInt64) -> Bool {
+        guard let cache = nodesOfflineCache, generation == request, currentSession() == session else { return false }
+        let key = PlayRunStorageKey.make(session: session, scope: scope)
+        guard let raw = cache.read(key: key), let document = try? raw.decoded(PlayExperienceDocument.self),
+              PlayGameplayMode(serverValue: document.base.mode) == .cityOrientation,
+              document.base.routeState?.isBranch != true,
+              let snapshot = try? PlaySnapshot(scope: scope, result: document.base, authority: nil) else { return false }
+        authorityMode = .cityOrientation
+        self.snapshot = snapshot; extras = document.extras; castPayload = document.castPayload; loadedSession = session
+        chapterStories = document.chapterStories
+        compatibility = document.compatibility; contentVersion = document.contentVersion
+        offlineCached = true; issue = nil
+        phase = unresolved ? .unknown : .ready
+        return true
     }
     private func showCachedStory(session: PlayExperienceSession, generation request: UInt64) async {
         guard let store = storyArchiveStore else { return }

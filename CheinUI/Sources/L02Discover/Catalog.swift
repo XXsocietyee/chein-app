@@ -22,21 +22,6 @@ public enum L02Discover {
             states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "denied"]
         ),
         CheinPageSpec(
-            id: "official-inbox",
-            title: "官方活动邀约",
-            states: ["normal", "loading", "error", "empty", "signed-out", "refreshing", "submitting", "action-error"]
-        ),
-        CheinPageSpec(
-            id: "official-mine",
-            title: "我发布的",
-            states: ["normal", "loading", "error", "no-permission", "empty", "refreshing", "recover-error", "stats"]
-        ),
-        CheinPageSpec(
-            id: "official-organizer",
-            title: "主办控制台",
-            states: ["ready", "loading", "missing", "denied", "error", "account", "blocked", "unknown", "paused", "form-error", "submitting", "success", "recovery"]
-        ),
-        CheinPageSpec(
             id: "merchant-intro",
             title: "成为商家",
             states: ["normal", "step1", "step2", "step3", "step4", "submitting", "failed", "success", "applied", "rejected", "approved", "has-clubs", "loading", "error", "signed-out"]
@@ -145,9 +130,6 @@ public struct L02DiscoverScreen: View {
         case "home-feed": L02HomeFeed(state: frame.state)
         case "topic-list": L02TopicList(state: frame.state)
         case "activity-list": L02ActivityList(state: frame.state)
-        case "official-inbox": L02OfficialInbox(state: frame.state)
-        case "official-mine": L02OfficialMine(state: frame.state)
-        case "official-organizer": L02OfficialOrganizer(state: frame.state)
         case "merchant-intro":
             // QA-182 / QA-193 (OD #12, merchant side light): wherever it is pushed (设置 → 成为商家, 首页, 消息), the page's
             // `cheinMerchantSide()` is a role boundary: light presentation, dark status bar and bar items (U10d).

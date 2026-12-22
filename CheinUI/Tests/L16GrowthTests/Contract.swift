@@ -124,3 +124,13 @@ enum L16GrowthContract {
     #expect(L16BountyCampaignLink(param: "campaignKey=a b&topicId=3") == nil)
     #expect(L16BountyCampaignLink(param: "campaignKey=sample") == nil)
 }
+
+/// r17 L08: badges a route's story granted are their own group, after the event medals.
+@Test func storyBadgesAreTheirOwnGroup() {
+    func live(_ name: String, _ group: String) -> L16LiveBadge {
+        L16LiveBadge(code: name, name: name, nameEn: nil, iconURL: nil, earnedAt: "2026.12.22", about: nil, condition: nil, group: group)
+    }
+    let groups = L16LiveMap.badgeGroups([live("a", "medal"), live("b", "story"), live("c", "story")])
+    #expect(groups.map(\.title.zh) == ["活动勋章", "剧情徽章"])
+    #expect(groups.map(\.items.count) == [1, 2])
+}

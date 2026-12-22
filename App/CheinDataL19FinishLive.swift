@@ -61,8 +61,26 @@ import QuestifyCore
             medalName: text(report.medalName),
             endingQuote: text(report.endingQuote),
             stamps: stamps,
-            topicID: report.topicID.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+            topicID: report.topicID.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil },
+            grade: report.finishLoop?.rating?.grade,
+            gradePercent: report.finishLoop?.rating?.percent,
+            grid: (report.finishLoop?.grid?.cells ?? []).map(cell),
+            gridText: report.finishLoop?.grid?.text,
+            endings: (report.finishLoop?.gallery?.items ?? []).map {
+                L19FinishEnding(id: $0.id, achieved: $0.achieved, title: $0.title, sharePercent: $0.sharePercent)
+            },
+            flawless: report.flawless
         )
+    }
+
+    private static func cell(_ cell: PostGameFinishLoop.ShareGrid.Cell) -> L19FinishCell {
+        switch cell {
+        case .perfect: return .perfect
+        case .hinted: return .hinted
+        case .revealed: return .revealed
+        case .skipped: return .skipped
+        case .done: return .done
+        }
     }
 
     /// `earnedXp` on the report object, a non-negative integer only.

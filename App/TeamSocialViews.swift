@@ -77,7 +77,10 @@ extension EnvironmentValues {
     @State private var panel = false
 
     var body: some View {
-        Group {
+        // A zero-size anchor keeps the poll alive while the chip is hidden (an empty Group never appears, so its task
+        // would never start). The anchor takes no space and VoiceOver skips it.
+        ZStack(alignment: .trailing) {
+            Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
             if model.state.available {
                 let voting = model.state.vote.map { !$0.closed } == true
                 Button { panel = true } label: {
@@ -254,21 +257,18 @@ extension EnvironmentValues {
 @MainActor struct TeamSocialDirectorSection: View {
     let clubID: Int
     let activityID: Int
+    /// Read and held by `ClubTopicDirectorEmbeddedMount` (`load`); this section only draws when it is not empty, so it
+    /// cannot host its own first read (an empty view never appears).
+    @Binding var teams: [TeamSocialDirectorTeam]
     @Environment(\.playerGapService) private var service
-    @State private var teams: [TeamSocialDirectorTeam] = []
     @State private var goalTeam: Int?
     @State private var goalText = ""
     @State private var message: String?
 
     var body: some View {
-        Group {
-            if !teams.isEmpty {
-                Section {
-                    ForEach(teams) { team in row(team) }
-                } header: { Text("teamSocial.director.title") }
-            }
-        }
-        .task(id: "\(clubID):\(activityID)") { await load() }
+        Section {
+            ForEach(teams) { team in row(team) }
+        } header: { Text("teamSocial.director.title") }
         .alert(Text("teamSocial.director.goal"), isPresented: Binding(get: { goalTeam != nil }, set: { if !$0 { goalTeam = nil } })) {
             TextField("teamSocial.director.goalPlaceholder", text: $goalText)
             Button("teamSocial.director.cancel", role: .cancel) { goalTeam = nil }
@@ -324,11 +324,13 @@ extension EnvironmentValues {
         .accessibilityIdentifier("teamSocial.director.team.\(team.id)")
     }
 
-    private func load() async {
-        guard let service else { teams = []; return }
+    /// The director's team list; empty on a refusal (no EVENT_OPERATE), a failure or without the player grant.
+    static func load(service: PlayerGapService?, clubID: Int, activityID: Int) async -> [TeamSocialDirectorTeam] {
+        guard let service, clubID > 0, activityID > 0 else { return [] }
         if case .ok(let data, _) = await service.teamSocialDirector(clubID: clubID, activityID: activityID) {
-            teams = TeamSocialDirectorTeam.list(data)
-        } else { teams = [] }
+            return TeamSocialDirectorTeam.list(data)
+        }
+        return []
     }
 
     private func act(_ teamID: Int, _ action: TeamSocialDirectorAction, memberID: Int? = nil, goal: String? = nil) {

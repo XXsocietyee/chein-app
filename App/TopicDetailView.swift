@@ -1261,7 +1261,7 @@ struct TopicDetailView: View {
                         messageIdentifier: "topic.route.empty",
                         actionTitle: rootTabSwitch.isAvailable ? "topicXcx.route.browseOthers" : nil,
                         actionIdentifier: "topic.route.browseOthers",
-                        action: rootTabSwitch.isAvailable ? { rootTabSwitch(.publish) } : nil
+                        action: rootTabSwitch.isAvailable ? { rootTabSwitch(.home) } : nil // r17 L05: MP goTopicList → 首页
                     )
                 }
             }

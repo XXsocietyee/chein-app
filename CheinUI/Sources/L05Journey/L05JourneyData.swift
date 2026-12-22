@@ -144,6 +144,8 @@ public struct L05JourneyXmasLive: Sendable {
 public struct L05JourneyBadgeLive: Sendable, Identifiable {
     public enum Family: String, Sendable {
         case identity, city, achievement
+        /// r17 L08: granted by a route's story.
+        case story
     }
 
     public var id: String
@@ -320,6 +322,10 @@ enum L05JourneyLive {
         case .achievement:
             group = L05Badges.feat
             rarity = L05Badges.featRarity
+            detail = CheinCopy(zh: "", en: "")
+        case .story:
+            group = CheinCopy(zh: "剧情徽章", en: "Story badges")
+            rarity = group
             detail = CheinCopy(zh: "", en: "")
         }
         let name = CheinCopy(zh: live.name, en: live.nameEn.isEmpty ? live.name : live.nameEn)

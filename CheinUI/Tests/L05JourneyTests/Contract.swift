@@ -73,3 +73,12 @@ enum L05JourneyContract {
     #expect(L05Entry.resolve("order-list", hosted: true) == .local)
     CheinData.reset()
 }
+
+/// r17 L08: a badge granted by a route's story reads 剧情徽章, not 成就徽章.
+@MainActor @Test func l05StoryBadgeHasItsOwnFamily() {
+    let badge = L05JourneyLive.badge(L05JourneyBadgeLive(id: "medal.0.STORY_key", code: "STORY_key", family: .story, name: "夜行 · 外滩源", nameEn: "",
+                                                         track: 0, statement: "", condition: "", obtained: "2026-12-22", locked: false, image: ""))
+    #expect(badge.group.zh == "剧情徽章")
+    #expect(badge.rarity.zh == "剧情徽章")
+    #expect(!badge.locked)
+}

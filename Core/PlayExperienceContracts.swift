@@ -147,6 +147,8 @@ public struct PlayNodeExtras: Equatable {
     public let puzzleScoring: Bool?
     public let puzzleHintLevel: Int?
     public let puzzleScoreCap: Int?
+    /// r17 #9: what answering costs before the first try (server `answerCost`). Nil on older servers.
+    public let answerCost: PlayAnswerCost?
     public let usedHints: [String]
     public let sensorConfig: PlayWireValue
     public let uploadedImage: String?
@@ -171,6 +173,7 @@ public struct PlayNodeExtras: Equatable {
         hintLocked = raw["hintLocked"].bool; hintCount = raw["hintCount"].tolerantInteger
         puzzleScoring = raw["puzzleScoring"].bool; puzzleHintLevel = raw["puzzleHintLevel"].tolerantInteger
         puzzleScoreCap = raw["puzzleScoreCap"].tolerantInteger
+        answerCost = PlayAnswerCost(raw["answerCost"])
         usedHints = raw["usedHints"].array?.compactMap(\.text) ?? []
         sensorConfig = raw["sensorConfig"]; uploadedImage = raw["imgUrl"].text; storyImage = raw["storyImg"].text; audioURL = raw["audioUrl"].text
         medalName = raw["medalName"].text; medalImage = raw["medalImg"].text

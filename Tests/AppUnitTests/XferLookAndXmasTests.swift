@@ -30,6 +30,49 @@ import CoreLocation
         }
     }
 
+    /// r17-L32: outdoors every text colour reads on every ground it is set on, not only on bg and card.
+    func testLookPalettesReadOutdoorsOnEveryGround() {
+        for look in allLooks {
+            let c = look.colors
+            let name = "\(look.style.rawValue)/\(look.palette.rawValue)"
+            for (label, text) in [("ink", c.ink), ("mute", c.mute), ("dim", c.dim)] {
+                for (ground, g) in [("bg", c.bg), ("card", c.card), ("pop", c.pop), ("ctl", c.ctl)] {
+                    XCTAssertGreaterThanOrEqual(text.contrastRatio(against: g), 4.5, "\(name) \(label)/\(ground)")
+                }
+            }
+            for (label, accent) in [("a", c.a), ("b", c.b)] {
+                for (ground, g) in [("bg", c.bg), ("card", c.card), ("pop", c.pop)] {
+                    // 牛皮纸: held at 3.87:1 on its own ground by the finish badge's brightness floor (next test).
+                    let kraftGround = look.paper == .kraft && label == "a" && ground == "bg"
+                    XCTAssertGreaterThanOrEqual(accent.contrastRatio(against: g), kraftGround ? 3.8 : 4.5, "\(name) \(label)/\(ground)")
+                }
+            }
+        }
+    }
+
+    /// r17-L32: the kraft accent also marks the finish badge on player black; darker than this it cannot be seen.
+    func testKraftAccentKeepsTheBadgeBrightnessFloor() {
+        let kraft = CYThemeLook(style: .paper, palette: .blue).colors
+        XCTAssertEqual(kraft.a, CYRGB(hex: 0x651E15))
+        XCTAssertGreaterThanOrEqual(kraft.a.relativeLuminance, 0.036)
+    }
+
+    /// r17-L20: the accent set as small text reads on the card as well as on the ground.
+    func testReadableAccentReadsOnTheCard() {
+        for look in allLooks {
+            let c = look.colors
+            XCTAssertGreaterThanOrEqual(c.readableAccent.contrastRatio(against: c.card), 4.5, "\(look.style.rawValue)/\(look.palette.rawValue)")
+        }
+    }
+
+    /// r17-L32: 牛皮纸 carries dark ink on a mid-tone ground, so system controls go light with it.
+    func testColorSchemeFollowsTheInk() {
+        XCTAssertEqual(CYThemeLook(style: .paper, palette: .blue).colorScheme, .light)
+        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .black).colorScheme, .dark)
+        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .white).colorScheme, .light)
+        XCTAssertEqual(CYThemeLook(style: .cyber, palette: .white).colorScheme, .dark)
+    }
+
     func testStoryTextReadsOnEachPaperTexture() {
         for palette in CYThemeLook.Palette.allCases where palette != .xmas {
             let look = CYThemeLook(style: .paper, palette: palette)
@@ -47,7 +90,7 @@ import CoreLocation
         let dawn = CYThemeLook(style: .cyber, palette: .red).colors
         XCTAssertEqual(dawn.bg, CYRGB(hex: 0x2A2442))
         XCTAssertEqual(dawn.a, CYRGB(hex: 0xFF9E7A))
-        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .white).colors.mute, CYRGB(hex: 0x575E6C))
+        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .white).colors.mute, CYRGB(hex: 0x515764)) // r17-L32: 0x575E6C read 4.10:1 on ctl
         // A mark-only accent never becomes link text: 牛皮纸 seal red falls back to the ink.
         XCTAssertEqual(kraft.readableAccent, kraft.ink)
         XCTAssertEqual(dawn.readableAccent, dawn.a)

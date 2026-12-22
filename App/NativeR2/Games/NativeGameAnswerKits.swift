@@ -223,7 +223,7 @@ extension PlayKitScreen {
         let wrong = nativeQAWrong(option.id) && !on
         let button = Button { nativeToggle(option.id, multi: multi) } label: {
             VStack(spacing: 6) {
-                PlayKitArtwork(source: option.image, approvedHosts: approvedArtworkHosts, alt: option.spokenDescription)
+                PlayKitArtwork(source: option.image, approvedHosts: approvedArtworkHosts, alt: option.spokenDescription, maxPixel: 540)
                     .frame(maxWidth: .infinity)
                     .overlay {
                         if wrong {

@@ -43,14 +43,30 @@ extension EnvironmentValues {
     var clubID: Int? = nil
     @Environment(\.clubTopicDirectorHost) private var host
     @Environment(\.locale) private var locale
+    @Environment(\.playerGapService) private var gapService
     @State private var openingTool = false
+    /// r17 L15 director takeover rows, read here because the team section only exists once it has rows.
+    @State private var directorTeams: [TeamSocialDirectorTeam] = []
+    @State private var directorTeamsKey: String?
 
     var body: some View {
         if let host, let model = host.coordinator(activityID) {
             content(model, host: host)
-                .task(id: activityID) { if model.projection == nil { await model.load() } }
+                .task(id: activityID) {
+                    if model.projection == nil { await model.load() }
+                    await loadDirectorTeams()
+                }
                 .navigationDestination(isPresented: $openingTool) { host.destination(activityID) }
         }
+    }
+
+    /// Once per club and activity: this task runs for every row the director block draws.
+    private func loadDirectorTeams() async {
+        guard let clubID, clubID > 0 else { return }
+        let key = "\(clubID):\(activityID)"
+        guard directorTeamsKey != key else { return }
+        directorTeamsKey = key
+        directorTeams = await TeamSocialDirectorSection.load(service: gapService, clubID: clubID, activityID: activityID)
     }
 
     @ViewBuilder private func content(_ model: PlayDirectorCoordinator, host: ClubTopicDirectorHost) -> some View {
@@ -59,7 +75,9 @@ extension EnvironmentValues {
                                        writeLocked: model.phase != "ready",
                                        onOpenAction: { _ in openingTool = true },
                                        onSubmitted: { Task { await model.load() } })
-            if let clubID, clubID > 0 { TeamSocialDirectorSection(clubID: clubID, activityID: activityID) }
+            if let clubID, clubID > 0, !directorTeams.isEmpty {
+                TeamSocialDirectorSection(clubID: clubID, activityID: activityID, teams: $directorTeams)
+            }
             ClubTopicPlanFallbackSection(activityID: activityID, revision: projection.revision) { Task { await model.load() } }
             ClubTopicDirectorReadySection(projection: projection, topicID: topicID)
             // CLB-G13d (MP topic-detail wxml:172-198, 262-295): MP copy for the write states, capability-gated tools,

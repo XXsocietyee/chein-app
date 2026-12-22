@@ -30,7 +30,7 @@ public struct L16LiveBadge: Sendable, Equatable {
     public let earnedAt: String?
     public let about: String?
     public let condition: String?
-    /// Group title as supplied by the server (identity category, or "medal" for activity medals).
+    /// Group title as supplied by the server (identity category, "medal" for activity medals, "story" for badges granted in a route).
     public let group: String
     public init(code: String, name: String, nameEn: String?, iconURL: String?, earnedAt: String?,
                 about: String?, condition: String?, group: String) {

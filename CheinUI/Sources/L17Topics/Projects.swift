@@ -434,7 +434,7 @@ struct L17MyProjects: View {
 // MARK: - card actions (prototype `opsFor`)
 
 enum L17ProjOps {
-    static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
+    @MainActor static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
         let id = project.id
         let activity = project.kind == "activity"
         let edit = L17ProjAction(id: "edit-\(id)", title: L17Copy("编辑", "Edit"), symbol: "pencil") {
@@ -496,16 +496,25 @@ enum L17ProjOps {
                 confirmID: "confirm-withdraw-\(id)"
             ))
         }
+        // r17-L16: the author's own live topic, only where this build may read the funnel.
+        let funnel: [L17ProjAction] = offersFunnel(project) ? [L17ProjAction(id: "funnel-\(id)", title: L17Copy("节点漏斗", "Stop funnel"), symbol: "chart.bar") {
+            session.wrappedValue.show(.funnel(id))
+        }] : []
         switch project.status {
-        case "进行中": return project.acceptsApplications ? [applies, off, cancel, save] : [off, cancel, save]
+        case "进行中": return (project.acceptsApplications ? [applies, off] : [off]) + funnel + [cancel, save]
         case "报名中": return [edit, off, cancel]
         case "审核中": return [withdraw, audit]
         case "草稿": return [edit, delete]
         case "未通过": return [edit, audit, delete]
-        case "已下架": return project.kind == "topic" ? [edit, on, save, audit, delete] : [edit, on, audit, delete]
+        case "已下架": return project.kind == "topic" ? [edit, on, save, audit] + funnel + [delete] : [edit, on, audit, delete]
         case "已取消": return [delete]
         default: return []
         }
+    }
+
+    @MainActor private static func offersFunnel(_ project: L17Project) -> Bool {
+        guard project.kind == "topic", let ref = L17LiveCache.projectRefs[project.id], ref.kind == "topic" else { return false }
+        return L17Live.provider?.l17OffersFunnel(topicID: ref.id) == true
     }
 
     static func deleteDialog(_ project: L17Project) -> L17Dialog {

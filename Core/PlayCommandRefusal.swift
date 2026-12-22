@@ -29,6 +29,12 @@ public struct PlayCommandRefusal: Error, Equatable {
     /// MP pages/play/index.js:7616: only a server-judged wrong answer (`data.answerWrong`) counts as a mistake
     /// (cooldown, 揭示 after two). Business refusals never do.
     public let answerWrong: Bool
+    /// r17 #9 server cooldown left (`retryAfterSec` on the envelope). Nil when absent.
+    public let retryAfterSec: Int?
+    /// r17 #9 cost facts on a wrong-answer / cooldown / tries-exhausted reply (`data`). Nil on other refusals.
+    public let answerCost: PlayAnswerCost?
+    /// r17 L13: what a character says about this wrong answer, chosen by the server. Nil keeps the plain message.
+    public let reactiveLine: ReactiveLine?
 
     public init?(envelope: PlayWireValue) {
         guard envelope.object != nil, let code = envelope["code"].tolerantInteger, code != 200 else { return nil }
@@ -57,6 +63,9 @@ public struct PlayCommandRefusal: Error, Equatable {
         guardLogID = positive("guardLogId"); routeSessionID = positive("routeSessionId")
         appealBizType = envelope["appealBizType"].text == "play_arrive_guard" ? "play_arrive_guard" : nil
         answerWrong = envelope["data"]["answerWrong"].bool == true
+        retryAfterSec = envelope["retryAfterSec"].tolerantInteger.flatMap { $0 >= 0 ? $0 : nil }
+        answerCost = PlayAnswerCost(envelope["data"])
+        reactiveLine = ReactiveLine(wire: envelope["data"]["reactiveLine"])
     }
 
     /// The contract fields are present. An older server sends only `code` + `msg`; that reply

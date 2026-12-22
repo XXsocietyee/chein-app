@@ -220,6 +220,61 @@ extension L17TopicsLive {
         }
     }
 
+    // MARK: author funnel (r17-L16, `GET api/author/topic/{id}/funnel`)
+
+    /// Team page phase 1 (brief §4): /api/team/my rows whose `topicId` is this route, status 0/1/2. The first running team
+    /// wins, else the first recruiting or full one, in the server's order. A failed read draws no card.
+    func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam? {
+        guard let session, topicID > 0, session.account != nil else { return nil }
+        let reader: TeamCoordinator = session.makeTeamCoordinator()
+        guard reader.configured else { return nil }
+        await reader.loadTeams()
+        guard reader.messageKey == nil, reader.authenticated else { return nil }
+        let mine = reader.teams.filter { $0.topicID == topicID && [.recruiting, .full, .inProgress].contains($0.status) }
+        guard let row = mine.first(where: { $0.status == .inProgress }) ?? mine.first else { return nil }
+        let named = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let leader = (row.leaderName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = !named.isEmpty ? named : (!leader.isEmpty ? leader + "的队伍" : "队伍")
+        let status: L17TopicTeam.Status = row.status == .inProgress ? .inProgress : (row.status == .full ? .full : .recruiting)
+        let time = (row.expireTime ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return L17TopicTeam(id: row.id, title: title, status: status, joined: row.joinedCount, maxMembers: row.maxMembers,
+                            timeText: time.isEmpty ? nil : time)
+    }
+
+    /// The expanded card's rows: one /api/team/info read for a team the viewer is in.
+    func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]> {
+        guard let session, teamID > 0, session.account != nil else { return .failed(message: "") }
+        let reader: TeamCoordinator = session.makeTeamCoordinator()
+        guard reader.configured else { return .failed(message: "") }
+        await reader.loadDetail(.id(teamID), requireMembership: true)
+        guard let detail = reader.detail, detail.team.id == teamID else { return .failed(message: "") }
+        return .loaded(detail.members.filter(\.identified).map {
+            L17TopicTeamMember(id: $0.id, name: $0.name, captain: $0.isCaptain, avatar: L10TeamsLive.httpsImage($0.memberAvatar))
+        })
+    }
+
+    func l17OffersFunnel(topicID: Int) -> Bool {
+        guard let session, topicID > 0 else { return false }
+        let client = CityRetentionBridge.client(for: session)
+        return client.isSignedIn && client.opens(CityRetentionRoute.funnel(topicID: topicID))
+    }
+
+    func l17Funnel(topicID: Int) async -> CheinLoad<L17LiveFunnel> {
+        guard let session else { return .failed(message: "") }
+        do {
+            let funnel = try await CityRetentionBridge.client(for: session).funnel(topicID: topicID)
+            let drop = AuthorFunnelFormatter.largestDrop(funnel)
+            return .loaded(L17LiveFunnel(
+                runs: funnel.runs, finished: funnel.finished, finishedRate: AuthorFunnelFormatter.percent(funnel.finished, of: funnel.runs),
+                stops: funnel.nodes.map {
+                    L17LiveFunnelStop(id: $0.nodeID, title: $0.title, order: $0.order, reached: $0.reached, passed: $0.passed, hints: $0.hintUsed,
+                                      left: $0.dropAfter, passRate: AuthorFunnelFormatter.percent($0.passed, of: $0.reached), mostLeft: drop == $0.nodeID)
+                }))
+        } catch {
+            return .failed(message: PlayerSafeMessage.display((error as? CityRetentionFailure)?.serverMessage) ?? "")
+        }
+    }
+
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
         guard session != nil else { return .unavailable }
         let mutator: MyProjectMutating = MyProjectMutationFactory.makeMutator()
@@ -528,7 +583,7 @@ enum L17TopicsLiveFormat {
                             // `locationCount` 0 with listed stops is a missing count, not an empty route.
                             stops: max(detail.locationCount ?? 0, visibleStops),
                             sold: sold,
-                            rating: detail.averageRating ?? 0,
+                            rating: rating(detail),
                             author: publisherName(detail),
                             place: trimmed(detail.addressName),
                             chapters: chapters,
@@ -545,7 +600,16 @@ enum L17TopicsLiveFormat {
                                               remaining: ticket.remaining,
                                               soldOut: ticket.isSoldOut)
                             },
-                            km: detail.totalMileage ?? 0)
+                            km: detail.totalMileage ?? 0,
+                            difficulty: detail.difficulty ?? "",
+                            reviews: detail.commentCount ?? 0)
+    }
+
+    /// r17-L24: a score from fewer than three reviews says little, so it is not shown. An older server that sends no
+    /// review count keeps showing its score.
+    static func rating(_ detail: TopicDetail) -> Double {
+        if let count = detail.commentCount, count < 3 { return 0 }
+        return detail.averageRating ?? 0
     }
 
     /// `contentPublisherName`, else the club; a platform topic with none is 城瘾官方.

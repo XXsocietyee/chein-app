@@ -70,3 +70,9 @@ enum L17TopicsContract {
     #expect(game.rating == "4.8")
     #expect(game.short.zh == "Look around")
 }
+
+/// r17-L31: the topic page prints a route's length with the same digits as the mini program.
+@Test func routeKilometresKeepTheServerDigits() {
+    let cases: [(Double, String)] = [(0.85, "0.85"), (0.45, "0.45"), (3.9, "3.9"), (4.77, "4.77"), (2, "2")]
+    for (km, text) in cases { #expect(L17Live.kilometres(km) == text) }
+}

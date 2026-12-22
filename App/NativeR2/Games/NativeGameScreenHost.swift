@@ -44,7 +44,7 @@ enum NativeGameKits {
         .mixer: ["SUBMIT_MIXER"]
     ]
     static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
-        if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
+        if accusation { return kind == .qa && PlayKitPublishedWrites.isAccusation(action) }
         return directActions[kind]?.contains(action) == true
     }
     /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
@@ -68,6 +68,7 @@ extension PlayKitScreen {
             close: presentation == .sheet ? { if dirty { leaveReview = true } else { dismiss() } } : nil,
             progress: nativeProgress,
             wrongReply: nativeWrongReply,
+            wrongReplyKeepGoing: nativeWrongReply != nil && PlayKitWrongReply.isKeepGoing(segment: raw),
             submit: nativeBottomAction,
             verdict: nativeVerdict,
             score: nativeScore,
@@ -302,6 +303,7 @@ extension PlayKitScreen {
                     Text(fallback).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
                 }
+                if let source = answerSource { PlayKitAnswerSourceLabel(source: source, key: kind.rawValue) }
                 if !projection.title.isEmpty, !nativeQAHidesHeaderTitle {
                     nativeTitleText.cyText(.pageTitle)
                         .foregroundStyle(CYDS.Tone.text)
@@ -669,6 +671,7 @@ extension PlayKitScreen {
     }
 
     @ViewBuilder var nativeOutcomeExtras: some View {
+        PlayKitCloseHintLine(count: projection.closeHint)
         if kind == .qa, let answer = raw["answerId"].text, !answer.isEmpty, projection.complete {
             LabeledContent {
                 Text(verbatim: projection.options.first { $0.id == answer }?.label ?? answer)

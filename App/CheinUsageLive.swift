@@ -86,12 +86,38 @@ extension AppSession {
 
     func l19TeamEntry(scope: L19PlayScope) -> AnyView? { base.l19TeamEntry(scope: scope) }
 
+    func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> { base.l19Distance(scope: scope, stationID: stationID) }
+
+    func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView? { base.l19Directions(scope: scope, stationID: stationID) }
+
+    func l19Extras(scope: L19PlayScope) async -> L19PlayExtras? { await base.l19Extras(scope: scope) }
+
+    func l19Speeds() -> AsyncStream<Double>? { base.l19Speeds() }
+
+    func l19CanReportIssue(scope: L19PlayScope) -> Bool { base.l19CanReportIssue(scope: scope) }
+
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int?, choice: L19IssueChoice) async -> L19IssueOutcome {
+        await base.l19ReportIssue(scope: scope, stationID: stationID, choice: choice)
+    }
+
+    func l19Note(_ note: L19PlayNote, scope: L19PlayScope) { base.l19Note(note, scope: scope) }
+
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let page = base.l19StationPage(scope: scope, stationID: stationID) else { return nil }
         // The station page submits on the same run; the read after it closes shows whether the stop landed.
         if let key = runKey(scope) { trackers[key, default: .init()].acting(on: stationID) }
         return page
     }
+
+    func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { base.l19HintPage(scope: scope, stationID: stationID) }
+
+    func l19WalkLines(scope: L19PlayScope) -> AnyView? { base.l19WalkLines(scope: scope) }
+
+    func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? {
+        await base.l19ArrivalLine(scope: scope, stationID: stationID)
+    }
+
+    func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? { await base.l19FinaleLine(scope: scope) }
 
     private func runKey(_ scope: L19PlayScope) -> Key? { owner().map { Key(owner: $0, scope: scope) } }
 

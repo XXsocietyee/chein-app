@@ -33,6 +33,8 @@ public enum UsageMoment: Equatable, Sendable {
     case routeFinished(Play)
     case topicShared(topicID: Int, channel: String, done: Bool)
     case postShared(postID: Int)
+    /// r17-L22: 遇到问题, a slow verdict, leaving or hiding the run page, a failed read (`PlayFeedbackLoop`).
+    case playFeedback(PlayFeedbackEvent)
 
     /// Names the server's list lacks. `AnalyticsEventClient` refuses them: one unknown name makes the server
     /// refuse the whole batch. Move a name to `AnalyticsEventClient.allowedEvents` once the server accepts it.
@@ -87,6 +89,8 @@ public enum UsageMoment: Equatable, Sendable {
             return ["content_share", "square_share_complete"].map {
                 UsageEvent($0, biz: "square", id: id, page: "/pages/square/detail/index")
             }
+        case .playFeedback(let event):
+            return [UsageEvent(event.name, biz: event.bizType, id: event.bizID, page: "/pages/play/index", event.properties, key: event.idempotencyKey)]
         }
     }
 
@@ -115,10 +119,12 @@ public struct UsageEvent: Equatable, Sendable {
     public let pagePath: String
     public let properties: [String: PlayWireValue]
     public let once: Once?
+    /// The mini program's own key for this occurrence; nil lets the client make one.
+    public let key: String?
 
-    init(_ name: String, biz: String = "", id: Int? = nil, page: String, _ properties: [String: PlayWireValue] = [:], once: Once? = nil) {
+    init(_ name: String, biz: String = "", id: Int? = nil, page: String, _ properties: [String: PlayWireValue] = [:], once: Once? = nil, key: String? = nil) {
         self.name = name; bizType = biz; bizID = MiniProgramAnalytics.bizID(id); pagePath = page
-        self.properties = properties; self.once = once
+        self.properties = properties; self.once = once; self.key = key
     }
 }
 
@@ -140,7 +146,7 @@ public struct UsageEvent: Equatable, Sendable {
         for event in moment.events {
             switch event.once {
             case nil:
-                send(event, client)
+                send(event, client, key: event.key)
             case .launch(let key)?:
                 let scoped = "\(client.accountID):\(key)"
                 if !launchKeys.contains(scoped), send(event, client) { launchKeys.insert(scoped) }

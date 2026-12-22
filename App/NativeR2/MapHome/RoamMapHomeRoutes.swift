@@ -13,15 +13,17 @@ import QuestifyCore
     var xmas: Xmas? = nil
     private enum LoadState: Equatable { case loading, ready([OfficialRoute]), empty, failed, offline }
     @State private var state: LoadState = .loading
+    @State private var xmasLive = false
+    @State private var xmasResume: XmasHuntEntrySection<RoamMapHomeRoute>.Resume?
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .body) private var coverSide: CGFloat = 44
     private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
 
     var body: some View {
         List {
-            if let xmas {
-                XmasHuntEntrySection(account: xmas.account, isLive: xmas.isLive,
-                                     homeValue: RoamMapHomeRoute.xmasHunt, topicValue: { RoamMapHomeRoute.xmasTopic($0) })
+            if xmas != nil, xmasLive {
+                XmasHuntEntrySection(homeValue: RoamMapHomeRoute.xmasHunt, topicValue: { RoamMapHomeRoute.xmasTopic($0) },
+                                     resume: xmasResume)
             }
             switch state {
             case .loading:
@@ -52,7 +54,12 @@ import QuestifyCore
         // MP official-routes cy-page-title 官方线路 (the passport/sheet entry stays 官方路线, as the MP card).
         .navigationTitle(Text("officialRoute.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task {
+            // The 圣诞寻树 read runs beside the route list; the section is only mounted once the hunt is live.
+            async let hunt: Void = loadXmas()
+            await load()
+            await hunt
+        }
         .refreshable { await load(refreshing: true) }
         .accessibilityIdentifier("officialRoute.list")
     }
@@ -78,6 +85,13 @@ import QuestifyCore
                     .accessibilityHidden(true)
             }
         }
+    }
+
+    private func loadXmas() async {
+        guard let xmas else { return }
+        let read = await XmasHuntEntrySection<RoamMapHomeRoute>.load(account: xmas.account, isLive: xmas.isLive, locale: locale)
+        xmasResume = read.resume
+        xmasLive = read.live
     }
 
     private func load(refreshing: Bool = false) async {

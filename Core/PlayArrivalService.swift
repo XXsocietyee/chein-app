@@ -103,6 +103,8 @@ enum PlayArrivalProjection {
     private let location: (any RoamDeviceLocationProviding)?
     private let now: () -> Date
     @ObservationIgnored private var generation: UInt64 = 0
+    /// r17 L06: how far the fix sent with this start was, so a server TOO_FAR still names the real distance.
+    @ObservationIgnored private var startDistance: Double?
 
     public init(runtime: PlayExperienceCoordinator, location: (any RoamDeviceLocationProviding)?, now: @escaping () -> Date = Date.init) {
         self.runtime = runtime
@@ -153,6 +155,7 @@ enum PlayArrivalProjection {
         generation &+= 1
         let request = generation
         self.nodeID = nodeID
+        startDistance = nil
         guard runtime.canSubmitArrival else { phase = .unavailable; return }
         let evidence: PlayCompletionEvidence
         if kind == .stationTap || start?.mode == .desk {
@@ -184,6 +187,7 @@ enum PlayArrivalProjection {
         generation &+= 1
         let request = generation
         self.nodeID = nodeID
+        startDistance = nil
         guard runtime.canSubmitArrival else { phase = .unavailable; return }
         await complete(nodeID: nodeID, evidence: .scan(code), context: context, start: nil, request: request)
     }
@@ -198,7 +202,7 @@ enum PlayArrivalProjection {
         if runtime.phase == .reviewing { runtime.cancelReview() }
         guard request == generation else { return }
         if let failure = runtime.arrivalFailure, failure.nodeID == nodeID {
-            phase = .rejected(Self.rejection(from: failure))
+            phase = .rejected(Self.rejection(from: failure, startDistance: startDistance))
             return
         }
         if runtime.unresolved || runtime.phase == .unknown || runtime.phase == .failed {
@@ -258,6 +262,7 @@ enum PlayArrivalProjection {
             let verdict = kind == .start
                 ? PlayArrivalPolicy.start(distanceMeters: distance, accuracyMeters: fix.accuracyMeters)
                 : PlayArrivalPolicy.visit(distanceMeters: distance, accuracyMeters: fix.accuracyMeters, configuredRadiusMeters: node.visitRadius)
+            if kind == .start { startDistance = distance }
             switch verdict {
             case .pass: break
             case .tooFar: phase = .rejected(.init(local: .tooFar, distance: distance)); return nil
@@ -268,7 +273,8 @@ enum PlayArrivalProjection {
         catch { phase = .locationUnavailable; return nil }
     }
 
-    static func rejection(from failure: PlayArrivalFailure) -> PlayArrivalRejection {
+    /// `startDistance`: the local start fix's distance (r17 L06); only a TOO_FAR refusal shows it.
+    static func rejection(from failure: PlayArrivalFailure, startDistance: Double? = nil) -> PlayArrivalRejection {
         let reason: PlayArrivalRejection.Reason
         switch failure.reason {
         case .tooFar: reason = .tooFar
@@ -277,6 +283,7 @@ enum PlayArrivalProjection {
         case .methodUnavailable: reason = .scanRequired
         default: reason = .server(failure.reason?.rawValue ?? "UNKNOWN")
         }
-        return PlayArrivalRejection(server: reason, message: failure.message, distanceMeters: nil)
+        return PlayArrivalRejection(server: reason, message: failure.message,
+                                    distanceMeters: reason == .tooFar ? startDistance.flatMap(PlayArrivalPolicy.roundedDistanceMeters) : nil)
     }
 }

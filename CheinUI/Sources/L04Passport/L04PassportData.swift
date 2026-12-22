@@ -50,6 +50,17 @@ import CheinRoute
     func l04CityStampExchange(stampID: Int) async -> L04LiveStampExchange
     /// 保存到相册: the received ticket picture, add-only Photos permission, only on an explicit tap.
     func l04CityStampSavePhoto(picture: String) async -> L04LiveWrite
+
+    /// r17-L16 城市日课: today's city question, the weekly streak and the festival days. nil while this build or server
+    /// has none of it; 探索目标 then looks as before.
+    func l04Lesson() async -> L04LiveLesson?
+    /// Only the server's day can be answered, once; a second send returns the first result.
+    func l04AnswerLesson(date: String, optionID: String) async -> L04LessonAnswer
+}
+
+public extension L04PassportData {
+    func l04Lesson() async -> L04LiveLesson? { nil }
+    func l04AnswerLesson(date: String, optionID: String) async -> L04LessonAnswer { .failed(message: "") }
 }
 
 public enum L04LiveStampCreate: Sendable, Equatable {

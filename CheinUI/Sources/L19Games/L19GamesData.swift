@@ -104,10 +104,26 @@ public struct L19PlayStation: Sendable, Equatable {
     public let closedReason: String
     /// The server lets this closed station be skipped (archived, 0 points) instead of played.
     public let skippable: Bool
+    /// r17 L06: the run has not started and begins here (go there first).
+    public let start: Bool
+    /// The station has coordinates, so the app can tell how far it is.
+    public let located: Bool
+
+    /// r17 #9: what answering scores and costs, the server's own sentence; empty when this run has no answer costs.
+    public let answerCost: String
+    /// r17 #9: the server's cooldown after a wrong answer ends then; nil when the station may be answered now.
+    public let answerAfter: Date?
+    /// r17 #9: every try is used; only the hint page's 看答案 goes on.
+    public let outOfTries: Bool
+    /// The station has a hint page (`L19GamesData.l19HintPage`).
+    public let hints: Bool
+    /// r17 L13: what a character said about the last wrong answer here; nil when the server sent no line.
+    public let said: L19SpokenLine?
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
-                closed: Bool = false, closedReason: String = "", skippable: Bool = false) {
+                closed: Bool = false, closedReason: String = "", skippable: Bool = false, start: Bool = false, located: Bool = false,
+                answerCost: String = "", answerAfter: Date? = nil, outOfTries: Bool = false, hints: Bool = false, said: L19SpokenLine? = nil) {
         self.id = id
         self.name = name
         self.address = address
@@ -125,6 +141,25 @@ public struct L19PlayStation: Sendable, Equatable {
         self.closed = closed
         self.closedReason = closedReason
         self.skippable = skippable
+        self.start = start
+        self.located = located
+        self.answerCost = answerCost
+        self.answerAfter = answerAfter
+        self.outOfTries = outOfTries
+        self.hints = hints
+        self.said = said
+    }
+}
+
+/// One line a character says, picked by the server from its own facts. It never judges, scores or unlocks.
+public struct L19SpokenLine: Sendable, Equatable {
+    /// Empty when the line has no speaker.
+    public let speaker: String
+    public let text: String
+
+    public init(speaker: String, text: String) {
+        self.speaker = speaker
+        self.text = text
     }
 }
 
@@ -196,6 +231,17 @@ public struct L19PlayRead: Sendable, Equatable {
     public let retryAllowed: Bool
     /// O5: the play's content version; a change mid-play asks the player before the run goes on.
     public let contentVersion: String?
+    /// r17-L33: the last good read of this play, kept because the server could not be reached (underpass, metro).
+    /// Read-only (`canSubmit` is false); the page says so and offers a retry.
+    public let offline: Bool
+    /// r17 D8: when the server stops taking this activity run; nil for self-play and older servers.
+    public let playUntil: Date?
+    /// The activity has ended and this run, begun before that, is inside its grace period.
+    public let inGrace: Bool
+    /// r17-L17: straight line from the last finished stop through the stops left, in metres; nil when unknown or short.
+    public let remainingMeters: Double?
+    /// r17-L17: the route has codes on site. A street route has none, so the page never offers to scan one.
+    public let hasStationCodes: Bool
 
     public init(
         scope: L19PlayScope,
@@ -210,7 +256,12 @@ public struct L19PlayRead: Sendable, Equatable {
         submission: L19Submission? = nil,
         rollSeed: String? = nil,
         retryAllowed: Bool = false,
-        contentVersion: String? = nil
+        contentVersion: String? = nil,
+        offline: Bool = false,
+        playUntil: Date? = nil,
+        inGrace: Bool = false,
+        remainingMeters: Double? = nil,
+        hasStationCodes: Bool = true
     ) {
         self.scope = scope
         self.title = title
@@ -225,6 +276,11 @@ public struct L19PlayRead: Sendable, Equatable {
         self.rollSeed = rollSeed
         self.retryAllowed = retryAllowed
         self.contentVersion = contentVersion
+        self.offline = offline
+        self.playUntil = playUntil
+        self.inGrace = inGrace
+        self.remainingMeters = remainingMeters
+        self.hasStationCodes = hasStationCodes
     }
 }
 
@@ -246,6 +302,14 @@ public protocol L19GamesData: AnyObject {
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView?
     /// The full station page for a `kit` station (playkit first, then its base task), on the same run as `l19Play`.
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// The station's hint levels and 看答案 for a plain question, on the same run; every price is confirmed there first.
+    func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// r17 L10: walking lines over the run page while it is in front; nil when this build has none.
+    func l19WalkLines(scope: L19PlayScope) -> AnyView?
+    /// r17 L13: a character's line on arriving at a station; nil stays quiet.
+    func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine?
+    /// r17 L13: the closing line of a finished run; nil stays quiet.
+    func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine?
     /// O5: an opaque key of the signed-in account (memory only, never logged or sent). A change drops the open run.
     var l19AccountKey: String? { get }
     /// O5: send the unsettled command again with its journaled request id, only when `L19PlayRead.retryAllowed`.
@@ -257,13 +321,37 @@ public protocol L19GamesData: AnyObject {
     func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome
     /// r17 L15: the 队伍 button for a team run (it opens the teammates' read-only progress). Nil outside a team run.
     func l19TeamEntry(scope: L19PlayScope) -> AnyView?
+    /// r17 L06: metres to a station while the page is in front. Read only, never asks for permission, never arrives;
+    /// it yields nothing without a granted location.
+    func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double>
+    /// r17 L06: the app's maps chooser for a station; nil when the station has no coordinates.
+    func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// r17-L16: progress clocks and festival lines; nil when they could not be read (keep what is shown).
+    func l19Extras(scope: L19PlayScope) async -> L19PlayExtras?
+    /// r17-L16: device speed in m/s while a run is on screen; nil without location access. Never asks for it.
+    func l19Speeds() -> AsyncStream<Double>?
+    /// r17-L22: 遇到问题 can be sent for this play.
+    func l19CanReportIssue(scope: L19PlayScope) -> Bool
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int?, choice: L19IssueChoice) async -> L19IssueOutcome
+    func l19Note(_ note: L19PlayNote, scope: L19PlayScope)
 }
 
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public func l19WalkLines(scope: L19PlayScope) -> AnyView? { nil }
+    public func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? { nil }
+    public func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? { nil }
     public var l19AccountKey: String? { nil }
     public func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { .unavailable(.notOpen) }
     public func l19SaveAndExit(scope: L19PlayScope) async -> Bool { true }
     public func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .unavailable(.notOpen) }
     public func l19TeamEntry(scope: L19PlayScope) -> AnyView? { nil }
+    public func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> { AsyncStream { $0.finish() } }
+    public func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public func l19Extras(scope: L19PlayScope) async -> L19PlayExtras? { nil }
+    public func l19Speeds() -> AsyncStream<Double>? { nil }
+    public func l19CanReportIssue(scope: L19PlayScope) -> Bool { false }
+    public func l19ReportIssue(scope: L19PlayScope, stationID: Int?, choice: L19IssueChoice) async -> L19IssueOutcome { .failed("") }
+    public func l19Note(_ note: L19PlayNote, scope: L19PlayScope) {}
 }

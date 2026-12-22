@@ -302,9 +302,15 @@ public struct L17LiveTopic: Sendable, Identifiable {
     public let tickets: [L17LiveTicket]
     /// Route length in km (`totalMileage`); 0 when the server sends none.
     public let km: Double
+    /// "easy" / "medium" / "hard"; empty when the server sends none.
+    public let difficulty: String
+    /// Review count behind `rating`; 0 when unknown.
+    public let reviews: Int
 
-    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil, selfPlayPrice: Int? = nil, tickets: [L17LiveTicket] = [], km: Double = 0) {
+    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil, selfPlayPrice: Int? = nil, tickets: [L17LiveTicket] = [], km: Double = 0, difficulty: String = "", reviews: Int = 0) {
         self.km = km.isFinite ? max(km, 0) : 0
+        self.difficulty = difficulty
+        self.reviews = max(reviews, 0)
         self.coverURL = coverURL
         self.selfPlayPrice = selfPlayPrice
         self.tickets = tickets
@@ -356,6 +362,10 @@ public struct L17LiveThemeDetail: Sendable {
     /// Public topic catalog (主题 tickets list).
     func l17Topics() async -> CheinLoad<[L17LiveTopic]>
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
+    /// Team page phase 1: the viewer's team on this route (/api/team/my by `topicId`); nil for none or a failed read.
+    func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam?
+    /// Team page phase 1: the expanded card's member rows (/api/team/info).
+    func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]>
     /// Play template detail (`api/template/info`).
     func l17Game(id: Int) async -> CheinLoad<L17LiveGame>
     /// Public topic template detail.
@@ -365,11 +375,98 @@ public struct L17LiveThemeDetail: Sendable {
     func l17SelfPlayPage(topicID: Int) -> AnyView?
     /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
+    /// r17-L16: 节点漏斗 for the author's own topic; false while this build or account can't read it (no menu row then).
+    func l17OffersFunnel(topicID: Int) -> Bool
+    func l17Funnel(topicID: Int) async -> CheinLoad<L17LiveFunnel>
+}
+
+/// One stop of the author funnel. `passRate` is nil when nobody reached it.
+public struct L17LiveFunnelStop: Sendable, Identifiable, Equatable {
+    public let id: Int
+    public let title: String
+    public let order: Int
+    public let reached: Int
+    public let passed: Int
+    public let hints: Int
+    /// Runs that ended after this stop.
+    public let left: Int
+    public let passRate: String?
+    /// More runs ended here than anywhere else.
+    public let mostLeft: Bool
+
+    public init(id: Int, title: String, order: Int, reached: Int, passed: Int, hints: Int, left: Int, passRate: String?, mostLeft: Bool) {
+        self.id = id
+        self.title = title
+        self.order = order
+        self.reached = reached
+        self.passed = passed
+        self.hints = hints
+        self.left = left
+        self.passRate = passRate
+        self.mostLeft = mostLeft
+    }
+}
+
+public struct L17LiveFunnel: Sendable, Equatable {
+    public let runs: Int
+    public let finished: Int
+    public let finishedRate: String?
+    public let stops: [L17LiveFunnelStop]
+
+    public init(runs: Int, finished: Int, finishedRate: String?, stops: [L17LiveFunnelStop]) {
+        self.runs = runs
+        self.finished = finished
+        self.finishedRate = finishedRate
+        self.stops = stops
+    }
+}
+
+/// Team page phase 1 (brief §4): the viewer's team on this route, from /api/team/my (`topicId`).
+public struct L17TopicTeam: Sendable, Equatable {
+    public enum Status: Sendable, Equatable { case recruiting, full, inProgress }
+    public let id: Int
+    /// The team's name, else 「<leaderName>的队伍」, else 队伍.
+    public let title: String
+    public let status: Status
+    public let joined: Int?
+    public let maxMembers: Int?
+    /// The server's own time line (`expireTime`), shown as sent.
+    public let timeText: String?
+
+    public init(id: Int, title: String, status: Status, joined: Int?, maxMembers: Int?, timeText: String?) {
+        self.id = id
+        self.title = title
+        self.status = status
+        self.joined = joined
+        self.maxMembers = maxMembers
+        self.timeText = timeText
+    }
+}
+
+/// One member row of the expanded team card (/api/team/info, read on the first expand only).
+public struct L17TopicTeamMember: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let name: String
+    public let captain: Bool
+    /// https only; nil draws the initial.
+    public let avatar: URL?
+
+    public init(id: Int, name: String, captain: Bool, avatar: URL?) {
+        self.id = id
+        self.name = name
+        self.captain = captain
+        self.avatar = avatar
+    }
 }
 
 public extension L17TopicsData {
+    /// Nil when signed out, the read failed, or the viewer has no recruiting / full / running team on this route.
+    func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam? { nil }
+    func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]> { .failed(message: "") }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
+    func l17OffersFunnel(topicID: Int) -> Bool { false }
+    func l17Funnel(topicID: Int) async -> CheinLoad<L17LiveFunnel> { .failed(message: "") }
 }
 
 // MARK: - Lane-side cache
@@ -399,6 +496,8 @@ enum L17LiveCache {
     static var chaptersKey: String?
     /// Server picture URLs by lane id (topic `live-<id>`, chapter `live-<id>-ch<id>`).
     static var covers: [String: String] = [:]
+    /// Team page phase 1: the server `productType` of a live topic by lane id (1 = city route).
+    static var productTypes: [String: Int] = [:]
     /// Server chapter minutes by chapter lane id.
     static var chapterMinutes: [String: Int] = [:]
     /// Server ids of shelf / guide games and themes whose lane id is a curated sample id.
@@ -433,6 +532,12 @@ enum L17LiveCache {
     static var provider: L17TopicsData? { CheinData.resolve(L17TopicsData.self) }
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }
+
+    /// r17-L31: a route's kilometres exactly as the mini program prints `totalMileage` (`String(Number(…))`): 0.85 stays
+    /// 0.85, never 0.9; a whole number has no decimals.
+    nonisolated static func kilometres(_ km: Double) -> String {
+        km == km.rounded() && abs(km) < 1e9 ? String(Int(km)) : String(km)
+    }
 
     /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
     nonisolated static func serverID(_ laneID: String?) -> Int? {
@@ -509,6 +614,16 @@ enum L17LiveCache {
         }
     }
 
+    /// The mini program's words for the three levels; nil draws no cell.
+    static func difficulty(_ level: String) -> CheinCopy? {
+        switch level {
+        case "easy": return L17Copy("轻松", "Easy")
+        case "medium": return L17Copy("适中", "Medium")
+        case "hard": return L17Copy("烧脑", "Hard")
+        default: return nil
+        }
+    }
+
     static func topic(_ live: L17LiveTopic) -> L17Topic {
         let free = live.productType != 1
         return L17Topic(
@@ -525,7 +640,9 @@ enum L17LiveCache {
             city: copy(city(live.place)),
             symbol: free ? "point.topleft.down.to.point.bottomright.curvepath" : "flag",
             look: L17Copy("城市", "City"),
-            km: live.km
+            km: live.km,
+            difficulty: difficulty(live.difficulty),
+            reviews: live.reviews
         )
     }
 
@@ -548,6 +665,7 @@ enum L17LiveCache {
     static func remember(_ live: L17LiveTopic, detail: Bool = false) -> L17Topic {
         let mapped = topic(live)
         L17LiveCache.topics[mapped.id] = mapped
+        L17LiveCache.productTypes[mapped.id] = live.productType
         if let url = live.coverURL, !url.isEmpty { L17LiveCache.covers[mapped.id] = url }
         for chapter in live.chapters {
             let key = "\(mapped.id)-ch\(chapter.id)"

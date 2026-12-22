@@ -24,6 +24,11 @@ import SwiftUI
         }
     }
 
+    /// r17 #9: the server's own cooldown, never shorter than one already running here.
+    func adopt(_ serverSeconds: Int) {
+        if serverSeconds > left { start(serverSeconds) }
+    }
+
     func clear() {
         task?.cancel(); task = nil
         if clock.active || clock.total > 0 { clock.clear() }

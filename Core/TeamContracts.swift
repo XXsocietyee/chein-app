@@ -14,7 +14,13 @@ public struct OwnedTeam: Decodable, Equatable, Identifiable {
     public let inviteCode: String?
     /// From the viewer's own /api/team/my rows only; used to group 我带的队 exactly as the mini-program does.
     public let leaderMemberID: Int?
-    enum CodingKeys: String, CodingKey { case id, teamId, title, status, joinedCount, maxMembers, ownerType, ownerId, expireTime, joinMode, inviteCode, leaderMemberId }
+    /// Team page phase 1 (`PlayTeamMyVO`, /api/team/my rows only): the route this team plays and the leader's name.
+    /// Nil on older servers and on /api/team/info.
+    public let topicID: Int?
+    public let topicName: String?
+    public let topicCover: String?
+    public let leaderName: String?
+    enum CodingKeys: String, CodingKey { case id, teamId, title, status, joinedCount, maxMembers, ownerType, ownerId, expireTime, joinMode, inviteCode, leaderMemberId, topicId, topicName, topicCover, leaderName }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let id = try c.teamInt(.id), alias = try c.teamInt(.teamId)
@@ -29,6 +35,11 @@ public struct OwnedTeam: Decodable, Equatable, Identifiable {
         inviteCode = try c.decodeIfPresent(String.self, forKey: .inviteCode)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let leader = try c.teamInt(.leaderMemberId)
         leaderMemberID = leader.flatMap { $0 > 0 ? $0 : nil }
+        // Optional extras: a malformed one is dropped, never the whole team.
+        topicID = (try? c.teamInt(.topicId)).flatMap { $0 > 0 ? $0 : nil }
+        topicName = (try? c.decodeIfPresent(String.self, forKey: .topicName))
+        topicCover = (try? c.decodeIfPresent(String.self, forKey: .topicCover))
+        leaderName = (try? c.decodeIfPresent(String.self, forKey: .leaderName))
     }
     public var ownerKey: TeamOwnerKey? {
         guard let ownerType, let ownerID, ownerType > 0, ownerID > 0 else { return nil }
@@ -55,14 +66,15 @@ public struct TeamMember: Decodable, Equatable, Identifiable {
     /// MP `m.avatar`. Nil when the server omits it. An empty string stays empty.
     public let memberAvatar: String?
     public var isCaptain: Bool { role == 1 }
-    enum CodingKeys: String, CodingKey { case memberId, memberName, role, avatar }
+    enum CodingKeys: String, CodingKey { case memberId, memberName, role, avatar, memberAvatar }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let id = try c.teamInt(.memberId)
         guard id == nil || id! > 0 else { throw TeamFailure.invalidContract }
         self.id = id ?? 0; identified = id != nil
         name = try c.decodeIfPresent(String.self, forKey: .memberName) ?? ""; role = try c.teamInt(.role)
-        memberAvatar = try c.decodeIfPresent(String.self, forKey: .avatar)
+        // /api/team/info sends `memberAvatar`; older rows sent `avatar`.
+        memberAvatar = try c.decodeIfPresent(String.self, forKey: .memberAvatar) ?? c.decodeIfPresent(String.self, forKey: .avatar)
     }
     fileprivate init(preview: TeamMember, index: Int) {
         id = -(index + 1); name = preview.name; role = preview.role; identified = false; memberAvatar = preview.memberAvatar
@@ -82,7 +94,10 @@ public struct TeamDetail: Decodable, Equatable {
     public let roleFacts: TeamPlayRoleFacts?
     /// OWN-U06-04. Organizer and shared-result facts. Nil when the server did not send them.
     public let sharedOutcome: TeamSharedOutcome?
-    enum CodingKeys: String, CodingKey { case team, members, joined, leader, seats, invite, viewer, roleFacts, sharedOutcome }
+    /// Team page phase 1: the route (id, name, cover) for members only. Nil for non-members, older servers, or a
+    /// route the server could not read.
+    public let topic: TeamTopicBrief?
+    enum CodingKeys: String, CodingKey { case team, members, joined, leader, seats, invite, viewer, roleFacts, sharedOutcome, topic }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         if c.contains(.team) { team = try c.decode(OwnedTeam.self, forKey: .team) }
@@ -102,6 +117,20 @@ public struct TeamDetail: Decodable, Equatable {
         viewer = try? c.decodeIfPresent(TeamViewerFacts.self, forKey: .viewer)
         roleFacts = try? c.decodeIfPresent(TeamPlayRoleFacts.self, forKey: .roleFacts)
         sharedOutcome = try? c.decodeIfPresent(TeamSharedOutcome.self, forKey: .sharedOutcome)
+        topic = joined == true ? (try? c.decodeIfPresent(TeamTopicBrief.self, forKey: .topic)) : nil
+    }
+}
+/// `/api/team/info` `topic` (team page phase 1). Every field is optional.
+public struct TeamTopicBrief: Decodable, Equatable {
+    public let id: Int?
+    public let name: String?
+    public let cover: String?
+    enum CodingKeys: String, CodingKey { case id, name, cover }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.teamInt(.id)).flatMap { $0 > 0 ? $0 : nil }
+        name = (try? c.decodeIfPresent(String.self, forKey: .name))
+        cover = (try? c.decodeIfPresent(String.self, forKey: .cover))
     }
 }
 public enum TeamLookup: Equatable {

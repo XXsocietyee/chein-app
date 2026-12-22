@@ -44,11 +44,18 @@ public struct JourneyContentService {
             capability: .journeyChecks, token: review.session.token))
     }
     public func companion(scope: PlaySessionScope, token: String) async throws -> String? {
+        try await companionReactiveLine(scope: scope, token: token)?.bubbleText
+    }
+    /// r17 L13: same read as `companion`, keeping the speaker and line identity for the renderer.
+    public func companionReactiveLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
         guard readsEnabled else { throw PlayExperienceError.disabled }
-        guard scope.isValid else { throw APIError.invalidRequest }
-        let raw = try await api.request("api/play/companionLine", query: scope.fields, capability: .reads, token: token)
-        let line = (raw["line"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return line.isEmpty ? nil : line
+        return try await api.companionLine(scope: scope, token: token)
+    }
+    /// r17 L13 `POST /api/play/reactive/line`: non-judgement concepts only. `nil` = keep the caller's own copy.
+    public func reactiveLine(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int? = nil,
+                             token: String) async throws -> ReactiveLine? {
+        guard readsEnabled else { throw PlayExperienceError.disabled }
+        return try await api.reactiveLine(scope: scope, concept: concept, channel: channel, nodeID: nodeID, token: token)
     }
     public func collect(topicID: Int?, egg: JourneyEgg, token: String) async throws {
         guard collectEnabled else { throw PlayExperienceError.disabled }
@@ -56,5 +63,22 @@ public struct JourneyContentService {
         if let topicID, topicID > 0 { fields["topicId"] = String(topicID) }
         // Envelope success only: there is no reward/points payload to project.
         _ = try await api.request("api/play/egg/collect", form: fields, capability: .journeyEggCollection, token: token)
+    }
+}
+
+extension PlayExperienceService {
+    /// `GET /api/play/companionLine`: the walking companion's line for the current run.
+    func companionLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
+        guard scope.isValid else { throw APIError.invalidRequest }
+        return ReactiveLine.companion(try await request("api/play/companionLine", query: scope.fields, capability: .reads, token: token))
+    }
+    /// `POST /api/play/reactive/line`: the server picks the line from its own facts; it judges and rewards nothing.
+    func reactiveLine(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int? = nil, token: String) async throws -> ReactiveLine? {
+        guard scope.isValid, ReactiveVocabulary.clientConcepts.contains(concept),
+              ReactiveVocabulary.channels.contains(channel), nodeID.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
+        var form = scope.fields
+        form["concept"] = concept; form["channel"] = channel
+        if let nodeID { form["nodeId"] = String(nodeID) }
+        return ReactiveLine(wire: try await request("api/play/reactive/line", form: form, capability: .reads, token: token)["reactiveLine"])
     }
 }

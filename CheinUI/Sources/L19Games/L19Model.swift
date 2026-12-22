@@ -297,6 +297,13 @@ final class L19Session: ObservableObject {
     @Published var liveBusy: Int?
     /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
     @Published var liveNotice: L19LiveNotice?
+    /// r17 L06: the last distance read for the station being walked to.
+    @Published private(set) var liveDistance: L19LiveDistance?
+    /// r17 L06: the station 「你到了：X」 was last said for; each station says it once per open page.
+    @Published private(set) var liveCue: Int?
+    private var cuedStops: Set<Int> = []
+    /// r17 L13: the character line in the open station (arrival, or the last wrong answer).
+    @Published private(set) var liveLine: L19SpokenLine?
     /// O5: the account key and content version the live read was made for (memory only).
     private(set) var liveAccount: String?
     private(set) var liveVersion: String?
@@ -314,6 +321,16 @@ final class L19Session: ObservableObject {
     private(set) var saveFailed = false
     /// O5: bumping it re-creates the embedded web game (recover-web → reload).
     @Published private(set) var webReloadTick = 0
+    /// r17 lane C (`L19RunLayer`): clocks and festival lines, the line on screen, the heads-up state, 遇到问题 in flight.
+    @Published var extras = L19PlayExtras()
+    @Published var festivalLine: String?
+    @Published var headsUp = L19HeadsUp(reminderShown: UserDefaults.standard.bool(forKey: L19HeadsUp.reminderKey))
+    @Published var issueSending = false
+    var narratedCount: Int?
+    var finishNarrated = false
+    var speedAt: Date?
+    /// When the live run last came on screen.
+    var runShownAt: Date?
     /// A live provider is registered (the signed-in app).
     var liveRegistered: Bool { CheinData.resolve(L19GamesData.self) != nil }
     /// A creator's 本地试玩 of a theme: no real play behind it, nothing reaches the server.
@@ -931,6 +948,7 @@ final class L19Session: ObservableObject {
         if L19ResumePolicy.accountChanged(from: liveAccount, to: account) {
             // Another account: forget the old run's view before reading for the new one.
             livePlay = nil; liveVersion = nil; offeredVersion = nil; ledger.reset(); liveStop = nil
+            forgetRunLayer()
         }
         liveAccount = account
         let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
@@ -962,6 +980,7 @@ final class L19Session: ObservableObject {
         }
         if liveVersion == nil { liveVersion = read.contentVersion }
         livePlay = read
+        narrate(read)
         ledger.adopt(read)
         doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
         // Online the dice follow the server's seed (the kit D20 rolls on the active run).
@@ -972,6 +991,7 @@ final class L19Session: ObservableObject {
         case .active:
             livePlayGated = false
             show("normal")
+            if runShownAt == nil { runShownAt = Date() }
         case .completed:
             liveStop = nil
             livePlayGated = true
@@ -992,13 +1012,60 @@ final class L19Session: ObservableObject {
         livePlay?.stations.first { $0.id == id }
     }
 
+    // MARK: r17 L06 first arrival
+
+    /// The station the player walks to next in a city story: the first open one that is not reached yet.
+    var liveTarget: L19PlayStation? {
+        guard liveRun, let read = livePlay, read.mode == .story,
+              let next = read.stations.first(where: \.start) ?? read.stations.first(where: { !$0.done && !$0.locked && !$0.closed }),
+              next.located, !next.arrived, !next.closed else { return nil }
+        return next
+    }
+
+    func watchLiveTarget() async {
+        guard let scope = livePlay?.scope, let target = liveTarget, let data = CheinData.resolve(L19GamesData.self) else { return }
+        for await meters in data.l19Distance(scope: scope, stationID: target.id) {
+            guard !Task.isCancelled, livePlay?.scope == scope, liveTarget?.id == target.id else { return }
+            liveNear(target, meters: meters)
+        }
+    }
+
+    /// Inside 50 m the phone says 「你到了：X」 once with a haptic. It never arrives by itself: 我已到达 stays the player's.
+    func liveNear(_ station: L19PlayStation, meters: Double) {
+        guard meters.isFinite, meters >= 0 else { return }
+        liveDistance = L19LiveDistance(stationID: station.id, meters: meters)
+        guard meters <= L19LiveDistance.near, cuedStops.insert(station.id).inserted else { return }
+        let cue = L19LiveCopy.youAreHere(station.name)
+        if liveStop?.id == station.id { liveNotice = L19LiveNotice(text: cue, failed: false) }
+        report(cue, haptic: .success)
+        liveCue = station.id
+    }
+
+    func liveDirections(_ id: Int) -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19Directions(scope: scope, stationID: id)
+    }
+
+    /// recover-permission behind the start: turning location on comes first, the start needs it.
+    var permissionStopIsStart: Bool { closedStationID.flatMap { liveStation($0) }?.start == true }
+
     func openLiveStop(_ id: Int) {
+        // r17-L16: a new arrival waits while the player may be driving; a stop already open or reached stays usable.
+        if let station = liveStation(id), !station.done, !station.arrived, arrivalPaused() {
+            report(L19RunCopy.paused, haptic: .warning)
+            return
+        }
         liveNotice = nil
+        liveLine = nil
         liveStop = L19LiveStopRef(id: id)
         pulse()
     }
 
     func liveArrive(_ stationID: Int) async {
+        guard !arrivalPaused() else {
+            notify(L19RunCopy.paused)
+            return
+        }
         await liveCommand(stationID) { data, scope in await data.l19Arrive(scope: scope, stationID: stationID) }
     }
 
@@ -1032,6 +1099,27 @@ final class L19Session: ObservableObject {
     func liveTeamEntry() -> AnyView? {
         guard let scope = livePlay?.scope else { return nil }
         return CheinData.resolve(L19GamesData.self)?.l19TeamEntry(scope: scope)
+    }
+
+    func liveHintPage(_ id: Int) -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19HintPage(scope: scope, stationID: id)
+    }
+
+    func liveWalkLines() -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19WalkLines(scope: scope)
+    }
+
+    /// The hint page closed: read the run again under the open station, which closes once the server says it is done.
+    func hintPageClosed(_ stationID: Int) async {
+        guard liveBusy == nil, let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return }
+        liveBusy = stationID
+        let result = await data.l19Play(scope: scope)
+        liveBusy = nil
+        guard pageID == "play-session", livePlay?.scope == scope, !livePlayGated, case .loaded(let read) = result else { return }
+        accept(read)
+        if liveStop?.id == stationID, liveStation(stationID)?.done == true { liveStop = nil }
     }
 
     func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
@@ -1072,10 +1160,12 @@ final class L19Session: ObservableObject {
                 if fresh, !wasDone { report(L19LiveCopy.confirmedDone, haptic: .success) }
             } else {
                 report(L19LiveCopy.confirmedArrived, haptic: .success)
+                Task { await sayArrivalLine(stationID) }
             }
         case .rejected(let refusal, let read):
             if let read { accept(read) }
-            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected))
+            liveLine = liveStation(stationID)?.said
+            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected, codes: livePlay?.hasStationCodes != false))
         case .pending(let read):
             if let read { accept(read) }
             notify(L19LiveCopy.pending)
@@ -1094,9 +1184,17 @@ final class L19Session: ObservableObject {
             case .placeClosed:
                 showClosed(stationID)
             default:
-                notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
+                notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable, codes: livePlay?.hasStationCodes != false))
             }
         }
+    }
+
+    /// The line comes after the receipt and changes nothing; a closed station or another run drops it.
+    private func sayArrivalLine(_ stationID: Int) async {
+        guard let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope,
+              let line = await data.l19ArrivalLine(scope: scope, stationID: stationID) else { return }
+        guard livePlay?.scope == scope, liveStop?.id == stationID else { return }
+        liveLine = line
     }
 
     // MARK: O5 resilience
@@ -1126,6 +1224,7 @@ final class L19Session: ObservableObject {
     /// The app went to the background (scene phase). Local embedded games are paused by the system.
     func didEnterBackground(at now: Date = Date()) {
         guard pageID == "play-session" || L19Recovery.webPages.contains(pageID) else { return }
+        noteRunHidden(at: now)
         backgroundedAt = now
         clockHeld = true
     }
@@ -1134,13 +1233,16 @@ final class L19Session: ObservableObject {
     func didBecomeActive(at now: Date = Date()) async {
         guard let since = backgroundedAt else { return }
         backgroundedAt = nil
+        if liveRun { runShownAt = now }
         guard liveRegistered, L19PlayScope.from(params: routeParams) != nil else { clockHeld = false; return }
         await resumeLive(.foreground(seconds: now.timeIntervalSince(since)))
     }
 
     private func accountSwitched() {
+        cuedStops = []; liveCue = nil; liveDistance = nil
         livePlay = nil; liveStop = nil; liveNotice = nil; liveBusy = nil
         liveVersion = nil; offeredVersion = nil; ledger.reset(); clockHeld = true
+        forgetRunLayer()
         livePlayGated = true
         show(L19Recovery.account.rawValue)
         pulse(.warning)
@@ -1248,6 +1350,7 @@ final class L19Session: ObservableObject {
         liveBusy = 0
         let saved = await data.l19SaveAndExit(scope: scope)
         liveBusy = nil
+        if saved || saveFailed, let read = livePlay, read.availability == .active { data.l19Note(.left, scope: scope) }
         if saved {
             saveFailed = false
             report(L19RecoveryCopy.saved, haptic: .success)

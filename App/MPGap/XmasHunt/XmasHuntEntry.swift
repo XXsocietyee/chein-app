@@ -191,19 +191,26 @@ enum XmasCardIssue {
 
 /// The 圣诞寻树 card on top of the 官方线路 list (MP `.orl-xmas`) and the 继续 row under it. Hidden until the hunt is
 /// live (any of its topics reads), as the MP shows the card only once a topic is published.
+/// The host reads `load` in its own task and mounts this section only when live: a section that starts empty never
+/// appears, so it could not run its own first read.
 struct XmasHuntEntrySection<Value: Hashable>: View {
-    let account: String
-    let isLive: (() async -> Bool)?
+    typealias Resume = (record: XmasResumeRecord, city: String, route: String)
     let homeValue: Value
     let topicValue: (Int) -> Value
-    @State private var live = false
-    @State private var resume: (record: XmasResumeRecord, city: String, route: String)?
-    @Environment(\.locale) private var locale
+    let resume: Resume?
     private let catalog = XmasHuntCatalogSource.bundled()
+
+    /// Whether the hunt is live, and the 继续 row from this account's local record.
+    static func load(account: String, isLive: (() async -> Bool)?, locale: Locale) async -> (live: Bool, resume: Resume?) {
+        let catalog = XmasHuntCatalogSource.bundled()
+        let resume = XmasResumeStore(account: account).row(in: catalog?.localized(for: locale))
+        guard catalog != nil else { return (false, resume) }
+        return (await isLive?() ?? false, resume)
+    }
 
     var body: some View {
         Group {
-            if live, let catalog {
+            if let catalog {
                 Section {
                     NavigationLink(value: homeValue) { entryRow(catalog) }
                         .accessibilityIdentifier("xmasHunt.entry")
@@ -221,11 +228,6 @@ struct XmasHuntEntrySection<Value: Hashable>: View {
                     }
                 }
             }
-        }
-        .task {
-            resume = XmasResumeStore(account: account).row(in: catalog?.localized(for: locale))
-            guard catalog != nil else { return }
-            live = await isLive?() ?? false
         }
     }
 
