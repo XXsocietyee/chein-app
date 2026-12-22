@@ -10,17 +10,17 @@ public enum L19Games {
         CheinPageSpec(
             id: "monopoly",
             title: "城市大富翁",
-            states: ["normal", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"]
+            states: ["normal", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "recover-web"]
         ),
         CheinPageSpec(
             id: "city-fog",
             title: "城市迷雾",
-            states: ["normal"]
+            states: ["normal", "recover-web"]
         ),
         CheinPageSpec(
             id: "orienteering",
             title: "城市定向",
-            states: ["normal", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"]
+            states: ["normal", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "recover-web"]
         ),
         CheinPageSpec(
             // core/zz-games.js def('orient-world', 'orient'): the theme-world home of 城市定向 (hero, routes, 开始导航).
@@ -32,7 +32,7 @@ public enum L19Games {
             id: "play-session",
             // zz-games.js: def('play-session', 'orient', { title: '城市定向' }) — the play screen is the theme-world game
             title: "城市定向",
-            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent", "broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "holding", "station"]
+            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent", "broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "holding", "station", "recover-pending", "recover-resumed", "recover-account", "recover-version", "recover-permission", "recover-model", "recover-web", "station-closed", "sharing-off"]
         ),
         CheinPageSpec(
             id: "play-nav",

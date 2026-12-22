@@ -6167,6 +6167,10 @@ final class AppSession: ObservableObject {
     }, journal: clubAdmissionJournal)
     private let roamLiveDependencies: NativeRoamLiveDependencies
     private var retainedRoamLiveSession: RoamLiveSessionController?
+    /// O5: a presence-off choice reaches the running walk at once (no more presence posts), whatever the server says.
+    func stopRoamPresenceSharing() {
+        retainedRoamLiveSession?.setPresenceSharing(false)
+    }
     func makeRoamLiveSessionController() -> RoamLiveSessionController {
         if let existing = retainedRoamLiveSession { return existing }
         let storage = RoamHistoryKeychainStorage()
