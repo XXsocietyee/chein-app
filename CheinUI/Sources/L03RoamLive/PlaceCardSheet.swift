@@ -61,6 +61,7 @@ public struct PlaceCardSheet: View {
         ScrollView {
             VStack(spacing: 0) {
                 if typeSize.isAccessibilitySize { header }
+                PlaceCardVisitorsRow(roamID: place.roamID)
                 buttons
                 facts
                 map

@@ -45,6 +45,8 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
     public var meeting: Date?
     public var poiID: Int?
     public var favourited: Bool
+    /// Roam point id (`roam` param, PlaceCardVisitors.swift): only then 谁来过 can show.
+    public var roamID: Int? = nil
 
     public var id: String { "\(name)|\(latitude)|\(longitude)" }
 
@@ -78,6 +80,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
             phone: params[Key.phone], opening: params[Key.opening], photo: photo,
             meeting: params[Key.meeting].flatMap(Self.date), poiID: poi, favourited: params[Key.favourited] == "1"
         )
+        roamID = Self.roamID(params)
     }
 
     /// The params another lane passes to `CheinRoute.view("place-card", params:)`.
@@ -91,6 +94,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
         out[Key.meeting] = meeting.map { String(Int($0.timeIntervalSince1970)) }
         out[Key.poi] = poiID.map(String.init)
         if poiID != nil { out[Key.favourited] = favourited ? "1" : "0" }
+        out[Key.roam] = roamID.map(String.init)
         return out
     }
 
