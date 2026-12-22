@@ -121,7 +121,7 @@
     return `<button type="button" class="lg-rg" data-lg="ring" aria-label="按住 0.8 秒，全队停下"><svg class="o" viewBox="0 0 216 216" aria-hidden="true"><circle cx="108" cy="108" r="104" stroke="#3a3a3c"/><circle class="p" cx="108" cy="108" r="104" stroke="#fff" stroke-dasharray="654" stroke-dashoffset="${654 * (1 - (s.stop === 'hold' ? s.k : s.stop === 'on' ? 1 : 0))}" stroke-linecap="round"/></svg><b>${T[0]}</b><small>${esc(T[1])}</small></button>`;
   };
   const msg = (s) => ({
-    idle: `${NAMES.length} 个人都会收到「原地等我」`, hold: `${NAMES.length} 个人都会收到「原地等我」`,
+    idle: `「原地等我」会发给 ${NAMES.length} 个人`, hold: `「原地等我」会发给 ${NAMES.length} 个人`,
     on: `「原地等我」已发给 ${NAMES.length} 个人`, fail: '没网，消息没发出去<br>先大声喊大家停下',
   }[s.stop]);
   const stop = (s) => `<div class="lg-stp${s.stop === 'on' ? ' on' : ''}">
@@ -139,7 +139,7 @@
         <button type="button" class="lg-tx" data-lg="recount">重新点这一次</button>`;
     }
     if (s.sheet === 'recount') return `<h4 id="lg-sh-t">重新点这一次？</h4><p class="lg-p">已点的 ${s.here[s.c].size} 个人会清空。</p><button type="button" class="lg-wb" data-lg="recount-yes">重新点</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
-    if (s.sheet === 'confirm') return `<h4 id="lg-sh-t">让全队停下？</h4><p class="lg-p">${NAMES.length} 个人都会收到「原地等我」。</p><button type="button" class="lg-wb" data-lg="send-stop">全队停下</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
+    if (s.sheet === 'confirm') return `<h4 id="lg-sh-t">让全队停下？</h4><p class="lg-p">「原地等我」会发给 ${NAMES.length} 个人。</p><button type="button" class="lg-wb" data-lg="send-stop">全队停下</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
     return '';
   };
   const sheet = (s) => `<button type="button" class="lg-dim${s.sheet ? ' on' : ''}" data-lg="shut" aria-label="关闭" tabindex="-1"></button>
