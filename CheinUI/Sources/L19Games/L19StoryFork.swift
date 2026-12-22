@@ -437,7 +437,8 @@ struct L19StoryHostPage: View {
                 }
         } else {
             L19ChapterPage(chapter: model.state == "no-audio" || model.state == "chapter-no-audio"
-                           ? L19StorySamples.chapterNoAudio : L19StorySamples.chapter)
+                           ? L19StorySamples.chapterNoAudio : L19StorySamples.chapter,
+                           samplePicture: L19StorySamples.chapterPicture)
                 .environmentObject(model)
         }
     }
@@ -458,12 +459,16 @@ enum L19StorySamples {
     黑猫先到，后面还跟着两只。它们不急，等碗放稳了才过来。
     碗换过好几只，坐的位置一直没变。
     """
+    /// The cover the sample shows: a lane picture already in CheinAssets (the sample has no picture URL that loads).
+    static let chapterPicture = "shanghai-slice.jpg"
+    /// The design's recording is 2:40 long (proto `CH.dur` 160); its URL never loads, so the length comes with it.
     static let chapter = L19PlayChapter(
-        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: "https://example.invalid/chapter/2.jpg",
-        narration: L19ChapterNarration(id: 2, title: "树下喂猫的人", rawURL: "https://example.invalid/chapter/2.m4a"), open: true
+        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: nil,
+        narration: L19ChapterNarration(id: 2, title: "树下喂猫的人", rawURL: "https://example.invalid/chapter/2.m4a", seconds: 160),
+        open: true
     )
     static let chapterNoAudio = L19PlayChapter(
-        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: "https://example.invalid/chapter/2.jpg", narration: nil, open: true
+        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: nil, narration: nil, open: true
     )
 }
 #endif
