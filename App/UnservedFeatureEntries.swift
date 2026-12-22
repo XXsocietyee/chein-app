@@ -15,4 +15,13 @@ enum UnservedFeatureEntries {
     static func territoryID(_ raw: String, shown: Bool) -> String {
         shown ? raw : ""
     }
+
+    /// A 套餐 hub row (`BundleCommerceCatalog.shows`). Master serves order status, refund quote, cancel, merchant swap
+    /// and public reviews; shelf, voucher, transfer, renewal intent and voucher appeal are money extras it does not serve.
+    static func showsBundleEntry(_ entry: BundleCommerceEntry, shown: Bool) -> Bool {
+        switch entry {
+        case .shelf, .voucher, .transfer, .renewal, .appeal: return shown
+        case .orderStatus, .refundQuote, .cancel, .exitSwap, .review: return true
+        }
+    }
 }
