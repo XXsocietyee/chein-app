@@ -14,7 +14,7 @@
   const PJ = 'studio2-invite-join';
 
   Object.assign(P.stateNames, {
-    'iv-wait': '等朋友', 'iv-one': '1 人到了', 'iv-two': '2 人到了', 'iv-qr': '二维码面', 'iv-withdrawn': '码已收回', 'iv-new': '换了新码', 'iv-not-open': '还没开放',
+    'iv-wait': '等朋友', 'iv-one': '1 人到了', 'iv-two': '2 人到了', 'iv-qr': '二维码面', 'iv-withdrawn': '码已收回', 'iv-withdrawn-empty': '码已收回 · 没人', 'iv-new': '换了新码', 'iv-not-open': '还没开放',
     'iv-open': '收到邀请', 'iv-joined': '已加入', 'iv-full': '人满了', 'iv-expired': '码过期了', 'iv-revoked': '码被收回', 'iv-started': '已经开始',
   });
   P.parents[PG] = 'studio2-publish';
@@ -68,6 +68,8 @@
   /* ---------------- styles (spec .s2p .ivt / .pl8 .jn, scoped) ---------------- */
   const css = `
   .screen.${PG}-scr{background:#f3f4f4;overflow:hidden}
+  .phone:has(.${PG}-scr:not(.under):not(.leave):not(.out)) .status{color:#111}
+  .phone:has(.${PG}-scr:not(.under):not(.leave):not(.out)) .status svg{filter:invert(1) brightness(.1)}
   .screen.${PJ}-scr{background:#000;overflow:hidden}
   .${PG}-i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
   .${PG}{position:absolute;inset:0;background:#f3f4f4;color:#111;font-family:var(--sys)}
@@ -175,6 +177,7 @@
     if (state === 'iv-two') m.friends = [POOL[0], POOL[1]];
     if (state === 'iv-qr') { m.flipped = true; m.friends = [POOL[0]]; }
     if (state === 'iv-withdrawn') { m.friends = [POOL[0]]; IV.withdraw(m); }
+    if (state === 'iv-withdrawn-empty') IV.withdraw(m); // nobody joined: 开始试玩 stays grey
     if (state === 'iv-new') { m.friends = [POOL[0]]; m.code = '4XT8PN'; }
     if (state === 'loading') m.phase = 'loading';
     if (state === 'error') m.phase = 'error';
@@ -211,9 +214,9 @@
 
   P.page({
     id: PG, title: '请人试玩', area: '主题工作室', route: null,
-    states: ['iv-wait', 'iv-one', 'iv-two', 'iv-qr', 'iv-withdrawn', 'iv-new', 'loading', 'error', 'iv-not-open'],
+    states: ['iv-wait', 'iv-one', 'iv-two', 'iv-qr', 'iv-withdrawn', 'iv-withdrawn-empty', 'iv-new', 'loading', 'error', 'iv-not-open'],
     nav: false, tabbar: false, large: false,
-    render: ({ state }) => `<div class="${PG}${state === 'iv-withdrawn' ? ' rv' : ''}">${authorView(authorFor(state))}</div>`,
+    render: ({ state }) => `<div class="${PG}${state.indexOf('iv-withdrawn') === 0 ? ' rv' : ''}">${authorView(authorFor(state))}</div>`,
     bind: (root, { state }) => {
       const host = root.querySelector('.' + PG); if (!host) return;
       root.classList.add(PG + '-scr');
