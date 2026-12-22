@@ -229,6 +229,8 @@ public struct CheinAppRoot: View {
                 .l11CheckoutOrders {
                     AnyView(CheinOrdersSheet(destination: destination))
                 }
+                // O1-1224: warm the 开始漫游 route list once signed in, so the roam start opens on the form.
+                .task(id: account?.id) { L03RoamLive.prefetchStart() }
         } else {
             shell.cheinMessagesPreview(true).l11CheckoutPreview(true)
         }
