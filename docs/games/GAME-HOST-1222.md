@@ -99,3 +99,18 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 - App language English: the first time each game is opened, a system alert: `This game is in Chinese` /
   `The game itself has no English version yet.` with `Play` and `Not now`. Remembered per game on the phone. Not shown in Chinese.
 - The rows in 关于 say `Local game · In Chinese` in English (the owner wants the games labelled 本地试玩 / Local game).
+
+## Three screens: messages, story, pet (City Orienteering only)
+
+- Owner, 12-22: City Orienteering becomes three screens, 消息 / Messages · 故事 / Story · 宠物 / Pet, plus an in-game channel.
+  Story is the owner's page, unchanged. The two side screens and the channel button come from the lane that draws them:
+  `CheinCityShell.shared.fill(messages:pet:channel:)`, once at launch. Until then the game opens as a single screen.
+- `L19CityPager` is the system page view controller. A visit starts on Story. The segmented control in the bar always works;
+  Messages and Pet can also be swiped. No swipe starts on Story: the game drags maps, dice, pictures and the pet, and only some
+  of its pieces recover from a cancelled touch.
+- The game pauses when another screen has settled (the G3 pause) and goes on when Story is back. The phone may dim meanwhile.
+  Closing from any screen keeps the game paused. A page that finishes loading behind another screen is paused as well.
+- The game starts below the bar, like Monopoly and Mist, so its own title row stays visible. The keyboard never resizes it.
+- "In this game now" needs a source from the server. Until one exists the screens show members, never 在线.
+- To check on an iPhone: the web page is not reloaded when the screen changes, sound stops and returns, the title row is free
+  of the bar, a drag on the map or the pet never changes the screen.

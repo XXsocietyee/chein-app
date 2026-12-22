@@ -67,6 +67,8 @@ final class L19GameKeeper {
         let relay: L19GameHapticRelay
         var onScreen: Bool
         var account: String?
+        /// The visit goes on, but the messages or pet screen is showing instead of the game (L19CityPager).
+        var covered = false
     }
 
     private var kept: Kept?
@@ -115,6 +117,7 @@ final class L19GameKeeper {
     func resume(relay: L19GameHapticRelay) -> WKWebView? {
         guard var entry = kept, entry.relay === relay, !entry.onScreen else { return nil }
         entry.onScreen = true
+        entry.covered = false
         kept = entry
         let web = entry.web
         web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
@@ -153,11 +156,44 @@ final class L19GameKeeper {
         relay.failed = {}
         relay.giveUp = {}
         relay.picture?.report = { _, _ in }
-        // Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.
-        web.evaluateJavaScript(L19GamePause.pauseCall, completionHandler: nil)
-        web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+        pause(web)
         announce()
         return true
+    }
+
+    // MARK: - Called by the three-screen shell (L19CityPager)
+
+    /// Another screen of the same visit settled in front of the game: it pauses where it is and the phone may dim again.
+    /// The web view stays with its shell (not parked), so nothing is rewired. Safe to call twice.
+    func cover() {
+        guard var entry = kept, entry.onScreen, !entry.covered else { return }
+        entry.covered = true
+        kept = entry
+        hide(entry.web)
+        pause(entry.web)
+    }
+
+    /// The game's own screen settled again: it goes on from the same point.
+    func uncover() {
+        guard var entry = kept, entry.onScreen, entry.covered else { return }
+        entry.covered = false
+        kept = entry
+        entry.web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+        entry.web.evaluateJavaScript(L19GamePause.resumeCall, completionHandler: nil)
+        show(entry.web)
+    }
+
+    /// The page finished loading. A game left before that (or reloaded after its web process ended) starts behind the
+    /// other screen, so it is paused again: the earlier call reached a page that is gone.
+    func loaded(_ web: WKWebView) {
+        guard let entry = kept, entry.web === web, entry.covered else { return }
+        pause(web)
+    }
+
+    /// Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.
+    private func pause(_ web: WKWebView) {
+        web.evaluateJavaScript(L19GamePause.pauseCall, completionHandler: nil)
+        web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
     }
 
     // MARK: - Called by L19GameGuard

@@ -68,9 +68,13 @@ struct L19GameShell: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var webLive: L19NavLive?
     @State private var command = L19WebCommand()
     @State private var gaveUp = false
+    /// City Orienteering only: 消息 · 故事 · 宠物 (CheinCityShell). Every visit starts on the game.
+    @ObservedObject private var city = CheinCityShell.shared
+    @State private var screen: CheinCityShell.Screen = .story
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -121,7 +125,62 @@ struct L19GameShell: View {
         """
     }
 
+    /// The two side screens, once another lane supplies them; nil keeps the game a single screen, as before.
+    /// Never depends on the page state: 开始导航 changes it, and leaving the pager then would rebuild the game's web view.
+    private var slots: CheinCityShell.Slots? {
+        #if os(iOS)
+        guard sessionPage != nil, CheinCityShellRules.hosts(model.pageID) else { return nil }
+        return city.slots
+        #else
+        return nil
+        #endif
+    }
+
+    /// Room for the navigation bar above a page that draws its own first row under it.
+    private var barInset: CGFloat { CheinHit.minimum + CheinRadius.s }
+
     private var frame: some View {
+        stage
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .cheinGround(.settings)
+            .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
+                                  asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
+            // zzz-1219c-play-menu.js: menu / contact / holding / team-pos / board / station open their sheet on arrival.
+            .task(id: model.state) { model.openPlayMenuState() }
+            // A game that gave up must not keep the next game of the same shell on the "missing" page.
+            .onChange(of: model.pageID) { gaveUp = false }
+    }
+
+    @ViewBuilder private var stage: some View {
+        #if os(iOS)
+        if let slots {
+            let visit = CheinCityShell.Visit(pageID: model.pageID, lang: lang, show: { screen = $0 })
+            L19CityPager(
+                screen: $screen, messages: slots.messages(visit), story: AnyView(game), pet: slots.pet(visit),
+                animated: !reduceMotion, onSettled: settled
+            )
+            .ignoresSafeArea()
+            .modifier(L19CityBar(screen: $screen, channel: slots.channel?(visit)))
+        } else {
+            game
+        }
+        #else
+        game
+        #endif
+    }
+
+    /// The game pauses behind the messages and pet screens and goes on when its own screen is back.
+    private func settled(on screen: CheinCityShell.Screen) {
+        #if canImport(WebKit)
+        if CheinCityShellRules.gameRuns(settled: screen) {
+            L19GameKeeper.shared.uncover()
+        } else {
+            L19GameKeeper.shared.cover()
+        }
+        #endif
+    }
+
+    private var game: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
@@ -129,8 +188,9 @@ struct L19GameShell: View {
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
                           onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID,
                           pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
-                    // Both maps draw their first counter under the navigation bar's Close.
-                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
+                    // Both maps draw their first counter under the navigation bar's Close; in the three-screen shell the bar
+                    // holds the screen control, so Orienteering's own title row goes under it too.
+                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" || slots != nil ? barInset : 0)
                     .ignoresSafeArea()
                     .cheinFrameMeter(.web)
                     .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
@@ -157,7 +217,7 @@ struct L19GameShell: View {
             }
             if showsPlayHUD {
                 // the reference draws the glass 更多 pill over play-session only; orienteering keeps just 开始导航
-                L19GamePlayHUD(showsTools: model.pageID == "play-session") {
+                L19GamePlayHUD(showsTools: model.pageID == "play-session", inset: slots == nil ? 0 : barInset) {
                     if model.pageID == "orient-world" { model.openWorldTurnNav() } else { resumeNav() }
                 }
             }
@@ -169,17 +229,12 @@ struct L19GameShell: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.leading, CheinRadius.s)
+                    // Below the game's own title row, which starts under the bar in the three-screen shell.
+                    .padding(.top, slots == nil ? 0 : barInset)
                     .allowsHitTesting(false)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .cheinGround(.settings)
-        .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
-                              asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
-        // zzz-1219c-play-menu.js: menu / contact / holding / team-pos / board / station open their sheet on arrival.
-        .task(id: model.state) { model.openPlayMenuState() }
-        // A game that gave up must not keep the next game of the same shell on the "missing" page.
-        .onChange(of: model.pageID) { gaveUp = false }
     }
 
     private func endNav() {
@@ -253,6 +308,8 @@ private struct L19GamePlayHUD: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     var showsTools = true
+    /// How far the game itself starts below the top of the screen.
+    var inset: CGFloat = 0
     let onStartNav: () -> Void
 
     var body: some View {
@@ -270,7 +327,7 @@ private struct L19GamePlayHUD: View {
             }
             .buttonStyle(L19Press())
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.top, 108)
+            .padding(.top, 108 + inset)
             .padding(.trailing, CheinSpace.side)
             .ignoresSafeArea(edges: .top)
 
@@ -370,6 +427,7 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         reported = false
         started?.end()
+        L19GameKeeper.shared.loaded(webView)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
