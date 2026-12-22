@@ -31,9 +31,10 @@ Core files that needed them got `#if canImport(...)` branches instead (see `Pack
    and adds `XCTMain`. It checks that no test is added or dropped.
 3. `QUESTIFY_LINUX_TEST_RUNNER=1 swift build --product QuestifyCoreLinuxTestRunner`: the same test
    sources as a library plus that runner.
-4. `run_linux_tests.py` runs one process per class, 4 at a time, and writes xUnit. A crash or
-   timeout fails the test that was running; the rest of that class then runs one test per process.
-   It sets `XCTestConfigurationFilePath` as Apple's xctest does (Core's `W8Text` reads it).
+4. `run_linux_tests.py` runs one process per XCTest class, 4 at a time, then the swift-testing
+   (`@Test`) tests in one process, and writes one xUnit file. A crash or timeout fails the test
+   that was running; the rest of that class then runs one test per process. It sets
+   `XCTestConfigurationFilePath` as Apple's xctest does (Core's `W8Text` reads it).
 5. `check_known_failures.py` passes when every failure is in `linux-known-failures.txt`, and warns
    when a listed test passes.
 

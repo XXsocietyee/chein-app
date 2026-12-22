@@ -35,10 +35,21 @@ if entry_re.findall(text) != entry_re.findall(patched):
     sys.exit('patched list differs from the generated one')
 
 patched += '''
+import Foundation
+#if canImport(Testing)
+import Testing
+#endif
 
 @main
 struct QuestifyCoreLinuxTestMain {
     static func main() {
+        #if canImport(Testing)
+        // The swift-testing tests (@Test) of the same module, the way `swift test` starts them.
+        if ProcessInfo.processInfo.environment["QUESTIFY_SWIFT_TESTING"] == "1" {
+            Task { let code: CInt = await Testing.__swiftPMEntryPoint(); exit(code) }
+            dispatchMain()
+        }
+        #endif
         XCTMain(__QuestifyCoreTests__allTests())
     }
 }

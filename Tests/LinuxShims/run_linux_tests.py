@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Run QuestifyCoreTests on Linux, one process per test class, in parallel; write xUnit.
+"""Run QuestifyCoreTests on Linux, one process per XCTest class, in parallel, then the swift-testing
+tests in one process; write one xUnit file.
 
 usage: run_linux_tests.py RUNNER TESTS_JSON XUNIT_OUT LOG_OUT [--jobs N] [--timeout S]
 
@@ -103,9 +104,23 @@ with cf.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         if i % 200 == 0:
             print(f'[{i}/{len(classes)}] classes done, {time.time() - t0:.0f}s', flush=True)
 
+# swift-testing (@Test) tests of the same module: one process, as `swift test` runs them.
+st_xml = args.xunit + '.swift-testing.xml'
+st_start = time.time()
+try:
+    st = subprocess.run([args.runner, '--xunit-output', st_xml], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        env=dict(ENV, QUESTIFY_SWIFT_TESTING='1'), timeout=args.timeout, text=True, errors='replace')
+    st_code, st_out = st.returncode, st.stdout
+except subprocess.TimeoutExpired as e:
+    st_code, st_out = None, (e.stdout.decode(errors='replace') if isinstance(e.stdout, bytes) else (e.stdout or '')) + '\nTIMEOUT'
+st_cases = []
+if os.path.exists(st_xml):
+    st_cases = list(ET.parse(st_xml).getroot().iter('testcase'))
+
 with open(args.log, 'w') as f:
     for cls in sorted(logs):
         f.write(logs[cls])
+    f.write(f'### swift-testing (exit {st_code}, {time.time() - st_start:.1f}s)\n{st_out}')
 
 suites = ET.Element('testsuites')
 suite = ET.SubElement(suites, 'testsuite', name=MODULE)
@@ -122,6 +137,20 @@ for cls in sorted(records):
         elif what == 'skipped':
             skipped += 1
             ET.SubElement(case, 'skipped')
+for case in st_cases:
+    suite.append(case)
+    total += 1
+    if case.find('failure') is not None or case.find('error') is not None:
+        failed += 1
+        print(f"Test '{case.get('classname')}.{case.get('name')}' failed (swift-testing)")
+    elif case.find('skipped') is not None:
+        skipped += 1
+if st_code != 0 and not any(c.find('failure') is not None for c in st_cases):
+    # The swift-testing process failed without naming a test (crash, timeout, no result file).
+    case = ET.SubElement(suite, 'testcase', classname=f'{MODULE}.swift-testing', name='run', time='0')
+    ET.SubElement(case, 'failure', message=f'swift-testing run ended with exit {st_code}').text = st_out[-4000:]
+    total += 1; failed += 1
+    print(f'swift-testing run failed (exit {st_code})')
 suite.set('tests', str(total)); suite.set('failures', str(failed)); suite.set('errors', '0'); suite.set('skipped', str(skipped))
 ET.ElementTree(suites).write(args.xunit, encoding='utf-8', xml_declaration=True)
-print(f'Executed {total} tests, with {failed} failures, {skipped} skipped, in {time.time() - t0:.0f}s ({args.jobs} jobs)')
+print(f'Executed {total} tests ({len(st_cases)} swift-testing), with {failed} failures, {skipped} skipped, in {time.time() - t0:.0f}s ({args.jobs} jobs)')
