@@ -43,8 +43,6 @@ struct U3ImRequestsWaiting: View {
                         .padding(.top, CheinSpace.sectionTop * 2)
                         .padding(.bottom, CheinRadius.xs)
                     bubble
-                    L06Label(CheinCopy(zh: "对方接受后可以继续聊", en: "You can keep chatting once they accept"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
-                        .padding(.top, CheinSpace.side + 2)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinRadius.s)
@@ -68,7 +66,7 @@ struct U3ImRequestsWaiting: View {
             }
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
         } message: {
-            Text(CheinCopy(zh: "拉黑后，对方将无法给你发消息，也看不到你的动态。", en: "Once blocked, they can't message you or see your updates.").text(lang))
+            Text(CheinCopy(zh: "对方将无法给你发消息，也看不到你的动态。", en: "They won't be able to message you or see your posts.").text(lang))
         }
     }
 
@@ -122,6 +120,5 @@ struct U3ImRequestsWaiting: View {
             .padding(.horizontal, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs)
             .accessibilityAddTraits(.isStaticText)
-            .accessibilityHint(Text(CheinCopy(zh: "对方接受前不能再发消息", en: "You can't send more until they accept").text(lang)))
     }
 }

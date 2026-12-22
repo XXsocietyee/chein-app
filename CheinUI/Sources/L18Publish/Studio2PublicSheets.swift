@@ -97,16 +97,16 @@ struct Studio2PublicSheetView: View {
         guard let s = store.snapshot else { return "" }
         switch which {
         case .ask: return t("申请公开资格", "Apply for permission")
-        case .giveBack: return s.grant.status == .pending ? t("撤回申请？", "Withdraw the request?") : t("放弃资格？", "Give back the permission?")
+        case .giveBack: return s.grant.status == .pending ? t("撤回申请？", "Withdraw the request?") : t("放弃资格？", "Give up permission?")
         case .pass: return t("公开资格", "Public permission")
-        case .region: return t("哪里的人看得到", "Where people can see it")
+        case .region: return t("地区", "Region")
         case .go, .goWith:
             switch kind(s) {
             case .swap: return t("换成第 \(store.version) 版？", "Switch to version \(store.version)?")
-            case .edit: return t("改成这样？", "Change to this?")
-            default: return t("公开这个故事？", "Make this story public?")
+            case .edit: return t("修改范围？", "Change reach?")
+            default: return t("公开故事？", "Publish story?")
             }
-        case .stop: return t("停止公开？", "Stop showing it?")
+        case .stop: return t("停止公开？", "Stop publishing?")
         }
     }
 
@@ -133,28 +133,28 @@ struct Studio2PublicSheetView: View {
     private func sheetBody(_ s: Studio2PublicSnapshot) -> some View {
         switch which {
         case .ask:
-            line(t("通过后 30 天有效。现在还不会公开任何故事。", "Valid for 30 days once approved. Nothing becomes public now."))
+            line(t("有效期 30 天", "Valid for 30 days"))
             Toggle(t("故事免费公开，原创和内容由我负责", "The story is free, original, and its content is my responsibility"), isOn: $consent)
                 .toggleStyle(Studio2PublicTickStyle())
-            commit(t("提交", "Send"), enabled: consent) { store.makeAsk(consent: consent) }
+            commit(t("提交", "Submit"), enabled: consent) { store.makeAsk(consent: consent) }
         case .giveBack:
             if s.grant.status == .pending {
-                line(t("撤回后要重新申请。", "You'll need to apply again."))
+                line(t("撤回后需重新申请。", "You'll need to apply again."))
                 commit(t("撤回申请", "Withdraw"), enabled: true) { store.makeGiveBack() }
             } else {
-                line((Studio2PublicLogic.isOut(s) ? t("故事会停止公开。", "The story stops being public. ") : "")
-                     + t("以后重新申请通过，也要再公开一次。", "After a new permission, you'll make it public again yourself."))
-                commit(t("放弃资格", "Give back"), enabled: true) { store.makeGiveBack() }
+                line((Studio2PublicLogic.isOut(s) ? t("故事将停止公开。", "The story stops being public. ") : "")
+                     + t("重新获得资格后需再次公开。", "After a new permission, publish again."))
+                commit(t("放弃资格", "Give up"), enabled: true) { store.makeGiveBack() }
                 keep
             }
         case .pass:
             let left = Studio2PublicLogic.daysLeft(s.grant, now: now)
             facts((t("\(left) 天", "\(left) days"), t("还剩", "left")), (day(s.grant.expiresAt), t("到期", "ends")))
-            line(t("到期后故事会停止公开，要重新申请。", "When it runs out, the story stops being public and you apply again."))
+            line(t("到期后停止公开", "Stops when it ends"))
             Button(t("好", "OK")) { dismiss() }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 .padding(.top, 8)
-            Button(t("放弃资格", "Give back the permission")) { open(.giveBack) }
+            Button(t("放弃资格", "Give up permission")) { open(.giveBack) }
                 .buttonStyle(.cheinText)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .disabled(store.locked)
@@ -162,25 +162,25 @@ struct Studio2PublicSheetView: View {
             EmptyView()
         case .go, .goWith:
             let k = kind(s)
-            facts((t("\(store.share)%", "\(store.share)%"), t("的队长", "of team leaders")),
+            facts((t("\(store.share)%", "\(store.share)%"), t("队长", "team leaders")),
                   (Studio2PublicRegions.name(store.region, english: english), t("第 \(store.version) 版", "Version \(store.version)")))
             reasonBlock(reasons(k, s))
             let ok = Studio2PublicLogic.cleanReason(reason) != nil
-            commit(ok ? (k == .first ? t("公开", "Make public") : t("确定", "Confirm")) : need, enabled: ok) {
+            commit(ok ? (k == .first ? t("公开", "Publish") : t("确定", "Confirm")) : need, enabled: ok) {
                 store.makeRelease(reason: reason)
             }
         case .stop:
-            line(t("没开局的人就看不到这个故事了。", "People who haven't started won't see the story any more."))
+            line(t("未开始的队伍将看不到此故事。", "Teams that haven't started won't see it."))
             reasonBlock(reasons(nil, s))
             let ok = Studio2PublicLogic.cleanReason(reason) != nil
             commit(ok ? t("停止公开", "Stop") : need, enabled: ok) { store.makeStop(reason: reason) }
         }
     }
 
-    private var need: String { own ? t("写一个原因", "Write a reason") : t("选一个原因", "Choose a reason") }
+    private var need: String { own ? t("填写原因", "Enter a reason") : t("选择原因", "Choose a reason") }
 
     private var keep: some View {
-        Button(t("留着", "Keep it")) { dismiss() }
+        Button(t("取消", "Cancel")) { dismiss() }
             .buttonStyle(.cheinText)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
     }
@@ -250,13 +250,13 @@ struct Studio2PublicSheetView: View {
     /// Ready-made reasons (HTML `E.reasons`); `nil` kind = stop.
     private func reasons(_ k: Studio2PublicLogic.Change?, _ s: Studio2PublicSnapshot) -> [String] {
         switch k {
-        case nil: return [t("要改故事", "Editing the story"), t("发现了问题", "Found a problem"), t("活动结束了", "The event is over")]
-        case .first?, .same?: return [t("第一次公开", "First time public"), t("先给少数人看看", "A few people first")]
-        case .swap?: return [t("换成第 \(store.version) 版", "Switch to version \(store.version)"), t("以前那版有问题", "The old version had a problem")]
+        case nil: return [t("修改故事", "Editing story"), t("发现问题", "Issue found"), t("活动结束", "Event ended")]
+        case .first?, .same?: return [t("首次公开", "First release"), t("小范围试放", "Limited trial")]
+        case .swap?: return [t("换成第 \(store.version) 版", "Switch to version \(store.version)"), t("旧版本有问题", "Old version has issues")]
         case .edit?:
             return store.share < s.release.rollout
-                ? [t("先少放一点", "Fewer for now"), t("发现了问题", "Found a problem")]
-                : [t("反馈不错，多放一些", "Good feedback, show more"), t("换个地区试试", "Try another region")]
+                ? [t("缩小范围", "Narrow reach"), t("发现问题", "Issue found")]
+                : [t("反馈良好，扩大范围", "Good feedback, widen reach"), t("更换地区", "Change region")]
         }
     }
 
@@ -269,7 +269,7 @@ struct Studio2PublicSheetView: View {
                     reason = r
                 }
             }
-            chip(t("自己写", "Write my own"), on: own) {
+            chip(t("自定义", "Custom"), on: own) {
                 own = true
                 reason = ""
                 typing = true
@@ -290,7 +290,7 @@ struct Studio2PublicSheetView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if let problem = Studio2PublicLogic.reasonProblem(reason), problem != .empty {
-                Text(problem == .tooLong ? t("最多 200 字", "200 characters at most") : t("不能有链接、电话或微信号", "No links, phone numbers or WeChat IDs"))
+                Text(problem == .tooLong ? t("最多 200 字", "200 characters at most") : t("不可包含链接、电话或微信号", "No links, phone numbers or WeChat IDs"))
                     .font(.footnote.weight(.semibold))
                     .accessibilityAddTraits(.isStaticText)
             }
@@ -340,8 +340,6 @@ struct Studio2PublicSheetView: View {
                     .accessibilityAddTraits(store.region == r.code ? [.isSelected] : [])
                     .listRowBackground(Color.clear)
                 }
-            } footer: {
-                Text(t("按大家自己填的城市算，不看定位。", "By the city people filled in themselves, never their location."))
             }
         }
         .listStyle(.plain)
@@ -350,9 +348,9 @@ struct Studio2PublicSheetView: View {
             if rows.isEmpty { ContentUnavailableView.search(text: query) }
         }
         #if os(iOS)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(t("找城市", "Find a city")))
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(t("搜索城市", "Search cities")))
         #else
-        .searchable(text: $query, prompt: Text(t("找城市", "Find a city")))
+        .searchable(text: $query, prompt: Text(t("搜索城市", "Search cities")))
         #endif
         .cheinHaptic(.selection, trigger: store.region)
     }

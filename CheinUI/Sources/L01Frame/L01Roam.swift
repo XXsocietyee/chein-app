@@ -102,7 +102,7 @@ struct RoamPage: View {
             let copy = L01Live.failedCopy(text)
             return CheinCopy(zh: copy.zh, en: copy.en)
         }
-        return CheinCopy(zh: "附近路线没有加载出来，检查网络后重试", en: "Nearby routes didn't load. Check your connection and try again.")
+        return CheinCopy(zh: "附近路线加载失败，请重试", en: "Couldn't load nearby routes. Try again.")
     }
 
     private var signedOut: Bool { shown == "signed-out" }

@@ -106,25 +106,24 @@ struct Studio2PublicScreen: View {
         case .loading:
             Studio2PublicLoading(english: en)
         case .signedOut:
-            unavailable(title: t("公开", "Public"), symbol: "person.crop.circle", detail: t("登录后才能公开故事。", "Sign in to make a story public."),
+            unavailable(title: t("未登录", "Not signed in"), symbol: "person.crop.circle", detail: nil,
                         action: t("登录", "Sign in")) { route = L18Route("login") }
         case .closed:
-            unavailable(title: t("公开", "Public"), symbol: "clock", detail: t("这里还没开放。", "This isn't open yet."),
+            unavailable(title: t("暂未开放", "Not open yet"), symbol: "clock", detail: nil,
                         action: t("返回", "Back")) { leave() }
         case .error:
-            unavailable(title: t("读不到公开状态", "Unable to load"), symbol: "wifi.exclamationmark",
-                        detail: t("网络断了，或者服务器没有回应。", "No connection, or the server didn't answer."),
+            unavailable(title: t("网络异常", "No connection"), symbol: "wifi.exclamationmark", detail: nil,
                         action: t("重试", "Try again")) { Task { await store.load() } }
         case .ready:
             if let s = store.snapshot { page(s) }
         }
     }
 
-    private func unavailable(title: String, symbol: String, detail: String, action: String, run: @escaping () -> Void) -> some View {
+    private func unavailable(title: String, symbol: String, detail: String?, action: String, run: @escaping () -> Void) -> some View {
         ContentUnavailableView {
             Label(title, systemImage: symbol)
         } description: {
-            Text(detail)
+            if let detail { Text(detail) }
         } actions: {
             Button(action, action: run)
                 .buttonStyle(.cheinPrimary)
@@ -165,19 +164,19 @@ struct Studio2PublicScreen: View {
     private func subtitle(_ s: Studio2PublicSnapshot, step: Studio2PublicLogic.Step) -> String {
         // In steps 1 and 2 a story can still be public (another version, or before a new review): say which.
         if step != .who && Studio2PublicLogic.isOut(s) {
-            return t("现在公开的是第 \(s.release.version) 版", "Version \(s.release.version) is public now")
+            return t("已公开 · 第 \(s.release.version) 版", "Public · Version \(s.release.version)")
         }
         switch step {
         case .pass:
             let g = s.grant
-            if !g.identityRegistered { return t("先做一次实名登记", "Register your real name once first") }
+            if !g.identityRegistered { return t("需实名登记", "Real-name registration required") }
             switch Studio2PublicLogic.passStatus(g, now: now) {
             case .expired, .revoked:
                 // Say it stopped only when the read shows it.
                 return s.release.revision > 0 && !Studio2PublicLogic.isOut(s)
-                    ? t("故事已停止公开", "The story is no longer public") : t("免费的故事，三步就能公开", "A free story, public in three steps")
-            case .pending: return t("通过后就能送审故事", "Once approved, send the story for review")
-            default: return t("免费的故事，三步就能公开", "A free story, public in three steps")
+                    ? t("已停止公开", "No longer public") : t("公开故事", "Publish story")
+            case .pending: return t("资格审核中", "Permission in review")
+            default: return t("公开故事", "Publish story")
             }
         case .check:
             switch Studio2PublicLogic.checkStatus(s) {
@@ -185,21 +184,21 @@ struct Studio2PublicScreen: View {
             case .rejected: return t("\(day(s.review.appliedAt))审核", "Reviewed \(day(s.review.appliedAt))")
             case .revoked:
                 return s.release.revision > 0 && !Studio2PublicLogic.isOut(s)
-                    ? t("故事已停止公开", "The story is no longer public") : t("审核被收回", "Review taken back")
-            case .invalidated: return t("换了新资格，旧的审核不能再用", "New permission: the old review no longer counts")
-            default: return t("公开前再看一遍这一版", "Look over this version once more")
+                    ? t("已停止公开", "No longer public") : t("审核被收回", "Review taken back")
+            case .invalidated: return t("需重新审核", "Review again")
+            default: return t("第 \(store.version) 版", "Version \(store.version)")
             }
         case .who:
             if s.review.appealOf != nil && !Studio2PublicLogic.isOut(s) && s.release.revision > 0 {
-                return t("申诉已通过，再公开一次就好", "Appeal accepted. Make it public again")
+                return t("申诉已通过", "Appeal accepted")
             }
-            if !s.versionLive { return t("第 \(store.version) 版还没上线", "Version \(store.version) isn't live yet") }
+            if !s.versionLive { return t("第 \(store.version) 版未上线", "Version \(store.version) not live") }
             if Studio2PublicLogic.isOut(s) {
                 return Studio2PublicLogic.isMine(s, version: store.version)
                     ? "\(t("第 \(store.version) 版", "Version \(store.version)")) · \(Studio2PublicRegions.name(s.release.region, english: en))"
-                    : t("现在公开的是第 \(s.release.version) 版", "Version \(s.release.version) is public now")
+                    : t("已公开 · 第 \(s.release.version) 版", "Public · Version \(s.release.version)")
             }
-            return s.release.revision > 0 ? t("已停止公开", "No longer public") : t("第 \(store.version) 版可以公开了", "Version \(store.version) can go public")
+            return s.release.revision > 0 ? t("已停止公开", "No longer public") : t("第 \(store.version) 版 · 可公开", "Version \(store.version) · Ready")
         }
     }
 
@@ -214,10 +213,10 @@ struct Studio2PublicScreen: View {
     private func noteBanner(_ note: Studio2PublicStore.Note) -> some View {
         let text: String
         switch note {
-        case .unknown: text = t("还没收到结果", "No answer yet")
-        case .changed: text = t("刚在别处改过，请再看一遍", "Changed somewhere else. Take another look")
-        case .refused: text = t("没有改成，请再看一遍", "That didn't go through. Take another look")
-        case .notApplied: text = t("没有改成，可以再试一次", "That didn't go through. You can try again")
+        case .unknown: text = t("未确认", "Not confirmed")
+        case .changed: text = t("内容已更新", "Updated")
+        case .refused: text = t("未成功，请重试", "Failed. Try again")
+        case .notApplied: text = t("未成功，请重试", "Failed. Try again")
         }
         return HStack(spacing: 12) {
             Text(text)
@@ -227,12 +226,12 @@ struct Studio2PublicScreen: View {
                 Button {
                     Task { await store.recheck() }
                 } label: {
-                    Text(store.checking ? t("在查", "Checking") : t("再查一次", "Check again"))
+                    Text(store.checking ? t("查询中", "Checking") : t("再查一次", "Check again"))
                 }
                 .buttonStyle(.cheinSecondary)
                 .disabled(store.checking)
             } else {
-                Button(t("好", "OK")) { store.dismissNote() }
+                Button(note == .changed ? t("查看", "View") : t("好", "OK")) { store.dismissNote() }
                     .buttonStyle(.cheinSecondary)
             }
         }
@@ -249,12 +248,12 @@ struct Studio2PublicScreen: View {
         switch done {
         case .asked: text = t("已提交", "Sent")
         case .askWithdrawn: text = t("申请已撤回", "Request withdrawn")
-        case .passGivenBack: text = t("资格已放弃", "Permission given back")
+        case .passGivenBack: text = t("资格已放弃", "Permission given up")
         case .sent: text = t("已送审", "Sent for review")
-        case .appealSent: text = t("会换一位审核员看", "Another reviewer will look")
-        case .sendWithdrawn: text = t("送审已撤回", "Review request withdrawn")
-        case .released(let n): text = t("\(n)% 的队长看得到了", "\(n)% of team leaders can see it")
-        case .changed: text = t("改好了", "Done")
+        case .appealSent: text = t("已申请复核", "Review requested")
+        case .sendWithdrawn: text = t("已撤回送审", "Review withdrawn")
+        case .released(let n): text = t("已公开 · \(n)%", "Public · \(n)%")
+        case .changed: text = t("已更新", "Updated")
         case .stopped: text = t("已停止公开", "No longer public")
         }
         return Label(text, systemImage: "checkmark.circle.fill")
@@ -296,7 +295,7 @@ struct Studio2PublicScreen: View {
         if !s.grant.reason.isEmpty, status == .rejected || status == .revoked {
             Studio2PublicBubble(text: s.grant.reason, who: t("审核员", "Reviewer"))
         }
-        Studio2PublicLater(rows: [(2, t("审核这一版", "Review this version")), (3, t("选给谁看", "Choose who sees it"))])
+        Studio2PublicLater(rows: [(2, t("审核", "Review")), (3, t("公开范围", "Reach"))])
     }
 
     private func passWords(_ g: Studio2PublicGrant, status: Studio2PublicGrant.Status) -> (big: String, small: String) {
@@ -304,8 +303,8 @@ struct Studio2PublicScreen: View {
         case .withdrawn: return (t("30 天", "30 days"), t("申请已撤回", "Request withdrawn"))
         case .pending: return (t("审核中", "In review"), t("\(day(g.appliedAt))提交", "Sent \(day(g.appliedAt))"))
         case .rejected: return (t("没通过", "Not approved"), day(g.appliedAt))
-        case .revoked: return (t("已停用", "Turned off"), t("公开资格", "Public permission"))
-        case .expired: return (t("到期了", "Run out"), day(g.expiresAt))
+        case .revoked: return (t("已停用", "Revoked"), t("公开资格", "Public permission"))
+        case .expired: return (t("已到期", "Expired"), day(g.expiresAt))
         default: return (t("30 天", "30 days"), t("公开资格", "Public permission"))
         }
     }
@@ -334,7 +333,7 @@ struct Studio2PublicScreen: View {
             .disabled(store.locked)
         }
         passTile(s)
-        Studio2PublicLater(rows: [(3, t("选给谁看", "Choose who sees it"))])
+        Studio2PublicLater(rows: [(3, t("公开范围", "Reach"))])
     }
 
     private func checkBadge(_ status: Studio2PublicReview.Status) -> String? {
@@ -343,7 +342,7 @@ struct Studio2PublicScreen: View {
         case .rejected: return t("没通过", "Not approved")
         case .revoked: return t("审核被收回", "Taken back")
         case .withdrawn: return t("已撤回", "Withdrawn")
-        case .invalidated: return t("要重新送审", "Send again")
+        case .invalidated: return t("需重新审核", "Review again")
         default: return nil
         }
     }
@@ -352,7 +351,7 @@ struct Studio2PublicScreen: View {
         let left = Studio2PublicLogic.daysLeft(s.grant, now: now)
         return Studio2PublicTile(
             label: t("公开资格，还有 \(left) 天，\(day(s.grant.expiresAt))到期", "Public permission, \(left) days left, ends \(day(s.grant.expiresAt))"),
-            title: t("还有 \(left) 天", "\(left) days left"),
+            title: t("剩余 \(left) 天", "\(left) days left"),
             detail: t("\(day(s.grant.expiresAt))到期", "Ends \(day(s.grant.expiresAt))")
         ) {
             ZStack {
@@ -376,9 +375,8 @@ struct Studio2PublicScreen: View {
     private func whoStep(_ s: Studio2PublicSnapshot) -> some View {
         VStack(spacing: 14) {
             Studio2PublicWhoDisc(share: store.share, english: en)
-            CheinSegmentedChoice(t("给多少队长看", "How many team leaders"), selection: $store.share,
+            CheinSegmentedChoice(t("公开范围", "Reach"), selection: $store.share,
                                  options: Studio2PublicLogic.shares.map { ($0, "\($0)%") })
-                .accessibilityHint(t("每 100 个队长里有几个看得到", "How many of every 100 team leaders see it"))
         }
         .padding(.horizontal, 16)
         .padding(.top, 20)
@@ -491,10 +489,10 @@ struct Studio2PublicScreen: View {
         let status = Studio2PublicLogic.passStatus(s.grant, now: now)
         if !s.grant.identityRegistered {
             // The existing real-name step of the publish page. This page never sees a name or an ID number.
-            primary(t("去实名登记", "Register real name")) { route = L18Route("publish-topic", state: "step3") }
+            primary(t("实名登记", "Verify identity")) { route = L18Route("publish-topic", state: "step3") }
         } else if status == .pending {
             primary(t("审核中", "In review"), enabled: false) {}
-            secondary(t("撤回申请", "Withdraw request")) { if store.makeGiveBack() != nil { sheet = .giveBack } }
+            secondary(t("撤回申请", "Withdraw")) { if store.makeGiveBack() != nil { sheet = .giveBack } }
         } else {
             primary(status == .none ? t("申请资格", "Apply") : t("重新申请", "Apply again"),
                     enabled: Studio2PublicLogic.canAsk(s.grant, now: now)) { sheet = .ask }
@@ -518,12 +516,11 @@ struct Studio2PublicScreen: View {
             primary(t("审核中", "In review"), enabled: false) {}
             secondary(t("撤回送审", "Withdraw")) { Task { if let w = store.makeTakeBack() { await store.perform(w) } } }
         } else if Studio2PublicLogic.offersAppeal(s) {
-            primary(t("去改故事", "Edit the story")) { route = L18Route("studio2-editor", params: ["draftID": store.work]) }
-            secondary(t("不用改，换一位审核员看", "No changes: ask another reviewer"), enabled: ready) { send() }
+            primary(t("编辑故事", "Edit story")) { route = L18Route("studio2-editor", params: ["draftID": store.work]) }
+            secondary(t("申请复核", "Request another review"), enabled: ready) { send() }
         } else {
             let again = status == .revoked
-            primary(ready ? (again ? t("重新送审", "Send again") : t("送审", "Send for review")) : t("先确认两件事", "Confirm both first"),
-                    enabled: ready) { send() }
+            primary(again ? t("重新送审", "Send again") : t("送审", "Send for review"), enabled: ready) { send() }
         }
         stopButton(s)
     }
@@ -535,9 +532,9 @@ struct Studio2PublicScreen: View {
     @ViewBuilder
     private func whoButtons(_ s: Studio2PublicSnapshot) -> some View {
         if store.note == .unknown {
-            primary(t("等结果", "Waiting for the answer"), enabled: false) {}
+            primary(t("待确认", "Pending"), enabled: false) {}
         } else if !s.versionLive {
-            primary(t("先让这一版上线", "Make this version live first")) { leave() }
+            primary(t("上线第 \(store.version) 版", "Make version \(store.version) live")) { leave() }
         } else {
             let kind = Studio2PublicLogic.change(s, version: store.version, share: store.share, region: store.region)
             if kind != .same {
@@ -551,11 +548,11 @@ struct Studio2PublicScreen: View {
 
     private func releaseTitle(_ s: Studio2PublicSnapshot, kind: Studio2PublicLogic.Change) -> String {
         switch kind {
-        case .first, .same: return t("公开", "Make public")
+        case .first, .same: return t("公开", "Publish")
         case .swap: return t("换成第 \(store.version) 版", "Switch to version \(store.version)")
         case .edit:
-            if store.region != Studio2PublicRegions.current(s.release.region) { return t("改范围", "Change who sees it") }
-            return store.share > s.release.rollout ? t("放给更多人", "Show to more people") : t("放给少一点人", "Show to fewer people")
+            if store.region != Studio2PublicRegions.current(s.release.region) { return t("修改范围", "Change reach") }
+            return store.share > s.release.rollout ? t("扩大范围", "Widen reach") : t("缩小范围", "Narrow reach")
         }
     }
 
@@ -570,7 +567,7 @@ struct Studio2PublicScreen: View {
         case "pass-ask": sheet = .ask
         case "pass-drop": sheet = .giveBack
         case "region": sheet = .region
-        case "confirm": sheet = .goWith("第一次公开", own: false)
+        case "confirm": sheet = .goWith("首次公开", own: false)
         case "reason-bad": sheet = .goWith("想聊剧情加微信号 yuye", own: true)
         case "stop": sheet = .stop
         default: break

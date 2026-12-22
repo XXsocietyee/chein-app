@@ -73,7 +73,7 @@ public struct U3WidgetHowtoSheet: View {
 enum U3WidgetHowtoCopy {
     static let title = CheinCopy(zh: "添加小组件", en: "Add a widget")
     static let close = CheinCopy(zh: "关闭", en: "Close")
-    static let done = CheinCopy(zh: "知道了", en: "Got it")
+    static let done = CheinCopy(zh: "完成", en: "Done")
 }
 
 /// The three steps, in the drawing's order and words.
@@ -86,17 +86,9 @@ enum U3WidgetHowtoStep: Int, CaseIterable, Identifiable {
 
     var title: CheinCopy {
         switch self {
-        case .hold: CheinCopy(zh: "按住桌面空白处", en: "Touch and hold an empty spot")
-        case .edit: CheinCopy(zh: "点左上角「编辑」", en: "Tap Edit, top left")
+        case .hold: CheinCopy(zh: "长按主屏幕", en: "Touch and hold the Home Screen")
+        case .edit: CheinCopy(zh: "编辑 › 添加小组件", en: "Edit › Add Widget")
         case .search: CheinCopy(zh: "搜索「城瘾」", en: "Search for Chein")
-        }
-    }
-
-    var detail: CheinCopy {
-        switch self {
-        case .hold: CheinCopy(zh: "图标会开始抖动", en: "The icons start to jiggle")
-        case .edit: CheinCopy(zh: "再点「添加小组件」", en: "Then tap Add Widget")
-        case .search: CheinCopy(zh: "选一个样子，点添加", en: "Pick a style, tap Add Widget")
         }
     }
 }
@@ -113,16 +105,11 @@ struct U3WidgetHowtoRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
         layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(step.title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(step.detail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(step.title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             U3WidgetHowtoArt(step: step)
         }
         .padding(.horizontal, 20)
@@ -131,7 +118,7 @@ struct U3WidgetHowtoRow: View {
     }
 }
 
-/// `.u3-hw .il`: a 104 × 84 picture. It is decoration (the two lines say everything), so VoiceOver skips it and its
+/// `.u3-hw .il`: a 104 × 84 picture. It is decoration (the line says everything), so VoiceOver skips it and its
 /// words keep the drawing's size at every text size.
 struct U3WidgetHowtoArt: View {
     let step: U3WidgetHowtoStep

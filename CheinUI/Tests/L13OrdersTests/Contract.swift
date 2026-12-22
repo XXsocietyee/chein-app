@@ -1,4 +1,5 @@
 import Testing
+import CheinDesign
 @testable import L13Orders
 
 enum L13OrdersContract {
@@ -24,4 +25,13 @@ enum L13OrdersContract {
         #expect(page.states.isEmpty == false)
         #expect(page.title.isEmpty == false)
     }
+}
+
+/// Support sheets (order page and ticket cover): the phone row shows the operator's published line, short copy only.
+@Test func supportPhoneRowShowsThePublishedLine() {
+    #expect(L13Copy.phoneSupport.zh == "电话客服")
+    #expect(L13Copy.phoneNumber.zh == CheinSupportLine.display)
+    #expect(L13Copy.phoneNumber.en == CheinSupportLine.display)
+    #expect(L13Copy.callUnavailable.zh.contains("复制"))
+    #expect(!L13Copy.callUnavailable.en.isEmpty)
 }

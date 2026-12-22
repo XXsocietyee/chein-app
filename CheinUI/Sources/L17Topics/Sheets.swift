@@ -51,7 +51,7 @@ struct L17SheetRouter: View {
         case .sessionPick:
             L17SessionSheet(session: $session)
         case .checkout:
-            L17CheckoutSheet(session: $session)
+            NavigationStack { L17CheckoutSheet(session: $session) }
         case .vote:
             L17VoteSheet(session: $session)
         case .prep:
