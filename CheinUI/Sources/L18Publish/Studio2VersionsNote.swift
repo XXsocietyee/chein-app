@@ -1,11 +1,6 @@
 import CheinDesign
 import CheinRoute
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 /// studio2-versions · 审核意见 (spec `#vr` phone 2), pushed from the version list.
 ///
@@ -17,7 +12,21 @@ struct Studio2VersionsNoteView: View {
     @ObservedObject var store: Studio2VersionsStore
     let versionID: String
     var opensAppeal = false
+
+    var body: some View {
+        Studio2VersionsNotePage(store: store, versionID: versionID, opensAppeal: opensAppeal)
+            .studio2AuthorSide()
+    }
+}
+
+/// The review note itself, inside the light author side so every colour reads the light palette.
+/// HTML `.nt`: a white page (palette surface), grey note bubbles on it.
+private struct Studio2VersionsNotePage: View {
+    @ObservedObject var store: Studio2VersionsStore
+    let versionID: String
+    var opensAppeal = false
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var route: L18Route?
     @State private var appealShown = false
@@ -32,14 +41,13 @@ struct Studio2VersionsNoteView: View {
             if let version = store.version(versionID) {
                 page(version)
             } else {
-                ContentUnavailableView(t("无意见", "No notes"), systemImage: "text.badge.checkmark")
+                ScrollView {
+                    L18Cuv(icon: "text.badge.checkmark", title: CheinCopy(zh: "无意见", en: "No notes"))
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
-        .background(.background)
-        .environment(\.colorScheme, .light)
-        .cheinPageColorScheme(.light)
-        .cheinRoleBoundary(fixed: .light)
-        .preferredColorScheme(.light)
+        .background(palette.surface.ignoresSafeArea())
         .l18Push($route)
         .onAppear {
             guard opensAppeal, !opened else { return }
@@ -52,10 +60,10 @@ struct Studio2VersionsNoteView: View {
         let layout = Studio2VersionsLogic.noteLayout(version)
         let chapters = version.chapters ?? []
         return ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 Text(subtitle(version))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(palette.textSecondary)
                     .monospacedDigit()
                 ForEach(Array(layout.loose.enumerated()), id: \.offset) { _, text in
                     bubble(text, by: t("审核员", "Reviewer"))
@@ -68,9 +76,8 @@ struct Studio2VersionsNoteView: View {
                 }
                 if !layout.quiet.isEmpty { quietRow(layout.quiet) }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.titleToContent)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(heading(version))
@@ -107,10 +114,10 @@ struct Studio2VersionsNoteView: View {
 
     private func chapter(_ chapter: Studio2VersionsChapterText, note: Studio2VersionsNote?, mark: Range<String.Index>?,
                          version: Studio2VersionsVersion) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
             Text(chapter.title)
-                .font(.title2.weight(.bold))
-                .foregroundStyle(.primary)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if let note, mark == nil, let quote = note.quote, Studio2VersionsLogic.hasText(quote) {
                 // The text changed since review: quote what was reviewed, mark nothing.
@@ -118,8 +125,8 @@ struct Studio2VersionsNoteView: View {
                     .accessibilityLabel(t("审核时的原文：", "Reviewed text: ") + quote)
             }
             Text(marked(chapter.text, mark: mark))
-                .font(.body)
-                .lineSpacing(6)
+                .font(.chein(.body))
+                .lineSpacing(CheinFormMetrics.helperGap)
                 .accessibilityLabel(markedLabel(chapter.text, mark: mark))
             if let note {
                 bubble(note.text, by: t("审核员", "Reviewer"))
@@ -128,24 +135,26 @@ struct Studio2VersionsNoteView: View {
         }
     }
 
+    /// HTML `.apq`: the reviewed text in the serif face, grey, a 2 pt black bar 12 pt to its left.
     private func quoteBlock(_ quote: String) -> some View {
         Text(quote)
-            .font(.body)
-            .foregroundStyle(.secondary)
-            .padding(.leading, 12)
+            .font(.chein(.body))
+            .fontDesign(.serif)
+            .foregroundStyle(palette.textSecondary)
+            .padding(.leading, CheinFormMetrics.fieldGap)
             .overlay(alignment: .leading) {
-                Rectangle().fill(Color.primary).frame(width: 2)
+                Rectangle().fill(palette.textPrimary).frame(width: 2)
             }
     }
 
-    /// The chapter text, lighter, with the marked passage white on black.
+    /// The chapter text, lighter (HTML `.pp` #8f8f8f), with the marked passage white on black (`mark`).
     private func marked(_ text: String, mark: Range<String.Index>?) -> AttributedString {
         var out = AttributedString(text)
-        out.foregroundColor = Color.secondary
+        out.foregroundColor = palette.textTertiary
         guard let mark, let range = Range(mark, in: out) else { return out }
-        out[range].font = Font.body.weight(.semibold)
-        out[range].foregroundColor = Studio2VersionsInk.inverse
-        out[range].backgroundColor = Color.primary
+        out[range].font = Font.chein(.body, weight: .semibold)
+        out[range].foregroundColor = palette.primaryText
+        out[range].backgroundColor = palette.primaryFill
         return out
     }
 
@@ -154,18 +163,20 @@ struct Studio2VersionsNoteView: View {
         return text + t("。要改的地方：", ". To change: ") + String(text[mark])
     }
 
+    /// HTML `.bub`: grey (ground) bubble on the white page, 16 pt semibold note, 12.5 pt grey name, 14 / 16 pt padding.
     private func bubble(_ text: String, by who: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
             Text(text)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.primary)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
             Text(who)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.chein(.caption))
+                .foregroundStyle(palette.textTertiary)
         }
-        .padding(16)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.bannerInset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: .rect(cornerRadius: 22, style: .continuous))
+        .background(palette.ground, in: CheinRadius.continuous(CheinRadius.card))
         .accessibilityElement(children: .combine)
     }
 
@@ -187,20 +198,20 @@ struct Studio2VersionsNoteView: View {
         return Group {
             if typeSize.isAccessibilitySize {
                 Text(label)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(palette.textTertiary)
             } else {
-                HStack(spacing: 8) {
+                HStack(spacing: CheinRadius.xs) {
                     ForEach(quiet, id: \.self) { index in
                         Text(verbatim: "\(index + 1)")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.primary)
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(palette.textPrimary)
                             .frame(minWidth: dot, minHeight: dot)
-                            .overlay(Circle().stroke(.tertiary, lineWidth: 1.5))
+                            .overlay(Circle().strokeBorder(palette.textTertiary.opacity(0.4), lineWidth: 1.5))
                     }
                     Text(t("无意见", "No notes"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.textTertiary)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)
@@ -213,32 +224,21 @@ struct Studio2VersionsNoteView: View {
         let appeal = version.appeal?.state
         // Accepted: back in review, nothing to do here. Refused or withdrawn: only 去改这一句.
         if appeal != .accepted {
-            VStack(spacing: 4) {
-                Button {
-                    openEditor(layout: layout, version: version)
-                } label: {
-                    Text(layout.notes.isEmpty ? t("去改", "Edit") : t("去改这一句", "Edit this sentence"))
-                }
-                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                if appeal == .sent {
-                    secondary(t("申诉已提交", "Appeal sent")) { appealShown = true }
-                } else if Studio2VersionsLogic.canAppeal(version, in: store.list) {
-                    secondary(t("我不同意", "I disagree")) { appealShown = true }
+            // HTML `.nt .btm`: the black capsule, then the grey text button, 2 pt apart, over a fade to white.
+            Studio2VersionsDock(onSurface: true) {
+                VStack(spacing: 2) {
+                    Button(layout.notes.isEmpty ? t("去改", "Edit") : t("去改这一句", "Edit this sentence")) {
+                        openEditor(layout: layout, version: version)
+                    }
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                    if appeal == .sent {
+                        Studio2VersionsTextButton(title: t("申诉已提交", "Appeal sent")) { appealShown = true }
+                    } else if Studio2VersionsLogic.canAppeal(version, in: store.list) {
+                        Studio2VersionsTextButton(title: t("我不同意", "I disagree")) { appealShown = true }
+                    }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
         }
-    }
-
-    private func secondary(_ title: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Text(title)
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.borderless)
-        .foregroundStyle(.secondary)
     }
 
     /// Opens the editor at the note's chapter (with its position and quote), or at the draft when no note has a chapter.
@@ -267,6 +267,7 @@ struct Studio2VersionsAppealSheet: View {
     @FocusState private var focused: Bool
     @State private var sentTick = 0
     @State private var confirmWithdraw = false
+    @ScaledMetric(relativeTo: .largeTitle) private var doneMark: CGFloat = 66
 
     private var en: Bool { lang == .en }
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
@@ -283,22 +284,12 @@ struct Studio2VersionsAppealSheet: View {
             Group {
                 if sent { done } else { form }
             }
-            .navigationTitle(sent ? "" : t("请另一位审核员看", "Ask another reviewer"))
+            .background(palette.surface.ignoresSafeArea())
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 Studio2VersionsCloseItem(en: en) { dismiss() }
-                if !sent {
-                    ToolbarItem(placement: .confirmationAction) {
-                        if store.appealBusy {
-                            ProgressView()
-                        } else {
-                            Button(t("提交", "Send")) { send() }
-                                .disabled(!Studio2VersionsLogic.appealIsValid(store.appealText))
-                        }
-                    }
-                }
             }
         }
         .presentationDetents([.large])
@@ -311,74 +302,102 @@ struct Studio2VersionsAppealSheet: View {
         } message: {
             Text(t("撤回后，这一版不能再申诉。", "After withdrawing, this version can't be appealed again."))
         }
-        .environment(\.colorScheme, .light)
-        .preferredColorScheme(.light)
+        .studio2Sheet()
+        .cheinMerchantSide()
     }
 
+    /// HTML `.shx` appeal: sheet header, the quoted passage (`.apq`), the reason area, one black capsule.
     private var form: some View {
-        Form {
-            if let quote {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                Studio2SheetHeader(t("请另一位审核员看", "Ask another reviewer"))
+                if let quote {
                     Text(quote)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 12)
+                        .font(.chein(.body))
+                        .fontDesign(.serif)
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.leading, CheinFormMetrics.fieldGap)
                         .overlay(alignment: .leading) {
-                            Rectangle().fill(Color.primary).frame(width: 2)
+                            Rectangle().fill(palette.textPrimary).frame(width: 2)
                         }
                         .accessibilityLabel(t("要改的地方：", "To change: ") + quote)
                 }
-            }
-            Section {
-                TextField(t("为什么不用改", "Why it can stay"), text: $store.appealText, axis: .vertical)
-                    .lineLimit(4...12)
-                    .focused($focused)
-            } footer: {
-                let count = Studio2VersionsLogic.appealLength(store.appealText)
-                if store.appealFailed {
-                    Text(t("未成功，请重试", "Failed. Try again"))
-                } else if count > Studio2VersionsLogic.appealLimit.upperBound {
-                    Text(verbatim: "\(count)/1000")
-                        .monospacedDigit()
-                        .foregroundStyle(CheinPalette.resolved(palette, scheme: .light).destructive)
-                        .accessibilityLabel(t("超出字数，\(count)/1000", "Over the limit, \(count) of 1000"))
-                } else if count >= 900 {
-                    Text(verbatim: "\(count)/1000").monospacedDigit()
+                CheinTextField(
+                    t("为什么不用改", "Why it can stay"),
+                    text: $store.appealText,
+                    error: store.appealFailed ? t("未成功，请重试", "Failed. Try again") : nil,
+                    multiline: true,
+                    focus: $focused
+                )
+                counter
+                Button {
+                    send()
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        if store.appealBusy { ProgressView() }
+                        Text(t("提交", "Send"))
+                    }
                 }
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                .disabled(store.appealBusy || !Studio2VersionsLogic.appealIsValid(store.appealText))
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.titleToContent)
+            .padding(.bottom, CheinSpace.side)
         }
-        .scrollContentBackground(.hidden)
-        .background(.background.secondary)
+        .scrollBounceBehavior(.basedOnSize)
         .onAppear { focused = true }
     }
 
-    private var done: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle")
-                .font(.largeTitle)
-                .imageScale(.large)
-                .foregroundStyle(.primary)
-                .accessibilityHidden(true)
-            Text(t("已提交", "Sent"))
-                .font(.title3.weight(.bold))
-                .accessibilityAddTraits(.isHeader)
-            if store.appealFailed {
-                Text(t("未成功，请重试", "Failed. Try again"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+    /// HTML `.cnt`: the code-point count from 900, red over 1000 (the failure note takes its place).
+    @ViewBuilder private var counter: some View {
+        let count = Studio2VersionsLogic.appealLength(store.appealText)
+        if !store.appealFailed {
+            if count > Studio2VersionsLogic.appealLimit.upperBound {
+                Text(verbatim: "\(count)/1000")
+                    .font(.chein(.caption))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.destructive)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityLabel(t("超出字数，\(count)/1000", "Over the limit, \(count) of 1000"))
+            } else if count >= 900 {
+                Text(verbatim: "\(count)/1000")
+                    .font(.chein(.caption))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            Button {
-                confirmWithdraw = true
-            } label: {
-                Text(t("撤回申诉", "Withdraw appeal"))
-                    .frame(minHeight: 44)
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .disabled(store.appealBusy)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// HTML `.done`: 66 pt check, 20 pt bold 已提交, the grey text button.
+    private var done: some View {
+        ScrollView {
+            VStack(spacing: CheinFormMetrics.fieldGap) {
+                Image(systemName: "checkmark.circle")
+                    .resizable()
+                    .scaledToFit()
+                    .fontWeight(.light)
+                    .frame(width: doneMark, height: doneMark)
+                    .foregroundStyle(palette.textPrimary)
+                    .accessibilityHidden(true)
+                Text(t("已提交", "Sent"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                if store.appealFailed {
+                    Text(t("未成功，请重试", "Failed. Try again"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.textSecondary)
+                }
+                Studio2VersionsTextButton(title: t("撤回申诉", "Withdraw appeal")) { confirmWithdraw = true }
+                    .disabled(store.appealBusy)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.titleToContent)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func withdraw() {
@@ -400,11 +419,21 @@ struct Studio2VersionsAppealSheet: View {
     }
 }
 
-/// The text colour on the black mark: the page background (white in the forced light scheme).
-enum Studio2VersionsInk {
-    #if canImport(UIKit)
-    static let inverse = Color(uiColor: .systemBackground)
-    #elseif canImport(AppKit)
-    static let inverse = Color(nsColor: .textBackgroundColor)
-    #endif
+/// HTML `.tb`: the grey 14.5 pt text button under a capsule, full width, 44 pt tall.
+struct Studio2VersionsTextButton: View {
+    var title: String
+    var action: () -> Void
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead))
+                .foregroundStyle(isEnabled ? palette.textSecondary : palette.textTertiary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 }
