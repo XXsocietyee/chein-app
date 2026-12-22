@@ -4,7 +4,8 @@
    3 take down (more → sheet; hidden from everybody at once, the photographer is told but never who asked; own photo → ⋯ offers
      存到手机 and 删除, host → 移除 any photo; the photographer appeals in the app, once per photo, and sees 正在看 / 不恢复 / 已恢复),
      12-22 review: no 全部存到手机 button (other people's photos can only be looked at); only the host shares, and can withdraw the link,
-   4 add photos (that day's photos first, check + shrink, the button counts, per-photo upload progress with retry).
+   4 add photos (owner 12-22: the system photo picker, then only the chosen photos — tap to leave one out, 再选几张, one
+     button 加 N 张 — then per-photo upload progress with retry; no photo-library permission).
    Photos: proto/games/world/assets/xmas/img/sh-*.jpg (read by path only). xm-sh-rockbund from the spec is not on this branch,
    so those tiles reuse the other sh-* photos with a different crop. Cover of an empty album: assets/shanghai-slice.jpg. */
 (function (P) {
@@ -23,7 +24,8 @@
     ph('p7', 'sh-lapie', '林然', '第 2 站 · 老公寓', '78% 78%'), ph('p8', 'sh-bulgari', '小满', '第 1 站 · 老商会', '50% 90%'),
     ph('p9', 'sh-xtd-market', '林然', '第 4 站 · 外滩源', '12% 20%'),
   ];
-  /* the author's own photos: taken inside the meetup window first; 全部照片 adds the rest of the library */
+  /* owner 12-22: adding photos uses the system photo picker only (no photo-library permission). These are the pictures the
+     plain picker sheet below stands in for; the app only ever sees the ones the author picks. */
   const DAY = [
     { id: 'd1', src: IMG('sh-moneyshops'), pos: 'center', t: '14:12', at: '去第 2 站的路上' },
     { id: 'd2', src: IMG('sh-bulgari'), pos: 'center', t: '14:20', at: '第 1 站 · 老商会' },
@@ -62,7 +64,7 @@
   function seed(state) {
     const s = { list: BASE.slice(), flt: '', role: 'member', open: null, sheet: null, hidden: [], link: null, pick: null };
     const hide = (id, appeal) => { s.hidden = [{ p: BASE.find((x) => x.id === id), appeal: appeal || null }]; s.list = s.list.filter((x) => x.id !== id); };
-    const pick = (sel, up) => ({ sel: sel || [], all: false, up: up || null });
+    const pick = (sel, up) => ({ sel: sel || [], up: up || null });
     switch (state) {
       case 'person': s.flt = '乔乔'; break;
       case 'photo': s.open = 'p1'; break;
@@ -78,7 +80,7 @@
       case 'appeal-restored': s.hidden = [{ p: BASE.find((x) => x.id === 'p7'), appeal: { status: 'restored' } }]; s.sheet = 'notice'; break;
       case 'empty': s.list = []; break;
       case 'one-person': s.list = BASE.filter((p) => p.who === ME); break;
-      case 'add-none': s.pick = pick(); break;
+      case 'add-none': s.sys = { tmp: [] }; break;
       case 'add-some': s.pick = pick(['d2', 'd4']); break;
       case 'uploading': s.pick = pick(['d2', 'd4'], { d2: { p: 100, st: 'done' }, d4: { p: 45, st: 'run' } }); break;
       case 'upload-failed': s.pick = pick(['d2', 'd4'], { d2: { p: 100, st: 'done' }, d4: { p: 40, st: 'fail' } }); break;
@@ -159,8 +161,8 @@
   const sheet = (s) => `<button type="button" class="ma-dim${s.sheet ? ' on' : ''}" data-ma="shut" aria-label="关闭" tabindex="-1"></button>
     <div class="ma-shx${s.sheet ? ' on' : ''}" role="dialog" aria-modal="true" aria-labelledby="ma-shx-t">${sheetBody(s)}</div>`;
 
-  const pool = (k) => (k.all ? DAY.concat(OTHER) : DAY);
-  const pickItem = (id) => DAY.concat(OTHER).find((x) => x.id === id);
+  const LIB = DAY.concat(OTHER);
+  const pickItem = (id) => LIB.find((x) => x.id === id);
   const pickerBody = (k) => {
     if (!k) return '';
     if (k.up) {
@@ -170,23 +172,30 @@
         <div class="ma-ups">${ids.map((id) => { const it = pickItem(id); const u = k.up[id];
           const tail = u.st === 'fail' ? `<button type="button" class="ma-rb ma-retry" data-ma="retry" data-u="${id}" aria-label="重试这张">${ic('retry')}</button>`
             : u.st === 'done' ? `<span class="ma-ok" aria-label="已加好">${ic('check')}</span>` : `<em>${Math.round(u.p)}%</em>`;
-          return `<div class="ma-up${u.st === 'fail' ? ' fail' : ''}" data-u="${id}"><i style="background-image:url(${it.src});background-position:${it.pos}"></i><div class="ma-upm"><b>${esc(it.t)}${it.at ? ` · ${esc(it.at)}` : ''}</b><span class="ma-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(u.p)}" aria-label="${esc(it.t)}"><u style="width:${u.p}%"></u></span><small>${u.st === 'fail' ? '没传上' : u.st === 'done' ? '已加好' : '上传中'}</small></div>${tail}</div>`;
+          const nth = `第 ${ids.indexOf(id) + 1} 张`;
+          return `<div class="ma-up${u.st === 'fail' ? ' fail' : ''}" data-u="${id}"><i style="background-image:url(${it.src});background-position:${it.pos}"></i><div class="ma-upm"><b>${nth}</b><span class="ma-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(u.p)}" aria-label="${nth}"><u style="width:${u.p}%"></u></span><small>${u.st === 'fail' ? '没传上' : u.st === 'done' ? '已加好' : '上传中'}</small></div>${tail}</div>`;
         }).join('')}</div></div>
         <div class="ma-bt2">${fail ? '<button type="button" class="ma-wb" data-ma="retry">重试</button>' : '<button type="button" class="ma-wb off" disabled>上传中…</button>'}</div>`;
     }
-    const items = pool(k); const n = k.sel.length;
-    return `<div class="ma-pscroll"><div class="ma-bigt">${k.all ? '全部照片' : `那天你拍了<br>${DAY.length} 张`}</div><div class="ma-bigs">${k.all ? '最近' : esc(MEET.win)}</div>
-      <div class="ma-g3">${items.map((it) => { const on = k.sel.includes(it.id); return `<button type="button" data-k="${it.id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${esc(it.t)} 拍的${it.at ? `，${esc(it.at)}` : ''}"><u style="background-image:url(${it.src});--p:${it.pos}"></u><em>${ic('check')}</em></button>`; }).join('')}</div></div>
-      <div class="ma-bt2"><button type="button" class="ma-wb${n ? '' : ' off'}" data-ma="upload"${n ? '' : ' aria-disabled="true"'}>${n ? `加 ${n} 张` : '选几张'}</button></div>`;
+    /* only the chosen photos: tap one to leave it out, 再选几张 opens the picker again */
+    const n = k.sel.length;
+    return `<div class="ma-pscroll"><div class="ma-bigt">加 ${n} 张</div>
+      <div class="ma-g3">${k.sel.map((id) => { const it = pickItem(id); return `<button type="button" data-k="${id}" class="on" aria-pressed="true" aria-label="选中的照片，轻点不加这张"><u style="background-image:url(${it.src});--p:${it.pos}"></u><em>${ic('check')}</em></button>`; }).join('')}</div>
+      <button type="button" class="ma-tx ma-more" data-ma="pick-more">再选几张</button></div>
+      <div class="ma-bt2"><button type="button" class="ma-wb${n ? '' : ' off'}" data-ma="upload"${n ? '' : ' aria-disabled="true"'}>加 ${n} 张</button></div>`;
   };
+  /* the system photo picker, drawn as a plain picker sheet: 取消 / 照片 / 添加, ordered selection */
+  const sysBody = (t) => `<div class="ma-syh"><button type="button" class="ma-syb" data-ma="sys-cancel">取消</button><b>照片</b><button type="button" class="ma-syb ma-sya" data-ma="sys-add"${t.length ? '' : ' disabled'}>添加${t.length ? `（${t.length}）` : ''}</button></div>
+    <div class="ma-syg">${LIB.map((it) => { const n = t.indexOf(it.id) + 1; return `<button type="button" data-s="${it.id}" class="${n ? 'on' : ''}" aria-pressed="${!!n}" aria-label="照片"><u style="background-image:url(${it.src});--p:${it.pos}"></u><em>${n || ''}</em></button>`; }).join('')}</div>`;
+  const sys = (s) => `<div class="ma-sys${s.sys ? ' on' : ''}" role="dialog" aria-modal="true" aria-label="照片" aria-hidden="${s.sys ? 'false' : 'true'}">${s.sys ? sysBody(s.sys.tmp) : ''}</div>`;
   const picker = (s) => `<div class="ma-pck${s.pick ? ' on' : ''}" role="dialog" aria-modal="true" aria-label="加照片" aria-hidden="${s.pick ? 'false' : 'true'}">
-    <div class="ma-hd2"><button type="button" class="ma-xb ma-solid" data-ma="pclose" aria-label="关闭">${ic('x')}</button>${s.pick && !s.pick.up ? `<button type="button" class="ma-xb ma-solid ma-pill" data-ma="pall">${s.pick.all ? '那天的' : '全部照片'}</button>` : ''}</div>
+    <div class="ma-hd2"><button type="button" class="ma-xb ma-solid" data-ma="pclose" aria-label="关闭">${ic('x')}</button></div>
     <div class="ma-pbody">${pickerBody(s.pick)}</div></div>`;
 
   const album = (s) => `<button type="button" class="ma-xb ma-back" data-back aria-label="返回">${ic('back')}</button>
     <div class="ma-veil" aria-hidden="true"><b>${esc(MEET.name)}</b></div>
     <div class="ma-scroll">${hero(s)}${acts(s)}${hid(s)}${ppl(s)}${s.list.length ? mos(s) : ''}</div>
-    ${viewer(s)}${picker(s)}${sheet(s)}`;
+    ${viewer(s)}${picker(s)}${sys(s)}${sheet(s)}`;
 
   const plain = (inner) => `<button type="button" class="ma-xb ma-back" data-back aria-label="返回">${ic('back')}</button><div class="ma-plain">${inner}</div>`;
   function html(state) {
@@ -277,6 +286,7 @@
       pic.addEventListener('pointerup', up); pic.addEventListener('pointercancel', up);
       root.addEventListener('keydown', (e) => {
         if (s.sheet && e.key === 'Escape') { s.sheet = null; paintSheet(); return; }
+        if (s.sys && e.key === 'Escape') { closeSys(); return; }
         if (s.pick && e.key === 'Escape') { closePicker(); return; }
         if (!s.open) return;
         if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'Escape') close();
@@ -299,10 +309,13 @@
       /* ----- add photos ----- */
       const Pk = $('.ma-pck');
       const paintPicker = () => {
-        const hd = $('.ma-hd2'); hd.innerHTML = `<button type="button" class="ma-xb ma-solid" data-ma="pclose" aria-label="关闭">${ic('x')}</button>${s.pick && !s.pick.up ? `<button type="button" class="ma-xb ma-solid ma-pill" data-ma="pall">${s.pick.all ? '那天的' : '全部照片'}</button>` : ''}`;
         $('.ma-pbody').innerHTML = pickerBody(s.pick);
       };
-      const openPicker = () => { s.pick = { sel: [], all: false, up: null }; paintPicker(); Pk.classList.add('on'); Pk.setAttribute('aria-hidden', 'false'); };
+      const openPicker = (sel) => { s.pick = { sel, up: null }; paintPicker(); Pk.classList.add('on'); Pk.setAttribute('aria-hidden', 'false'); };
+      const Sy = $('.ma-sys');
+      const paintSys = () => { Sy.classList.toggle('on', !!s.sys); Sy.setAttribute('aria-hidden', s.sys ? 'false' : 'true'); if (s.sys) Sy.innerHTML = sysBody(s.sys.tmp); };
+      const openSys = () => { s.sys = { tmp: [] }; paintSys(); };
+      const closeSys = () => { s.sys = null; paintSys(); };
       const closePicker = () => { stopUp(); s.pick = null; Pk.classList.remove('on'); Pk.setAttribute('aria-hidden', 'true'); const b = $('[data-ma="add"]'); if (b) b.focus({ preventScroll: true }); };
       let timer = null; const stopUp = () => { if (timer) clearInterval(timer); timer = null; };
       const finish = () => {
@@ -335,11 +348,15 @@
         const who = e.target.closest('.ma-ppl [data-w]'); if (who) { s.flt = s.flt === who.dataset.w ? '' : who.dataset.w; paintMos(); return; }
         const th = e.target.closest('.ma-strip [data-j]'); if (th) { s.open = th.dataset.j; paintViewer(); return; }
         const k = e.target.closest('.ma-g3 [data-k]');
-        if (k && s.pick) { const id = k.dataset.k; const on = !s.pick.sel.includes(id); s.pick.sel = on ? s.pick.sel.concat(id) : s.pick.sel.filter((x) => x !== id);
-          k.classList.toggle('on', on); k.setAttribute('aria-pressed', String(on)); const n = s.pick.sel.length; const b = $('[data-ma="upload"]');
-          b.classList.toggle('off', !n); b.textContent = n ? `加 ${n} 张` : '选几张'; if (n) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); P.haptic && P.haptic('selection'); return; }
+        if (k && s.pick && !s.pick.up) { s.pick.sel = s.pick.sel.filter((x) => x !== k.dataset.k); paintPicker(); P.haptic && P.haptic('selection'); return; }
+        const sy = e.target.closest('.ma-syg [data-s]');
+        if (sy && s.sys) { const id = sy.dataset.s; const t = s.sys.tmp; s.sys.tmp = t.includes(id) ? t.filter((x) => x !== id) : t.concat(id); paintSys(); return; }
         switch (act) {
-          case 'add': openPicker(); break;
+          case 'add': openSys(); break;
+          case 'pick-more': openSys(); break;
+          case 'sys-cancel': closeSys(); break;
+          case 'sys-add': { const t = s.sys ? s.sys.tmp : []; closeSys(); if (!t.length) break;
+            if (s.pick && !s.pick.up) { s.pick.sel = s.pick.sel.concat(t.filter((x) => !s.pick.sel.includes(x))); paintPicker(); } else openPicker(t); break; }
           case 'share': s.sheet = 'share'; paintSheet(); break;
           case 'share-make': s.link = { url: LINK, h: 72 }; paintSheet(); P.haptic && P.haptic('success'); break;
           case 'share-revoke': s.link = null; s.sheet = null; paintSheet(); P.toast('链接已收回，打不开了'); break;
@@ -356,7 +373,6 @@
           case 'shut': s.sheet = null; paintSheet(); break;
           case 'confirm': confirm(); break;
           case 'pclose': closePicker(); break;
-          case 'pall': s.pick.all = !s.pick.all; paintPicker(); break;
           case 'upload': { const n = s.pick.sel.length; if (!n) { P.toast('先选几张'); break; } s.pick.up = {}; s.pick.sel.forEach((id) => { s.pick.up[id] = { p: 0, st: 'run' }; }); paintPicker(); runUp(); break; }
           case 'retry': { const ids = a.dataset.u ? [a.dataset.u] : s.pick.sel.filter((id) => s.pick.up[id].st === 'fail'); ids.forEach((id) => { s.pick.up[id] = { p: s.pick.up[id].p, st: 'run' }; }); paintPicker(); runUp(); break; }
           default: break;
@@ -369,7 +385,7 @@
   P.stateNames = P.stateNames || {};
   Object.entries({ person: '只看一个人', photo: '一张照片', takedown: '请求撤下', removed: '已撤下', 'own-photo': '自己的照片 · 存到手机 / 删除', host: '主办 · 移除', 'host-share': '主办 · 分享链接', notice: '拍的人收到通知', appeal: '写申诉',
     'appeal-pending': '申诉 · 正在看', 'appeal-kept': '申诉 · 不恢复', 'appeal-restored': '申诉 · 已恢复',
-    'add-none': '加照片 · 没选', 'add-some': '加照片 · 选了几张', uploading: '上传中', 'upload-failed': '上传失败', 'one-person': '只有一个人的照片', 'not-participant': '没参加', 'not-open': '还没开放' })
+    'add-none': '加照片 · 系统选择器', 'add-some': '加照片 · 选好的几张', uploading: '上传中', 'upload-failed': '上传失败', 'one-person': '只有一个人的照片', 'not-participant': '没参加', 'not-open': '还没开放' })
     .forEach(([k, v]) => { if (!P.stateNames[k]) P.stateNames[k] = v; });
 
   /* ---------- styles (ported from the spec, every rule under .meetup-album) ---------- */
@@ -491,10 +507,25 @@
 .meetup-album .ma-hid b{font-size:15px;font-weight:600}
 .meetup-album .ma-hid small{color:#a1a1a6;font-size:13px}
 .meetup-album .ma-hid .ma-i{width:16px;height:16px;color:#8e8e93}
+.meetup-album .ma-more{margin:14px auto 0}
+.meetup-album .ma-sys{position:absolute;left:0;right:0;top:54px;bottom:0;z-index:36;background:#1c1c1e;border-radius:28px 28px 0 0;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility 0s .42s}
+.meetup-album .ma-sys.on{transform:none;visibility:visible;transition:transform .42s cubic-bezier(.2,.9,.25,1)}
+.meetup-album .ma-syh{display:flex;align-items:center;justify-content:space-between;padding:14px 10px 10px}
+.meetup-album .ma-syh b{font-size:17px;font-weight:600}
+.meetup-album .ma-syb{border:0;background:none;color:#fff;font-size:16px;padding:10px 12px;min-height:44px;cursor:pointer}
+.meetup-album .ma-sya{font-weight:600}
+.meetup-album .ma-syb:disabled{color:#636366;cursor:default}
+.meetup-album .ma-syg{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-content:start;scrollbar-width:none}
+.meetup-album .ma-syg button{aspect-ratio:1;border:0;padding:0;position:relative;background:#000;cursor:pointer}
+.meetup-album .ma-syg u{position:absolute;inset:0;background-size:cover;background-position:var(--p,center)}
+.meetup-album .ma-syg em{position:absolute;right:6px;bottom:6px;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff,0 0 2px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:700;color:#000}
+.meetup-album .ma-syg button.on em{background:#fff}
+.meetup-album .ma-syg button.on u{opacity:.75}
+.reduce-motion .meetup-album .ma-sys{transition:visibility 0s!important}
 @keyframes meetup-album-sh{to{transform:translateX(100%)}}
 .reduce-motion .meetup-album .ma-shx,.reduce-motion .meetup-album .ma-pck{transition:visibility 0s!important}
 .reduce-motion .meetup-album .ma-sk:after{animation:none}
-@media (prefers-reduced-motion:reduce){.meetup-album .ma-shx,.meetup-album .ma-pck{transition:visibility 0s!important}.meetup-album .ma-sk:after{animation:none}.meetup-album .ma-strip i,.meetup-album .ma-g3 u{transition:none}}
+@media (prefers-reduced-motion:reduce){.meetup-album .ma-sys,.meetup-album .ma-shx,.meetup-album .ma-pck{transition:visibility 0s!important}.meetup-album .ma-sk:after{animation:none}.meetup-album .ma-strip i,.meetup-album .ma-g3 u{transition:none}}
 `;
   document.head.appendChild(st);
 })(window.Proto);
