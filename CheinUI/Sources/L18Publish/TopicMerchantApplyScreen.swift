@@ -27,6 +27,7 @@ struct TopicMerchantApplyScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
+    @State private var signInResume: String?
     @State private var place: Int?
     @State private var rule = ""
     @State private var photos: [L18TpmPhoto] = []
@@ -185,6 +186,7 @@ struct TopicMerchantApplyScreen: View {
         .onChange(of: rule) { _, next in
             if next.count > 500 { rule = String(next.prefix(500)) }
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task(id: live) {
             guard live == "submitting" else { return }
             if let data = liveData, let liveTarget {
@@ -453,7 +455,7 @@ struct TopicMerchantApplyScreen: View {
 
     private func liveShopCard(_ shop: L18MerchantPlace, hours: String, cover: String) -> some View {
         shopRow(
-            picture: cover.isEmpty ? "topic-template/covers/topic-fe-tea.jpg" : cover,
+            picture: cover,
             name: CheinCopy(zh: shop.name, en: shop.name),
             line: CheinCopy(
                 zh: [shop.address, hours].filter { !$0.isEmpty }.joined(separator: " · "),
@@ -1062,6 +1064,7 @@ struct TopicMerchantApplyScreen: View {
                 withAnimation(CheinMotion.pop) { photos.append(next) }
             case .signedOut:
                 photoUploading = false
+                signInResume = "normal"
                 live = "signed-out"
                 return
             case .failed(let text):
@@ -1109,6 +1112,7 @@ struct TopicMerchantApplyScreen: View {
             doneTick += 1
             if let message, !message.isEmpty { report(CheinCopy(zh: message, en: message)) }
         case .signedOut:
+            signInResume = "normal"
             live = "signed-out"
         case .invalid(let message), .failed(let message):
             withAnimation(CheinMotion.pop) { live = "normal" }
@@ -1145,6 +1149,7 @@ struct TopicMerchantApplyScreen: View {
             doneTick += 1
             if let message, !message.isEmpty { report(CheinCopy(zh: message, en: message)) }
         case .signedOut:
+            signInResume = "normal"
             live = "signed-out"
         case .invalid(let message), .failed(let message):
             withAnimation(CheinMotion.pop) { live = "normal" }

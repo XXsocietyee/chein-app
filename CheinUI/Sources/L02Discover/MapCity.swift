@@ -241,7 +241,7 @@ struct L02SearchMap: View {
                 TextField(
                     "",
                     text: $query,
-                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.placeholder)
+                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.textSecondary)
                 )
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -752,8 +752,11 @@ struct L02SearchMap: View {
 
 /// Skeleton circle shown while locating (proto `.sk` 18 pt), breathing.
 private struct L02MCBreathDot: View {
+    /// PERF-1224: the loop pauses while the dot is off screen (a page pushed over the picker).
+    @State private var onScreen = false
+
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { timeline in
             let period = CheinUndo.window / 4
             let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
             Circle()
@@ -762,6 +765,8 @@ private struct L02MCBreathDot: View {
                 .frame(width: L02MCMetric.dot, height: L02MCMetric.dot)
         }
         .accessibilityHidden(true)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 

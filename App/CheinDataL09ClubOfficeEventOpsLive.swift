@@ -105,7 +105,9 @@ extension L09ClubOfficeLive: L09EventOpsData {
             var seen: Set<Int> = []
             for row in rows {
                 guard let id = row["memberId"].int, id > 0, seen.insert(id).inserted else { continue }
-                let phone: String? = phoneIncluded ? l09CallablePhone(row["phone"]) : nil
+                // O8: another player's number is shown masked (proto roster / call sheet 138****5621, 号码已隐藏);
+                // the full number never reaches the page (it has no dialer yet, so nothing needs it).
+                let phone: String? = phoneIncluded ? ContactPhoneMask.display(l09CallablePhone(row["phone"])) : nil
                 people.append(L09RosterPerson(
                     id: id,
                     name: l09Nonempty(row["nickname"]),

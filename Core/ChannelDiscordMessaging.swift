@@ -949,7 +949,8 @@ public struct ChannelSendStateMachine: Equatable {
         content: String,
         messageType: Int = 1,
         replyToMessageID: Int? = nil,
-        createdAt: String = "2026-04-17T12:00:00"
+        // The send moment (ISO 8601, parsed by `IMInboxTime.parse`), never a fixed date on a pending bubble.
+        createdAt: String = ISO8601DateFormatter().string(from: Date())
     ) -> ChannelOutboundMessageRecord {
         let normalizedID = clientMessageID.trimmingCharacters(in: .whitespacesAndNewlines)
         if let existing = recordsByClientID[normalizedID] {

@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -19,6 +20,11 @@ struct AboutScreen: View {
     @State private var checking = false
     /// Live bundle facts, filing number and contact; nil keeps the prototype lines.
     @State private var live: L15SettingsAbout?
+    /// G3: the paused city game (its row says 继续) and the game tapped while another one is paused.
+    @ObservedObject private var pausedGame = CheinPausedGame.shared
+    @State private var openingGame: String?
+    /// G6: 报告游戏问题 under the TestFlight games.
+    @State private var reportingGame = false
 
     init(state: String) {
         self.state = state
@@ -104,6 +110,7 @@ struct AboutScreen: View {
                         })
                     }
                 }
+                if CheinCityGames.previewBuild { cityGames }
                 VStack(alignment: .leading, spacing: AccountMetrics.tight) {
                     Text(hub.text(C("素材署名", "Asset credits")))
                         .font(.chein(.subhead, weight: .semibold))
@@ -176,6 +183,45 @@ struct AboutScreen: View {
         .modifier(LaneChrome())
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    /// TestFlight builds only (owner 12-22): the way into the three local games until the play pages link to them.
+    @ViewBuilder private var cityGames: some View {
+        AccountSectionTitle(title: C("城市游戏 · 仅测试版", "City games · TestFlight only"))
+        AccountGroup(rise: 2) {
+            ForEach(CheinCityGames.pages, id: \.self) { page in
+                AccountRow(title: Self.gameTitle(page), value: Self.gameValue(continues: CheinGamePause.continues(page, paused: pausedGame.pageID)), systemImage: Self.gameSymbol(page), action: {
+                    openingGame = page
+                })
+            }
+            if let report = CheinGameReportEntry.sheet, CheinGameReportEntry.canSend() {
+                AccountRow(title: C("报告游戏问题", "Report a game problem"), systemImage: "exclamationmark.bubble.fill", action: { reportingGame = true })
+                    .sheet(isPresented: $reportingGame) { report(nil, hub.lang) }
+            }
+        }
+        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: hub.lang) { hub.go(CheinLink.to($0)) })
+        .onAppear { pausedGame.refresh() }
+    }
+
+    /// Owner decision 12-22: these rows always say 本地试玩, also while the game is paused.
+    private static func gameValue(continues: Bool) -> CheinCopy {
+        continues ? C("继续 · 本地试玩", "Continue · Local game") : C("本地试玩", "Local game · In Chinese")
+    }
+
+    private static func gameTitle(_ page: String) -> CheinCopy {
+        switch page {
+        case "monopoly": C("城市大富翁", "City Monopoly")
+        case "city-fog": C("城市迷雾", "City Mist")
+        default: C("城市定向", "City Orienteering")
+        }
+    }
+
+    private static func gameSymbol(_ page: String) -> String {
+        switch page {
+        case "monopoly": "building.2.fill"
+        case "city-fog": "cloud.fog.fill"
+        default: "flag.fill"
+        }
     }
 
     private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ outcome: CheinCopy) -> some View {

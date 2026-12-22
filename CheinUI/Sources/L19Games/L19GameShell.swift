@@ -6,13 +6,33 @@ import WebKit
 #endif
 
 enum L19GameFile {
+    /// O6: the game body asks for its file on every render (twice: the web box and the run-close guard). The bundle does
+    /// not change at run time, so each page's answer is looked up on disk once.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var resolved: [String: URL?] = [:]
+
     static func url(for pageID: String) -> URL? {
+        lock.lock()
+        if let hit = resolved[pageID] {
+            lock.unlock()
+            return hit
+        }
+        lock.unlock()
+        let found = lookUp(pageID)
+        lock.lock()
+        resolved[pageID] = .some(found)
+        lock.unlock()
+        return found
+    }
+
+    private static func lookUp(_ pageID: String) -> URL? {
         let relative: String
         switch pageID {
         case "monopoly": relative = "proto/games/monopoly.html"
         case "city-fog": relative = "proto/games/mist.html"
         // owner 12-12 (decision 22): play-session and orienteering are the embedded theme-world game, never a stand-in page.
-        case "orienteering", "play-session": relative = "proto/games/world/index.html"
+        // zz-games.js def('orient-world', 'orient'): the theme-world home is the same embedded build.
+        case "orienteering", "play-session", "orient-world": relative = "proto/games/world/index.html"
         default: return nil
         }
         // Simulator builds must exercise the same installed files as real devices.
@@ -50,25 +70,31 @@ struct L19GameShell: View {
     @Environment(\.cheinLang) private var lang
     @State private var webLive: L19NavLive?
     @State private var command = L19WebCommand()
+    @State private var gaveUp = false
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
     }
 
-    /// City Fog keeps the plain fog map. A review nav state wins over whatever the page just posted.
+    /// ui-1 team-panel: the three 城市定向 pages are the owner's theme-world game, which has its own navigation in the
+    /// Dynamic Island. The app draws no 开始导航, turn-by-turn sheet or island over it; it adds only the 队伍 button.
+    private var orientGame: Bool {
+        model.pageID == "play-session" || model.pageID == "orienteering" || model.pageID == "orient-world"
+    }
+
+    /// City Fog keeps the plain fog map; 城市定向 navigates inside the game. A review nav state wins over whatever the
+    /// page just posted (Monopoly).
     private var islandLive: L19NavLive? {
-        if model.pageID == "city-fog" { return nil }
+        if model.pageID == "city-fog" || orientGame { return nil }
         if let reviewPhase {
             return L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase).live(phase: reviewPhase)
         }
         return webLive
     }
 
-    /// zz-games.js pins 开始导航 over the theme-world game, and zzz-1219c-play-menu.js draws a glass 更多 pill that opens
-    /// the in-play tools; both only outside the nav states. Monopoly and City Fog keep their own in-game HUD.
-    private var showsPlayHUD: Bool {
-        (model.pageID == "play-session" || model.pageID == "orienteering") && reviewPhase == nil
-            && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
+    /// The 队伍 button over 城市定向 (B1 / B2), except under the audit overlay. Monopoly and City Fog keep their own HUD.
+    private var showsTeamPanel: Bool {
+        orientGame && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
     }
 
     private var monopolyNav: String? {
@@ -104,19 +130,22 @@ struct L19GameShell: View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
-            if let url = L19GameFile.url(for: model.pageID) {
-                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 })
+            if let url = L19GameFile.url(for: model.pageID), !gaveUp {
+                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
+                          onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID,
+                          pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
                     // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
-                    .id(model.pageID + ":" + (monopolyNav ?? ""))
+                    .cheinFrameMeter(.web)
+                    .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
             } else {
                 missing
             }
             #else
             missing
             #endif
-            if let reviewPhase, L19NavPhase.showsSheet(pageID: model.pageID, state: model.state) {
+            if let reviewPhase, !orientGame, L19NavPhase.showsSheet(pageID: model.pageID, state: model.state) {
                 let preset = L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase)
                 L19TurnSheet(phase: reviewPhase, preset: preset, onEnd: endNav, onBegin: beginNav, onResume: resumeNav)
             }
@@ -127,13 +156,10 @@ struct L19GameShell: View {
                 L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
                     .frame(maxWidth: .infinity)
             }
-            if model.pageID == "play-session", reviewPhase == nil, !L19AuditOverlay.applies(model.state) {
-                // zz-team-broadcast.js: the glass 广播 pill (and a pinned broadcast) over the game, outside the nav states.
-                L19PlayMenuOverlay()
-            }
-            if showsPlayHUD {
-                // the reference draws the glass 更多 pill over play-session only; orienteering keeps just 开始导航
-                L19GamePlayHUD(showsTools: model.pageID == "play-session", onStartNav: resumeNav)
+            if showsTeamPanel {
+                // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
+                // 开始导航 pill, the glass 广播 pill and the 更多 pill that repeated the game's own tools.
+                L19TeamPanelOverlay()
             }
             if sessionPage != nil {
                 Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
@@ -148,9 +174,12 @@ struct L19GameShell: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
-        .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost))
-        // zzz-1219c-play-menu.js: menu / contact / holding / team-pos / board / station open their sheet on arrival.
+        .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
+                              asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
+        // zzz-1219c-play-menu.js: team-pos / board / station open their sheet on arrival (the 队伍 sheet owns the rest).
         .task(id: model.state) { model.openPlayMenuState() }
+        // A game that gave up must not keep the next game of the same shell on the "missing" page.
+        .onChange(of: model.pageID) { gaveUp = false }
     }
 
     private func endNav() {
@@ -188,7 +217,7 @@ struct L19GameShell: View {
 
     private func openNav() {
         if reviewPhase != nil { return }
-        model.report(CheinCopy(zh: "导航", en: "导航"))
+        model.report(CheinCopy(zh: "导航", en: "Directions"))
     }
 
     /// Without the bundled game file, show the play platform's card art for that mode
@@ -208,68 +237,12 @@ struct L19GameShell: View {
             .ignoresSafeArea()
             L19Empty(
                 title: L19GameFile.title(for: model.pageID).text(lang),
-                detail: L19Copy.gameMissing.text(lang),
-                actionTitle: L19Copy.back.text(lang),
-                action: { model.leaveGame() }
+                detail: (gaveUp ? L19Copy.gameFailed : L19Copy.gameMissing).text(lang),
+                actionTitle: (gaveUp ? L19Copy.retry : L19Copy.back).text(lang),
+                action: { if gaveUp { gaveUp = false } else { model.leaveGame() } }
             )
             .frame(maxHeight: CheinSpace.rowHeight * 5)
             .padding(.bottom, CheinSpace.sectionTop)
-        }
-    }
-}
-
-/// The prototype's controls over the embedded theme-world game (zz-games.js pinStart: 开始导航 at top 108 / right 16,
-/// height 44, primary; zzz-1219c-play-menu.js: glass 更多 pill bottom-leading). Buttons, never swipes (owner).
-private struct L19GamePlayHUD: View {
-    @EnvironmentObject private var model: L19Session
-    @Environment(\.cheinLang) private var lang
-    var showsTools = true
-    let onStartNav: () -> Void
-
-    var body: some View {
-        ZStack {
-            Button {
-                model.pulse(.light)
-                onStartNav()
-            } label: {
-                Text(L19Copy.startNav.text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryFill, in: Capsule())
-            }
-            .buttonStyle(L19Press())
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.top, 108)
-            .padding(.trailing, CheinSpace.side)
-            .ignoresSafeArea(edges: .top)
-
-            if showsTools {
-            Button {
-                model.sheet = .tools
-                model.pulse()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "ellipsis")
-                        .font(.chein(.footnote, weight: .bold))
-                        .accessibilityHidden(true)
-                    Text(L19Copy.tools.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, 14)
-                .frame(minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(CheinColor.separator, lineWidth: 0.5))
-                .modifier(L19GlassIn())
-            }
-            .buttonStyle(L19Press())
-            .accessibilityLabel(Text(L19Copy.tools.text(lang)))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.leading, CheinSpace.side)
-            .padding(.bottom, CheinRadius.xs)
-            }
         }
     }
 }
@@ -310,13 +283,52 @@ final class L19WebCommand {
 
 #if canImport(WebKit)
 @MainActor
-final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
+final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var play: (CheinHaptic) -> Void
     var nav: (L19NavLive?) -> Void
+    /// O6 `game.start`: the web box is made → the game page finished loading.
+    var started: CheinPerfInterval?
+    /// O5: the game's web content crashed or the game file failed to load. Called once per load.
+    var failed: () -> Void = {}
+    /// G3: L19GameGuard gave up on this game. Goes through the relay so a continued game reaches the current shell.
+    var giveUp: () -> Void = {}
+    /// G3: this game failed once; it is never kept (L19GameKeeper).
+    private(set) var broken = false
+    /// G1/G2: share or save a game picture (L19GamePicture.swift); nil where the page gets no picture script.
+    var picture: L19GamePictureRelay?
+    private var reported = false
 
     init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
         self.play = play
         self.nav = nav
+    }
+
+    private func fail(_ error: Error?) {
+        if let error = error as NSError?, error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
+        broken = true
+        guard !reported else { return }
+        reported = true
+        failed()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        reported = false
+        started?.end()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
+        fail(error)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
+        fail(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // A crashed game is never left as a black screen: the shell offers reload or save and exit.
+        fail(nil)
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -334,6 +346,30 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
             values = []
         }
         if let haptic = L19GameHaptic.haptic(for: values) { play(haptic) }
+    }
+}
+
+/// O6: the first embedded game paid for WebKit's process launch (web content, networking, GPU) and a cold read of the
+/// 1.5 MB game page. After launch settles, one off-screen web view loads an empty page so those processes are up, and
+/// the game files are read once off the main thread so they are in the file cache. Nothing is shown or changed.
+public enum L19GameWarmup {
+    @MainActor private static var warm: WKWebView?
+
+    @MainActor
+    public static func schedule(after delay: TimeInterval = 1.5) {
+        guard warm == nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            MainActor.assumeIsolated {
+                guard warm == nil else { return }
+                let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+                web.loadHTMLString("<html></html>", baseURL: nil)
+                warm = web
+            }
+            let files = ["play-session", "monopoly", "city-fog"].compactMap { L19GameFile.url(for: $0) }
+            DispatchQueue.global(qos: .utility).async {
+                for file in files { _ = try? Data(contentsOf: file, options: .mappedIfSafe).count }
+            }
+        }
     }
 }
 
@@ -362,12 +398,33 @@ private struct L19WebBox: UIViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onFailure: () -> Void = {}
+    var onGiveUp: () -> Void = {}
+    /// The page in the web view: which game pauses on close (L19GameKeep) and whose map button opens Apple Maps (L19GameMaps).
+    var pageID = ""
+    var pictureGame: String? = nil
+    var onPicture: (CheinCopy, CheinHaptic?) -> Void = { _, _ in }
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic, nav: onNav)
+        // G3: the paused game's relay when this page continues it (L19GameKeeper), so nothing is rewired in WebKit.
+        let relay = L19GameKeeper.shared.relay(for: pageID, navPhase: navPhase) ?? L19GameHapticRelay(play: onHaptic, nav: onNav)
+        relay.play = onHaptic
+        relay.nav = onNav
+        relay.failed = onFailure
+        relay.giveUp = onGiveUp
+        // A continued game keeps its own picture relay: that one is wired into its web view.
+        if let pictureGame, relay.picture == nil { relay.picture = L19GamePictureRelay(game: pictureGame, report: onPicture) }
+        relay.picture?.report = onPicture
+        return relay
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        // G3: continue the paused game where it was, without a reload.
+        if let paused = L19GameKeeper.shared.resume(relay: context.coordinator) {
+            l19Bind(paused, command: command)
+            return paused
+        }
+        context.coordinator.started = CheinPerf.begin(.startGame)
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
         web.isOpaque = false
         web.backgroundColor = .black
@@ -376,7 +433,13 @@ private struct L19WebBox: UIViewRepresentable {
         // the iframe never rubber-bands; the games scroll their own panels
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false
-        l19LoadGame(web, url: url, navPhase: navPhase)
+        // The guard forwards to the relay, so the relay must be the delegate before it is installed.
+        web.navigationDelegate = context.coordinator
+        L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
+        L19GameKeeper.shared.adopt(web, relay: context.coordinator, pageID: pageID, navPhase: navPhase)
+        L19GameGuard.install(on: web, game: url, giveUp: { [weak relay = context.coordinator] in relay?.giveUp() }) { [url, navPhase] in
+            l19LoadGame($0, url: url, navPhase: navPhase)
+        }
         l19Bind(web, command: command)
         return web
     }
@@ -384,16 +447,24 @@ private struct L19WebBox: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
         context.coordinator.nav = onNav
+        context.coordinator.failed = onFailure
+        context.coordinator.giveUp = onGiveUp
+        context.coordinator.picture?.report = onPicture
         l19Bind(uiView, command: command)
     }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: L19GameHapticRelay) {
+        coordinator.started?.end(record: false)
+        // G3: a closed city game is paused and kept (L19GameKeeper), not torn down.
+        if L19GameKeeper.shared.park(uiView, relay: coordinator) { return }
         // leaving the page removes the iframe in the prototype: sound and timers stop with it
         uiView.pauseAllMediaPlayback(completionHandler: nil)
         uiView.stopLoading()
         let controller = uiView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
+        L19GameMapsRelay.detach(from: controller)
+        if coordinator.picture != nil { controller.removeScriptMessageHandler(forName: L19GamePicture.channel) }
     }
 }
 #elseif os(macOS)
@@ -404,16 +475,39 @@ private struct L19WebBox: NSViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onFailure: () -> Void = {}
+    var onGiveUp: () -> Void = {}
+    /// The page in the web view: which game pauses on close (L19GameKeep) and whose map button opens Apple Maps (L19GameMaps).
+    var pageID = ""
+    /// G1/G2 are iPhone only; the shared call site passes them here too.
+    var pictureGame: String? = nil
+    var onPicture: (CheinCopy, CheinHaptic?) -> Void = { _, _ in }
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic, nav: onNav)
+        // G3: the paused game's relay when this page continues it (L19GameKeeper), so nothing is rewired in WebKit.
+        let relay = L19GameKeeper.shared.relay(for: pageID, navPhase: navPhase) ?? L19GameHapticRelay(play: onHaptic, nav: onNav)
+        relay.play = onHaptic
+        relay.nav = onNav
+        relay.failed = onFailure
+        relay.giveUp = onGiveUp
+        return relay
     }
 
     func makeNSView(context: Context) -> WKWebView {
+        if let paused = L19GameKeeper.shared.resume(relay: context.coordinator) {
+            l19Bind(paused, command: command)
+            return paused
+        }
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
         web.setValue(false, forKey: "drawsBackground")
         web.allowsBackForwardNavigationGestures = false
-        l19LoadGame(web, url: url, navPhase: navPhase)
+        // The guard forwards to the relay, so the relay must be the delegate before it is installed.
+        web.navigationDelegate = context.coordinator
+        L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
+        L19GameKeeper.shared.adopt(web, relay: context.coordinator, pageID: pageID, navPhase: navPhase)
+        L19GameGuard.install(on: web, game: url, giveUp: { [weak relay = context.coordinator] in relay?.giveUp() }) { [url, navPhase] in
+            l19LoadGame($0, url: url, navPhase: navPhase)
+        }
         l19Bind(web, command: command)
         return web
     }
@@ -421,14 +515,18 @@ private struct L19WebBox: NSViewRepresentable {
     func updateNSView(_ nsView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
         context.coordinator.nav = onNav
+        context.coordinator.failed = onFailure
+        context.coordinator.giveUp = onGiveUp
         l19Bind(nsView, command: command)
     }
 
     static func dismantleNSView(_ nsView: WKWebView, coordinator: L19GameHapticRelay) {
+        if L19GameKeeper.shared.park(nsView, relay: coordinator) { return }
         nsView.stopLoading()
         let controller = nsView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
+        L19GameMapsRelay.detach(from: controller)
     }
 }
 #endif
@@ -475,6 +573,7 @@ private extension L19WebBox {
         }
         configuration.userContentController.add(relay, name: L19GameHaptic.channel)
         configuration.userContentController.add(relay, name: L19GameNav.channel)
+        relay.picture?.attach(to: configuration)
         return configuration
     }
 }

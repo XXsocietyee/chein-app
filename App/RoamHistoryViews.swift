@@ -542,9 +542,13 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                     VStack(alignment: .leading, spacing: 0) {
                         RoamSessionSectionHead("roam.experience.recordedPlaces")
                         if record.pois.isEmpty {
-                            Text("roam.experience.recordedPlacesEmpty")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text3)
+                            // QA-260: the settled counts the finish recap showed, else 这次没有点亮新地点.
+                            Group {
+                                if let line = RoamRecordLitSummary(record).countsLine(detailLocale) { Text(verbatim: line) }
+                                else { Text("roam.experience.recordedPlacesEmpty") }
+                            }
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text3)
                         }
                         ForEach(Array(record.pois.enumerated()), id: \.offset) { _, place in
                             // MP rw__row: hexagon icon by cat (shop / park / landmark), name, then the 点亮 category line.

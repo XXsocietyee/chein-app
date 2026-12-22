@@ -45,12 +45,14 @@ final class AuthChannelModel: ObservableObject {
             await coordinator.loginWithPhone(phone: phoneValue, code: codeValue, intent: intent)
         }
     }
-    func exchangeApple(_ attempt: AuthChannelAppleAttempt, identityToken: String, givenName: String? = nil, familyName: String? = nil) {
+    func exchangeApple(_ attempt: AuthChannelAppleAttempt, identityToken: String, givenName: String? = nil, familyName: String? = nil,
+                       authorizationCode: String? = nil) {
         guard coordinator.ownsPresentation(presentation), coordinator.canCompleteAppleAuthorization(attempt) else { return }
         signInCountry = nil
         // Native Apple authorization already captures its session/generation synchronously.
         schedule { [coordinator] in
-            await coordinator.completeAppleAuthorization(attempt, identityToken: identityToken, givenName: givenName, familyName: familyName)
+            await coordinator.completeAppleAuthorization(attempt, identityToken: identityToken, givenName: givenName, familyName: familyName,
+                                                         authorizationCode: authorizationCode)
         }
     }
     private func schedule(_ operation: @escaping @MainActor () async -> Void) {

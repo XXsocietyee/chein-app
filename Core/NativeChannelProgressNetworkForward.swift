@@ -80,8 +80,11 @@ private final class NativeChannelProgressNetworkExchange: @unchecked Sendable {
 // for the existing URLSessionTransport initializer or its ordinary send method.
 extension URLSessionTransport: NativeChannelProgressDispatching {
     @MainActor public func send(_ request: URLRequest, fence: NativeChannelProgressDispatchFence) async throws -> (Data, Int) {
-        try await NativeChannelProgressNetworkForward.send(request, fence: fence, makeTask: { request, completion in
-            makeNativeChannelProgressTask(request: request, completion: completion)
-        })
+        // PERF-1224: this upload skips `sendWithHeaders`, so it drops the shared GET copies itself.
+        try await HTTPGetCoalescer.aroundWrite(request) {
+            try await NativeChannelProgressNetworkForward.send(request, fence: fence, makeTask: { request, completion in
+                makeNativeChannelProgressTask(request: request, completion: completion)
+            })
+        }
     }
 }

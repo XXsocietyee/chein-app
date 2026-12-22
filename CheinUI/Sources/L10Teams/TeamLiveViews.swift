@@ -279,7 +279,7 @@ struct TeamDetailLiveView: View {
                     content
                 } else {
                     L10Text(copy: title, style: .largeTitle, weight: .heavy)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, CheinSpace.side)
                         .accessibilityAddTraits(.isHeader)
                     content
                 }
@@ -433,7 +433,7 @@ struct TeamDetailLiveView: View {
         }
         if let message {
             L10InlineError(title: CheinCopy(zh: message, en: message))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.cardGap)
         }
         if team.canLeave {

@@ -896,6 +896,7 @@ struct ClubGroupCodePage: View {
 struct L08OpSkeletonSquare: View {
     let side: CGFloat
     @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
@@ -903,6 +904,7 @@ struct L08OpSkeletonSquare: View {
             .frame(width: side, height: side)
             .opacity(dim ? 0.45 : 1)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { dim = true }
             }
     }
@@ -1643,8 +1645,8 @@ struct ClubTransferPage: View {
     @ViewBuilder private var gapBody: some View {
         switch phase {
         case "loading":
+            // L08OpSkeleton carries its own 16 pt side inset (club-transfer@loading showed it doubled).
             L08OpSkeleton()
-                .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载可转让的成员", en: "Loading eligible members").text(lang)))
         case "error":
             L08OpStateBox(

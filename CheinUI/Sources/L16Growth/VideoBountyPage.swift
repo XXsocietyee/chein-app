@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 private struct BountyPlatform: Identifiable {
     let id: String
@@ -107,6 +108,7 @@ struct VideoBountyPage: View {
     @State private var liveAccruals: [L16LiveAccrual]?
     @State private var live = false
     @State private var liveTick = 0
+    @State private var signInResume: String?
     /// Ops-link campaign (page param). Nil on the live page → list only (`missing-param`), as the app page.
     private let link: L16BountyCampaignLink?
     /// The server's entry for the linked campaign, when it lists one.
@@ -260,6 +262,7 @@ struct VideoBountyPage: View {
         .l16Sheet(isPresented: Binding<Bool>(get: { appealTarget != nil }, set: { if !$0 { appealTarget = nil } })) {
             appealSheet
         }
+        .cheinResumesAfterSignIn($signInResume) { phase = $0 }
         .task(id: liveTick) { await loadLive() }
         .onAppear {
             if phase == "appeal" { appealTarget = "v2" }
@@ -302,7 +305,14 @@ struct VideoBountyPage: View {
                     L16DotStatus(word: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: CheinColor.success)
                 }
             }
-            if let formDetail {
+            if !live {
+                // proto `.vb-stats`: the rate and the cap as two figures over their labels, not one sentence.
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    bountyFigure("¥8", CheinCopy(zh: "每千次有效播放", en: "Per 1,000 valid plays"))
+                    bountyFigure("¥400", CheinCopy(zh: "单条上限", en: "Cap per video"))
+                }
+                .padding(.horizontal, CheinRadius.s)
+            } else if let formDetail {
                 Text(formDetail.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -332,6 +342,23 @@ struct VideoBountyPage: View {
             submit
                 .padding(.top, -4)
         }
+    }
+
+    private func bountyFigure(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+            Text(value)
+                .font(.cheinNumber(30, relativeTo: .title))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private var formTitle: CheinCopy {
@@ -376,6 +403,7 @@ struct VideoBountyPage: View {
                 bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result pending; refresh later")), lang: lang)
                 liveTick += 1
             case .signedOut:
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 phase = "normal"
@@ -623,6 +651,7 @@ struct VideoBountyPage: View {
                 liveTick += 1
             case .signedOut:
                 appealTarget = nil
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 bus.say(CheinCopy(zh: "暂时无法申诉", en: "Appeals aren't available right now"), lang: lang)

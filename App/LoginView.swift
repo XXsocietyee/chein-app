@@ -220,7 +220,7 @@ struct LoginView: View {
         switch route {
         case .phone:
             AuthChannelView(embeddedModel: model, sessionSnapshot: session.authChannelSnapshot,
-                            domesticPhoneVisible: session.supportsPhoneSignIn)
+                            domesticPhoneVisible: session.supportsPhoneSignIn, countries: session.phoneSignInCountries)
 #if DEBUG
                 .onAppear { recordIntegratedLoginPhase("channels_appear") }
                 .onDisappear { recordIntegratedLoginPhase("channels_disappear") }
@@ -491,7 +491,7 @@ struct NativeLoginHost: View {
             } else {
                 CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
                                sent: false, authenticated: false, error: appLocalized("auth.notConfigured", locale: locale),
-                               cooldown: 0, phoneEnabled: false, send: {}, submit: {}, apple: nil, legal: openLegal)
+                               cooldown: 0, phoneEnabled: false, region: Self.sessionlessRegion, send: {}, submit: {}, apple: nil, legal: openLegal)
             }
         }
         .cySheet(item: $document) { type in
@@ -509,6 +509,11 @@ struct NativeLoginHost: View {
         }
     }
 
+    /// No deployment, so nothing can be sent: China keeps its disabled +86 form, the US shows no phone form.
+    private static var sessionlessRegion: CheinLoginPhoneRegion? {
+        RegionalLaunchConfiguration.storefrontMarket == .unitedStates ? nil : .mainlandChina
+    }
+
     private func openLegal(_ privacy: Bool) {
         document = privacy ? .privacyPolicy : .userAgreement
     }
@@ -520,34 +525,29 @@ private struct NativeSessionLogin: View {
     let legal: (Bool) -> Void
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
-    @State private var otherChannels = false
     @State private var consentGranted = UsageConsentEnvironment.policy.granted
     @State private var asksConsent = false
     @State private var pending: PhoneAction?
+    /// The phone country the player picked on this page; nil keeps the market's own.
+    @State private var chosenCountry: PhoneCountryCode?
     private enum PhoneAction { case send, submit }
+
+    private var country: PhoneCountryCode? {
+        guard let chosenCountry, session.phoneSignInCountries.contains(chosenCountry) else { return session.phoneSignInCountry }
+        return chosenCountry
+    }
 
     var body: some View {
         if !session.restorationFinished {
             CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
                            sent: false, authenticated: false, error: nil, cooldown: 0, phoneEnabled: false,
+                           region: country?.loginRegion, regions: session.phoneSignInCountries.map(\.loginRegion),
                            send: {}, submit: {}, apple: AnyView(ProgressView()), legal: legal)
-        } else if session.supportsPhoneSignIn && !session.supportsDomesticPhoneInput && session.authChannels.isConfigured {
-            // The international form owns its own model and country picker. Don't claim a second presentation.
-            CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
-                           sent: false, authenticated: session.account != nil, error: nil, cooldown: 0, phoneEnabled: false,
-                           send: {}, submit: {}, apple: AnyView(otherSignIn), legal: legal)
-                .cySheet(isPresented: $otherChannels) { LoginView(intent: .player).environmentObject(session) }
         } else {
             LoginAuthChannelHost(coordinator: session.authChannels) { model in
                 form(model)
             }
         }
-    }
-
-    private var otherSignIn: some View {
-        Button { otherChannels = true } label: { Text("auth.channels.phoneTitle").frame(maxWidth: .infinity) }
-            .buttonStyle(.cy(.primary))
-            .disabled(session.isWorking || session.account != nil)
     }
 
     private func form(_ model: AuthChannelModel) -> some View {
@@ -565,7 +565,10 @@ private struct NativeSessionLogin: View {
                 authenticated: session.account != nil,
                 error: issue(model),
                 cooldown: AuthChannelCoordinator.smsCooldownRemaining(until: model.state.nextSMSAllowedAt, now: tick.date),
-                phoneEnabled: session.supportsDomesticPhoneInput && model.canStart,
+                phoneEnabled: session.supportsPhoneSignIn && model.canStart,
+                region: country?.loginRegion,
+                regions: session.phoneSignInCountries.map(\.loginRegion),
+                choose: { choose($0, model) },
                 send: { perform(.send, model) },
                 submit: { perform(.submit, model) },
                 apple: apple(model),
@@ -594,14 +597,22 @@ private struct NativeSessionLogin: View {
         .onDisappear { pending = nil; model.clear() }
     }
 
+    /// A number belongs to one country, so the field starts empty instead of being cut to the other country's length.
+    private func choose(_ regionID: String, _ model: AuthChannelModel) {
+        guard let picked = session.phoneSignInCountries.first(where: { $0.loginRegion.id == regionID }), picked != country else { return }
+        chosenCountry = picked
+        model.phone = ""
+        model.phoneChanged()
+    }
+
     private func perform(_ action: PhoneAction, _ model: AuthChannelModel) {
-        guard session.restorationFinished, session.supportsDomesticPhoneInput, model.canStart else { return }
+        guard session.restorationFinished, let country, model.canStart else { return }
         guard UsageConsentEnvironment.policy.granted else {
             pending = action
             asksConsent = true
             return
         }
-        model.country = .china
+        model.country = country
         switch action {
         case .send: model.sendCode()
         case .submit: model.signIn()
@@ -627,7 +638,7 @@ private struct NativeSessionLogin: View {
 
     private func issue(_ model: AuthChannelModel) -> String? {
         guard model.coordinator.isConfigured,
-              session.supportsDomesticPhoneInput || model.coordinator.appleConfigurationVerified else {
+              session.supportsPhoneSignIn || model.coordinator.appleConfigurationVerified else {
             return appLocalized("auth.notConfigured", locale: locale)
         }
         let state = model.state

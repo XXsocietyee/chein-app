@@ -1,0 +1,134 @@
+# T1 journey (wave-1224). Mirrors Tests/AppUITests/JourneyUITests.swift on the DEBUG offline preview world
+# (`--cheinui-preview`, App/CheinPreviewLaunch.swift): no session, no network. Run: maestro test maestro/journeys
+appId: invalid.example.questify.ios
+name: "journey 03-embedded-games"
+tags:
+  - journeys
+  - embedded-games
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "monopoly"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.monopoly"
+    timeout: 20000
+- takeScreenshot: "j03-monopoly"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- runFlow:
+    when:
+      visible: "Close"
+    commands:
+      - tapOn: "Close"
+      - runFlow:
+          when:
+            visible: "Leave"
+          commands:
+            - tapOn: "Leave"
+- runFlow:
+    when:
+      visible:
+        id: "nav.back"
+    commands:
+      - tapOn:
+          id: "nav.back"
+- extendedWaitUntil:
+    visible:
+      id: "page.home"
+    timeout: 15000
+- takeScreenshot: "j03-monopoly-closed"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "city-fog"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.city-fog"
+    timeout: 20000
+- takeScreenshot: "j03-city-fog"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- runFlow:
+    when:
+      visible: "Close"
+    commands:
+      - tapOn: "Close"
+      - runFlow:
+          when:
+            visible: "Leave"
+          commands:
+            - tapOn: "Leave"
+- runFlow:
+    when:
+      visible:
+        id: "nav.back"
+    commands:
+      - tapOn:
+          id: "nav.back"
+- extendedWaitUntil:
+    visible:
+      id: "page.home"
+    timeout: 15000
+- takeScreenshot: "j03-city-fog-closed"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "orienteering"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.orienteering"
+    timeout: 20000
+- takeScreenshot: "j03-orienteering"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- runFlow:
+    when:
+      visible: "Close"
+    commands:
+      - tapOn: "Close"
+      - runFlow:
+          when:
+            visible: "Leave"
+          commands:
+            - tapOn: "Leave"
+- runFlow:
+    when:
+      visible:
+        id: "nav.back"
+    commands:
+      - tapOn:
+          id: "nav.back"
+- extendedWaitUntil:
+    visible:
+      id: "page.home"
+    timeout: 15000
+- takeScreenshot: "j03-orienteering-closed"

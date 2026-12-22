@@ -1,0 +1,34 @@
+# T1 journey (wave-1224). Mirrors Tests/AppUITests/JourneyUITests.swift on the DEBUG offline preview world
+# (`--cheinui-preview`, App/CheinPreviewLaunch.swift): no session, no network. Run: maestro test maestro/journeys
+appId: invalid.example.questify.ios
+name: "journey 05-search"
+tags:
+  - journeys
+  - search
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "home"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- tapOn:
+    id: "home.search"
+- extendedWaitUntil:
+    visible:
+      id: "page.search"
+    timeout: 20000
+- takeScreenshot: "j05-search"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- tapOn:
+    id: "search.query"
+- inputText: "Shanghai"
+- takeScreenshot: "j05-search-typed"

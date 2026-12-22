@@ -12,6 +12,8 @@ import SwiftUI
     private var hidesMerchants: Bool { false }
     private var searchKinds: [GlobalSearchKind] { GlobalSearchKind.allCases.filter { !(hidesMerchants && $0 == .merchant) } }
     let reader: any SearchMapReading
+    /// QA-313: the 首页 city centre (else 上海) the pushed maps open on; no device location.
+    private var startArea: RoamSearchArea? { SearchMapStartArea.resolve(homeCity: SearchMapStartArea.storedHomeCity(), roamArea: nil) }
     var historyNamespace: String? = nil
     var publicMerchant = PublicMerchantHomeContext()
     var onSignIn: (() -> Void)? = nil
@@ -153,8 +155,9 @@ import SwiftUI
         .navigationDestination(item: $mapRoute) { route in
             let _ = recordRoute(route)
             switch route {
-            case .city: SearchMapExplorerView(reader: reader, mode: .city, initialFilter: filter, onSignIn: onSignIn, destination: destination)
-            case .nearby: SearchMapExplorerView(reader: reader, mode: .nearby, onSignIn: onSignIn, destination: destination)
+            // QA-313: both maps open on the 首页 city centre instead of the typed-coordinates area picker.
+            case .city: SearchMapExplorerView(reader: reader, mode: .city, initialFilter: filter, initialArea: startArea, onSignIn: onSignIn, destination: destination)
+            case .nearby: SearchMapExplorerView(reader: reader, mode: .nearby, initialArea: startArea, onSignIn: onSignIn, destination: destination)
             case .shops: MerchantDiscoverView(reader: reader, publicMerchant: publicMerchant)
             }
         }

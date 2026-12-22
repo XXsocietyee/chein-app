@@ -44,6 +44,13 @@ QUESTIFY_CITY_GAME_REGION =
 QUESTIFY_CITY_GAME_REGION[config=Debug] = gaps-a-test
 INFOPLIST_KEY_QuestifyCityGameRegion = $(QUESTIFY_CITY_GAME_REGION)
 
+// Owner 2026-12-22: signed-in players may open the three local city games (CheinCityGames) in TestFlight, not yet in
+// the App Store build. Release.xcconfig pins NO; only scripts/release/archive.sh with RELEASE_CHANNEL=testflight
+// passes YES. Debug is on so testers can reach the games signed in.
+QUESTIFY_CITY_GAMES_PREVIEW = NO
+QUESTIFY_CITY_GAMES_PREVIEW[config=Debug] = YES
+INFOPLIST_KEY_QuestifyCityGamesPreview = $(QUESTIFY_CITY_GAMES_PREVIEW)
+
 // fix-1128-alipay (P0-4), owner value (docs/release/owner-values.md): the app's own URL scheme that Alipay returns
 // to after payment (`<scheme>://safepay/...`). Empty keeps Alipay off: the Pay with row lists WeChat Pay only.
 // The Alipay SDK binary is a second, separate opt-in: define QUESTIFY_ALIPAY_SDK_APPROVED (value 1) in GCC_PREPROCESSOR_DEFINITIONS, Local only.
@@ -72,7 +79,7 @@ INFOPLIST_KEY_NSMotionUsageDescription = Step counts are read from this iPhone o
 // OWN-D-07: When-In-Use purpose only, no Always key. Background updates run only while a roam walk the player
 // started holds them (the location background mode in Info.plist, SessionBackgroundLocationTracker).
 // P-050: a started, not yet ended city orientation run also reads in the background (CityOrientationLocationObserver).
-INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Used to set your home city, confirm check-ins when you arrive at a spot, and record your roam route. Your location is used only when you choose to roam, play a location-based activity or find nearby places. When you tap I'm Here, your location is read once to confirm you're near the start or the place you're visiting. During a roam walk you started, your route keeps recording in the background, even with the screen locked, and iOS shows the location indicator; it stops when you pause or finish the walk, sign out, or turn off roam location in Privacy. During a city orienteering run you started, your walking distance keeps counting in the background with the same indicator until the run ends. Your location is shared with other players only if you turn on nearby sharing during a roam: nearby players then see your rough location until you pause or leave.
+INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Used to set your home city, show nearby places, teams and events, confirm check-ins and on-site play, and record your roam route. When you tap I'm Here, your location is read once to confirm you're near the start or the place you're visiting. During a roam walk you started, your route keeps recording in the background, even with the screen locked, and iOS shows the location indicator; it stops when you pause or finish the walk, sign out, or turn off roam location in Privacy. During a city orienteering run you started, your walking distance keeps counting in the background with the same indicator until the run ends. Your location is shared with other players only if you turn on sharing: during a roam, nearby players see your rough location until you pause or leave; during a team activity, teams in the same session see your location until you stop sharing or the run ends.
 
 // Declares the explicit NPC voice recording and local sound-peak gameplay amplitude measurement purposes; does not grant or enable access.
 INFOPLIST_KEY_NSMicrophoneUsageDescription = The microphone is used only when you choose to record a voice message, talk to or set up an NPC voice, record a role's voice in the story editor, record a short clip for a sound play task, or measure sound peak levels on this iPhone in sound-based gameplay. Voice messages are uploaded for a safety check only after you confirm, and sending needs a second confirmation. A role recording uploads when you stop and keep the take. A play-task clip uploads when you submit it. In sound challenges, amplitude is measured on device without uploading audio. The microphone turns off when you finish and never runs in the background.

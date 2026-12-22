@@ -1,4 +1,6 @@
+import CheinRoute
 import Foundation
+import L19Games
 
 /// W3-6 chein:// intake. Kept out of `AppSession.swift` (size ratchet). A link grants nothing: a valid one only records
 /// the owning tab request in `pendingDeepLink`; destination gating (sign-in, capability, confirmation) stays with the screen.
@@ -28,6 +30,8 @@ struct DebugOpenURLLaunchArgument: ViewModifier {
     #endif
     let session: AppSession
     var then: @MainActor () -> Void = {}
+    /// QA-290: a DEBUG `chein://page/…` URL opens its page here instead of the player intake.
+    var openPage: @MainActor (CheinOpenRequest) -> Void = { _ in }
     func body(content: Content) -> some View {
         #if DEBUG
         content.task {
@@ -42,7 +46,10 @@ struct DebugOpenURLLaunchArgument: ViewModifier {
             let delay = arguments.firstIndex(of: "--debug-open-url-delay").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 0.8
             try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
             // iOS delivers an https Universal Link as a browsing-web activity, not through onOpenURL.
-            if url.scheme?.lowercased() == "https" {
+            if let request = DebugPageEntry.request(url) ?? CheinGameLink.request(for: CheinDeepLink.canonicalURL(url)) {
+                openPage(request)
+                return
+            } else if url.scheme?.lowercased() == "https" {
                 let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
                 activity.webpageURL = url
                 session.receiveUniversalLink(activity)
@@ -56,3 +63,44 @@ struct DebugOpenURLLaunchArgument: ViewModifier {
         #endif
     }
 }
+
+/// QA-290 / QA-270: DEBUG `--open-page <pageId>[?state=..&key=value]` opens any native page id once at launch, after
+/// the session has restored (same timing as `--debug-open-url`; `--open-page-delay <seconds>` overrides the 0.8 s wait).
+/// Release builds compile it to nothing. See handoff/QA-DEBUG-ENTRIES.md.
+struct DebugOpenPageLaunchArgument: ViewModifier {
+    #if DEBUG
+    @MainActor static var consumed = false
+    #endif
+    let session: AppSession
+    var openPage: @MainActor (CheinOpenRequest) -> Void
+    func body(content: Content) -> some View {
+        #if DEBUG
+        content.task {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard !DebugOpenPageLaunchArgument.consumed, let link = CheinDebugPageLink.fromLaunchArguments(arguments) else { return }
+            DebugOpenPageLaunchArgument.consumed = true
+            for _ in 0..<60 where !session.restorationFinished { try? await Task.sleep(nanoseconds: 100_000_000) }
+            let delay = arguments.firstIndex(of: "--open-page-delay").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 0.8
+            try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
+            openPage(DebugPageEntry.request(link))
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+#if DEBUG
+/// DEBUG page entries (QA-290): `chein://page/<pageId>` and, in the fixture world, `chein://ticket/<fixture id>`.
+@MainActor enum DebugPageEntry {
+    static func request(_ link: CheinDebugPageLink) -> CheinOpenRequest {
+        CheinOpenRequest(page: link.page, params: link.params)
+    }
+
+    static func request(_ url: URL) -> CheinOpenRequest? {
+        if let link = CheinDebugPageLink(url: url) { return request(link) }
+        if L19FixtureWorld.active, let link = CheinDebugPageLink(fixtureTicketURL: url) { return request(link) }
+        return nil
+    }
+}
+#endif

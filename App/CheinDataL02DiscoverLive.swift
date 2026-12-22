@@ -56,22 +56,18 @@ import L02Discover
 
     func l02OfficialEvents() async -> CheinLoad<L02LiveEvents> {
         guard let reader = session?.officialEventReader, reader.isConfigured else { return .failed(message: "notConfigured") }
+        let signedIn = reader.isAuthenticated
+        async let publicRead = reader.events(city: nil)
+        async let mineRead = myOfficialEvents(reader)
         let publicRows: [OfficialEvent]
         do {
-            publicRows = try await reader.events(city: nil)
+            publicRows = try await publicRead
         } catch {
             return .failed(message: Self.message(error))
         }
-        let signedIn = reader.isAuthenticated
-        var mineRows: [OfficialEvent] = []
-        var mineFailed = false
-        if signedIn {
-            do {
-                mineRows = try await reader.myEvents()
-            } catch {
-                mineFailed = true
-            }
-        }
+        let mine: [OfficialEvent]? = await mineRead
+        let mineRows: [OfficialEvent] = mine ?? []
+        let mineFailed = signedIn && mine == nil
         let mineIDs = Set(mineRows.map(\.id))
         var seen = Set<Int>()
         var events: [L02LiveEvent] = []
@@ -79,6 +75,11 @@ import L02Discover
             events.append(Self.event(row, mine: mineIDs.contains(row.id)))
         }
         return .loaded(L02LiveEvents(events: events, signedIn: signedIn, mineFailed: mineFailed))
+    }
+
+    private func myOfficialEvents(_ reader: any OfficialEventReading) async -> [OfficialEvent]? {
+        guard reader.isAuthenticated else { return nil }
+        return try? await reader.myEvents()
     }
 
     // MARK: 搜索
