@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Finds `Type.name` where Type is declared in this repository and nothing called `name` is declared in it.
+"""Finds names that were removed while something still uses them: `Type.name`, and whole types with our own prefixes.
 
 Batch 16 stopped after 38 minutes on a Mac because a page still used `L01PhoneLinkCopy.subtitle`, which another branch
 had removed. Both branches were fine alone. This check needs no Mac and takes about 20 seconds.
@@ -7,7 +7,8 @@ had removed. Both branches were fine alone. This check needs no Mac and takes ab
 It only reports what it is sure of, so it stays quiet about
 - a type name that is also a generic parameter or a typealias, or that Apple uses too (`SYSTEM`);
 - a type with a superclass or protocol from outside the repository, unless the protocol is in `SAFE`;
-- instance members: `value.name` needs a real type check.
+- instance members and `.name` without its type: these need a real type check;
+- types that share a name (`Copy`, `Phase` inside several pages): they count as one, with the names of all of them.
 
     python3 check_missing_names.py [repo root]        exit 1 when something is found
 """
@@ -21,6 +22,9 @@ DECLARATION = re.compile(r"\b(enum|struct|class|actor|extension|protocol|typeali
 NAME = re.compile(r"\b(?:let|var|func|case|class|struct|enum|actor|typealias)\s+`?([A-Za-z_]\w*)`?")
 # `case a, b(Int), c` and `static let a = 1, b = 2`; also takes in call arguments, which only makes the check quieter.
 LISTED = re.compile(r",\s*`?([A-Za-z_]\w*)`?")
+# Types only this repository can declare, by prefix, and every way to declare one.
+OURS = re.compile(r"(?<![\w.`])((?:L\d\d[A-Z]?|U3|Studio2|Chein|CY|Native|Reviewed|Release)[A-Z]\w*)\b")
+ANY_TYPE = re.compile(r"\b(?:enum|struct|class|actor|protocol|typealias|macro|associatedtype|let|var|func|case)\s+`?([A-Z]\w*)")
 USE = re.compile(r"(?<![\w.`])([A-Z]\w+)\.([a-z_]\w*)\b")
 TEXT = re.compile(r'(#+)"(?:.|\n)*?"\1|"""(?:.|\n)*?"""|"(?:\\\((?:[^()]|\([^()]*\))*\)|\\.|[^"\\\n])*"|//[^\n]*|/\*(?:.|\n)*?\*/')
 BUILT_IN = {"self", "init", "allCases", "none", "some", "hash", "description", "_printChanges"}
@@ -81,17 +85,20 @@ def declarations(source):
     return result
 
 
-def check_sources(sources):
-    """`sources`: {path: text}. Returns [(path, line, "Type.name")]."""
-    kinds, names, over, uses = {}, {}, {}, []
+def check_sources(sources, modules=frozenset()):
+    """`sources`: {path: text}; `modules`: names after `import`. Returns [(path, line, "Type.name" or "Type")]."""
+    kinds, names, over, uses, types, ours = {}, {}, {}, [], set(modules), []
     for path, text in sources.items():
         text = without_text(text)
         for kind, name, declared, above in declarations(text):
             kinds.setdefault(name, set()).add(kind)
             names.setdefault(name, set()).update(declared)
             over.setdefault(name, set()).update(above)
+        types.update(ANY_TYPE.findall(text))
         for use in USE.finditer(text):
             uses.append((path, text, use))
+        for use in OURS.finditer(text):
+            ours.append((path, text, use))
 
     known = {}
 
@@ -107,7 +114,7 @@ def check_sources(sources):
             total |= more
         return total
 
-    found = []
+    found = [(path, text.count("\n", 0, use.start()) + 1, use.group(1)) for path, text, use in ours if use.group(1) not in types]
     for path, text, use in uses:
         name, member = use.groups()
         kind = kinds.get(name, set())
@@ -129,7 +136,8 @@ def main(root):
                     path = os.path.join(at, file)
                     with open(path, encoding="utf-8", errors="replace") as handle:
                         sources[os.path.relpath(path, root)] = handle.read()
-    found = check_sources(sources)
+    modules = {name for part in ("Sources", "Tests") for name in os.listdir(os.path.join(root, "CheinUI", part))}
+    found = check_sources(sources, modules)
     for path, line, name in found:
         print(f"{path}:{line}: {name} is not declared")
     print(f"check_missing_names: {len(found)} finding(s) in {len(sources)} files, {time.time() - start:.1f}s")

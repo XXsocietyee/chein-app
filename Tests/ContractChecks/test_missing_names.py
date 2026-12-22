@@ -16,6 +16,7 @@ class Caught(unittest.TestCase):
     def test_the_fault_of_batch_16(self):
         """L01Login.swift, 22 December 2026: `type 'L01PhoneLinkCopy' has no member 'subtitle'`."""
         found = missing.check_sources({
+            "CheinCopy.swift": "public struct CheinCopy {}\n",
             "L01PhoneLink.swift": 'public enum L01PhoneLinkCopy {\n    static let title = CheinCopy(zh: "绑定手机号", en: "Link your phone")\n}\n',
             "L01Login.swift": "struct Login {\n    var title: String { L01PhoneLinkCopy.title.text(lang) }\n"
                               "    var line: String { L01PhoneLinkCopy.subtitle.text(lang) }\n}\n",
@@ -26,6 +27,10 @@ class Caught(unittest.TestCase):
         self.assertEqual(names("enum Step: String { case one, two }\nstruct Reader { static func read() {} }",
                                'let a = Step.three\nlet b = Reader.write()\nlet c = "\\(Step.four)"'),
                          ["Step.three", "Reader.write", "Step.four"])
+
+    def test_a_removed_type(self):
+        self.assertEqual(names("struct L01Header: View {}", "let a = L01Header()\nlet b = L01Footer()\nlet c: CheinGone? = nil"),
+                         ["L01Footer", "CheinGone"])
 
 
 class Quiet(unittest.TestCase):
@@ -41,6 +46,9 @@ class Quiet(unittest.TestCase):
     def test_names_from_a_protocol_or_superclass_in_the_repository(self):
         self.assertEqual(names("protocol P {}\nextension P { static var shared: Int { 1 } }\nstruct S: P {}\nclass A { static let x = 1 }\nclass B: A {}",
                                "let a = S.shared + B.x"), [])
+
+    def test_modules_and_types_of_others(self):
+        self.assertEqual(missing.check_sources({"A.swift": "import L01Frame\nlet a = L01Frame.Thing()\nlet b = UnknownKit()"}, {"L01Frame"}), [])
 
     def test_a_parent_this_check_cannot_see(self):
         self.assertEqual(names("final class Page: UIViewController {}", "let a = Page.anything"), [])
