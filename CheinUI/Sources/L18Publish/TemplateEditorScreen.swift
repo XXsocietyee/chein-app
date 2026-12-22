@@ -1,7 +1,11 @@
 import SwiftUI
+import PhotosUI
 import CheinAssets
 import CheinDesign
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct TemplateEditorScreen: View {
     var state: String
@@ -55,10 +59,13 @@ struct TemplateEditorScreen: View {
     @State private var sentMode: L18TemplateSaveMode?
     /// The last write was 保存草稿 (from a story too): it is not handed back, and 重试 saves again.
     @State private var savedOnly = false
-    /// Pictures the page started with (samples, not the user's work): never uploaded.
-    @State private var seededPictures: Set<String> = []
-    /// Picked picture → its uploaded URL, so a retry does not upload it again.
+    /// Picked photo → its uploaded URL, so a retry does not upload it again.
     @State private var uploadedPictures: [String: String] = [:]
+    /// Live: the system photo picker and the slot it fills.
+    @State private var photoPicking = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoTarget: EditorPhotoTarget?
+    private var liveBuild: Bool { CheinData.resolve(L18PublishData.self) != nil }
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
@@ -74,9 +81,7 @@ struct TemplateEditorScreen: View {
         self.state = state
         self.fromStory = from == "story"
         _live = State(initialValue: state)
-        let seeded = EditorDraft.seeded(state)
-        _draft = State(initialValue: seeded)
-        _seededPictures = State(initialValue: seeded.pictures)
+        _draft = State(initialValue: EditorDraft.seeded(state))
     }
 
     private var busy: Bool { live == "submitting" }
@@ -162,6 +167,12 @@ struct TemplateEditorScreen: View {
             if !now, lift != nil { withAnimation(CheinMotion.pop) { lift = nil } }
         }
         .l18Stage(item: $overlay, kind: { self.sheetKind($0) }) { sheet($0) }
+        .photosPicker(isPresented: $photoPicking, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            photoItem = nil
+            Task { @MainActor in await takePhoto(item) }
+        }
         .l18SwipeGuard(overlay == nil && ask == nil && lift == nil && !locked)
         .animation(CheinMotion.pop, value: ask)
         .cheinHaptic(.medium, trigger: liftTick)
@@ -394,6 +405,7 @@ struct TemplateEditorScreen: View {
             L18Label(copy: CheinCopy(zh: "题干附件", en: "Question attachment"), style: .footnote, weight: .semibold, color: CheinColor.textTertiary)
             HStack(spacing: CheinSpace.cardGap) {
                 Button {
+                    if liveBuild, draft.qImg.isEmpty { pickPhoto(.question); return }
                     // Prototype qimg: toggles the sample question picture (game-detail-observation).
                     draft.qImg = draft.qImg.isEmpty ? EditorPictures.question : ""
                     touch()
@@ -402,7 +414,7 @@ struct TemplateEditorScreen: View {
                     if draft.qImg.isEmpty {
                         mediaSlot("photo.badge.plus", CheinCopy(zh: "配图", en: "Images"), on: false)
                     } else {
-                        CheinPicture(draft.qImg)
+                        EditorPicture(path: draft.qImg)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side, maxHeight: CheinSpace.rowHeight + CheinSpace.side)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
@@ -495,7 +507,7 @@ struct TemplateEditorScreen: View {
                     let key = "\(group)-\(imageIndex)"
                     Color.clear
                         .aspectRatio(1, contentMode: .fit)
-                        .overlay { CheinPicture(path) }
+                        .overlay { EditorPicture(path: path) }
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .l18TplSlot(key: key, lifted: lift?.key == key, lift: lift, shift: 0)
                         .gesture(liftGesture(group: group, key: key, index: imageIndex, keys: { imageKeys }, grid: true))
@@ -576,7 +588,7 @@ struct TemplateEditorScreen: View {
                     CheinColor.secondaryFill
                     if !draft.cover.isEmpty {
                         // Prototype `.topic-template-pt-cover img`: the picked cover fills the 1:1 (mini-program) frame.
-                        CheinPicture(draft.cover)
+                        EditorPicture(path: draft.cover)
                         VStack {
                             Spacer(minLength: 0)
                             HStack {
@@ -813,6 +825,7 @@ struct TemplateEditorScreen: View {
                 if draft.rwMedal {
                     HStack(spacing: CheinSpace.cardGap) {
                         Button {
+                            if liveBuild, draft.medalImg.isEmpty { pickPhoto(.medal); return }
                             // Prototype medal: toggles the sample 3D star (assets/topic-template/3d/star.png).
                             draft.medalImg = draft.medalImg.isEmpty ? EditorPictures.medal : ""
                             touch()
@@ -827,7 +840,7 @@ struct TemplateEditorScreen: View {
                                         .foregroundStyle(CheinColor.textSecondary)
                                 } else {
                                     CheinColor.success.opacity(0.14)
-                                    CheinPicture(draft.medalImg, mode: .fit)
+                                    EditorPicture(path: draft.medalImg, mode: .fit)
                                         .padding(6)
                                 }
                             }
@@ -890,7 +903,7 @@ struct TemplateEditorScreen: View {
                 Button { openPreview(game: draft.game, start: "arrival") } label: {
                     HStack(spacing: CheinRadius.s) {
                         // Prototype `.topic-template-pt-sum img`: 72 × 72, radius 12, the cover or game-detail-observation.
-                        CheinPicture(draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover)
+                        EditorPicture(path: draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover)
                             .frame(width: CheinSpace.rowHeight + 10, height: CheinSpace.rowHeight + 10)
                             .background(CheinColor.secondaryFill)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -1358,12 +1371,23 @@ struct TemplateEditorScreen: View {
     private var coverSheet: some View {
         L18ActionList(
             title: CheinCopy(zh: "玩法封面", en: "Gameplay cover"),
-            items: [
+            items: liveBuild ? [
+                // Live: the system photo picker; no sample picture is offered.
+                L18MenuItem(id: "album", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))
+            ] : [
                 L18MenuItem(id: "camera", title: CheinCopy(zh: "拍照", en: "Take photo")),
                 L18MenuItem(id: "album", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos")),
                 L18MenuItem(id: "sample", title: CheinCopy(zh: "使用示例封面", en: "Use sample cover"))
             ],
             onPick: { item in
+                if liveBuild {
+                    overlay = nil
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 320_000_000)
+                        pickPhoto(.cover)
+                    }
+                    return
+                }
                 // Prototype coverset: 拍照 → game-photo-moment, 从相册选择 → game-detail-observation, 示例 → game-street-puzzle.
                 let name: String
                 switch item.id {
@@ -1868,6 +1892,10 @@ struct TemplateEditorScreen: View {
             report(CheinCopy(zh: "每个节点最多6张", en: "Up to 6 per node"))
             return
         }
+        if liveBuild {
+            pickPhoto(.beat(draft.beats[index].id))
+            return
+        }
         withAnimation(reduceMotion ? nil : CheinMotion.pop) {
             draft.beats[index].images.append(EditorPictures.beat(draft.beats[index].images.count))
         }
@@ -2091,16 +2119,16 @@ struct TemplateEditorScreen: View {
         }
     }
 
-    /// Uploads every picture the user picked that has no URL yet (once per picture; a retry reuses the URL).
-    /// Pictures the page started with are not the user's work and stay out. Nil when an upload failed.
+    /// Uploads every photo the user picked that has no URL yet (once per photo; a retry reuses the URL).
+    /// A bundled sample picture is not the user's work and stays out. Nil when an upload failed.
     private func uploadPictures(_ form: L18TemplateDraft, data: L18PublishData) async -> L18TemplateDraft? {
         var form = form
         func remote(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") }
         func upload(_ path: String) async -> String?? {
             if path.isEmpty || remote(path) { return .some(path) }
-            if seededPictures.contains(path) { return .some("") }
             if let done = uploadedPictures[path] { return .some(done) }
-            guard let bytes = Self.pictureBytes(path) else { return .none }
+            guard EditorPicked.isPicked(path) else { return .some("") }
+            guard let bytes = EditorPicked.data[path] else { return .none }
             switch await data.l18UploadImage(bytes, use: .templatePicture) {
             case .uploaded(let url):
                 uploadedPictures[path] = url
@@ -2137,13 +2165,35 @@ struct TemplateEditorScreen: View {
         return form
     }
 
-    /// The bundled picture's bytes (the editor's picker offers bundled pictures).
-    private static func pictureBytes(_ path: String) -> Data? {
-        #if canImport(UIKit)
-        return CheinAssets.uiImage(path)?.jpegData(compressionQuality: 0.9)
-        #else
-        return nil
-        #endif
+    /// Live: opens the system photo picker for one picture slot.
+    private func pickPhoto(_ target: EditorPhotoTarget) {
+        guard !locked else { return }
+        photoTarget = target
+        photoPicking = true
+    }
+
+    /// The picked photo goes into its slot now and is uploaded when the template is saved.
+    private func takePhoto(_ item: PhotosPickerItem) async {
+        guard let target = photoTarget else { return }
+        photoTarget = nil
+        guard let bytes = try? await item.loadTransferable(type: Data.self), !bytes.isEmpty,
+              let token = EditorPicked.add(bytes) else {
+            warnTick += 1
+            report(CheinCopy(zh: "图片读取失败", en: "Couldn't read the image"))
+            return
+        }
+        switch target {
+        case .cover: draft.cover = token
+        case .question: draft.qImg = token
+        case .medal:
+            draft.medalImg = token
+            errors["reward"] = nil
+        case .beat(let id):
+            guard let index = draft.beats.firstIndex(where: { $0.id == id }), draft.beats[index].images.count < 6 else { return }
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.beats[index].images.append(token) }
+        }
+        touch()
+        picks += 1
     }
 
     /// 刷新: the original write again (the provider never sends a new one after an unknown outcome).
@@ -2422,7 +2472,6 @@ struct TemplateEditorScreen: View {
         sent = nil
         sentMode = nil
         draft = EditorDraft.seeded(new)
-        seededPictures = draft.pictures
         uploadedPictures = [:]
         dirty = false
         errors = [:]
@@ -2889,7 +2938,7 @@ private struct EditorPreview: View {
                     ForEach(Array(beat.images.enumerated()), id: \.offset) { _, path in
                         Color.clear
                             .aspectRatio(16 / 10, contentMode: .fit)
-                            .overlay { CheinPicture(path) }
+                            .overlay { EditorPicture(path: path) }
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
                     L18Label(copy: CheinCopy(zh: beat.text, en: L18English.of(beat.text)), style: .body)
@@ -2940,7 +2989,7 @@ private struct EditorPreview: View {
             // Prototype `.topic-template-pt-pvcover`: 16:10, radius 22, the cover or game-detail-observation.
             Color.clear
                 .aspectRatio(16 / 10, contentMode: .fit)
-                .overlay { CheinPicture(draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover) }
+                .overlay { EditorPicture(path: draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover) }
                 .background(CheinColor.secondaryFill)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
             L18Label(copy: CheinCopy(zh: "你已抵达", en: "You've arrived"), style: .caption, weight: .semibold, color: CheinColor.success)
@@ -3163,7 +3212,7 @@ private struct EditorPreview: View {
                 if picture.isEmpty {
                     Text(mark).font(.chein(.body, weight: .bold)).foregroundStyle(ink)
                 } else {
-                    CheinPicture(picture, mode: .fit)
+                    EditorPicture(path: picture, mode: .fit)
                         .frame(width: CheinSpace.hit - 4, height: CheinSpace.hit - 4)
                 }
             }
@@ -3290,6 +3339,57 @@ private struct PreviewPlay: Equatable {
         case "reward": CheinCopy(zh: "获得奖励", en: "Earn rewards")
         default: CheinCopy(zh: "到达节点", en: "Reach node")
         }
+    }
+}
+
+/// Live: the picture slot the system photo picker fills.
+private enum EditorPhotoTarget: Equatable {
+    case cover, question, medal
+    case beat(UUID)
+}
+
+/// Live: photos picked on this device, by a local token, until the save uploads them.
+@MainActor
+private enum EditorPicked {
+    static let prefix = "picked-photo:"
+    static var data: [String: Data] = [:]
+    #if canImport(UIKit)
+    static var images: [String: UIImage] = [:]
+    #endif
+
+    static func isPicked(_ path: String) -> Bool { path.hasPrefix(prefix) }
+
+    static func add(_ bytes: Data) -> String? {
+        #if canImport(UIKit)
+        guard let image = UIImage(data: bytes) else { return nil }
+        let token = prefix + UUID().uuidString
+        data[token] = bytes
+        images[token] = image
+        return token
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// One picture slot: a photo picked on this device, an uploaded URL, or a bundled sample (review host).
+private struct EditorPicture: View {
+    var path: String
+    var mode: ContentMode = .fill
+
+    var body: some View {
+        #if canImport(UIKit)
+        if let image = EditorPicked.images[path] {
+            Color.clear
+                .overlay { Image(uiImage: image).resizable().aspectRatio(contentMode: mode) }
+                .clipped()
+                .accessibilityHidden(true)
+        } else {
+            L18LivePicture(path: path, mode: mode)
+        }
+        #else
+        L18LivePicture(path: path, mode: mode)
+        #endif
     }
 }
 
@@ -3421,11 +3521,6 @@ private struct EditorDraft: Equatable {
     var hint3 = ""
     var tools: [String] = []
     var materials = ""
-
-    /// Every picture in the form.
-    var pictures: Set<String> {
-        Set([cover, qImg, medalImg] + beats.flatMap(\.images)).subtracting([""])
-    }
 
     /// The form as plain values for `l18SaveTemplate`.
     var wire: L18TemplateDraft {
