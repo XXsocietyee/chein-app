@@ -19,7 +19,11 @@ import SwiftUI
     let onOpenTask: (Int) -> Void
     /// The next control point after a punch, or a replacement offered by an arrival refusal.
     let onNext: (Int) -> Void
+    /// r17 #6: Apple Maps to the start (the existing reviewed external-maps seam; nil keeps it gated).
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
+    var mapScope = UUID()
     @State private var arrival: PlayArrivalService?
+    @Environment(\.openURL) private var openURL
     /// P-057: the in-sheet scanner, the pending review it produced, and why a scan was refused.
     @State private var scanning = false
     @State private var review: PlayCompletionReview?
@@ -160,6 +164,7 @@ import SwiftUI
                 }
                 .accessibilityIdentifier("nativeR2.city.punch.lock")
                 if let arrival { arrivalPhaseRows(arrival) }
+                if offer == .start { startHelpRows(node: node) }
             }
         } header: {
             Text("nativeR2.city.punch.arrival")
@@ -189,6 +194,19 @@ import SwiftUI
         case .stationTap?, .freeVisit?: return "nativeR2.city.lock.station"
         case nil: return "nativeR2.city.lock.task"
         }
+    }
+
+    /// r17 #6 (c1 P0-1 / P0-2): before the run starts, a refused location is never turned into a desk start;
+    /// the sheet offers to turn location on (Settings) and Apple Maps to the start. Arrival policy unchanged.
+    @ViewBuilder private func startHelpRows(node: PlayNode) -> some View {
+        if location.access == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
+            Button { openURL(settings) } label: { Label("firstArrival.enableLocation", systemImage: "location") }
+                .accessibilityIdentifier("firstArrival.enableLocation")
+        }
+        PlatformExternalMapHost(destination: .init(name: PlayFirstArrival.stopName(node.name), address: node.address,
+                                                   latitude: node.latitude, longitude: node.longitude),
+                                scope: mapScope, makeModel: makeExternalMaps)
+            .accessibilityIdentifier("firstArrival.navigate")
     }
 
     /// The same phase copy as `PlayArrivalControl`.
