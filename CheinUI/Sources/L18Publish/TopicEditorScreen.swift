@@ -85,6 +85,10 @@ struct TopicEditorScreen: View {
     @State private var storyPickItem: PhotosPickerItem?
     @State private var storyPickChapter = 0
     @State private var storyFiles: [String: Data] = [:]
+    /// A picture / audio block whose picked file is gone (app closed, signed out): the next pick replaces its file.
+    @State private var storyReplaceID: String?
+    /// A 分支任务 just added from the story: taken out again when its sheet closes without 完成 and without any text.
+    @State private var forkIsNew = false
     /// 分支任务 sheet: the block being edited, its chapter, and whether it opened over the story sheet.
     @State private var forkEdit: Block?
     /// Live 故事流 audio: the system file importer (MP3 / M4A / AAC, ≤ 10 MB).
@@ -405,6 +409,9 @@ struct TopicEditorScreen: View {
         .onDisappear {
             cancelDraftSave()
             liveForgetIdentity()
+        }
+        .onChange(of: sheet) { old, new in
+            if old == .fork, new != .fork { dropUnfinishedFork() }
         }
         .onChange(of: state) { _, next in cancelDraftSave(); live = next }
         .onChange(of: live) { _, next in
@@ -1491,6 +1498,7 @@ struct TopicEditorScreen: View {
                 storyAdd(c("图片", "Image"), "photo") {
                     if livePublish {
                         // Live: the system photo picker; no sample photos.
+                        storyReplaceID = nil
                         storyPickChapter = index
                         storyPicking = true
                         return
@@ -1503,6 +1511,7 @@ struct TopicEditorScreen: View {
                 storyAdd(c("音频", "Audio"), "music.note") {
                     if livePublish {
                         // Live: a real file (MP3 / M4A / AAC); no sample clip.
+                        storyReplaceID = nil
                         audioPickChapter = index
                         audioPicking = true
                         return
@@ -1677,6 +1686,12 @@ struct TopicEditorScreen: View {
             if block.upload == "failed" {
                 Button {
                     guard !holdAte else { return }
+                    // The picked file is gone: pick it again for this block.
+                    if storyFiles[block.id] == nil {
+                        storyReplaceID = block.id
+                        storyPicking = true
+                        return
+                    }
                     Task { @MainActor in await uploadStoryPicture(block.id) }
                 } label: {
                     L18Label(copy: c("图片上传失败，请重试", "Image upload failed. Try again."), style: .footnote, weight: .medium, color: CheinColor.destructive)
@@ -1699,8 +1714,21 @@ struct TopicEditorScreen: View {
                 L18TopicEdWave(playing: false)
                 if block.upload == "uploading" { ProgressView() }
             }
-            L18Label(copy: c(block.text, block.text), style: .caption, color: CheinColor.textTertiary)
-            if block.upload == "failed" {
+            if block.url.isEmpty, storyFiles[block.id] == nil, block.upload != "uploading" {
+                Button {
+                    guard !holdAte else { return }
+                    storyReplaceID = block.id
+                    audioPicking = true
+                } label: {
+                    L18Label(copy: c("音频未上传", "Audio not uploaded"), style: .footnote, color: CheinColor.textTertiary)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L18TopicEdPress())
+            } else {
+                L18Label(copy: c(block.text, block.text), style: .caption, color: CheinColor.textTertiary)
+            }
+            if block.upload == "failed", storyFiles[block.id] != nil {
                 Button {
                     guard !holdAte else { return }
                     Task { @MainActor in await uploadStoryAudio(block.id) }
@@ -2880,7 +2908,12 @@ struct TopicEditorScreen: View {
                 if !game.sub.isEmpty {
                     L18Label(copy: show(game.sub), style: .caption, color: CheinColor.textTertiary)
                 }
-                if game.mins <= 0 {
+                if mark != nil, game.cat.isEmpty, game.mins <= 0 {
+                    // A live template without a length: its players only, never "0 分钟".
+                    if !game.people.isEmpty {
+                        L18Label(copy: c(game.people, game.people), style: .caption, color: CheinColor.textTertiary)
+                    }
+                } else if game.mins <= 0 {
                     EmptyView()
                 } else if mark == nil {
                     L18Label(copy: c("\(game.mins) 分钟 · \(game.people) · \(game.diff)", "\(game.mins) min · \(Self.english[game.people] ?? game.people) · \(Self.english[game.diff] ?? game.diff)"), style: .caption, color: CheinColor.textTertiary)
@@ -3089,6 +3122,7 @@ struct TopicEditorScreen: View {
     }
 
     private func saveFork() {
+        forkIsNew = false
         guard let edit = forkEdit, form.chapters.indices.contains(forkChapter),
               let bi = form.chapters[forkChapter].blocks.firstIndex(where: { $0.id == edit.id }) else { return }
         form.chapters[forkChapter].blocks[bi] = edit
@@ -3170,6 +3204,18 @@ struct TopicEditorScreen: View {
             Image(uiImage: picked)
                 .resizable()
                 .scaledToFill()
+        } else if livePublish {
+            // Live: never a sample photo. A plain stand-in; a tap picks the picture for this block.
+            Button {
+                guard !holdAte else { return }
+                storyReplaceID = block.id
+                storyPicking = true
+            } label: {
+                L18Label(copy: c("图片未上传", "Picture not uploaded"), style: .footnote, color: CheinColor.textTertiary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L18TopicEdPress())
         } else {
             CheinPicture(Self.coverAt(block.img))
         }
@@ -3178,9 +3224,17 @@ struct TopicEditorScreen: View {
     /// The picked photo goes into the flow at once, then uploads (`l18UploadImage(.storyPicture)`).
     private func addStoryPicture(_ item: PhotosPickerItem) async {
         let raw: Data? = try? await item.loadTransferable(type: Data.self)
-        guard let raw, !raw.isEmpty, form.chapters.indices.contains(storyPickChapter) else {
+        let replace: String? = storyReplaceID
+        storyReplaceID = nil
+        guard let raw, !raw.isEmpty, replace != nil || form.chapters.indices.contains(storyPickChapter) else {
             buzz.play(.warning)
             report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            return
+        }
+        if let replace {
+            // The block keeps its place in the flow; only its file is new.
+            storyFiles[replace] = raw
+            await uploadStoryPicture(replace)
             return
         }
         let block = Block(id: nid("b"), type: "image", text: "", node: "", playing: false, img: 0, upload: "uploading")
@@ -3215,10 +3269,15 @@ struct TopicEditorScreen: View {
 
     /// The picked audio file goes into the flow at once, then uploads (`l18UploadAudio`).
     private func addStoryAudio(_ url: URL) async {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let replace: String? = storyReplaceID
+        storyReplaceID = nil
         let name = url.lastPathComponent
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        // The file is read off the main actor, inside its security scope.
+        let size: Int = await Task.detached(priority: .userInitiated) { () -> Int in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        }.value
         switch L18TopicAudio.refusal(fileName: name, byteCount: size) {
         case .kind?:
             buzz.play(.warning)
@@ -3231,10 +3290,21 @@ struct TopicEditorScreen: View {
         case nil:
             break
         }
-        guard let raw = try? Data(contentsOf: url), L18TopicAudio.refusal(fileName: name, byteCount: raw.count) == nil,
-              form.chapters.indices.contains(audioPickChapter) else {
+        let read: Data? = await Task.detached(priority: .userInitiated) { () -> Data? in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return try? Data(contentsOf: url)
+        }.value
+        guard let raw = read, L18TopicAudio.refusal(fileName: name, byteCount: raw.count) == nil,
+              replace != nil || form.chapters.indices.contains(audioPickChapter) else {
             buzz.play(.warning)
             report(c("文件读取失败，请重试", "Couldn't read the file. Try again."))
+            return
+        }
+        if let replace {
+            storyFiles[replace] = raw
+            setStoryBlock(replace) { $0.text = name }
+            await uploadStoryAudio(replace)
             return
         }
         let block = Block(id: nid("b"), type: "audio", text: name, node: "", playing: false, img: 0, upload: "uploading")
@@ -4777,6 +4847,7 @@ struct TopicEditorScreen: View {
         storyEndTick += 1
         if type == "branch", livePublish {
             beginFork(index, block.id)
+            forkIsNew = true
             return
         }
         if type == "text" {
@@ -6155,6 +6226,18 @@ extension TopicEditorScreen {
             draft.tickets[index].id = ticket.id
         }
         return draft
+    }
+
+    /// A 分支任务 just added and closed without 完成 and without any text is taken out again.
+    private func dropUnfinishedFork() {
+        guard forkIsNew, let edit = forkEdit else { return }
+        forkIsNew = false
+        guard form.chapters.indices.contains(forkChapter),
+              let bi = form.chapters[forkChapter].blocks.firstIndex(where: { $0.id == edit.id }) else { return }
+        let stored = form.chapters[forkChapter].blocks[bi]
+        let empty: Bool = stored.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && stored.options.allSatisfy { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if empty { _ = withAnimation(CheinMotion.pop) { form.chapters[forkChapter].blocks.remove(at: bi) } }
     }
 
     /// 重新加载: an opened route reads its edit detail again; the prototype just returns to the editor.

@@ -384,3 +384,11 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicSend.outcomeWords(.recruiting).title.zh == "招募中")
     #expect(L18TopicSend.outcomeWords(.recruiting).title.en == "Recruiting")
 }
+
+@Test func anUploadThatWasRunningWhenTheDraftWasKeptIsFailedWhenOpened() throws {
+    var form = topicSendForm()
+    form.chapters[0].blocks.append(TopicEditorScreen.Block(id: "b9", type: "image", text: "", node: "", playing: false, img: 0, upload: "uploading"))
+    let restored = try #require(L18TopicForm.restore(L18TopicForm.archive(form)))
+    #expect(restored.chapters[0].blocks.last?.upload == "failed")
+    #expect(restored.chapters[0].blocks.last?.url == "")
+}

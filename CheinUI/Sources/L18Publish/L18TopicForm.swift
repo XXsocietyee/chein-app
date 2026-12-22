@@ -29,7 +29,14 @@ enum L18TopicForm {
     static func restore(_ data: Data?) -> TopicEditorScreen.Draft? {
         guard let data, !data.isEmpty, let archive = try? JSONDecoder().decode(Archive.self, from: data),
               archive.version == version else { return nil }
-        return cleared(archive.form)
+        var form = cleared(archive.form)
+        // An upload that was running when the draft was kept did not finish: it is failed now, and its file is gone.
+        for chapter in form.chapters.indices {
+            for block in form.chapters[chapter].blocks.indices where form.chapters[chapter].blocks[block].upload == "uploading" {
+                form.chapters[chapter].blocks[block].upload = "failed"
+            }
+        }
+        return form
     }
 
     /// A stored route (wire shape) as the page's form, for an existing route or a draft whose form can't be read back.
