@@ -99,7 +99,18 @@ public struct PlaceCardSheet: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(iOS)
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .cancellationAction) {
+            Button { dismiss() } label: {
+                Label(PlaceCardText.close.text(lang), systemImage: "xmark")
+                    .labelStyle(.iconOnly)
+                    .fontWeight(.semibold)
+            }
+            .accessibilityLabel(PlaceCardText.close.text(lang))
+        }
+        ToolbarItem(placement: .principal) {
+            if !typeSize.isAccessibilitySize { titleBlock }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             if let url = place.shareURL {
                 ShareLink(item: url, subject: Text(place.name), message: Text(shareMessage)) {
                     Label(PlaceCardText.share.text(lang), systemImage: "square.and.arrow.up")
@@ -107,17 +118,6 @@ public struct PlaceCardSheet: View {
                 }
                 .accessibilityLabel(PlaceCardText.share.text(lang))
             }
-        }
-        ToolbarItem(placement: .principal) {
-            if !typeSize.isAccessibilitySize { titleBlock }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { dismiss() } label: {
-                Label(PlaceCardText.close.text(lang), systemImage: "xmark")
-                    .labelStyle(.iconOnly)
-                    .fontWeight(.semibold)
-            }
-            .accessibilityLabel(PlaceCardText.close.text(lang))
         }
         #else
         ToolbarItem(placement: .cancellationAction) {
