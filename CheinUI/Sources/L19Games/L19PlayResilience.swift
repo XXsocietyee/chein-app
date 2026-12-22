@@ -234,7 +234,7 @@ struct L19PlayRecoveryView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
                 L19Text(text: L19RecoveryCopy.title(recovery).text(lang), style: .title3, weight: .bold, align: .center)
-                L19Text(text: L19RecoveryCopy.detail(recovery).text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                L19Text(text: detail.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
                 actions
             }
             .padding(CheinSpace.side)
@@ -242,6 +242,10 @@ struct L19PlayRecoveryView: View {
             .accessibilityIdentifier("play.recover.\(recovery.rawValue)")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var detail: CheinCopy {
+        recovery == .permission && model.livePlay?.hasStationCodes == false ? L19RunCopy.permissionNoCode : L19RecoveryCopy.detail(recovery)
     }
 
     private var tone: Color {
@@ -281,13 +285,20 @@ struct L19PlayRecoveryView: View {
             saveAndExit
         case .permission:
             let start = model.permissionStopIsStart
+            // r17-L17: a street route has no on-site code to fall back on.
+            let codes = model.livePlay?.hasStationCodes != false
             #if os(iOS)
             if start { settings(L19LiveCopy.atStart, kind: .primary) } // r17 L06: the start needs location, so it comes first.
             #endif
-            CheinButton(L19RecoveryCopy.useCode.text(lang), kind: start ? .secondary : .primary, haptic: .light, identifier: "play.recover.code") { model.continueRun(reopenStop: true) }
+            if codes {
+                CheinButton(L19RecoveryCopy.useCode.text(lang), kind: start ? .secondary : .primary, haptic: .light, identifier: "play.recover.code") { model.continueRun(reopenStop: true) }
+            }
             #if os(iOS)
-            if !start { settings(L19RecoveryCopy.openSettings, kind: .secondary) }
+            if !start { settings(L19RecoveryCopy.openSettings, kind: codes ? .secondary : .primary) }
             #endif
+            if !codes {
+                CheinButton(L19RecoveryCopy.viewStops.text(lang), kind: .secondary, haptic: .light) { model.continueRun() }
+            }
             saveAndExit
         case .model:
             CheinButton(L19RecoveryCopy.continueWithout.text(lang), haptic: .light, identifier: "play.recover.without") { model.continueRun(reopenStop: true) }

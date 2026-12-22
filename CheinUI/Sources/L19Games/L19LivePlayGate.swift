@@ -127,7 +127,8 @@ enum L19LiveCopy {
             : CheinCopy(zh: "约 \(km) 公里 · 步行 \(minutes) 分钟", en: "About \(km) km · \(minutes) min walk")
     }
 
-    static func refusal(_ refusal: L19Refusal, fallback: CheinCopy) -> CheinCopy {
+    /// `codes: false`: a route without on-site codes; the words never send the player to scan one.
+    static func refusal(_ refusal: L19Refusal, fallback: CheinCopy, codes: Bool = true) -> CheinCopy {
         switch refusal {
         case .server(let message):
             return message.isEmpty ? fallback : CheinCopy(zh: message, en: message)
@@ -135,8 +136,8 @@ enum L19LiveCopy {
             return CheinCopy(zh: "离这一站还有约 \(meters) 米", en: "About \(meters) m from this stop")
         case .tooFar(nil):
             return CheinCopy(zh: "离这一站还有点远", en: "You're not at this stop yet")
-        case .accuracyLow: return accuracyLow
-        case .locationOff: return locationOff
+        case .accuracyLow: return codes ? accuracyLow : L19RunCopy.accuracyNoCode
+        case .locationOff: return codes ? locationOff : L19RunCopy.locationOffNoCode
         case .scanRequired: return scanRequired
         case .notOpen: return notOpen
         case .cameraOff: return noCamera
