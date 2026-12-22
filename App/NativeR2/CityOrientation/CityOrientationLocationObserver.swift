@@ -33,6 +33,8 @@ import UIKit
     /// built from the same accepted steps as `walkedMeters`. In memory only; never stored or uploaded.
     @Published private(set) var walkedPath: [Fix] = []
     static let walkedPathLimit = 2000
+    /// Latest device speed in m/s (nil while CoreLocation reports it as unknown). Feeds the r17-L16 heads-up layer only.
+    @Published private(set) var speed: Double?
     @Published private(set) var access: Access = .notDetermined
     /// True while a city orientation run is active: the only time tracking may continue in the background.
     private(set) var runActive = false
@@ -154,6 +156,7 @@ import UIKit
             let next = Fix(latitude: center.coordinate.latitude, longitude: center.coordinate.longitude,
                            accuracyMeters: location.horizontalAccuracy)
             fix = next
+            speed = location.speed >= 0 ? location.speed : nil
             // Walked distance follows the team-trail rule: coarse fixes and standing jitter are not steps.
             guard location.horizontalAccuracy <= TeamWalkedTrail.maxAccuracyMeters else { continue }
             if let last = lastWalked {

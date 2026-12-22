@@ -1072,6 +1072,7 @@ import SwiftUI
                 .padding(.horizontal, CYDS.Space.pageX)
         }
         CYGroupedSectionCard("account.section.collection") {
+            CityDailyLessonAccountLink() // r17-L16 城市日课: daily city question, weekly streak, festival calendar
             ProfileAccountLinks(reader:session.profileReader, part: .collection)
             NavigationLink { SessionCollectionAlbumView(initial: .object).environmentObject(session).cyPushedChrome() } label: {
                 Label { Text("objects.title") } icon: { AccountPublishMPRowIcon(MPAsset.FeatureIcon.object3d) } // MP album 藏品 object-3d.png

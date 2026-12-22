@@ -273,8 +273,10 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     var openScanArrival: (() -> Void)? = nil
     /// PLAY-6a: MP 游玩工具 sheet (pages/play/index.wxml 游玩工具: 背景音乐 / 到站自动播放 / 减少动态效果). nil hides the row.
     var openPreferences: (() -> Void)? = nil
+    /// r17-L16 §7 「遇到问题」: category + one sentence to play feedback and a consult ticket. nil hides the row.
+    var openReportIssue: (() -> Void)? = nil
     var body: some View {
-        if showsChapters || showsEmergency || openScanArrival != nil || openPreferences != nil {
+        if showsChapters || showsEmergency || openScanArrival != nil || openPreferences != nil || openReportIssue != nil {
             Menu {
                 if let openScanArrival {
                     // G8 tools_popups #11 (MP index.wxml:448-452): the subtitle 到站后扫现场的码 is visible, as a menu subtitle.
@@ -293,6 +295,10 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                 if let openPreferences {
                     Button(action: openPreferences) { Label("playTools.title", systemImage: "slider.horizontal.3") }
                         .accessibilityIdentifier("play.tools.preferences")
+                }
+                if let openReportIssue {
+                    Button(action: openReportIssue) { Label("play.issue.entry", systemImage: "exclamationmark.bubble") }
+                        .accessibilityIdentifier("play.tools.reportIssue")
                 }
                 if showsEmergency {
                     Button(role: .destructive, action: openEmergency) { Label("mpd.sos.title", systemImage: "exclamationmark.triangle.fill") }

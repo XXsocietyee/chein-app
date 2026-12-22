@@ -134,6 +134,10 @@ struct PlayThemeMusicKey: Equatable {
         let hasSnap = model.snapshot != nil ? "snap" : "nil"
         return "\(mode):\(hasSnap):\(model.phase.rawValue)"
     }
+    /// r17-L16: festival overlay, header clocks and 「遇到问题」 (nil outside the signed-in root), heads-up layer.
+    @Environment(\.cityRetention) private var retention
+    @State private var headsUp = HeadsUpSafetyLayer(walkingReminderShown: HeadsUpReminderMemory.shown())
+    @State private var showReportIssue = false
     private func chapterTitle(_ name: String?) -> String {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed
@@ -467,6 +471,7 @@ struct PlayThemeMusicKey: Equatable {
         .onChange(of: model.hasCurrentMediaSnapshot) { _, current in if !current { invalidateShopNPC?() } }
         .modifier(PlayExperienceCastMounts(host: self))
         .modifier(PlayRewardMoments(reward: model.reward, finished: finishScreen))
+        .modifier(PlayRetentionLayer(model: model, speed: cityLocation.speed, headsUp: $headsUp, showReportIssue: $showReportIssue))
         .modifier(PlaySessionLocationHold(identity: model.identity, running: model.clock.phase == .running,
                                           currentIdentity: { [model] in model.identity }))
         // BGPAUSE-r11-1 (D-68/D-77): going to the background no longer pauses the city-orientation run. The run clock
@@ -505,7 +510,7 @@ struct PlayThemeMusicKey: Equatable {
                                modeKey: model.gameplayMode == .freeExploration ? "playFree.title" : "mpd.mode.cityOrientation",
                                aiGenerated: themeFacts?.aiGenerated == true, coverURL: themeFacts?.coverURL) {
                 PlayThemeTitleCardMemory.markSeen(topicID)
-                withAnimation(CYMotion.smooth) { titleCardTopic = nil }
+                withAnimation(reduceMotion ? nil : CYMotion.smooth) { titleCardTopic = nil }
             }
             .cyThemePlay(themeFacts?.look)
             .transition(.opacity)
@@ -914,7 +919,8 @@ struct PlayThemeMusicKey: Equatable {
                 PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: false /* MP D-38: 紧急求助 removed from 游玩工具 */,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                               openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } },
-                              openPreferences: openPlayTools)
+                              openPreferences: openPlayTools,
+                              openReportIssue: retention == nil || model.snapshot == nil ? nil : { showReportIssue = true })
             }
     }
     private func openPlayTools() {
@@ -1101,6 +1107,10 @@ struct PlayThemeMusicKey: Equatable {
     private var cityRunSheetBlocked: Bool {
         finishScreen || stageSettlement != nil || showEmergencyHelp || showChapterPicker || showRouteMap || showBackpack
             || selectedNode != nil || titleCardTopic != nil || castCover || showingCastRoster || gatherCurtainShown
+            || showReportIssue || headsUp.askingPassenger
+    }
+    private var cityPunchBinding: Binding<CityOrientationPunchTarget?> {
+        Binding(get: { headsUp.triggersPaused ? nil : cityPunchNode }, set: { cityPunchNode = $0 })
     }
     /// MP `.leadgather` (index.wxml:1090): the gathering curtain is up while the team gathers, until the player closes it.
     private var gatherCurtainShown: Bool {
@@ -1208,7 +1218,9 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .environment(\.cityOrientationTeamsSink, { teams in cityTeams = teams })
-        .cySheet(item: $cityPunchNode) { target in
+        // r17-L16 heads-up layer: arrival punches stay closed while the passenger check pauses triggers.
+        .onChange(of: headsUp.triggersPaused) { _, _ in cityPunchNode = nil }
+        .cySheet(item: cityPunchBinding) { target in
             CityOrientationPunchSheet(
                 model: model, nodeID: target.id, location: cityLocation,
                 onOpenTask: { id in cityPunchNode = nil; selectedNode = id },
@@ -1218,7 +1230,7 @@ struct PlayThemeMusicKey: Equatable {
                 makeExternalMaps: makeExternalMaps, mediaScope: mediaScope)
             .nativeR2SheetBackdropSource()
         }
-        .nativeR2SheetBackdrop(isPresented: cityPunchNode != nil)
+        .nativeR2SheetBackdrop(isPresented: cityPunchNode != nil && !headsUp.triggersPaused)
         // P-056: the hint ladder opens in place; the stop page is only for stops without a server ladder.
         .cySheet(item: $cityHintNode) { target in
             CityOrientationHintSheet(
@@ -1402,7 +1414,8 @@ struct PlayThemeMusicKey: Equatable {
             tools: {
                 AnyView(PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: false /* MP D-38: 紧急求助 removed from 游玩工具 */,
                                       openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
-                                      openPreferences: openPlayTools))
+                                      openPreferences: openPlayTools,
+                                      openReportIssue: retention == nil || model.snapshot == nil ? nil : { showReportIssue = true }))
             },
             attributeHUD: attributeHUD,
             onAttributeHUD: {

@@ -40,6 +40,7 @@ import SwiftUI
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     /// Read once per station open; the 背景音乐 toggle lives on the play page, which owns the stored preference.
     private var stationBGMOn: Bool { PlaySoundSettings.shared.musicOn }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var body: some View {
         Group {
             if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
@@ -235,7 +236,10 @@ import SwiftUI
 extension PlayAdvancedView {
     private func kitRow(_ sheet: PlayAdvancedKitSheet, title: String?, recorded: Bool) -> some View {
         Button {
-            openKit = sheet
+            // r17-L16: story → full-screen game opens without the slide when Reduce Motion is on.
+            var transaction = Transaction()
+            transaction.disablesAnimations = StoryGameTransition.duration(reduceMotion: reduceMotion) == 0
+            withTransaction(transaction) { openKit = sheet }
             model.openPlayKitSheet()
         } label: {
             HStack {

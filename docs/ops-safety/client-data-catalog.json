@@ -1068,6 +1068,24 @@
       "purpose": "Caches 'ar-models': staged USDZ/.reality station models (already downloaded from an approved host or imported by the creator) so RealityKit can load them from a file; complete file protection; no account data",
       "retention": "Transient cache; system may purge Caches",
       "deletion": "Not tied to account; deleting the app removes it"
+    },
+    {
+      "file": "Core/HeadsUpSafetyLayer.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "r17-L16 heads-up safety layer: one Bool that the walking tap reminder was already shown on this device",
+      "retention": "until the app is deleted",
+      "deletion": "removed with the app"
+    },
+    {
+      "file": "Core/PlayNodesOfflineCache.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "r17-L16 city orientation offline copy: the last accepted /api/play/nodes payload per account + play session, opened read-only when the nodes read fails offline",
+      "retention": "replaced by the next accepted nodes read of the same session; Caches directory (the system may purge it)",
+      "deletion": "pending (system Caches purge or app deletion)"
     }
   ]
 }
