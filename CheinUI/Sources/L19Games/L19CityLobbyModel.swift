@@ -51,7 +51,7 @@ public enum L19CityLobbyRules {
 
     // MARK: Groups
 
-    public enum Group: Equatable, Sendable {
+    public enum Group: Hashable, Sendable {
         case invite
         case team
         case playing
