@@ -68,21 +68,30 @@ extension View {
     /// `.medium` opens at half height and drags to large; `.tall` is large only. Other kinds leave the content as is.
     /// A medium sheet over a page keeps the system sheet background (Liquid Glass on iOS 26). Tall sheets and any
     /// sheet opened from a sheet are solid #1C1C1E; the native stack shrinks the covered sheet and lets it peek above.
-    public func cheinPresentation(_ kind: CheinPresentationKind) -> some View {
-        modifier(CheinSheetContainer(kind: kind))
+    /// `contentHeight` makes a medium sheet exactly that tall (bar and content, without the bottom safe area): a short
+    /// picker or a few switches do not open at half height with empty space around them. nil keeps half and large.
+    public func cheinPresentation(_ kind: CheinPresentationKind, contentHeight: CGFloat? = nil) -> some View {
+        modifier(CheinSheetContainer(kind: kind, contentHeight: contentHeight))
     }
 }
 
 private struct CheinSheetContainer: ViewModifier {
     let kind: CheinPresentationKind
+    let contentHeight: CGFloat?
     @Environment(\.cheinSheetDepth) private var depth
+
+    private var detents: Set<PresentationDetent> {
+        if kind == .tall { return [.large] }
+        if let contentHeight { return [.height(contentHeight)] }
+        return [.medium, .large]
+    }
 
     func body(content: Content) -> some View {
         switch kind {
         case .medium, .tall:
             let sheet = content
                 .environment(\.cheinSheetDepth, depth + 1)
-                .presentationDetents(kind == .tall ? [.large] : [.medium, .large])
+                .presentationDetents(detents)
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(CheinRadius.sheet)
             if kind == .medium && depth == 0 {

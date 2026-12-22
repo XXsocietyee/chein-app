@@ -595,7 +595,6 @@ struct RoamMapPage: View {
         case .list:
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L03SheetHeader(title: L03Text.mapContent.text(lang)) { popTop() }
                     if isLive {
                         livePlaceList
                     } else {
@@ -612,7 +611,7 @@ struct RoamMapPage: View {
                 }
                 .padding(CheinSpace.side)
             }
-            .background(CheinColor.ground.ignoresSafeArea())
+            .l03SheetBar(L03Text.mapContent.text(lang)) { popTop() }
         case .layers:
             layersSheet
         }
@@ -689,7 +688,6 @@ struct RoamMapPage: View {
     private func placeSheet(_ poi: L03POI) -> some View {
         let meters = L03Data.meters(progress: 0, along: poi.along)
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: poi.name.text(lang)) { popTop() }
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -721,12 +719,11 @@ struct RoamMapPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(poi.name.text(lang)) { popTop() }
     }
 
     private var layersSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.layers.text(lang)) { popTop() }
             layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
             layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
             layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
@@ -738,7 +735,7 @@ struct RoamMapPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(L03Text.layers.text(lang)) { popTop() }
     }
 
     private func layer(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
