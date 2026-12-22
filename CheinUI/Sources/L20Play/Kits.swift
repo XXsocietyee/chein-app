@@ -430,7 +430,7 @@ struct TypeKit: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "文字问答", title: "石库门的“石库”指的是门框的什么材料？打一个字。", system: "bubble.left")
             // The return key submits; 提交 and the return key both end editing so the result is not under the keyboard.
-            CheinTextField("把你找到的字填在这里", text: $text, submitLabel: .done, focus: $focused, onSubmit: submit)
+            CheinTextField(L20Copy.s("把你找到的字填在这里").text(lang), text: $text, submitLabel: .done, focus: $focused, onSubmit: submit)
                 .accessibilityLabel(Text(L20Copy.s("答案").text(lang)))
                 .toolbar {
                     ToolbarItemGroup(placement: .keyboard) {
