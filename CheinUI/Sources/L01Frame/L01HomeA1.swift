@@ -24,6 +24,9 @@ struct HomePage: View {
     @State private var model = L01HomeModel()
     /// The `privacy` review state: the 隐私保护 consent as a system sheet (prototype `.a1-sheetcard`).
     @State private var privacySheet = false
+    /// Local story episode (RADIO 23 / 本机工作室): App injects it; no row when absent.
+    @Environment(\.localEpisode) private var localEpisode
+    @State private var showsEpisode = false
 
     private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
     private var isSample: Bool { L01Live.provider == nil && CheinData.showsSample("home") }
@@ -51,6 +54,7 @@ struct HomePage: View {
                     exploreButton
                         .padding(.bottom, L01A1.gap + 4)
                     ticketRow
+                    if localEpisode != nil { episodeRow }
                     recoSection
                     nearbySection
                     if isSample { seasonSection }
@@ -73,6 +77,7 @@ struct HomePage: View {
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
         }
+        .fullScreenCover(isPresented: $showsEpisode) { localEpisode?() }
         .onAppear { if isSample && state == "privacy" { privacySheet = true } }
         // `invite-banner`: 林夏's push banner over home (fixture only — L01 has no live invite source).
         .l01InviteBanner(isActive: isSample && state == "invite-banner")
@@ -280,6 +285,25 @@ struct HomePage: View {
                 .accessibilityIdentifier("home.tickets")
             }
         }
+    }
+
+    /// Studio integration (wave-1224 B1): the local episode entry the studio branch had on the old home menu,
+    /// carried as one standard A1 row until the studio entry is reviewed in HTML.
+    private var episodeRow: some View {
+        L01A1Group {
+            L01A1Row(
+                tile: "radio.fill",
+                tint: CheinPaper.seal,
+                title: CheinCopy(zh: "零点以前的回声", en: "Echoes Before Midnight").text(lang),
+                value: "RADIO 23",
+                titleWeight: .regular
+            ) {
+                taps += 1
+                showsEpisode = true
+            }
+            .accessibilityIdentifier("home.radio")
+        }
+        .padding(.top, L01A1.gap)
     }
 
     // MARK: 推荐主题 (`.a1-rail .a1-tcard`)
