@@ -76,6 +76,8 @@ import UIKit
                         HomeHeroHeaderSectionView(
                             nickname: viewerNickname,
                             selectedCity: localSelectedCity ?? selectedCity,
+                            valueLine: GrowthLines.homeValueLine(prices: (model.sections[.recommended] ?? []).prefix(10)
+                                .map { $0.amount.map { NSDecimalNumber(decimal: $0).doubleValue } }),
                             isNationwide: localIsNationwide,
                             isMerchantViewer: viewerIsMerchant,
                             avatarSource: viewerAvatar,

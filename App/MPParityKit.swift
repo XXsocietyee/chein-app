@@ -66,6 +66,8 @@ struct MPParityBindings {
     var passRedeemEnabled: (@MainActor () async -> Bool)?
     /// Theme checkout (`self-play-checkout`): pass coverage of one topic + on-sale city passes that cover it.
     var passCheckoutCover: (@MainActor (_ topicID: Int) async -> PassCheckoutCover?)?
+    /// r17-L24 c8 P1-4: topic detail pass saving line (server `standaloneTotal` / `savingAmount` only).
+    var passAnchor: (@MainActor (_ topicID: Int) async -> PassAnchor?)?
     /// Order detail (`subpackageMember/orderinfo?id=`), used by gift claim "view" when the claim returned a registration.
     var orderDetail: (@MainActor (_ registrationID: String) -> AnyView)?
 
