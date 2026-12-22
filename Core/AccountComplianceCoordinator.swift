@@ -388,10 +388,12 @@ public struct AccountMarketingReadIntent {
     }
     /// P0-6: an APPLE account (no bound phone) re-authenticates with Sign in with Apple instead of an SMS code.
     /// The view passes the fresh credential; nothing is sent until the user confirms on the review step.
-    public func prepareAppleReview(identityToken: String, authorizationCode: String?, intent: AccountDeregistrationIntent? = nil) {
+    /// st-account-delete: `rawNonce` is the one-time value whose SHA-256 went into this Apple request.
+    public func prepareAppleReview(identityToken: String, authorizationCode: String?, rawNonce: String? = nil,
+                                   intent: AccountDeregistrationIntent? = nil) {
         guard acceptsDeregistrationIntent(intent), !state.busy, noticeAccepted, state.localCancellationConsent.allowsNewConsent,
               state.step == .verify, state.status?.verifiesWithApple == true else { return }
-        guard let proof = DeregistrationAppleProof(identityToken: identityToken, authorizationCode: authorizationCode) else {
+        guard let proof = DeregistrationAppleProof(identityToken: identityToken, authorizationCode: authorizationCode, rawNonce: rawNonce) else {
             reviewAppleProof = nil
             state.error = Self.appleReauthFailed
             changed()
@@ -574,7 +576,8 @@ public struct AccountMarketingReadIntent {
         if outcome == nil, let refusal {
             state.step = .verify
             state.smsSent = false
-            state.error = usedApple ? Self.appleReauthRejected : refusal
+            // st-account-delete: DEREGISTER_APPLE_WRONG_ACCOUNT keeps its own text; other Apple refusals the generic one.
+            state.error = usedApple && refusal != AccountDeleteRefusal.wrongAccountKey ? Self.appleReauthRejected : refusal
             changed()
             return
         }

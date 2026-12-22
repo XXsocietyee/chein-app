@@ -44,6 +44,18 @@ import SwiftUI
     shell.fill(messages: { _ in AnyView(EmptyView()) }, pet: { _ in AnyView(EmptyView()) })
     #expect(shell.slots != nil)
     #expect(shell.slots?.channel == nil)
+    #expect(shell.slots?.notice == nil)
+}
+
+@MainActor
+@Test func aSheetInFrontPausesTheGame() {
+    let shell = CheinCityShell()
+    #expect(!shell.held)
+    shell.hold(true)
+    #expect(shell.held)
+    #expect(!CheinCityShellRules.gameRuns(settled: .story, held: true))
+    #expect(CheinCityShellRules.gameRuns(settled: .story, held: false))
+    #expect(!CheinCityShellRules.gameRuns(settled: .pet, held: false))
 }
 
 @Test func theStoryCanBeSwipedFromItsEdges() async {

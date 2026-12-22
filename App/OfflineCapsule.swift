@@ -1,3 +1,4 @@
+import CheinRoute
 import Network
 import Observation
 import SwiftUI
@@ -107,23 +108,48 @@ struct OfflineCapsule: View {
 extension View {
     /// Shown on the root shells under the navigation bar.
     /// Inset, not overlay: pages lay out below the banner, so it never covers a header, back button or tabs.
+    /// QA-227: a navigation stack's bar does not move for an inset outside the stack, so the banner covered the back
+    /// button of every page with a system bar (topic, 推荐主题). Each stack now shows it under its own bar
+    /// (`cheinTopBanner`); the shell inset stays only while no stack is on screen (pages with their own header).
     func offlineCapsule(_ reachability: NetworkReachability) -> some View {
-        safeAreaInset(edge: .top, spacing: 0) {
-            if reachability.isOffline {
-                // QA-247: the root banner sits over every page and cannot tell whether that page shows cached content;
-                // `lastConnectedAt` is when the network was last up, not a cache time. A cache time is shown only by a
-                // page that renders cached content (it passes its own `cachedAt`).
-                OfflineCapsule(
-                    cachedAt: nil,
-                    stillOffline: reachability.stillOfflineAfterRecheck,
-                    onRetry: { _ = reachability.recheck() }
-                )
-                .padding(.horizontal, CYSpacing.md)
-                .padding(.vertical, CYSpacing.xs)
-                .transition(.opacity)
-                .accessibilitySortPriority(100)
+        modifier(OfflineCapsuleInset(reachability: reachability))
+    }
+}
+
+struct OfflineCapsuleInset: ViewModifier {
+    let reachability: NetworkReachability
+    @State private var stackShowsBanner = false
+
+    func body(content: Content) -> some View {
+        let offline = reachability.isOffline
+        let stillOffline = reachability.stillOfflineAfterRecheck
+        let stackBanner: CheinTopBanner? = offline ? CheinTopBanner({ Self.banner(reachability, stillOffline: stillOffline) }) : nil
+        return content
+            .environment(\.cheinTopBanner, stackBanner)
+            .onPreferenceChange(CheinStackShowsTopBanner.self) { stackShowsBanner = $0 }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if Self.shellShowsBanner(offline: offline, stackShowsBanner: stackShowsBanner) {
+                    Self.banner(reachability, stillOffline: stillOffline)
+                }
             }
-        }
-        .animation(CYMotion.fade, value: reachability.isOffline)
+            .animation(CYMotion.fade, value: offline)
+    }
+
+    /// QA-227: the shell draws the banner only when no stack on screen draws it under its bar.
+    static func shellShowsBanner(offline: Bool, stackShowsBanner: Bool) -> Bool { offline && !stackShowsBanner }
+
+    static func banner(_ reachability: NetworkReachability, stillOffline: Bool) -> some View {
+        // QA-247: the root banner sits over every page and cannot tell whether that page shows cached content;
+        // `lastConnectedAt` is when the network was last up, not a cache time. A cache time is shown only by a
+        // page that renders cached content (it passes its own `cachedAt`).
+        OfflineCapsule(
+            cachedAt: nil,
+            stillOffline: stillOffline,
+            onRetry: { _ = reachability.recheck() }
+        )
+        .padding(.horizontal, CYSpacing.md)
+        .padding(.vertical, CYSpacing.xs)
+        .transition(.opacity)
+        .accessibilitySortPriority(100)
     }
 }

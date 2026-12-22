@@ -191,12 +191,30 @@ final class L01FrameLive: L01FrameData {
     func l01Roam() async -> CheinLoad<L01LiveRoam> {
         guard let session else { return .failed(message: "") }
         async let topicsRead = roamTopics(session)
-        async let activitiesRead = try? session.activities(page: 1, keyword: "")
+        async let activitiesRead = roamNearby(session)
         let topics: [DiscoveryTopicTemplate]? = await topicsRead
-        let rows: [ActivitySummary]? = await activitiesRead
-        guard topics != nil || rows != nil else { return .failed(message: "") }
+        let nearby: [L01LiveActivity]? = await activitiesRead
+        guard topics != nil || nearby != nil else { return .failed(message: "") }
         let tickets: [L01LiveTemplate] = (topics ?? []).prefix(3).map(L01FrameLive.theme)
-        let activities: [L01LiveActivity] = (rows ?? []).prefix(6).map { row in
+        let activities: [L01LiveActivity] = nearby ?? []
+        let value = L01LiveRoam(tickets: tickets, activities: activities)
+        return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
+    }
+
+    private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {
+        guard session.isConfigured else { return nil }
+        return try? await session.discoveryTopicTemplates()
+    }
+
+    /// QA-206: 附近活动 shows the same nearby activities as 首页 (`homeFeedReader` .nearby, guests included); the public
+    /// activity list is the fallback only when that read is unavailable or fails. `nil` = both reads failed.
+    private func roamNearby(_ session: AppSession) async -> [L01LiveActivity]? {
+        let reader = session.homeFeedReader
+        if session.restorationFinished, reader.isConfigured, let items = try? await reader.section(.nearby) {
+            return Self.roamActivities(items)
+        }
+        guard let rows: [ActivitySummary] = try? await session.activities(page: 1, keyword: "") else { return nil }
+        return rows.prefix(6).map { row in
             L01LiveActivity(
                 id: String(row.id),
                 title: row.name,
@@ -207,13 +225,26 @@ final class L01FrameLive: L01FrameData {
                 productType: row.productType
             )
         }
-        let value = L01LiveRoam(tickets: tickets, activities: activities)
-        return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
     }
 
-    private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {
-        guard session.isConfigured else { return nil }
-        return try? await session.discoveryTopicTemplates()
+    /// QA-206: the 首页 附近 rail's activities as 附近活动 cards (topics stay on 首页), at most 6, first occurrence kept.
+    static func roamActivities(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
+        var seen = Set<Int>()
+        var rows: [L01LiveActivity] = []
+        for item in items {
+            guard case .activity(let id) = item.id, seen.insert(id).inserted else { continue }
+            rows.append(L01LiveActivity(
+                id: String(id),
+                title: item.name,
+                startDate: item.startDate ?? "",
+                place: L01FrameLive.nonempty(item.place) ?? "",
+                distanceMeters: item.distanceMeters,
+                coverURL: L01FrameLive.nonempty(item.imageURL),
+                productType: item.productType
+            ))
+            if rows.count == 6 { break }
+        }
+        return rows
     }
 
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)

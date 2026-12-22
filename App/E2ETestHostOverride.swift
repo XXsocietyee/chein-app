@@ -4,13 +4,39 @@ import QuestifyCore
 #endif
 
 #if DEBUG
-/// DEBUG-only end-to-end override. `--e2e-test-host <url>` admits exactly one TEST host and
-/// nothing else; Release builds compile none of this. The shipped reviewed composition is
+/// DEBUG-only end-to-end override. `--e2e-test-host <url>` admits the default TEST host or another port of that same
+/// TEST machine; any other value stops the app. Release builds compile none of this. The shipped reviewed composition is
 /// reused unchanged, and only the outgoing production host is rewritten to the TEST host,
 /// after every reviewed route guard has run. The session realm is separate from production.
 enum E2ETestHostOverride {
     static let testHost = "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
     static let realm = "cn-e2e-test"
+    private static let defaultPort = "8120"
+
+    /// The TEST server of this launch: the default one, or the same machine on another port
+    /// (`https://<4 digits>-<same name>`). nil = any other value, or no value after the argument.
+    static func admittedHost(arguments: [String]) -> String? {
+        guard let i = arguments.firstIndex(of: "--e2e-test-host") else { return testHost }
+        guard arguments.indices.contains(i + 1) else { return nil }
+        let value = arguments[i + 1]
+        let port = String(value.dropFirst("https://".count).prefix(defaultPort.count))
+        guard port.utf8.count == defaultPort.utf8.count, port.utf8.allSatisfy({ (0x30...0x39).contains($0) }),
+              value == testHost.replacingOccurrences(of: "https://\(defaultPort)-", with: "https://\(port)-")
+        else { return nil }
+        return value
+    }
+
+    /// Why this launch must stop, or nil. An unknown TEST address never falls back to the build's own server.
+    static func refusal(arguments: [String]) -> String? {
+        guard !arguments.contains("--debug-use-production"), admittedHost(arguments: arguments) == nil else { return nil }
+        return "--e2e-test-host is not a known TEST address. Copy it from the QA brief. No request was sent."
+    }
+
+    /// Each TEST server has its own accounts, so each keeps its own saved login: one server's 401 must not remove
+    /// the other's session. The default server keeps the original realm.
+    static func storageRealm(host: String) -> String {
+        host == testHost ? realm : "\(realm)-\(host.dropFirst("https://".count).prefix(defaultPort.count))"
+    }
 
     /// True when this DEBUG process was launched against the TEST host. Requests still name the production base URL
     /// and are rewritten in `E2ETestHostTransport`, so host-based switches use this to judge the real target.
@@ -23,30 +49,30 @@ enum E2ETestHostOverride {
 
     /// QA 2026-12-19 (QA-001): a DEBUG build talks to TEST by default, so tapping the icon, a Maestro relaunch
     /// without arguments or a cold-start deep link can never reach production. Production from DEBUG needs the
-    /// explicit `--debug-use-production` argument. `--e2e-test-host` with a different host still selects nothing.
+    /// explicit `--debug-use-production` argument. An unknown `--e2e-test-host` stops the app (`refusal`).
     static func usesTestHost(arguments: [String]) -> Bool {
         if arguments.contains("--debug-use-production") { return false }
-        if let i = arguments.firstIndex(of: "--e2e-test-host") {
-            return arguments.indices.contains(i + 1) && arguments[i + 1] == testHost
-        }
-        return true
+        return admittedHost(arguments: arguments) != nil
     }
 
     @MainActor static func selected(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppCompositionRoot? {
-        guard !hostedByXCTest, usesTestHost(arguments: arguments) else { return nil }
+        guard !hostedByXCTest else { return nil }
+        if let reason = refusal(arguments: arguments) { fatalError(reason) }
+        guard usesTestHost(arguments: arguments), let host = admittedHost(arguments: arguments) else { return nil }
         let build = RegionalLaunchConfiguration.BuildMetadata(
             market: RegionalMarket.china.rawValue,
             baseURL: ReviewedMarketLaunch.chinaProductionBaseURL,
             bundleIdentifier: Bundle.main.bundleIdentifier,
-            realm: realm
+            realm: storageRealm(host: host)
         )
-        let transport: () -> any HTTPTransport = { E2ETestHostTransport(underlying: URLSessionTransport()) }
+        let transport: () -> any HTTPTransport = { E2ETestHostTransport(underlying: URLSessionTransport(), host: host) }
         return RegionalLaunchConfiguration.shippedComposition(build: build, makeTransport: transport)
     }
 }
 
 struct E2ETestHostTransport: HTTPTransport {
     let underlying: any HTTPTransport
+    let host: String
 
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         // QA-210: --e2e-force-offline simulates offline for the transport too, not only the banner.
@@ -54,7 +80,7 @@ struct E2ETestHostTransport: HTTPTransport {
         var outgoing = request
         if let url = request.url?.absoluteString, url.hasPrefix(ReviewedMarketLaunch.chinaProductionBaseURL) {
             let rest = url.dropFirst(ReviewedMarketLaunch.chinaProductionBaseURL.count)
-            outgoing.url = URL(string: E2ETestHostOverride.testHost + "/" + rest)
+            outgoing.url = URL(string: host + "/" + rest)
         } else if request.url?.host?.lowercased() == "www.chengyinhub.com" {
             throw APIError.notConfigured
         }

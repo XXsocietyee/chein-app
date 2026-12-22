@@ -58,7 +58,7 @@ struct L01LoginConsent: View {
                 CheinConsentItem(
                     id: "location", systemImage: "mappin", tint: CheinPaper.seal,
                     title: CheinCopy(zh: "位置", en: "Location").text(lang),
-                    body: CheinCopy(zh: "到站核验和附近活动。只在游戏中使用，可随时关闭。", en: "Checking in at stops and nearby events. Only used in play; turn it off any time.").text(lang)
+                    body: CheinCopy(zh: "首页城市、附近内容、到点打卡、现场玩法和漫游记录。只有你开启共享，其他玩家才能看到；可随时关闭。", en: "Home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing. Turn it off any time.").text(lang)
                 ),
                 CheinConsentItem(
                     id: "phone", systemImage: "iphone", tint: CheinPaper.tileGreen,

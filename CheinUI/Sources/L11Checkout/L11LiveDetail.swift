@@ -1,0 +1,451 @@
+import CheinRoute
+import SwiftUI
+import CheinDesign
+import CheinAssets
+
+// QA-201: `activity-detail` and `official-detail` in the live app. The same paper layout as `ActivityDetailView` /
+// `OfficialDetailView` (stamp hero, kicker, stats, `.r2-list` rows, one primary in the bottom dock), filled only from
+// the server read. A section whose fields the server did not send is left out.
+
+/// The https cover over a paper stamp; nothing until it loads (the stamp keeps its own fill).
+struct L11LiveCover: View {
+    let url: String?
+
+    static func remote(_ raw: String?) -> URL? {
+        guard let raw else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.lowercased().hasPrefix("https://"), let url = URL(string: text) else { return nil }
+        return url
+    }
+
+    var body: some View {
+        if let remote = Self.remote(url) {
+            AsyncImage(url: remote) { phase in
+                if let image = phase.image {
+                    Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }
+                        .clipped()
+                } else {
+                    Color.clear
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Page state of one live detail read. `loading` until the first answer; `missingParam` when the link has no usable id
+/// (no request is sent).
+enum L11LivePhase<Value: Sendable & Equatable>: Equatable {
+    case missingParam
+    case loading
+    case read(L11LiveRead<Value>)
+
+    /// The `activityState` / `officialState` word the shell states of the preview pages use.
+    var stateWord: String {
+        switch self {
+        case .missingParam: "missing-param"
+        case .loading: "loading"
+        case .read(.failed): "error"
+        case .read(.notFound): "empty"
+        case .read(.clubOnly): "gate"
+        case .read(.cancelled): "cancelled"
+        case .read(.loaded): "normal"
+        }
+    }
+}
+
+struct L11LiveDetailRoot: View {
+    static let registrationPage = "l11-live-registration"
+
+    let pageID: String
+    let rawID: String?
+    let data: any L11CheckoutData
+    @State private var path: [L11Dest] = []
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinLaneStack(path: $path) {
+            L11LiveDetailPage(pageID: pageID, id: L11LiveIDs.valid(rawID), data: data) { path.append($0) }
+        } destination: { dest in
+            destination(dest)
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ dest: L11Dest) -> some View {
+        if dest.id == Self.registrationPage, let flow = data.registration(activityID: dest.params["id"] ?? "") {
+            flow
+        } else {
+            CheinRoutedPage(id: dest.id, state: dest.state, params: dest.params) {
+                L11Scroll {
+                    L11Status(systemImage: "doc.text", title: CheinCopy(zh: "页面暂时无法打开", en: "This page can’t be opened right now").text(lang))
+                }
+                .l11Nav(title: "", showsTitle: false, back: { if !path.isEmpty { path.removeLast() } }, trailing: { EmptyView() })
+            }
+        }
+    }
+}
+
+struct L11LiveDetailPage: View {
+    let pageID: String
+    let id: String?
+    let data: any L11CheckoutData
+    let go: (L11Dest) -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    @State private var activity: L11LivePhase<L11LiveActivity> = .loading
+    @State private var official: L11LivePhase<L11LiveOfficialEvent> = .loading
+    @State private var loads = 0
+    @State private var reloading = false
+    /// Sign-in state of the last read; coming back signed in (or out) reads the event again for the new viewer.
+    @State private var readAsSignedIn: Bool?
+
+    private var isOfficial: Bool { pageID == "official-detail" }
+    private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
+    private var hidesTools: Bool { stateWord != "normal" }
+
+    var body: some View {
+        L11Scroll {
+            content
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !hidesTools { dock }
+        }
+        .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) { EmptyView() }
+        .task(id: loads) { await load() }
+        .onAppear {
+            if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
+        }
+    }
+
+    private func back() {
+        if let localBack { localBack() }
+        else if isPresented { dismiss() }
+        else if !CheinRoute.exitRoute() { dismiss() }
+    }
+
+    private func load() async {
+        guard let id else {
+            activity = .missingParam
+            official = .missingParam
+            return
+        }
+        let signedIn = data.isSignedIn
+        if isOfficial {
+            let result = await data.officialEvent(id: id)
+            guard !Task.isCancelled else { return }
+            official = .read(result)
+        } else {
+            let result = await data.activity(id: id)
+            guard !Task.isCancelled else { return }
+            activity = .read(result)
+        }
+        readAsSignedIn = signedIn
+        reloading = false
+    }
+
+    private func retry() {
+        guard !reloading else { return }
+        reloading = true
+        loads += 1
+    }
+
+    // MARK: states
+
+    @ViewBuilder
+    private var content: some View {
+        switch stateWord {
+        case "loading":
+            L11Skeleton()
+        case "error":
+            L11Status(
+                systemImage: "wifi.slash",
+                title: t("活动没能打开", "Couldn’t open this event"),
+                detail: t("检查网络后重试", "Check your connection and try again"),
+                actionTitle: t("重试", "Try again"),
+                busy: reloading,
+                action: retry
+            )
+        case "empty":
+            L11Status(
+                systemImage: "calendar",
+                title: t("活动不存在", "Event not found"),
+                detail: t("可能已被主办方删除", "The host may have removed it")
+            )
+        case "missing-param":
+            L11Status(
+                systemImage: "link",
+                title: t("链接不完整", "Incomplete link"),
+                detail: t("换个入口再试", "Try opening it another way")
+            )
+        case "cancelled":
+            L11Status(
+                systemImage: "xmark.circle",
+                title: t("主办方已取消", "Cancelled by the host"),
+                detail: t("这场活动不再开放报名", "This event is no longer open for sign-up")
+            )
+        case "gate":
+            L11Status(
+                systemImage: "lock.fill",
+                title: t("俱乐部成员活动", "Members-only event"),
+                detail: gateMessage ?? t("加入俱乐部后查看", "Join the club to see it")
+            )
+        default:
+            if case .read(.loaded(let value)) = official, isOfficial {
+                L11LiveOfficialBody(event: value)
+            } else if case .read(.loaded(let value)) = activity {
+                L11LiveActivityBody(activity: value)
+            }
+        }
+    }
+
+    private var gateMessage: String? {
+        if case .read(.clubOnly(let message)) = activity, let message, !message.isEmpty { return message }
+        return nil
+    }
+
+    // MARK: dock
+
+    private var action: L11LiveAction? {
+        if isOfficial, case .read(.loaded(let value)) = official { return value.action }
+        if !isOfficial, case .read(.loaded(let value)) = activity { return value.action }
+        return nil
+    }
+
+    @ViewBuilder
+    private var dock: some View {
+        switch action {
+        case .signIn?:
+            L11Dock {
+                L11DockButton(title: t("登录后报名", "Sign in to sign up")) { go(L11Dest("login")) }
+                    .accessibilityIdentifier("activity.signin")
+            }
+        case .signUp?:
+            L11Dock {
+                L11DockButton(title: t("立即报名", "Sign up")) {
+                    guard let id else { return }
+                    go(L11Dest(L11LiveDetailRoot.registrationPage, params: ["id": id]))
+                }
+                .accessibilityIdentifier("activity.signup")
+            }
+        case .signedUp?:
+            L11Dock {
+                L11DockButton(title: t("查看报名", "View my ticket")) { go(L11Dest("ticket-wallet")) }
+            }
+        case .unavailable(let reason)?:
+            L11Dock {
+                L11DockButton(title: reason.text(lang), enabled: false) {}
+                    .accessibilityIdentifier("activity.signup.unavailable")
+            }
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}
+
+enum L11LiveStageWord {
+    static func word(_ stage: L11LiveStage, server: String?, lang: CheinLang) -> String {
+        switch stage {
+        case .open:
+            if let server, !server.isEmpty { return server }
+            return L11TextPair.text(lang, zh: "报名中", en: "Open")
+        case .upcoming: return L11TextPair.text(lang, zh: "即将开始", en: "Starting soon")
+        case .full: return L11TextPair.text(lang, zh: "已满员", en: "Full")
+        case .ended: return L11TextPair.text(lang, zh: "已结束", en: "Ended")
+        case .cancelled: return L11TextPair.text(lang, zh: "已取消", en: "Cancelled")
+        case .paused: return L11TextPair.text(lang, zh: "已暂停", en: "Paused")
+        }
+    }
+
+    static func tone(_ stage: L11LiveStage) -> Color {
+        switch stage {
+        case .open: CheinPaper.jade
+        case .upcoming, .full, .paused: CheinPaper.warn
+        case .ended: CheinPaper.ink3
+        case .cancelled: CheinPaper.danger
+        }
+    }
+
+    static func seal(_ title: String) -> String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines).first.map(String.init) ?? "城"
+    }
+}
+
+// MARK: - Activity
+
+struct L11LiveActivityBody: View {
+    let activity: L11LiveActivity
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L11PaperHero(picture: "", seal: L11LiveStageWord.seal(activity.name), title: activity.name, sub: activity.dateText,
+                         coverURL: activity.coverURL) {
+                L11Kicker(status: L11LiveStageWord.word(activity.stage, server: activity.statusText, lang: lang),
+                          tone: L11LiveStageWord.tone(activity.stage), words: [activity.category].compactMap { $0 })
+            } meta: {
+                EmptyView()
+            }
+            if activity.stage == .cancelled {
+                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Cancelled by the host"))
+                    .padding(.top, 22)
+            }
+            if !stats.isEmpty {
+                CheinPaperStats(stats).padding(.top, 22)
+            }
+            whenWhere
+            if let about = activity.about {
+                CheinPaperSection(t("关于", "About"))
+                Text(about)
+                    .font(.chein(.body))
+                    .lineSpacing(5)
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinPaperMetric.side)
+            }
+            if let host = activity.host {
+                CheinPaperSection(activity.hostIsShop ? t("主办方", "Host") : t("主理人", "Organizer"))
+                CheinPaperList {
+                    CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : nil, chevron: false, titleWeight: .semibold) {
+                        L11Avatar(name: host, index: 0)
+                            .scaleEffect(40 / CheinHit.minimum)
+                            .frame(width: 40, height: 40)
+                    }
+                }
+            }
+            if !activity.tickets.isEmpty {
+                CheinPaperSection(t("票种", "Tickets"))
+                CheinPaperList {
+                    ForEach(Array(activity.tickets.enumerated()), id: \.element.id) { index, ticket in
+                        CheinPaperRow(ticket.name, subtitle: ticketMeta(ticket), chevron: false, separator: index == 0 ? nil : 16,
+                                      titleWeight: .semibold) {
+                            EmptyView()
+                        } trailing: {
+                            if let price = ticket.price {
+                                Text(price > 0 ? L11Money.plain(price) : t("免费", "Free"))
+                                    .font(.chein(.body, weight: .bold))
+                                    .foregroundStyle(ticket.soldOut || ticket.closed ? CheinPaper.ink3 : CheinPaper.ink)
+                                    .monospacedDigit()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// `R2.stats`: only the numbers the server sent. 起价 is the lowest known price of a ticket still open.
+    private var stats: [CheinPaperStat] {
+        var items: [CheinPaperStat] = []
+        if let joined = activity.joined { items.append(CheinPaperStat(t("已报名", "Going"), value: "\(joined)")) }
+        if let rating = activity.rating { items.append(CheinPaperStat(t("评分", "Rating"), value: rating)) }
+        let prices = activity.tickets.filter { !$0.closed }.compactMap(\.price)
+        if let from = prices.min() {
+            items.append(CheinPaperStat(t("起价", "From"), value: from > 0 ? L11Money.plain(from) : t("免费", "Free")))
+        }
+        return items
+    }
+
+    @ViewBuilder
+    private var whenWhere: some View {
+        if activity.dateText != nil || activity.place != nil {
+            CheinPaperSection(t("时间与地点", "When and where"))
+            CheinPaperList {
+                if let date = activity.dateText {
+                    CheinPaperRow(date, chevron: false, titleWeight: .semibold) { CheinPaperLeadIcon("calendar") }
+                }
+                if let place = activity.place {
+                    CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: false,
+                                  separator: activity.dateText == nil ? nil : 70, titleWeight: .semibold) {
+                        CheinPaperLeadIcon("mappin")
+                    }
+                }
+            }
+        }
+    }
+
+    private func ticketMeta(_ ticket: L11LiveTicket) -> String? {
+        var parts: [String] = []
+        if let when = ticket.when { parts.append(when) }
+        if ticket.soldOut { parts.append(t("已售罄", "Sold out")) }
+        else if let left = ticket.left { parts.append(t("剩余 \(left) 张", "Remaining \(left)")) }
+        if ticket.closed && !ticket.soldOut { parts.append(t("报名已截止", "Sign-up closed")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}
+
+// MARK: - Official event
+
+struct L11LiveOfficialBody: View {
+    let event: L11LiveOfficialEvent
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L11PaperHero(picture: "", seal: L11LiveStageWord.seal(event.title), title: event.title, sub: event.subtitle,
+                         coverURL: event.coverURL) {
+                L11Kicker(status: L11LiveStageWord.word(event.stage, server: nil, lang: lang),
+                          tone: L11LiveStageWord.tone(event.stage),
+                          words: [t("城瘾官方", "Chein official")] + [event.city].compactMap { $0 })
+            } meta: {
+                if let date = event.dateText {
+                    Label {
+                        Text(date).monospacedDigit()
+                    } icon: {
+                        Image(systemName: "calendar").foregroundStyle(CheinPaper.ink2)
+                    }
+                    .font(.chein(.subhead, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink)
+                    .padding(.top, 10)
+                }
+            }
+            if let notice = event.notice {
+                L11StatusRow(symbol: event.stage == .paused ? "pause.circle" : "exclamationmark.triangle",
+                             tint: CheinPaper.warn, title: notice)
+                    .padding(.top, 22)
+            }
+            if !stats.isEmpty {
+                CheinPaperStats(stats).padding(.top, 22)
+            }
+            if let story = event.story {
+                CheinPaperSection(t("活动介绍", "Highlights"))
+                Text(story)
+                    .font(.chein(.body))
+                    .lineSpacing(5)
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinPaperMetric.side)
+            }
+            if !event.missions.isEmpty {
+                CheinPaperSection(t("任务", "Tasks"))
+                CheinPaperList {
+                    ForEach(Array(event.missions.enumerated()), id: \.element.id) { index, mission in
+                        CheinPaperRow(mission.title, subtitle: mission.detail, chevron: false, separator: index == 0 ? nil : 70,
+                                      titleWeight: .semibold) {
+                            CheinPaperLeadIcon(mission.done == true ? "checkmark.seal.fill" : "flag")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var stats: [CheinPaperStat] {
+        var items: [CheinPaperStat] = []
+        if let joined = event.participants { items.append(CheinPaperStat(t("参与", "Joined"), value: "\(joined)")) }
+        if !event.missions.isEmpty { items.append(CheinPaperStat(t("任务", "Tasks"), value: "\(event.missions.count)")) }
+        return items
+    }
+
+    private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}

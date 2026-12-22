@@ -195,6 +195,8 @@ import QuestifyCore
     static func register(_ session: AppSession) {
         CloudB3SessionBridge.installChallengePOIWriter(for: session)
         CheinData.register(L20PlayData.self, L20PlayLive(session: session))
+        // #613: the walk kit's distance path waits for the usage agreement like every other location read.
+        L20LocationAgreement.ensure = { await UsageConsentLocationGate.ensure() }
         // Wave 2: the L19 play lane registers with L20 so `CheinDataLiveRegistry` needs no new line.
         L19GamesLiveRegistration.register(session)
     }

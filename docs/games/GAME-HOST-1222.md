@@ -16,7 +16,7 @@ This file says what the app adds around them. It is the shared brief for G1 to G
 6. **System controls first:** share sheet, alert, sheet, list, text field. No hand-built copies. Buttons, not swipes.
    Black, white and grey; red only for errors. Every new string in Chinese and English (`CheinCopy`), short and plain.
 7. **Do not change** `L19Session.localGameAllowed`, `cityGameAllowed`, `CheinCityGames.previewBuild`, `CheinDesign`,
-   `play-session`'s real plays, the `play-hub` redirect, or `L19GamePlayHUD` and `L19PlayMenu.swift` (another agent's).
+   `play-session`'s real plays, the `play-hub` redirect, or `L19TeamPanel.swift` and `L19PlayMenu.swift` (another agent's).
 8. **Small edits in shared files.** Put each feature in its own new file. In `L19GameShell.swift`, `L19Root.swift` and
    `AboutScreen.swift` add only the few lines that attach it, because several agents work here at once.
 9. **Say only what is true.** No "saved" before it is saved, no "sent" before the server answered.
@@ -104,7 +104,9 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 
 - Owner, 12-22: City Orienteering becomes three screens, 消息 / Messages · 故事 / Story · 宠物 / Pet, plus an in-game channel.
   Story is the owner's page, unchanged. The two side screens and the channel button come from the lane that draws them:
-  `CheinCityShell.shared.fill(messages:pet:channel:)`, once at launch. Until then the game opens as a single screen.
+  `CheinCityShell.shared.fill(messages:pet:channel:notice:)`, at launch. Until then the game opens as a single screen. A second
+  call (the channel once the server allows it) keeps an open game page. `notice` is drawn under the bar over all three screens.
+- A sheet in front of the game pauses it with `.cheinHoldsCityGame(while: sheetIsOpen)`: the same pause as behind another screen.
 - `L19CityPager` is the system page view controller. A visit starts on Story. The segmented control in the bar always works;
   Messages and Pet can be swiped anywhere, Story from the left and right edge. No swipe starts in the middle of Story: a
   sideways drag there turns the game's own pages, and its maps, dice, pictures and pet are dragged too.
