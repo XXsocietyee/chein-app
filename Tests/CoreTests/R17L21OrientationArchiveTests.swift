@@ -37,4 +37,17 @@ final class R17L21OrientationArchiveTests: XCTestCase {
         let view = try String(contentsOf: root.appendingPathComponent("App/PlayExperienceView.swift"), encoding: .utf8)
         XCTAssertTrue(view.contains("PlayOrientationOfflineArchiveList(model: model)"))
     }
+
+    /// r17 self-check 8: the read-only copy keeps the load-error retry, and the copy is one encrypted slot per run
+    /// replaced on every live read (bounded by `PlayEncryptedSlot.limit`), never an append-only cache.
+    func testOfflineArchiveKeepsRetryAndStaysBounded() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let views = try String(contentsOf: root.appendingPathComponent("App/FreeExplorationViews.swift"), encoding: .utf8)
+        let list = try XCTUnwrap(views.range(of: "struct PlayOrientationOfflineArchiveList").map { String(views[$0.lowerBound...].prefix(2_000)) })
+        XCTAssertTrue(list.contains("Button(\"playx.refresh\")"))
+        XCTAssertTrue(list.contains("await model.load()"))
+        let recovery = try String(contentsOf: root.appendingPathComponent("Core/PlayDurableRecovery.swift"), encoding: .utf8)
+        XCTAssertTrue(recovery.contains("storyArchiveSlot.write(encode(archive), replacing: current)"))
+        XCTAssertTrue(recovery.contains("private static let limit = 262_144"))
+    }
 }

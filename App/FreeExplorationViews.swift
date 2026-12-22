@@ -441,6 +441,12 @@ struct FreeExplorationStoreName: View {
             List {
                 Section {
                     Text("playFree.archive.readOnly").font(.subheadline).foregroundStyle(.secondary)
+                    // r17 self-check 8: the old load-error retry stays reachable while the copy is shown
+                    // (mini program: the same banner carries 「重试」), so one failed load never strands the player here.
+                    if model.available {
+                        Button("playx.refresh") { if model.phase != .submitting { Task { await model.load() } } }
+                            .accessibilityIdentifier("playx.offlineArchive.retry")
+                    }
                 }
                 ForEach(archive.chapters) { chapter in
                     Section {
