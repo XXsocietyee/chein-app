@@ -1159,6 +1159,7 @@ struct L17TopicDetail: View {
                     CheinPaperLeadIcon("ticket.fill")
                 }
                 .accessibilityLabel(Text(ticketLabel.text(lang)))
+                U3TopicRecordsEntryRow(topicLaneID: topicID, session: $session)
                 // Run counts are sample-only; the live contract carries no runs.
                 if !L17Live.isLive {
                     CheinPaperRow(L17Copy("游玩记录", "Run history").text(lang), subtitle: L17Copy("2 次 · 最近通关", "2 runs · cleared last time").text(lang), separator: 70, action: {

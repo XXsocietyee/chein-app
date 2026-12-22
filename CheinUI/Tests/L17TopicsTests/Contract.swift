@@ -16,6 +16,8 @@ enum L17TopicsContract {
         "template-shelf",
         "topic-detail",
         "topic-tickets",
+        "topic-records",
+        "topic-record",
         "my-templates"
     ]
 }

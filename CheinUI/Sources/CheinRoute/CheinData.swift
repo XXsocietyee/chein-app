@@ -1,4 +1,38 @@
 import Foundation
+import SwiftUI
+
+/// send-to-chat (u3, 12-22): what a share button hands to 发给朋友. A lane reads `@Environment(\.cheinSendToChat)`;
+/// nil where no host is installed (the page then keeps its own share sheet). Not for share buttons inside games.
+public struct CheinSendToChatRequest: Sendable, Equatable {
+    public enum Kind: String, Sendable { case theme, event, club, route, photo }
+    public let kind: Kind
+    public let id: String
+    public let title: String
+    public let line: String
+    /// A bundled prototype picture path or an https URL.
+    public let picture: String?
+    public let link: String?
+
+    public init(kind: Kind, id: String, title: String, line: String = "", picture: String? = nil, link: String? = nil) {
+        self.kind = kind
+        self.id = id
+        self.title = title
+        self.line = line
+        self.picture = picture
+        self.link = link
+    }
+}
+
+private enum CheinSendToChatKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable (CheinSendToChatRequest) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    public var cheinSendToChat: (@MainActor @Sendable (CheinSendToChatRequest) -> Void)? {
+        get { self[CheinSendToChatKey.self] }
+        set { self[CheinSendToChatKey.self] = newValue }
+    }
+}
 
 /// Live data for the native pages.
 ///

@@ -17,6 +17,8 @@ public enum L17Topics {
         CheinPageSpec(id: "template-shelf", title: "模板货架", states: ["normal", "loading", "empty", "error"]),
         CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline", "prep-done", "prep-night", "prep-loading", "prep-error", "prep-refused", "club-session", "club-ended"]),
         CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "open", "loading", "error", "empty"]),
+        CheinPageSpec(id: "topic-records", title: "走过的记录", states: ["normal", "many", "only-unfinished", "empty", "loading", "error", "more-error", "signed-out", "offline"]),
+        CheinPageSpec(id: "topic-record", title: "这一次", states: ["normal", "full", "untitled", "loading", "error", "replaying", "replay-failed"]),
         CheinPageSpec(id: "my-templates", title: "我的模板", states: ["normal", "favorites", "imported", "empty", "loading", "error", "signed-out"])
     ]
 }
@@ -212,6 +214,10 @@ struct L17TopicsPage: View {
             L17TopicDetail(session: $session)
         case "topic-tickets":
             L17TopicTickets(session: $session)
+        case "topic-records":
+            U3TopicRecordsView(session: $session)
+        case "topic-record":
+            U3TopicRecordsRecordView(session: $session)
         case "my-templates":
             if U3MyProjectsTemplatesGate.enabled { U3MyProjectsTemplatesRedirect(session: $session) } else {
             L17MyTemplates(session: $session)

@@ -4,6 +4,110 @@ import CheinDesign
 import CheinRoute
 import L17Topics
 
+/// u3 topic-records: the same Core reads as the retired `TopicThemeRecordsView` (`TopicSessionReader.themeHistory` /
+/// `.themeCard`: api/play/theme/history, api/play/theme/card) and the existing 再玩一次 binding (`PlayThemeReplayBridge`:
+/// api/play/theme/state, api/play/theme/replay). No new endpoint, no new field.
+@MainActor final class U3TopicRecordsLive: U3TopicRecordsData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    private func liveReader() throws -> TopicSessionReader {
+        guard let session else { throw U3TopicRecordsFailure.unavailable }
+        let reader: TopicSessionReader = session.topicReader
+        guard reader.isConfigured else { throw U3TopicRecordsFailure.unavailable }
+        return reader
+    }
+
+    func u3TopicRecordsHistory(topicID: Int, beforeSessionID: Int?) async throws -> U3TopicRecordsPage {
+        let reader = try liveReader()
+        do {
+            let page: TopicThemeHistoryPage = try await reader.themeHistory(topicID: topicID, beforeSessionID: beforeSessionID)
+            return U3TopicRecordsPage(runs: page.rows.map { Self.run($0) }, hasMore: page.hasMore)
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    func u3TopicRecordsCard(sessionID: Int) async throws -> U3TopicRecordsCard {
+        let reader = try liveReader()
+        do {
+            let card: TopicThemeCard = try await reader.themeCard(sessionID: sessionID)
+            return Self.card(card)
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    func u3TopicRecordsReplayAllowed(topicID: Int, sessionID: Int) async -> Bool {
+        guard let session, let binding = PlayThemeReplayBridge.binding(session: session, scope: .topic(topicID), topicID: topicID) else { return false }
+        return await binding.focus(sessionID: sessionID)
+    }
+
+    func u3TopicRecordsReplay(topicID: Int, sessionID: Int) async -> Bool {
+        guard let session, let binding = PlayThemeReplayBridge.binding(session: session, scope: .topic(topicID), topicID: topicID) else { return false }
+        // `replay()` acts on the run the last `focus` chose; focus this run first.
+        guard await binding.focus(sessionID: sessionID) else { return false }
+        return await binding.replay()
+    }
+
+    func u3TopicRecordsPlayPage(topicID: Int) -> AnyView? {
+        guard let session, topicID > 0 else { return nil }
+        return AnyView(SessionPlayRuntimeView(session: session, destination: .journey(.topic(topicID))))
+    }
+
+    private static func run(_ row: TopicThemeRecord) -> U3TopicRecordsRun {
+        let outcome: U3TopicRecordsOutcome
+        switch row.title {
+        case .server(let text): outcome = .titled(text)
+        case .completed: outcome = .finished
+        case .ended: outcome = .ended
+        case .playing: outcome = .unfinished
+        }
+        return U3TopicRecordsRun(sessionID: row.sessionID, scene: row.sceneName, outcome: outcome, summary: row.summary,
+                                 endedOn: U3TopicRecordsDay.parse(row.endedAt))
+    }
+
+    private static func card(_ card: TopicThemeCard) -> U3TopicRecordsCard {
+        U3TopicRecordsCard(
+            title: card.title,
+            summary: card.summary,
+            values: card.values.map { U3TopicRecordsCard.Value(name: valueName(label: $0.label, kind: $0.kind), value: String($0.value)) },
+            items: card.items.map { U3TopicRecordsCard.Count(name: $0.name, quantity: $0.quantity) },
+            medals: card.medals.map { U3TopicRecordsCard.Count(name: $0.name, quantity: $0.quantity) },
+            epilogues: card.epilogues.map { U3TopicRecordsCard.Epilogue(name: $0.name, line: $0.line) },
+            exhibits: card.exhibits,
+            knownEndings: card.knownEndings,
+            showsDiscoveredEndings: card.showsDiscoveredEndings
+        )
+    }
+
+    private static func valueName(label: String?, kind: String) -> U3TopicRecordsCard.ValueName {
+        if let label { return .server(label) }
+        switch kind {
+        case "hp": return .hp
+        case "luck": return .luck
+        case "actions": return .actions
+        default: return .rescues
+        }
+    }
+
+    private static func failure(_ error: Error) -> Error {
+        // Leaving the page cancels the read: pass it through so the page shows nothing.
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { return error }
+        if let api = error as? APIError {
+            if api == .unauthorized { return U3TopicRecordsFailure.signedOut }
+            if api == .notConfigured { return U3TopicRecordsFailure.unavailable }
+        }
+        if let code = (error as? URLError)?.code, [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed].contains(code) {
+            return U3TopicRecordsFailure.offline
+        }
+        return U3TopicRecordsFailure.failed
+    }
+}
+
 /// Live data for the L17Topics pages (info-guide, earnings, income-detail, earnings-analysis, template-shelf).
 /// Same Core readers as the old screens:
 /// - earnings: `WalletCommerceReader` → `withdrawalBalance` (api/user/info), `stages` (api/wallet/stages),
@@ -322,6 +426,7 @@ extension L17TopicsLive {
 @MainActor enum L17TopicsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
+        CheinData.register(U3TopicRecordsData.self, U3TopicRecordsLive(session: session))
     }
 }
 

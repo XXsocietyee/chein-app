@@ -212,6 +212,21 @@ public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
 public typealias CheinLoginPhoneRegion = L01PhoneRegion
 
+/// u3 send-to-chat: every lane's share button reaches 发给朋友 (L06Messages) through `cheinSendToChat`.
+private struct U3SendToChatAppHost: ViewModifier {
+    @State private var item: U3SendToChatItem?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.cheinSendToChat, { request in
+                item = U3SendToChatItem(kind: U3SendToChatKind(rawValue: request.kind.rawValue) ?? .theme, id: request.id,
+                                        title: request.title, line: request.line,
+                                        picture: U3SendToChatPicture.parse(request.picture), link: request.link)
+            })
+            .u3SendToChat(item: $item)
+    }
+}
+
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {
     private let page: String
@@ -285,6 +300,7 @@ public struct CheinAppRoot: View {
             // light, never the system appearance); sheets and covers apply theirs at `cheinOwnsNavigation()`.
             .cheinRolePresentation(default: .dark)
             .cheinAccentTint()
+            .modifier(U3SendToChatAppHost())
     }
 }
 
