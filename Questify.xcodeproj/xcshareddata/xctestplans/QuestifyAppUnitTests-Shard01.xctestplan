@@ -505,6 +505,7 @@
         "QuestLiveActivityMappingTests",
         "QuestifyProgressiveBlurArtworkTests",
         "QuickPublishingJourneyOwnerTests",
+        "R17L05FunnelTests",
         "R3PlayerMotionTests",
         "R4PlayFlowTests",
         "ReferenceChatTaskAppTests",

@@ -215,3 +215,47 @@ struct CYLookButtonStyle: ButtonStyle {
             .contentShape(shape)
     }
 }
+
+// MARK: r17 #8 verdict colours on light looks
+
+extension CYThemeLookColors {
+    /// `scripts/gen-look-palettes.js` `ensure`: push `fg` toward black (light ground) or white (dark ground)
+    /// in 1% steps until it reaches `minimum` against both the ground and the card.
+    func ensured(_ fg: CYRGB, minimum: Double = 4.5) -> CYRGB {
+        let grounds = [bg, card]
+        func worst(_ c: CYRGB) -> Double { grounds.map { c.contrastRatio(against: $0) }.min() ?? 21 }
+        if worst(fg) >= minimum { return fg }
+        let to: Double = bg.relativeLuminance > 0.18 ? 0 : 1
+        for k in 1...100 {
+            let t = Double(k) / 100
+            let c = CYRGB(r: fg.r + (to - fg.r) * t, g: fg.g + (to - fg.g) * t, b: fg.b + (to - fg.b) * t)
+            if worst(c) >= minimum { return c }
+        }
+        return CYRGB(r: to, g: to, b: to)
+    }
+}
+
+extension CYThemeLook {
+    /// Light looks only: the "correct" green / "wrong" red stay green and red (owner rule) but take a darker
+    /// step that reads at 4.5:1 on the look's paper and card (system green is about 2:1 on cream). Nil on
+    /// dark looks, where the regular colours already read.
+    var lightVerdictSuccess: CYRGB? { colorScheme == .light ? colors.ensured(CYRGB(hex: 0x0C7A50)) : nil }
+    var lightVerdictDanger: CYRGB? { colorScheme == .light ? colors.ensured(CYRGB(hex: 0xD2263C)) : nil }
+}
+
+extension View {
+    /// Verdict text colour (答对 / 答错, 检定通过 / 未通过). Inside a light theme look it uses the legible step;
+    /// elsewhere the given colours are unchanged.
+    func cyVerdictStyle(_ passed: Bool, success: Color = .green, danger: Color = .red) -> some View {
+        modifier(CYVerdictStyle(passed: passed, success: success, danger: danger))
+    }
+}
+
+private struct CYVerdictStyle: ViewModifier {
+    let passed: Bool; let success: Color; let danger: Color
+    @Environment(\.cyThemeLook) private var look
+    func body(content: Content) -> some View {
+        let light = passed ? look?.lightVerdictSuccess : look?.lightVerdictDanger
+        content.foregroundStyle(light?.swiftUIColor ?? (passed ? success : danger))
+    }
+}

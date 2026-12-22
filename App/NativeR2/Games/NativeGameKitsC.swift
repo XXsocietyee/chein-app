@@ -474,7 +474,7 @@ extension PlayKitScreen {
             if question.attempts > 0 {
                 Label(question.lastCorrect ? LocalizedStringKey("playkit.compare.correct") : LocalizedStringKey("playkit.compare.incorrect"),
                       systemImage: question.lastCorrect ? "checkmark.circle" : "xmark.circle")
-                    .foregroundStyle(question.lastCorrect ? Color.green : Color.red)
+                    .cyVerdictStyle(question.lastCorrect)
                     .accessibilityIdentifier("playkit.compare.receipt")
             }
             if !question.finished {
