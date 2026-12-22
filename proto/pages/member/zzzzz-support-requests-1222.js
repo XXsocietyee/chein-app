@@ -101,6 +101,7 @@
     return `<div class="say">${esc(r.text)}</div>
       <div class="st">${steps.map(([t, at]) => `<div aria-label="${esc(t + '，' + at)}"><i aria-hidden="true">${check}</i><span>${esc(t)}<small>${esc(at)}</small></span></div>`).join('')}</div>
       <div class="gl">${cat ? `<div class="r">${L('类型', 'Type')}<span class="v">${esc(cat)}</span></div>` : ''}<button type="button" class="r" data-mact="supCopy" data-no="${esc(r.no)}" aria-label="${esc(L('编号', 'Number') + ' ' + r.no)}" aria-describedby="st-sup-hint">${L('编号', 'Number')}<span class="v" data-no-text>${esc(r.no)}</span>${copyIcon}</button></div>
+      ${r.status === 'PENDING_MEMBER' ? `<div class="foot"><button class="wbtn" data-push="complaint">${L('写新的反馈', 'New feedback')}</button></div>` : ''}
       <span id="st-sup-hint" hidden>${L('复制编号', 'Copy number')}</span><span class="sr-only" aria-live="polite" id="st-sup-live" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></span>`;
   };
 
