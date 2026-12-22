@@ -3,12 +3,13 @@ import CheinDesign
 
 // MARK: - meetup-album (聚会相册): values and rules
 //
-// Prototype: proto/pages/zz-bets-clubs/zz-meetup-album.js (spec handoff/ui2-1222/r2-phones.html #al).
-// Everything here is plain logic so the unit tests can run it without a view: who may remove what, the person
-// filter, the counts in the cover line, the meetup time window for the add-photos list and the upload queue.
+// Prototype: proto/pages/zz-bets-clubs/zz-meetup-album.js (PR #684), spec handoff/ui2-1222/r2-phones.html #al, rules
+// handoff/ui2-1222/R2-RULES.md (12-22 review: no save-all, appeal in the app, only the host shares).
+// Everything here is plain logic so the unit tests can run it without a view. The server decides what each person may
+// do with a photo (`canDelete`, `canRequestTakedown`); the page only turns those flags into buttons.
 
-/// Where a photo comes from. Remote photos come from the server; `asset` is a bundled prototype picture used by the
-/// DEBUG sample only; `file` is a photo this phone just exported for upload.
+/// Where a picture comes from. Remote pictures are signed server links that expire (`urlExpiresAt`); `asset` is a bundled
+/// prototype picture used by the DEBUG sample only; `file` is a photo this phone just exported for upload.
 enum MeetupAlbumPicture: Hashable, Sendable {
     case remote(URL)
     case asset(String)
@@ -17,15 +18,41 @@ enum MeetupAlbumPicture: Hashable, Sendable {
 
 struct MeetupAlbumPhoto: Identifiable, Hashable, Sendable {
     let id: String
-    /// Grid and strip size.
-    var thumb: MeetupAlbumPicture
-    /// One-photo viewer and save.
-    var full: MeetupAlbumPicture
-    /// The participant who took it (user id).
+    /// `previewUrl`: grid, strip and viewer.
+    var preview: MeetupAlbumPicture
+    /// `originalUrl`: only on the viewer's own photos, for 存到手机.
+    var original: MeetupAlbumPicture?
+    /// `photographer.memberId`.
     var takenBy: String
-    /// Stop label (第 3 站 · 新天地 / 去第 2 站的路上).
+    /// `stop.name` (第 3 站 · 新天地), or the meetup day when the photo matched no stop.
     var stop: CheinCopy
+    var stopID: String?
     var takenAt: Date?
+    var width: Int?
+    var height: Int?
+    var mine: Bool
+    var canDelete: Bool
+    var canRequestTakedown: Bool
+    /// The preview / original links stop working after this.
+    var urlExpiresAt: Date?
+
+    init(id: String, preview: MeetupAlbumPicture, original: MeetupAlbumPicture? = nil, takenBy: String, stop: CheinCopy,
+         stopID: String? = nil, takenAt: Date? = nil, width: Int? = nil, height: Int? = nil, mine: Bool = false,
+         canDelete: Bool = false, canRequestTakedown: Bool = false, urlExpiresAt: Date? = nil) {
+        self.id = id
+        self.preview = preview
+        self.original = original
+        self.takenBy = takenBy
+        self.stop = stop
+        self.stopID = stopID
+        self.takenAt = takenAt
+        self.width = width
+        self.height = height
+        self.mine = mine
+        self.canDelete = canDelete
+        self.canRequestTakedown = canRequestTakedown
+        self.urlExpiresAt = urlExpiresAt
+    }
 }
 
 struct MeetupAlbumPerson: Identifiable, Hashable, Sendable {
@@ -42,6 +69,7 @@ enum MeetupAlbumRole: Hashable, Sendable {
 }
 
 struct MeetupAlbumMeetup: Hashable, Sendable {
+    /// `activityId`.
     let id: String
     var name: CheinCopy
     var dateLine: CheinCopy
@@ -49,22 +77,129 @@ struct MeetupAlbumMeetup: Hashable, Sendable {
     var cover: MeetupAlbumPicture?
     var start: Date?
     var end: Date?
-    /// Album link for the share sheet; nil until the server issues one.
-    var shareURL: URL?
+}
+
+/// A share link the host made (`/share/create`). It opens only for people who took part and can be withdrawn.
+struct MeetupAlbumShareLink: Hashable, Sendable {
+    let shareID: String
+    let token: String
+    /// The link to send; nil until the app knows the share base URL (then there is nothing to send yet).
+    let url: URL?
+    let expiresAt: Date?
+}
+
+/// One of the viewer's own photos that was hidden after a take-down request (`/mine`). Only the photographer sees it.
+struct MeetupAlbumHidden: Identifiable, Hashable, Sendable {
+    enum Review: Hashable, Sendable {
+        case pending
+        case keptHidden(reason: String)
+        case restored
+    }
+
+    var photo: MeetupAlbumPhoto
+    var canAppeal: Bool
+    /// The appeal text, once sent.
+    var appeal: String?
+    var review: Review?
+    var id: String { photo.id }
+
+    var title: CheinCopy {
+        review == .restored ? CheinCopy(zh: "照片已恢复", en: "Photo restored") : CheinCopy(zh: "一张照片已隐藏", en: "A photo was hidden")
+    }
+
+    var status: CheinCopy {
+        switch review {
+        case .pending: return CheinCopy(zh: "申诉正在看", en: "Appeal under review")
+        case .keptHidden: return CheinCopy(zh: "不恢复", en: "Stays hidden")
+        case .restored: return CheinCopy(zh: "已恢复", en: "Restored")
+        case nil: return canAppeal ? CheinCopy(zh: "可以申诉", en: "You can appeal") : CheinCopy(zh: "已隐藏", en: "Hidden")
+        }
+    }
+
+    /// After an appeal is sent the review is pending; one appeal per photo.
+    func appealed(_ text: String) -> MeetupAlbumHidden {
+        var next = self
+        next.appeal = MeetupAlbumAppeal.trimmed(text)
+        next.canAppeal = false
+        next.review = .pending
+        return next
+    }
+}
+
+/// The appeal text: 1 to 500 characters after trimming, once per hidden photo.
+enum MeetupAlbumAppeal {
+    static let limit = 500
+
+    static func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func isValid(_ text: String) -> Bool {
+        let t = trimmed(text)
+        return !t.isEmpty && t.count <= limit
+    }
+}
+
+/// Upload limits from the server contract.
+enum MeetupAlbumLimits {
+    static let maxBytes = 15 * 1024 * 1024
+    static let maxPixels = 40_000_000
+    static let perPerson = 100
+    static let pageSize = 50
+
+    /// How many more photos this person may add.
+    static func remaining(alreadyAdded: Int) -> Int { max(0, perPerson - alreadyAdded) }
+
+    static func accepts(bytes: Int, width: Int, height: Int) -> Bool {
+        bytes > 0 && bytes <= maxBytes && width > 0 && height > 0 && width * height <= maxPixels
+    }
+}
+
+/// What the ⋯ menu offers for one photo.
+struct MeetupAlbumPhotoActions: Hashable, Sendable {
+    /// 存到手机: own photos only, and only when the server sent the original.
+    var save: Bool
+    var removal: MeetupAlbumRemoval?
+
+    var isEmpty: Bool { !save && removal == nil }
+
+    /// Other people's photos can only be looked at: no save. The server's flags decide removal: delete on your own
+    /// photo, remove for the host on someone else's, ask for a take-down otherwise.
+    static func of(_ photo: MeetupAlbumPhoto) -> MeetupAlbumPhotoActions {
+        let removal: MeetupAlbumRemoval?
+        if photo.canDelete {
+            removal = photo.mine ? .delete : .hostRemove
+        } else if photo.canRequestTakedown, !photo.mine {
+            removal = .takeDown
+        } else {
+            removal = nil
+        }
+        return MeetupAlbumPhotoActions(save: photo.mine && photo.original != nil, removal: removal)
+    }
 }
 
 struct MeetupAlbum: Hashable, Sendable {
     var meetup: MeetupAlbumMeetup
     var people: [MeetupAlbumPerson]
     var photos: [MeetupAlbumPhoto]
-    /// The signed-in viewer's user id.
+    /// The signed-in viewer's member id.
     var viewerID: String
     var role: MeetupAlbumRole
-    /// The viewer's own photos that were hidden after a take-down request. Only the photographer sees these, with a
-    /// way to appeal; nobody is told who asked.
-    var hiddenMine: [MeetupAlbumPhoto] = []
+    /// The viewer's own hidden photos with their appeal state.
+    var hidden: [MeetupAlbumHidden] = []
+    /// More pages on the server (`hasMore`).
+    var hasMore = false
+    var nextPage = 2
+    /// The host's live share link, if any.
+    var share: MeetupAlbumShareLink?
 
     func person(_ id: String) -> MeetupAlbumPerson? { people.first { $0.id == id } }
+
+    /// Only the host shares the album.
+    var canShare: Bool { role == .host }
+
+    /// How many photos the viewer already added (for the 100-per-person limit).
+    var mineCount: Int { photos.filter(\.mine).count + hidden.filter { $0.review != .restored }.count }
 
     /// People who have at least one photo, in the album's people order.
     var photographers: [MeetupAlbumPerson] {
@@ -91,10 +226,26 @@ struct MeetupAlbum: Hashable, Sendable {
         }
         let n = photos.count
         let k = photographers.count
+        let more = hasMore ? "+" : ""
         if lang == .en {
-            return "\(date) · \(n) \(n == 1 ? "photo" : "photos") · by \(k) \(k == 1 ? "person" : "people")"
+            return "\(date) · \(n)\(more) \(n == 1 ? "photo" : "photos") · by \(k) \(k == 1 ? "person" : "people")"
         }
-        return "\(date) · \(n) 张 · \(k) 个人拍的"
+        return "\(date) · \(n)\(more) 张 · \(k) 个人拍的"
+    }
+
+    /// Signed links last 10 minutes: reload the list once any shown link has expired.
+    func needsReload(now: Date) -> Bool {
+        photos.contains { ($0.urlExpiresAt ?? .distantFuture) <= now }
+    }
+
+    /// The next page appended, without duplicates.
+    func appending(_ rows: [MeetupAlbumPhoto], hasMore: Bool) -> MeetupAlbum {
+        var next = self
+        let known = Set(photos.map(\.id))
+        next.photos += rows.filter { !known.contains($0.id) }
+        next.hasMore = hasMore
+        next.nextPage += 1
+        return next
     }
 
     /// The photo leaves the album for everybody. Returns the new album; the filter falls back to all when the
@@ -105,24 +256,14 @@ struct MeetupAlbum: Hashable, Sendable {
         let keep = filter.flatMap { id in next.photos.contains { $0.takenBy == id } ? id : nil }
         return (next, keep)
     }
-
-    /// The action the more menu offers for one photo.
-    func removal(for photo: MeetupAlbumPhoto) -> MeetupAlbumRemoval {
-        MeetupAlbumRemoval.kind(takenBy: photo.takenBy, viewer: viewerID, role: role)
-    }
 }
 
-/// Who may remove what. The photographer deletes their own photo, the host removes any photo, and anybody else
-/// who took part asks for a take-down: hidden from everybody at once, the photographer is told, never who asked.
+/// Delete (own photo), host remove, or take-down request. A take-down hides the photo for everybody at once; the
+/// photographer is told, never who asked.
 enum MeetupAlbumRemoval: Hashable, Sendable {
     case delete
     case hostRemove
     case takeDown
-
-    static func kind(takenBy: String, viewer: String, role: MeetupAlbumRole) -> MeetupAlbumRemoval {
-        if takenBy == viewer { return .delete }
-        return role == .host ? .hostRemove : .takeDown
-    }
 
     var menuTitle: CheinCopy {
         switch self {
@@ -204,6 +345,8 @@ struct MeetupAlbumUpload: Identifiable, Hashable, Sendable {
         case sending(Double)
         case done(MeetupAlbumPhoto)
         case failed
+        /// Over 15 MB or 40 MP after export; retry does not help.
+        case tooLarge
     }
 
     let id: String
@@ -211,7 +354,7 @@ struct MeetupAlbumUpload: Identifiable, Hashable, Sendable {
 
     var progress: Double {
         switch phase {
-        case .waiting, .failed: 0
+        case .waiting, .failed, .tooLarge: 0
         case .sending(let p): min(max(p, 0), 1)
         case .done: 1
         }
@@ -227,12 +370,13 @@ struct MeetupAlbumUploadQueue: Hashable, Sendable {
 
     var doneCount: Int { items.filter { if case .done = $0.phase { return true } else { return false } }.count }
     var failedIDs: [String] { items.filter { $0.phase == .failed }.map(\.id) }
-    var isFinished: Bool { doneCount == items.count }
+    /// Done, or rejected for size: nothing more will happen to it.
+    var isFinished: Bool { items.allSatisfy { if case .done = $0.phase { return true } else { return $0.phase == .tooLarge } } }
     var isRunning: Bool {
         items.contains { item in
             switch item.phase {
             case .waiting, .sending: return true
-            case .done, .failed: return false
+            case .done, .failed, .tooLarge: return false
             }
         }
     }
@@ -245,7 +389,7 @@ struct MeetupAlbumUploadQueue: Hashable, Sendable {
         items[i].phase = phase
     }
 
-    /// Retry puts failed photos back in line; finished photos are not sent twice.
+    /// Retry puts failed photos back in line; finished or too-large photos are not sent again.
     mutating func retry(_ ids: [String]? = nil) {
         let targets = Set(ids ?? failedIDs)
         for i in items.indices where targets.contains(items[i].id) && items[i].phase == .failed {

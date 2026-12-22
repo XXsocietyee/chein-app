@@ -59,11 +59,12 @@ struct MeetupAlbumViewer: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             #endif
             .sheet(item: $removing) { photo in
-                MeetupAlbumRemoveSheet(photo: photo, kind: album.removal(for: photo),
-                                       photographer: album.person(photo.takenBy)?.name ?? "") {
-                    await onRemove(photo, album.removal(for: photo))
+                if let kind = MeetupAlbumPhotoActions.of(photo).removal {
+                    MeetupAlbumRemoveSheet(photo: photo, kind: kind, photographer: album.person(photo.takenBy)?.name ?? "") {
+                        await onRemove(photo, kind)
+                    }
+                    .environment(\.cheinLang, lang)
                 }
-                .environment(\.cheinLang, lang)
             }
         }
         .opacity(fades && !shown ? 0 : 1)
@@ -90,7 +91,7 @@ struct MeetupAlbumViewer: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(photos) { photo in
-                    MeetupAlbumImage(picture: photo.full, points: 1200, mode: .fit, decorative: false)
+                    MeetupAlbumImage(picture: photo.preview, points: 1200, mode: .fit, decorative: false)
                         .containerRelativeFrame(.horizontal)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(Self.label(photo, album: album, lang: lang)))
@@ -135,7 +136,7 @@ struct MeetupAlbumViewer: View {
                         Button {
                             if reduceMotion { current = photo.id } else { withAnimation(.smooth(duration: 0.3)) { current = photo.id } }
                         } label: {
-                            MeetupAlbumImage(picture: photo.thumb, points: 44)
+                            MeetupAlbumImage(picture: photo.preview, points: 44)
                                 .frame(width: on ? 44 : 26, height: 36)
                                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                                 .opacity(on ? 1 : 0.5)
@@ -160,33 +161,41 @@ struct MeetupAlbumViewer: View {
         .accessibilityHidden(true)
     }
 
-    private var more: some View {
-        Menu {
-            if let photo = currentPhoto {
-                Button {
-                    Task {
-                        if await L08PhotoSave.save(await MeetupAlbumImages.data(photo.full)) {
-                            saveTick += 1
-                            session.say(CheinCopy(zh: "已存到手机", en: "Saved to Photos"))
-                        } else {
-                            session.say(CheinCopy(zh: "没存上，请在设置里允许添加照片", en: "Not saved. Allow adding photos in Settings"))
+    /// ⋯: on your own photo 存到手机 (the original) and 删除; on someone else's only 撤下 (or 移除 for the host).
+    /// Other people's photos can only be looked at, so they have no save.
+    @ViewBuilder private var more: some View {
+        if let photo = currentPhoto {
+            let actions = MeetupAlbumPhotoActions.of(photo)
+            if !actions.isEmpty {
+                Menu {
+                    if actions.save, let original = photo.original {
+                        Button {
+                            Task {
+                                if await L08PhotoSave.save(await MeetupAlbumImages.data(original)) {
+                                    saveTick += 1
+                                    session.say(CheinCopy(zh: "已存到手机", en: "Saved to Photos"))
+                                } else {
+                                    session.say(CheinCopy(zh: "没存上，请在设置里允许添加照片", en: "Not saved. Allow adding photos in Settings"))
+                                }
+                            }
+                        } label: {
+                            Label(CheinCopy(zh: "存到手机", en: "Save to Photos").text(lang), systemImage: "arrow.down.to.line")
+                        }
+                    }
+                    if let kind = actions.removal {
+                        Section {
+                            Button(role: .destructive) { removing = photo } label: {
+                                Label(kind.menuTitle.text(lang), systemImage: kind == .takeDown ? "eye.slash" : "trash")
+                            }
                         }
                     }
                 } label: {
-                    Label(CheinCopy(zh: "存到手机", en: "Save to Photos").text(lang), systemImage: "arrow.down.to.line")
+                    Image(systemName: "ellipsis")
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                Section {
-                    let kind = album.removal(for: photo)
-                    Button(role: .destructive) { removing = photo } label: {
-                        Label(kind.menuTitle.text(lang), systemImage: kind == .takeDown ? "eye.slash" : "trash")
-                    }
-                }
+                .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
             }
-        } label: {
-            Image(systemName: "ellipsis")
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
     }
 
     private var pullDown: some Gesture {
@@ -243,7 +252,7 @@ struct MeetupAlbumRemoveSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack(alignment: .center, spacing: 12) {
-                    MeetupAlbumImage(picture: photo.thumb, points: 64)
+                    MeetupAlbumImage(picture: photo.preview, points: 64)
                         .frame(width: 64, height: 64)
                         .clipShape(CheinRadius.continuous(14))
                     VStack(alignment: .leading, spacing: 2) {

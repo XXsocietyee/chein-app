@@ -59,6 +59,8 @@ struct MeetupAlbumAdd: View {
 
     let meetup: MeetupAlbumMeetup
     let source: MeetupAlbumSource
+    /// Photos this person may still add (100 per person).
+    let remaining: Int
     let preset: Preset
     let onAdded: @MainActor ([MeetupAlbumPhoto]) -> Void
 
@@ -75,6 +77,8 @@ struct MeetupAlbumAdd: View {
     @State private var uploadTask: Task<Void, Never>?
     @State private var didStart = false
     @State private var selectTick = 0
+    @State private var limitHit = 0
+    @State private var shownLimit = 0
     @State private var resultTick = 0
     #if canImport(PhotosUI)
     @State private var pickedItems: [PhotosPickerItem] = []
@@ -106,6 +110,11 @@ struct MeetupAlbumAdd: View {
         }
         .interactiveDismissDisabled(queue?.isRunning == true)
         .sensoryFeedback(.selection, trigger: selectTick)
+        .sensoryFeedback(.warning, trigger: limitHit)
+        .alert(CheinCopy(zh: "每人最多 \(MeetupAlbumLimits.perPerson) 张", en: "Up to \(MeetupAlbumLimits.perPerson) photos each").text(lang),
+               isPresented: Binding(get: { limitHit > shownLimit }, set: { if !$0 { shownLimit = limitHit } })) {
+            Button(CheinCopy(zh: "好", en: "OK").text(lang), role: .cancel) {}
+        }
         .sensoryFeedback(.success, trigger: resultTick)
         .task { await start() }
         .onDisappear { uploadTask?.cancel() }
@@ -238,7 +247,7 @@ struct MeetupAlbumAdd: View {
 
     @ViewBuilder private func systemPicker(label: CheinCopy, prominent: Bool = false) -> some View {
         #if canImport(PhotosUI)
-        PhotosPicker(selection: $pickedItems, maxSelectionCount: 50, matching: .images) {
+        PhotosPicker(selection: $pickedItems, maxSelectionCount: max(1, min(MeetupAlbumLimits.pageSize, left)), matching: .images) {
             Text(label.text(lang)).font(.chein(.body, weight: .semibold))
         }
         .buttonStyle(CheinButtonStyle(prominent ? .primary : .text))
@@ -301,6 +310,11 @@ struct MeetupAlbumAdd: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(CheinCopy(zh: "重试这张", en: "Retry this photo").text(lang)))
+            case .tooLarge:
+                Image(systemName: "exclamationmark.circle")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .accessibilityHidden(true)
             case .done:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.chein(.title3))
@@ -327,6 +341,7 @@ struct MeetupAlbumAdd: View {
         case .sending(let p): CheinCopy(zh: "上传中 \(Int((p * 100).rounded()))%", en: "Uploading \(Int((p * 100).rounded()))%")
         case .done: CheinCopy(zh: "已加好", en: "Added")
         case .failed: CheinCopy(zh: "没传上", en: "Didn't upload")
+        case .tooLarge: CheinCopy(zh: "太大了，传不了", en: "Too large to upload")
         }
     }
 
@@ -334,6 +349,9 @@ struct MeetupAlbumAdd: View {
         if let queue {
             if !queue.failedIDs.isEmpty, !queue.isRunning {
                 Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) { retry(nil) }
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+            } else if !queue.isRunning {
+                Button(CheinCopy(zh: "完成", en: "Done").text(lang)) { close() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             } else {
                 Button {} label: {
@@ -394,8 +412,18 @@ struct MeetupAlbumAdd: View {
         inWindow = ordered.inWindow.count
     }
 
+    /// Photos that may still be picked: the per-person limit minus what is already picked or on its way.
+    private var left: Int { max(0, remaining - selected.count - (queue?.items.count ?? 0)) }
+
     private func toggle(_ id: String) {
-        if let i = selected.firstIndex(of: id) { selected.remove(at: i) } else { selected.append(id) }
+        if let i = selected.firstIndex(of: id) {
+            selected.remove(at: i)
+        } else if left > 0 {
+            selected.append(id)
+        } else {
+            limitHit += 1
+            return
+        }
         selectTick += 1
     }
 
@@ -403,7 +431,7 @@ struct MeetupAlbumAdd: View {
     private func takePicked(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }
         var ids: [String] = []
-        for item in items {
+        for item in items.prefix(max(0, remaining - (queue?.items.count ?? 0))) {
             let id = "pk-\(UUID().uuidString.prefix(8))"
             handed[id] = item
             candidates.append(Candidate(id: id, kind: .picked, takenAt: nil))
@@ -438,15 +466,26 @@ struct MeetupAlbumAdd: View {
                 if Task.isCancelled { break }
                 let id = next.id
                 queue?.set(id, .sending(0))
-                guard let outgoing = await prepare(id) else { queue?.set(id, .failed); continue }
-                let photo = await source.upload(outgoing, meetupID: meetup.id) { p in
+                let prepared = await prepare(id)
+                guard case .ready(let outgoing) = prepared else {
+                    queue?.set(id, prepared == .tooLarge ? .tooLarge : .failed)
+                    continue
+                }
+                let result = await source.upload(outgoing, activityID: meetup.id) { p in
                     if case .sending = queue?.items.first(where: { $0.id == id })?.phase { queue?.set(id, .sending(p)) }
                 }
-                queue?.set(id, photo.map { MeetupAlbumUpload.Phase.done($0) } ?? .failed)
+                switch result {
+                case .done(let photo): queue?.set(id, .done(photo))
+                case .tooLarge: queue?.set(id, .tooLarge)
+                case .limitReached:
+                    queue?.set(id, .failed)
+                    limitHit += 1
+                case .failed, .notOpen: queue?.set(id, .failed)
+                }
             }
             uploadTask = nil
             guard let q = queue, !Task.isCancelled else { return }
-            if q.isFinished {
+            if q.isFinished, !q.items.contains(where: { $0.phase == .tooLarge }) {
                 resultTick += 1
                 onAdded(q.added)
                 queue = nil
@@ -455,9 +494,16 @@ struct MeetupAlbumAdd: View {
         }
     }
 
-    /// Reads only the chosen photo, re-encodes it without location data, and stages it for the upload.
-    private func prepare(_ id: String) async -> MeetupAlbumOutgoing? {
-        guard let item = candidates.first(where: { $0.id == id }), let index = queue?.items.firstIndex(where: { $0.id == id }) else { return nil }
+    enum Prepared: Equatable {
+        case ready(MeetupAlbumOutgoing)
+        case unreadable
+        case tooLarge
+    }
+
+    /// Reads only the chosen photo, re-encodes it as JPEG (HEIC included) without location data, checks the server's
+    /// size limits, and stages it for the upload.
+    private func prepare(_ id: String) async -> Prepared {
+        guard let item = candidates.first(where: { $0.id == id }), let index = queue?.items.firstIndex(where: { $0.id == id }) else { return .unreadable }
         let raw: Data?
         switch item.kind {
         case .sample(let path):
@@ -471,13 +517,16 @@ struct MeetupAlbumAdd: View {
             raw = nil
             #endif
         }
-        guard let raw else { return nil }
+        guard let raw else { return .unreadable }
         let cleaned = await Task.detached(priority: .userInitiated) { () -> (Data?, Date?) in
             (MeetupAlbumExport.cleanJPEG(raw), MeetupAlbumExport.takenAt(raw))
         }.value
-        guard let jpeg = cleaned.0, let url = try? MeetupAlbumExport.stage(jpeg, id: "\(meetup.id)-\(id)") else { return nil }
+        guard let jpeg = cleaned.0 else { return .unreadable }
+        guard let size = MeetupAlbumExport.pixelSize(jpeg),
+              MeetupAlbumLimits.accepts(bytes: jpeg.count, width: size.width, height: size.height) else { return .tooLarge }
+        guard let url = try? MeetupAlbumExport.stage(jpeg, id: "\(meetup.id)-\(id)") else { return .unreadable }
         staged[id] = url
-        return MeetupAlbumOutgoing(id: "\(id)#\(index)", file: url, takenAt: cleaned.1 ?? item.takenAt)
+        return .ready(MeetupAlbumOutgoing(id: "\(id)#\(index)", file: url, takenAt: cleaned.1 ?? item.takenAt))
     }
 
     private func close() {

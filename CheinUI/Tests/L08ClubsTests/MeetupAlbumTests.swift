@@ -11,17 +11,21 @@ import CheinDesign
 private enum MeetupAlbumFixture {
     static let me = "u-me"
 
-    static func photo(_ id: String, by who: String) -> MeetupAlbumPhoto {
+    /// Flags as the server sends them: own photo deletable, others' deletable only by the host, take-down on others'.
+    static func photo(_ id: String, by who: String, host: Bool = false, expires: Date? = nil) -> MeetupAlbumPhoto {
         let url = URL(string: "https://example.invalid/\(id).jpg")!
-        return MeetupAlbumPhoto(id: id, thumb: .remote(url), full: .remote(url), takenBy: who,
-                                stop: CheinCopy(zh: "第 1 站", en: "Stop 1"), takenAt: nil)
+        let mine = who == me
+        return MeetupAlbumPhoto(id: id, preview: .remote(url), original: mine ? .remote(url) : nil, takenBy: who,
+                                stop: CheinCopy(zh: "第 1 站", en: "Stop 1"), mine: mine, canDelete: mine || host,
+                                canRequestTakedown: !mine, urlExpiresAt: expires)
     }
 
     static func album(role: MeetupAlbumRole = .participant) -> MeetupAlbum {
-        MeetupAlbum(
+        let host = role == .host
+        return MeetupAlbum(
             meetup: MeetupAlbumMeetup(id: "m1", name: CheinCopy(zh: "老楼散步", en: "Walk"),
                                       dateLine: CheinCopy(zh: "12月19日 周六", en: "Sat, Dec 19"),
-                                      cover: nil, start: nil, end: nil, shareURL: nil),
+                                      cover: nil, start: nil, end: nil),
             people: [
                 MeetupAlbumPerson(id: me, name: "林然", avatar: ""),
                 MeetupAlbumPerson(id: "u-a", name: "乔乔", avatar: ""),
@@ -30,8 +34,9 @@ private enum MeetupAlbumFixture {
                 MeetupAlbumPerson(id: "u-d", name: "没拍照", avatar: "")
             ],
             photos: [
-                photo("p1", by: "u-a"), photo("p2", by: me), photo("p3", by: "u-b"), photo("p4", by: "u-a"),
-                photo("p5", by: "u-c"), photo("p6", by: "u-b"), photo("p7", by: me), photo("p8", by: "u-c"), photo("p9", by: me)
+                photo("p1", by: "u-a", host: host), photo("p2", by: me), photo("p3", by: "u-b", host: host), photo("p4", by: "u-a", host: host),
+                photo("p5", by: "u-c", host: host), photo("p6", by: "u-b", host: host), photo("p7", by: me), photo("p8", by: "u-c", host: host),
+                photo("p9", by: me)
             ],
             viewerID: me,
             role: role
@@ -100,27 +105,40 @@ private enum MeetupAlbumFixture {
     #expect(album.photographers.isEmpty)
 }
 
-// MARK: who may remove what
+// MARK: who may remove what (and save)
 
-@Test func meetupAlbumPhotographerDeletesOwnPhoto() {
+@Test func meetupAlbumPhotographerSavesAndDeletesOwnPhoto() {
     let album = MeetupAlbumFixture.album()
-    let mine = album.photos.first { $0.id == "p2" }!
-    #expect(album.removal(for: mine) == .delete)
+    let actions = MeetupAlbumPhotoActions.of(album.photos.first { $0.id == "p2" }!)
+    #expect(actions.removal == .delete)
+    #expect(actions.save)
 }
 
-@Test func meetupAlbumParticipantAsksForATakeDown() {
+@Test func meetupAlbumOtherPeoplesPhotosCanOnlyBeLookedAtOrTakenDown() {
     let album = MeetupAlbumFixture.album()
-    let theirs = album.photos.first { $0.id == "p1" }!
-    #expect(album.removal(for: theirs) == .takeDown)
+    let actions = MeetupAlbumPhotoActions.of(album.photos.first { $0.id == "p1" }!)
+    #expect(actions.removal == .takeDown)
+    #expect(actions.save == false)
 }
 
 @Test func meetupAlbumHostRemovesAnyPhoto() {
     let album = MeetupAlbumFixture.album(role: .host)
     for photo in album.photos where photo.takenBy != MeetupAlbumFixture.me {
-        #expect(album.removal(for: photo) == .hostRemove)
+        #expect(MeetupAlbumPhotoActions.of(photo).removal == .hostRemove)
+        #expect(MeetupAlbumPhotoActions.of(photo).save == false)
     }
     // The host's own photo is still a plain delete.
-    #expect(album.removal(for: album.photos.first { $0.id == "p7" }!) == .delete)
+    #expect(MeetupAlbumPhotoActions.of(album.photos.first { $0.id == "p7" }!).removal == .delete)
+}
+
+@Test func meetupAlbumNoFlagsNoMenu() {
+    let photo = MeetupAlbumPhoto(id: "x", preview: .asset("a.jpg"), takenBy: "u-a", stop: CheinCopy(zh: "", en: ""))
+    #expect(MeetupAlbumPhotoActions.of(photo).isEmpty)
+    // An own photo without an original link offers no save.
+    var mine = photo
+    mine.mine = true
+    mine.canDelete = true
+    #expect(MeetupAlbumPhotoActions.of(mine) == MeetupAlbumPhotoActions(save: false, removal: .delete))
 }
 
 @Test func meetupAlbumTakeDownNeverNamesWhoAsked() {
@@ -128,6 +146,117 @@ private enum MeetupAlbumFixture {
     #expect(lines.contains("乔乔会收到通知"))
     #expect(lines.contains("不会知道是谁提的"))
     #expect(lines.contains("林然") == false)
+}
+
+// MARK: share (host only)
+
+@Test func meetupAlbumOnlyTheHostShares() {
+    #expect(MeetupAlbumFixture.album().canShare == false)
+    #expect(MeetupAlbumFixture.album(role: .host).canShare)
+}
+
+// MARK: appeal
+
+@Test func meetupAlbumAppealIsOneToFiveHundredCharacters() {
+    #expect(MeetupAlbumAppeal.isValid("") == false)
+    #expect(MeetupAlbumAppeal.isValid("   \n ") == false)
+    #expect(MeetupAlbumAppeal.isValid("是我自己的背影"))
+    #expect(MeetupAlbumAppeal.isValid(String(repeating: "字", count: 500)))
+    #expect(MeetupAlbumAppeal.isValid(String(repeating: "字", count: 501)) == false)
+    #expect(MeetupAlbumAppeal.trimmed("  好  ") == "好")
+}
+
+@Test func meetupAlbumAppealIsSentOnceAndThenUnderReview() {
+    let photo = MeetupAlbumFixture.photo("p7", by: MeetupAlbumFixture.me)
+    let hidden = MeetupAlbumHidden(photo: photo, canAppeal: true, appeal: nil, review: nil)
+    #expect(hidden.status.zh == "可以申诉")
+    let sent = hidden.appealed("  是我自己的背影 ")
+    #expect(sent.canAppeal == false)
+    #expect(sent.review == .pending)
+    #expect(sent.appeal == "是我自己的背影")
+    #expect(sent.status.zh == "申诉正在看")
+    #expect(MeetupAlbumHidden(photo: photo, canAppeal: false, review: .keptHidden(reason: "不同意")).status.zh == "不恢复")
+    #expect(MeetupAlbumHidden(photo: photo, canAppeal: false, review: .restored).title.zh == "照片已恢复")
+}
+
+// MARK: links expire, pages, limits
+
+@Test func meetupAlbumReloadsWhenLinksHaveExpired() {
+    let now = Date()
+    var album = MeetupAlbumFixture.album()
+    #expect(album.needsReload(now: now) == false)
+    album.photos[0] = MeetupAlbumFixture.photo("p1", by: "u-a", expires: now.addingTimeInterval(600))
+    #expect(album.needsReload(now: now) == false)
+    album.photos[1] = MeetupAlbumFixture.photo("p2", by: MeetupAlbumFixture.me, expires: now.addingTimeInterval(-1))
+    #expect(album.needsReload(now: now))
+}
+
+@Test func meetupAlbumNextPageAppendsWithoutDuplicates() {
+    var album = MeetupAlbumFixture.album()
+    album.hasMore = true
+    let next = album.appending([MeetupAlbumFixture.photo("p9", by: "u-a"), MeetupAlbumFixture.photo("p10", by: "u-a")], hasMore: false)
+    #expect(next.photos.count == 10)
+    #expect(next.photos.last?.id == "p10")
+    #expect(next.hasMore == false)
+    #expect(next.nextPage == 3)
+}
+
+@Test func meetupAlbumUploadLimits() {
+    #expect(MeetupAlbumLimits.remaining(alreadyAdded: 0) == 100)
+    #expect(MeetupAlbumLimits.remaining(alreadyAdded: 97) == 3)
+    #expect(MeetupAlbumLimits.remaining(alreadyAdded: 120) == 0)
+    #expect(MeetupAlbumLimits.accepts(bytes: 2_000_000, width: 2560, height: 1920))
+    #expect(MeetupAlbumLimits.accepts(bytes: 16 * 1024 * 1024, width: 2560, height: 1920) == false)
+    #expect(MeetupAlbumLimits.accepts(bytes: 2_000_000, width: 8000, height: 6000) == false)
+    #expect(MeetupAlbumFixture.album().mineCount == 3)
+}
+
+// MARK: wire format
+
+@Test func meetupAlbumDecodesAListRow() throws {
+    let json = Data("""
+    {"rows":[{"photoId":"9001","activityId":"m1","photographer":{"memberId":"u-a","nickname":"乔乔","avatar":""},
+      "stop":{"nodeId":"n3","name":"第 3 站 · 新天地"},"width":2560,"height":1707,"createTime":"2026-12-19 16:05:00",
+      "state":"VISIBLE","mine":false,"previewUrl":"https://example.invalid/p/9001.jpg","originalUrl":"https://example.invalid/o/9001.jpg",
+      "urlExpiresAt":"2026-12-22T12:10:00Z","canDelete":false,"canRequestTakedown":true}],"hasMore":true}
+    """.utf8)
+    let page = try JSONDecoder().decode(MeetupAlbumWire.ListPage.self, from: json)
+    #expect(page.hasMore == true)
+    let photo = try #require(MeetupAlbumWire.photo(page.rows[0], noStop: CheinCopy(zh: "聚会那天", en: "Meetup day")))
+    #expect(photo.id == "9001")
+    #expect(photo.takenBy == "u-a")
+    #expect(photo.stop.zh == "第 3 站 · 新天地")
+    #expect(photo.stopID == "n3")
+    // Someone else's photo: the original link is not kept, so it cannot be saved.
+    #expect(photo.original == nil)
+    #expect(MeetupAlbumPhotoActions.of(photo) == MeetupAlbumPhotoActions(save: false, removal: .takeDown))
+    #expect(photo.urlExpiresAt != nil)
+    #expect(MeetupAlbumWire.people(page.rows, viewer: "u-me").map(\.name) == ["乔乔"])
+}
+
+@Test func meetupAlbumDecodesAHiddenRowWithItsReview() throws {
+    let json = Data("""
+    {"photoId":"9002","activityId":"m1","photographer":{"memberId":"u-me","nickname":"林然"},"previewUrl":"https://example.invalid/p/9002.jpg",
+     "mine":true,"canDelete":true,"canRequestTakedown":false,"review":{"status":"KEPT_HIDDEN","reason":"照片里的人不同意公开"},
+     "appeal":{"text":"是我的背影"},"canAppeal":false}
+    """.utf8)
+    let row = try JSONDecoder().decode(MeetupAlbumWire.Mine.self, from: json)
+    let hidden = try #require(MeetupAlbumWire.hidden(row, noStop: CheinCopy(zh: "聚会那天", en: "Meetup day")))
+    #expect(hidden.review == .keptHidden(reason: "照片里的人不同意公开"))
+    #expect(hidden.appeal == "是我的背影")
+    #expect(hidden.canAppeal == false)
+    #expect(hidden.photo.stop.zh == "聚会那天")
+}
+
+@Test func meetupAlbumMapsServerErrors() {
+    #expect(MeetupAlbumWire.failure(status: 404, code: "ALBUM_FEATURE_OFF") == .featureOff)
+    #expect(MeetupAlbumWire.failure(status: 403, code: "ALBUM_NOT_ALLOWED") == .notAllowed)
+    #expect(MeetupAlbumWire.failure(status: 401, code: nil) == .signedOut)
+    #expect(MeetupAlbumWire.failure(status: 404, code: "OTHER") == .failed)
+    #expect(MeetupAlbumWire.Route.list.path == "/api/meetup/album/list")
+    #expect(MeetupAlbumWire.Route.shareRevoke.path == "/api/meetup/album/share/revoke")
+    #expect(MeetupAlbumWire.review(MeetupAlbumWire.Review(status: "PENDING", reason: nil, decidedAt: nil)) == .pending)
+    #expect(MeetupAlbumWire.review(MeetupAlbumWire.Review(status: "RESTORED", reason: nil, decidedAt: nil)) == .restored)
 }
 
 // MARK: time window
@@ -175,6 +304,18 @@ private enum MeetupAlbumFixture {
     queue.set("b", .done(MeetupAlbumFixture.photo("up-b", by: MeetupAlbumFixture.me)))
     #expect(queue.isFinished)
     #expect(queue.added.map(\.id) == ["up-a", "up-c", "up-b"])
+}
+
+@Test func meetupAlbumTooLargeIsNotRetried() {
+    var queue = MeetupAlbumUploadQueue(ids: ["a", "b"])
+    queue.set("a", .tooLarge)
+    queue.set("b", .failed)
+    queue.retry()
+    #expect(queue.items[0].phase == .tooLarge)
+    #expect(queue.items[1].phase == .waiting)
+    queue.set("b", .done(MeetupAlbumFixture.photo("up-b", by: MeetupAlbumFixture.me)))
+    #expect(queue.isFinished)
+    #expect(queue.added.count == 1)
 }
 
 // MARK: mosaic

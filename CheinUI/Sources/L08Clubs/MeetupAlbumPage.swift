@@ -39,13 +39,14 @@ struct MeetupAlbumPage: View {
     @State private var filter: String?
     @State private var viewing: MeetupAlbumViewerItem?
     @State private var adding: MeetupAlbumAddItem?
-    @State private var saving: (done: Int, total: Int)?
+    @State private var pageSheet: MeetupAlbumPageSheet?
+    @State private var loadingMore = false
     @State private var barTitle = false
     @State private var reloads = 0
     @State private var successTick = 0
     @State private var didPreset = false
 
-    private var meetupID: String? { params["meetupId"] ?? params["id"] }
+    private var activityID: String? { params["activityId"] ?? params["meetupId"] ?? params["id"] }
 
     var body: some View {
         content
@@ -62,6 +63,7 @@ struct MeetupAlbumPage: View {
             }
             .task(id: reloads) { await load() }
             .sensoryFeedback(.success, trigger: successTick)
+            .sheet(item: $pageSheet) { sheet in pageSheetView(sheet) }
             #if os(iOS)
             .fullScreenCover(item: $viewing) { item in viewer(item) }
             .fullScreenCover(item: $adding) { item in addSheet(item) }
@@ -131,11 +133,16 @@ struct MeetupAlbumPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 MeetupAlbumCover(album: album)
                 actions(album)
-                if !album.hiddenMine.isEmpty { hiddenNotice(album) }
+                if !album.hidden.isEmpty { hiddenRows(album) }
                 if !album.photos.isEmpty {
                     people(album)
-                    MeetupAlbumMosaic(photos: shown, album: album, zoom: zoom) { photo in open(photo, in: shown) }
+                    MeetupAlbumMosaic(photos: shown, album: album, zoom: zoom, open: { photo in open(photo, in: shown) },
+                                      onEnd: album.hasMore ? { Task { await loadMore() } } : nil)
                         .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: filter)
+                    if loadingMore {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -147,6 +154,7 @@ struct MeetupAlbumPage: View {
         .modifier(MeetupAlbumBarTitle(show: $barTitle))
     }
 
+    /// 加照片 for everybody; 分享相册 for the host only. There is no save-all: other people's photos can only be looked at.
     private func actions(_ album: MeetupAlbum) -> some View {
         HStack(spacing: CheinRadius.xs) {
             Button {
@@ -157,8 +165,8 @@ struct MeetupAlbumPage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-            if !album.photos.isEmpty {
-                ShareLink(item: shareText(album)) {
+            if album.canShare, !album.photos.isEmpty {
+                Button { pageSheet = .share } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.chein(.body, weight: .semibold))
                         .frame(width: CheinSpace.cta, height: CheinSpace.cta)
@@ -166,34 +174,11 @@ struct MeetupAlbumPage: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(CheinCopy(zh: "分享相册", en: "Share album").text(lang)))
-                Button { Task { await saveAll(album) } } label: {
-                    ZStack {
-                        if let saving {
-                            ProgressView(value: Double(saving.done), total: Double(max(saving.total, 1)))
-                                .progressViewStyle(.circular)
-                        } else {
-                            Image(systemName: "arrow.down.to.line")
-                                .font(.chein(.body, weight: .semibold))
-                        }
-                    }
-                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                    .background(CheinPaper.card, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(saving != nil)
-                .accessibilityLabel(Text(CheinCopy(zh: "全部存到手机", en: "Save all to Photos").text(lang)))
-                .accessibilityValue(saving.map { Text("\($0.done) / \($0.total)") } ?? Text(""))
             }
         }
         .foregroundStyle(CheinPaper.ink)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-    }
-
-    private func shareText(_ album: MeetupAlbum) -> String {
-        let line = "\(album.meetup.name.text(lang)) · \(album.meetup.dateLine.text(lang)) · " + CheinCopy(zh: "聚会相册", en: "Meetup album").text(lang)
-        if let url = album.meetup.shareURL { return line + "\n" + url.absoluteString }
-        return line
     }
 
     private func people(_ album: MeetupAlbum) -> some View {
@@ -212,40 +197,78 @@ struct MeetupAlbumPage: View {
         .sensoryFeedback(.selection, trigger: filter)
     }
 
-    private func hiddenNotice(_ album: MeetupAlbum) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(album.hiddenMine) { photo in
-                HStack(alignment: .top, spacing: 12) {
-                    MeetupAlbumImage(picture: photo.thumb, points: 56)
-                        .frame(width: 56, height: 56)
-                        .clipShape(CheinRadius.continuous(CheinRadius.s))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(CheinCopy(zh: "一张照片已隐藏", en: "A photo was hidden").text(lang))
-                            .font(.chein(.subhead, weight: .semibold))
-                            .foregroundStyle(CheinPaper.ink)
-                        Text(CheinCopy(zh: "有人请求撤下，客服看过前一直隐藏", en: "Someone asked to take it down. Hidden until support reviews it").text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinPaper.ink3)
-                            .fixedSize(horizontal: false, vertical: true)
-                        // Approved 12-22: appeal through the app's existing support conversation, with the photo id.
-                        Button(CheinCopy(zh: "联系客服申诉", en: "Appeal to support").text(lang)) {
-                            session.open("im-chat", params: ["name": "城瘾客服", "photoId": photo.id])
+    /// The photographer's own hidden photos, one row each with its appeal status; a row opens the notice.
+    private func hiddenRows(_ album: MeetupAlbum) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(album.hidden) { item in
+                Button { pageSheet = .hidden(item.id) } label: {
+                    HStack(spacing: 12) {
+                        MeetupAlbumImage(picture: item.photo.preview, points: 48)
+                            .frame(width: 48, height: 48)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title.text(lang))
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                            Text(item.status.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinPaper.ink2)
                         }
-                        .buttonStyle(CheinButtonStyle(.text))
-                        .frame(minHeight: CheinHit.minimum)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink3)
+                            .accessibilityHidden(true)
                     }
+                    .padding(10)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
+                    .contentShape(Rectangle())
                 }
-                .padding(12)
-                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.top, 14)
+    }
+
+    @ViewBuilder private func pageSheetView(_ sheet: MeetupAlbumPageSheet) -> some View {
+        switch sheet {
+        case .share:
+            if let album, let source {
+                MeetupAlbumShareSheet(link: album.share,
+                                      create: { await source.createShare(activityID: album.meetup.id, expiresInHours: 72) },
+                                      revoke: { id in await source.revokeShare(shareID: id) }) { link in
+                    self.album?.share = link
+                    if link == nil { session.say(CheinCopy(zh: "链接已收回，打不开了", en: "Link withdrawn. It no longer opens")) }
+                }
+                .environment(\.cheinLang, lang)
+            }
+        case .hidden(let id):
+            if let item = album?.hidden.first(where: { $0.id == id }), let source {
+                MeetupAlbumHiddenSheet(item: item) { text in
+                    let result = await source.appeal(photoID: id, text: text)
+                    if result == .done, var next = album, let i = next.hidden.firstIndex(where: { $0.id == id }) {
+                        next.hidden[i] = next.hidden[i].appealed(text)
+                        album = next
+                        successTick += 1
+                    }
+                    return result
+                }
+                .environment(\.cheinLang, lang)
+            }
+        }
     }
 
     // MARK: viewer and add
 
     private func open(_ photo: MeetupAlbumPhoto, in list: [MeetupAlbumPhoto]) {
+        // Signed links last 10 minutes: reload first when they have run out.
+        if album?.needsReload(now: Date()) == true {
+            reloads += 1
+            return
+        }
         let item = MeetupAlbumViewerItem(start: photo.id, ids: list.map(\.id))
         if zoomAvailable {
             viewing = item
@@ -275,11 +298,12 @@ struct MeetupAlbumPage: View {
     }
 
     @ViewBuilder private func addSheet(_ item: MeetupAlbumAddItem) -> some View {
-        if let source {
-            MeetupAlbumAdd(meetup: item.meetup, source: source, preset: MeetupAlbumAdd.Preset(state: state)) { added in
-                guard var next = album else { return }
+        if let source, let album {
+            MeetupAlbumAdd(meetup: item.meetup, source: source, remaining: MeetupAlbumLimits.remaining(alreadyAdded: album.mineCount),
+                           preset: MeetupAlbumAdd.Preset(state: state)) { added in
+                guard var next = self.album else { return }
                 next.photos.append(contentsOf: added)
-                album = next
+                self.album = next
                 filter = nil
                 successTick += 1
                 session.say(CheinCopy(zh: "已加 \(added.count) 张", en: "Added \(added.count)"))
@@ -293,8 +317,8 @@ struct MeetupAlbumPage: View {
     private func load() async {
         let src = source ?? MeetupAlbumSources.current(state: state)
         source = src
-        if album == nil || reloads > 0 { phase = .loading }
-        switch await src.load(meetupID: meetupID) {
+        if album == nil { phase = .loading }
+        switch await src.load(activityID: activityID) {
         case .ready(let value):
             album = value
             phase = .ready
@@ -305,6 +329,15 @@ struct MeetupAlbumPage: View {
         case .signedOut: phase = .signedOut
         case .notOpen: phase = .notOpen
         case .failed: phase = .failed
+        }
+    }
+
+    private func loadMore() async {
+        guard let source, let current = album, current.hasMore, !loadingMore else { return }
+        loadingMore = true
+        defer { loadingMore = false }
+        if case .rows(let rows, let more) = await source.more(activityID: current.meetup.id, pageNum: current.nextPage) {
+            album = album?.appending(rows, hasMore: more)
         }
     }
 
@@ -319,7 +352,10 @@ struct MeetupAlbumPage: View {
         case "photo", "takedown", "own-photo", "host":
             let start = ["photo": "p1", "takedown": "p4", "own-photo": "p7", "host": "p3"][state] ?? "p1"
             viewing = MeetupAlbumViewerItem(start: start, ids: value.photos.map(\.id),
-                                            asks: state == "photo" ? nil : start)
+                                            asks: ["takedown", "host"].contains(state) ? start : nil)
+        case "host-share": pageSheet = .share
+        case "notice", "appeal", "appeal-pending", "appeal-kept", "appeal-restored":
+            if let first = value.hidden.first { pageSheet = .hidden(first.id) }
         case "add-none", "add-some", "uploading", "upload-failed":
             adding = MeetupAlbumAddItem(meetup: value.meetup)
         case "removed":
@@ -331,7 +367,7 @@ struct MeetupAlbumPage: View {
 
     private func remove(_ photo: MeetupAlbumPhoto, kind: MeetupAlbumRemoval) async -> MeetupAlbumWrite {
         guard let source, let current = album else { return .failed }
-        let result = await source.remove(photoID: photo.id, kind: kind, meetupID: current.meetup.id)
+        let result = await source.remove(photoID: photo.id, kind: kind)
         if result == .done {
             let next = current.removing(photo.id, filter: filter)
             album = next.album
@@ -342,23 +378,16 @@ struct MeetupAlbumPage: View {
         }
         return result
     }
+}
 
-    private func saveAll(_ album: MeetupAlbum) async {
-        let photos = album.photos
-        saving = (0, photos.count)
-        var saved = 0
-        for (i, photo) in photos.enumerated() {
-            if await L08PhotoSave.save(await MeetupAlbumImages.data(photo.full)) { saved += 1 }
-            saving = (i + 1, photos.count)
-        }
-        saving = nil
-        if saved == photos.count {
-            successTick += 1
-            session.say(CheinCopy(zh: "\(saved) 张已存到手机", en: "\(saved) saved to Photos"))
-        } else if saved == 0 {
-            session.say(CheinCopy(zh: "没存上，请在设置里允许添加照片", en: "Not saved. Allow adding photos in Settings"))
-        } else {
-            session.say(CheinCopy(zh: "存了 \(saved) 张，\(photos.count - saved) 张没存上", en: "Saved \(saved), \(photos.count - saved) failed"))
+enum MeetupAlbumPageSheet: Identifiable, Hashable {
+    case share
+    case hidden(String)
+
+    var id: String {
+        switch self {
+        case .share: "share"
+        case .hidden(let id): "hidden-\(id)"
         }
     }
 }
@@ -391,7 +420,7 @@ struct MeetupAlbumCover: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        let picture = album.photos.first?.full ?? album.meetup.cover
+        let picture = album.photos.first?.preview ?? album.meetup.cover
         MeetupAlbumImage(picture: picture, points: 900)
             .containerRelativeFrame(.vertical) { height, _ in height * 0.48 }
             .frame(maxWidth: .infinity)
@@ -504,6 +533,8 @@ struct MeetupAlbumMosaic: View {
     let album: MeetupAlbum
     let zoom: Namespace.ID
     let open: (MeetupAlbumPhoto) -> Void
+    /// Called when the last block appears and the server has more (`hasMore`).
+    var onEnd: (() -> Void)?
     @Environment(\.cheinLang) private var lang
 
     enum Block: Hashable {
@@ -534,31 +565,35 @@ struct MeetupAlbumMosaic: View {
         let g = MeetupAlbumMetric.gap
         let t = MeetupAlbumMetric.tile
         LazyVStack(spacing: g) {
-            ForEach(Array(Self.blocks(photos).enumerated()), id: \.offset) { _, block in
-                switch block {
-                case .bigLeading(let p):
-                    HStack(spacing: g) {
-                        tile(p[0], span: 2, height: t * 2 + g)
-                        VStack(spacing: g) { tile(p[1], span: 1, height: t); tile(p[2], span: 1, height: t) }
-                    }
-                case .bigTrailing(let p):
-                    HStack(spacing: g) {
-                        VStack(spacing: g) { tile(p[0], span: 1, height: t); tile(p[2], span: 1, height: t) }
-                        tile(p[1], span: 2, height: t * 2 + g)
-                    }
-                case .row(let p):
-                    HStack(spacing: g) {
-                        ForEach(p) { tile($0, span: 1, height: t) }
-                        Spacer(minLength: 0)
+            let blocks = Self.blocks(photos)
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                Group {
+                    switch block {
+                    case .bigLeading(let p):
+                        HStack(spacing: g) {
+                            tile(p[0], span: 2, height: t * 2 + g)
+                            VStack(spacing: g) { tile(p[1], span: 1, height: t); tile(p[2], span: 1, height: t) }
+                        }
+                    case .bigTrailing(let p):
+                        HStack(spacing: g) {
+                            VStack(spacing: g) { tile(p[0], span: 1, height: t); tile(p[2], span: 1, height: t) }
+                            tile(p[1], span: 2, height: t * 2 + g)
+                        }
+                    case .row(let p):
+                        HStack(spacing: g) {
+                            ForEach(p) { tile($0, span: 1, height: t) }
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
+                .onAppear { if index == blocks.count - 1 { onEnd?() } }
             }
         }
     }
 
     private func tile(_ photo: MeetupAlbumPhoto, span: Int, height: CGFloat) -> some View {
         Button { open(photo) } label: {
-            MeetupAlbumImage(picture: photo.thumb, points: span == 2 ? 2 * height : 1.3 * height)
+            MeetupAlbumImage(picture: photo.preview, points: span == 2 ? 2 * height : 1.3 * height)
                 .containerRelativeFrame(.horizontal, count: 3, span: span, spacing: MeetupAlbumMetric.gap)
                 .frame(height: height)
                 .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))

@@ -35,6 +35,15 @@ enum MeetupAlbumExport {
         return out as Data
     }
 
+    /// Width and height in pixels.
+    static func pixelSize(_ data: Data) -> (width: Int, height: Int)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = properties[kCGImagePropertyPixelWidth] as? Int,
+              let h = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        return (w, h)
+    }
+
     /// True when the image data carries a GPS dictionary.
     static func hasLocation(_ data: Data) -> Bool {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
