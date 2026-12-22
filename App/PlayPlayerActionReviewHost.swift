@@ -30,7 +30,8 @@ import Combine
     func sceneChanged(active: Bool) { self.active = active; lifecycleRevision += 1 }
     func background() { clearVisit(); active = false }
     func retire() { visible = false; active = false; clearVisit() }
-    private func clearVisit() { visit = UUID(); claimed = nil; review = nil; drafts = [:]; issue = nil; working = false; lifecycleRevision += 1 }
+    var hasDraft: Bool { drafts.values.contains { !$0.isEmpty } }
+    func clearVisit() { visit = UUID(); claimed = nil; review = nil; drafts = [:]; issue = nil; working = false; lifecycleRevision += 1 }
     func attach(_ root: PlayPlayerActionRootController) { self.root = root }
     func detached(_ root: PlayPlayerActionRootController) {
         guard self.root === root else { return }

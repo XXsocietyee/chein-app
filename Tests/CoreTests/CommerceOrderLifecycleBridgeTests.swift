@@ -66,6 +66,48 @@ final class CommerceOrderLifecycleBridgeTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(snapshot.lineSummaries.first).allowsClientRefundRetry)
     }
 
+    func testReadbackBindsGrantToItsOriginalThemeReleaseAndTerminalFacts() throws {
+        func snapshot(_ state: CommerceEntitlement.State, theme: String = "theme", release: String = "v1",
+                      fulfilled: Int = 1) throws -> CommerceOrderReadback {
+            let grant = CommerceEntitlement(grantSequence: 1, themeID: theme, releaseID: release, state: state)
+            let task = CommerceFulfilmentTask(sequence: 1, mode: .pickup, quantity: fulfilled, state: .fulfilled)
+            return try XCTUnwrap(CommerceOrderReadback(orderID: "o", merchantID: "m", asOf: t0, payment: .paid,
+                                                        lines: [makeLine(tasks: [task], entitlements: [grant])]))
+        }
+        let active = try snapshot(.active), expired = try snapshot(.expired)
+        XCTAssertTrue(CommerceOrderReadback.acceptsReadback(old: active, new: expired))
+        XCTAssertFalse(CommerceOrderReadback.acceptsReadback(old: expired, new: active))
+        XCTAssertFalse(CommerceOrderReadback.acceptsReadback(old: active, new: try snapshot(.active, theme: "other")))
+        XCTAssertFalse(CommerceOrderReadback.acceptsReadback(old: active, new: try snapshot(.active, release: "v2")))
+        XCTAssertFalse(CommerceOrderReadback.acceptsReadback(old: active, new: try snapshot(.active, fulfilled: 2)))
+        XCTAssertEqual(CommerceOrderLifecycleBridge.summarizeOrder(expired).lineSummaries.first?.activeEntitlementCount, 0)
+    }
+
+    func testUnknownRefundMustResolveSameReceiptBeforeRetry() throws {
+        func snapshot(_ state: CommerceRefundRequest.State?, amount: Int = 1500,
+                      payment: CommerceOrderReadback.ServerPayment = .paid) throws -> CommerceOrderReadback {
+            let receipts = state.map { [CommerceRefundRequest(refundNo: "r", amountMinor: amount, quantity: 1, state: $0)] } ?? []
+            return try XCTUnwrap(CommerceOrderReadback(orderID: "o", merchantID: "m", asOf: t0, payment: payment,
+                                                        lines: [makeLine(refunds: receipts), makeLine(id: "line-2")]))
+        }
+        let pending = try snapshot(.unknown), missing = try snapshot(nil), failed = try snapshot(.failed)
+        XCTAssertFalse(CommerceOrderReadback.acceptsReadback(old: pending, new: missing))
+        XCTAssertFalse(CommerceOrderReadback.acceptsReadback(old: pending, new: try snapshot(.failed, amount: 1)))
+        XCTAssertTrue(CommerceOrderReadback.acceptsReadback(old: pending, new: failed))
+        XCTAssertTrue(CommerceOrderHostSnapshot(readback: failed).canRetryRefundFromClient)
+        for order in [pending, missing, try snapshot(.succeeded), try snapshot(.failed, payment: .unknown),
+                      try snapshot(.failed, payment: .unpaid)] {
+            XCTAssertFalse(CommerceOrderHostSnapshot(readback: order).canRetryRefundFromClient)
+        }
+    }
+
+    func testUnrepresentableReadbackTotalsAreRejected() {
+        XCTAssertNil(CommerceOrderReadback(orderID: "o", merchantID: "m", asOf: t0, payment: .paid,
+                                           lines: [makeLine(quantity: .max)]))
+        let refunds = ["a", "b"].map { CommerceRefundRequest(refundNo: $0, amountMinor: .max, quantity: 1, state: .succeeded) }
+        XCTAssertNil(CommerceOrderReadback(orderID: "o", merchantID: "m", asOf: t0, payment: .paid, lines: [makeLine(refunds: refunds)]))
+    }
+
     func testQuoteChangeRequiresConfirmationAndPaymentReturnOnlyQueries() {
         XCTAssertFalse(
             CommerceOrderLifecycleBridge.requiresQuoteConfirmation(
@@ -131,7 +173,9 @@ final class CommerceOrderLifecycleBridgeTests: XCTestCase {
         XCTAssertEqual(allowedEval.scopeDecision, .allowed)
         XCTAssertTrue(allowedEval.credentialLooksOpaque)
         XCTAssertTrue(allowedEval.previewConfirmable)
-        XCTAssertTrue(allowedEval.canProceedToFinalConfirm)
+        XCTAssertFalse(allowedEval.canProceedToFinalConfirm, "An original receipt must not offer a second confirmation")
+        XCTAssertTrue(StaffRedemptionHostEvaluation(scopeDecision: .allowed, credentialLooksOpaque: true,
+                                                   previewConfirmable: true).canProceedToFinalConfirm)
         XCTAssertEqual(allowedEval.finalReceiptID, "rcpt-orig-1")
         XCTAssertTrue(allowedEval.isDuplicateRedemption)
 
@@ -143,12 +187,13 @@ final class CommerceOrderLifecycleBridgeTests: XCTestCase {
             currentVersion: 5,
             scannedCredential: "13800138000",
             preview: preview,
-            finalOutcome: nil
+            finalOutcome: .redeemed(receiptID: "wrong-scope")
         )
         XCTAssertEqual(staleVersionEval.scopeDecision, .denied(.staleVersion))
         XCTAssertFalse(staleVersionEval.credentialLooksOpaque)
         XCTAssertFalse(staleVersionEval.canProceedToFinalConfirm)
         XCTAssertNil(staleVersionEval.finalReceiptID)
+        XCTAssertNil(staleVersionEval.finalOutcome)
     }
 
     func testSponsoredRewardLimitedDisclosureAndFrozenVoucherTerms() {

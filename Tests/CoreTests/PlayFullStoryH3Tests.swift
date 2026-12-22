@@ -22,6 +22,12 @@ final class PlayFullStoryH3Tests: XCTestCase {
         XCTAssertEqual(document.contentVersion, "s2"); XCTAssertEqual(document.compatibility?.verdict, .supported)
         let old: PlayExperienceDocument = try wire(#"{"topicId":9,"playable":true,"nodes":[]}"#).decoded()
         XCTAssertNil(old.contentVersion); XCTAssertNil(old.compatibility)
+        XCTAssertEqual(document.base.contentVersion, "s2")
+        XCTAssertNil(old.base.contentVersion)
+        let published: PlayExperienceDocument = try wire(#"{"topicId":9,"nodes":[],"publishedConfigVersion":"2","contentSnapshotVersion":0}"#).decoded()
+        XCTAssertEqual(published.base.contentVersion, "p2")
+        XCTAssertEqual(published.contentVersion, published.base.contentVersion)
+        XCTAssertNotEqual(published.base.contentVersion, document.base.contentVersion)
     }
     func testDeclarationIsServerFormatAndOmitsUnrenderedBranch() {
         let query = PlayClientCapabilities.nodesQuery(clientVersion: "1.2.3")

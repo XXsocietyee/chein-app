@@ -1,9 +1,32 @@
 import XCTest
 import SwiftUI
+import SpriteKit
 @testable import Questify
 
 /// G8-kits: MP play-skins.wxss per kit and the route-look override (look-tokens.wxss `--pk-embed-*`).
 @MainActor final class NativeGameSkinTests: XCTestCase {
+    func testSnowBurstReusesItsNodesAndSettlesAtTheStaticCanvasFrame() throws {
+        let scene = MotionR2SnowScene.make(tint: .blue)
+        let nodes = scene.children
+        XCTAssertEqual(nodes.count, 48)
+        for _ in 0..<20 { MotionR2SnowScene.stir(scene) }
+        XCTAssertEqual(nodes.map(ObjectIdentifier.init), scene.children.map(ObjectIdentifier.init))
+        XCTAssertNotNil(scene.action(forKey: "snowfall"))
+        let start = try XCTUnwrap(MotionR2SnowScene.frame(1, size: scene.size, elapsed: 0))
+        let rest = try XCTUnwrap(MotionR2SnowScene.frame(1, size: scene.size, elapsed: MotionR2SnowScene.settleSeconds))
+        XCTAssertLessThan(start.midY, rest.midY)
+        XCTAssertEqual(MotionR2SnowScene.frame(1, size: scene.size, elapsed: 10), rest)
+        scene.removeAllActions()
+        XCTAssertFalse(scene.hasActions())
+    }
+
+    func testARPreservesTrackingAtLowPowerAndFallsBackAtCriticalHeat() {
+        XCTAssertEqual(PlayKitSpatialRenderBudget.resolve(thermal: .nominal, lowPower: false), .full)
+        XCTAssertEqual(PlayKitSpatialRenderBudget.resolve(thermal: .fair, lowPower: true), .trackingOnly)
+        XCTAssertEqual(PlayKitSpatialRenderBudget.resolve(thermal: .serious, lowPower: false), .trackingOnly)
+        XCTAssertEqual(PlayKitSpatialRenderBudget.resolve(thermal: .critical, lowPower: true), .fallback)
+    }
+
     func testKitSkinNamesFollowMiniProgramStages() {
         XCTAssertEqual(NativeGameSkin.name(for: .qa), .qadark)
         XCTAssertEqual(NativeGameSkin.name(for: .qa, qaLight: true), .qa)

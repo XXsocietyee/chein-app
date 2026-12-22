@@ -6,11 +6,13 @@ import SwiftUI
     private let lifecycle = NativeAudioLifecycleObservation(notifications: .default)
     private var recorder: AVAudioRecorder?
     private var recordingURL: URL?
-    private var sessionActive = false
+    private var voiceSession: NativeVoiceSession?
+    private var generation = 0
     private var onInterruption: (() -> Void)?
 
     func startRecording(onInterruption: @escaping () -> Void) async throws {
         cancelRecording()
+        let stamp = generation
         let session = AVAudioSession.sharedInstance()
         let allowed: Bool
         switch AVAudioApplication.shared.recordPermission {
@@ -21,10 +23,9 @@ import SwiftUI
                 session.requestRecordPermission { continuation.resume(returning: $0) }
             }
         }
-        guard allowed else { throw PlayExperienceError.disabled }
-        try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker])
-        try session.setActive(true)
-        sessionActive = true
+        guard allowed, stamp == generation, !Task.isCancelled else { throw PlayExperienceError.disabled }
+        voiceSession = try NativeVoiceSession(session, recording: true)
+        defer { if recorder == nil { cleanupFilesAndSession() } }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("play-audio-clip", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
         let target = directory.appendingPathComponent(UUID().uuidString + ".m4a")
@@ -39,15 +40,13 @@ import SwiftUI
             ]
         )
         value.delegate = self
-        guard value.record(forDuration: 60) else {
-            cancelRecording()
-            throw PlayExperienceError.invalidAction
-        }
+        guard value.record(forDuration: 60) else { throw PlayExperienceError.invalidAction }
         recorder = value
         self.onInterruption = onInterruption
         lifecycle.observe { [weak self] signal in
             guard let self else { return }
-            if PlatformAudioLifecyclePolicy.action(for: signal, ownsConfiguration: AVAudioSession.sharedInstance().category == .playAndRecord) == .stop {
+            if self.voiceSession == nil && signal == .routeCategoryChange { return }
+            if PlatformAudioLifecyclePolicy.action(for: signal, ownsConfiguration: self.voiceSession?.ownsConfiguration == true) == .stop {
                 self.onInterruption?()
             }
         }
@@ -58,15 +57,17 @@ import SwiftUI
         recorder.delegate = nil
         recorder.stop()
         lifecycle.invalidate()
+        onInterruption = nil
+        defer { cleanupFilesAndSession() }
         let audio = try AVAudioFile(forReading: url)
         let sampleRate = max(1, audio.fileFormat.sampleRate)
         let seconds = max(1, min(60, Int((Double(audio.length) / sampleRate).rounded())))
         let data = try Data(contentsOf: url)
-        cleanupFilesAndSession()
         return try PlayRecordedAudioClip(bytes: data, mimeType: "audio/m4a", durationSeconds: seconds)
     }
 
     func cancelRecording() {
+        generation += 1
         recorder?.delegate = nil
         recorder?.stop()
         lifecycle.invalidate()
@@ -80,15 +81,24 @@ import SwiftUI
             try? FileManager.default.removeItem(at: url)
             recordingURL = nil
         }
-        if sessionActive {
-            sessionActive = false
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        voiceSession?.release()
+        voiceSession = nil
+    }
+
+    nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            guard let self, self.recorder === recorder else { return }
+            guard flag else { self.onInterruption?(); return }
+            // At the 60 s cap keep the take for the explicit submit button, not the microphone.
+            self.voiceSession?.release()
+            self.voiceSession = nil
         }
     }
 
     nonisolated func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
         Task { @MainActor [weak self] in
-            self?.onInterruption?()
+            guard let self, self.recorder === recorder else { return }
+            self.onInterruption?()
         }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import SpriteKit
 
 // R3 scratch-to-win tiles, R4 snow globe (shake → particles settle).
 
@@ -120,21 +121,9 @@ private struct MotionR2Flake {
     let drift: Double
 }
 
-/// R4: snow inside a globe. Every increment of `shakes` (the ball-shake kit's existing CoreMotion hit count, or a
-/// device shake through `cyOnShake` when `stirsOnShake`) throws the flakes up; they then settle with damping. Drawn
-/// with `TimelineView` + `Canvas` (no SpriteKit); the timeline pauses once the snow has settled. Reduce Motion / flag
-/// off: the settled globe, static. Decoration: hidden from VoiceOver (the kit announces hits).
-struct MotionR2SnowGlobe: View {
-    var shakes: Int = 0
-    var stirsOnShake: Bool = false
-    var tint: Color = CYColor.brand
-    @State private var stirredAt: Date?
-    @State private var localShakes = 0
-    /// Bumped once the snow has settled so the timeline re-reads `paused` and stops ticking.
-    @State private var settledTick = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let settleSeconds = 2.4
+/// SpriteKit runs only during a burst. The existing Canvas draws the same resting frame.
+enum MotionR2SnowScene {
+    static let settleSeconds = 2.4
     private static let flakes: [MotionR2Flake] = (0..<48).map { index in
         let a = Double((index * 37) % 100) / 100
         let b = Double((index * 61) % 100) / 100
@@ -142,23 +131,98 @@ struct MotionR2SnowGlobe: View {
         return MotionR2Flake(x: 0.15 + a * 0.7, size: 2 + b * 3, speed: 0.6 + c * 0.6, drift: (b - 0.5) * 0.2)
     }
 
-    private var live: Bool { MotionR2.live(reduceMotion: reduceMotion) }
+    static func frame(_ index: Int, size: CGSize, elapsed: TimeInterval) -> CGRect? {
+        let radius = min(size.width, size.height) / 2
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let time = min(settleSeconds, max(0, elapsed))
+        let t = time / settleSeconds
+        let flake = flakes[index]
+        let fall = 1 - pow(1 - t, 2)
+        let settledY = 0.78 + Double(index % 5) * 0.035
+        let thrownY = 0.12 + Double(index % 7) * 0.05
+        let y = thrownY + (settledY - thrownY) * min(1, fall * (0.8 + 0.2 * flake.speed) * 1.1)
+        let wobble = sin(time * 6 + Double(index)) * flake.drift * (1 - t)
+        let point = CGPoint(x: center.x + CGFloat(flake.x - 0.5 + wobble) * radius * 1.6,
+                            y: center.y + CGFloat(y - 0.5) * radius * 1.8)
+        guard hypot(point.x - center.x, point.y - center.y) < radius - 4 else { return nil }
+        return CGRect(x: point.x, y: point.y, width: flake.size, height: flake.size)
+    }
+
+    @MainActor static func make(tint: UIColor) -> SKScene {
+        let scene = SKScene(size: CGSize(width: 180, height: 180))
+        scene.backgroundColor = .clear
+        scene.scaleMode = .resizeFill
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 5, height: 5)).image { _ in
+            let dot = UIBezierPath(ovalIn: CGRect(x: 0.25, y: 0.25, width: 4.5, height: 4.5))
+            UIColor.white.withAlphaComponent(0.9).setFill(); dot.fill()
+            tint.withAlphaComponent(0.4).setStroke(); dot.lineWidth = 0.5; dot.stroke()
+        }
+        let texture = SKTexture(image: image)
+        for _ in flakes {
+            let node = SKSpriteNode(texture: texture)
+            node.isHidden = true
+            scene.addChild(node)
+        }
+        return scene
+    }
+
+    @MainActor static func stir(_ scene: SKScene) {
+        scene.run(.customAction(withDuration: settleSeconds) { root, time in
+            guard let scene = root as? SKScene else { return }
+            for (index, node) in scene.children.enumerated() {
+                guard let rect = frame(index, size: scene.size, elapsed: time) else { node.isHidden = true; continue }
+                node.isHidden = false
+                node.position = CGPoint(x: rect.midX, y: scene.size.height - rect.midY)
+                (node as? SKSpriteNode)?.size = rect.size
+            }
+        }, withKey: "snowfall")
+    }
+
+    static func drawRest(in context: inout GraphicsContext, size: CGSize, tint: Color) {
+        for index in flakes.indices {
+            guard let rect = frame(index, size: size, elapsed: settleSeconds) else { continue }
+            context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.9)))
+            context.stroke(Path(ellipseIn: rect), with: .color(tint.opacity(0.4)), lineWidth: 0.5)
+        }
+    }
+}
+
+struct MotionR2SnowGlobe: View {
+    var shakes: Int = 0
+    var stirsOnShake: Bool = false
+    var tint: Color = CYColor.brand
+    @State private var scene: SKScene?
+    @State private var burst = 0
+    @State private var particlesAllowed = CYLightBudget.particlesAllowed
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var live: Bool { phase == .active && particlesAllowed && MotionR2.live(reduceMotion: reduceMotion) }
 
     var body: some View {
-        let _ = settledTick
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isStirring(Date()))) { timeline in
-            Canvas { context, size in
-                draw(in: &context, size: size, now: timeline.date)
+        Group {
+            if let scene, live {
+                SpriteView(scene: scene, preferredFramesPerSecond: 30, options: [.allowsTransparency, .ignoresSiblingOrder])
+                    .task(id: burst) {
+                        do { try await Task.sleep(for: .seconds(MotionR2SnowScene.settleSeconds)) } catch { return }
+                        retire()
+                    }
+            } else {
+                Canvas { context, size in MotionR2SnowScene.drawRest(in: &context, size: size, tint: tint) }
             }
         }
+        .allowsHitTesting(false)
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 180)
         .frame(maxWidth: .infinity)
         .background { globe }
         .accessibilityHidden(true)
         .onChange(of: shakes) { _, _ in stir() }
-        .onChange(of: localShakes) { _, _ in stir() }
-        .cyOnShake(enabled: stirsOnShake && live) { localShakes += 1 }
+        .cyOnShake(enabled: stirsOnShake && live) { stir() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in particlesAllowed = CYLightBudget.particlesAllowed }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in particlesAllowed = CYLightBudget.particlesAllowed }
+        .onChange(of: live) { _, enabled in if !enabled { retire() } }
+        .onDisappear { retire() }
         .accessibilityIdentifier("motion2.snowGlobe")
     }
 
@@ -171,40 +235,16 @@ struct MotionR2SnowGlobe: View {
         .frame(maxWidth: 180)
     }
 
-    private func isStirring(_ now: Date) -> Bool {
-        guard live, let stirredAt else { return false }
-        return now.timeIntervalSince(stirredAt) < Self.settleSeconds
-    }
-
     private func stir() {
         guard live else { return }
-        stirredAt = Date()
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.settleSeconds + 0.1))
-            settledTick += 1
-        }
+        let current = scene ?? MotionR2SnowScene.make(tint: UIColor(tint))
+        MotionR2SnowScene.stir(current)
+        scene = current; burst += 1
     }
 
-    private func draw(in context: inout GraphicsContext, size: CGSize, now: Date) {
-        let radius = min(size.width, size.height) / 2
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let elapsed = stirredAt.map { now.timeIntervalSince($0) } ?? Self.settleSeconds
-        let t = min(1, max(0, elapsed / Self.settleSeconds))
-        // 0 = thrown to the top, 1 = settled at the bottom; damped wobble on the way down.
-        let fall = 1 - pow(1 - t, 2)
-        for (index, flake) in Self.flakes.enumerated() {
-            let settledY = 0.78 + Double(index % 5) * 0.035
-            let thrownY = 0.12 + Double(index % 7) * 0.05
-            let y = thrownY + (settledY - thrownY) * min(1, fall * (0.8 + 0.2 * flake.speed) * 1.1)
-            let wobble = sin(elapsed * 6 + Double(index)) * flake.drift * (1 - t)
-            let point = CGPoint(x: center.x + CGFloat(flake.x - 0.5 + wobble) * radius * 1.6,
-                                y: center.y + CGFloat(y - 0.5) * radius * 1.8)
-            guard hypot(point.x - center.x, point.y - center.y) < radius - 4 else { continue }
-            context.fill(Path(ellipseIn: CGRect(x: point.x, y: point.y, width: flake.size, height: flake.size)),
-                         with: .color(.white.opacity(0.9)))
-            context.stroke(Path(ellipseIn: CGRect(x: point.x, y: point.y, width: flake.size, height: flake.size)),
-                           with: .color(tint.opacity(0.4)), lineWidth: 0.5)
-        }
+    private func retire() {
+        scene?.removeAllActions()
+        scene = nil
     }
 }
 

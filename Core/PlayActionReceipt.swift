@@ -33,14 +33,21 @@ public enum PlayActionReceipt {
         }
         if code == 401 { throw PlayExperienceError.unauthorized }
         if code == 520 { return .pending }
-        if code != 200, let refusal = PlayCommandRefusal(envelope: envelope), refusal.intentTerminal, !refusal.isPending {
-            return .failed(refusal)
-        }
-        guard code == 200 else { throw PlayExperienceError.unknownResult }
         let payload = envelope["data"]
-        if let echoed = payload["routeActionId"].text ?? payload["actionId"].text,
-           PlayActionReceiptIdentity.retained(original: routeActionID, proposed: echoed) == nil {
-            throw PlayExperienceError.malformed
+        // Legacy receipts may omit IDs. Any ID echoed by a result must identify the original write.
+        for part in [envelope, payload, payload["data"]] {
+            for field in ["routeActionId", "actionId"] {
+                guard let value = part.object?[field] else { continue }
+                guard let echoed = value.text,
+                      PlayActionReceiptIdentity.retained(original: routeActionID, proposed: echoed) != nil else {
+                    throw PlayExperienceError.malformed
+                }
+            }
+        }
+        if code != 200 {
+            guard let refusal = PlayCommandRefusal(envelope: envelope),
+                  refusal.intentTerminal, refusal.settlesAsFailed else { throw PlayExperienceError.unknownResult }
+            return .failed(refusal)
         }
         return .confirmed(payload)
     }

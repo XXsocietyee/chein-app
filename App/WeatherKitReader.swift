@@ -42,7 +42,7 @@ import WeatherKit
         if let hit = cache[key], now.timeIntervalSince(hit.at) < Self.ttl { return hit.reading }
         let centre = CLLocation(latitude: (Double(cell.0) + 0.5) / MapSearchPlayerService.cellsPerDegree,
                                 longitude: (Double(cell.1) + 0.5) / MapSearchPlayerService.cellsPerDegree)
-        let value = await Self.fetch(centre)
+        let value = await Self.fetch(centre, cell: key, fetchedAt: now)
         if value == nil { failedUntil = now.addingTimeInterval(Self.ttl) }
         cache[key] = (now, value)
         if cache.count > 32, let oldest = cache.min(by: { $0.value.at < $1.value.at })?.key { cache[oldest] = nil }
@@ -50,7 +50,7 @@ import WeatherKit
         return value
     }
 
-    private static func fetch(_ location: CLLocation) async -> DeviceWeatherReading? {
+    private static func fetch(_ location: CLLocation, cell: String, fetchedAt: Date) async -> DeviceWeatherReading? {
         #if canImport(WeatherKit)
         do {
             let current = try await WeatherService.shared.weather(for: location, including: .current)
@@ -59,7 +59,8 @@ import WeatherKit
             let celsius = current.temperature.converted(to: .celsius).value
             return DeviceWeatherReading(kind: kind,
                                         intensity: DeviceWeatherReading.intensity(precipitationMillimetresPerHour: rate, kind: kind),
-                                        temperatureCelsius: celsius, isDaylight: current.isDaylight)
+                                        temperatureCelsius: celsius, isDaylight: current.isDaylight,
+                                        origin: WeatherReadingOrigin(cell: cell, fetchedAt: fetchedAt, observedAt: current.date))
         } catch {
             return nil
         }

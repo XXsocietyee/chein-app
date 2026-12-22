@@ -192,27 +192,58 @@ import UIKit
     }
     @MainActor private final class FixtureMount {
         let signal = RebuildSignal()
-        let window = UIWindow(frame: UIScreen.main.bounds)
+        let window: UIWindow
+        private weak var previousKey: UIWindow?
         var observe: ((PlayBranchHistoryFixtureState, PlayBranchHistoryFixtureEvent) -> Void)?
         private var host: UIHostingController<RebuildingHost>?
+        init() {
+            if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive }) {
+                window = UIWindow(windowScene: scene)
+                previousKey = scene.keyWindow
+            } else {
+                window = UIWindow(frame: UIScreen.main.bounds)
+            }
+        }
         func show() {
             let host = UIHostingController(rootView: RebuildingHost(signal: signal, observe: { [weak self] fixture, event in
                 self?.observe?(fixture, event)
             }))
             self.host = host; window.rootViewController = host; window.makeKeyAndVisible()
+            host.loadViewIfNeeded()
         }
-        func close() { observe = nil; window.isHidden = true; window.rootViewController = nil; host = nil }
+        func layout() {
+            window.layoutIfNeeded()
+            host?.view.setNeedsLayout()
+            host?.view.layoutIfNeeded()
+        }
+        func close() {
+            let restoreKey = window.isKeyWindow
+            observe = nil; window.isHidden = true; window.rootViewController = nil; host = nil
+            if restoreKey { previousKey?.makeKey() }
+        }
     }
     private func awaitMountedFixture(_ mount: FixtureMount, revision: Int,
                                      trigger: () -> Void) async throws -> PlayBranchHistoryFixtureState {
+        let mounted = expectation(description: "Rendered branch-history host started its normal load at revision \(revision)")
         let ready = expectation(description: "Actual branch-history host ready at revision \(revision)")
+        var started = false
         var result: PlayBranchHistoryFixtureState?
         mount.observe = { fixture, event in
+            if event == .rendered(revision), fixture.model.phase != .idle, !started {
+                started = true
+                mounted.fulfill()
+            }
             guard event == .rendered(revision), fixture.model.phase == .ready, result == nil else { return }
             result = fixture; ready.fulfill()
         }
         defer { mount.observe = nil }
         trigger()
+        // A cold UIKit mount and the SwiftUI .task that starts the load precede the
+        // readiness check. Only the real representable's render callback can signal either.
+        mount.layout()
+        await fulfillment(of: [mounted], timeout: 8)
+        mount.layout()
         await fulfillment(of: [ready], timeout: 2)
         return try XCTUnwrap(result, "The actual SwiftUI host must mount or reconstruct before the action")
     }
@@ -274,6 +305,7 @@ import UIKit
             disappeared.fulfill()
         }
         mount.signal.mounted = false
+        mount.layout()
         await fulfillment(of: [disappeared], timeout: 2)
         XCTAssertTrue(observedExit)
         let current = try await awaitMountedFixture(mount, revision: 1) {

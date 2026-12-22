@@ -23,10 +23,23 @@ extension EnvironmentValues {
 }
 
 extension AppSession {
-    /// In-game channels have no MP feature and no backend route (`/api/im/ingame/*` dropped);
-    /// the reader stays unconfigured so game screens hide the channel entry.
+    /// TEST uses the existing history lease and sender. No new send authority is granted.
     var inGameChannelReader: InGameChannelReader {
-        InGameChannelReader(service: nil, session: { nil })
+        #if DEBUG
+        let history = messagingReader
+        if TestHostOnlyRouteAdmission.testHostActive, history.isConfigured,
+           let api = regionalConfiguration?.apiConfiguration,
+           let captured = currentIMSafetySession, history.identity == captured.identity {
+            let service = InGameChannelService(configuration: api, transport: runtimeHTTPTransport,
+                enabledPaths: [InGameChannelService.resolvePath, InGameChannelService.summaryPath])
+            return InGameChannelReader(service: service, session: { [weak self] in
+                guard TestHostOnlyRouteAdmission.testHostActive, history.isConfigured,
+                      history.identity == captured.identity, self?.currentIMSafetySession == captured else { return nil }
+                return captured
+            })
+        }
+        #endif
+        return InGameChannelReader(service: nil, session: { nil })
     }
 
     /// Host bundle injected into Activity, Play, Roam, and City game screens.

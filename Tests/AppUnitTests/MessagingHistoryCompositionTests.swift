@@ -22,6 +22,34 @@ import XCTest
         session.authChannels.cancel(); await session.authChannels.loginWithPhone(phone: "10000000000", code: "123456")
         XCTAssertNotNil(session.account)
     }
+    func testTeamReadUsesOnlyCurrentTestHistoryLease() async throws {
+        let wire = Wire(), grants = Grants(), session = try root(wire, grants, Vault()).makeSession()
+        await login(session)
+        let previous = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = previous }
+        TestHostOnlyRouteAdmission.testHostActive = false
+        XCTAssertFalse(session.inGameChannelReader.isConfigured)
+        TestHostOnlyRouteAdmission.testHostActive = true
+        wire.requests = []
+        let reader = session.inGameChannelReader
+        XCTAssertTrue(reader.isConfigured)
+        let summary = try await reader.channelSummary(.team(id: 17))
+        XCTAssertEqual(summary.unread, 3)
+        let channel = try await reader.resolveChannel(.team(id: 17))
+        XCTAssertEqual(channel.conversationId, 88)
+        XCTAssertEqual(wire.requests.map { $0.httpMethod }, ["GET", "POST"])
+        XCTAssertNil(session.messageSender(for: 88))
+        let lease = try XCTUnwrap(grants.retained)
+        grants.enabled = false
+        lease.revoke()
+        XCTAssertNil(reader.identity)
+        do {
+            _ = try await reader.channelSummary(.team(id: 17))
+            XCTFail("A revoked lease must not resolve team channels")
+        } catch APIError.unauthorized {}
+        XCTAssertEqual(wire.requests.count, 2)
+    }
+
     func testNormalFactoryHistoryKeepsSenderPrivacyAndBlockedHistoryWithoutWrites() async throws {
         let wire = Wire(), session = try root(wire, Grants(), Vault()).makeSession(); await login(session); wire.requests = []
         let reader = session.messagingReader
@@ -180,6 +208,9 @@ import XCTest
             requests.append(request); let path = request.url!.path, json: String
             if path.hasSuffix("/phone") { json = "{\"code\":200,\"token\":\"synthetic-\(account)\",\"data\":{\"id\":\(account),\"role\":\"\(role)\"}}" }
             else if path.hasSuffix("/userInfo") { json = "{\"code\":200,\"appUser\":{\"userId\":\(account),\"role\":\"\(role)\"}}" }
+            else if path.hasSuffix("/ingame/summary") || path.hasSuffix("/ingame/resolve") {
+                json = #"{"code":200,"data":{"exists":true,"conversationId":88,"scope":"team","teamId":17,"bizKey":"team_17","type":4,"unread":3}}"#
+            }
             else if path.hasSuffix("/conversations") { json = "{\"code\":\(code),\"data\":[{\"conversationId\":901,\"type\":1,\"unread\":3}]}" }
             else if path.hasSuffix("/messages") { json = "{\"code\":\(code),\"errorCode\":\"HANGOUT_CLOSED\",\"data\":{\"list\":[{\"id\":12,\"conversationId\":901,\"senderId\":8,\"senderName\":\"Other member\",\"status\":0,\"msgType\":1,\"content\":\"Synthetic history\"}],\"nextCursor\":12,\"hasMore\":false,\"blocked\":true,\"blockedByMe\":true}}" }
             else { json = "{\"code\":200}" }

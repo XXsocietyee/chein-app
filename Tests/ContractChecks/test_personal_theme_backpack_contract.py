@@ -98,7 +98,9 @@ class PersonalThemeBackpackSourceTests(unittest.TestCase):
         self.assertIn('playx.backpack.action.completedUnavailable', V)
     def test_native_review_is_required_before_confirm(self):
         self.assertIn('.cySheet(item: $selection', V)
-        self.assertIn('Form {', V)
+        review = V.split('private func actionReview(_ choice: ActionSelection)', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('LiquidFormSection {', review)
+        self.assertIn('guard reviewIsCurrent(choice, actions: actions) else { return }', review)
         self.assertIn('reviewIsCurrent(choice, actions: actions)', V)
         self.assertLess(V.index('try actions.begin('), V.index('await actions.confirm()'))
         self.assertNotIn('model.actions?.cancelReview()', V)  # Dismiss cannot race a confirmed dispatch.

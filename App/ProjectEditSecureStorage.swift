@@ -22,7 +22,7 @@ import Security
         guard status == errSecSuccess, let item = result as? [String: Any],
               let data = item[kSecValueData as String] as? Data,
               KeychainItemProtection.isDeviceOnlyUnlocked(item) else {
-            SecItemDelete(try query(key) as CFDictionary)
+            // A locked device, a transient read error or missing attributes must never erase a draft.
             throw ProjectEditError.persistenceUnavailable
         }
         return data
