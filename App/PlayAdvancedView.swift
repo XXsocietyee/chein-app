@@ -33,6 +33,7 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var body: some View {
         if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
         else if let refusal = model.refusal { PlayBusinessRefusalView(refusal: refusal) }
@@ -182,7 +183,10 @@ import SwiftUI
 extension PlayAdvancedView {
     private func kitRow(_ sheet: PlayAdvancedKitSheet, title: String?, recorded: Bool) -> some View {
         Button {
-            openKit = sheet
+            // r17-L16: story → full-screen game opens without the slide when Reduce Motion is on.
+            var transaction = Transaction()
+            transaction.disablesAnimations = StoryGameTransition.duration(reduceMotion: reduceMotion) == 0
+            withTransaction(transaction) { openKit = sheet }
             model.openPlayKitSheet()
         } label: {
             HStack {

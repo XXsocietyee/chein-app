@@ -152,7 +152,10 @@ import SwiftUI
                 // host view), not the player ticket page.
                 case .topic(let id): return AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .project(topicID: id), focusedTopicID: id)
                     .merchantProjectHostDestinations(session: session)
-                    .toolbar { TopicCreatorToolsToolbar(session: session, topicID: id, entryScope: entryScope) })
+                    .toolbar {
+                        TopicCreatorToolsToolbar(session: session, topicID: id, entryScope: entryScope)
+                        AuthorFunnelToolbarLink(topicID: id, entryScope: entryScope)
+                    })
                 case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session)
                     .toolbar { MyProjectActivityDetailWriteToolbar(session: session, activityID: id) })
                 case .playTemplate(let id): return AnyView(DiscoveryTemplateDetailView(id: id, reader: session,
