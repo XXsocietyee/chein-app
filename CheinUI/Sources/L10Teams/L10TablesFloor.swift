@@ -8,9 +8,17 @@ import SwiftUI
 // brings it to the middle in a full-screen cover: system close leading, ⋯ menu trailing, zoom from the table on
 // iOS 18 (a plain cover when Reduce Motion is on or the system is older). 加入 sends the request; my seat stays
 // black and white until the server says yes.
+//
+// Whose answer wins: /api/team/my, then the answer to my own last write, then the nearby row's `applied`.
+// A read that started before the last write is dropped. A change of account starts the page again.
 
 enum L10TablesAction: Equatable {
-    case join, withdraw, close, chat, report, leave, verify
+    case join, withdraw, refresh, close, chat, report, leave, verify
+}
+
+/// The signed-in account, from the one account source the app registers (nil when signed out or not registered).
+enum L10TablesAccount {
+    @MainActor static func current() -> String? { CheinData.resolve(Studio2Account.self)?.id() }
 }
 
 struct L10TablesFloor: View {
@@ -19,7 +27,7 @@ struct L10TablesFloor: View {
     let live: L10TeamsData?
     /// Prototype host without a live source: the sample leader answers after a moment.
     let sample: Bool
-    /// Review state: table / asking / refused / joined open the first table.
+    /// Review state: table / asking / refused / joined / failed / just-full open a table.
     var state: String = "normal"
     /// False only when the page knows I am not verified (sample `unverified`). Live, the server says it on 加入.
     var verified = true
@@ -28,26 +36,39 @@ struct L10TablesFloor: View {
     let onStart: () -> Void
     /// The server says I lead a team: the page shows that team instead of the floor.
     var onLeading: ((Int) -> Void)? = nil
+    /// Reads /api/team/nearby again (after every write).
+    var onReload: (() async -> Void)? = nil
+    /// The signed-in account changed: the page drops what it knew and starts again.
+    var onAccountChange: (() -> Void)? = nil
 
     @EnvironmentObject private var session: L10Session
     @Environment(\.l10Router) private var router
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var mine: [Int: L10TablesMine] = [:]
+    /// The answer to my own last write per table (wins over the nearby `applied`, loses to /api/team/my).
+    @State private var local: [Int: L10TablesMine] = [:]
+    /// /api/team/info members of a table I am in (I am one of them).
     @State private var members: [Int: [L10TablesMember]] = [:]
     @State private var codes: [Int: String] = [:]
     @State private var gate = L10TablesGate()
-    /// The last request to this table did not go through: 没成，再试一次 above the button, nothing else changes.
+    @State private var fresh = L10TablesFreshness()
+    /// The last request to this table did not go through: 未成功，请重试 above the button, nothing else changes.
     @State private var failed: Set<Int> = []
-    /// Someone took the last seat while my request travelled: 刚刚满了, the table is dim on the floor.
+    /// Sent, outcome unknown, and /api/team/my had no answer either: 未确认 with 刷新, 加入 off.
+    @State private var unconfirmed: Set<Int> = []
+    /// Someone took the last seat while my request travelled: 已满, the table is dim on the floor.
     @State private var filled: Set<Int> = []
-    /// The team /api/team/my says I am in (it may not be in the nearby list).
+    /// The team /api/team/my says I am in, also when it is not in the nearby list.
     @State private var mineTeam: L10TablesTeam?
     @State private var openedMine = false
     @State private var focus: L10TablesTeam?
     @State private var seededState: String?
+    @State private var account: String?
+    @State private var accountRead = false
     @Namespace private var zoom
 
     /// The nearby tables, with the ones that just filled up drawn full.
@@ -59,14 +80,17 @@ struct L10TablesFloor: View {
             return full
         }
     }
-    private var allFull: Bool { !floor.isEmpty && floor.allSatisfy(\.full) }
+    private var allFull: Bool { !floor.isEmpty && floor.allSatisfy { $0.full } }
     /// The table I sit at (server yes), if any: the floor button opens it.
     private var myTable: L10TablesTeam? {
-        if let id = mine.first(where: { $0.value == .joined })?.key { return floor.first { $0.id == id } ?? mineTeam }
+        if let id = mine.first(where: { $0.value == .joined })?.key {
+            if let team = floor.first(where: { $0.id == id }) { return team }
+            if mineTeam?.id == id { return mineTeam }
+        }
         return mineTeam
     }
     private var twoColumns: Bool { !typeSize.isAccessibilitySize }
-    /// Changes while a request is with a leader: the live page asks the server again now and then.
+    /// Changes while a request is with a leader: the live page asks the server again every 15 s.
     private var waitingKey: String {
         mine.filter { $0.value == .asking }.keys.sorted().map(String.init).joined(separator: ",")
     }
@@ -82,7 +106,7 @@ struct L10TablesFloor: View {
                         .padding(.horizontal, CheinSpace.side)
                 }
                 if allFull {
-                    Text(CheinCopy(zh: "都满了，可以自己发起一队", en: "All full — start your own").text(lang))
+                    Text(L10TablesWords.noSpots.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(Color.white.opacity(0.64))
                         .padding(.horizontal, CheinSpace.side)
@@ -103,6 +127,9 @@ struct L10TablesFloor: View {
         .l10TablesCover(item: $focus) { team in cover(team) }
         .task(id: state) { await seed() }
         .task(id: waitingKey) { await poll() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await readMine() } }
+        }
     }
 
     // MARK: floor
@@ -135,7 +162,7 @@ struct L10TablesFloor: View {
         .padding(.horizontal, 8)
         .padding(.top, 20)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(CheinCopy(zh: "正在找附近的桌子", en: "Looking for tables nearby").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载附近的队伍", en: "Loading teams nearby").text(lang)))
     }
 
     private var empty: some View {
@@ -143,13 +170,9 @@ struct L10TablesFloor: View {
             L10TablesTableView(size: 4, seats: Array(repeating: .free, count: 4), center: .blank, big: true)
                 .opacity(0.4)
                 .padding(.bottom, 18)
-            Text(CheinCopy(zh: "附近还没有队伍", en: "No teams nearby yet").text(lang))
+            Text(L10TablesWords.noTeams.text(lang))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(Color.white)
-                .multilineTextAlignment(.center)
-            Text(CheinCopy(zh: "自己发起一队，附近的人能看到", en: "Start one — people nearby will see it").text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(Color.white.opacity(0.64))
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -194,7 +217,7 @@ struct L10TablesFloor: View {
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             } else {
                 Button(action: onStart) {
-                    Label(CheinCopy(zh: "发起一队", en: "Start a team").text(lang), systemImage: "plus")
+                    Label(L10TablesWords.create.text(lang), systemImage: "plus")
                 }
                 .buttonStyle(CheinButtonStyle(allFull || (floor.isEmpty && !loading) ? .primary : .secondary, fullWidth: true))
                 .disabled(loading)
@@ -208,10 +231,9 @@ struct L10TablesFloor: View {
     private func open(_ team: L10TablesTeam) {
         guard !team.full else { return }
         if let other = mine.first(where: { $0.key != team.id && $0.value.seated }) {
-            let leader = teams.first(where: { $0.id == other.key })?.leader ?? ""
             session.say(other.value == .joined
-                        ? CheinCopy(zh: "你已经在一支队伍里了", en: "You're already on a team")
-                        : L10TablesWords.waiting(leader), lang)
+                        ? CheinCopy(zh: "已在队伍中", en: "Already in a team")
+                        : L10TablesWords.pending, lang)
             return
         }
         focus = team
@@ -220,10 +242,12 @@ struct L10TablesFloor: View {
     // MARK: one table in the middle
 
     private func cover(_ team: L10TablesTeam) -> some View {
-        NavigationStack {
-            L10TablesFocus(team: floor.first { $0.id == team.id } ?? team, mine: mine[team.id] ?? .none, members: members[team.id] ?? [],
+        let current = floor.first(where: { $0.id == team.id }) ?? team
+        return NavigationStack {
+            L10TablesFocus(team: current, mine: mine[team.id] ?? .none, members: members[team.id] ?? [],
                            code: codes[team.id], busy: gate.sending == team.id, failed: failed.contains(team.id),
-                           justFull: filled.contains(team.id), sample: sample, verified: verified) { action in
+                           unconfirmed: unconfirmed.contains(team.id), justFull: filled.contains(team.id),
+                           sample: sample, verified: verified) { action in
                 act(action, team)
             }
         }
@@ -236,35 +260,44 @@ struct L10TablesFloor: View {
     }
 
     private func act(_ action: L10TablesAction, _ team: L10TablesTeam) {
+        let id = String(team.id)
         switch action {
         case .close:
             if filled.contains(team.id) || mine[team.id] == .refused { failed.remove(team.id) }
             focus = nil
         case .join: join(team)
         case .withdraw: withdraw(team)
+        case .refresh:
+            Task { @MainActor in
+                await readMine()
+                if (mine[team.id] ?? .none) != .none { unconfirmed.remove(team.id) }
+            }
         case .leave: leave(team)
         case .chat:
             focus = nil
-            router.to("channel-chat", params: ["name": team.title])
+            router.to("channel-chat", params: ["teamId": id, "name": team.title])
         case .report:
             focus = nil
-            router.to("report")
+            router.to("report", params: ["teamId": id])
         case .verify:
             focus = nil
             router.to("verify")
         }
     }
 
-    // MARK: requests (one at a time, never to a full table)
+    // MARK: requests (one at a time, never to a full table, and only the server's answer changes the seat)
 
     private func join(_ team: L10TablesTeam) {
-        guard !filled.contains(team.id), gate.begin(team, mine: mine) else { return }
+        guard !filled.contains(team.id), !unconfirmed.contains(team.id), gate.begin(team, mine: mine) else { return }
         guard !sample, let live else {
             sampleJoin(team)
             return
         }
+        fresh.wrote()
+        let stamp = fresh.stamp
         Task { @MainActor in
             let result = await live.applyToNearbyTeam(id: team.id)
+            guard fresh.isCurrent(stamp) else { return gate.end() }
             // Refused: if the nearby list now shows the table full, someone took the last seat meanwhile.
             if case .rejected = result, case .loaded(let rows) = await live.nearbyTeams(),
                L10TablesAnswer.nowFull(teamID: team.id, rows: rows) {
@@ -272,10 +305,11 @@ struct L10TablesFloor: View {
                 failed.remove(team.id)
                 filled.insert(team.id)
                 session.feel(.warning)
+                await onReload?()
                 return
             }
             gate.end()
-            take(L10TablesAnswer.afterApply(result), for: team)
+            await settle(L10TablesAnswer.afterApply(result), for: team)
         }
     }
 
@@ -289,52 +323,84 @@ struct L10TablesFloor: View {
             }
             return
         }
+        fresh.wrote()
+        let stamp = fresh.stamp
         Task { @MainActor in
             let result = await live.withdrawApplication(teamID: team.id)
             gate.end()
-            // The leader may have said yes while the withdrawal travelled: /api/team/my decides.
-            await readMine()
-            if mine[team.id] == .joined {
-                failed.remove(team.id)
-                session.say(CheinCopy(zh: "\(team.leader)已经同意了", en: "\(team.leader) already said yes"), lang)
-                return
-            }
-            take(L10TablesAnswer.afterWithdraw(result), for: team)
+            guard fresh.isCurrent(stamp) else { return }
+            await settle(L10TablesAnswer.afterWithdraw(result), for: team)
         }
+    }
+
+    /// After every write: keep its answer as `local`, read the nearby list and /api/team/my again; /my decides.
+    /// An unknown outcome (sent, answer lost) is decided by /my alone, never by a second tap.
+    private func settle(_ answer: L10TablesAnswer, for team: L10TablesTeam) async {
+        switch answer {
+        case .asking: local[team.id] = .asking
+        case .cleared: local[team.id] = L10TablesMine.none
+        case .failed, .unconfirmed, .signedOut: break
+        }
+        await onReload?()
+        let mineRead = await readMine(force: true)
+        if case .unconfirmed = answer {
+            let now = mine[team.id] ?? .none
+            if !mineRead || now == .none { unconfirmed.insert(team.id) } else { unconfirmed.remove(team.id) }
+            return
+        }
+        // The leader may have said yes while the withdrawal travelled: /api/team/my says so, not the button.
+        if case .cleared = answer, mine[team.id] == .joined {
+            failed.remove(team.id)
+            return
+        }
+        take(answer, for: team)
     }
 
     private func take(_ answer: L10TablesAnswer, for team: L10TablesTeam) {
         switch answer {
         case .asking:
             failed.remove(team.id)
+            unconfirmed.remove(team.id)
             withAnimation(seatMotion) { mine[team.id] = .asking }
             session.feel(.light)
         case .cleared:
             failed.remove(team.id)
+            unconfirmed.remove(team.id)
             withAnimation(seatMotion) { mine[team.id] = nil }
         case .failed:
             // Nothing changes before an answer: the line says it did not go through.
             failed.insert(team.id)
             session.feel(.error)
+        case .unconfirmed:
+            unconfirmed.insert(team.id)
         case .signedOut:
-            session.say(CheinCopy(zh: "登录后再操作", en: "Sign in to continue"), lang)
+            session.say(CheinCopy(zh: "请先登录", en: "Sign in first"), lang)
         }
     }
 
     private func leave(_ team: L10TablesTeam) {
         let done = {
             withAnimation(seatMotion) { mine[team.id] = nil }
+            local[team.id] = L10TablesMine.none
             members[team.id] = nil
+            if mineTeam?.id == team.id { mineTeam = nil }
             focus = nil
-            session.say(CheinCopy(zh: "已退出 · 票还有效", en: "You left · your ticket stays valid"), lang)
+            session.say(CheinCopy(zh: "已退出 · 票仍有效", en: "Left · your ticket stays valid"), lang)
         }
         guard !sample, let live else {
             done()
             return
         }
+        fresh.wrote()
         Task { @MainActor in
             let result = await live.leaveTeam(id: team.id)
-            if result == .done { done() } else { session.say(L10LiveCopy.writeFailure(result), lang) }
+            if result == .done {
+                done()
+                await onReload?()
+            } else {
+                failed.insert(team.id)
+                session.feel(.error)
+            }
         }
     }
 
@@ -365,7 +431,7 @@ struct L10TablesFloor: View {
                     }
                 case "joined":
                     mine[first.id] = .joined
-                    members[first.id] = L10TablesSample.members(for: first)
+                    members[first.id] = L10TablesSample.members(for: first, withMe: true)
                     codes[first.id] = L10TablesSample.code
                     focus = first
                 default:
@@ -376,44 +442,75 @@ struct L10TablesFloor: View {
         await readMine()
     }
 
-    /// The leader's answer comes from /api/team/my: wait → asking, ok → joined (colour), bad → refused.
-    private func readMine() async {
-        guard !sample, let live else { return }
+    /// A new account: drop everything this page knew, including requests in flight, and start again.
+    private func checkAccount() -> Bool {
+        let now = L10TablesAccount.current()
+        defer { account = now; accountRead = true }
+        guard accountRead, now != account else { return false }
+        mine = [:]
+        local = [:]
+        members = [:]
+        codes = [:]
+        failed = []
+        unconfirmed = []
+        filled = []
+        mineTeam = nil
+        openedMine = false
+        focus = nil
+        gate = L10TablesGate()
+        fresh.wrote()
+        onAccountChange?()
+        return true
+    }
+
+    /// The leader's answer comes from /api/team/my: wait → asking, ok/lead → joined (colour), bad → refused.
+    /// Returns whether /my answered. An answer that started before the last write is dropped.
+    @discardableResult
+    private func readMine(force: Bool = false) async -> Bool {
+        if checkAccount() {
+            await onReload?()
+        }
+        guard !sample, let live else { return false }
+        let stamp = fresh.stamp
         let rows: [L10TeamRowData]
         switch await live.myTeams() {
         case .loaded(let value): rows = value
         case .empty: rows = []
-        case .failed, .loading: return
+        case .failed, .loading: return false
         }
+        guard force || fresh.isCurrent(stamp) else { return false }
         if let lead = L10TablesAnswer.leading(rows) {
             onLeading?(lead.id)
-            return
+            return true
         }
         var next: [Int: L10TablesMine] = [:]
         for team in teams {
-            let state = L10TablesAnswer.mine(teamID: team.id, rows: rows, applied: team.applied)
+            let state = L10TablesAnswer.mine(teamID: team.id, rows: rows, local: local[team.id], applied: team.applied)
             if state != .none { next[team.id] = state }
         }
-        // The team I am in may not be nearby any more: build its table from /my and /info.
+        // /my answered for these tables: its answer replaces my own last write.
+        for row in rows { local[row.id] = nil }
+        // The team I am in may not be nearby any more (full, or farther away): build its table from /my and /info.
+        var joinedTeam: L10TablesTeam?
         if let row = rows.first(where: { $0.group == .ok }) {
             next[row.id] = .joined
             if !teams.contains(where: { $0.id == row.id }) {
-                var leader = mineTeam?.leader ?? ""
-                if leader.isEmpty, case .loaded(let detail) = await live.team(id: row.id) {
-                    leader = detail.members.first(where: \.captain)?.name ?? ""
-                }
-                mineTeam = L10TablesTeam(id: row.id, title: row.title, leader: leader, taken: max(0, (row.joinedCount ?? 1) - 1),
-                                         size: row.maxMembers ?? L10TeamLimits.maxMembers)
-            }
-        } else {
-            mineTeam = nil
-        }
-        for id in next.keys where next[id] == .joined && members[id] == nil {
-            if case .loaded(let detail) = await live.team(id: id) {
-                members[id] = detail.members.sorted { $0.captain && !$1.captain }.map { L10TablesMember(name: $0.name) }
-                codes[id] = detail.inviteCode
+                joinedTeam = L10TablesTeam(id: row.id, title: row.title, leader: mineTeam?.leader ?? "",
+                                           taken: max(0, (row.joinedCount ?? 1) - 1), size: row.maxMembers ?? L10TeamLimits.maxMembers)
             }
         }
+        for id in next.keys where next[id] == .joined {
+            guard case .loaded(let detail) = await live.team(id: id) else { continue }
+            members[id] = detail.members.sorted { $0.captain && !$1.captain }
+                .map { L10TablesMember(name: $0.name, isMe: $0.isMe) }
+            codes[id] = detail.inviteCode
+            if joinedTeam?.id == id {
+                joinedTeam?.leader = detail.members.first(where: { $0.captain })?.name ?? ""
+                if let size = detail.maxMembers { joinedTeam?.size = L10TablesLayout.clamp(size) }
+            }
+        }
+        guard force || fresh.isCurrent(stamp) else { return false }
+        mineTeam = joinedTeam
         let yes = next.contains { mine[$0.key] == .asking && $0.value == .joined }
         let no = next.contains { mine[$0.key] == .asking && $0.value == .refused }
         withAnimation(seatMotion) { mine = next }
@@ -424,6 +521,7 @@ struct L10TablesFloor: View {
             openedMine = true
             focus = table
         }
+        return true
     }
 
     /// While a request is with a leader, ask the server again every 15 seconds (live only).
@@ -453,7 +551,7 @@ struct L10TablesFloor: View {
                 withAnimation(seatMotion) { mine[team.id] = .refused }
                 session.feel(.warning)
             } else {
-                members[team.id] = L10TablesSample.members(for: team)
+                members[team.id] = L10TablesSample.members(for: team, withMe: true)
                 codes[team.id] = L10TablesSample.code
                 withAnimation(seatMotion) { mine[team.id] = .joined }
                 session.feel(.success)
@@ -477,6 +575,8 @@ private struct L10TablesFocus: View {
     let busy: Bool
     /// The last request did not go through.
     let failed: Bool
+    /// Sent, but neither the write nor /api/team/my said what happened.
+    let unconfirmed: Bool
     /// Someone took the last seat meanwhile.
     let justFull: Bool
     let sample: Bool
@@ -510,7 +610,7 @@ private struct L10TablesFocus: View {
                     Button { act(.report) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
                     if mine == .joined {
                         Button(role: .destructive) { leaveAsked = true } label: {
-                            Label(CheinCopy(zh: "退出这一队", en: "Leave this team").text(lang), systemImage: "rectangle.portrait.and.arrow.right")
+                            Label(L10TablesWords.leave.text(lang), systemImage: "rectangle.portrait.and.arrow.right")
                         }
                     }
                 } label: {
@@ -528,27 +628,29 @@ private struct L10TablesFocus: View {
             }
             .environmentObject(session)
         }
-        .alert(CheinCopy(zh: "退出这支队伍？", en: "Leave this team?").text(lang), isPresented: $leaveAsked) {
+        .alert(CheinCopy(zh: "退出队伍？", en: "Leave team?").text(lang), isPresented: $leaveAsked) {
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
             Button(CheinCopy(zh: "退出", en: "Leave").text(lang), role: .destructive) { act(.leave) }
         } message: {
-            Text(CheinCopy(zh: "退队不会同步退票，你的票仍然有效。", en: "Leaving doesn't refund your ticket; it stays valid.").text(lang))
+            Text(L10TablesWords.ticketValid.text(lang))
         }
         .alert(CheinCopy(zh: "先完成实名认证", en: "Verify your ID first").text(lang), isPresented: $verifyAsked) {
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
             Button(CheinCopy(zh: "去认证", en: "Verify").text(lang)) { act(.verify) }
         } message: {
-            Text(CheinCopy(zh: "加入陌生人的队伍前，需要完成一次认证。好友给的加入码不用认证。",
-                           en: "Verify once before joining a stranger's team. A friend's join code needs no verification.").text(lang))
+            Text(CheinCopy(zh: "加入公开队伍需完成实名认证", en: "Joining a public team requires ID verification").text(lang))
         }
         .onChange(of: mine) { _, now in
             AccessibilityNotification.Announcement(headline(now).text(lang)).post()
         }
         .onChange(of: justFull) { _, now in
-            if now { AccessibilityNotification.Announcement(L10TablesWords.justFull.text(lang)).post() }
+            if now { AccessibilityNotification.Announcement(L10TablesWords.full.text(lang)).post() }
         }
         .onChange(of: failed) { _, now in
             if now { AccessibilityNotification.Announcement(L10TablesWords.failed.text(lang)).post() }
+        }
+        .onChange(of: unconfirmed) { _, now in
+            if now { AccessibilityNotification.Announcement(L10TablesWords.unconfirmed.text(lang)).post() }
         }
     }
 
@@ -573,8 +675,8 @@ private struct L10TablesFocus: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 18)
-            if failed && !justFull && (mine == .none || mine == .asking) {
-                Text(L10TablesWords.failed.text(lang))
+            if (failed || unconfirmed) && !justFull && (mine == .none || mine == .asking) {
+                Text((unconfirmed ? L10TablesWords.unconfirmed : L10TablesWords.failed).text(lang))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
@@ -587,25 +689,23 @@ private struct L10TablesFocus: View {
     }
 
     private func headline(_ state: L10TablesMine) -> CheinCopy {
-        if justFull { return L10TablesWords.justFull }
+        if justFull { return L10TablesWords.full }
         switch state {
         case .joined: return L10TablesWords.joined
-        case .asking: return L10TablesWords.waiting(team.leader)
+        case .asking: return L10TablesWords.pending
         case .refused: return L10TablesWords.refused
         case .none: return L10TablesWords.missing(team.missing)
         }
     }
 
+    /// 队长 X · 剩余 N 位 (joined: counted from /api/team/info, where I am one of the members) or · distance.
     private var line: CheinCopy {
         let leads = L10TablesWords.leads(team.leader)
         switch mine {
         case .joined:
-            let rest = L10TablesWords.missing(team.missing - 1)
-            return CheinCopy(zh: "\(leads.zh) · \(rest.zh)", en: "\(leads.en) · \(rest.en)")
-        case .refused:
-            return L10TablesWords.elsewhere
-        case .asking, .none:
-            if justFull { return L10TablesWords.elsewhere }
+            let rest = L10TablesWords.missing(team.spotsLeft(mine: .joined, members: members))
+            return team.leader.isEmpty ? rest : CheinCopy(zh: "\(leads.zh) · \(rest.zh)", en: "\(leads.en) · \(rest.en)")
+        case .refused, .asking, .none:
             guard let distance = team.distance else { return leads }
             return CheinCopy(zh: "\(leads.zh) · \(distance)", en: "\(leads.en) · \(distance)")
         }
@@ -613,8 +713,16 @@ private struct L10TablesFocus: View {
 
     @ViewBuilder private var actions: some View {
         if justFull {
-            Button { act(.close) } label: { Text(CheinCopy(zh: "回到桌子", en: "Back to the tables").text(lang)) }
+            Button { act(.close) } label: { Text(L10TablesWords.back.text(lang)) }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+        } else if unconfirmed {
+            VStack(spacing: 4) {
+                Button { act(.refresh) } label: { Text(L10TablesWords.refresh.text(lang)) }
+                    .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+                Button {} label: { Text(mine == .asking ? L10TablesWords.withdraw.text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang)) }
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                    .disabled(true)
+            }
         } else {
             mineActions
         }
@@ -628,11 +736,11 @@ private struct L10TablesFocus: View {
                 VStack(spacing: 9) { chat; share }
             }
         case .asking:
-            Button { act(.withdraw) } label: { busyLabel(CheinCopy(zh: "不等了", en: "Stop waiting")) }
+            Button { act(.withdraw) } label: { busyLabel(L10TablesWords.withdraw) }
                 .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                 .disabled(busy)
         case .refused:
-            Button { act(.close) } label: { Text(CheinCopy(zh: "回到桌子", en: "Back to the tables").text(lang)) }
+            Button { act(.close) } label: { Text(L10TablesWords.back.text(lang)) }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         case .none:
             Button {
@@ -650,11 +758,11 @@ private struct L10TablesFocus: View {
         .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
     }
 
-    /// 叫朋友: the join code or its QR picture, only when the server gave a code.
+    /// 邀请好友: the join code or its QR picture, only when the server gave a code.
     @ViewBuilder private var share: some View {
         if code != nil {
             Button { sheet = .share } label: {
-                Label(CheinCopy(zh: "叫朋友", en: "Invite friends").text(lang), systemImage: "square.and.arrow.up")
+                Label(L10TablesWords.invite.text(lang), systemImage: "square.and.arrow.up")
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         }
@@ -735,10 +843,14 @@ enum L10TablesSample {
     /// 冲榜小分队: someone else takes the last seat while my request travels.
     static func takenMeanwhile(_ teamID: Int) -> Bool { teamID == 2 }
 
-    static func members(for team: L10TablesTeam) -> [L10TablesMember] {
+    /// The members /api/team/info would list; with me among them once I am in.
+    static func members(for team: L10TablesTeam, withMe: Bool = false) -> [L10TablesMember] {
         #if DEBUG
         let names = [team.leader, "林夏", "阿哲"]
-        return (0..<team.taken).map { L10TablesMember(name: names[$0 % names.count], picture: L10Faces.all[$0 % 3]) }
+        let others = (0..<min(team.taken, team.size - (withMe ? 1 : 0))).map {
+            L10TablesMember(name: names[$0 % names.count], picture: L10Faces.all[$0 % 3])
+        }
+        return withMe ? others + [L10TablesMember(name: "我", picture: L10Faces.me, isMe: true)] : others
         #else
         return []
         #endif

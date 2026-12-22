@@ -9,18 +9,22 @@ private enum L10TablesMineSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// My own team (phone 2): the join code on the table, faces around it, 还差 N 人, requests as <name>想加入 with
+/// My own team (phone 2): the join code on the table, faces around it, 剩余 N 位, requests as 申请人 <name> with
 /// no / yes, then 群聊 and 叫朋友. Live: /api/team/info for the table; the request row and 解散 appear only when
 /// the data source has /applications, /handle and /disband (`L10TablesLeaderData`).
 struct L10TablesLeader: View {
     let teamID: Int?
     let live: L10TeamsData?
     let sample: Bool
+    /// The signed-in account changed: the page drops this team and starts again.
+    var onAccountChange: (() -> Void)? = nil
 
     @EnvironmentObject private var session: L10Session
     @Environment(\.l10Router) private var router
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var account: String?
 
     private enum Phase: Equatable { case loading, ready, failed }
 
@@ -31,7 +35,7 @@ struct L10TablesLeader: View {
     @State private var code: String?
     @State private var asking: [L10TablesApplicant] = []
     @State private var deciding: Int?
-    /// ✓ or ✕ did not go through: 没成，再试一次 above the row, nothing changes.
+    /// ✓ or ✕ did not go through: 未成功，请重试 above the row, nothing changes.
     @State private var failedRow = false
     @State private var sheet: L10TablesMineSheet?
     @State private var disbandAsked = false
@@ -47,10 +51,10 @@ struct L10TablesLeader: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { sheet = .safety } label: { Label(CheinCopy(zh: "安全提示", en: "Safety").text(lang), systemImage: "lock") }
-                        Button { router.to("report") } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
+                        Button { router.to("report", params: teamParams) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
                         if sample || leaderData != nil {
                             Button(role: .destructive) { disbandAsked = true } label: {
-                                Label(CheinCopy(zh: "解散这一队", en: "Disband this team").text(lang), systemImage: "person.3.sequence")
+                                Label(L10TablesWords.disband.text(lang), systemImage: "person.3.sequence")
                             }
                         }
                     } label: {
@@ -68,13 +72,18 @@ struct L10TablesLeader: View {
                 }
                 .environmentObject(session)
             }
-            .alert(CheinCopy(zh: "解散这支队伍？", en: "Disband this team?").text(lang), isPresented: $disbandAsked) {
+            .alert(CheinCopy(zh: "解散队伍？", en: "Disband team?").text(lang), isPresented: $disbandAsked) {
                 Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
                 Button(CheinCopy(zh: "解散", en: "Disband").text(lang), role: .destructive) { disband() }
             } message: {
-                Text(CheinCopy(zh: "队员会收到通知，大家的票都仍然有效。", en: "Members are notified; everyone's tickets stay valid.").text(lang))
+                Text(L10TablesWords.ticketValid.text(lang))
             }
             .task { await load() }
+            // New requests come in while the page is open: ask again every 15 s, and when the app becomes active.
+            .task(id: teamID) { await poll() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await refresh() } }
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -97,6 +106,8 @@ struct L10TablesLeader: View {
         }
     }
 
+    private var teamParams: [String: String] { teamID.map { ["teamId": String($0)] } ?? [:] }
+
     private var seats: [L10TablesSeat] {
         let others = people.prefix(max(0, size - 1)).map { L10TablesSeat.member(name: $0.name, picture: $0.picture) }
         let free = Array(repeating: L10TablesSeat.next, count: max(0, size - 1 - others.count))
@@ -114,7 +125,7 @@ struct L10TablesLeader: View {
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(Color.white)
                     .accessibilityAddTraits(.isHeader)
-                Text(CheinCopy(zh: "\(title) · 你是队长", en: "\(title) · You lead").text(lang))
+                Text(CheinCopy(zh: "\(title) · 队长", en: "\(title) · Captain").text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(Color.white.opacity(0.64))
                     .multilineTextAlignment(.center)
@@ -142,7 +153,7 @@ struct L10TablesLeader: View {
     }
 
     private var spokenLine: String {
-        let line = CheinCopy(zh: "\(title) · 你是队长", en: "\(title) · You lead").text(lang)
+        let line = CheinCopy(zh: "\(title)，我是队长", en: "\(title), I'm the captain").text(lang)
         guard let code else { return line }
         let spelled = code.map(String.init).joined(separator: " ")
         return line + CheinCopy(zh: "，加入码 \(spelled)", en: ", join code \(spelled)").text(lang)
@@ -152,7 +163,7 @@ struct L10TablesLeader: View {
         let busy = deciding == person.id
         let face = L10Avatar(name: person.name, diameter: 44, picture: sample ? L10Faces.all[2] : nil)
             .grayscale(1) // not in yet: no colour
-        let name = Text(CheinCopy(zh: "\(person.name)想加入", en: "\(person.name) wants to join").text(lang))
+        let name = Text(L10TablesWords.applicant(person.name).text(lang))
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(Color.white)
         let buttons = HStack(spacing: 10) {
@@ -198,7 +209,7 @@ struct L10TablesLeader: View {
     }
 
     private var chat: some View {
-        Button { router.to("channel-chat", params: ["name": title]) } label: {
+        Button { router.to("channel-chat", params: teamParams.merging(["name": title]) { first, _ in first }) } label: {
             Label(CheinCopy(zh: "群聊", en: "Group chat").text(lang), systemImage: "bubble.left")
         }
         .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
@@ -207,7 +218,7 @@ struct L10TablesLeader: View {
     @ViewBuilder private var share: some View {
         if code != nil {
             Button { sheet = .share } label: {
-                Label(CheinCopy(zh: "叫朋友", en: "Invite friends").text(lang), systemImage: "square.and.arrow.up")
+                Label(L10TablesWords.invite.text(lang), systemImage: "square.and.arrow.up")
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         }
@@ -238,12 +249,35 @@ struct L10TablesLeader: View {
         }
         title = detail.title
         size = L10TablesLayout.clamp(detail.maxMembers ?? L10TeamLimits.maxMembers)
-        people = detail.members.filter { !$0.captain }.map { L10TablesMember(name: $0.name) }
+        people = detail.members.filter { !$0.captain && !$0.isMe }.map { L10TablesMember(name: $0.name) }
         code = detail.inviteCode
         if let leaderData, case .loaded(let rows) = await leaderData.tablesApplicants(teamID: teamID) {
             asking = rows
         }
         phase = .ready
+    }
+
+    /// The account changed: hand back to the page. Otherwise read the team and its requests again.
+    private func refresh() async {
+        let now = L10TablesAccount.current()
+        if account == nil { account = now }
+        if now != account {
+            account = now
+            onAccountChange?()
+            return
+        }
+        guard !sample, phase != .loading else { return }
+        await load()
+    }
+
+    private func poll() async {
+        account = L10TablesAccount.current()
+        guard !sample, live != nil else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            guard !Task.isCancelled, deciding == nil else { continue }
+            await refresh()
+        }
     }
 
     private func decide(_ person: L10TablesApplicant, accept: Bool) {
@@ -270,7 +304,7 @@ struct L10TablesLeader: View {
                 if accept { people.append(L10TablesMember(name: person.name, picture: sample ? L10Faces.all[2] : nil)) }
             }
             session.feel(accept ? .success : .light)
-            session.say(accept ? CheinCopy(zh: "\(person.name)进队了", en: "\(person.name) joined") : CheinCopy(zh: "已拒绝", en: "Declined"), lang)
+            session.say(accept ? CheinCopy(zh: "已同意", en: "Approved") : CheinCopy(zh: "已拒绝", en: "Declined"), lang)
         }
     }
 
@@ -286,7 +320,7 @@ struct L10TablesLeader: View {
                 session.say(L10LiveCopy.writeFailure(result), lang)
                 return
             }
-            session.say(CheinCopy(zh: "已解散 · 大家的票都还有效", en: "Disbanded · everyone's tickets stay valid"), lang)
+            session.say(CheinCopy(zh: "已解散 · 票仍有效", en: "Disbanded · tickets stay valid"), lang)
             router.back()
         }
     }
@@ -294,7 +328,7 @@ struct L10TablesLeader: View {
 
 // MARK: - after the game
 
-/// The lamp over the table is off, 散了; the faces stay, each with 加好友. Time and distance only when the server
+/// The lamp over the table is off, 已结束; the faces stay (加好友 only in the review host: no call behind it yet). Time and distance only when the server
 /// sent them.
 struct L10TablesEnded: View {
     let title: String
@@ -303,6 +337,7 @@ struct L10TablesEnded: View {
     /// `1:46 · 3.2 km` from the server, or nil.
     let summary: String?
     let sample: Bool
+    var teamID: Int? = nil
 
     @EnvironmentObject private var session: L10Session
     @Environment(\.l10Router) private var router
@@ -317,7 +352,7 @@ struct L10TablesEnded: View {
                                    myPicture: sample ? L10Faces.me : nil)
                     .padding(.top, 12)
                     .padding(.bottom, 20)
-                Text(CheinCopy(zh: "散了", en: "It's over").text(lang))
+                Text(L10TablesWords.ended.text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(Color.white)
                     .accessibilityAddTraits(.isHeader)
@@ -340,7 +375,7 @@ struct L10TablesEnded: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button { safety = true } label: { Label(CheinCopy(zh: "安全提示", en: "Safety").text(lang), systemImage: "lock") }
-                    Button { router.to("report") } label: { Label(CheinCopy(zh: "举报队友", en: "Report a teammate").text(lang), systemImage: "exclamationmark.bubble") }
+                    Button { router.to("report", params: teamID.map { ["teamId": String($0)] } ?? [:]) } label: { Label(CheinCopy(zh: "举报队友", en: "Report a teammate").text(lang), systemImage: "exclamationmark.bubble") }
                 } label: {
                     Image(systemName: "ellipsis")
                 }
@@ -369,16 +404,19 @@ struct L10TablesEnded: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(CheinPressStyle(.card))
-            Button {
-                asked.insert(mate.name)
-                session.feel(.success)
-            } label: {
-                Text(done ? CheinCopy(zh: "已申请", en: "Requested").text(lang) : CheinCopy(zh: "加好友", en: "Add friend").text(lang))
+            // No friend request call behind this yet: the review host only.
+            if sample {
+                Button {
+                    asked.insert(mate.name)
+                    session.feel(.success)
+                } label: {
+                    Text(done ? CheinCopy(zh: "已申请", en: "Requested").text(lang) : CheinCopy(zh: "加好友", en: "Add friend").text(lang))
+                }
+                .buttonStyle(CheinButtonStyle(.secondary))
+                .disabled(done)
+                .accessibilityLabel(Text(done ? CheinCopy(zh: "已向\(mate.name)申请", en: "Requested \(mate.name)").text(lang)
+                                             : CheinCopy(zh: "加\(mate.name)为好友", en: "Add \(mate.name) as a friend").text(lang)))
             }
-            .buttonStyle(CheinButtonStyle(.secondary))
-            .disabled(done)
-            .accessibilityLabel(Text(done ? CheinCopy(zh: "已向\(mate.name)申请", en: "Requested \(mate.name)").text(lang)
-                                         : CheinCopy(zh: "加\(mate.name)为好友", en: "Add \(mate.name) as a friend").text(lang)))
         }
         .frame(minHeight: CheinHit.minimum + 12)
     }
@@ -389,13 +427,13 @@ struct L10TablesEnded: View {
 struct L10TablesDraft: Equatable {
     var name = ""
     var size = 4
-    /// 附近的人能看到 (false = only people with the code).
+    /// 公开 (false = only people with the code).
     var visible = true
     var verifiedOnly = true
 }
 
-/// 2, 3 or 4 people (the seats move around the table), the name typed on the table, 附近的人能看到 and 只要实名的人,
-/// then 发起. Live: the create call takes neither a name nor 只要实名的人, so those two stay out and 发起 opens the
+/// 2, 3 or 4 people (the seats move around the table), the name typed on the table, 公开 and 仅限实名,
+/// then 创建. Live: the create call takes neither a name nor 仅限实名, so those two stay out and 创建 opens the
 /// existing team-create page with the size and visibility.
 struct L10TablesStartSheet: View {
     let sample: Bool
@@ -408,7 +446,7 @@ struct L10TablesStartSheet: View {
 
     /// The create call has no name and no 实名 switch yet (see the PR's Needs from the server).
     private var namesTeams: Bool { sample }
-    /// Never cut the name while it is typed (pinyin is composed in the field): show the limit and switch 发起 off.
+    /// Never cut the name while it is typed (pinyin is composed in the field): show 13/12 and switch 创建 off.
     private var canStart: Bool { !namesTeams || L10TablesName.fits(draft.name) }
     private var nameCount: Int { L10TablesName.count(draft.name) }
 
@@ -432,9 +470,7 @@ struct L10TablesStartSheet: View {
                         }
                     }
                     if namesTeams {
-                        Text(nameCount > L10TablesName.limit
-                             ? CheinCopy(zh: "最多 \(L10TablesName.limit) 个字", en: "\(L10TablesName.limit) characters at most").text(lang)
-                             : "\(nameCount)/\(L10TablesName.limit)")
+                        Text(verbatim: "\(nameCount)/\(L10TablesName.limit)")
                             .font(.chein(.footnote))
                             .monospacedDigit()
                             .foregroundStyle(Color.white.opacity(nameCount > L10TablesName.limit ? 1 : 0.64))
@@ -444,11 +480,11 @@ struct L10TablesStartSheet: View {
                     CheinSegmentedChoice(CheinCopy(zh: "几个人", en: "Team size").text(lang), selection: $draft.size,
                                          options: L10TablesLayout.sizes.map { ($0, CheinCopy(zh: "\($0) 人", en: "\($0)").text(lang)) })
                     VStack(spacing: 0) {
-                        Toggle(CheinCopy(zh: "附近的人能看到", en: "Visible nearby").text(lang), isOn: $draft.visible)
+                        Toggle(CheinCopy(zh: "公开", en: "Public").text(lang), isOn: $draft.visible)
                             .toggleStyle(.chein)
                             .frame(minHeight: 50)
                         if namesTeams {
-                            Toggle(CheinCopy(zh: "只要实名的人", en: "Verified people only").text(lang), isOn: $draft.verifiedOnly)
+                            Toggle(CheinCopy(zh: "仅限实名", en: "Verified only").text(lang), isOn: $draft.verifiedOnly)
                                 .toggleStyle(.chein)
                                 .frame(minHeight: 50)
                         }
@@ -459,7 +495,7 @@ struct L10TablesStartSheet: View {
                         var sent = draft
                         sent.name = L10TablesName.clean(draft.name)
                         onStart(sent)
-                    } label: { Text(CheinCopy(zh: "发起", en: "Start").text(lang)) }
+                    } label: { Text(CheinCopy(zh: "创建", en: "Create").text(lang)) }
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                         .disabled(!canStart)
                 }
@@ -468,7 +504,7 @@ struct L10TablesStartSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle(CheinCopy(zh: "发起一队", en: "Start a team").text(lang))
+            .navigationTitle(L10TablesWords.create.text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

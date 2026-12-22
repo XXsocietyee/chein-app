@@ -183,11 +183,10 @@ struct PickupTeamsView: View {
                         stateBox(symbol: "person.crop.circle", CheinCopy(zh: "登录后找队友", en: "Log in to find teammates"), nil,
                               action: CheinCopy(zh: "登录", en: "Log in")) { router.to("login") }
                     case "error":
-                        stateBox(symbol: "exclamationmark.triangle", CheinCopy(zh: "队伍没能加载", en: "Couldn't load teams"), nil,
+                        stateBox(symbol: "exclamationmark.triangle", CheinCopy(zh: "加载失败", en: "Couldn't load"), nil,
                               action: CheinCopy(zh: "重试", en: "Retry")) { Task { await load() } }
                     case "no-area":
-                        stateBox(symbol: "location", CheinCopy(zh: "先开始漫游", en: "Start a roam first"),
-                              CheinCopy(zh: "附近的公开队伍按你的漫游区域查找", en: "Open teams are found around your roam area"),
+                        stateBox(symbol: "location", CheinCopy(zh: "先开始漫游", en: "Start a roam first"), nil,
                               action: CheinCopy(zh: "去漫游", en: "Go roam")) { router.to("roam") }
                     default:
                         if sample { game }
@@ -202,7 +201,7 @@ struct PickupTeamsView: View {
             }
         default:
             if let leading {
-                L10TablesLeader(teamID: leading, live: live, sample: false)
+                L10TablesLeader(teamID: leading, live: live, sample: false, onAccountChange: { restart() })
             } else {
                 tables
             }
@@ -215,7 +214,8 @@ struct PickupTeamsView: View {
         L10TablesFloor(teams: tableTeams,
                        subtitle: sample ? CheinCopy(zh: "外滩夜行 · 周五 19:30", en: "Bund Night Walk · Fri 19:30") : nil,
                        live: live, sample: sample, state: current, verified: current != "unverified",
-                       loading: current == "loading", onStart: { createTeam() }, onLeading: { leading = $0 })
+                       loading: current == "loading", onStart: { createTeam() }, onLeading: { leading = $0 },
+                       onReload: { await load() }, onAccountChange: { restart() })
     }
 
     private var tableTeams: [L10TablesTeam] {
@@ -282,6 +282,15 @@ struct PickupTeamsView: View {
         sheet = .create
     }
 
+    /// Another account signed in: drop the team I led, the tables and any open sheet, and read again.
+    private func restart() {
+        leading = nil
+        liveTeams = []
+        sheet = nil
+        shown = ""
+        Task { await load() }
+    }
+
     @ViewBuilder private func sheetBody(_ item: L10PickupSheet) -> some View {
         switch item {
         case .create:
@@ -290,8 +299,7 @@ struct PickupTeamsView: View {
                 if sample {
                     shown = "leader"
                     session.feel(.success)
-                    session.say(draft.visible ? CheinCopy(zh: "已发起 · 附近持票的人能看到", en: "Started · ticket holders nearby can see it")
-                                              : CheinCopy(zh: "已发起 · 用加入码叫朋友", en: "Started · invite friends with the code"), lang)
+                    session.say(CheinCopy(zh: "队伍已创建", en: "Team created"), lang)
                 } else {
                     // The create call needs the registration and takes no name: the existing page finishes it.
                     router.to("team-create", params: ["size": String(draft.size), "inviteOnly": draft.visible ? "0" : "1"])
@@ -306,7 +314,8 @@ struct PickupTeamsView: View {
                     shown = "joined"
                 }
                 session.say(CheinCopy(zh: "已加入队伍", en: "Joined the team"), lang)
-            }, initialError: state == "wrong-code" ? CheinCopy(zh: "加入码不对", en: "That code doesn't match").text(lang) : nil)
+            }, initialError: state == "wrong-code" ? CheinCopy(zh: "加入码错误", en: "Wrong join code").text(lang) : nil,
+               onSignIn: { sheet = nil; router.to("login") })
         case .safety:
             L10PickupSafetySheet { sheet = nil }
         case .share:
@@ -358,20 +367,30 @@ private struct L10PickupCodeSheet: View {
     let onJoined: (Int?) -> Void
     /// Review state wrong-code: the sheet opens with the server's answer to a wrong code.
     var initialError: String? = nil
+    /// Signed out: the 登录 button.
+    var onSignIn: (() -> Void)? = nil
     @State private var code = ""
     @State private var error: String?
     @State private var busy = false
     @State private var scanning = false
+    /// The last scanned QR code was not a join code: 无法识别, and the scanner keeps looking.
+    @State private var scanMiss = false
+    @State private var signedOut = false
 
     var body: some View {
         L10PickupSheetFrame(title: CheinCopy(zh: "输入加入码", en: "Enter join code"), onClose: onClose) {
-            CheinTextField(CheinCopy(zh: "队长给你的 6 位加入码", en: "6-character code from the lead").text(lang),
+            CheinTextField(CheinCopy(zh: "6 位加入码", en: "6-character join code").text(lang),
                            text: $code, error: error, keyboard: .capitals, submitLabel: .join, onSubmit: submit)
-            CheinButton(busy ? CheinCopy(zh: "正在加入…", en: "Joining…").text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang),
-                        enabled: !busy && code.trimmingCharacters(in: .whitespaces).count >= 4, action: submit)
-                .onAppear { if error == nil, let initialError { error = initialError } }
+            if signedOut, let onSignIn {
+                CheinButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), action: onSignIn)
+            } else {
+                CheinButton(busy ? CheinCopy(zh: "加入中…", en: "Joining…").text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang),
+                            enabled: !busy && L10TablesCode.exact(code) != nil, action: submit)
+                    .onAppear { if error == nil, let initialError { error = initialError } }
+            }
             if L10PickupScanner.isReady {
-                CheinButton(CheinCopy(zh: "扫队长的二维码", en: "Scan the lead's QR code").text(lang), kind: .secondary, haptic: .light) {
+                CheinButton(CheinCopy(zh: "扫码", en: "Scan").text(lang), kind: .secondary, haptic: .light) {
+                    scanMiss = false
                     scanning = true
                 }
             }
@@ -380,12 +399,34 @@ private struct L10PickupCodeSheet: View {
         .fullScreenCover(isPresented: $scanning) {
             NavigationStack {
                 L10PickupScannerView { value in
+                    // Exactly six characters, or our own join link. Any other QR code is not taken.
+                    guard let found = L10TablesCode.fromScan(value) else {
+                        scanMiss = true
+                        return false
+                    }
+                    scanMiss = false
                     scanning = false
-                    code = String(value.suffix(6)).uppercased()
+                    code = found
                     submit()
+                    return true
                 }
                 .ignoresSafeArea()
-                .navigationTitle(CheinCopy(zh: "扫队长的二维码", en: "Scan the lead's QR code").text(lang))
+                .overlay(alignment: .bottom) {
+                    if scanMiss {
+                        Text(CheinCopy(zh: "无法识别", en: "Not recognized").text(lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(Color.black.opacity(0.72), in: Capsule())
+                            .padding(.bottom, 40)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
+                }
+                .onChange(of: scanMiss) { _, now in
+                    if now { AccessibilityNotification.Announcement(CheinCopy(zh: "无法识别", en: "Not recognized").text(lang)).post() }
+                }
+                .navigationTitle(CheinCopy(zh: "扫码", en: "Scan").text(lang))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -398,32 +439,48 @@ private struct L10PickupCodeSheet: View {
     }
 
     private func submit() {
-        let value = code.trimmingCharacters(in: .whitespaces).uppercased()
-        guard !value.isEmpty, !busy else { return }
+        guard let value = L10TablesCode.exact(code), !busy else { return }
         guard let live else {
             onJoined(nil)
             return
         }
         busy = true
         error = nil
+        signedOut = false
         Task { @MainActor in
             defer { busy = false }
             switch await live.lookUpInvite(code: value) {
             case .found(let preview):
                 switch await live.joinTeam(teamID: preview.teamID, code: preview.code) {
                 case .joined(let id): onJoined(id)
-                case .ticketRequired: error = CheinCopy(zh: "先报名这一场才能加入", en: "Sign up for this session first").text(lang)
-                case .full: error = CheinCopy(zh: "这支队伍已满", en: "This team is full").text(lang)
-                case .ended: error = CheinCopy(zh: "这场已经结束", en: "This session has ended").text(lang)
-                case .rejected(let message): error = message ?? CheinCopy(zh: "没能加入", en: "Couldn't join").text(lang)
-                default: error = CheinCopy(zh: "网络开小差了，请重试", en: "Network hiccup, try again").text(lang)
+                case .ticketRequired: error = CheinCopy(zh: "请先报名本场", en: "Sign up for this session first").text(lang)
+                case .full: error = CheinCopy(zh: "队伍已满", en: "Team is full").text(lang)
+                case .ended: error = CheinCopy(zh: "本场已结束", en: "This session has ended").text(lang)
+                case .rejected(let message): error = message ?? CheinCopy(zh: "加入失败", en: "Couldn't join").text(lang)
+                case .signedOut: markSignedOut()
+                case .unknown:
+                    // Sent, answer lost: /api/team/my says whether I am in before 重试 is offered.
+                    if case .loaded(let rows) = await live.myTeams(),
+                       rows.contains(where: { $0.id == preview.teamID && ($0.group == .ok || $0.group == .lead) }) {
+                        onJoined(preview.teamID)
+                    } else {
+                        error = CheinCopy(zh: "未确认", en: "Not confirmed").text(lang)
+                    }
+                case .notSent: error = CheinCopy(zh: "网络异常", en: "No connection").text(lang)
                 }
             case .wrongCode(let message):
-                error = message ?? CheinCopy(zh: "加入码不对", en: "That code doesn't match").text(lang)
-            default:
-                error = CheinCopy(zh: "网络开小差了，请重试", en: "Network hiccup, try again").text(lang)
+                error = message ?? CheinCopy(zh: "加入码错误", en: "Wrong join code").text(lang)
+            case .signedOut:
+                markSignedOut()
+            case .failed:
+                error = CheinCopy(zh: "网络异常", en: "No connection").text(lang)
             }
         }
+    }
+
+    private func markSignedOut() {
+        error = CheinCopy(zh: "请先登录", en: "Sign in first").text(lang)
+        signedOut = onSignIn != nil
     }
 }
 
@@ -433,7 +490,7 @@ struct L10PickupSafetySheet: View {
     private static let rows: [(String, CheinCopy)] = [
         ("person.2", CheinCopy(zh: "第一次见面，约在集合点等人多的公共场所", en: "Meet first at the meeting point or another busy public place")),
         ("ticket", CheinCopy(zh: "不要转账、代买票或私下交易", en: "No transfers, proxy ticket buying or private deals")),
-        ("exclamationmark.triangle", CheinCopy(zh: "感觉不对就点「举报」，城瘾安全团队 24 小时处理", en: "If something feels off, tap Report — the safety team responds 24/7")),
+        ("exclamationmark.triangle", CheinCopy(zh: "感觉不安全时，请立即离开并举报", en: "If you feel unsafe, leave at once and report it")),
         ("clock", CheinCopy(zh: "队伍只在这一场游戏里有效，结束后自动解散", en: "Teams last for this game only and dissolve when it ends"))
     ]
 
@@ -546,7 +603,8 @@ enum L10PickupScanner {
 
 #if canImport(VisionKit) && os(iOS)
 private struct L10PickupScannerView: UIViewControllerRepresentable {
-    let onCode: (String) -> Void
+    /// Returns whether the code was taken; otherwise the scanner keeps looking.
+    let onCode: (String) -> Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode) }
 
@@ -563,18 +621,17 @@ private struct L10PickupScannerView: UIViewControllerRepresentable {
     }
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        let onCode: (String) -> Void
+        let onCode: (String) -> Bool
         var started = false
         private var delivered = false
-        init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
+        init(onCode: @escaping (String) -> Bool) { self.onCode = onCode }
 
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
             guard !delivered else { return }
             for item in addedItems {
                 if case .barcode(let code) = item, let value = code.payloadStringValue, !value.isEmpty {
-                    delivered = true
-                    onCode(value)
-                    return
+                    delivered = onCode(value)
+                    if delivered { return }
                 }
             }
         }

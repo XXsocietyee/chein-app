@@ -63,7 +63,8 @@ private func row(_ id: Int, _ group: L10TeamGroupKind) -> L10TeamRowData {
     let members = [L10TablesMember(name: "小鹿", picture: "a"), L10TablesMember(name: "林夏", picture: "b")]
     let asking = team().seats(mine: .asking, members: members)
     #expect(asking == [.leader(initial: "小"), .taken, .me(waiting: true), .free])
-    #expect(!asking.contains { if case .member = $0 { return true } else { return false } })
+    let showsAFace = asking.contains { if case .member = $0 { return true } else { return false } }
+    #expect(showsAFace == false)
     let refused = team().seats(mine: .refused, members: members)
     #expect(refused == [.leader(initial: "小"), .taken, .next, .free])
     let joined = team().seats(mine: .joined, members: members)
@@ -103,60 +104,149 @@ private func row(_ id: Int, _ group: L10TeamGroupKind) -> L10TeamRowData {
     #expect(L10TablesAnswer.leading([row(1, .ok)]) == nil)
 }
 
-// MARK: one request at a time
+// MARK: one request at a time (no changing call inside #expect)
 
 @Test func onlyOneRequestRunsAtATime() {
     var gate = L10TablesGate()
-    #expect(gate.begin(team(1), mine: [:]))
-    #expect(!gate.begin(team(2), mine: [:]))
-    #expect(!gate.begin(team(1), mine: [:]))
+    let first = gate.begin(team(1), mine: [:])
+    let second = gate.begin(team(2), mine: [:])
+    let again = gate.begin(team(1), mine: [:])
+    #expect(first == true)
+    #expect(second == false)
+    #expect(again == false)
     gate.end()
-    #expect(gate.begin(team(2), mine: [:]))
+    let afterEnd = gate.begin(team(2), mine: [:])
+    #expect(afterEnd == true)
 }
 
 @Test func aFullTableCannotBeAsked() {
     var gate = L10TablesGate()
-    #expect(!team(taken: 4, size: 4).askable)
-    #expect(!gate.begin(team(taken: 4, size: 4), mine: [:]))
-    #expect(!gate.begin(team(canApply: false), mine: [:]))
+    #expect(team(taken: 4, size: 4).askable == false)
+    let full = gate.begin(team(taken: 4, size: 4), mine: [:])
+    let closed = gate.begin(team(canApply: false), mine: [:])
+    #expect(full == false)
+    #expect(closed == false)
     #expect(gate.sending == nil)
 }
 
 @Test func noSecondRequestWhileWaitingOrSeatedElsewhere() {
     var gate = L10TablesGate()
-    #expect(!gate.begin(team(2), mine: [1: .asking]))
-    #expect(!gate.begin(team(2), mine: [1: .joined]))
-    #expect(!gate.begin(team(1), mine: [1: .asking]))
-    #expect(gate.begin(team(2), mine: [1: .refused]))
+    let waiting = gate.begin(team(2), mine: [1: .asking])
+    let seated = gate.begin(team(2), mine: [1: .joined])
+    let same = gate.begin(team(1), mine: [1: .asking])
+    #expect(waiting == false)
+    #expect(seated == false)
+    #expect(same == false)
+    let afterRefusal = gate.begin(team(2), mine: [1: .refused])
+    #expect(afterRefusal == true)
 }
 
 @Test func withdrawOnlyAWaitingRequest() {
     var gate = L10TablesGate()
-    #expect(!gate.beginWithdraw(1, mine: [:]))
-    #expect(!gate.beginWithdraw(1, mine: [1: .joined]))
-    #expect(gate.beginWithdraw(1, mine: [1: .asking]))
-    #expect(!gate.beginWithdraw(1, mine: [1: .asking]))
+    let none = gate.beginWithdraw(1, mine: [:])
+    let joined = gate.beginWithdraw(1, mine: [1: .joined])
+    let asking = gate.beginWithdraw(1, mine: [1: .asking])
+    let twice = gate.beginWithdraw(1, mine: [1: .asking])
+    #expect(none == false)
+    #expect(joined == false)
+    #expect(asking == true)
+    #expect(twice == false)
+}
+
+// MARK: review #798 — 1: a withdrawn request does not come back
+
+@Test func myOwnWithdrawalWinsOverAnOldApplied() {
+    // the nearby row still says applied; my withdrawal said no request
+    #expect(L10TablesAnswer.mine(teamID: 1, rows: [], local: L10TablesMine.none, applied: true) == .none)
+    // no answer of my own: applied still means a waiting request on reopen
+    #expect(L10TablesAnswer.mine(teamID: 1, rows: [], local: nil, applied: true) == .asking)
+    // /my wins over both
+    #expect(L10TablesAnswer.mine(teamID: 1, rows: [row(1, .ok)], local: L10TablesMine.none, applied: false) == .joined)
+    #expect(L10TablesAnswer.mine(teamID: 1, rows: [row(1, .wait)], local: L10TablesMine.none, applied: false) == .asking)
+}
+
+// MARK: 2: I am counted once when I am in
+
+@Test func joinedSeatsComeFromInfoWithMeAmongTheMembers() {
+    let members = [L10TablesMember(name: "小鹿"), L10TablesMember(name: "林夏"), L10TablesMember(name: "我", isMe: true)]
+    let seats = team(taken: 3, size: 4).seats(mine: .joined, members: members)
+    #expect(seats == [.member(name: "小鹿", picture: nil), .member(name: "林夏", picture: nil), .me(waiting: false), .free])
+    #expect(team(taken: 3, size: 4).spotsLeft(mine: .joined, members: members) == 1)
+}
+
+@Test func withoutIsMeNobodyIsAddedTwice() {
+    let members = [L10TablesMember(name: "小鹿"), L10TablesMember(name: "林夏"), L10TablesMember(name: "阿哲")]
+    let seats = team(taken: 3, size: 4).seats(mine: .joined, members: members)
+    #expect(seats.count == 4)
+    #expect(seats[3] == .free)
+    #expect(team(taken: 3, size: 4).spotsLeft(mine: .joined, members: members) == 1)
+    // before /info answered: my seat after the taken ones
+    #expect(team(taken: 2, size: 4).spotsLeft(mine: .asking) == 1)
+    #expect(team(taken: 2, size: 4).spotsLeft(mine: .none) == 2)
+}
+
+// MARK: 3: an unknown outcome is not a failure
+
+@Test func unknownIsUnconfirmedNotFailed() {
+    #expect(L10TablesAnswer.afterApply(.unknown) == .unconfirmed)
+    #expect(L10TablesAnswer.afterWithdraw(.unknown) == .unconfirmed)
+    #expect(L10TablesAnswer.afterApply(.notSent) != .unconfirmed)
+}
+
+// MARK: 4: an old answer never replaces a newer one
+
+@Test func aReadThatStartedBeforeAWriteIsDropped() {
+    var fresh = L10TablesFreshness()
+    let before = fresh.stamp
+    #expect(fresh.isCurrent(before))
+    fresh.wrote()
+    #expect(fresh.isCurrent(before) == false)
+    let after = fresh.stamp
+    #expect(fresh.isCurrent(after))
+}
+
+// MARK: 5: a team outside the nearby list
+
+@Test func aTeamOutsideTheNearbyListStillCounts() {
+    #expect(L10TablesAnswer.mine(teamID: 9, rows: [row(9, .ok)], applied: false) == .joined)
+    #expect(L10TablesAnswer.leading([row(9, .lead)])?.id == 9)
+    var gate = L10TablesGate()
+    let elsewhere = gate.begin(team(2), mine: [9: .joined])
+    #expect(elsewhere == false)
+}
+
+// MARK: scanned codes
+
+@Test func onlySixCharactersOrOurOwnLinkAreTaken() {
+    #expect(L10TablesCode.fromScan("7K3Q9M") == "7K3Q9M")
+    #expect(L10TablesCode.fromScan("7k3-q9m") == "7K3Q9M")
+    #expect(L10TablesCode.fromScan("/pages/team/join/index?code=7K3Q9M") == "7K3Q9M")
+    #expect(L10TablesCode.fromScan("https://www.chengyinhub.com/team/join?code=7K3Q9M") == "7K3Q9M")
+    #expect(L10TablesCode.fromScan("https://example.com/abc123") == nil)
+    #expect(L10TablesCode.fromScan("https://example.com/team/join?code=7K3Q9M") == nil)
+    #expect(L10TablesCode.fromScan("7K3Q9MX") == nil)
+    #expect(L10TablesCode.fromScan("/pages/team/join/index?code=7K3") == nil)
 }
 
 // MARK: words
 
-@Test func missingPeopleInBothLanguages() {
-    #expect(L10TablesWords.missing(1).zh == "还差 1 人")
-    #expect(L10TablesWords.missing(2).zh == "还差 2 人")
-    #expect(L10TablesWords.missing(3).zh == "还差 3 人")
-    #expect(L10TablesWords.missing(1).en == "1 more needed")
-    #expect(L10TablesWords.missing(2).en == "2 more needed")
-    #expect(L10TablesWords.missing(3).en == "3 more needed")
-    #expect(L10TablesWords.missing(0).zh == "人齐了")
-    #expect(L10TablesWords.missing(0).en == "Team is full")
+@Test func spotsLeftInBothLanguages() {
+    #expect(L10TablesWords.missing(1).zh == "剩余 1 位")
+    #expect(L10TablesWords.missing(2).zh == "剩余 2 位")
+    #expect(L10TablesWords.missing(3).zh == "剩余 3 位")
+    #expect(L10TablesWords.missing(1).en == "1 spot left")
+    #expect(L10TablesWords.missing(2).en == "2 spots left")
+    #expect(L10TablesWords.missing(3).en == "3 spots left")
+    #expect(L10TablesWords.missing(0).zh == "已满")
+    #expect(L10TablesWords.missing(0).en == "Full")
 }
 
 @Test func voiceOverReadsTheWholeTable() {
     let open = L10TablesWords.sentence(team(), mine: .none)
-    #expect(open.zh == "慢慢走拍照队，小鹿带队，2 人，一共 4 个位子，离你 320 m")
-    #expect(L10TablesWords.sentence(team(taken: 4), mine: .none).zh.hasSuffix("，满了"))
-    #expect(L10TablesWords.sentence(team(), mine: .asking).zh.hasSuffix("，等小鹿同意"))
-    #expect(L10TablesWords.sentence(team(), mine: .joined).en.hasSuffix(", you're on this team"))
+    #expect(open.zh == "慢慢走拍照队，队长 小鹿，2 人，一共 4 个位子，离你 320 m")
+    #expect(L10TablesWords.sentence(team(taken: 4), mine: .none).zh.hasSuffix("，已满"))
+    #expect(L10TablesWords.sentence(team(), mine: .asking).zh.hasSuffix("，待确认"))
+    #expect(L10TablesWords.sentence(team(), mine: .joined).en.hasSuffix(", joined"))
 }
 
 @Test func joinCodeIsCleaned() {
@@ -187,5 +277,5 @@ private func nearby(_ id: Int, joined: Int?, max: Int?) -> L10NearbyTeamData {
     #expect(!L10TablesName.fits("慢慢走拍照队慢慢走拍照队又"))
     #expect(!L10TablesName.fits("  \n "))
     #expect(L10TablesName.clean(" 夜跑\n队 ") == "夜跑队")
-    #expect(L10TablesWords.failed.zh == "没成，再试一次")
+    #expect(L10TablesWords.failed.zh == "未成功，请重试")
 }
