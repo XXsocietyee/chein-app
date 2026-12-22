@@ -315,6 +315,7 @@ import L04Passport
     private func passportRuns(start: String, endExclusive: String) async -> [L04LiveRun]? {
         guard case .loaded(let history) = await l04History() else { return nil }
         return history.runs.filter { run in
+            // CheinZone rule 3: the export's start and end are server days, so a walk is matched by its Beijing day.
             let day = RoamShanghaiCalendar.day(atMilliseconds: run.recordedAtMs)
             let text = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
             return text >= start && text < endExclusive
@@ -324,6 +325,7 @@ import L04Passport
     /// One JSON object per walk (JSONL), oldest first, written to a protected temporary file for the share sheet.
     private static func passportFile(_ runs: [L04LiveRun], start: String, endExclusive: String) -> L04LiveExportFile? {
         let lines: [String] = runs.sorted { $0.recordedAtMs < $1.recordedAtMs }.compactMap { run in
+            // CheinZone rule 3: the file's dates are the server days the export range is counted in (Beijing).
             let day = RoamShanghaiCalendar.day(atMilliseconds: run.recordedAtMs)
             var row: [String: Any] = [
                 "id": run.id,
@@ -453,7 +455,9 @@ import L04Passport
             let slip = RoamStampSlip(receipt)
             guard slip.got else { return .noTicket }
             let picture: String = RoamStampSlipPhotoPort.displayURL(slip.pictureURL)?.absoluteString ?? ""
-            return .ticket(L04LiveTicket(serial: slip.serial, picture: picture, caption: slip.caption, leftAt: slip.leftAt))
+            // `leftAt` is Beijing wall text; the stamp was left by a player, so it is shown on the phone's clock.
+            return .ticket(L04LiveTicket(serial: slip.serial, picture: picture, caption: slip.caption,
+                                         leftAt: CheinZone.wallText(slip.leftAt, in: CheinZone.player)))
         } catch let api as APIError {
             if case .unauthorized = api { return .signedOut }
             return .failed(message: Self.describe(api))

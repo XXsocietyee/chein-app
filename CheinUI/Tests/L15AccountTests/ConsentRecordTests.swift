@@ -12,7 +12,8 @@ import Testing
     @Test func groupsByMonthInServerOrder() {
         let now = ConsentRecordMonths.calendar.date(from: DateComponents(year: 2026, month: 12, day: 22))!
         let undated = ConsentRecordItem(id: "x", titleZh: "用户协议", titleEn: "Terms", version: "1", date: nil, revoked: false, sourceAvailable: false)
-        let months = ConsentRecordMonths.group([item("a", 2026, 12), undated, item("b", 2026, 12), item("c", 2025, 8)], now: now)
+        let months = ConsentRecordMonths.group([item("a", 2026, 12), undated, item("b", 2026, 12), item("c", 2025, 8)], now: now,
+                                               zone: ConsentRecordMonths.sampleZone)
         #expect(months.map(\.key) == ["2026-12", "2025-08", "none"])
         #expect(months[0].items.map(\.id) == ["a", "b"])
         #expect(months[0].title.zh == "12月")
