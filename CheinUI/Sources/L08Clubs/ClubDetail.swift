@@ -139,6 +139,17 @@ struct ClubDetailPage: View {
 
     /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
     /// state), every other lane's page through `CheinRoutedPage` with the prototype's params.
+    /// A live 活动 row is a club theme (`api/club/topics`), not an event: `activity/info` answers 活动不存在 for its id
+    /// (QA-372). MP detail `goTopic` sends a manager to the project page instead, but `club-topic-detail` has no live
+    /// read yet, so everyone gets the theme page.
+    private func openTheme(_ id: String) {
+        if live == nil {
+            go("activity-detail", params: ["id": id, "clubId": club.id])
+        } else {
+            go("topic-detail", params: ["id": id, "via": "session", "clubId": club.id])
+        }
+    }
+
     private func go(_ page: String, state: String = "normal", params: [String: String] = [:]) {
         let id = CheinLink.to(page)
         if L08DtLane.pages.contains(id) {
@@ -1489,7 +1500,7 @@ struct ClubDetailPage: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !holdLock else { return }
-                go("activity-detail", params: ["id": event.id, "clubId": club.id])
+                openTheme(event.id)
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(event.name.text(lang)))
@@ -2597,7 +2608,7 @@ struct ClubDetailPage: View {
         if live != nil {
             return [
                 L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare(shareLine) },
-                L08DtMenuItem(title: CheinCopy(zh: "预览", en: "Preview"), symbol: "eye") { go("activity-detail", params: ["id": id, "clubId": club.id]) }
+                L08DtMenuItem(title: CheinCopy(zh: "预览", en: "Preview"), symbol: "eye") { openTheme(id) }
             ]
         }
         return [
