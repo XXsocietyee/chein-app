@@ -646,6 +646,7 @@
         "TemplateShelfReadCompositionTests",
         "TemplateStoryImageRemovalLifecycleTests",
         "TemplateStoryReadbackTests",
+        "ThemeLookAccentTextContrastTests",
         "ThemeLookVerdictContrastTests",
         "ThreeDocumentMasterCrosswalkSectionViewTests",
         "TicketWalletListCompositionTests",
