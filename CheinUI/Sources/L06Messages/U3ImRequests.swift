@@ -9,7 +9,7 @@ import CheinRoute
 // the deck moves up (.45, .8). Haptics: light at the threshold, success on accept. More than five: 列表 switches to a
 // plain list with the same actions. The sender's locked chat is the `waiting` state (U3ImRequestsWaiting.swift).
 // Data and rules are the existing gate's (IMRequests.swift, L06IMListSeed request rows, L06LiveConversation.isRequest).
-// No endpoint yet: behind `U3ImRequestsCapability.messageRequests`, off outside DEBUG (hidden, not faked).
+// No endpoint yet: behind `U3ImRequestsCapability.messageRequests` (`CheinData.samplesAllowed`), hidden otherwise, not faked.
 
 @MainActor
 struct U3ImRequestsPage: View {
@@ -324,6 +324,8 @@ private struct U3ImRequestsDeck: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
+    /// At accessibility text sizes the card is taller than the screen: no drag, so the page scrolls to the buttons.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drag: CGSize = .zero
     @State private var past = false
     @State private var thresholdTick = 0
@@ -349,7 +351,7 @@ private struct U3ImRequestsDeck: View {
                     .rotationEffect(.degrees(depth == 0 ? tilt(drag.width) : 0))
                     .zIndex(Double(10 - depth))
                     .allowsHitTesting(depth == 0)
-                    .gesture(dragGesture(card), including: depth == 0 && !disabled ? .all : .subviews)
+                    .gesture(dragGesture(card), including: depth == 0 && !disabled && !typeSize.isAccessibilitySize ? .all : .subviews)
                     .transition(.opacity)
             }
 

@@ -69,6 +69,8 @@ struct U3ImNewSheet: View {
     let actions: U3ImNewActions
 
     @Environment(\.cheinLang) private var lang
+    /// Pushed inside the lane (message list, safety contacts, roam): the system back is the way out, so no ✕.
+    @Environment(\.cheinPushedPage) private var pushed
     @State private var query: String
     @State private var composing: U3ImNewPerson?
     @State private var pickTick = 0
@@ -112,7 +114,9 @@ struct U3ImNewSheet: View {
             .navigationTitle(CheinCopy(zh: "新消息", en: "New message").text(lang))
             .l06TitleMode(large: false)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { closeButton }
+                if !pushed {
+                    ToolbarItem(placement: .cancellationAction) { closeButton }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: actions.scan) {
                         Image(systemName: "qrcode.viewfinder")
@@ -120,7 +124,7 @@ struct U3ImNewSheet: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "扫码添加", en: "Scan to add").text(lang)))
                 }
             }
-            .modifier(U3ImNewSearch(query: $query, enabled: phase != "loading", prompt: CheinCopy(zh: "搜索朋友或俱乐部成员", en: "Search friends or club members").text(lang)))
+            .modifier(U3ImNewSearch(query: $query, enabled: phase != "loading", prompt: searchPrompt.text(lang)))
             .navigationDestination(item: $composing) { person in
                 U3ImNewCompose(person: person, startPhase: U3ImNewCompose.Phase(state: state)) { sent in
                     actions.sent(sent)
@@ -131,6 +135,13 @@ struct U3ImNewSheet: View {
                 guard live else { return }
                 await loadLive()
             }
+    }
+
+    /// The field promises only what it searches: club members only while member search is on (never in live mode yet).
+    private var searchPrompt: CheinCopy {
+        U3ImRequestsCapability.peopleSearch && !live
+            ? CheinCopy(zh: "搜索朋友或俱乐部成员", en: "Search friends or club members")
+            : CheinCopy(zh: "搜索朋友", en: "Search friends")
     }
 
     @ViewBuilder private var closeButton: some View {
@@ -558,7 +569,7 @@ struct U3ImNewCompose: View {
         }
     }
 
-    /// Sample send (DEBUG only: strangers are listed only while the capability is on). The app needs the send-request
+    /// Sample send (samples only, `CheinData.samplesAllowed`: strangers are listed only while the capability is on). The app needs the send-request
     /// endpoint; until then this composer is unreachable in release.
     private func send() {
         guard phase == .edit, U3ImRequestsRules.canSend(text) else { return }

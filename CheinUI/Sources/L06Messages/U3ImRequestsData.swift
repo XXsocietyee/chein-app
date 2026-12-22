@@ -1,21 +1,18 @@
 import Foundation
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // u3 · im-requests (私信请求): capability switch, gate rules (sender side), request cards. See U3ImNewData.swift.
 
-/// One capability switch per feature without an endpoint (handoff/u3 README rule 6): on in DEBUG (previews, CheinHost),
-/// off in release until the backend ships the endpoint listed beside it.
+/// One capability switch per feature without an endpoint (handoff/u3 README rule 6), on the shared sample gate:
+/// on only while `CheinData.samplesAllowed` (previews, CheinHost, tests; never in Release or with a live session)
+/// until the backend ships the endpoint listed beside it.
 enum U3ImRequestsCapability {
-    #if DEBUG
     /// Message requests: list / accept / ignore / withdraw / send-request. No endpoint on master yet.
-    static let messageRequests = true
+    static var messageRequests: Bool { CheinData.samplesAllowed }
     /// Search for people beyond the player's own chats (club members, strangers). No endpoint on master yet.
-    static let peopleSearch = true
-    #else
-    static let messageRequests = false
-    static let peopleSearch = false
-    #endif
+    static var peopleSearch: Bool { CheinData.samplesAllowed }
 }
 
 /// The sender side of the stranger-DM gate (owner decision #33, App Review 1.2): one text message, no pictures,

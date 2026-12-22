@@ -34,7 +34,7 @@ struct U3ImNewGroup: Identifiable, Hashable {
     let people: [U3ImNewPerson]
 }
 
-/// Sample people: prototype data only, shown in DEBUG / #Preview / CheinHost (README rule 6).
+/// Sample people: prototype data only, shown only while `CheinData.samplesAllowed` (previews, CheinHost, tests) (README rule 6).
 enum U3ImNewSamples {
     static let often: [U3ImNewPerson] = [
         U3ImNewPerson(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "昨天聊过", en: "Chatted yesterday"), letter: "柚", picture: "member/memoji-2.webp"),
