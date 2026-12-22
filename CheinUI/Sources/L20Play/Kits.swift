@@ -2322,9 +2322,9 @@ struct DiceKit: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
+            .animation(CheinMotion.glass, value: hit)
             PButton("掷骰子", enabled: !rolling, haptic: .rigid) { throwDice() }
                 .padding(.top, CheinSpace.cardGap / 4)
-            .animation(CheinMotion.glass, value: hit)
             if rolled {
                 let task = hit.map { table[$0] } ?? ""
                 KitVerdict(ok: true, title: "点数和 \(faces.0 + faces.1)", titleEn: "Total \(faces.0 + faces.1)", bodyText: "这一格：\(task)", bodyEn: "Your square: \(L20Copy.s(task).en)", reward: false, onContinue: onContinue)
