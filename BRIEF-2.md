@@ -21,7 +21,7 @@ Fork pop-up and chapter narration in the live play page (`CheinUI/Sources/L19Gam
 
 Share a finished walk by link: the `roam-record` page (`CheinUI/Sources/L04Passport/RecordPage.swift`), a new file `RecordShareSheet.swift`, and the live side in the App file that already serves this page.
 
-- Copy the mini-program's rules exactly. Trim both ends 10–40 % of the walked length (default 10, never less). Three audiences: anyone, friends, only me. "Only me" never creates a link. Trim on the phone BEFORE upload. A place inside a trimmed end loses its coordinates too. The server makes the points coarser again.
+- Copy the mini-program's rules exactly. Trim both ends 10–40 % of the walked length (default 10, never less). Two audiences in the app: anyone with the link, only me ("friends" is dropped: the app cannot enforce it). "Only me" never creates a link. Trim on the phone BEFORE upload. A place inside a trimmed end loses its coordinates too. The server makes the points coarser again.
 - Routes: `POST /api/roam/share/snapshot` with clientTs, sessionId and snapshot returns a token; `GET /api/roam/share/snapshot` with that token needs no sign-in; `POST /api/roam/share/revoke` with an empty body removes ALL of the member's shared walks. `Core` has a publisher for this; use it.
 - A failed revoke is remembered per account. The next share first retries it, and no new link is made until it worked.
 - 停止分享我的全部足迹: system confirmation first, then revoke.

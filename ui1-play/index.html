@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>游玩里缺的功能</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ui-1 play</title>
 <style>:root{--im-img-bwmap-jpg:url(img/bwmap.jpg);--im-img-ch-9914611-jpg:url(img/ch-9914611.jpg);--im-img-ch-9914612-jpg:url(img/ch-9914612.jpg);--im-img-ch-9914613-jpg:url(img/ch-9914613.jpg);--im-img-fe-night-jpg:url(img/fe-night.jpg);}
 /* shared reference-board kit — extracted verbatim from the two approved boards (board.src.html + b2/body.html).
    Do not change a rule here without telling the other ui leads; page-specific rules go in your own body.html under a section class. */
@@ -197,7 +197,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 /* B1 share */
 .trm{padding:14px 16px 0}.trm .l{display:flex;justify-content:space-between;font-size:15px}.trm .l em{font-style:normal;color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
 .trk{height:34px;position:relative;margin-top:6px;touch-action:none;cursor:pointer}.trk:before{content:"";position:absolute;left:0;right:0;top:15px;height:4px;border-radius:2px;background:#3a3a3c}.trk i{position:absolute;left:0;top:15px;height:4px;border-radius:2px;background:#fff}.trk u{position:absolute;top:3px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
-.seg{display:flex;margin:14px 16px 0;background:#232326;border-radius:12px;padding:3px;position:relative;font-size:14px;font-weight:600}.seg div{flex:1;text-align:center;padding:8px 0;z-index:1;color:#98989d;cursor:pointer;transition:color .2s}.seg div.on{color:#000}.seg i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:9px;background:#fff;transition:transform .3s cubic-bezier(.2,.9,.25,1.05)}
+.seg{display:flex;margin:14px 16px 0;background:#232326;border-radius:12px;padding:3px;position:relative;font-size:14px;font-weight:600}.seg div{flex:1;text-align:center;padding:8px 0;z-index:1;color:#98989d;cursor:pointer;transition:color .2s}.seg div.on{color:#000}.seg i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/2);border-radius:9px;background:#fff;transition:transform .3s cubic-bezier(.2,.9,.25,1.05)}
 .nt{font-size:12.5px;color:#98989d;padding:8px 18px 0;line-height:1.45}
 /* B2 fog */
 .fogs{position:absolute;inset:0;width:1752px;height:1678px;overflow:visible}
@@ -269,7 +269,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stro
    <div class="sht" style="height:368px"><div class="gr"></div>
     <div class="shh"><div class="x"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div><b>分享这次漫游</b><span></span></div>
     <div class="trm"><div class="l"><span>藏起出发和结束的一段</span><em id="shv">各 10%</em></div><div class="trk" id="sht"><i></i><u></u></div></div>
-    <div class="seg" id="shs"><i></i><div class="on">任何人</div><div>朋友</div><div>只有我</div></div>
+    <div class="seg" id="shs"><i></i><div class="on">有链接的人</div><div>只有我</div></div>
     <div class="nt" id="shn">点开链接的人能看到这段路线、距离和路过的地点。</div>
     <div style="padding:14px 16px 0"><div class="wbtn" id="shb">分享链接</div></div>
     <div class="tbtn" style="margin-top:4px">停止分享我的全部足迹</div>
@@ -287,7 +287,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 </div>
 <table class="comp"><tr><th>模块</th><th>来源</th><th>怎么做</th></tr>
 <tr><td>藏起头尾</td><td>小程序 · Strava</td><td class="k">默认各 10%，可以拖到 40%，不能低于 10%。先在手机上裁掉，再上传；服务端再把坐标变粗。</td></tr>
-<tr><td>谁能看</td><td>小程序三档</td><td class="k">任何人：可发广场、朋友圈、小红书。朋友：只能发朋友圈。只有我：只能存图，不生成链接。</td></tr>
+<tr><td>谁能看</td><td>小程序三档，App 两档</td><td class="k">有链接的人：生成链接，用系统分享面板发出去。只有我：只能存图，不生成链接。App 没法保证「只给朋友」，所以不放这一档。</td></tr>
 <tr><td>停止分享</td><td>小程序</td><td class="k">一次停掉全部旧链接，先弹确认。没停成功时，下次分享前先补停，停不掉就不发新链接。</td></tr>
 <tr><td>别人点开</td><td>小程序</td><td class="k">漫游记录页的只读版，不用登录。已停止时写「这条足迹已不再公开」。</td></tr>
 <tr><td>以前走亮的</td><td>服务端足迹</td><td class="k">比今天走的暗一档。分页读完再画；读不到就只画今天的，不提示错误。换账号立刻清掉。</td></tr>
@@ -318,7 +318,7 @@ document.querySelectorAll('.pA').forEach(p=>p.setAttribute('d',full));
 const sp=q('#shp');sp.setAttribute('d',full);const T=sp.getTotalLength();
 const tk=q('#sht');function trim(v){v=Math.max(10,Math.min(40,Math.round(v)));const f=(v-10)/30;sp.style.strokeDasharray='0 '+T*v/100+' '+T*(1-v/50)+' '+T;tk.querySelector('i').style.width=f*100+'%';tk.querySelector('u').style.left='calc(14px + (100% - 28px)*'+f+')';q('#shv').textContent='各 '+v+'%'}
 let dn=false;const mv=e=>{const r=tk.getBoundingClientRect();trim(10+30*(e.clientX-r.left-14)/(r.width-28))};tk.addEventListener('pointerdown',e=>{dn=true;tk.setPointerCapture(e.pointerId);mv(e)});tk.addEventListener('pointermove',e=>dn&&mv(e));['pointerup','pointercancel'].forEach(k=>tk.addEventListener(k,()=>dn=false));trim(10);
-const N=['点开链接的人能看到这段路线、距离和路过的地点。','只能发到朋友圈，不会出现在广场。','不生成链接，只能把图片存到手机。'],L=['分享链接','发到朋友圈','存成图片'];
+const N=['点开链接的人能看到这段路线、距离和路过的地点。','不生成链接，只能把图片存到手机。'],L=['分享链接','存成图片'];
 const sg=[...document.querySelectorAll('#shs div')];sg.forEach((e,i)=>e.onclick=()=>{sg.forEach(x=>x.classList.toggle('on',x===e));q('#shs i').style.transform='translateX('+i*100+'%)';q('#shn').textContent=N[i];q('#shb').textContent=L[i]});
 const op=[...document.querySelectorAll('#fop div')];op.forEach(e=>e.onclick=()=>{op.forEach(x=>x.classList.toggle('on',x===e));q('#fop').classList.add('has');q('#fbt').classList.remove('off')});
 let t=0,on=false,rate=1,last;const D=160,fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),dr=()=>{q('#nbr i').style.width=t/D*100+'%';q('#ntm').textContent=t?fmt(t)+' / '+fmt(D):fmt(D)};
