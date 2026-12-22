@@ -186,7 +186,7 @@ enum ClubArrivalClock {
         return now < closes ? closes : nil
     }
 
-    static func time(_ date: Date, zone: TimeZone = zone) -> String {
+    static func time(_ date: Date, zone: TimeZone = ClubArrivalClock.zone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = zone
@@ -195,7 +195,7 @@ enum ClubArrivalClock {
     }
 
     /// `12.25` on the metal stamp.
-    static func day(_ date: Date, zone: TimeZone = zone) -> String {
+    static func day(_ date: Date, zone: TimeZone = ClubArrivalClock.zone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = zone

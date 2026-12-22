@@ -775,3 +775,16 @@ struct ClubArrivalClose: ToolbarContent {
         }
     }
 }
+
+// MARK: - Previews (the round 4 states)
+
+#Preview("club-event arrive") { L08Screen(pageID: "club-event", state: "arrive") }
+#Preview("club-event stamped") { L08Screen(pageID: "club-event", state: "stamped") }
+#Preview("club-event too-far") { L08Screen(pageID: "club-event", state: "too-far") }
+#Preview("club-event code") { L08Screen(pageID: "club-event", state: "code") }
+#Preview("club-event wrong-code") { L08Screen(pageID: "club-event", state: "wrong-code") }
+#Preview("club-event not-signed-up") { L08Screen(pageID: "club-event", state: "not-signed-up") }
+#Preview("club-event offline") { L08Screen(pageID: "club-event", state: "offline") }
+#Preview("club-event loading") { L08Screen(pageID: "club-event", state: "loading") }
+#Preview("club-event signed-out") { L08Screen(pageID: "club-event", state: "signed-out") }
+#Preview("meetup-checkin ended") { L08Screen(pageID: "meetup-checkin", state: "ended") }
