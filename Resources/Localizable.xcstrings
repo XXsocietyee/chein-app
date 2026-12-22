@@ -41881,7 +41881,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t confirm the result. Check the record first; don’t submit again."
+            "value": "We couldn’t confirm the result. Don’t submit again; check the record first."
           }
         },
         "zh-Hans": {
@@ -163596,7 +163596,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These fields stay in this edit only. They aren’t sent or saved; leaving, reloading or discarding removes them. A draft with this plan can’t be submitted yet."
+            "value": "These fields stay in this editing session only. They aren’t sent or saved; leaving, reloading or discarding removes them. A draft with this plan can’t be submitted yet."
           }
         },
         "zh-Hans": {
@@ -172775,7 +172775,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave a value blank to keep the existing value. A new template without a duration defaults to 0."
+            "value": "Leaving a value blank does not clear the existing value. A new template without a duration defaults to 0."
           }
         },
         "zh-Hans": {
@@ -172843,7 +172843,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These are existing template fields. The player-count description isn’t a venue capacity limit. Participation and exit plans aren’t copied into them. Existing permissions and save limits still apply."
+            "value": "These are existing template fields. The player-count description is not a venue capacity limit. Participation and exit plans aren’t copied into them. Existing permissions and save limits still apply."
           }
         },
         "zh-Hans": {

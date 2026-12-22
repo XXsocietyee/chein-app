@@ -704,7 +704,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t confirm the result. Check the record first; don’t submit again."
+            "value": "We couldn’t confirm the result. Don’t submit again; check the record first."
           }
         },
         "zh-Hans": {

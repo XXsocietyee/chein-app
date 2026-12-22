@@ -22,7 +22,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "These fields stay in this edit only. They aren’t sent or saved; leaving, reloading or discarding removes them. A draft with this plan can’t be submitted yet."
+          "value": "These fields stay in this editing session only. They aren’t sent or saved; leaving, reloading or discarding removes them. A draft with this plan can’t be submitted yet."
         }
       },
       "zh-Hans": {
