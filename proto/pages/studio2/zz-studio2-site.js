@@ -61,8 +61,8 @@
   const PHOTO = { c1: 'assets/gameplay/xm-sh-bulgari.jpg', c2: 'assets/gameplay/xm-sh-peninsula.jpg', c3: 'assets/gameplay/xm-sh-rockbund.jpg', c4: 'assets/city-camera.jpg' };
   const H = (o, c, b) => ({ o: o * 60, c: c * 60, b: b ? [b[0] * 60, b[1] * 60] : null });
   function sampleDraft(none) {
-    if (none) return { id: 'd1', title: '老楼散步', chapters: [{ id: 'c1', title: '序章', place: null, blocks: [T('雨停的时候，你捡到一封没有署名的信。')] }] };
-    return { id: 'd1', title: '老楼散步', chapters: [
+    if (none) return { id: 'd1', title: '雨夜的来信', chapters: [{ id: 'c1', title: '序章', place: null, blocks: [T('雨停的时候，你捡到一封没有署名的信。')] }] };
+    return { id: 'd1', title: '雨夜的来信', chapters: [
       { id: 'c1', title: '外滩源', place: PL.c1, blocks: [{ placeGate: {} }, T('门口捡到一封没有署名的信。')] },
       { id: 'c2', title: '钟楼下', place: PL.c2, blocks: [{ placeGate: {} }, { puzzle: { kind: 'text', question: '楼顶的大钟有几面？', answers: ['4'], options: [], hints: [] } }] },
       { id: 'c3', title: '靠窗的位子', place: PL.c3, blocks: [{ placeGate: {} }, T('二楼靠窗的位子上，有人留了一杯茶。'), { puzzle: { kind: 'text', question: '门牌上写的是几号？', answers: ['21'], options: [], hints: [] } }] },
