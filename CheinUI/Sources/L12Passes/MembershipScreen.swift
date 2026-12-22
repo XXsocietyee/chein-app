@@ -161,7 +161,7 @@ struct MarketMembershipScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 L12PaperHero(
                     title: (shop == nil ? L12Copy.memberName : L12PassShopCopy.pass).text(lang),
-                    sub: active ? validLine.text(lang) : L12Copy.holdPassShort.text(lang),
+                    sub: active ? validLine.text(lang) : L12Copy.selectedThemes.text(lang),
                     seal: active ? "证" : nil,
                     aspect: 5 / 4
                 ) {
@@ -195,7 +195,7 @@ struct MarketMembershipScreen: View {
                         L12KVRow(label: L12Copy.playableThemes.text(lang), value: themesLine.text(lang), divider: true) {
                             session.open(CheinLink.to("market-library"))
                         }
-                        L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.youAndOne.text(lang), divider: true)
+                        L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.memberOnly.text(lang), divider: true)
                         L12KVRow(label: L12Copy.renewKey.text(lang), value: L12Copy.renewOff.text(lang), divider: true)
                         L12KVRow(label: L12Copy.refundRules.text(lang), value: L12Copy.wholeRefund.text(lang), divider: true)
                     }
@@ -205,15 +205,16 @@ struct MarketMembershipScreen: View {
         }
     }
 
-    /// The same rows for a pass from Apple: no renewal, refunds through Apple's own sheet.
+    /// The same rows for a pass from Apple: no renewal, refunds through Apple's own sheet. The themes row has
+    /// no number: the server counts the themes of all countries.
     @ViewBuilder private func appleRows(_ shop: L12PassShop) -> some View {
-        L12KVRow(label: L12Copy.playableThemes.text(lang), value: themesLine.text(lang)) {
+        L12KVRow(label: L12Copy.playableThemes.text(lang), value: "") {
             session.open(CheinLink.to("market-library"))
         }
         if let days = appleDays(shop) {
             L12KVRow(label: L12PassShopCopy.period.text(lang), value: L12PassShopCopy.days(days).text(lang), divider: true)
         }
-        L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.youAndOne.text(lang), divider: true)
+        L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.memberOnly.text(lang), divider: true)
         L12KVRow(label: L12PassShopCopy.renewal.text(lang), value: L12PassShopCopy.none.text(lang), divider: true)
         L12KVRow(label: L12PassShopCopy.refunds.text(lang), value: L12PassShopCopy.throughApple.text(lang), divider: true,
                  action: active && shop.refundable ? { refund(shop) } : nil)
@@ -233,14 +234,14 @@ struct MarketMembershipScreen: View {
         }
     }
 
-    /// `R.stats` for an active pass: days left, playable themes, guests. Unread numbers are left out.
+    /// `R.stats` for an active pass: days left and playable themes. Unread numbers are left out, and so is
+    /// the theme count of a pass from Apple: it counts the themes of all countries.
     private var activeStats: [CheinPaperStat] {
         var items: [CheinPaperStat] = []
         let left: Int? = feed == nil ? 18 : feed?.daysRemaining
         if let left { items.append(CheinPaperStat(L12Copy.leftLabel.text(lang), value: "\(left)", unit: L12Copy.dayUnit.text(lang))) }
         let count: Int? = feed == nil ? 12 : feed?.libraryCount
-        if let count { items.append(CheinPaperStat(L12Copy.playableThemes.text(lang), value: "\(count)")) }
-        items.append(CheinPaperStat(L12Copy.guestLabel.text(lang), value: "1", unit: L12Copy.personUnit.text(lang)))
+        if shop == nil, let count { items.append(CheinPaperStat(L12Copy.playableThemes.text(lang), value: "\(count)")) }
         return items
     }
 
