@@ -63,8 +63,8 @@ import QuestifyCore
         team(line: QuestLiveActivityPolicy.team(members))
     }
 
-    /// Any other team source (the new team panel's `PlayLeadProgress`, via `QuestLiveActivityPolicy.team(lead:)`).
-    /// Nil clears the line. The line is also cleared when the play run's card ends.
+    /// Any other team source that counts teammates who finished the current stop. Not `PlayLeadProgress`: its
+    /// `arrived` / `total` mean turned up at the event / paid for it (review on #762). Nil clears the line. The line is also cleared when the play run's card ends.
     func team(line: (arrived: Int, size: Int)?) {
         let next = line.flatMap { QuestLiveActivityPolicy.team(arrived: $0.arrived, size: $0.size) }
         if next?.arrived == teamLine?.arrived, next?.size == teamLine?.size { return }
@@ -294,6 +294,8 @@ import QuestifyCore
     }
 
     private func show(_ descriptor: QuestLiveActivityDescriptor, _ incoming: QuestLiveActivityContent) {
+        // A new play run (another key): the old run's team line must not reach the new run's first card.
+        if descriptor.kind == .play, let current = running[.play], current.key != descriptor.key { teamLine = nil }
         let content = decorate(incoming, kind: descriptor.kind)
         ActiveSessionStore.shared.update(descriptor, content: content)
         if var current = running[descriptor.kind], current.key == descriptor.key {
@@ -315,7 +317,6 @@ import QuestifyCore
         // Live Activities off: the run goes on in the app as before, without a hint.
         guard Self.activitiesEnabled else { return }
         for kind in QuestLiveActivityPolicy.displaced(by: descriptor.kind, running: Set(running.keys)) { dismissSystemCard(kind) }
-        if QuestLiveActivityPolicy.isRun(descriptor.kind) { holdTheOnlyCard() }
         let attributes = QuestLiveActivityAttributes(kind: descriptor.kind, title: descriptor.title, place: descriptor.place,
                                                      ticketID: descriptor.ticketID)
         let now = Date()
@@ -325,6 +326,8 @@ import QuestifyCore
                                                    pushType: nil) else { return }
         recentlyEnded[descriptor.kind] = nil
         running[descriptor.kind] = Running(key: descriptor.key, activity: activity, content: content, startedAt: now)
+        // Only once iOS accepted the run's card: a refused request leaves the team / plan and Monopoly cards up.
+        if QuestLiveActivityPolicy.isRun(descriptor.kind) { holdTheOnlyCard() }
     }
 
     private func end(kind: QuestLiveActivityKind, key: String?, last: QuestLiveActivityContent?) {

@@ -222,16 +222,6 @@ public enum QuestLiveActivityPolicy {
         return team(arrived: members.filter { finished.contains($0.status) }.count, size: members.count)
     }
 
-    /// The new team panel's read (`PlayLeadProgress`, `GET api/club/lead/team-progress`, used by #757): the server's
-    /// `arrived` and `total` when it sends them (`members` is capped at eight), else counted from the members.
-    /// Nil for no team, a team the server says does not exist, or a solo player.
-    public static func team(lead: PlayLeadProgress?) -> (arrived: Int, size: Int)? {
-        guard let lead, lead.exists, !lead.members.isEmpty else { return nil }
-        let size = lead.total.flatMap { $0 > 0 ? $0 : nil } ?? lead.members.count
-        let arrived = lead.arrived.flatMap { $0 >= 0 ? $0 : nil } ?? lead.members.filter(\.arrived).count
-        return team(arrived: arrived, size: size)
-    }
-
     /// Shared rule for any team source: a team of two or more, `arrived` clamped to `0...size`.
     public static func team(arrived: Int, size: Int) -> (arrived: Int, size: Int)? {
         guard size >= 2 else { return nil }
