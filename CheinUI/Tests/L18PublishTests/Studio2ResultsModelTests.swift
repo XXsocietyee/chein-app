@@ -135,8 +135,8 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
     #expect(Studio2Results.verdict(before: .few, after: .half, goal: .half) == .reached)
     #expect(Studio2Results.verdict(before: .few, after: .half, goal: .most) == .notReached)
     #expect(Studio2Results.verdict(before: .half, after: .few, goal: .half) == .notReached)
-    #expect(Studio2ResultsCompare.headline(.notReached, before: .half, after: .few, chapter: 2, en: false) == "第 3 章更难了")
-    #expect(Studio2ResultsCompare.headline(.notReached, before: .few, after: .half, chapter: 2, en: false) == "第 3 章好走一点了")
+    #expect(Studio2ResultsCompare.headline(.notReached, before: .half, after: .few, chapter: 2, en: false) == "第 3 章通过减少")
+    #expect(Studio2ResultsCompare.headline(.notReached, before: .few, after: .half, chapter: 2, en: false) == "第 3 章有改善")
     #expect(Studio2ResultsCompare.headline(.reached, before: .few, after: .half, chapter: 2, en: false) == "第 3 章好走了")
 }
 
@@ -150,6 +150,20 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
     // Even when the goal is already met, the same range on both sides proves nothing.
     #expect(Studio2Results.verdict(before: .half, after: .half, goal: .half) == .same)
     #expect(Studio2Results.verdict(before: .few, after: .few, goal: .half) == .same)
+}
+
+@Test func versionLabelsShortenFromFourVersions() {
+    #expect(Studio2Results.versionLabel(2, count: 3, en: false) == "第 2 版")
+    #expect(Studio2Results.versionLabel(2, count: 4, en: false) == "v2")
+    #expect(Studio2Results.versionLabel(5, count: 5, en: false) == "v5")
+    #expect(Studio2Results.versionLabel(1, count: 2, en: true) == "v1")
+}
+
+@Test func comparisonCopy() {
+    #expect(Studio2ResultsCompare.headline(.same, before: .half, after: .half, chapter: 2, en: false) == "第 3 章无明显差异")
+    #expect(Studio2ResultsCompare.headline(.same, before: .half, after: .half, chapter: 2, en: true) == "Chapter 3: no clear difference")
+    #expect(Studio2ResultsCompare.headline(.pending, before: .few, after: .pending, chapter: 2, en: false) == "第 3 章待积累")
+    #expect(Studio2Results.headlineText(.even, count: 4, en: false) == "各章多数通过")
 }
 
 @Test func defaultGoalIsTheNextBandUp() {

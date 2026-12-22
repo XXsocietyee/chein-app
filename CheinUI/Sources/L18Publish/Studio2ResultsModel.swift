@@ -324,7 +324,7 @@ public enum Studio2Results {
             if a == 0, b == 1 { return en ? "The first two are harder" : "前两章难一点" }
             return en ? "Chapters \(a + 1) and \(b + 1) are harder" : "第 \(a + 1)、\(b + 1) 章难一点"
         case .even:
-            return en ? "Every chapter gets passed" : "每一章都走得通"
+            return en ? "Most groups passed every chapter" : "各章多数通过"
         case .unknown:
             return en ? "Too early to tell" : "还看不出来"
         }
@@ -347,6 +347,11 @@ public enum Studio2Results {
             return am == bm ? "\(names[am - 1]) \(ad)–\(bd)" : "\(names[am - 1]) \(ad) – \(names[bm - 1]) \(bd)"
         }
         return am == bm ? "\(am)月\(ad)日–\(bd)日" : "\(am)月\(ad)日–\(bm)月\(bd)日"
+    }
+
+    /// The version control's label: 第 N 版 up to three versions, vN from four up so five fit beside the back button.
+    public static func versionLabel(_ v: Int, count: Int, en: Bool) -> String {
+        en || count >= 4 ? "v\(v)" : "第 \(v) 版"
     }
 
     /// The line under the headline: the week, after 开局不到 5 组 when the week started with fewer than 5 groups.

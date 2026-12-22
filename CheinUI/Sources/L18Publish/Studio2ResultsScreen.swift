@@ -26,7 +26,6 @@ final class Studio2ResultsStore: ObservableObject {
     @Published var weeks: [Int: Studio2ResultsWeek] = [:]
     @Published var empty: Set<Int> = []
     @Published var plans: [Studio2ResultsPlan] = []
-    @Published var saveFailed = false
 
     let draftID: String
     let state: String
@@ -60,6 +59,11 @@ final class Studio2ResultsStore: ObservableObject {
     }
 
     func load() async {
+        // Back from the editor or the place page: the page stays on screen and refreshes quietly.
+        if phase == .ready {
+            await refresh()
+            return
+        }
         phase = .loading
         let source = resolveSource()
         self.source = source
@@ -101,6 +105,26 @@ final class Studio2ResultsStore: ObservableObject {
         } catch {
             phase = .failed
         }
+    }
+
+    /// Re-reads the draft, the plans and the published versions, keeping the selected version and what is on screen.
+    /// A failed refresh leaves the page as it was.
+    private func refresh() async {
+        guard let source, let account = source.accountID else { return }
+        if let found = try? await source.versions(draftID: draftID), !found.isEmpty {
+            versions = Array(found.suffix(5))
+            if !versions.contains(version) { version = versions.last ?? version }
+        }
+        if let fresh = try? readDraft(account: account, source: source) { draft = fresh }
+        if let saved = try? plansStore?.plans(draftID: draftID) {
+            #if DEBUG
+            let keep = plans.filter { plan in plan.id == "sample-plan" && !saved.contains(where: { $0.id == plan.id }) }
+            plans = saved + keep
+            #else
+            plans = saved
+            #endif
+        }
+        try? await fetch(version)
     }
 
     private func readDraft(account: String, source: any Studio2ResultsSource) throws -> Studio2Draft {
@@ -165,7 +189,6 @@ final class Studio2ResultsStore: ObservableObject {
             plans.append(plan)
             return plan
         } catch {
-            saveFailed = true
             return nil
         }
     }
@@ -242,7 +265,7 @@ struct Studio2ResultsScreen: View {
     var body: some View {
         content
             .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-            .navigationTitle(isCompare ? s2r("改完再看", "After the change").text(lang) : s2r("试玩结果", "Results").text(lang))
+            .navigationTitle(isCompare ? s2r("版本对比", "Compare versions").text(lang) : s2r("试玩结果", "Results").text(lang))
             .l18TitleMode(large: false)
             .toolbar { toolbar }
             .sheet(item: $sheet, onDismiss: {
@@ -250,11 +273,11 @@ struct Studio2ResultsScreen: View {
                 if let next = afterSheet { afterSheet = nil; pushed = next }
             }) { item in
                 Studio2ResultsChapterSheet(index: item.index) { change in
-                    // The plan is kept when it can be; the editor opens either way, and the results page only offers a
-                    // comparison for plans that were really saved.
-                    _ = store.startPlan(chapterIndex: item.index, change: change)
+                    // The editor opens only once the re-test plan is saved; otherwise the sheet says so and stays.
+                    guard store.startPlan(chapterIndex: item.index, change: change) != nil else { return false }
                     afterSheet = editorRoute(chapterIndex: item.index, change: change)
                     sheet = nil
+                    return true
                 }
                 .environmentObject(store)
                 .environment(\.cheinLang, lang)
@@ -285,7 +308,7 @@ struct Studio2ResultsScreen: View {
             ToolbarItem(placement: .principal) {
                 CheinSegmentedChoice(s2r("版本", "Version").text(lang),
                                      selection: Binding(get: { store.version }, set: { store.select($0) }),
-                                     options: store.versions.map { ($0, en ? "v\($0)" : "第 \($0) 版") })
+                                     options: store.versions.map { ($0, Studio2Results.versionLabel($0, count: store.versions.count, en: en)) })
                     .fixedSize()
             }
         }
@@ -310,28 +333,22 @@ struct Studio2ResultsScreen: View {
             Studio2ResultsSkeleton()
         case .closed:
             ContentUnavailableView {
-                Label(s2r("试玩结果还没开放", "Results aren’t open yet").text(lang), systemImage: "chart.bar.doc.horizontal")
-            } description: {
-                Text(s2r("开放后按周显示", "Shown by week once open").text(lang))
+                Label(s2r("试玩结果暂未开放", "Results not available yet").text(lang), systemImage: "chart.bar.doc.horizontal")
             }
         case .signedOut:
             ContentUnavailableView {
-                Label(s2r("登录后看结果", "Sign in to see results").text(lang), systemImage: "person.crop.circle")
+                Label(s2r("登录后查看", "Sign in to view").text(lang), systemImage: "person.crop.circle")
             } actions: {
                 Button(s2r("登录", "Sign in").text(lang)) { pushed = L18Route("login") }
                     .buttonStyle(.cheinPrimary)
             }
         case .unpublished:
             ContentUnavailableView {
-                Label(s2r("还没有上线的版本", "No version is live").text(lang), systemImage: "doc.badge.clock")
-            } description: {
-                Text(s2r("上线一周后才有结果", "Results come a week after going live").text(lang))
+                Label(s2r("暂无上线版本", "No live version").text(lang), systemImage: "doc.badge.clock")
             }
         case .failed:
             ContentUnavailableView {
-                Label(s2r("读不到结果", "Can’t load results").text(lang), systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(s2r("草稿还在本机", "The draft is still on this device").text(lang))
+                Label(s2r("加载失败", "Couldn’t load").text(lang), systemImage: "exclamationmark.triangle")
             } actions: {
                 Button(s2r("重试", "Try again").text(lang)) { Task { await store.load() } }
                     .buttonStyle(.cheinPrimary)
@@ -342,7 +359,7 @@ struct Studio2ResultsScreen: View {
                     Studio2ResultsCompareView(plan: plan) { pushed = editorRoute(chapterIndex: store.chapterIndex(plan.chapterID) ?? 0, change: plan.change) }
                         .environmentObject(store)
                 } else {
-                    ContentUnavailableView(s2r("没有这次复测", "No such re-test").text(lang), systemImage: "questionmark.circle")
+                    ContentUnavailableView(s2r("未找到复测", "Re-test not found").text(lang), systemImage: "questionmark.circle")
                 }
             } else {
                 Studio2ResultsBoard(open: { sheet = Studio2ResultsSheetItem(index: $0) },
@@ -393,13 +410,8 @@ private struct Studio2ResultsBoard: View {
                     let i = store.chapterIndex(plan.chapterID) ?? 0
                     Button { compare(plan) } label: {
                         HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(en ? "Ch. \(i + 1): changed the \(plan.change.word(en: true).lowercased())" : "第 \(i + 1) 章只改了\(plan.change.word(en: false))")
-                                    .font(.chein(.subhead, weight: .semibold))
-                                Text(en ? "Compare with v\(plan.observedVersion)" : "和第 \(plan.observedVersion) 版比")
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(.secondary)
-                            }
+                            Text(en ? "Ch. \(i + 1) · \(plan.change.word(en: true))" : "第 \(i + 1) 章 · \(plan.change.word(en: false))")
+                                .font(.chein(.subhead, weight: .semibold))
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.forward")
                                 .font(.chein(.footnote, weight: .semibold))
@@ -415,11 +427,6 @@ private struct Studio2ResultsBoard: View {
                     .buttonStyle(.plain)
                     .padding(.top, 10)
                 }
-                Text(s2r("路越宽，走过这一章的队伍越多。", "The wider the road, the more groups passed.").text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.top, 12)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -538,7 +545,7 @@ private struct Studio2ResultsCard: View {
         .background { track(i) }
         .accessibilityLabel(en ? "Chapter \(i + 1), \(name)" : "第 \(i + 1) 章，\(name)")
         .accessibilityValue(share.isReadable ? (en ? "\(word) of groups passed" : "\(word)队伍走过") : word)
-        .accessibilityHint(s2r("选一处来改", "Pick one thing to change").text(lang))
+        .accessibilityHint(s2r("选择修改项", "Choose what to change").text(lang))
     }
 
     private func nameText(_ name: String, low: Bool) -> some View {
@@ -575,7 +582,7 @@ private struct Studio2ResultsSkeleton: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .redacted(reason: .placeholder)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(s2r("正在读结果", "Reading results").text(lang))
+        .accessibilityLabel(s2r("加载中", "Loading").text(lang))
     }
 }
 
@@ -610,7 +617,9 @@ private struct Studio2ResultsChapterSheet: View {
     @ScaledMetric(relativeTo: .subheadline) private var meterWidth: CGFloat = 60
     @State private var choice: Studio2ResultsChange?
     var index: Int
-    var go: (Studio2ResultsChange) -> Void
+    /// Saves the plan and opens the editor; false when the plan could not be saved.
+    var go: (Studio2ResultsChange) -> Bool
+    @State private var failed = 0
 
     private var en: Bool { lang == .en }
 
@@ -622,10 +631,10 @@ private struct Studio2ResultsChapterSheet: View {
                     VStack(spacing: 0) {
                         // A game nobody can get wrong (a sealed note, a coin flip) has no 答错过 row.
                         if let wrong = Studio2Results.wrong(store.week, chapterID: id) {
-                            fact(s2r("答错过", "Answered wrong").text(lang), wrong)
+                            fact(s2r("答错", "Answered wrong").text(lang), wrong)
                             Divider()
                         }
-                        fact(s2r("停了 2 分钟以上", "Stayed over 2 min").text(lang), Studio2Results.fact(store.week, chapterID: id, \.slow))
+                        fact(s2r("停留超过 2 分钟", "Over 2 min").text(lang), Studio2Results.fact(store.week, chapterID: id, \.slow))
                     }
                     .padding(.top, 14)
                     // Self-reported: only from groups that chose to say. Nobody saying is 没人说, not 没有 or 待积累.
@@ -636,13 +645,13 @@ private struct Studio2ResultsChapterSheet: View {
                     VStack(spacing: 0) {
                         fact(s2r("中途离开", "Left midway").text(lang), Studio2Results.fact(store.week, chapterID: id, \.left))
                         Divider()
-                        fact(s2r("看过第二条提示", "Opened the 2nd hint").text(lang), Studio2Results.fact(store.week, chapterID: id, \.deepHint))
+                        fact(s2r("查看第二条提示", "Opened 2nd hint").text(lang), Studio2Results.fact(store.week, chapterID: id, \.deepHint))
                     }
-                    Text(s2r("只改一处", "Change one thing").text(lang))
+                    Text(s2r("修改", "Change").text(lang))
                         .font(.chein(.subhead, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 20)
-                    CheinSegmentedChoice(s2r("只改一处", "Change one thing").text(lang), selection: $choice,
+                    CheinSegmentedChoice(s2r("修改", "Change").text(lang), selection: $choice,
                                          options: Studio2ResultsChange.allCases.map { (Optional($0), $0.word(en: en)) })
                         .padding(.top, 10)
                 }
@@ -650,15 +659,26 @@ private struct Studio2ResultsChapterSheet: View {
                 .padding(.bottom, 16)
             }
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    if let choice { go(choice) }
-                } label: {
-                    Text(choice.map { en ? "Edit the \($0.word(en: true).lowercased())" : "去改\($0.word(en: false))" } ?? s2r("选一处来改", "Pick one to change").text(lang))
+                VStack(spacing: 8) {
+                    if failed > 0 {
+                        Label(s2r("未成功，请重试", "Failed. Try again").text(lang), systemImage: "exclamationmark.circle")
+                            .font(.chein(.footnote))
+                            .foregroundStyle(.secondary)
+                    }
+                    Button {
+                        if let choice, !go(choice) { failed += 1 }
+                    } label: {
+                        Text(choice.map { en ? "Edit \($0.word(en: true).lowercased())" : "修改\($0.word(en: false))" } ?? s2r("修改", "Edit").text(lang))
+                    }
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                    .disabled(choice == nil)
                 }
-                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                .disabled(choice == nil)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
+            }
+            .sensoryFeedback(.error, trigger: failed)
+            .onChange(of: failed) { _, _ in
+                AccessibilityNotification.Announcement(s2r("未成功，请重试", "Failed. Try again").text(lang)).post()
             }
             .navigationTitle(en ? "Ch. \(index + 1) · \(store.title(index, en: true))" : "第 \(index + 1) 章 · \(store.title(index, en: false))")
             .navigationBarTitleDisplayMode(.inline)
@@ -719,8 +739,6 @@ private struct Studio2ResultsChapterSheet: View {
 private struct Studio2ResultsCompareView: View {
     @EnvironmentObject private var store: Studio2ResultsStore
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.l18PopAction) private var popAction
     @State private var settled = false
     @State private var settleFailed = 0
     var plan: Studio2ResultsPlan
@@ -740,7 +758,7 @@ private struct Studio2ResultsCompareView: View {
                         .font(.chein(.largeTitle, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(en ? "\(store.title(i, en: true)) · changed only the \(plan.change.word(en: true).lowercased())" : "\(store.title(i, en: false)) · 只改了\(plan.change.word(en: false))")
+                    Text("\(store.title(i, en: en)) · \(plan.change.word(en: en))")
                         .font(.chein(.footnote))
                         .foregroundStyle(.secondary)
                 }
@@ -787,19 +805,14 @@ private struct Studio2ResultsCompareView: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 8) {
                 Button { again() } label: {
-                    Text(s2r("再改一次", "Change again").text(lang))
+                    Text(s2r("继续修改", "Edit again").text(lang))
                 }
                 .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
-                if verdict == .pending {
-                    Button { l18Leave(popAction, dismiss) } label: {
-                        Text(s2r("先等等", "Wait").text(lang))
-                    }
-                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                } else {
+                if verdict != .pending {
                     Button {
                         if store.resolve(plan) { settled = true } else { settleFailed += 1 }
                     } label: {
-                        Text(settled || plan.resolved ? s2r("已定下", "Kept").text(lang) : s2r("就用这一版", "Keep this version").text(lang))
+                        Text(settled || plan.resolved ? s2r("已采用", "In use").text(lang) : s2r("采用此版本", "Use this version").text(lang))
                     }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                     .disabled(settled || plan.resolved)
@@ -811,7 +824,7 @@ private struct Studio2ResultsCompareView: View {
         .sensoryFeedback(.success, trigger: settled) { _, now in now }
         .sensoryFeedback(.error, trigger: settleFailed)
         .onChange(of: settleFailed) { _, _ in
-            AccessibilityNotification.Announcement(s2r("没存上", "Not saved").text(lang)).post()
+            AccessibilityNotification.Announcement(s2r("未成功，请重试", "Failed. Try again").text(lang)).post()
         }
     }
 
@@ -836,16 +849,16 @@ private struct Studio2ResultsCompareView: View {
     }
 
     @ViewBuilder private func target(_ verdict: Studio2ResultsVerdict, after: Studio2ResultsShare) -> some View {
-        let goal = en ? "Goal: \(plan.goal.word(en: true).lowercased()) of groups pass" : "目标：\(plan.goal.word(en: false))的队伍走过"
+        let goal = en ? "Goal: \(plan.goal.word(en: true).lowercased())" : "目标：\(plan.goal.word(en: false))"
         let reached = verdict == .reached
         let info: (title: String, symbol: String) = {
             switch verdict {
-            case .reached: return (s2r("到了定下的目标", "Goal reached").text(lang), "checkmark.circle.fill")
+            case .reached: return (s2r("已达到目标", "Goal reached").text(lang), "checkmark.circle.fill")
             case .notReached: return (s2r("还没到目标", "Goal not reached yet").text(lang), "minus.circle")
-            case .same: return (s2r("两版在同一档，比不出来", "Same range, no comparison").text(lang), "equal.circle")
+            case .same: return (s2r("无明显差异", "No clear difference").text(lang), "equal.circle")
             case .pending:
                 let v = after.isReadable ? plan.observedVersion : plan.targetVersion
-                return (en ? "v\(v) is still pending" : "第 \(v) 版待积累，先不比", "clock")
+                return (en ? "v\(v) pending" : "第 \(v) 版待积累", "clock")
             }
         }()
         HStack(spacing: 12) {
@@ -912,11 +925,11 @@ enum Studio2ResultsCompare {
         let n = i + 1
         switch verdict {
         case .reached: return en ? "Chapter \(n) got easier" : "第 \(n) 章好走了"
-        case .same: return en ? "Chapter \(n): same range" : "第 \(n) 章两版一样"
-        case .pending: return en ? "Chapter \(n) is still pending" : "第 \(n) 章还在积累"
+        case .same: return en ? "Chapter \(n): no clear difference" : "第 \(n) 章无明显差异"
+        case .pending: return en ? "Chapter \(n) pending" : "第 \(n) 章待积累"
         case .notReached:
-            if let a = after.rank, let b = before.rank, a < b { return en ? "Chapter \(n) got harder" : "第 \(n) 章更难了" }
-            return en ? "Chapter \(n) got a little easier" : "第 \(n) 章好走一点了"
+            if let a = after.rank, let b = before.rank, a < b { return en ? "Fewer groups passed chapter \(n)" : "第 \(n) 章通过减少" }
+            return en ? "Chapter \(n) improved" : "第 \(n) 章有改善"
         }
     }
 }
