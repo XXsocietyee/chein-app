@@ -6,6 +6,19 @@ import XCTest
 /// China route gate and by the player grant transport, the effect layer and story climate are built from the Release
 /// readings, and WeatherKit stays an owner switch that is off until the capability exists.
 @MainActor final class Fix1128cWeatherReleaseCompositionTests: XCTestCase {
+    func testGuideUsesFreshConditionsOnlyAndNeverStoryEffects() {
+        let now = Date()
+        func weather(_ kind: WeatherSceneKind, _ source: WeatherContext.Source, age: Double = 0) -> StoryGuideWeather? {
+            AIGuideWeatherMapping.play(.init(kind: kind, daypart: .night, source: source,
+                                             observedAt: now.addingTimeInterval(-age)), now: now)
+        }
+        XCTAssertEqual(weather(.rain, .mapAmbience), .rain)
+        XCTAssertEqual(weather(.clear, .environment), .night)
+        XCTAssertNil(weather(.snow, .story))
+        XCTAssertNil(weather(.rain, .mapAmbience, age: 600))
+        XCTAssertNil(weather(.rain, .environment, age: -1))
+    }
+
     private let bundle = "invalid.example.questify.ios"
     private let realm = "cn-prod"
 

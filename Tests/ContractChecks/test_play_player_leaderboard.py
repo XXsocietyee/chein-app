@@ -66,10 +66,43 @@ class PlayPlayerLeaderboardContract(unittest.TestCase):
         self.assertEqual(self.host.count('await readback.open()'), 1)
         self.assertIn('if let readback = submissionReadback { Task { await readback.refresh() } }', self.host)
 
-    def test_legacy_command_and_coordinator_implementation_is_unchanged(self):
-        legacy = self.runtime.split('public struct PlayPlayerCommand:', 1)[1]
-        self.assertEqual(hashlib.sha256(('public struct PlayPlayerCommand:' + legacy).encode()).hexdigest(),
-                         'c7fb7a2fe92f278e2d9f7929a74ceeb09b89b15683e353cafd4e30a92d47b02a')
+    def test_team_refresh_clears_stale_board_without_dispatching_commands(self):
+        refresh = self.runtime.split('public func refreshTeam()', 1)[1].split('public func submit(', 1)[0]
+        for token in ['guard !refreshingTeam, !Task.isCancelled, phase == "ready", pending == nil',
+                      'defer { refreshingTeam = false }', 'try check(session, generation)',
+                      'guard pending == nil, phase == "ready", projection == prior',
+                      'guard next.sessionID == prior.sessionID, next.teamID == prior.teamID else { '
+                      'projection = nil; receipt = nil; phase = "stale"; issue = .staleSession return }',
+                      'if next.revision > prior.revision { projection = next }']:
+            self.assertIn(token, ' '.join(refresh.split()))
+        self.assertEqual(re.findall(r'service\.(\w+)\(', refresh), ['playerProjection'])
+        self.assertNotIn('sendExact()', refresh)
+
+    def test_overlapping_receipt_reads_block_retry_and_keep_applied_proof(self):
+        load = self.runtime.split('public func load()', 1)[1].split('public func refreshTeam()', 1)[0]
+        self.assertIn('receiptReads += 1 defer { receiptReads -= 1 } '
+                      'let result = try await service.playerReceipt(pending, token: session.token)', ' '.join(load.split()))
+        self.assertIn('if generation != self.generation, result.outcome == "APPLIED", '
+                      'self.pending == pending, session == currentSession(), !Task.isCancelled, '
+                      'phase == "unknown" || phase == "loading" { self.receipt = result', ' '.join(load.split()))
+        retry = self.runtime.split('public func retryExact()', 1)[1].split('private func check(', 1)[0]
+        self.assertIn('guard phase == "unknown", pending != nil, receiptReads == 0 else { return }', retry)
+        self.assertIn('if receipt?.outcome == "APPLIED" || receipt?.outcome == "FAILED" { await recover() }', retry)
+
+    def test_recovery_keeps_original_team_and_retires_its_receipt_after_reassignment(self):
+        for token in ['sessionID: sessionID, teamID: projection?.teamID',
+                      'guard stored.value.owner.matches(session), stored.value.activityID == activityID',
+                      'pending = command; pendingSessionID = stored.value.sessionID; journalLease = stored',
+                      'let originalTeam = journalLease?.value.originalTeamID ?? projection?.teamID',
+                      'if originalTeam != value.teamID { self.receipt = nil }',
+                      'if prior.sessionID != value.sessionID || prior.teamID != value.teamID { receipt = nil }']:
+            self.assertIn(token, self.runtime)
+
+    def test_reviewed_command_and_coordinator_fingerprint(self):
+        # Reviewed c1ea41e2..49bf8436 for team changes and overlapping receipt recovery.
+        command = self.runtime[self.runtime.index('public struct PlayPlayerCommand:'):]
+        self.assertEqual(hashlib.sha256(command.encode()).hexdigest(),
+                         'ae7a0fb1b6d30d31eb5b0705ed00b2f268b50cf32cb5a1768ce61bec8bcc84c2')
         self.assertIn('submissions = raw["player"]["mySubmissions"].array ?? []', self.runtime)
         self.assertIn('let prior = submissions.first', self.runtime)
 

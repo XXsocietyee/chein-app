@@ -44,19 +44,32 @@ import UIKit
 
 @MainActor final class NearbyMapDiscoveryRecoveryTests: XCTestCase {
     override class func setUp() { super.setUp(); HostedAccessibilityRuntime.enable() }
-    private func waitFor(_ message: String, _ condition: () -> Bool) async throws {
+    private func waitFor(_ message: String, line: UInt = #line, _ condition: () -> Bool) async throws {
         for _ in 0..<100 {
             if condition() { return }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTFail(message); throw APIError.invalidRequest
+        XCTFail(message, line: line); throw APIError.invalidRequest
     }
     /// Exercise the real SwiftUI control, not the reader/model method it ultimately invokes.
     private func control(_ root: NSObject, id: String? = nil, label: String? = nil,
                          seen: inout Set<ObjectIdentifier>) -> NSObject? {
         guard seen.insert(ObjectIdentifier(root)).inserted, !hostedHiddenView(root) else { return nil }
         if let id, (root as? UIAccessibilityIdentification)?.accessibilityIdentifier == id { return root }
-        if let label, root.accessibilityLabel == label { return root }
+        // The sheet dimmer and non-actionable text can have the same label as the toolbar item.
+        if let label, root.accessibilityLabel == label || (root as? UIButton)?.currentTitle == label {
+            if let view = root as? UIView {
+                var ancestor: UIView? = view
+                while let candidate = ancestor, !(candidate is UINavigationBar) {
+                    if let button = candidate as? UIControl, button.isEnabled && button.isUserInteractionEnabled {
+                        return button
+                    }
+                    ancestor = candidate.superview
+                }
+            }
+            if root.isAccessibilityElement, root.accessibilityTraits.contains(.button),
+               !root.accessibilityTraits.contains(.notEnabled) { return root }
+        }
         if let view = root as? UIView {
             for child in view.subviews {
                 if let found = control(child, id: id, label: label, seen: &seen) { return found }
@@ -80,21 +93,36 @@ import UIKit
         var seen = Set<ObjectIdentifier>()
         return control(window, id: id, seen: &seen)
     }
-    private func tap(_ id: String? = nil, label: String? = nil, in window: UIWindow) async throws {
+    private func tap(_ id: String? = nil, label: String? = nil, in root: UIView, line: UInt = #line) async throws {
         var resolved: NSObject?
-        try await waitFor("The hosted flow must expose " + (id ?? label ?? "control")) {
+        let name = id ?? label ?? "control"
+        try await waitFor("The hosted flow must expose an enabled " + name, line: line) {
+            guard root is UIWindow || root.window != nil else { return false }
+            root.layoutIfNeeded()
             var seen = Set<ObjectIdentifier>()
-            resolved = self.control(window, id: id, label: label, seen: &seen)
-            return resolved != nil
+            guard let node = self.control(root, id: id, label: label, seen: &seen),
+                  !node.accessibilityTraits.contains(.notEnabled), (node as? UIControl)?.isEnabled != false else { return false }
+            resolved = node
+            return true
         }
         let target = try XCTUnwrap(resolved)
-        if let button = target as? UIControl { button.sendActions(for: .touchUpInside) }
-        else { XCTAssertTrue(target.accessibilityActivate(), "Actual accessibility control must activate") }
+        if let button = target as? UIControl, button.allControlEvents.contains(.primaryActionTriggered) {
+            button.sendActions(for: .primaryActionTriggered)
+        } else if let button = target as? UIControl, button.allControlEvents.contains(.touchUpInside) {
+            button.sendActions(for: .touchUpInside)
+        } else {
+            XCTAssertTrue(target.accessibilityActivate(),
+                          "Actual accessibility control must activate: \(name) (\(type(of: target)))", line: line)
+        }
     }
-    private func isEnabled(_ id: String, in window: UIWindow) -> Bool {
-        guard let target = find(id, in: window) else { return false }
-        if let control = target as? UIControl { return control.isEnabled }
-        return !target.accessibilityTraits.contains(.notEnabled)
+
+    private func detailBar(in view: UIView) -> UINavigationBar? {
+        guard !view.isHidden, view.alpha > 0 else { return nil }
+        if let bar = view as? UINavigationBar, bar.topItem != nil { return bar }
+        for child in view.subviews {
+            if let bar = detailBar(in: child) { return bar }
+        }
+        return nil
     }
 
     func testNearbyDiscoveryUsesOnlyOriginalLayerKindsAndSourceDerivedTags() async throws {
@@ -163,12 +191,30 @@ import UIKit
         try await waitFor("Nearby still reads while my-teams source is failed") { !coordinator.teams.isEmpty && reader.placeReads > 0 && reader.eventReads > 0 }
         try await revealDiscoveryRow(in: window)
         try await tap("nearby.discovery.row.place-7", in: window)
+        try await waitFor("Original POI sheet must finish presenting before expansion") {
+            guard let sheet = host.presentedViewController else { return false }
+            return !sheet.isBeingPresented && sheet.transitionCoordinator == nil && sheet.viewIfLoaded?.window === window
+        }
+        let sheet = try XCTUnwrap(host.presentedViewController)
         // B: 7a8ab0a13 (PR #133) opens a place on the collapsed 上滑展开 card; expanding shows the same sheet's detail.
-        try await tap("nearby.poi.expand", in: window)
+        try await tap("nearby.poi.expand", in: sheet.view)
         try await waitFor("Original node detail reads the exact POI, not merchant or array index") { reader.nodeIDs == [7] }
+        // The reader records its ID before SwiftUI lays out the expanded NavigationStack.
+        try await waitFor("The expanded place must own a visible detail navigation bar") {
+            guard host.presentedViewController === sheet, sheet.transitionCoordinator == nil,
+                  !sheet.isBeingDismissed, let bar = self.detailBar(in: sheet.view), bar.window === window else { return false }
+            let layer = sheet.view.layer
+            if let animated = layer.presentation(), abs(animated.frame.minY - layer.frame.minY) > 1 { return false }
+            return bar.convert(bar.bounds, to: window).intersects(window.bounds)
+        }
+        let bar = try XCTUnwrap(detailBar(in: sheet.view))
         let before = reader.placeReads
-        try await tap(label: appLocalized("roam.close", locale: Locale(identifier: "en_US")), in: window)
+        try await tap(label: appLocalized("roam.close", locale: Locale(identifier: "en_US")), in: bar)
+        try await waitFor("Closing the POI must return to the original map") {
+            host.presentedViewController == nil && sheet.viewIfLoaded?.window == nil && host.viewIfLoaded?.window === window
+        }
         try await waitFor("Returning rereads original layer") { reader.placeReads > before }
+        XCTAssertEqual(reader.nodeIDs, [7])
         XCTAssertFalse(coordinator.uncertain)
     }
 

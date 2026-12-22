@@ -7,8 +7,8 @@ import Observation
 /// answers, arrival, hints, rewards, payment and scoring stay online-only whatever is cached.
 public struct PlayContentManifest: Equatable {
     public enum Status: String { case revision = "REVISION", runSnapshot = "RUN_SNAPSHOT", onlineLegacy = "ONLINE_LEGACY" }
-    public enum Scope: String { case start = "START", route = "ROUTE", optional = "OPTIONAL" }
-    public struct Asset: Equatable, Identifiable {
+    public enum Scope: String, Sendable { case start = "START", route = "ROUTE", optional = "OPTIONAL" }
+    public struct Asset: Equatable, Identifiable, Sendable {
         /// Stable content identity (chapter / node / template + field). Not the signed URL.
         public let assetKey: String
         public let url: URL?
@@ -100,7 +100,7 @@ public struct PlayContentManifest: Equatable {
 
 /// One stored copy. `localSha256` is computed on this device for its own integrity check only;
 /// it is never shown as a server verification.
-public struct PlayPrefetchedAsset: Codable, Equatable {
+public struct PlayPrefetchedAsset: Codable, Equatable, Sendable {
     public let assetKey: String
     public let bytes: Int
     public let localSha256: String
@@ -170,17 +170,36 @@ public final class PlayContentPrefetchStore: @unchecked Sendable {
 
     /// Writes bytes atomically, then records them. A size or hash the server states must match.
     public func store(_ data: Data, for asset: PlayContentManifest.Asset, owner: URL, identity: String, at date: Date) throws -> PlayPrefetchedAsset {
+        let staged = try stage(data, for: asset, at: date)
+        defer { try? fileManager.removeItem(at: staged.url) }
+        return try commit(staged, owner: owner, identity: identity)
+    }
+
+    /// No owner directory or index is touched until the caller rechecks its session.
+    fileprivate func stage(_ data: Data, for asset: PlayContentManifest.Asset, at date: Date) throws -> (url: URL, row: PlayPrefetchedAsset) {
         guard data.count <= Self.maximumAssetBytes, asset.bytes.map({ $0 == data.count }) ?? true else { throw PlayExperienceError.malformed }
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         if let expected = asset.sha256, expected != hash { throw PlayExperienceError.malformed }
+        let url = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try data.write(to: url, options: Self.writeOptions)
+        let row = PlayPrefetchedAsset(assetKey: asset.assetKey, bytes: data.count, localSha256: hash, storedAt: date,
+                                      serverVerified: asset.verified && asset.sha256 == hash)
+        return (url, row)
+    }
+
+    fileprivate func commit(_ staged: (url: URL, row: PlayPrefetchedAsset), owner: URL, identity: String) throws -> PlayPrefetchedAsset {
         lock.lock(); defer { lock.unlock() }
         let directory = packDirectory(owner, identity: identity)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: directory.appendingPathComponent(Self.digest(asset.assetKey)), options: Self.writeOptions)
+        let row = staged.row
+        let target = directory.appendingPathComponent(Self.digest(row.assetKey))
+        if fileManager.fileExists(atPath: target.path) {
+            _ = try fileManager.replaceItemAt(target, withItemAt: staged.url, options: .usingNewMetadataOnly)
+        } else {
+            try fileManager.moveItem(at: staged.url, to: target)
+        }
         var index = readJSON(Index.self, directory.appendingPathComponent("index.json")) ?? Index()
-        let row = PlayPrefetchedAsset(assetKey: asset.assetKey, bytes: data.count, localSha256: hash, storedAt: date,
-                                      serverVerified: asset.verified && asset.sha256 == hash)
-        index.assets[asset.assetKey] = row
+        index.assets[row.assetKey] = row
         try writeJSON(index, directory.appendingPathComponent("index.json"))
         return row
     }
@@ -281,9 +300,21 @@ public final class PlayContentPrefetchStore: @unchecked Sendable {
         let request = generation, owner = self.owner
         states[asset.assetKey] = .downloading
         do {
+            try Task.checkCancellation()
+            if let bytes = asset.bytes, bytes > PlayContentPrefetchStore.maximumAssetBytes {
+                throw PlayExperienceError.malformed
+            }
             let data = try await fetch(url)
             guard request == generation, isCurrent() else { return }
-            let row = try store.store(data, for: asset, owner: owner, identity: identity, at: now())
+            try Task.checkCancellation()
+            let date = now()
+            let staged = try await Task.detached(priority: .utility) { [store] in
+                try store.stage(data, for: asset, at: date)
+            }.value
+            defer { try? FileManager.default.removeItem(at: staged.url) }
+            guard request == generation, isCurrent() else { return }
+            try Task.checkCancellation()
+            let row = try store.commit(staged, owner: owner, identity: identity)
             states[asset.assetKey] = .stored(row)
             if try store.promoteIfComplete(manifest, owner: owner) { previousCompleteIdentity = nil }
         } catch {
@@ -292,7 +323,11 @@ public final class PlayContentPrefetchStore: @unchecked Sendable {
         }
     }
     public func downloadRequired() async {
-        for asset in manifest?.requiredAssets ?? [] where canDownload(asset) { await download(asset) }
+        let request = generation
+        for asset in manifest?.requiredAssets ?? [] {
+            guard request == generation, !Task.isCancelled, isCurrent() else { return }
+            if canDownload(asset) { await download(asset) }
+        }
     }
     public var requiredStoredCount: Int {
         manifest?.requiredAssets.filter { if case .stored? = states[$0.assetKey] { return true }; return false }.count ?? 0
@@ -306,6 +341,7 @@ public final class PlayContentPrefetchStore: @unchecked Sendable {
     }
     /// Discards this account's copies for the run. Play progress is unaffected.
     public func clearDownloads() {
+        guard isCurrent() else { return }
         generation &+= 1; store.clear(owner: owner)
         states = states.mapValues { _ in .notStored }; previousCompleteIdentity = nil
     }

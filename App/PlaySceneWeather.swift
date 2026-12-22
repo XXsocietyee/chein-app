@@ -2,7 +2,7 @@ import SwiftUI
 
 /// fix/1128c-ai-weather (inventory B2 / C1 / C2), level A. The play scene's weather:
 /// - a SURVIVAL theme look draws its sky (palette → weather, `CYThemeLook.weatherScene`) and 圣诞 its calm snow, no live chip;
-/// - otherwise the live weather at the route's first placed node, merged with the topic's
+/// - otherwise the live weather at the current stop or first visible placed node, merged with the topic's
 ///   `api/play/environment` snapshot so the scene matches the server's weather gates; the chip opens the weather
 ///   events (`weather_event_rule`) with their server reasons.
 struct PlaySceneWeather: ViewModifier {
@@ -10,16 +10,19 @@ struct PlaySceneWeather: ViewModifier {
     let latitude: Double?
     let longitude: Double?
     let look: CYThemeLook?
+    let journal: AIGuideJournal
+    let scope: String
     @StateObject private var model = SceneWeatherModel()
     @State private var eventsShown = false
 
     func body(content: Content) -> some View {
         if let spec = look?.weatherScene {
             content.overlay { CYWeatherScene(spec: spec, strength: 0.7) }
+                .onAppear { journal.playWeather = nil }
         } else {
             content
                 .modifier(MapSceneWeather(latitude: latitude, longitude: longitude, topicID: topicID,
-                                          onChipTap: Self.tapAction(model: model, shown: $eventsShown), strength: 0.7, model: model))
+                                          onChipTap: Self.tapAction(model: model, shown: $eventsShown), strength: 0.7, model: model, guide: journal, guideScope: scope))
                 .sheet(isPresented: $eventsShown) {
                     PlayWeatherEventsSheet(snapshot: model.environment, context: model.context, attribution: model.attribution)
                 }

@@ -17,6 +17,8 @@ final class TopicPricingPageReadyTests: XCTestCase {
         XCTAssertEqual(TopicPricingXcx.moneyText(""), TopicPricingXcx.unknownMoney)
         XCTAssertEqual(TopicPricingXcx.moneyText("   "), TopicPricingXcx.unknownMoney)
         XCTAssertEqual(TopicPricingXcx.moneyText("nope"), TopicPricingXcx.unknownMoney)
+        XCTAssertEqual(TopicPricingXcx.moneyText("12oops"), TopicPricingXcx.unknownMoney)
+        XCTAssertEqual(TopicPricingXcx.moneyText("1.005"), "1.01")
         XCTAssertEqual(TopicPricingXcx.moneyText(decimal: nil), TopicPricingXcx.unknownMoney)
         XCTAssertEqual(TopicPricingXcx.moneyText("0"), "0.00")
         XCTAssertEqual(TopicPricingXcx.moneyText("0.0"), "0.00")

@@ -28,8 +28,10 @@ class PlayKitCameraPresentationChecks(unittest.TestCase):
             self.assertNotIn(value,text)
     def test_permission_inactivity_does_not_destroy_sensor_child(self):
         screen=self.read('App/PlayKitScreen.swift')
-        self.assertIn('if phase == .background { childReset = UUID() }',screen)
-        self.assertIn('device?.isAuthorizing != true',screen)
+        change=screen.split('.onChange(of: scenePhase)',1)[1].split('\n        }',1)[0]
+        self.assertEqual(change.count('childReset ='),1)
+        self.assertRegex(change,r'if phase == \.background\s*\{\s*childReset = UUID\(\)\s*;?\s*cooldown\.clear\(\)\s*\}')
+        self.assertIn('if phase == .background || device?.isAuthorizing != true { device?.cancel() }',change)
         session=self.read('App/SessionPlayRuntimeView.swift')
         self.assertIn('!session.playNativeDeviceProvider.authorizationInFlight',session)
     def test_late_picker_callbacks_are_generation_guarded(self):

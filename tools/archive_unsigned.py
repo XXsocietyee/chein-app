@@ -28,6 +28,7 @@ ARCHIVE = ROOT / ".build" / "unsigned-archive" / "Questify.xcarchive"
 USAGE_KEYS = (
     "NSCameraUsageDescription",
     "NSMotionUsageDescription",
+    "NSSpeechRecognitionUsageDescription",
     "NSLocationWhenInUseUsageDescription",
     "NSMicrophoneUsageDescription",
     "NSPhotoLibraryAddUsageDescription",

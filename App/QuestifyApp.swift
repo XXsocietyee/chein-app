@@ -1,3 +1,4 @@
+import L01Frame
 import CheinApp
 import CheinRoute
 import CheinDesign
@@ -42,6 +43,7 @@ struct QuestifyApp: App {
                 appRoot
                 #endif
             }
+            .environment(\.localEpisode, { AnyView(RadioEpisodeView()) })
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .cheinAppUpdateCover(lang: CheinNativeUI.lang(storedLanguage))
@@ -366,6 +368,10 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // NativeSessionDestination's `.environmentObject(session)`. Injecting the session at the shell root gives every
             // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
             .environmentObject(session)
+            .environment(\.studioRemotePreview, StudioRemotePreviewView.destination(session))
+            #if DEBUG
+            .environment(\.studioVault, StudioRemoteAPI(session))
+            #endif
             .modifier(NativeSessionServices(session: session))
             .modifier(CityRetentionRootModifier(session: session)) // r17-L16 festival overlay, daily lesson, author funnel, 遇到问题
             .modifier(SessionRestorationRetryAlert(session: session))

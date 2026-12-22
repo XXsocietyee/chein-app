@@ -35,6 +35,80 @@ import FoundationNetworking
         XCTAssertThrowsError(try model.capturePlayerActionReview(), file: file, line: line)
     }
 
+    func testConcurrentReadFailureCannotLoseAppliedReceiptAndRepost() async throws {
+        let (_, wire, model) = try await setup()
+        let original = try command()
+
+        await model.submit(original)
+        assertUnknown(model, original)
+
+        wire.receipts = [
+            .value(receipt(original)),
+            .businessError(500)
+        ]
+        wire.views = [.value(try projection())]
+
+        // 第一条 APPLIED 返回前，让第二次查询先完成。
+        wire.beforeReceiptReply = { await model.load() }
+
+        await model.recover()
+        await model.retryExact()
+
+        XCTAssertEqual(
+            wire.posts.count, 1,
+            "A confirmed command must not be posted again"
+        )
+        XCTAssertEqual(model.receipt?.outcome, "APPLIED")
+        XCTAssertEqual(model.projection?.revision, 3)
+        XCTAssertNil(model.pending)
+        XCTAssertEqual(model.phase, "ready")
+    }
+
+    func testPassiveRefreshClearsPreviousTeamOnReassignment() async throws {
+        let (_, wire, model) = try await setup()
+        var next = try XCTUnwrap(try projection().object)
+        var player = try XCTUnwrap(next["player"]?.object)
+        player["teamId"] = .int(try XCTUnwrap(model.projection?.teamID) + 1)
+        next["player"] = .object(player)
+        wire.views = [.value(.object(next))]
+        await model.refreshTeam()
+        XCTAssertNil(model.projection)
+        XCTAssertNil(model.receipt)
+        XCTAssertEqual(model.phase, "stale")
+        XCTAssertTrue(wire.posts.isEmpty)
+    }
+
+    func testPassiveReadOnlyAdvancesWithinOneTeam() async throws {
+        let (_, wire, model) = try await setup()
+        wire.views = [.value(try projection(revision: 4)), .value(try projection(revision: 3)),
+                      .value(try projection(revision: 5, sessionID: 502))]
+        await model.refreshTeam()
+        XCTAssertEqual(model.projection?.revision, 4)
+        await model.refreshTeam()
+        XCTAssertEqual(model.projection?.revision, 4)
+        await model.refreshTeam()
+        XCTAssertNil(model.projection)
+        XCTAssertEqual(model.phase, "stale")
+        XCTAssertTrue(wire.posts.isEmpty)
+    }
+
+    func testManualRefreshRefusesRollbackAndPassiveRefreshPreservesPendingLock() async throws {
+        let (_, wire, model) = try await setup()
+        wire.views = [.value(try projection(revision: 1)), .value(try projection(revision: 2))]
+        await model.load()
+        XCTAssertEqual(model.phase, "failed")
+        XCTAssertEqual(model.projection?.revision, 2)
+        await model.load()
+        let original = try command()
+        wire.commands = [.businessError(500)]
+        await model.submit(original)
+        let reads = wire.viewRequests.count
+        await model.refreshTeam()
+        assertUnknown(model, original)
+        XCTAssertEqual(wire.viewRequests.count, reads)
+        XCTAssertEqual(wire.posts.count, 1)
+    }
+
     func testCommandAjaxErrorCannotReplaceAuthoritativeFailedReceipt() async throws {
         let (_, wire, model) = try await setup(), original = try command()
         wire.commands = [.businessError(500)]

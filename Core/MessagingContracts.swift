@@ -20,11 +20,13 @@ public struct MessagingCounterparty: Decodable, Equatable {
     public let nickname: String?
     public let avatar: String?
     public let bizKey: String?
+    /// Populated by a team group only. Never infer this from the conversation or club ID.
+    public let teamID: Int?
     /// Present only when this object already carries channel, guild kind, and guild id together.
     public let directoryContext: MessagingDirectoryContext?
 
     private enum CodingKeys: String, CodingKey {
-        case id, nickname, avatar, bizKey, channel_id, guild_kind, guild_id
+        case id, nickname, avatar, bizKey, teamId, channel_id, guild_kind, guild_id
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -32,14 +34,16 @@ public struct MessagingCounterparty: Decodable, Equatable {
         nickname = try c.decodeIfPresent(String.self, forKey: .nickname)
         avatar = try c.decodeIfPresent(String.self, forKey: .avatar)
         bizKey = try c.decodeIfPresent(String.self, forKey: .bizKey)
+        teamID = (try? c.decode(Int.self, forKey: .teamId)).flatMap { $0 > 0 ? $0 : nil }
         directoryContext = MessagingDirectoryFacts.context(c, channel: .channel_id, space: .guild_id, kind: .guild_kind)
     }
     public init(id: Int? = 0, nickname: String?, avatar: String? = "", bizKey: String?,
-                directoryContext: MessagingDirectoryContext? = nil) {
+                directoryContext: MessagingDirectoryContext? = nil, teamID: Int? = nil) {
         self.id = id
         self.nickname = nickname
         self.avatar = avatar
         self.bizKey = bizKey
+        self.teamID = teamID
         self.directoryContext = directoryContext
     }
 }
