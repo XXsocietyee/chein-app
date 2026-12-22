@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct L17SheetRouter: View {
     let item: L17Presented
@@ -18,8 +19,8 @@ struct L17SheetRouter: View {
         switch item {
         case .menu(let menu):
             L17StageMenu(menu: menu, session: $session)
-        case .share(let text):
-            L17StageShare(text: text, session: $session)
+        case .share(let text, let friend):
+            L17StageShare(text: text, friend: friend, session: $session)
         case .audit(let id):
             L17AuditSheet(projectID: id, session: $session)
         case .appeal(let id):
@@ -519,6 +520,18 @@ struct L17StageModel: Equatable {
         pop = stack.last?.pops == true
         stack.removeAll()
     }
+
+    /// A share opened from the page itself. The page presents it, so the friend picker can follow over the same page.
+    var pageShare: L17PageShare? {
+        guard stack.count == 1, case .item(.share(let text, let friend)) = stack[0] else { return nil }
+        return L17PageShare(text: text, friend: friend)
+    }
+}
+
+struct L17PageShare: Identifiable, Equatable {
+    let text: String
+    let friend: CheinSendToChatRequest?
+    var id: String { "share" }
 }
 
 struct L17PressStyle: ButtonStyle {
@@ -555,6 +568,14 @@ private struct L17Chrome: ViewModifier {
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!session.stage.stack.isEmpty)
             .overlay { L17StageHost(session: $session) }
+            .cheinShareSheet(item: pageShare) { share in
+                L17StageShare(text: share.text, friend: share.friend, session: $session)
+                    .background(CheinColor.ground)
+            }
+    }
+
+    private var pageShare: Binding<L17PageShare?> {
+        Binding(get: { session.stage.pageShare }, set: { if $0 == nil, session.stage.pageShare != nil { session.dismissSheet() } })
     }
 }
 
@@ -583,7 +604,7 @@ private struct L17StageLevel: View {
     let depth: Int
 
     var body: some View {
-        if depth < session.stage.stack.count {
+        if session.stage.pageShare == nil, depth < session.stage.stack.count {
             let face = session.stage.stack[depth]
             if face.pops, case .item(.menu(let menu)) = face {
                 L17StageMenu(menu: menu, session: $session)
@@ -638,18 +659,20 @@ struct L17StageMenu: View {
 
 struct L17StageShare: View {
     let text: String
+    var friend: CheinSendToChatRequest?
     @Binding var session: L17Session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: L17Metric.inset) {
-            L17Text(L17Copy("分享", "Share"), style: .body, weight: .bold, alignment: .center)
-                .frame(maxWidth: .infinity)
-            CheinShareTargets(title: text.components(separatedBy: "\n").first ?? text, text: text, link: CheinShareLink.link()) {
+        CheinShareSheet(
+            name: text.components(separatedBy: "\n").first ?? text,
+            text: text,
+            link: friend == nil ? CheinShareLink.link() : friend?.link,
+            friend: friend,
+            onCopied: {
                 session.dismissSheet()
                 session.report(CheinShareTargets.copied)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(L17Metric.inset)
+            },
+            close: { session.dismissSheet() }
+        )
     }
 }
