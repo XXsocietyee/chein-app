@@ -71,6 +71,14 @@ struct RoamNearbyPage: View {
         return live.teams.map { L03NearbyLive.team($0, around: live) }
     }
     private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
+    /// Each live team's own coordinate (the first team with an id wins, as `liveTeam`).
+    private var liveTeamCoordinates: [String: CLLocationCoordinate2D] {
+        var out: [String: CLLocationCoordinate2D] = [:]
+        for team in live?.teams ?? [] where out[team.id] == nil {
+            if let lat = team.latitude, let lng = team.longitude { out[team.id] = CLLocationCoordinate2D(latitude: lat, longitude: lng) }
+        }
+        return out
+    }
     /// The map centre: the live search point, else the lane's sample city centre (previews, CheinHost, tests).
     private var nearbyArea: CLLocationCoordinate2D {
         if let live { return CLLocationCoordinate2D(latitude: live.latitude, longitude: live.longitude) }
@@ -99,13 +107,13 @@ struct RoamNearbyPage: View {
                     showDot: shown != "no-permission" && shown != "signed-out",
                     systemDot: isLive,
                     teams: usesStrip ? stripTeams : (showTeams ? teams : []),
-                    liveCoordinate: { id in
-                        guard let team = liveTeam(id), let lat = team.latitude, let lng = team.longitude else { return nil }
-                        return CLLocationCoordinate2D(latitude: lat, longitude: lng)
-                    },
+                    liveCoordinates: liveTeamCoordinates,
                     onPin: { _ in openPlace(game: false, stage: "poi") },
                     onTeam: { sheet = .team($0.id) }
                 )
+                // O6: the dock drag changes this page's state every frame; the map (and every annotation) only
+                // re-renders when what it draws changes.
+                .equatable()
                 .ignoresSafeArea()
                 // QA-194: the street map is light; a short scrim under the status bar keeps the (player-dark) status bar
                 // and the back control legible over it.
@@ -1259,7 +1267,7 @@ enum L03NearbyLive {
 
 /// `roam-nearby` ground: the system map around the viewer (standard style, light like the R4 street map),
 /// with the viewer's dot, the place pins and the team markers as map annotations so they follow pan and zoom.
-struct L03NearbyMap: View {
+struct L03NearbyMap: View, Equatable {
     /// Lane sample centre (人民广场, Shanghai) for previews, CheinHost and tests.
     static let sampleCentre = CLLocationCoordinate2D(latitude: 31.2304, longitude: 121.4737)
 
@@ -1273,8 +1281,8 @@ struct L03NearbyMap: View {
     /// fallback point), which is not where the viewer is. Previews keep the drawn dot at the sample centre.
     var systemDot = false
     var teams: [L03Team] = []
-    /// A live team's own coordinate; teams without one are placed from their drawing position.
-    var liveCoordinate: (String) -> CLLocationCoordinate2D? = { _ in nil }
+    /// Live teams' own coordinates by team id; teams without one are placed from their drawing position.
+    var liveCoordinates: [String: CLLocationCoordinate2D] = [:]
     var onPin: (L03POI) -> Void = { _ in }
     var onTeam: (L03Team) -> Void = { _ in }
     @Environment(\.cheinLang) private var lang
@@ -1298,7 +1306,7 @@ struct L03NearbyMap: View {
                 .annotationTitles(.hidden)
             }
             ForEach(teams) { team in
-                Annotation(team.name.text(lang), coordinate: liveCoordinate(team.id) ?? coordinate(team.x, team.y), anchor: .center) {
+                Annotation(team.name.text(lang), coordinate: liveCoordinates[team.id] ?? coordinate(team.x, team.y), anchor: .center) {
                     Button { onTeam(team) } label: {
                         ZStack {
                             Circle()
@@ -1338,7 +1346,28 @@ struct L03NearbyMap: View {
         .onChange(of: radiusMeters) { _, _ in position = .region(region) }
         .onChange(of: area.latitude) { _, _ in position = .region(region) }
         .onChange(of: area.longitude) { _, _ in position = .region(region) }
+        // O6 `map.open`: the map's first body → its camera settled on the search region.
+        .onMapCameraChange(frequency: .onEnd) { CheinPerf.endPendingAfterCommit(.openMap) }
+        .cheinPerfOpen(.openMap, endOnAppear: false)
+        .cheinFrameMeter(.map)
         .accessibilityElement(children: .contain)
+    }
+
+    /// Only what the map draws. The tap closures read the page's state through its storage, so a kept copy still acts
+    /// on the current page.
+    nonisolated static func == (lhs: L03NearbyMap, rhs: L03NearbyMap) -> Bool {
+        func same(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Bool {
+            a.latitude == b.latitude && a.longitude == b.longitude
+        }
+        func sameTeams(_ a: [L03Team], _ b: [L03Team]) -> Bool {
+            a.count == b.count && zip(a, b).allSatisfy { $0.id == $1.id && $0.name == $1.name && $0.faces == $1.faces && $0.x == $1.x && $0.y == $1.y }
+        }
+        return same(lhs.area, rhs.area) && lhs.radiusMeters == rhs.radiusMeters
+            && lhs.pins.map(\.id) == rhs.pins.map(\.id)
+            && lhs.showDot == rhs.showDot && lhs.systemDot == rhs.systemDot
+            && sameTeams(lhs.teams, rhs.teams)
+            && lhs.liveCoordinates.count == rhs.liveCoordinates.count
+            && lhs.liveCoordinates.allSatisfy { key, value in rhs.liveCoordinates[key].map { same($0, value) } ?? false }
     }
 
     /// The search circle fills about 80 % of the map width (prototype: radius = 40 % of the drawing).
