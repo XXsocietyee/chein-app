@@ -2,8 +2,14 @@ import CheinDesign
 import CheinRoute
 import Foundation
 import ImageIO
+import SceneKit
 import SwiftUI
 import UniformTypeIdentifiers
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 #if canImport(QuickLookThumbnailing)
 import QuickLookThumbnailing
 #endif
@@ -118,21 +124,74 @@ enum L21StudioCaptureSupport {
     #endif
 }
 
-/// One small picture of the model (never a capture picture): Quick Look's thumbnail of the USDZ as a JPEG.
+/// One small picture of the model (never a capture picture), as a PNG with a clear ground: the collection and the
+/// outline on the stand draw 还没找到 from exactly this picture as a template. Quick Look first; if its picture is
+/// opaque, SceneKit draws the model once on a clear background.
 enum L21StudioThumbnail {
     static let side: CGFloat = 512
 
     static func make(model: URL, into folder: URL) async -> URL? {
+        var picture: CGImage?
         #if canImport(QuickLookThumbnailing)
         let request = QLThumbnailGenerator.Request(fileAt: model, size: CGSize(width: side, height: side), scale: 1, representationTypes: .thumbnail)
-        guard let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) else { return nil }
-        let image = representation.cgImage
-        let out = folder.appendingPathComponent("thumbnail.jpg")
-        guard let destination = CGImageDestinationCreateWithURL(out as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
-        return CGImageDestinationFinalize(destination) ? out : nil
+        if let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request), isClear(representation.cgImage) {
+            picture = representation.cgImage
+        }
+        #endif
+        if picture == nil { picture = await rendered(model) }
+        guard let picture, isClear(picture) else { return nil }
+        return writePNG(picture, to: folder.appendingPathComponent("thumbnail.png"))
+    }
+
+    /// Has an alpha channel and its four corners are clear (a template, not a square).
+    static func isClear(_ image: CGImage) -> Bool {
+        switch image.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast: return false
+        default: break
+        }
+        let w = image.width, h = image.height
+        guard w > 0, h > 0 else { return false }
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.clear(CGRect(x: 0, y: 0, width: w, height: h))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return false }
+        let corners = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
+        return corners.allSatisfy { x, y in pixels[(y * w + x) * 4 + 3] == 0 }
+    }
+
+    /// PNG with its alpha channel.
+    static func writePNG(_ image: CGImage, to url: URL) -> URL? {
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, nil)
+        return CGImageDestinationFinalize(destination) ? url : nil
+    }
+
+    /// The model drawn once by SceneKit on a clear background, the camera framing its bounds. USDZ only.
+    @MainActor static func rendered(_ model: URL) async -> CGImage? {
+        guard model.pathExtension.lowercased() == "usdz", let scene = try? SCNScene(url: model, options: nil) else { return nil }
+        scene.background.contents = CGColor(gray: 0, alpha: 0)
+        let (low, high) = scene.rootNode.boundingBox
+        let center = SCNVector3((low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2)
+        let size = max(high.x - low.x, high.y - low.y, high.z - low.z)
+        let camera = SCNNode()
+        camera.camera = SCNCamera()
+        camera.position = SCNVector3(center.x, center.y + size * 0.25, center.z + size * 1.8)
+        camera.look(at: center)
+        scene.rootNode.addChildNode(camera)
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = camera
+        renderer.autoenablesDefaultLighting = true
+        let snapshot = renderer.snapshot(atTime: 0, with: CGSize(width: side, height: side), antialiasingMode: .multisampling4X)
+        #if canImport(UIKit)
+        return snapshot.cgImage
         #else
-        return nil
+        return snapshot.cgImage(forProposedRect: nil, context: nil, hints: nil)
         #endif
     }
 

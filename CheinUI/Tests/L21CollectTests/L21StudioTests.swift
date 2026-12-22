@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import L21Collect
@@ -575,4 +576,34 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     #expect(flow.draft.itemID == 42)
     #expect(flow.draft.version == 3)
     #expect(flow.message(.noPermission) == "只有店主和店长能做")
+}
+
+// MARK: review 788 (2nd) · 1 · the small picture is a PNG with a clear ground
+
+private func picture(clearCorners: Bool, alpha: Bool) -> CGImage {
+    let side = 32
+    let info = alpha ? CGImageAlphaInfo.premultipliedLast.rawValue : CGImageAlphaInfo.noneSkipLast.rawValue
+    let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info)!
+    context.clear(CGRect(x: 0, y: 0, width: side, height: side))
+    context.setFillColor(CGColor(red: 0.8, green: 0.5, blue: 0.3, alpha: 1))
+    context.fill(clearCorners ? CGRect(x: 8, y: 8, width: 16, height: 16) : CGRect(x: 0, y: 0, width: side, height: side))
+    return context.makeImage()!
+}
+
+@Test func onlyAPictureWithAClearGroundIsUsed() {
+    #expect(L21StudioThumbnail.isClear(picture(clearCorners: true, alpha: true)))
+    // Opaque: no alpha channel, or a filled square.
+    #expect(!L21StudioThumbnail.isClear(picture(clearCorners: true, alpha: false)))
+    #expect(!L21StudioThumbnail.isClear(picture(clearCorners: false, alpha: true)))
+}
+
+@Test func theSmallPictureIsWrittenAsPNGWithItsAlpha() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-png-" + UUID().uuidString, isDirectory: true)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = L21StudioThumbnail.writePNG(picture(clearCorners: true, alpha: true), to: folder.appendingPathComponent("thumbnail.png"))
+    #expect(url?.pathExtension == "png")
+    let read = L21StudioThumbnail.image(at: url)
+    #expect(read.map(L21StudioThumbnail.isClear) == true)
 }
