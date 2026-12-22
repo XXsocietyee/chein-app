@@ -52,7 +52,7 @@
     }
     if (state === 'error') {
       return `<div class="cev ev er"><div class="topx">${xb('x', '关闭', 'data-back')}</div>
-        <div class="mid"><div class="bh">没能打开</div><div class="bs">检查网络后再试一次</div><button class="wb" data-cev="retry">再试一次</button></div></div>`;
+        <div class="mid"><div class="bh">加载失败</div><button class="wb" data-cev="retry">重试</button></div></div>`;
     }
     const over = state === 'ended' || state === 'cancelled';
     const on = state === 'going';
@@ -89,27 +89,27 @@
       const keys = (S.mine ? ['me'] : []).concat([0, 1, 2, 3]).slice(0, 5);
       if (f) f.innerHTML = keys.map((k) => (k === 'me' ? `<i class="me${anim ? ' in' : ''}">我</i>` : `<i style="background-image:url(${FACES[k]})"></i>`)).join('') + `<b>+${Math.max(0, S.going - 4 - (S.mine ? 1 : 0))}</b>`;
       const free = EV.cap - S.going;
-      n.innerHTML = state === 'ended' ? `<b>${EV.went} 人去过</b><br>照片只给去过的人看`
-        : state === 'cancelled' ? `<b>${S.going} 人报过名</b><br>这场不办了`
+      n.innerHTML = state === 'ended' ? `<b>${EV.went} 人去过</b>`
+        : state === 'cancelled' ? `<b>${S.going} 人报过名</b><br>活动已取消`
           : S.mine ? `<b>${S.going} 人去</b><br>有你`
-            : free <= 0 ? `<b>${S.going} 人去</b><br>满了${S.queued ? ` · 你排第 ${S.waiting + 1}` : S.waiting ? ` · ${S.waiting} 人在排队` : ''}`
-              : `<b>${S.going} 人去</b><br>还有 ${free} 个位子`;
+            : free <= 0 ? `<b>${S.going} 人去</b><br>已满${S.queued ? ` · 候补第 ${S.waiting + 1} 位` : S.waiting ? ` · 候补 ${S.waiting} 人` : ''}`
+              : `<b>${S.going} 人去</b><br>剩余 ${free} 位`;
       let h;
       if (state === 'ended' || state === 'cancelled') {
-        h = `<button class="wb"${at({ push: 'club-calendar' })}>看下一场</button><p>${state === 'ended' ? '这场已经结束' : '已付的钱原路退回'}</p>`;
+        h = `<button class="wb"${at({ push: 'club-calendar' })}>看下一场</button>`;
       } else if (S.mine) {
-        h = `<div class="two"><button class="wb g"${at(X.calSheet())}>${ic('cal')}加到日历</button><button class="wb g"${X.share({ title: EV.title, sub: `${EV.club} · ${EV.when}`, img: EV.img })}>${ic('share')}叫朋友</button></div><button class="tb2" data-cev="no">不去了</button>`;
+        h = `<div class="two"><button class="wb g"${at(X.calSheet())}>${ic('cal')}加到日历</button><button class="wb g"${X.share({ title: EV.title, sub: `${EV.club} · ${EV.when}`, img: EV.img })}>${ic('share')}邀请好友</button></div><button class="tb2" data-cev="no">不去了</button>`;
       } else if (S.queued) {
-        h = `<button class="wb off" disabled>在排队 · 第 ${S.waiting + 1} 位</button><button class="tb2" data-cev="unqueue">不排了</button>`;
+        h = `<button class="wb off" disabled>候补中</button><button class="tb2" data-cev="unqueue">退出候补</button>`;
       } else if (free <= 0) {
-        h = `<button class="wb" data-cev="queue">排队候补</button><p>有人不去了，按顺序补上</p>`;
+        h = `<button class="wb" data-cev="queue">加入候补</button>`;
       } else if (state === 'paid') {
-        h = `<button class="wb" data-cev="pay">我去 · ${EV.price}</button><p>${EV.refundBy} 前不去，钱全退</p>`;
+        h = `<button class="wb" data-cev="pay">我去 · ${EV.price}</button><p>${EV.refundBy} 前可全额退款</p>`;
       } else {
         h = `<button class="wb" data-cev="${state === 'signed-out' ? 'login' : 'go'}">我去</button><p>回复即同意《用户协议》《隐私政策》</p>`;
       }
       /* the server said no: one line, nothing else changes */
-      a.innerHTML = (S.refused ? '<p class="rf" role="status">没成，再试一次</p>' : '') + h;
+      a.innerHTML = (S.refused ? '<p class="rf" role="status">未成功，请重试</p>' : '') + h;
     };
     draw(false);
     const yes = () => { S.mine = true; S.going += 1; draw(!reduce()); P.haptic && P.haptic('success'); };
@@ -119,14 +119,14 @@
       S.refused = false; const rf = a.querySelector('.rf'); if (rf) rf.remove();
       if (k === 'go') ask(b).then(yes);
       else if (k === 'login') confirm('login', { title: '登录后回复', msg: '登录完回到这一页', ok: '登录' }, () => P.nav.push('login', { back: 'club-event' }));
-      else if (k === 'pay') confirm('pay', { title: `支付 ${EV.price}`, msg: `${X.cn() ? '微信支付' : 'Apple Pay'} · ${EV.refundBy} 前不去，钱全退`, ok: '支付' }, () => { S.paid = true; ask(b, 900).then(yes); });
+      else if (k === 'pay') confirm('pay', { title: `支付 ${EV.price}`, msg: `${X.cn() ? '微信支付' : 'Apple Pay'} · ${EV.refundBy} 前可全额退款`, ok: '支付' }, () => { S.paid = true; ask(b, 900).then(yes); });
       else if (k === 'queue') ask(b).then(() => { S.queued = true; draw(false); });
       else if (k === 'unqueue') ask(b).then(() => { S.queued = false; draw(false); });
       else if (k === 'no') {
         /* with people waiting, the server gives the place to the first of them: the count stays, the queue shrinks */
         const undo = () => ask(b).then(() => { S.mine = false; if (S.waiting) S.waiting -= 1; else S.going -= 1; draw(false); });
-        if (S.paid) confirm('nopay', { title: '不去了？', msg: `${EV.price} 原路退回`, ok: '不去了', danger: true }, undo);
-        else if (S.waiting) confirm('nowait', { title: '不去了？', msg: '位子会给排队的第一个人，不能再要回来', ok: '不去了', danger: true }, undo);
+        if (S.paid) confirm('nopay', { title: '取消报名？', msg: `${EV.price} 原路退回`, ok: '不去了', danger: true }, undo);
+        else if (S.waiting) confirm('nowait', { title: '取消报名？', ok: '不去了', danger: true }, undo);
         else undo();
       }
     });
@@ -134,17 +134,17 @@
 
   /* =================================== arrival =================================== */
   const ANS = {
-    ready: { bh: '到了就按住', bs: '只在按下时看一次位置，不保存', ft: 'code' },
+    ready: { bh: '按住盖章', bs: '只在按下时看一次位置，不保存', ft: 'code' },
     wait: { bh: '正在确认', bs: '' },
-    yes: { bh: '你到了', bs: `${EV.arrivedAt} · 第 ${EV.visits} 次亲临现场`, btn: ['看安排', { push: 'topic-detail', params: { via: 'session' }, pstate: 'club-session' }], nt: '放进护照了' },
-    far: { bh: '还差 1.2 公里', bs: `集合点在${EV.place}`, btn: ['去集合点', { toast: '已在地图中打开' }], ft: 'code' },
-    early: { bh: `${EV.open} 起可以盖章`, bs: `${EV.when} 开始`, ft: 'none' },
-    noloc: { bh: '没有位置权限', bs: '用领队手机上的码也能盖章', btn: ['输入领队的码', { cevst: 'code' }], ft: 'settings' },
-    unclear: { bh: '位置不准', bs: '用领队手机上的码也能盖章', btn: ['输入领队的码', { cevst: 'code' }], ft: 'none' },
-    ended: { bh: '活动已经结束', bs: '不能再盖章了', btn: ['看下一场', { push: 'club-calendar' }], ft: 'none', dim: 1 },
-    notin: { bh: '你还没报名', bs: '报了名的人才能盖章', btn: ['看邀请', { push: 'club-event' }], ft: 'none', dim: 1 },
-    offline: { bh: '没连上网', bs: '还没盖章，有网了再按一次', btn: ['再试一次', { cev: 'retry' }], ft: 'code' },
-    signedout: { bh: '登录后盖章', bs: '盖章要知道是你', btn: ['登录', { push: 'login', params: { back: 'meetup-checkin' } }], ft: 'none', dim: 1 },
+    yes: { bh: '你到了', bs: `${EV.arrivedAt} · 第 ${EV.visits} 次亲临现场`, btn: ['看安排', { push: 'topic-detail', params: { via: 'session' }, pstate: 'club-session' }] },
+    far: { bh: '未到集合点', bs: '还差 1.2 公里', btn: ['去集合点', { toast: '已在地图中打开' }], ft: 'code' },
+    early: { bh: '未开始', bs: `${EV.open} 开放`, ft: 'none' },
+    noloc: { bh: '无位置权限', bs: '', btn: ['输入签到码', { cevst: 'code' }], ft: 'settings' },
+    unclear: { bh: '定位不准确', bs: '', btn: ['输入签到码', { cevst: 'code' }], ft: 'none' },
+    ended: { bh: '已结束', bs: '', btn: ['看下一场', { push: 'club-calendar' }], ft: 'none', dim: 1 },
+    notin: { bh: '未报名', bs: '', btn: ['看邀请', { push: 'club-event' }], ft: 'none', dim: 1 },
+    offline: { bh: '网络异常', bs: '未盖章', btn: ['重试', { cev: 'retry' }], ft: 'code' },
+    signedout: { bh: '登录后盖章', bs: '', btn: ['登录', { push: 'login', params: { back: 'meetup-checkin' } }], ft: 'none', dim: 1 },
   };
   const STATE_ANS = { arrive: 'ready', normal: 'ready', near: 'ready', stamped: 'yes', checked: 'yes', 'too-far': 'far', early: 'early', 'no-location': 'noloc', ended: 'ended', 'not-signed-up': 'notin', offline: 'offline', loading: 'wait', 'signed-out': 'signedout' };
 
@@ -164,8 +164,8 @@
     let h = '';
     if (A.btn) h += `<button class="wb"${at(A.btn[1].cevst ? { cevst: A.btn[1].cevst } : A.btn[1].cev ? { cev: A.btn[1].cev } : A.btn[1])}>${A.btn[0]}</button>`;
     if (A.nt) h += `<p class="nt">${A.nt}</p>`;
-    if (A.ft === 'code') h += `<button class="tb2"${at({ cevst: 'code' })}>没信号？输入领队的码</button>`;
-    if (A.ft === 'settings') h += `<button class="tb2"${at({ toast: '已打开系统设置' })}>去设置里打开定位</button>`;
+    if (A.ft === 'code') h += `<button class="tb2"${at({ cevst: 'code' })}>输入签到码</button>`;
+    if (A.ft === 'settings') h += `<button class="tb2"${at({ toast: '已打开系统设置' })}>定位设置</button>`;
     return h;
   }
 
@@ -213,8 +213,7 @@
     return `<div class="cev cod${wrong ? ' bad' : ''}">
       <div class="topx">${xb('back', '返回', at({ cevst: 'arrive' }))}</div>
       <div class="mini" aria-hidden="true"><b>${EV.seal}</b></div>
-      <div class="tx3"><div class="bh" style="text-align:center" aria-live="polite">${wrong ? '码不对' : '领队手机上的码'}</div>
-        ${wrong ? '<div class="bs" style="text-align:center">再看一眼领队的手机</div>' : ''}
+      <div class="tx3"><div class="bh" style="text-align:center" aria-live="polite">${wrong ? '签到码错误' : '签到码'}</div>
         <label class="six"><input class="cev-in" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="20" aria-label="领队的六位码" value="${wrong ? 'K7Q3ZD' : ''}"><span class="cells" aria-hidden="true"></span></label></div>
       <div class="go"><button class="wb off" disabled>盖章</button></div>
       <div class="kbd" aria-hidden="true"></div></div>`;
@@ -230,7 +229,7 @@
       R.querySelector('.mini').style.setProperty('--n', v.length / 6);
       const ready = v.length === 6 && !wrong; go.disabled = !ready; go.classList.toggle('off', !ready);
     };
-    const edit = () => { if (wrong) { wrong = false; R.classList.remove('bad'); R.querySelector('.bh').textContent = '领队手机上的码'; const s = R.querySelector('.tx3 .bs'); if (s) s.remove(); } draw(); };
+    const edit = () => { if (wrong) { wrong = false; R.classList.remove('bad'); R.querySelector('.bh').textContent = '签到码'; } draw(); };
     inp.addEventListener('input', edit);
     kb.addEventListener('pointerdown', (e) => e.preventDefault());
     kb.addEventListener('click', (e) => {
@@ -248,7 +247,7 @@
     if (state === 'no-app') {
       return `<div class="cev arr dim noapp"><div class="topx">${xb('x', '关闭', 'data-back')}</div><div class="card"><b>${esc(EV.title)}</b><small>${esc(EV.place)}</small></div>
         <div class="stp" aria-hidden="true"><svg viewBox="0 0 224 224"><circle cx="112" cy="112" r="109.8" stroke="#3a3a3c"/></svg><span class="med out"><span>${EV.seal}</span></span></div>
-        <div class="tx3"><div class="bh">在城瘾 App 里盖章</div><div class="bs">网页里不能盖章</div></div><div class="ft3"><button class="wb"${at({ toast: '正在打开 App Store' })}>下载城瘾</button></div></div>`;
+        <div class="tx3"><div class="bh">请在城瘾 App 内签到</div></div><div class="ft3"><button class="wb"${at({ toast: '正在打开 App Store' })}>下载城瘾</button></div></div>`;
     }
     return arrHTML(state);
   };
@@ -277,7 +276,7 @@
     bind: (root, ctx) => (ctx.state === 'leader' ? OLD_CK.bind && OLD_CK.bind(root, ctx) : bind('meetup-checkin')(root, ctx)),
     sheets: Object.assign({}, OLD_CK.sheets || {}, { 'cev-guests': guests }),
   });
-  Object.assign(P.stateNames || {}, { 'going-full': '我去 · 满员', refused: '没成', arrive: '盖章', stamped: '已盖章', 'too-far': '太远', code: '输入码', 'wrong-code': '码不对', 'not-signed-up': '没报名' });
+  Object.assign(P.stateNames || {}, { 'going-full': '我去 · 满员', refused: '未成功', arrive: '盖章', stamped: '已盖章', 'too-far': '太远', code: '输入码', 'wrong-code': '码不对', 'not-signed-up': '没报名' });
 
   /* ---------- look (spec r4-phones #ev, scoped under .cev) ---------- */
   const css = document.createElement('style');
