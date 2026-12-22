@@ -169,10 +169,10 @@ enum L19RecoveryCopy {
         case .resumed: return CheinCopy(zh: "欢迎回来", en: "Welcome back")
         case .account: return CheinCopy(zh: "已切换账号", en: "You switched accounts")
         case .version: return CheinCopy(zh: "这一局更新了版本", en: "This game has a new version")
-        case .permission: return CheinCopy(zh: "没有拿到权限", en: "Permission is off")
-        case .model: return CheinCopy(zh: "识别暂时用不了", en: "Recognition isn't available")
-        case .web: return CheinCopy(zh: "游戏没有正常打开", en: "The game didn't open properly")
-        case .closed: return CheinCopy(zh: "这一站现在去不了", en: "This stop isn't reachable now")
+        case .permission: return CheinCopy(zh: "权限未开启", en: "Permission is off")
+        case .model: return CheinCopy(zh: "识别暂不可用", en: "Recognition unavailable")
+        case .web: return CheinCopy(zh: "游戏加载失败", en: "Game didn't load")
+        case .closed: return CheinCopy(zh: "本站暂不可前往", en: "This stop is closed for now")
         case .sharingOff: return CheinCopy(zh: "已停止共享位置", en: "Location sharing stopped")
         }
     }

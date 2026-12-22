@@ -138,8 +138,8 @@ import FoundationNetworking
         XCTAssertNil(try RoamPrivatePendingJournal(storage: storage).entry(kind: .capsuleCreate, scope: scope))
         let paths = await wire.paths; XCTAssertEqual(paths.count, 1)
     }
-    private func held(_ tools: PrivateLifetimeTools) async { for _ in 0..<100 { if tools.continuation != nil { return }; await Task.yield() }; XCTFail("Expected original operation to enter test gate") }
-    private func wireHeld(_ wire: PrivateLifetimeWire) async { for _ in 0..<100 { if await wire.held { return }; await Task.yield() }; XCTFail("Expected original HTTP request to enter test gate") }
+    private func held(_ tools: PrivateLifetimeTools) async { await waitUntil("the original operation to enter the test gate") { tools.continuation != nil } }
+    private func wireHeld(_ wire: PrivateLifetimeWire) async { await waitUntil("the original HTTP request to enter the test gate") { await wire.held } }
     private func realReader(_ wire: PrivateLifetimeWire, _ storage: RoamPrivatePendingInMemoryJournalStorage) throws -> (RoamPrivateToolsSessionReader, RoamHistoryScope) {
         let base = URL(string: "https://example.test/private-lifetime")!
         let context = RuntimeDependencyContext(market: .china, baseURL: base, role: "player", session: try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "test", token: "synthetic"))

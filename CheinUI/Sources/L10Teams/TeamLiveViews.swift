@@ -246,7 +246,7 @@ struct TeamCreateLiveView: View {
             session.feel(.success)
         case .rejected(let text):
             phase = .ready(sizes: sizes)
-            message = text ?? CheinCopy(zh: "没有创建成功，稍后再试", en: "Couldn't create the team. Try again later.").text(lang)
+            message = text ?? CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create the team. Try again later.").text(lang)
             session.feel(.error)
         case .notSent:
             phase = .ready(sizes: sizes)
@@ -254,7 +254,7 @@ struct TeamCreateLiveView: View {
             session.feel(.error)
         case .unknown:
             phase = .ready(sizes: sizes)
-            message = CheinCopy(zh: "结果还没确认，稍后在我的队伍里看看", en: "Result not confirmed yet. Check My teams later.").text(lang)
+            message = CheinCopy(zh: "结果待确认，请稍后在“我的队伍”查看", en: "Result not confirmed yet. Check My teams later.").text(lang)
             session.feel(.warning)
         case .signedOut:
             phase = .signedOut
@@ -493,7 +493,7 @@ struct TeamDetailLiveView: View {
         }
         VStack(spacing: 0) {
             if team.members.isEmpty {
-                L10Text(copy: CheinCopy(zh: "还没有队员", en: "No members yet"), style: .footnote, color: CheinPaper.ink3)
+                L10Text(copy: CheinCopy(zh: "队员名单加载失败", en: "Member list unavailable"), style: .footnote, color: CheinPaper.ink3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 12)
             }

@@ -750,7 +750,7 @@ struct LaneDanger {
             line: C("姓名和手机号只用于报名联系与到场核验，删除只影响之后报名时选用。", "Name and phone are only used for sign-up contact and check-in; deleting only affects future sign-ups."),
             consequences: [
                 C("此操作不可撤销，删除后需要重新填写参与人资料", "This can't be undone; you'll need to fill in the participant again"),
-                C("已经产生的报名不会因此取消，历史报名记录仍然有效", "Existing sign-ups are not cancelled; past sign-up records stay valid")
+                C("已经产生的报名不会因此取消，历史报名记录仍然有效", "Existing sign-ups are not canceled; past sign-up records stay valid")
             ],
             confirm: C("删除参与人信息", "Delete participant"),
             doneTitle: C("参与人信息已删除", "Participant deleted"),

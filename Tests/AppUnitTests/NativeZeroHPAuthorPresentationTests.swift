@@ -8,7 +8,8 @@ import XCTest
 
     func testEveryKnownSourceDiagnosticHasBothPackagedTranslations() {
         for (source, key) in NativeZeroHPAuthorPresentation.keys {
-            XCTAssertEqual(zh.message(source), source, key)
+            XCTAssertEqual(zh.message(source), zh.text(key), key)
+            XCTAssertNotEqual(zh.text(key), key)
             XCTAssertNotEqual(en.message(source), source, key)
             XCTAssertFalse(en.text(key).isEmpty, key)
             XCTAssertNotEqual(en.text(key), key)

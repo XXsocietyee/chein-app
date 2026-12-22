@@ -81,9 +81,6 @@ public final class L06MessagesFixtureData: L06MessagesData {
         conversationList.isEmpty ? .empty : .loaded(conversationList)
     }
 
-    /// The fixture has no chat screen of its own; the page shows its unavailable state.
-    public func chatDestination(conversationID: Int) -> AnyView? { nil }
-
     // MARK: post-detail
 
     public func postDetail(id: Int, community: Bool) async -> L06LivePostRead {

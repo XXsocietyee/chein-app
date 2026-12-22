@@ -33,7 +33,6 @@ import Testing
         #expect(list.contains { $0.muted })
         #expect(list.contains { $0.unread > 0 })
         #expect(list.allSatisfy { $0.lastAt != nil })
-        #expect(data.chatDestination(conversationID: 5001) == nil)
     }
 
     @Test func rolesAddTheirOwnConversations() async throws {

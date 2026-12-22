@@ -303,7 +303,7 @@ private enum PSFixture {
         let journal = PSJournal(); let provider = PSProvider()
         let coordinator = await configured(service: service, journal: journal, provider: provider)
         let create = Task { await confirm(coordinator) }
-        for _ in 0..<100 where service.suspendedCreate == nil { await Task.yield() }
+        await waitUntil("service.suspendedCreate is set") { service.suspendedCreate != nil }
         let request = try XCTUnwrap(service.capturedRequest)
         service.onRevoke = { XCTAssertEqual(provider.makes, 0); XCTAssertEqual(journal.values.first?.id, request.requestKey); XCTAssertEqual(journal.values.first?.stopRequested, true) }
         await coordinator.stop(requestKey: request.requestKey)
@@ -328,7 +328,7 @@ private enum PSFixture {
         let journal = PSJournal(); let provider = PSProvider()
         let coordinator = await configured(service: service, journal: journal, provider: provider)
         let task = Task { await confirm(coordinator) }
-        for _ in 0..<100 where service.suspendedCreate == nil { await Task.yield() }
+        await waitUntil("service.suspendedCreate is set") { service.suspendedCreate != nil }
         let request = try XCTUnwrap(service.capturedRequest)
         coordinator.suspend(foreground: false, connected: false)
         service.suspendedCreate?.resume(returning: PSFixture.active(request)); service.suspendedCreate = nil
@@ -369,7 +369,7 @@ private enum PSFixture {
             await coordinator.refreshReceived()
             XCTAssertFalse(coordinator.visibleLocations.isEmpty)
         }
-        for _ in 0..<40 where released != nil { await Task.yield() }
+        await waitUntil("released is cleared") { released == nil }
         XCTAssertNil(released)
     }
 
@@ -391,7 +391,7 @@ private enum PSFixture {
         let provider = PSProvider(); provider.sampleError = .existingLocationPermissionRequired
         let coordinator = await configured(service: service, journal: PSJournal(), provider: provider)
         await confirm(coordinator)
-        for _ in 0..<100 where service.suspendedRevoke == nil { await Task.yield() }
+        await waitUntil("service.suspendedRevoke is set") { service.suspendedRevoke != nil }
         XCTAssertTrue(coordinator.message.contains("不会绕过拒绝或受限状态"))
         XCTAssertNil(coordinator.publishingRequestKey); XCTAssertGreaterThan(provider.stops, 0)
         let key = try XCTUnwrap(service.capturedRequest?.requestKey)
@@ -404,7 +404,7 @@ private enum PSFixture {
         let provider = PSProvider(); provider.sampleError = .reducedAccuracyUnavailable
         let coordinator = await configured(service: service, journal: journal, provider: provider)
         await confirm(coordinator)
-        for _ in 0..<100 where provider.stops == 0 { await Task.yield() }
+        await waitUntil("provider.stops is more than 0") { provider.stops > 0 }
         XCTAssertTrue(coordinator.message.contains("停止意图未能安全保存"))
         XCTAssertFalse(coordinator.canConfirm); XCTAssertEqual(service.revokeCalls, 0)
     }
@@ -478,7 +478,7 @@ private enum PSFixture {
             let service = PSService(scope: try PSFixture.scope()); service.delayCreate = true
             let provider = PSProvider(); let coordinator = await configured(service: service, journal: PSJournal(), provider: provider)
             let value = try ticket(coordinator); let start = coordinator.confirmStart(ticket: value)
-            for _ in 0..<100 where service.suspendedCreate == nil { await Task.yield() }
+            await waitUntil("service.suspendedCreate is set") { service.suspendedCreate != nil }
             if disappear { coordinator.confirmationEntryDisappeared(presentationId: value.presentationId) }
             else { await coordinator.prepare(recipientId: 3) }
             let request = try XCTUnwrap(service.capturedRequest)
@@ -524,7 +524,7 @@ private enum PSFixture {
             case .received: await coordinator.refreshReceived()
             default: break
             }
-            for _ in 0..<100 where !coordinator.authorizationBlocked { await Task.yield() }
+            await waitUntil("coordinator.authorizationBlocked") { coordinator.authorizationBlocked }
             XCTAssertTrue(coordinator.authorizationBlocked, operation.rawValue)
             XCTAssertNil(coordinator.publishingRequestKey); XCTAssertTrue(coordinator.visibleLocations.isEmpty)
             coordinator.resume(foreground: true, connected: true); XCTAssertFalse(coordinator.canConfirm)
@@ -741,7 +741,7 @@ private enum PSFixture {
             let coordinator = await configured(service: service, journal: PSJournal(), provider: provider)
             await confirm(coordinator); service.delayNextReceived = true
             let old = Task { await coordinator.refreshReceived() }
-            for _ in 0..<100 where service.suspendedReceived == nil { await Task.yield() }
+            await waitUntil("service.suspendedReceived is set") { service.suspendedReceived != nil }
             let suspended = try XCTUnwrap(service.suspendedReceived), revision = coordinator.authorizationGeneration
             await coordinator.refreshReceived()
             let key = try XCTUnwrap(coordinator.publishingRequestKey), stops = provider.stops
@@ -766,7 +766,7 @@ private enum PSFixture {
             await coordinator.refreshReceived() // Installs a new snapshot/poll and cancels the suspended old poll.
             let key = try XCTUnwrap(coordinator.publishingRequestKey), stops = provider.stops
             suspended.resume(throwing: failure); service.suspendedEvents = nil
-            for _ in 0..<100 where !service.delayedEventsReturned { await Task.yield() }
+            await waitUntil("service.delayedEventsReturned") { service.delayedEventsReturned }
             XCTAssertTrue(service.delayedEventsReturned)
             XCTAssertEqual(coordinator.authorizationGeneration, revision)
             XCTAssertEqual(coordinator.publishingRequestKey, key); XCTAssertEqual(provider.stops, stops)
@@ -790,7 +790,7 @@ private enum PSFixture {
             let old = Task { () -> PersonalLocationShareFailure? in
                 do { _ = try await http.received(); return nil } catch { return error as? PersonalLocationShareFailure }
             }
-            for _ in 0..<100 where transport.suspended == nil { await Task.yield() }
+            await waitUntil("transport.suspended is set") { transport.suspended != nil }
             let continuation = try XCTUnwrap(transport.suspended)
             await coordinator.stop(requestKey: original)
             XCTAssertTrue(coordinator.acknowledgements.isEmpty)

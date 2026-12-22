@@ -66,7 +66,7 @@ import XCTest
         let adapter = AlipaySDKPaymentAdapter(driver: driver, configuration: try configuration(), allowed: { true }, context: { scope })
         XCTAssertFalse(adapter.acceptsURL(URL(string: "chengyinpay://safepay/?result=x")!))
         let task = Task { await adapter.pay(registrationID: 701, parameters: self.parameters) }
-        for _ in 0..<30 { await Task.yield() }
+        await waitUntil("the order to reach the driver") { driver.results.count == 1 }
         XCTAssertEqual(adapter.pendingRegistrationID, 701)
         XCTAssertFalse(adapter.acceptsURL(URL(string: "chengyinpay://other/")!))
         XCTAssertFalse(adapter.acceptsURL(URL(string: "otherapp://safepay/")!))

@@ -81,9 +81,8 @@ private final class USAppleHost {
 
 @MainActor
 final class USAppleCoordinatorTests: XCTestCase {
-    private func wait(until condition: @escaping () -> Bool) async {
-        for _ in 0..<1_000 { if condition() { return }; await Task.yield() }
-        XCTFail("Synthetic continuation was not reached")
+    private func wait(until condition: @escaping () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
+        await waitUntil("the synthetic work to reach the expected state", file: file, line: line) { condition() }
     }
     func testProductionCoordinatorDoesNotProbeEvenWithAllDependenciesInjected() async throws {
         let host = USAppleHost(), coordinator = try host.coordinator(production: true)

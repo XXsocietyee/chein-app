@@ -44,7 +44,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完整查看当前冻结版本的已发布规则原文与公开政策。查看不会加入队伍、接受报价或授权任何游戏动作。"
+            "value": "当前版本的完整规则和公开政策。查看不会加入队伍、接受报价或开始任何游戏操作。"
           }
         }
       }
@@ -1302,13 +1302,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rules fingerprint"
+            "value": "Rules checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结内容哈希"
+            "value": "规则校验码"
           }
         }
       }
@@ -1708,7 +1708,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅限当前冻结版本"
+            "value": "仅限当前版本"
           }
         }
       }

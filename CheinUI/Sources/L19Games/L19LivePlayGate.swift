@@ -62,13 +62,13 @@ struct L19LivePlayGate: View {
 enum L19LiveCopy {
     static let loading = CheinCopy(zh: "正在读取本场游戏", en: "Loading this game")
     static let failed = CheinCopy(zh: "游戏没有加载出来，网络开小差了", en: "The game didn't load. The network dropped")
-    static let needAnswer = CheinCopy(zh: "先写下你的答案", en: "Write your answer first")
-    static let needCode = CheinCopy(zh: "先输入现场编号", en: "Enter the on-site number first")
+    static let needAnswer = CheinCopy(zh: "请输入答案", en: "Enter your answer")
+    static let needCode = CheinCopy(zh: "请输入现场编号", en: "Enter the on-site number")
     static let confirmedDone = CheinCopy(zh: "已确认，本站完成", en: "Confirmed. Stop complete")
     static let confirmedArrived = CheinCopy(zh: "已确认到达", en: "Arrival confirmed")
-    static let rejected = CheinCopy(zh: "这次没有通过", en: "That didn't pass")
+    static let rejected = CheinCopy(zh: "未通过", en: "Not passed")
     static let pending = CheinCopy(zh: "已提交，等待确认", en: "Sent. Awaiting confirmation")
-    static let unavailable = CheinCopy(zh: "这一站现在提交不了", en: "This stop can't be submitted right now")
+    static let unavailable = CheinCopy(zh: "本站暂时无法提交", en: "Can't submit at this stop right now")
     static let checking = CheinCopy(zh: "正在核对上次提交", en: "Checking last submission")
     static let waiting = CheinCopy(zh: "上次提交待确认", en: "Last submission pending")
     static let confirmed = CheinCopy(zh: "上次提交已确认", en: "Your last submission is confirmed")
@@ -78,7 +78,7 @@ enum L19LiveCopy {
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let lit = CheinCopy(zh: "已点亮", en: "Lit")
     static let done = CheinCopy(zh: "已完成", en: "Done")
-    static let locked = CheinCopy(zh: "还没解锁", en: "Not unlocked yet")
+    static let locked = CheinCopy(zh: "未解锁", en: "Locked")
     static let open = CheinCopy(zh: "去这一站", en: "Go to this stop")
     static let arrive = CheinCopy(zh: "我已到达", en: "I've arrived")
     static let arrived = CheinCopy(zh: "已到达，可以答题了", en: "You're here. You can answer now")
@@ -101,9 +101,9 @@ enum L19LiveCopy {
     static let noCamera = CheinCopy(zh: "相机不可用，请输入现场编号", en: "Camera unavailable. Enter the on-site number")
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let accuracyLow = CheinCopy(zh: "定位不准，到开阔处再试，或扫现场的码", en: "Location is imprecise. Try in the open, or scan the code")
-    static let locationOff = CheinCopy(zh: "没拿到定位。可以打开定位权限，或扫现场的码", en: "No location. Allow location, or scan the code on site")
-    static let scanRequired = CheinCopy(zh: "这一站要扫现场的码", en: "Scan the code at this stop")
-    static let notOpen = CheinCopy(zh: "这一站现在还不能提交", en: "This stop can't take that yet")
+    static let locationOff = CheinCopy(zh: "无法获取定位，请开启定位权限或扫现场的码", en: "Location unavailable. Allow location or scan the code on site")
+    static let scanRequired = CheinCopy(zh: "请扫现场的码", en: "Scan the code at this stop")
+    static let notOpen = CheinCopy(zh: "本站尚未开放提交", en: "This stop isn't open yet")
 
     static let atStart = CheinCopy(zh: "我已在现场 · 开启定位", en: "I'm here · Turn on location")
 
@@ -135,9 +135,9 @@ enum L19LiveCopy {
         case .server(let message):
             return message.isEmpty ? fallback : CheinCopy(zh: message, en: message)
         case .tooFar(let meters?):
-            return CheinCopy(zh: "离这一站还有约 \(meters) 米", en: "About \(meters) m from this stop")
+            return CheinCopy(zh: "距本站约 \(meters) 米", en: "About \(meters) m from this stop")
         case .tooFar(nil):
-            return CheinCopy(zh: "离这一站还有点远", en: "You're not at this stop yet")
+            return CheinCopy(zh: "尚未到达本站", en: "You're not at this stop yet")
         case .accuracyLow: return codes ? accuracyLow : L19RunCopy.accuracyNoCode
         case .locationOff: return codes ? locationOff : L19RunCopy.locationOffNoCode
         case .scanRequired: return scanRequired

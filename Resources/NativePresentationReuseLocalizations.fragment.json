@@ -417,13 +417,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed this check-in"
+            "value": "This check-in is confirmed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端已确认本次打卡"
+            "value": "本次打卡已确认"
           }
         }
       }

@@ -143,13 +143,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次已读到分页末尾；这些分页仍不是原子快照，也不证明账户完整收入。"
+            "value": "已加载到最后一页。各页不是同一时刻的数据，也不代表账户的全部收入。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The end of this page sequence was reached. These pages are not an atomic snapshot or proof of complete account income."
+            "value": "You’ve reached the last page. The pages aren’t from a single point in time and don’t show all account income."
           }
         }
       }

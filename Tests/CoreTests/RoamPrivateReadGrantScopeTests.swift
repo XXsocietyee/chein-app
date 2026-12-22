@@ -82,9 +82,9 @@ import FoundationNetworking
         XCTAssertEqual(r.reader.unresolvedGoalRequestID, r.goal.requestID)
         XCTAssertEqual(r.wire.requests.map(\.httpMethod), ["GET"]); XCTAssertEqual(r.storage.removes, 1)
     }
-    private func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<200 { if condition() { return }; await Task.yield() }
-        XCTFail("Memory request did not enter"); throw APIError.notConfigured
+    private func waitFor(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let reached = await waitUntil("the memory request to reach the expected state", file: file, line: line) { condition() }
+        guard reached else { throw APIError.notConfigured }
     }
 }
 

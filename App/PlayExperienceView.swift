@@ -1897,6 +1897,9 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     @State private var answer = ""
+    /// QA-381: the answer field's focus; the page scrolls 提交 above the keyboard and closes it for the confirmation.
+    @FocusState private var answerFocused: Bool
+    private static let answerSubmitRowID = "playx.answer.submitRow"
     /// cloud-1205 reward-moments: the app celebration queue (nil in fixtures); an arrive / scan check-in presses its stamp there.
     @Environment(\.cyCelebrationCenter) private var celebrations
     @State private var review: PlayCompletionReview?
@@ -2020,14 +2023,53 @@ struct PlayThemeMusicKey: Equatable {
         nodeExperienceChrome
             .modifier(PlayStationTeamHelp(gap: teamHelpGap, snapshot: $teamHelpSnapshot, flow: $teamHelpFlow))
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
+            // QA-097: on return, show what the server recorded for this stop's special game. A read only, never start.
+            .task(id: node?.recordedAdvancedSessionID) { await restoreRecordedAdvanced() }
             .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
     }
 
 
+    /// QA-097: reads the session play/nodes named for this stop (no request when NOT_STARTED or not told).
+    /// COMPLETED with the base task ready opens the plain question, as 继续 does today. A failed read changes nothing.
+    private func restoreRecordedAdvanced() async {
+        guard let advanced, let node, node.hasAdvancedPrerequisite else { return }
+        guard let sessionID = node.recordedAdvancedSessionID else { return }
+        let told = node.advancedGameState
+        let context = model.interactionContext
+        let restored = await advanced.restoreRecorded(sessionID: sessionID)
+        guard PlayAdvancedRecordedRestore.opensBaseTask(told: told, restored: restored) else { return }
+        guard let restored else { return }
+        try? model.acceptAdvanced(restored, context: context)
+    }
+
     @ViewBuilder
     private func nodeList(context: PlayInteractionContext?) -> some View {
+        ScrollViewReader { proxy in
+            nodeListRows(context: context)
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: answerFocused) { _, focused in
+                    guard focused else { return }
+                    scrollToSubmit(proxy)
+                }
+        }
+    }
+
+    /// QA-381: keep 提交 visible while typing. The wait lets the keyboard's inset land first.
+    private func scrollToSubmit(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard answerFocused else { return }
+            withAnimation { proxy.scrollTo(Self.answerSubmitRowID, anchor: .bottom) }
+        }
+    }
+
+    @ViewBuilder
+    private func nodeListRows(context: PlayInteractionContext?) -> some View {
         List {
-            PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)
+            // QA-095: the result card only when there is something to report; an open stop starts with its story.
+            if showsOutcomeCard {
+                PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)
+            }
             // mp-journey r3 (MP p03 `gp2__right`, P-11): after this screen's own accepted answer, the author's
             // feedback (or 对了) and the stop's 碎片, read before moving on.
             if justSubmitted, nodeDone, let node {
@@ -2083,10 +2125,13 @@ struct PlayThemeMusicKey: Equatable {
             }
             if let node {
                 nodeSections(node: node, context: context)
-            } else {
+            } else if PlayTaskOutcomePresentation.showsNodeUnavailable(state: outcomeState, hasNode: false) {
+                // Only after a finished read; during a reload the result card above says 正在核对当前进度.
                 Text("playx.node.unavailable")
             }
         }
+        // QA-095: the open stop has no 刷新 card, so pull to refresh reads again (same condition as the other lists).
+        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
     }
 
     private func nodeWithConfirms(context: PlayInteractionContext?) -> some View {
@@ -2107,6 +2152,8 @@ struct PlayThemeMusicKey: Equatable {
                 }
             ))
             .onChange(of: showReview) { _, visible in
+                // QA-381: the keyboard closes when the confirmation opens.
+                if visible { answerFocused = false }
                 // A popover's outside-tap dismissal has no visible Cancel button.
                 if !visible, review != nil { model.cancelReview(); review = nil }
             }
@@ -2293,9 +2340,14 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityIdentifier("playx.answer.option." + key)
                     }
                 } else {
-                    // MP index.wxml:1290.
-                    TextField("playx.answer.placeholder.find", text: $answer, axis: .vertical)
+                    // MP index.wxml:1290. QA-381: one line; return sends through the same path as 提交.
+                    TextField("playx.answer.placeholder.find", text: $answer)
                         .foregroundStyle(palette.textPrimary)
+                        .focused($answerFocused)
+                        .submitLabel(.send)
+                        .autocorrectionDisabled(true)
+                        .textInputAutocapitalization(.never)
+                        .onSubmit { submitFromKeyboard(context: context) }
                         .accessibilityIdentifier("playx.answer.field")
                 }
                 // r17 #9: the cost is written before answering, exactly as the server sends it (「答对 +100 · 答错 −15」).
@@ -2321,9 +2373,8 @@ struct PlayThemeMusicKey: Equatable {
                 // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
                 if answerPhase == .idle, cooldown.active { PlayKitCooldownNotice(clock: cooldown.clock) }
                 // r17 #9: the server cooldown (2/5/10 s) and PICK tries also keep the submit disabled; both are server facts.
-                let exhausted = cost?.triesExhausted == true
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    let wait = model.answerCooldowns[nodeID].map { max(0, Int(ceil($0.timeIntervalSince(timeline.date)))) } ?? 0
+                    let wait = answerWait(at: timeline.date)
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
                         if wait > 0 {
                             Text("playx.answer.cooldown \(wait)").font(CYTypography.meta).foregroundStyle(palette.textSecondary)
@@ -2334,13 +2385,13 @@ struct PlayThemeMusicKey: Equatable {
                         let submitTitle: LocalizedStringKey = cooldown.active ? "playkit.cooldown.retryIn \(cooldown.left)" : "playx.submit"
                         CYResultButton(submitTitle, loading: "playx.phase.submitting", done: "playx.completed",
                                        systemImage: "checkmark.circle.fill", phase: answerPhase) {
-                            rejectionText = nil
-                            prepare(.answer(answer), context: context)
+                            submitAnswer(context: context)
                         }
                         .identifier("playx.answer.review")
-                        .disabled(answerPhase == .idle && (cooldown.active || wait > 0 || exhausted || !model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                        .disabled(answerSubmitDisabled(wait: wait))
                     }
                 }
+                .id(Self.answerSubmitRowID)
             }
         }
     }
@@ -2570,6 +2621,8 @@ struct PlayThemeMusicKey: Equatable {
                 PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
             }
             if let snapshot = model.snapshot {
+                // QA-095: state text only. The stop's one submit button is 提交 in the answer section; the result
+                // card above carries refresh. Its callbacks are never shown here, so they do nothing.
                 CYTaskStatusCard(
                     title: node.playerName ?? "#\(node.id)",
                     state: PlayTaskStatusCardMapper.state(
@@ -2578,14 +2631,10 @@ struct PlayThemeMusicKey: Equatable {
                         model: model,
                         locale: locale,
                         ctaTitle: appLocalized("playx.review", locale: locale),
-                        onOpen: {
-                            // An empty or refused answer surfaces its reason through prepare.
-                            if PlayNodeTask.resolve(mode: snapshot.result.mode, node: node) == .answer {
-                                prepare(.answer(answer), context: context)
-                            }
-                        },
-                        onRefresh: { Task { await model.load() } }
-                    )
+                        onOpen: {},
+                        onRefresh: {}
+                    ),
+                    showsActions: false
                 )
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
@@ -2666,6 +2715,39 @@ struct PlayThemeMusicKey: Equatable {
     private var outcomeState: PlayTaskOutcomePresentation.State {
         PlayTaskOutcomePresentation(snapshot: model.snapshot, nodeID: nodeID, phase: model.phase.rawValue,
                                     isCurrentRead: model.hasCurrentMediaSnapshot, unresolved: model.unresolved).state
+    }
+    /// QA-095: see `PlayTaskOutcomePresentation.showsCard`.
+    private var showsOutcomeCard: Bool {
+        let recovery = model.submitRecovery.map { $0.nodeID == nodeID } ?? false
+        // An unsynced run keeps the card, whose refresh replaces the status card's 立即同步 here.
+        let unsynced = model.remoteRunSaveFailed || model.routeNotice == .unsynced
+        return PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,
+                                                     hasIssue: model.issue != nil || unsynced, hasRecovery: recovery,
+                                                     recordedDone: nodeDone, hasNode: node != nil)
+    }
+    /// Seconds left on the server's answer cooldown for this stop.
+    private func answerWait(at date: Date) -> Int {
+        guard let until = model.answerCooldowns[nodeID] else { return 0 }
+        return max(0, Int(ceil(until.timeIntervalSince(date))))
+    }
+    /// The answer's 提交 is disabled: cooldown, tries used up, no write, a blocker, or an empty answer.
+    private func answerSubmitDisabled(wait: Int) -> Bool {
+        guard answerPhase == .idle else { return false }
+        if cooldown.active || wait > 0 { return true }
+        if model.answerCost(nodeID: nodeID)?.triesExhausted == true { return true }
+        if !model.canWrite { return true }
+        if let blocker = model.reviewRefusal(nodeID: nodeID), blocker != .busy { return true }
+        return answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    /// 提交: the one way an answer goes to the confirmation (`prepare`), never straight to the server.
+    private func submitAnswer(context: PlayInteractionContext?) {
+        rejectionText = nil
+        prepare(.answer(answer), context: context)
+    }
+    /// QA-381: return on the keyboard does what 提交 does, only while 提交 itself is enabled.
+    private func submitFromKeyboard(context: PlayInteractionContext?) {
+        guard answerPhase == .idle, !answerSubmitDisabled(wait: answerWait(at: Date())) else { return }
+        submitAnswer(context: context)
     }
     private func stateRow(_ key: String, done: Bool) -> some View { Label(LocalizedStringKey(key), systemImage: done ? "checkmark.circle.fill" : "circle") }
     private func prepare(_ evidence: PlayCompletionEvidence, context: PlayInteractionContext?) {

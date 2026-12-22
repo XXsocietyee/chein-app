@@ -32,7 +32,7 @@ import FoundationNetworking
         return (data, status)
     }
     func waitForCall(_ index: Int = 1) async {
-        for _ in 0..<200 where waiting[index] == nil { await Task.yield() }
+        await waitUntil("waiting[index] is set") { waiting[index] != nil }
         XCTAssertNotNil(waiting[index])
     }
     func resume(_ index: Int = 1) { waiting.removeValue(forKey: index)?.resume() }
@@ -54,7 +54,7 @@ import FoundationNetworking
         return (Data(#"{"code":200}"#.utf8), 200)
     }
     func waitForRead() async {
-        for _ in 0..<200 where readContinuation == nil { await Task.yield() }
+        await waitUntil("readContinuation is set") { readContinuation != nil }
         XCTAssertNotNil(readContinuation)
     }
     func resumeRead() { holdRead = false; let continuation = readContinuation; readContinuation = nil; continuation?.resume() }

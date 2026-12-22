@@ -2,7 +2,7 @@ import CheinRoute
 import CheinDesign
 import SwiftUI
 
-// ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A4: 我同意过的 (page id `consent-record`).
+// ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A4: 同意记录 (page id `consent-record`).
 // GET /api/compliance/usage-records?beforeId= (pages of 50, newest first) and /usage-records/request?requestId= for the
 // original text. Grouped by month, loads more while scrolling. A row opens the original only when the server says
 // SOURCE_AVAILABLE; otherwise it says 原文未保存, is dimmed and does not react to a tap.
@@ -30,7 +30,7 @@ struct ConsentRecordScreen: View {
             AccountNav()
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
-                AccountLargeTitle(title: C("我同意过的", "What I agreed to"))
+                AccountLargeTitle(title: C("同意记录", "Consent history"))
                 content
             }
         }
@@ -42,17 +42,17 @@ struct ConsentRecordScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case "signed-out":
-            AccountStatus(systemImage: "person", title: C("登录后查看同意记录", "Sign in to see what you agreed to"), actionTitle: C("登录", "Sign in")) {
+            AccountStatus(systemImage: "person", title: C("登录后查看同意记录", "Sign in to see your consent history"), actionTitle: C("登录", "Sign in")) {
                 hub.go("login")
             }
         case "loading":
             AccountSkeleton(kind: .list)
         case "error":
-            AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录没有取回", "Couldn't load your agreements"), actionTitle: C("重试", "Try again")) {
+            AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录加载失败", "Couldn't load your consent history"), actionTitle: C("重试", "Try again")) {
                 Task { @MainActor in await load(force: true) }
             }
         case "empty":
-            AccountStatus(systemImage: "doc.text", title: C("还没有同意记录", "No agreements yet"))
+            AccountStatus(systemImage: "doc.text", title: C("还没有同意记录", "No consent records yet"))
         default:
             list
         }
@@ -60,7 +60,7 @@ struct ConsentRecordScreen: View {
 
     private var list: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(ConsentRecordMonths.group(items, now: Date()), id: \.key) { month in
+            ForEach(ConsentRecordMonths.group(items, now: Date(), zone: zone), id: \.key) { month in
                 Text(hub.text(month.title))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink2)
@@ -105,7 +105,7 @@ struct ConsentRecordScreen: View {
         let version = item.version.allSatisfy(\.isNumber) ? C("第 \(item.version) 版", "Version \(item.version)") : C(item.version, item.version)
         var zh = version.zh, en = version.en
         if let date = item.date {
-            let day = ConsentRecordMonths.day(date)
+            let day = ConsentRecordMonths.day(date, zone: zone)
             zh += " · " + day.zh; en += " · " + day.en
         }
         if item.revoked { zh += " · 已撤回"; en += " · Withdrawn" }
@@ -152,6 +152,10 @@ struct ConsentRecordScreen: View {
             label.accessibilityElement(children: .combine)
         }
     }
+
+    /// An agreement is something the player did: live rows use the phone's zone (`CheinZone` rule 1). The sample rows
+    /// keep Shanghai, so their pictures do not change.
+    private var zone: TimeZone { PrivacyYourDataResolver.source == nil ? ConsentRecordMonths.sampleZone : CheinZone.player }
 
     // MARK: data
 
@@ -201,7 +205,7 @@ struct ConsentRecordScreen: View {
                 }
             case .failed, .notOffered:
                 // Keep what is shown; the footer stays so scrolling to it tries again.
-                hub.say(C("更早的记录没有取回", "Couldn't load earlier records"), haptic: .warning)
+                hub.say(C("更早的记录加载失败", "Couldn't load earlier records"), haptic: .warning)
             }
         }
     }
@@ -210,7 +214,7 @@ struct ConsentRecordScreen: View {
         guard item.sourceAvailable, openingID == nil else { return }
         guard let source = PrivacyYourDataResolver.source else {
             hub.pulse(.light)
-            deck.sheet { ConsentRecordOriginalSheet(original: ConsentRecordOriginal(title: item.titleZh, content: "（服务端返回的当时原文）", version: item.version)) }
+            deck.sheet { ConsentRecordOriginalSheet(original: ConsentRecordOriginal(title: item.titleZh, content: "（示例原文）", version: item.version)) }
             return
         }
         openingID = item.id
@@ -218,7 +222,7 @@ struct ConsentRecordScreen: View {
             let original = await source.consentRecordOriginal(item.id)
             openingID = nil
             guard let original else {
-                hub.say(C("原文没有取回，请重试", "Couldn't open the original. Try again"), haptic: .warning)
+                hub.say(C("原文加载失败，请重试", "Couldn't open the original. Try again"), haptic: .warning)
                 return
             }
             hub.pulse(.light)
@@ -284,12 +288,16 @@ enum ConsentRecordMonths {
         static func == (lhs: Month, rhs: Month) -> Bool { lhs.key == rhs.key && lhs.items == rhs.items }
     }
 
-    static var calendar: Calendar {
-        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current; return c
-    }
+    /// The sample rows' zone (Shanghai), so the sample pictures stay the same on any machine.
+    static let sampleZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+
+    /// The samples' calendar.
+    static var calendar: Calendar { CheinZone.calendar(sampleZone) }
 
     /// Keeps the server's order (newest first). Rows without a date go to one group at the end, titled 日期未知.
-    static func group(_ items: [ConsentRecordItem], now: Date) -> [Month] {
+    /// Months are those of `zone`: the phone's for live rows.
+    static func group(_ items: [ConsentRecordItem], now: Date, zone: TimeZone = CheinZone.player) -> [Month] {
+        let calendar = CheinZone.calendar(zone)
         var order: [String] = []
         var buckets: [String: [ConsentRecordItem]] = [:]
         for item in items {
@@ -320,8 +328,8 @@ enum ConsentRecordMonths {
         return C("\(parts[0])年\(parts[1])月", "\(en) \(parts[0])")
     }
 
-    static func day(_ date: Date) -> CheinCopy {
-        let c = calendar.dateComponents([.month, .day], from: date)
+    static func day(_ date: Date, zone: TimeZone = CheinZone.player) -> CheinCopy {
+        let c = CheinZone.calendar(zone).dateComponents([.month, .day], from: date)
         let en = english.shortMonthSymbols[max(0, min(11, (c.month ?? 1) - 1))]
         return C("\(c.month ?? 0)月\(c.day ?? 0)日", "\(en) \(c.day ?? 0)")
     }

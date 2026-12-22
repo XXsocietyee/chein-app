@@ -10,7 +10,7 @@ extension L13Copy {
     static let refundSignedOutTitle = CheinCopy(zh: "登录后申请退款", en: "Log in to request a refund")
     static let refundSignedOutDetail = CheinCopy(zh: "登录下单的账号，才能为这笔订单申请退款", en: "Log in with the account that placed this order to request a refund")
     static let voidTicket = CheinCopy(zh: "这张票已作废", en: "This ticket is void")
-    static let voidTicketDetail = CheinCopy(zh: "订单已退款或取消，入场码不再有效", en: "The order was refunded or cancelled, so this entry code no longer works")
+    static let voidTicketDetail = CheinCopy(zh: "订单已退款或取消，入场码不再有效", en: "The order was refunded or canceled, so this entry code no longer works")
     static let ticketSignedOutTitle = CheinCopy(zh: "入场码暂不可出示", en: "Entry code unavailable")
     static let ticketSignedOutDetail = CheinCopy(zh: "登录购票的账号后出示入场码", en: "Log in with the account that bought this ticket to show the entry code")
 }

@@ -115,7 +115,7 @@ import XCTest
         let m = try model(t, memory, current: { session }); await m.start()
         t.responses[action] = reply(raw(version: 2)); t.pauseResponse = true
         let task = Task { await self.submit(m) }
-        for _ in 0..<1000 { if t.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("t.isAwaitingResponse") { t.isAwaitingResponse }
         XCTAssertTrue(t.isAwaitingResponse); session = try owner(9002); t.resumeResponse(); await task.value
         XCTAssertEqual(m.phase, "stale"); XCTAssertNil(m.modInstallationActionReceipt)
         let record = try ModInstallationNativeRuntimeJournal(storage: memory).load(owner: owner(), realm: realm, activity: 0, topic: 71, node: 701)
@@ -194,7 +194,7 @@ import XCTest
         let old = try model(oldWire, memory, lifetime: XCTUnwrap(root.makeInteractionLifetime()), current: { session }); await old.start()
         oldWire.responses[action] = reply(raw(version: 2)); oldWire.pauseResponse = true
         let submit = Task { await self.submit(old) }
-        for _ in 0..<1000 { if oldWire.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("oldWire.isAwaitingResponse") { oldWire.isAwaitingResponse }
         XCTAssertTrue(oldWire.isAwaitingResponse); let key = old.pending?.key
         await root.load(); let fresh = try model(freshWire, memory, lifetime: XCTUnwrap(root.makeInteractionLifetime()), current: { session }); await fresh.start()
         XCTAssertEqual(fresh.pending?.key, key); XCTAssertEqual(fresh.phase, "retryable")

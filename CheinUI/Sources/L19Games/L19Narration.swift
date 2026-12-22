@@ -333,5 +333,5 @@ enum L19NarrationCopy {
     static let pause = CheinCopy(zh: "暂停旁白", en: "Pause narration")
     static let speed = CheinCopy(zh: "播放速度", en: "Playback speed")
     static let position = CheinCopy(zh: "播放位置", en: "Position")
-    static let failed = CheinCopy(zh: "录音暂时放不了", en: "The recording can’t play right now")
+    static let failed = CheinCopy(zh: "录音暂时无法播放", en: "Recording unavailable")
 }

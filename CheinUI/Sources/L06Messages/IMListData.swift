@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// Data for the one continuous 消息 list (proto/pages/channel/zz-messages.js, owner decision 12-12:
 /// "one 消息 list, no tabs; inbox and outbox together").
@@ -136,6 +137,7 @@ struct L06IMListItem: Identifiable {
 }
 
 /// Fixtures are pinned to Fri 2026-12-11 21:30, Shanghai; the clock then runs from launch, like the prototype's `now()`.
+/// Live labels are in the phone's zone (`CheinZone.player`); the pinned sample clock stays in Shanghai.
 enum L06IMListClock {
     static let zone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone.current
     static let launch = Date()
@@ -165,16 +167,23 @@ enum L06IMListClock {
         return pinned.addingTimeInterval(Date().timeIntervalSince(launch))
     }
 
+    /// The zone labels are shown in: the phone's for live data, Shanghai for the pinned samples.
+    @MainActor static var displayZone: TimeZone { live ? CheinZone.player : zone }
+
     /// The prototype's `tl()`: 刚刚 / N 分钟前 / HH:mm / 昨天 / 周X / M月D日.
+    /// A message is something that happened to the player, so live labels and their days follow the phone's zone.
     @MainActor static func label(_ date: Date) -> CheinCopy {
-        let current = now()
+        label(date, now: now(), zone: displayZone)
+    }
+
+    static func label(_ date: Date, now current: Date, zone: TimeZone) -> CheinCopy {
         let diff = current.timeIntervalSince(date)
         if diff < 60 { return CheinCopy(zh: "刚刚", en: "Just now") }
         if diff < 3600 {
             let minutes = max(1, Int((diff / 60).rounded()))
             return CheinCopy(zh: "\(minutes) 分钟前", en: "\(minutes) min ago")
         }
-        let cal = calendar
+        let cal = CheinZone.calendar(zone)
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: current)).day ?? 0
         let parts = cal.dateComponents([.month, .day, .hour, .minute, .weekday], from: date)
         if days <= 0 {

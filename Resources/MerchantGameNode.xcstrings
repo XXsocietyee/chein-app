@@ -2822,13 +2822,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This game has a newer authoritative version. Refresh."
+            "value": "This game was updated. Refresh."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本局权威版本已更新，请刷新"
+            "value": "本局已有更新，请刷新"
           }
         }
       }

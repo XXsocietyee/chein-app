@@ -1108,13 +1108,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Frozen action review"
+          "value": "Locked action preview"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "冻结操作预览"
+          "value": "已锁定的操作预览"
         }
       }
     }

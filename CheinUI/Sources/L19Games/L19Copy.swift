@@ -322,7 +322,6 @@ enum L19Copy {
     static let staminaUp = CheinCopy(zh: "体力 +1", en: "Stamina +1")
     static let choseBranch = CheinCopy(zh: "已选择", en: "Chosen")
     static let savedToCollection = CheinCopy(zh: "已记在你的收藏里", en: "Saved in your collection")
-    static let dropAsk = CheinCopy(zh: "丢掉这件东西？", en: "Drop this?")
     static let dropped = CheinCopy(zh: "已丢弃", en: "Dropped")
     static let solveStop = CheinCopy(zh: "记下这一站", en: "Mark this stop")
     static let photoNoted = CheinCopy(zh: "已记下这一站的照片", en: "This stop's photo is kept")

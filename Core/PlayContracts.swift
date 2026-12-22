@@ -24,6 +24,23 @@ public struct PlayNodeExternalGameBinding: Decodable, Equatable, Sendable {
     }
 }
 
+/// QA-097: the server's record of a stop's special game (`advancedGameState` in play/nodes). Read-only.
+/// A missing, null or unknown value decodes to nil, which means "not told": the app behaves as before.
+public enum PlayAdvancedGameState: String, Equatable, Sendable {
+    case notStarted = "NOT_STARTED"
+    case started = "STARTED"
+    case completed = "COMPLETED"
+    case failed = "FAILED"
+    case timedOut = "TIMED_OUT"
+
+    /// Tolerant mapping of the raw wire text. Unknown text is nil.
+    public static func parse(_ raw: String?) -> PlayAdvancedGameState? {
+        guard let raw else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return PlayAdvancedGameState(rawValue: text)
+    }
+}
+
 /// Optional facts stay optional: missing completion, arrival, XP or duration is not zero.
 /// Strings are plain server text, never Markdown/HTML, instructions or navigation.
 public struct PlayNode: Decodable, Equatable, Identifiable {
@@ -109,6 +126,11 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     /// the server did not send the field at all.
     public let merchantID: Int?
     public let merchantKnown: Bool
+    /// QA-097: what the server recorded for this stop's special game. Nil when not told (older server, other stop).
+    public let advancedGameState: PlayAdvancedGameState?
+    /// QA-097: the recorded special-game session (same id as `sessionId` from /api/play/advanced/start).
+    /// Nil when missing, null, malformed or not positive.
+    public let advancedGameSessionID: Int?
 
     private enum CodingKeys: String, CodingKey {
         case nodeId, name, npc, address, latitude, longitude, sortId, done, arrived, selfReported, hasGame, gameDone, locked, validationMethod
@@ -118,6 +140,7 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         case unlockAfterNodeId, chapterId, xp, puzzleScore, completionMode, sensorType, advancedConfigJson, externalGame
         case imgUrl, imgHidden, storyImg, visited, visitTime, visitCheck, visitRadius, storyLocked, visitedByTeam
         case fragmentText, medalName, medalImg, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId, merchantId
+        case advancedGameState, advancedGameSessionId
     }
     private enum ServiceCapacityKeys: String, CodingKey { case perHour }
     public init(from decoder: Decoder) throws {
@@ -197,6 +220,16 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         couponID = (try? c.playInt(.couponId)) ?? nil
         merchantID = (try? c.playInt(.merchantId)) ?? nil
         merchantKnown = c.contains(.merchantId)
+        // QA-097: additive and read-only. A bad value never fails the node; it counts as not told.
+        let rawGameState: String? = (try? c.decodeIfPresent(String.self, forKey: .advancedGameState)) ?? nil
+        advancedGameState = PlayAdvancedGameState.parse(rawGameState)
+        let rawGameSession: Int? = (try? c.playInt(.advancedGameSessionId)) ?? nil
+        if let rawGameSession, rawGameSession > 0 { advancedGameSessionID = rawGameSession } else { advancedGameSessionID = nil }
+    }
+    /// QA-097: the session to read back when the stop page opens. Nil for NOT_STARTED, not told, or no id.
+    public var recordedAdvancedSessionID: Int? {
+        guard let state = advancedGameState, state != .notStarted else { return nil }
+        return advancedGameSessionID
     }
     public var hasAdvancedPrerequisite: Bool {
         guard let advancedConfig else { return false }

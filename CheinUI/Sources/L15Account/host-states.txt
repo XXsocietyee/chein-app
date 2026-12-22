@@ -1,4 +1,5 @@
 settings@howto
+privacy@usage-on
 app-update@normal
 support-requests@steps
 my-data-copy@confirm

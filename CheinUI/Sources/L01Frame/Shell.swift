@@ -1011,7 +1011,7 @@ struct InviteSheet: View {
                 .frame(minHeight: CheinSpace.rowHeight)
             }
             Button {
-                session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "暂时没有邀请链接", en: "No invite link right now"))
+                session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "暂无邀请链接", en: "No invite link yet"))
             } label: {
                 HStack {
                     L01Text(CheinCopy(zh: "chein.cn/i/\(session.channelServer)x7Kz", en: "chein.cn/i/\(session.channelServer)x7Kz"))
@@ -1194,7 +1194,7 @@ private struct L01SheetStack: ViewModifier {
     }
 }
 
-private struct L01Popups: ViewModifier {
+struct L01Popups: ViewModifier {
     let active: Bool
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang

@@ -95,12 +95,12 @@ final class K60MediaAssetContractTests: XCTestCase {
         XCTAssertEqual(first.reviewState, .rejected)
         XCTAssertEqual(first.reviewReason, "画面含联系方式")
         XCTAssertEqual(first.mediaType, .image)
-        XCTAssertEqual(first.uploadDate, "2026-11-20")
+        XCTAssertEqual(first.uploadDate(in: TimeZone(identifier: "Asia/Shanghai")!), "2026-11-20")  // a phone on Beijing time
         XCTAssertEqual(page.rows[1].reviewState, .hold)
         XCTAssertEqual(page.rows[1].mediaType, .audio)
-        XCTAssertEqual(page.rows[1].uploadDate, "2025-11-25")
+        XCTAssertEqual(page.rows[1].uploadDate(in: TimeZone(identifier: "Asia/Shanghai")!), "2025-11-25")
         XCTAssertEqual(page.rows[2].mediaType, .other)
-        XCTAssertEqual(page.rows[2].uploadDate, "")
+        XCTAssertEqual(page.rows[2].uploadDate(in: TimeZone(identifier: "Asia/Shanghai")!), "")
         XCTAssertFalse(page.hasMore)
         XCTAssertNil(page.nextCursor)
     }
@@ -137,7 +137,7 @@ final class K60MediaAssetContractTests: XCTestCase {
         XCTAssertEqual(status.asset.reviewState, .unavailable)
         XCTAssertEqual(status.asset.reviewReason, "原文件已失效")
         XCTAssertEqual(status.asset.mediaType, .model3D)
-        XCTAssertEqual(status.asset.uploadDate, "2026-11-20")
+        XCTAssertEqual(status.asset.uploadDate(in: TimeZone(identifier: "Asia/Shanghai")!), "2026-11-20")  // a phone on Beijing time
     }
 
     func testStatusForAnotherAssetIsMalformed() async throws {

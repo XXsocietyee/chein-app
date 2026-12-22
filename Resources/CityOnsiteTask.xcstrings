@@ -123,7 +123,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结规则版本"
+            "value": "规则版本"
           }
         },
         "en": {
@@ -191,7 +191,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结资格与配置"
+            "value": "本轮规则"
           }
         },
         "en": {
@@ -229,7 +229,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此冻结版本没有受支持的现场执行器。仅有标题和步骤不等于可执行任务；远程现场任务不会降级为现场。"
+            "value": "本轮暂无现场任务。"
           }
         }
       }
@@ -661,7 +661,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取真实冻结任务与团队状态。"
+            "value": "任务与队伍状态已是最新。"
           }
         },
         "en": {

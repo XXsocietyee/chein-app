@@ -622,13 +622,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result could not be read. The original number and text are kept; try reading again."
+            "value": "The result couldn’t be loaded. The reference number and your text are kept; try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果读取失败，保留原号和冻结输入，请重试读取。"
+            "value": "结果加载失败。编号和填写内容已保留，请重试。"
           }
         }
       }
@@ -690,13 +690,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original appeal result is not confirmed. The original number and text are kept; not found does not mean not submitted."
+            "value": "The appeal result isn’t confirmed yet. The reference number and your text are kept; not found doesn’t mean it wasn’t submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原申诉结果未确认，保留原号和冻结输入；查无不代表未提交。"
+            "value": "申诉结果待确认。编号和填写内容已保留；查不到不代表未提交。"
           }
         }
       }

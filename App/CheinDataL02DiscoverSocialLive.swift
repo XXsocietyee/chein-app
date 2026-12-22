@@ -412,7 +412,8 @@ import L02Discover
 }
 
 /// QA-156: inbox times as the mini-program shows them (刚刚 / N 分钟前 / HH:mm / 昨天 / M月d日 / yyyy/M/d) instead of the raw
-/// server text. A time without an offset is Asia/Shanghai wall clock, like the other server times.
+/// server text. A time without an offset is read as Beijing wall clock, like the other server times; it is shown in the
+/// phone's zone (`CheinZone` rule 1: a notification happened to the player).
 enum L02NoticeTime {
     private static let shanghai = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
 
@@ -436,18 +437,17 @@ enum L02NoticeTime {
         return nil
     }
 
-    static func text(_ date: Date, english: Bool, now: Date = Date()) -> String {
+    static func text(_ date: Date, english: Bool, now: Date = Date(), zone: TimeZone = CheinZone.player) -> String {
         let seconds = now.timeIntervalSince(date)
         if seconds >= 0, seconds < 60 { return english ? "Just now" : "刚刚" }
         if seconds >= 0, seconds < 3600 {
             let minutes = Int(seconds / 60)
             return english ? "\(minutes) min ago" : "\(minutes) 分钟前"
         }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = shanghai
+        let calendar = CheinZone.calendar(zone)
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
-        clock.timeZone = shanghai
+        clock.timeZone = zone
         if calendar.isDate(date, inSameDayAs: now) {
             clock.dateFormat = "HH:mm"
             return clock.string(from: date)
