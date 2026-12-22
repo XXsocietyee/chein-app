@@ -268,6 +268,11 @@ public protocol L19CityPlayData: AnyObject {
     func l19InviteDecline(inviteID: String) async -> L19CityResult<Bool>
     /// `POST /api/play/invites/{id}/cancel`.
     func l19InviteCancel(inviteID: String) async -> L19CityResult<Bool>
+
+    /// `POST /api/play/people/{personRef}/block`. A `personRef` is not a member id, so the app's own block route is not used.
+    func l19PersonBlock(personRef: String) async -> L19CityResult<Bool>
+    /// `POST /api/play/people/{personRef}/report {reason, note?}`; `reason` is a `CheinReportReason` code.
+    func l19PersonReport(personRef: String, reason: String, note: String?) async -> L19CityResult<Bool>
 }
 
 // MARK: - Reading the answers
@@ -534,6 +539,14 @@ public final class L19CityPlaySample: L19CityPlayData {
         if let failure { return .failure(failure) }
         sent = sent.filter { $0.value.inviteID != inviteID }
         return .success(true)
+    }
+
+    public func l19PersonBlock(personRef: String) async -> L19CityResult<Bool> {
+        failure.map { .failure($0) } ?? .success(true)
+    }
+
+    public func l19PersonReport(personRef: String, reason: String, note: String?) async -> L19CityResult<Bool> {
+        failure.map { .failure($0) } ?? .success(true)
     }
 
     private static func person(_ ref: String, _ name: String, _ relation: L19CityRelation) -> L19CityPerson {

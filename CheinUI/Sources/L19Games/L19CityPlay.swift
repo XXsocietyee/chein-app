@@ -143,6 +143,9 @@ public final class L19CityPlay: ObservableObject {
         case tryAgain
         /// The answer did not come in time; the same request is sent again on 重试.
         case unsure
+        case blocked
+        case reported
+        case safetyFailed
     }
 
     @Published public private(set) var available = false
@@ -169,6 +172,8 @@ public final class L19CityPlay: ObservableObject {
     @Published public private(set) var joined = 0
     /// A create whose answer did not come: 重试 sends the same request id.
     @Published public private(set) var createPending = false
+    /// 拉黑 and 举报 for people in the list. A 404 from either route hides both entries until the next sign-in.
+    @Published public private(set) var safetyAvailable = true
 
     private var data: (any L19CityPlayData)?
     private var flagOn = false
@@ -184,6 +189,8 @@ public final class L19CityPlay: ObservableObject {
     private var inviteRequests: [String: UUID] = [:]
     /// Invite ids the pill already showed, so it shows each once.
     private var announced: Set<String> = []
+    /// People this player blocked in this visit: hidden at once, before the next presence answer leaves them out.
+    private var blockedRefs: Set<String> = []
 
     init() {}
 
@@ -221,6 +228,12 @@ public final class L19CityPlay: ObservableObject {
         }
     }
 
+    /// For lane city-messages: connects the registered live client (or, in DEBUG builds without one, the sample) so that
+    /// `available` can turn true before the channel button is in the bar.
+    public func prepare() {
+        resolveData()
+    }
+
     /// The app's live client, or in DEBUG builds without one the sample.
     func resolveData() {
         guard data == nil else { return }
@@ -251,6 +264,8 @@ public final class L19CityPlay: ObservableObject {
         createRequest = nil
         inviteRequests = [:]
         announced = []
+        safetyAvailable = true
+        blockedRefs = []
     }
 
     /// A route answered 404 or `CREW_OFF`: hide everything until the next sign-in.
@@ -359,9 +374,9 @@ public final class L19CityPlay: ObservableObject {
     private func apply(_ presence: L19CityPresence) {
         asked = presence.asked
         if visibleToSend == nil { visible = presence.visible }
-        people = presence.people
+        people = presence.people.filter { !blockedRefs.contains($0.personRef) }
         count = presence.count
-        slots = L19CityPlayRules.slots(previous: slots, people: presence.people)
+        slots = L19CityPlayRules.slots(previous: slots, people: people)
         let now = Date()
         invites = presence.invites.filter { $0.expiresAt > now }
         if let newest = invites.last(where: { !announced.contains($0.inviteID) }) {
@@ -642,5 +657,51 @@ public final class L19CityPlay: ObservableObject {
 
     public func clearNotice() {
         notice = nil
+    }
+
+    // MARK: - Block and report (long press on a person, or the person's ⋯)
+
+    /// 拉黑: the person is gone from this screen at once; both sides stop seeing each other (server rule).
+    public func block(_ person: L19CityPerson) {
+        guard let data, available, safetyAvailable else { return }
+        notice = nil
+        let stamp = generation
+        Task {
+            let answer = await data.l19PersonBlock(personRef: person.personRef)
+            guard self.generation == stamp else { return }
+            switch answer {
+            case .success:
+                self.blockedRefs.insert(person.personRef)
+                self.people.removeAll { $0.personRef == person.personRef }
+                self.slots[person.personRef] = nil
+                self.sent[person.personRef] = nil
+                self.notice = .blocked
+            case .failure(.off):
+                self.safetyAvailable = false
+            case .failure(.signedOut):
+                self.fail(.signedOut)
+            case .failure:
+                self.notice = .safetyFailed
+            }
+        }
+    }
+
+    /// 举报 with one of the fixed reasons (`CheinReportReason` code) and an optional note.
+    public func report(_ person: L19CityPerson, reason: String, note: String? = nil) {
+        guard let data, available, safetyAvailable else { return }
+        notice = nil
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stamp = generation
+        Task {
+            let answer = await data.l19PersonReport(personRef: person.personRef, reason: reason,
+                                                    note: (trimmed?.isEmpty ?? true) ? nil : trimmed)
+            guard self.generation == stamp else { return }
+            switch answer {
+            case .success: self.notice = .reported
+            case .failure(.off): self.safetyAvailable = false
+            case .failure(.signedOut): self.fail(.signedOut)
+            case .failure: self.notice = .safetyFailed
+            }
+        }
     }
 }
