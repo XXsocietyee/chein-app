@@ -73,14 +73,20 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
     private let post: ([AnalyticsQueuedEvent]) async -> Bool
     /// False once the session that built this client is gone; late replies then touch nothing.
     private let isCurrent: () -> Bool
+    /// st-privacy: the 使用数据 switch (`PrivacyAnalyticsGate`). False refuses new events; flush also waits while a
+    /// signed-out choice is still unsent. Defaults to always-on so existing callers and tests keep their behaviour.
+    private let mayTrack: () -> Bool
+    private let mayFlush: () -> Bool
     private let now: () -> Date
     private let sessionID: String
     private var sequence = 0
     private var flushing = false
 
     public init(accountID: Int, store: any AnalyticsQueueStoring, isCurrent: @escaping () -> Bool,
-                now: @escaping () -> Date = Date.init, post: @escaping ([AnalyticsQueuedEvent]) async -> Bool) {
+                now: @escaping () -> Date = Date.init, mayTrack: @escaping () -> Bool = { true },
+                mayFlush: @escaping () -> Bool = { true }, post: @escaping ([AnalyticsQueuedEvent]) async -> Bool) {
         self.accountID = accountID; self.store = store; self.isCurrent = isCurrent; self.now = now; self.post = post
+        self.mayTrack = mayTrack; self.mayFlush = mayFlush
         sessionID = "s_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     }
 
@@ -108,7 +114,7 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
     @discardableResult
     public func track(_ eventName: String, bizType: String = "", bizID: Int? = nil, pagePath: String,
                       properties: [String: PlayWireValue] = [:], idempotencyKey: String? = nil) -> Bool {
-        guard Self.allowedEvents.contains(eventName), isCurrent(), var queue = store.load(accountID: accountID),
+        guard Self.allowedEvents.contains(eventName), isCurrent(), mayTrack(), var queue = store.load(accountID: accountID),
               queue.count < Self.maxQueue else { return false }
         sequence += 1
         let date = now()
@@ -128,13 +134,17 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         return true
     }
 
+    /// st-privacy: 使用数据 turned off. Waiting events are dropped, never sent later. False when the store did not save.
+    @discardableResult
+    public func dropQueued() -> Bool { store.save([], accountID: accountID) }
+
     /// `flush`: drain in batches; each queued event is tried at most once per flush; an acknowledged batch leaves the queue.
     public func flush() async {
-        guard !flushing, isCurrent() else { return }
+        guard !flushing, isCurrent(), mayFlush() else { return }
         flushing = true
         defer { flushing = false }
         var attempted: [AnalyticsQueuedEvent] = []
-        while isCurrent() {
+        while isCurrent(), mayFlush() {
             guard let latest = store.load(accountID: accountID) else { return }
             var tried = attempted
             let batch = Array(latest.filter { event in

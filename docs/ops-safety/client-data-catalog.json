@@ -556,6 +556,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "Core/PrivacyAnalyticsPreference.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "使用数据 switch (st-privacy): one Bool per account (privacy_analytics_member_v1:<account>) and one signed-out choice with an unsent flag (privacy_analytics_device_v1, privacy_analytics_device_unsent_v1); no identifiers, no event content",
+      "retention": "待隐私评审确定 / pending privacy review",
+      "deletion": "设备选择在登录后发送成功即删除；按账号的值未在注销时清理 / device choice removed once sent after sign-in; per-account value not cleared at deregistration (not verified)"
+    },
+    {
       "file": "Core/AppPreferences.swift",
       "kinds": [
         "userDefaults"
