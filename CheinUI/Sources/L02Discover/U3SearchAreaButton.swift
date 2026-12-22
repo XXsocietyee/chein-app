@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -8,6 +9,12 @@ enum U3SearchAreaCopy {
     static let title = CheinCopy(zh: "搜这一片", en: "Search this area")
     static let ready = CheinCopy(zh: "可以搜这一片", en: "You can search this area")
     static let nothing = CheinCopy(zh: "这一片还没有", en: "Nothing here yet")
+}
+
+enum U3SearchAreaCapability {
+    /// The live read (`L02LiveSearchQuery`) has no centre or radius yet, so a live page would search the chosen area and
+    /// not the visible one. Until it has, neither this button nor the older pill shows there.
+    static var visibleArea: Bool { CheinData.samplesAllowed }
 }
 
 enum U3SearchAreaMetric {
@@ -81,6 +88,8 @@ struct U3SearchAreaModifier: ViewModifier {
     /// The camera centre in points; the drawn map's own pan is clamped, this is not.
     @State private var center: CGPoint = .zero
     @State private var dragStart: CGPoint?
+    /// The finger moves the map, not a card list or the filter: the page's own `pan` changed during this drag.
+    @State private var dragsMap = false
     @State private var clock = Date.timeIntervalSinceReferenceDate
     @State private var taps = 0
 
@@ -101,7 +110,11 @@ struct U3SearchAreaModifier: ViewModifier {
             .onAppear { if ready { firstLoad() } }
             .onChange(of: legacyButton) { _, on in if on { legacyButton = false } }
             .onChange(of: pan) { _, now in
-                guard dragStart == nil, !model.isSearching, now == .zero else { return }
+                if dragStart != nil {
+                    dragsMap = true
+                    return
+                }
+                guard !model.isSearching, now == .zero else { return }
                 center = .zero
                 report(moving: false)
             }
@@ -116,13 +129,19 @@ struct U3SearchAreaModifier: ViewModifier {
         DragGesture(minimumDistance: CheinRadius.xs)
             .onChanged { value in
                 let start = dragStart ?? center
-                if dragStart == nil { dragStart = center }
+                if dragStart == nil {
+                    dragStart = center
+                    dragsMap = false
+                }
+                guard dragsMap else { return }
                 center = CGPoint(x: start.x - value.translation.width, y: start.y - value.translation.height)
                 report(moving: true)
             }
             .onEnded { value in
                 let start = dragStart ?? center
                 dragStart = nil
+                guard dragsMap else { return }
+                dragsMap = false
                 center = CGPoint(x: start.x - value.translation.width, y: start.y - value.translation.height)
                 report(moving: false)
             }
@@ -136,7 +155,7 @@ struct U3SearchAreaModifier: ViewModifier {
     }
 
     private func report(moving: Bool) {
-        guard let viewport else { return }
+        guard U3SearchAreaCapability.visibleArea, let viewport else { return }
         let t = now()
         model.camera(viewport, moving: moving, now: t)
         clock = t
