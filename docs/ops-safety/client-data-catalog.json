@@ -447,6 +447,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/RoamShareLinkRow.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "#700: reads and sets the device-local Bool roam.share.revokePending.<accountID> (RoamShareRevokePending in AppSessionRoamConsent): the player asked to stop sharing walks and the server has not confirmed it yet. While it is true no new share link is made. Holds no route, place or link",
+      "retention": "Device-local, one per account, until the server confirms the stop or the app is deleted",
+      "deletion": "Set to false when the stop is confirmed; removed with the app's UserDefaults. Not cleared on logout, so that the stop is still retried for the same account"
+    },
+    {
       "file": "App/SearchMapComponents.swift",
       "kinds": [
         "keychain"
