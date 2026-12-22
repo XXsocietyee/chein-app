@@ -2014,9 +2014,24 @@ struct PlayThemeMusicKey: Equatable {
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
+            // QA-097: on return, show what the server recorded for this stop's special game. A read only, never start.
+            .task(id: node?.recordedAdvancedSessionID) { await restoreRecordedAdvanced() }
             .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
     }
 
+
+    /// QA-097: reads the session play/nodes named for this stop (no request when NOT_STARTED or not told).
+    /// COMPLETED with the base task ready opens the plain question, as 继续 does today. A failed read changes nothing.
+    private func restoreRecordedAdvanced() async {
+        guard let advanced, let node, node.hasAdvancedPrerequisite else { return }
+        guard let sessionID = node.recordedAdvancedSessionID else { return }
+        let told = node.advancedGameState
+        let context = model.interactionContext
+        let restored = await advanced.restoreRecorded(sessionID: sessionID)
+        guard PlayAdvancedRecordedRestore.opensBaseTask(told: told, restored: restored) else { return }
+        guard let restored else { return }
+        try? model.acceptAdvanced(restored, context: context)
+    }
 
     @ViewBuilder
     private func nodeList(context: PlayInteractionContext?) -> some View {
