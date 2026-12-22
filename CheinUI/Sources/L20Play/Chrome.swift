@@ -391,7 +391,6 @@ struct PButton: View {
                 haptic: haptic,
                 action: action
             )
-            .opacity(enabled ? 1 : PButton.disabledOpacity)
             if !enabled, let reason, !reason.isEmpty {
                 Txt(reason, style: .footnote, role: .secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -418,7 +417,6 @@ struct GateButton: View {
                     haptic: haptic,
                     action: action
                 )
-                .opacity(ready ? 1 : PButton.disabledOpacity)
                 .accessibilityHint(Text(ready ? "" : L20Copy.s(missing).text(lang)))
                 if !ready {
                     Color.clear

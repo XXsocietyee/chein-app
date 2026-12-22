@@ -752,7 +752,6 @@ struct CityStampPage: View {
                 session.say(L04Copy.stampSaved)
                 session.pop()
             }
-            .opacity(revealed ? 1 : 0.4)
         }
     }
 
