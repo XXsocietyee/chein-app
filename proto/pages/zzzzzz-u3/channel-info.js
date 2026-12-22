@@ -61,11 +61,15 @@
     return CH.u3ci[c.id];
   };
   const SMALL = { roster: ['u3-zhou', 'u3-lin', 'me'], count: 3, photos: 6 };
+  // a team's own chat: leaving the chat is not leaving the team, so there is no 退出群聊 and no 管理 here; both live on team-detail
+  const TEAM = { team: true, name: '外滩夜行 2 队', club: '', clubName: '', notice: '' };
   const view = (ctx) => {
     const r = rec(ctx.params);
+    if (ctx.state === 'team') return Object.assign({}, r, SMALL, TEAM, { admins: ['u3-zhou'] });
     return ctx.state === 'small-group' ? Object.assign({}, r, SMALL, { admins: r.admins.filter((k) => SMALL.roster.includes(k)) }) : r;
   };
   const roleOf = (ctx, r) => {
+    if (r.team) return 'member';
     if (ctx.state === 'owner') return 'owner';
     if (ctx.state === 'admin') return 'admin';
     if (ctx.state === 'normal' || ctx.state === 'small-group') {
@@ -218,7 +222,7 @@
 
   const info = P.pages['channel-info'];
   Object.assign(info, {
-    states: ['normal', 'admin', 'owner', 'small-group', 'loading', 'error', 'no-permission', 'signed-out'],
+    states: ['normal', 'admin', 'owner', 'small-group', 'team', 'loading', 'error', 'no-permission', 'signed-out'],
     large: false,
     nav: (ctx) => {
       const ok = !['loading', 'error', 'no-permission', 'signed-out'].includes(ctx.state);
@@ -227,7 +231,7 @@
       return {
         title: '', clear: true,
         right: ok ? (role !== 'member' ? [{ text: '管理', label: '管理', on: { push: 'channel-manage', params: JSON.stringify({ id: r.id }), pstate: role === 'owner' ? 'owner' : 'normal' } }] : [])
-          .concat([{ icon: 'u3share', label: '分享', on: { sheet: 'share' } }]) : [],
+          .concat(r.team ? [] : [{ icon: 'u3share', label: '分享', on: { sheet: 'share' } }]) : [], // a team's chat has no public link
       };
     },
     sheets: {
@@ -261,7 +265,7 @@
       CH.u3ciCur = r.id; CH.u3ciCtx = { state: ctx.state, params: ctx.params };
       const ps = { id: r.id };
       const muted = r.notify !== 'all';
-      const sub = r.clubName ? `${r.count} 人 · <button data-push="club-detail" data-params='${J({ id: r.club })}'>${esc(r.clubName)}</button>` : `${r.count} 人`;
+      const sub = r.team ? `${r.count} 人 · 队伍` : r.clubName ? `${r.count} 人 · <button data-push="club-detail" data-params='${J({ id: r.club })}'>${esc(r.clubName)}</button>` : `${r.count} 人`;
       return `${cluster(r)}
         <div class="u3-nm"><span data-hero-title>${esc(r.name)}</span><small>${sub}</small></div>
         <div class="u3-qa">
@@ -270,9 +274,10 @@
           <button data-chanact="u3ciPin" data-chanarg='${J(ps)}' aria-pressed="${r.pinned}">${ic('thumb', 20)}<span>${r.pinned ? '已置顶' : '置顶'}</span></button>
           <button data-sheet="u3ciMembers">${ic('people', 20)}<span>成员</span></button>
         </div>
+        ${r.team ? `<div class="u3-g"><button class="r" data-push="team-detail">队伍详情<em>${ic('chev', 14)}</em></button></div>` : ''}
         ${r.notice ? `<div class="u3-g"><button class="r nt" data-sheet="u3ciNotice"><b>公告</b><small>${esc(r.notice)}</small></button></div>` : ''}
         <div class="u3-g"><button class="r" data-sheet="u3ciPhotos">照片<em>${r.photos} ${ic('chev', 14)}</em></button>${r.photos ? `<div class="u3-strip">${PHOTOS.slice(0, Math.min(r.photos, 6)).map((src, i) => `<button data-sheet="u3ciPhotos" aria-label="照片 ${i + 1}"><img src="${src}" alt=""></button>`).join('')}</div>` : ''}</div>
-        <div class="u3-g"><button class="r red" data-push="report">举报</button>${role === 'owner' ? '' : `<button class="r red" data-chanact="u3ciLeave" data-chanarg='${J(ps)}'>退出群聊</button>`}</div>
+        <div class="u3-g"><button class="r red" data-push="report">举报</button>${role === 'owner' || r.team ? '' : `<button class="r red" data-chanact="u3ciLeave" data-chanarg='${J(ps)}'>退出群聊</button>`}</div>
         <div style="height:40px"></div>`;
     },
     bind: (root, ctx) => {
@@ -286,7 +291,7 @@
   });
   const memberRow = (r, k, role) => {
     const p = who(k);
-    const tag = k === r.owner ? '群主' : r.admins.includes(k) ? '管理员' : '';
+    const tag = k === r.owner ? (r.team ? '队长' : '群主') : r.admins.includes(k) ? '管理员' : '';
     const canManage = role !== 'member' && k !== 'me' && k !== r.owner && !(role === 'admin' && r.admins.includes(k));
     return `<div class="u3-mr" data-name="${esc(p.name)}" data-u3-k="${esc(k)}" ${k === 'me' ? 'data-tab="me"' : `data-chanact="profile" data-chanarg='${J(k)}'`} role="button" tabindex="0">${face(k, 40)}<div class="tx"><b>${esc(p.name)}${k === 'me' ? '（我）' : ''}</b>${tag ? `<span>${tag}</span>` : ''}</div>${canManage ? `<button class="mo" aria-label="管理 ${esc(p.name)}" data-chanact="u3ciMemberMenu" data-chanarg='${J({ id: r.id, k })}'>${ic('more', 20)}</button>` : ''}</div>`;
   };
