@@ -55,6 +55,7 @@ import QuestifyCore
         guard let owner = recorder() else { onChange(); return }
         owner.onChange = { [weak self] in self?.changed() }
         ActiveSessionStore.shared.setRoamScreenVisible(true)
+        L03FogMemoryLive.shared.load(session: session) // ui-1 fog-memory: earlier walks, background read
         owner.setForeground(foreground)
         owner.prepare()
         changed()
@@ -311,13 +312,17 @@ extension L03RoamWalkLive: L03RoamMapSurface {
     func walkMap(_ scene: L03WalkMapScene, onPlace: @escaping @MainActor (String) -> Void) -> AnyView {
         let record: RoamLiveRecord? = controller?.record
         let fog: FogPresentation? = RoamLiveFogProjection.make(record: record, owner: record?.clientSessionKey).map { FogPresentation($0) }
-        return AnyView(L03WalkRealMap(scene: scene, fog: fog, onPlace: onPlace))
+        return AnyView(L03WalkRealMap(scene: scene, fog: fog, memory: L03FogMemoryLive.shared,
+                                      identity: session?.roamTileMemoryReader.identity, onPlace: onPlace))
     }
 }
 
 private struct L03WalkRealMap: View {
     let scene: L03WalkMapScene
     let fog: FogPresentation?
+    /// ui-1 fog-memory: earlier walks' tiles for `identity` only (L03FogMemoryOverlay in CheinDataL03RoamLiveLive.swift).
+    @ObservedObject var memory: L03FogMemoryLive
+    let identity: RoamExperienceIdentity?
     let onPlace: @MainActor (String) -> Void
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selection: String?
@@ -346,11 +351,8 @@ private struct L03WalkRealMap: View {
                 .mapControls { MapCompass() }
                 .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
                 .overlay {
-                    if let fog {
-                        FogMapOverlay(fog: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
+                    L03FogMemoryOverlay(today: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision,
+                                        memory: memory, identity: identity)
                 }
                 .onChange(of: selection) { _, id in
                     guard let id else { return }

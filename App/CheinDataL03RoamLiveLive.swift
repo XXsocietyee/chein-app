@@ -1,4 +1,7 @@
 import Foundation
+import Combine
+import SwiftUI
+import MapKit
 import CheinRoute
 import CheinDesign
 import L03RoamLive
@@ -314,5 +317,167 @@ import QuestifyCore
         CheinData.register(L03RoamWalkData.self, walk)
         // roam-session map: the 漫游 tab's MapKit map, fed by the same recorder (fog = this walk's tiles).
         CheinData.register(L03RoamMapSurface.self, walk)
+    }
+}
+
+// MARK: fog memory (ui-1 lane fog-memory, design/ui1-1222 · ui1-play B2)
+
+/// Earlier walks on the walk map: every page of `GET api/roam/tiles/page` (Core `RoamTileMemoryReader`, owner-scoped),
+/// merged through Core `PersonalFogLedger` (owner check, forward-only cursor) into one `FogCellBitmap`.
+/// - Read in the background after the walk map is up; never blocks the map or the walk.
+/// - Memory only: nothing is written to disk.
+/// - A read error keeps nothing and shows nothing: the map draws only today's walk. The next walk page appear retries.
+/// - Sign-out and account change clear the tiles at once; the map also draws them only for the identity that read them.
+@MainActor final class L03FogMemoryLive: ObservableObject {
+    static let shared = L03FogMemoryLive()
+    /// The route allows 1...2000 per page (`RoamTileMemoryReadRoute`).
+    static let pageSize = 2000
+    /// Guard against a server that never ends: 500 pages = 1,000,000 tiles. A cursor that stops moving ends earlier.
+    static let maxPages = 500
+
+    @Published private(set) var cells = FogCellBitmap()
+    /// Bumps whenever `cells` changes, so the fog mask cache rebuilds.
+    @Published private(set) var revision = 0
+    private(set) var owner: RoamExperienceIdentity?
+    private var work: Task<Void, Never>?
+    private var complete = false
+    private var accountWatch: AnyCancellable?
+    private weak var watched: AppSession?
+
+    /// The tiles for the identity signed in now; nil for any other identity or when nothing was read.
+    func cells(for identity: RoamExperienceIdentity?) -> FogCellBitmap? {
+        guard let identity, identity == owner, complete, !cells.isEmpty else { return nil }
+        return cells
+    }
+
+    func clear() {
+        work?.cancel(); work = nil
+        owner = nil; complete = false
+        if !cells.isEmpty { cells = FogCellBitmap(); revision &+= 1 }
+    }
+
+    /// Called when the walk page appears (the map is up). Starts one background read per identity.
+    func load(session: AppSession?) {
+        guard let session else { clear(); return }
+        watchAccount(session)
+        guard session.account != nil else { clear(); return }
+        let reader: RoamTileMemoryReader = session.roamTileMemoryReader
+        guard let identity = reader.identity, reader.isConfigured else { clear(); return }
+        if identity != owner { clear(); owner = identity }
+        guard work == nil, !complete else { return }
+        work = Task(priority: .utility) { [weak self] in
+            // Let the map draw its first frames before the first request.
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            await self?.readAll(reader: reader, identity: identity)
+        }
+    }
+
+    /// `account` publishes in willSet: re-check on the next main-loop turn, after the new account is set.
+    private func watchAccount(_ session: AppSession) {
+        guard watched !== session else { return }
+        watched = session
+        accountWatch = session.$account
+            .map { $0?.id }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak session] _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    let now: RoamExperienceIdentity? = session?.account == nil ? nil : session?.roamTileMemoryReader.identity
+                    if now == nil || now != self.owner { self.clear() }
+                }
+            }
+    }
+
+    private func readAll(reader: RoamTileMemoryReader, identity: RoamExperienceIdentity) async {
+        defer { if owner == identity { work = nil } }
+        let scope: String = "\(identity.scope.market)|\(identity.scope.accountID)|\(identity.scope.namespace)|\(identity.epoch)"
+        guard var ledger = try? PersonalFogLedger(ownerScope: String(scope.prefix(256))) else { return }
+        var after = 0
+        do {
+            for _ in 0..<Self.maxPages {
+                let page: RoamTileMemoryPage = try await reader.tilePage(afterID: after, limit: Self.pageSize)
+                guard !Task.isCancelled, owner == identity, reader.identity == identity else { return }
+                try ledger.applyServerPage(owner: ledger.ownerScope, cells: page.tiles, nextCursor: page.nextAfterId)
+                if !page.hasMore || page.nextAfterId <= after { break }
+                after = page.nextAfterId
+            }
+        } catch {
+            // Read error, malformed page or account change mid-read: keep nothing, show nothing.
+            return
+        }
+        guard !Task.isCancelled, owner == identity, reader.identity == identity else { return }
+        var bitmap = FogCellBitmap()
+        for cell in ledger.confirmed { try? bitmap.insert(cell) }
+        cells = bitmap
+        complete = true
+        revision &+= 1
+    }
+}
+
+/// The walk map's fog with earlier walks: one fog layer whose cut-out is today's walk plus the earlier tiles, and over
+/// it one flat step layer whose cut-out is today's walk only, so earlier ground reads one step darker than today's.
+/// Each layer is one Canvas over a merged mask of the visible window (`FogViewportLayer` → `FogMaskCache`), however many
+/// tiles there are. 迷雾 off draws no fog at all (recording goes on); 以前走亮的地方 off draws today's fog as before.
+struct L03FogMemoryOverlay: View {
+    let today: FogPresentation?
+    let proxy: MapProxy
+    let size: CGSize
+    /// Changes on every camera tick so this body re-reads the projection.
+    let cameraRevision: Int
+    @ObservedObject var memory: L03FogMemoryLive
+    let identity: RoamExperienceIdentity?
+    @AppStorage(L03FogDisplay.fogKey) private var fogOn = true
+    @AppStorage(L03FogDisplay.earlierKey) private var earlierOn = true
+
+    /// Earlier ground keeps this much of the fog (design: mask #383838 over a .92 fog, about a fifth).
+    static let stepOpacity = 0.2
+
+    private func viewport() -> FogMercatorWindow? {
+        guard let nw = proxy.convert(.zero, from: .local), let se = proxy.convert(CGPoint(x: size.width, y: size.height), from: .local),
+              let a = RoamCoordinate(latitude: nw.latitude, longitude: nw.longitude),
+              let b = RoamCoordinate(latitude: se.latitude, longitude: se.longitude) else { return nil }
+        return FogWindowGeometry.viewport(northWest: a, southEast: b, pointSize: size)
+    }
+
+    var body: some View {
+        let _ = cameraRevision
+        let earlier: FogCellBitmap? = earlierOn ? memory.cells(for: identity) : nil
+        if fogOn, let viewport = viewport() {
+            if let earlier {
+                ZStack {
+                    FogViewportLayer(fog: Self.merged(today: today, earlier: earlier, revision: memory.revision), viewport: viewport, size: size)
+                    FogViewportLayer(fog: Self.todayOnly(today), viewport: viewport, size: size, style: Self.stepStyle)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            } else if let today {
+                // No earlier tiles (switch off, still loading, read error, other account): today's fog exactly as before.
+                FogViewportLayer(fog: today, viewport: viewport, size: size)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private static var stepStyle: FogScrimStyle {
+        let base = FogScrimStyle.reveal(.night)
+        return FogScrimStyle(red: base.red, green: base.green, blue: base.blue, opacity: stepOpacity)
+    }
+
+    static func merged(today: FogPresentation?, earlier: FogCellBitmap, revision: Int) -> FogPresentation {
+        var confirmed = today?.confirmed ?? FogCellBitmap()
+        confirmed.formUnion(earlier)
+        return FogPresentation(confirmed: confirmed, pending: today?.pending ?? FogCellBitmap(),
+                               revision: (today?.revision ?? -1) &* 31 &+ revision &* 1_000_003,
+                               coverage: today?.coverage ?? .unknown(.notLoaded), datum: .gcj02)
+    }
+
+    static func todayOnly(_ today: FogPresentation?) -> FogPresentation {
+        var cut = today?.confirmed ?? FogCellBitmap()
+        if let pending = today?.pending { cut.formUnion(pending) }
+        return FogPresentation(confirmed: cut, pending: FogCellBitmap(), revision: today?.revision ?? -1,
+                               coverage: today?.coverage ?? .unknown(.notLoaded), datum: .gcj02)
     }
 }
