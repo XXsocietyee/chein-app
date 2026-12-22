@@ -144,30 +144,43 @@ public enum PlayFeedbackLoop {
         ["type": "consult", "content": ticketContent(ctx, choice: choice, note: note)]
     }
 
-    public static func surveyEvent(_ ctx: PlayFeedbackContext, score: Int) -> PlayFeedbackEvent? {
+    /// Round-2: every occurrence gets its own idempotency key (the server's unique key is event + member + key, so a
+    /// reused key silently drops a genuine repeat). A network retry resends the queued event with its original key.
+    /// "Once per run" is enforced by the caller's in-session guard, not by colliding server keys. Same shape as the mini program.
+    public static func occurrence(now: Date = Date(), rand: UInt32 = UInt32.random(in: 0..<1_679_616)) -> String {
+        String(Int64(now.timeIntervalSince1970 * 1000), radix: 36) + String(rand, radix: 36)
+    }
+
+    /// A stop where the flow is cut is still reachable when it has coordinates outside the carol theme (the compass /
+    /// arrival flow is always shown) or an arrival check / play kit overlay is open. Only unreachable stops are dead ends.
+    public static func deadEndReachable(hasCoordinates: Bool, carol: Bool, entryOpen: Bool) -> Bool {
+        (hasCoordinates && !carol) || entryOpen
+    }
+
+    public static func surveyEvent(_ ctx: PlayFeedbackContext, score: Int, occurrence occ: String = PlayFeedbackLoop.occurrence()) -> PlayFeedbackEvent? {
         guard (1...3).contains(score), let topicID = ctx.topicID else { return nil }
         var props: [String: PlayWireValue] = ["score": .integer(Int64(score)), "topicId": .string(topicID)]
         if let chapterID = ctx.chapterID { props["chapterId"] = .string(chapterID) }
         return PlayFeedbackEvent(name: "route_survey", bizType: "topic", bizID: int(topicID), properties: props,
-                                 idempotencyKey: ctx.runID.map { "survey:" + $0 })
+                                 idempotencyKey: ctx.runID.map { "survey:" + $0 + ":" + occ })
     }
 
-    public static func runStart(_ ctx: PlayFeedbackContext) -> PlayFeedbackEvent? { runEvent("play_start", suffix: "start", ctx) }
-    public static func runFinish(_ ctx: PlayFeedbackContext) -> PlayFeedbackEvent? { runEvent("route_finish", suffix: "finish", ctx) }
+    public static func runStart(_ ctx: PlayFeedbackContext, occurrence occ: String = PlayFeedbackLoop.occurrence()) -> PlayFeedbackEvent? { runEvent("play_start", suffix: "start", ctx, occ) }
+    public static func runFinish(_ ctx: PlayFeedbackContext, occurrence occ: String = PlayFeedbackLoop.occurrence()) -> PlayFeedbackEvent? { runEvent("route_finish", suffix: "finish", ctx, occ) }
 
-    private static func runEvent(_ name: String, suffix: String, _ ctx: PlayFeedbackContext) -> PlayFeedbackEvent? {
+    private static func runEvent(_ name: String, suffix: String, _ ctx: PlayFeedbackContext, _ occ: String) -> PlayFeedbackEvent? {
         guard let runID = ctx.runID, let topicID = ctx.topicID else { return nil }
         return PlayFeedbackEvent(name: name, bizType: "topic", bizID: int(topicID), properties: ["topicId": .string(topicID)],
-                                 idempotencyKey: runID + ":" + suffix)
+                                 idempotencyKey: runID + ":" + suffix + ":" + occ)
     }
 
     /// The story flow was cut at an unfinished stop with nothing to tap. Log only; one per run/chapter/stop.
-    public static func flowDeadEnd(_ ctx: PlayFeedbackContext, lastKind: String?) -> PlayFeedbackEvent {
+    public static func flowDeadEnd(_ ctx: PlayFeedbackContext, lastKind: String?, occurrence occ: String = PlayFeedbackLoop.occurrence()) -> PlayFeedbackEvent {
         var props = ctx.idProperties
         props["lastKind"] = .string(String((lastKind?.isEmpty == false ? lastKind! : "none").prefix(16)))
         let key = [ctx.runID ?? "", ctx.chapterID ?? "", ctx.nodeID ?? ""].joined(separator: ":")
         return PlayFeedbackEvent(name: "flow_dead_end", bizType: "topic_chapter", bizID: int(ctx.chapterID), properties: props,
-                                 idempotencyKey: ctx.runID == nil ? nil : "dead:" + key)
+                                 idempotencyKey: ctx.runID == nil ? nil : "dead:" + key + ":" + occ)
     }
 
     public static func playHide(_ ctx: PlayFeedbackContext, msOnScreen: Int) -> PlayFeedbackEvent {
@@ -178,10 +191,11 @@ public enum PlayFeedbackLoop {
     }
 
     /// `kind` is the verdict route code: answer / photo / checkin / arrive / sensor_result / puzzle_reveal / preference / other.
-    public static func verdictWait(_ ctx: PlayFeedbackContext, kind: String, waitedMs: Int) -> PlayFeedbackEvent {
+    /// `attempt`: one `occurrence()` per submission, shared by its 30s and 120s events.
+    public static func verdictWait(_ ctx: PlayFeedbackContext, kind: String, waitedMs: Int, attempt: String = PlayFeedbackLoop.occurrence()) -> PlayFeedbackEvent {
         var props = ctx.idProperties
         props["kind"] = .string(String(kind.prefix(16))); props["waitedMs"] = .integer(Int64(waitedMs))
-        let key = (ctx.runID != nil && ctx.nodeID != nil) ? ["vw", ctx.runID!, ctx.nodeID!, kind, String(waitedMs)].joined(separator: ":") : nil
+        let key = (ctx.runID != nil && ctx.nodeID != nil) ? ["vw", ctx.runID!, ctx.nodeID!, kind, attempt, String(waitedMs)].joined(separator: ":") : nil
         return PlayFeedbackEvent(name: "verdict_wait", bizType: "topic_node", bizID: int(ctx.nodeID), properties: props, idempotencyKey: key)
     }
 

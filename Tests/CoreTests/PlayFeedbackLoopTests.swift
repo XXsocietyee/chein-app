@@ -45,26 +45,37 @@ final class PlayFeedbackLoopTests: XCTestCase {
     }
 
     func testRunSurveyAndLoopEvents() throws {
-        XCTAssertEqual(PlayFeedbackLoop.runStart(ctx)?.idempotencyKey, "123456789012345678:start")
+        XCTAssertEqual(PlayFeedbackLoop.runStart(ctx, occurrence: "a1")?.idempotencyKey, "123456789012345678:start:a1")
         XCTAssertEqual(PlayFeedbackLoop.runFinish(ctx)?.name, "route_finish")
         XCTAssertNil(PlayFeedbackLoop.runStart(PlayFeedbackContext(topicID: "42")))
 
-        let survey = try XCTUnwrap(PlayFeedbackLoop.surveyEvent(ctx, score: 1))
+        let survey = try XCTUnwrap(PlayFeedbackLoop.surveyEvent(ctx, score: 1, occurrence: "a1"))
         XCTAssertEqual(survey.properties, ["score": .integer(1), "topicId": .string("42"), "chapterId": .string("5")])
-        XCTAssertEqual(survey.idempotencyKey, "survey:123456789012345678")
+        XCTAssertEqual(survey.idempotencyKey, "survey:123456789012345678:a1")
         XCTAssertNil(PlayFeedbackLoop.surveyEvent(ctx, score: 4))
 
-        let dead = PlayFeedbackLoop.flowDeadEnd(ctx, lastKind: "para")
+        let dead = PlayFeedbackLoop.flowDeadEnd(ctx, lastKind: "para", occurrence: "a1")
         XCTAssertEqual(dead.properties["lastKind"], .string("para"))
-        XCTAssertEqual(dead.idempotencyKey, "dead:123456789012345678:5:7")
+        XCTAssertEqual(dead.idempotencyKey, "dead:123456789012345678:5:7:a1")
 
-        let wait = PlayFeedbackLoop.verdictWait(ctx, kind: PlayFeedbackLoop.verdictKind(path: "/api/play/photo"), waitedMs: 30_000)
-        XCTAssertEqual(wait.idempotencyKey, "vw:123456789012345678:7:photo:30000")
+        let wait = PlayFeedbackLoop.verdictWait(ctx, kind: PlayFeedbackLoop.verdictKind(path: "/api/play/photo"), waitedMs: 30_000, attempt: "a1")
+        XCTAssertEqual(wait.idempotencyKey, "vw:123456789012345678:7:photo:a1:30000")
         XCTAssertEqual(PlayFeedbackLoop.verdictKind(path: "/api/play/sensor-result"), "sensor_result")
 
         XCTAssertEqual(PlayFeedbackLoop.playHide(ctx, msOnScreen: -5).properties["msOnScreen"], .integer(0))
         XCTAssertEqual(PlayFeedbackLoop.clientError(ctx, kind: "net_fail").properties["kind"], .string("net_fail"))
         XCTAssertEqual(PlayFeedbackLoop.leave(ctx)?.properties["via"], .string("leave"))
+    }
+
+    func testRound2KeysUniquePerOccurrenceAndGpsStopsAreReachable() {
+        XCTAssertNotEqual(PlayFeedbackLoop.runStart(ctx)?.idempotencyKey, PlayFeedbackLoop.runStart(ctx)?.idempotencyKey)
+        XCTAssertNotEqual(PlayFeedbackLoop.flowDeadEnd(ctx, lastKind: nil).idempotencyKey, PlayFeedbackLoop.flowDeadEnd(ctx, lastKind: nil).idempotencyKey)
+        XCTAssertNotEqual(PlayFeedbackLoop.surveyEvent(ctx, score: 2)?.idempotencyKey, PlayFeedbackLoop.surveyEvent(ctx, score: 2)?.idempotencyKey)
+        XCTAssertEqual(PlayFeedbackLoop.occurrence(now: Date(timeIntervalSince1970: 0), rand: 35), "0z")
+        XCTAssertTrue(PlayFeedbackLoop.deadEndReachable(hasCoordinates: true, carol: false, entryOpen: false))
+        XCTAssertFalse(PlayFeedbackLoop.deadEndReachable(hasCoordinates: true, carol: true, entryOpen: false))
+        XCTAssertTrue(PlayFeedbackLoop.deadEndReachable(hasCoordinates: false, carol: false, entryOpen: true))
+        XCTAssertFalse(PlayFeedbackLoop.deadEndReachable(hasCoordinates: false, carol: false, entryOpen: false))
     }
 
     func testEveryLoopEventIsAllowListed() {
