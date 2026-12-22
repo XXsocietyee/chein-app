@@ -10,7 +10,7 @@ public enum L21Collect {
             title: "找到收藏品",
             states: [
                 "coaching", "low-light", "placed", "object", "consent", "collected", "hidden", "already", "not-here", "ended",
-                "code", "wrong-code", "too-dark", "no-camera", "no-ar", "offline", "not-open", "loading"
+                "code", "wrong-code", "no-location", "too-dark", "no-camera", "no-ar", "offline", "not-open", "loading"
             ]
         ),
         CheinPageSpec(

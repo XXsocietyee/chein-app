@@ -21,13 +21,13 @@ enum L21ShopPhase: Equatable, Sendable {
     case placed
     /// The object on the stand without the camera, before it is taken (`object`; `no-ar` on devices without AR).
     case stand(noAR: Bool)
-    /// The six characters. `wrong`: the server said the code is not this shop's.
-    case code(wrong: Bool)
+    /// The six characters, and why they are asked for (the line under the cells).
+    case code(L21ShopCodeWhy)
     /// The second form: only from the server's answer (or an item already found).
     case found(L21ShopFound)
     /// Outline, shop, address, 去这家店.
     case notHere
-    /// Outline, hint, days or hours.
+    /// Outline and the hint (the server gives players only the hint, never the hours).
     case notNow
     /// Outline and the end date.
     case ended
@@ -43,7 +43,7 @@ enum L21ShopPhase: Equatable, Sendable {
         case .noCamera: "no-camera"
         case .placed: "placed"
         case let .stand(noAR): noAR ? "no-ar" : "object"
-        case let .code(wrong): wrong ? "wrong-code" : "code"
+        case let .code(why): why.stateID
         case .found: "collected"
         case .notHere: "not-here"
         case .notNow: "hidden"
@@ -56,6 +56,24 @@ enum L21ShopPhase: Equatable, Sendable {
         switch self {
         case .placed, .stand: true
         default: false
+        }
+    }
+}
+
+/// Why the code page is shown.
+enum L21ShopCodeWhy: Equatable, Sendable {
+    /// From the menu, the camera or the stand: no line.
+    case asked
+    /// The server said the code is not this shop's.
+    case wrong
+    /// The position was refused or not good enough: 没看清你的位置，打柜台上的码.
+    case noLocation
+
+    var stateID: String {
+        switch self {
+        case .asked: "code"
+        case .wrong: "wrong-code"
+        case .noLocation: "no-location"
         }
     }
 }
@@ -86,7 +104,7 @@ final class L21ShopFlow: ObservableObject {
         didSet {
             let clean = L21ShopCode.normalize(code)
             if clean != code { code = clean; return }
-            if case .code(wrong: true) = phase, clean != wrongCode { phase = .code(wrong: false) }
+            if phase == .code(.wrong), clean != wrongCode { phase = .code(codeWhy) }
         }
     }
     /// A request is on its way.
@@ -102,6 +120,8 @@ final class L21ShopFlow: ObservableObject {
     private let source: any L21ShopSource
     private var attempt = L21ShopAttempt()
     private var wrongCode: String?
+    /// Why the code page was opened, restored after a wrong code is changed.
+    private var codeWhy: L21ShopCodeWhy = .asked
     /// What to do on 重试 after `offline`.
     private var retry: Retry = .load
     private enum Retry { case load, collect(L21ShopProof), delete }
@@ -160,13 +180,19 @@ final class L21ShopFlow: ObservableObject {
     func seekAgain() { phase = .seeking(lowLight: false) }
     func showStand() { if phase == .placed { phase = .stand(noAR: false) } }
     func backToShop() { if phase == .stand(noAR: false) { phase = .placed } }
-    func openCode() {
+    /// The code page. From the menu or the camera pages the line stays empty; after a position that could not be
+    /// used it says why.
+    func openCode(_ why: L21ShopCodeWhy = .asked) {
         code = ""
         wrongCode = nil
-        phase = .code(wrong: false)
+        codeWhy = why == .wrong ? .asked : why
+        phase = .code(codeWhy)
     }
 
-    var codeReady: Bool { L21ShopCode.isComplete(code) && phase == .code(wrong: false) && !busy }
+    var codeReady: Bool {
+        guard case let .code(why) = phase, why != .wrong else { return false }
+        return L21ShopCode.isComplete(code) && !busy
+    }
     /// How lit the dark object is on the code page: 0 … 1, one sixth per character.
     var codeLight: Double { Double(code.count) / Double(L21ShopCode.length) }
 
@@ -176,7 +202,7 @@ final class L21ShopFlow: ObservableObject {
     func take(with fix: L21ShopFix) async {
         guard phase.canTake, !busy else { return }
         guard let proof = fix.proof else {
-            openCode()
+            openCode(.noLocation)
             return
         }
         await collect(proof)
@@ -211,8 +237,13 @@ final class L21ShopFlow: ObservableObject {
             let failure = error as? L21ShopFailure ?? .unknownResult
             attempt.finish(unknown: failure == .unknownResult)
             retry = .collect(proof)
-            if case .code = proof, failure == .notAtShop { wrongCode = code }
-            phase = Self.phase(for: failure, proof: proof)
+            if case .code = proof, failure == .notAtShop || failure == .badRequest { wrongCode = code }
+            let next = Self.phase(for: failure, proof: proof)
+            if case let .code(why) = next, why != .wrong {
+                openCode(why)
+            } else {
+                phase = next
+            }
         }
     }
 
@@ -228,9 +259,10 @@ final class L21ShopFlow: ObservableObject {
             case .notStarted?, .hiddenNotNow?: return .notNow
             default: return .notHere
             }
-        case .notAtShop: return proof?.isCode == true ? .code(wrong: true) : .notHere
-        case .locationUnknown: return .code(wrong: false)
-        case .badRequest: return proof?.isCode == true ? .code(wrong: true) : .code(wrong: false)
+        // A position outside the shop: not here. The same answer to a code means the code is not this shop's.
+        case .notAtShop: return proof?.isCode == true ? .code(.wrong) : .notHere
+        case .locationUnknown: return .code(.noLocation)
+        case .badRequest: return proof?.isCode == true ? .code(.wrong) : .code(.noLocation)
         case .rateLimited, .offline, .unknownResult, .server: return .offline
         }
     }
@@ -300,8 +332,9 @@ final class L21ShopFlow: ObservableObject {
         case "no-camera": .noCamera
         case "object": .stand(noAR: false)
         case "no-ar": .stand(noAR: true)
-        case "code": .code(wrong: false)
-        case "wrong-code": .code(wrong: true)
+        case "code": .code(.asked)
+        case "wrong-code": .code(.wrong)
+        case "no-location": .code(.noLocation)
         case "not-here", "locked": .notHere
         case "hidden", "locked-hidden": .notNow
         case "ended": .ended
@@ -316,7 +349,7 @@ final class L21ShopFlow: ObservableObject {
         self.item = item
         phase = Self.reviewPhase(state, item: item)
         if state == "consent" { recordPlace = true }
-        if state == "wrong-code" { code = "AB3C9E"; wrongCode = code; phase = .code(wrong: true) }
+        if state == "wrong-code" { code = "AB3C9E"; wrongCode = code; phase = .code(.wrong) }
     }
 
     /// Review only, item page: found states show the second form, the rest the outline.

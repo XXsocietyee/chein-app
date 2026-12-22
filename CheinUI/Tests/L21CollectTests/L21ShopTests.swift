@@ -73,7 +73,7 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     let source = L21ShopFake()
     let flow = await placedFlow(source)
     await flow.take(with: .unavailable)
-    #expect(flow.phase == .code(wrong: false))
+    #expect(flow.phase == .code(.noLocation))
     #expect(await source.recorder.collects.isEmpty)
     await flow.take(with: .fix(latitude: 31.2, longitude: 121.4, accuracy: 260))
     #expect(await source.recorder.collects.isEmpty)
@@ -82,9 +82,9 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
 @MainActor @Test func eachFailureHasItsState() {
     let code = L21ShopProof.code("AB3C9D")
     let place = L21ShopProof.position(latitude: 31.2, longitude: 121.4, accuracy: 10)
-    #expect(L21ShopFlow.phase(for: .notAtShop, proof: code) == .code(wrong: true))
+    #expect(L21ShopFlow.phase(for: .notAtShop, proof: code) == .code(.wrong))
     #expect(L21ShopFlow.phase(for: .notAtShop, proof: place) == .notHere)
-    #expect(L21ShopFlow.phase(for: .locationUnknown, proof: place) == .code(wrong: false))
+    #expect(L21ShopFlow.phase(for: .locationUnknown, proof: place) == .code(.noLocation))
     #expect(L21ShopFlow.phase(for: .notAvailable(.ended), proof: place) == .ended)
     #expect(L21ShopFlow.phase(for: .notAvailable(.hiddenNotNow), proof: place) == .notNow)
     #expect(L21ShopFlow.phase(for: .notAvailable(.notStarted), proof: place) == .notNow)
@@ -190,11 +190,36 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     flow.openCode()
     flow.code = "AB3C9E"
     await flow.takeWithCode()
-    #expect(flow.phase == .code(wrong: true))
+    #expect(flow.phase == .code(.wrong))
     #expect(!flow.codeReady)
     flow.code = "AB3C9D"
-    #expect(flow.phase == .code(wrong: false))
+    #expect(flow.phase == .code(.asked))
     #expect(flow.codeReady)
+}
+
+@MainActor @Test func theCodePageSaysWhyOnlyAfterAPosition() async {
+    let menu = await placedFlow(L21ShopFake())
+    menu.openCode()
+    #expect(menu.phase == .code(.asked))
+
+    let refused = await placedFlow(L21ShopFake())
+    await refused.take(with: .denied)
+    #expect(refused.phase == .code(.noLocation))
+
+    var unknown = L21ShopFake()
+    unknown.answer = .failure(.locationUnknown)
+    let blurred = await placedFlow(unknown)
+    await blurred.take(with: goodFix)
+    #expect(blurred.phase == .code(.noLocation))
+    #expect(blurred.phase.stateID == "no-location")
+}
+
+@MainActor @Test func notAtShopWithAPositionIsNotHere() async {
+    var source = L21ShopFake()
+    source.answer = .failure(.notAtShop)
+    let flow = await placedFlow(source)
+    await flow.take(with: goodFix)
+    #expect(flow.phase == .notHere)
 }
 
 // MARK: request ids
@@ -268,7 +293,7 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
 @MainActor @Test func everyStateIDOfThePagesHasAPhase() {
     let item = L21ShopFake.sample(found: L21ShopFake.found)
     let ids = L21Collect.pages.first { $0.id == "sc-find" }?.states ?? []
-    for id in ["code", "wrong-code", "too-dark", "no-camera", "no-ar", "offline", "not-open", "loading"] { #expect(ids.contains(id)) }
+    for id in ["code", "wrong-code", "no-location", "too-dark", "no-camera", "no-ar", "offline", "not-open", "loading"] { #expect(ids.contains(id)) }
     #expect(L21ShopFlow.reviewPhase("too-dark", item: item).stateID == "too-dark")
     #expect(L21ShopFlow.reviewPhase("no-ar", item: item).stateID == "no-ar")
     #expect(L21ShopFlow.reviewPhase("wrong-code", item: item).stateID == "wrong-code")

@@ -40,6 +40,7 @@ private struct L21FindPreview: View {
 #Preview("sc-find ended") { L21FindPreview(state: "ended") }
 #Preview("sc-find code") { L21FindPreview(state: "code") }
 #Preview("sc-find wrong-code") { L21FindPreview(state: "wrong-code") }
+#Preview("sc-find no-location") { L21FindPreview(state: "no-location") }
 #Preview("sc-find too-dark") { L21FindPreview(state: "too-dark") }
 #Preview("sc-find no-camera") { L21FindPreview(state: "no-camera") }
 #Preview("sc-find no-ar") { L21FindPreview(state: "no-ar") }

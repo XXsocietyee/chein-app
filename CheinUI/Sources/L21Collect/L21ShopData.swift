@@ -46,8 +46,6 @@ struct L21ShopItem: Equatable, Sendable {
     var endsAt: Date? = nil
     /// The shop's time zone (`place.timeZone`), for dates shown to the person.
     var timeZone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-    /// Days or hours a hidden item appears, as text. The draft's player item has no such field yet (see the PR).
-    var hours: String? = nil
     /// The model, already downloaded by the source (`model.url` is a short-lived signed URL).
     var modelFile: URL? = nil
     /// Debug samples only: the flat sticker that stands in for a model.
@@ -194,7 +192,6 @@ struct L21ShopSampleSource: L21ShopSource {
             shopName: sample.shop.zh,
             address: sample.address.zh,
             endsAt: sample.id == "c2" ? Date(timeIntervalSince1970: 1_765_814_400) : nil,
-            hours: sample.id == "c9" ? "每天 20:00 – 24:00" : (sample.id == "c12" ? "每周五 19:00 – 24:00" : nil),
             sampleArt: sample.art,
             found: found ? L21ShopFound(findID: "f-" + sample.id, collectorNo: sample.number ?? 4, foundAt: Date(timeIntervalSince1970: 1_766_043_720),
                                         locationRecorded: sample.id == "c2") : nil

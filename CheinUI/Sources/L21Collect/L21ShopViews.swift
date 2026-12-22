@@ -294,22 +294,22 @@ private struct L21ShopPage: View {
                 primary(t("去这家店", "Go to this shop")) { maps = true }
             }
         case .notNow:
-            outline(flow.item, title: flow.item?.hint ?? flow.item?.shopName ?? "", line: flow.item?.hours) { EmptyView() }
+            outline(flow.item, title: flow.item?.hint ?? flow.item?.shopName ?? "", line: nil) { EmptyView() }
         case .ended:
             outline(flow.item, title: flow.item?.name ?? flow.item?.shopName ?? "", line: endedLine) { EmptyView() }
         case .seeking, .placed, .tooDark:
             shop
         case .stand:
             stand
-        case let .code(wrong):
-            codePage(wrong: wrong)
+        case let .code(why):
+            codePage(why)
         case let .found(found):
             second(found)
         }
     }
 
     private var endedLine: String? {
-        guard let end = flow.item?.endsAt else { return nil }
+        guard let end = flow.item?.endsAt else { return t("已经结束了", "It has ended") }
         let format = DateFormatter()
         format.timeZone = flow.item?.timeZone
         format.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
@@ -496,7 +496,7 @@ private struct L21ShopPage: View {
     }
 
     // The six characters.
-    private func codePage(wrong: Bool) -> some View {
+    private func codePage(_ why: L21ShopCodeWhy) -> some View {
         page {
             if let item = flow.item {
                 L21ShopStand(item: item, light: 0.08 + 0.92 * flow.codeLight, turnable: false)
@@ -504,9 +504,14 @@ private struct L21ShopPage: View {
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: flow.codeLight)
             }
             heading(t("柜台上有六位码", "Six characters on the counter")).padding(.top, 12)
-            L21ShopCodeField(code: $flow.code, wrong: wrong).padding(.top, 18)
-            if wrong {
+            L21ShopCodeField(code: $flow.code, wrong: why == .wrong).padding(.top, 18)
+            switch why {
+            case .wrong:
                 line(t("这个码不对，再看看柜台上的卡", "That code isn't right. Check the card on the counter.")).padding(.top, 12)
+            case .noLocation:
+                line(t("没看清你的位置，打柜台上的码", "We couldn't see where you are. Type the counter code.")).padding(.top, 12)
+            case .asked:
+                EmptyView()
             }
         } bottom: {
             primary(flow.busy ? t("正在收下", "Collecting") : t("收下", "Collect"), enabled: flow.codeReady) {
