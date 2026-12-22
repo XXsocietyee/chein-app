@@ -101,11 +101,9 @@ struct U3ChannelInfoManageView: View {
             if capabilities.manage {
                 Section {
                     Toggle(CheinCopy(zh: "只有管理员能发言", en: "Only admins can post").text(lang), isOn: $store.adminOnly)
-                        .toggleStyle(.switch)
-                        .tint(CheinColor.primaryFill)
+                        .toggleStyle(.chein)
                     Toggle(CheinCopy(zh: "加入需要同意", en: "Approve new members").text(lang), isOn: $store.approve)
-                        .toggleStyle(.switch)
-                        .tint(CheinColor.primaryFill)
+                        .toggleStyle(.chein)
                     Button { session.go("club-join-requests") } label: {
                         HStack {
                             Text(CheinCopy(zh: "加入申请", en: "Join requests").text(lang))

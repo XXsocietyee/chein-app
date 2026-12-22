@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // u3 · channel-info (频道信息) with 管理 for admins, 12-22.
 // Spec: handoff/u3/channel-info.md + channel-info.html (proto/u3-spec-1222); prototype
@@ -8,8 +9,8 @@ import CheinDesign
 
 // MARK: - Capabilities
 
-/// One switch per feature that is decided for v1 but has no backend endpoint yet (README rule 6). Outside DEBUG every
-/// switch is off and its control is hidden, never faked. Endpoints that exist today: conversations (name, muted),
+/// One switch per feature that is decided for v1 but has no backend endpoint yet (README rule 6). Where samples are not
+/// allowed every switch is off and its control is hidden, never faked. Endpoints that exist today: conversations (name, muted),
 /// mute / notify-pref (静音), report (举报).
 struct U3ChannelInfoCapabilities: Equatable {
     /// 置顶 — needs a pin endpoint.
@@ -37,11 +38,8 @@ struct U3ChannelInfoCapabilities: Equatable {
                                                notice: true, leave: true, manage: true, mentionOnly: true)
 
     static var current: U3ChannelInfoCapabilities {
-        #if DEBUG
-        return .all
-        #else
-        return .none
-        #endif
+        // Samples are for previews and CheinHost: a signed-in build never says 已改名 or 已解散 when nothing happened.
+        CheinData.samplesAllowed ? .all : .none
     }
 }
 
@@ -193,7 +191,7 @@ final class U3ChannelInfoStore: ObservableObject {
         loaded = true
         self.roomID = roomID
         #if DEBUG
-        if roomID == "c1" {
+        if CheinData.samplesAllowed, roomID == "c1" {
             U3ChannelInfoSample.fill(self, small: small || team)
             if team { U3ChannelInfoSample.makeTeam(self) }
             return
