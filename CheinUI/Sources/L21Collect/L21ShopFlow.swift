@@ -9,8 +9,12 @@ enum L21ShopPhase: Equatable, Sendable {
     /// Switch off or no live source: one line and a way back.
     case notOpen
     case signedOut
-    /// No network, or the answer did not arrive: try again (the same request id after an unknown result).
+    /// No network: the request did not leave the phone. 重试.
     case offline
+    /// The server did not answer, answered with an error, or asked to wait: 没收到回答, 重试.
+    case noAnswer
+    /// The item does not exist any more, or the page has no item id: 这件东西不在了.
+    case gone
     /// The system's plane coaching is up. `lowLight`: tracking says there is too little light.
     case seeking(lowLight: Bool)
     /// No table found in the dark: offer the code.
@@ -38,6 +42,8 @@ enum L21ShopPhase: Equatable, Sendable {
         case .notOpen: "not-open"
         case .signedOut: "signed-out"
         case .offline: "offline"
+        case .noAnswer: "no-answer"
+        case .gone: "gone"
         case let .seeking(lowLight): lowLight ? "low-light" : "coaching"
         case .tooDark: "too-dark"
         case .noCamera: "no-camera"
@@ -214,7 +220,8 @@ final class L21ShopFlow: ObservableObject {
         await collect(.code(code))
     }
 
-    func retryNow(arSupported: Bool) async {
+    /// 重试. `position` reads a new position when the last attempt needs one.
+    func retryNow(arSupported: Bool, position: @escaping () async -> L21ShopFix = { .unavailable }) async {
         switch retry {
         case .load: await load(arSupported: arSupported)
         case let .collect(proof): await collect(proof)
@@ -252,7 +259,7 @@ final class L21ShopFlow: ObservableObject {
         switch failure {
         case .notOpen: return .notOpen
         case .signedOut: return .signedOut
-        case .notFound: return .notOpen
+        case .notFound: return .gone
         case let .notAvailable(availability):
             switch availability {
             case .ended?: return .ended
@@ -263,7 +270,8 @@ final class L21ShopFlow: ObservableObject {
         case .notAtShop: return proof?.isCode == true ? .code(.wrong) : .notHere
         case .locationUnknown: return .code(.noLocation)
         case .badRequest: return proof?.isCode == true ? .code(.wrong) : .code(.noLocation)
-        case .rateLimited, .offline, .unknownResult, .server: return .offline
+        case .offline: return .offline
+        case .rateLimited, .unknownResult, .server: return .noAnswer
         }
     }
 
@@ -307,7 +315,7 @@ final class L21ShopFlow: ObservableObject {
     /// The item page reads the item only; it never opens the camera.
     func loadItem() async {
         await load(arSupported: false)
-        if let item, phase != .notOpen, phase != .signedOut, phase != .offline { phase = Self.itemPhase(for: item) }
+        if let item, ![.notOpen, .signedOut, .offline, .noAnswer, .gone].contains(phase) { phase = Self.itemPhase(for: item) }
     }
 
     /// AR could not start (model or session): the stand without the camera.
@@ -326,6 +334,8 @@ final class L21ShopFlow: ObservableObject {
         case "loading": .loading
         case "not-open": .notOpen
         case "offline": .offline
+        case "no-answer": .noAnswer
+        case "gone": .gone
         case "coaching": .seeking(lowLight: false)
         case "low-light": .seeking(lowLight: true)
         case "too-dark": .tooDark
@@ -358,6 +368,8 @@ final class L21ShopFlow: ObservableObject {
         switch state {
         case "loading": phase = .loading
         case "offline": phase = .offline
+        case "no-answer": phase = .noAnswer
+        case "gone": phase = .gone
         case "not-open": phase = .notOpen
         default: phase = Self.itemPhase(for: item)
         }

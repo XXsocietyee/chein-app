@@ -16,6 +16,7 @@ private struct L21ShopFake: L21ShopSource {
     var item: L21ShopItem = L21ShopFake.sample()
     var answer: Result<L21ShopCollectAnswer, L21ShopFailure> = .success(L21ShopFake.yes)
     var deleteResult: Result<Void, L21ShopFailure> = .success(())
+    var itemFailure: L21ShopFailure?
     let recorder = L21ShopRecorder()
 
     static let found = L21ShopFound(findID: "900", collectorNo: 23, foundAt: Date(timeIntervalSince1970: 1_766_043_720), locationRecorded: false)
@@ -27,7 +28,10 @@ private struct L21ShopFake: L21ShopSource {
                     modelFile: URL(fileURLWithPath: "/tmp/kettle.usdz"), found: found)
     }
 
-    func item(id: String) async throws -> L21ShopItem { item }
+    func item(id: String) async throws -> L21ShopItem {
+        if let itemFailure { throw itemFailure }
+        return item
+    }
 
     func collect(id: String, proof: L21ShopProof, recordPlace: Bool, requestID: String) async throws -> L21ShopCollectAnswer {
         await recorder.add(proof, recordPlace, requestID)
@@ -92,8 +96,10 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(L21ShopFlow.phase(for: .notOpen, proof: nil) == .notOpen)
     #expect(L21ShopFlow.phase(for: .signedOut, proof: nil) == .signedOut)
     #expect(L21ShopFlow.phase(for: .offline, proof: place) == .offline)
-    #expect(L21ShopFlow.phase(for: .unknownResult, proof: place) == .offline)
-    #expect(L21ShopFlow.phase(for: .rateLimited, proof: place) == .offline)
+    #expect(L21ShopFlow.phase(for: .unknownResult, proof: place) == .noAnswer)
+    #expect(L21ShopFlow.phase(for: .rateLimited, proof: place) == .noAnswer)
+    #expect(L21ShopFlow.phase(for: .server, proof: place) == .noAnswer)
+    #expect(L21ShopFlow.phase(for: .notFound, proof: place) == .gone)
 }
 
 @Test func errorCodesOfTheEnvelope() {
@@ -122,6 +128,23 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     await flow.load(arSupported: true)
     #expect(flow.phase == .notOpen)
     #expect(flow.item == nil)
+}
+
+// 没有网络 only when the request did not leave the phone (review point 2).
+@MainActor @Test func noNetworkOnlyForOffline() async {
+    for (failure, expected) in [(L21ShopFailure.offline, L21ShopPhase.offline), (.server, .noAnswer), (.rateLimited, .noAnswer),
+                                (.unknownResult, .noAnswer), (.notFound, .gone)] {
+        var source = L21ShopFake()
+        source.answer = .failure(failure)
+        let flow = await placedFlow(source)
+        await flow.take(with: goodFix)
+        #expect(flow.phase == expected)
+    }
+    var missing = L21ShopFake()
+    missing.itemFailure = .notFound
+    let flow = L21ShopFlow(itemID: "42", source: missing)
+    await flow.load(arSupported: true)
+    #expect(flow.phase == .gone)
 }
 
 // MARK: the tick
@@ -243,7 +266,7 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     source.answer = .failure(.unknownResult)
     let flow = await placedFlow(source)
     await flow.take(with: goodFix)
-    #expect(flow.phase == .offline)
+    #expect(flow.phase == .noAnswer)
     await flow.retryNow(arSupported: true)
     let calls = await source.recorder.collects
     #expect(calls.count == 2)

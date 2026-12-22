@@ -283,8 +283,12 @@ private struct L21ShopPage: View {
                 primary(t("登录", "Sign in")) { nav.open("login") }
             }
         case .offline:
-            outline(nil, title: t("没有网络", "No connection"), line: nil) {
-                primary(t("重试", "Try again")) { Task { await flow.retryNow(arSupported: L21ShopDevice.arSupported) } }
+            outline(nil, title: t("没有网络", "No connection"), line: nil) { retryButton }
+        case .noAnswer:
+            outline(nil, title: t("没收到回答", "No answer yet"), line: nil) { retryButton }
+        case .gone:
+            outline(nil, title: t("这件东西不在了", "This one is gone"), line: nil) {
+                if place == .find { primary(t("返回", "Back")) { close() } }
             }
         case .noCamera:
             outline(flow.item, title: t("没有相机权限", "No camera access"), line: t("可以打柜台上的码", "You can type the counter code")) {
@@ -434,6 +438,12 @@ private struct L21ShopPage: View {
         #else
         return .unavailable
         #endif
+    }
+
+    private var retryButton: some View {
+        primary(flow.busy ? t("正在重试", "Trying again") : t("重试", "Try again"), enabled: !flow.busy) {
+            Task { await flow.retryNow(arSupported: L21ShopDevice.arSupported, position: { await readPosition() }) }
+        }
     }
 
     private var takeButton: some View {
