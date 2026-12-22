@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 import CheinRoute
 
 struct HistoryPage: View {
@@ -104,9 +105,7 @@ struct HistoryPage: View {
                     } else if mode == "empty" {
                         if summary != nil { totals.padding(.bottom, CheinSpace.side) }
                         tools.padding(.bottom, CheinSpace.side)
-                        historyState(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.noHistory, actionTitle: L04Copy.firstRoam) {
-                            session.open(CheinLink.to("roam-start"))
-                        }
+                        emptyState
                     }
                 }
             }
@@ -163,6 +162,26 @@ struct HistoryPage: View {
                 liveTick += 1
             }
         }
+    }
+
+    /// Reference roam-history@empty: the prototype's empty figure (168 × 150), 还没有漫游记录, then the full-width primary.
+    private var emptyState: some View {
+        VStack(spacing: CheinSpace.side) {
+            CheinPicture("empty/empty_state_figure.png", mode: .fit)
+                .frame(width: 168, height: 150)
+                .accessibilityHidden(true)
+            Text(L04Copy.noHistory.text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .l04Wrap(.center)
+            CheinButton(L04Copy.firstRoam.text(lang)) {
+                session.open(CheinLink.to("roam-start"))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
     }
 
     private func historyState(
