@@ -18,8 +18,8 @@ final class NativeRpgEnvironmentAuthorPresentationTests: XCTestCase {
         // Third plain-words pass: still says plainly that template editing is unavailable.
         XCTAssertTrue(boundary.contains("can’t be edited yet"))
         XCTAssertTrue(boundary.contains("neither live observations nor location access"))
-        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("remain unknown without a source"))
-        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Do not enter player coordinates or credentials"))
+        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Without a source, weather, altitude and distance stay unknown"))
+        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Don’t enter player coordinates or credentials"))
     }
     func testLocalSaveFailureRetainsEditsWithoutClaimingPublication() {
         let failure = en.text("rpgEnvironment.copy.003")
