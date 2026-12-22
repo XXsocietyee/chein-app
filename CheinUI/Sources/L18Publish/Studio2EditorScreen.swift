@@ -58,7 +58,8 @@ struct Studio2EditorScreen: View {
             .l18Push($pushed)
             .environmentObject(store)
             .task {
-                guard !loaded else { return }
+                // Read once per page, but again after a sign-in from the signed-out state.
+                guard !loaded || store.phase == .signedOut else { return }
                 loaded = true
                 load()
                 arrive()
