@@ -7,7 +7,8 @@ name: Host parity shots
 # References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
 on:
   push:
-    branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**', 'ui/st-**', 'ui/gp-**']
+    # Only the integration branch shoots by itself. Lane branches: label the PR ci-mac and start this by hand.
+    branches: [ui/preview-1220]
     # Negations come last: a push that only touches docs (*.md) or proto/** never starts a macOS runner.
     paths: ['CheinUI/**', 'CheinHost/**', '.github/workflows/host-parity-shots.yml', '!**/*.md', '!proto/**']
   workflow_dispatch:
@@ -41,7 +42,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.appearance || 'dark' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/ui/preview-1220' }}
 jobs:
+  gate:
+    uses: ./.github/workflows/mac-gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
   shots:
+    needs: gate
+    if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 100
     steps:
