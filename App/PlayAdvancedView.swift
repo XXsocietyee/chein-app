@@ -182,6 +182,10 @@ import SwiftUI
                 if state.playKit["hangman"].object != nil {
                     Section { kitRow(.hangman, title: state.playKit["hangman"]["title"].text, recorded: state.playKit["hangman"]["solved"].bool == true) }
                 }
+                ForEach(DeductionKitKind.present(in: state.playKit)) { kind in
+                    Section { kitRow(.deduction(kind), title: state.playKit[kind.rawValue]["title"].text ?? state.playKit[kind.rawValue]["prompt"].text,
+                                     recorded: DeductionVerdict(state.playKit[kind.rawValue]).done(kind)) }
+                }
                 if state.playKit["album"].object != nil {
                     Section { kitRow(.album, title: state.playKit["album"]["title"].text, recorded: state.playKit["album"]["done"].bool == true) }
                 }
@@ -268,6 +272,17 @@ extension PlayAdvancedView {
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+        case .deduction(let kind):
+            Group {
+                if let segment = model.state?.playKit[kind.rawValue], segment.object != nil {
+                    ScrollView {
+                        if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                        DeductionKitView(kind: kind, segment: segment, enabled: model.canInteract, submit: deductionWrite(kind), close: { openKit = nil })
+                            .padding()
+                    }
+                } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
+            }
+            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
         case .album:
             Group {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
@@ -293,6 +308,20 @@ extension PlayAdvancedView {
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+        }
+    }
+
+    /// r17 deduction kits through the same advanced review and offline write opt-in as hangman.
+    private func deductionWrite(_ kind: DeductionKitKind) -> DeductionKitWrite {
+        { action, payload in
+            Task {
+                await SessionOfflineSyncModel.shared.performWriteOptIn(
+                    environmentSession: offlineWriteSession.session,
+                    routes: ["/api/play/advanced/action"]
+                ) {
+                    await model.submit(kind: kind.rawValue, action: action, detail: payload)
+                }
+            }
         }
     }
 
@@ -410,12 +439,13 @@ extension PlayAdvancedView {
 
 /// Which playkit sits in the sheet over the advanced pack.
 enum PlayAdvancedKitSheet: Identifiable, Equatable {
-    case screen(PlayKitScreenKind), hangman, album
+    case screen(PlayKitScreenKind), hangman, album, deduction(DeductionKitKind)
     /// playKit keys with their own native sheet outside PlayKitScreenKind.
-    static let ownKeys: Set<String> = ["hangman", "album"]
+    static let ownKeys: Set<String> = Set(["hangman", "album"] + DeductionKitKind.allCases.map(\.rawValue))
     var key: String {
         switch self {
         case .screen(let kind): return kind.rawValue
+        case .deduction(let kind): return kind.rawValue
         case .hangman: return "hangman"
         case .album: return "album"
         }
