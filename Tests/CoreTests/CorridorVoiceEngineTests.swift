@@ -75,38 +75,51 @@ final class CorridorVoiceEngineTests: XCTestCase {
 /// r17-L10 #15: mirrors `tests/unit/r17-l10-cast-moments.test.js`.
 final class CastMomentRulesTests: XCTestCase {
     private let target = CastMomentRules.Target(id: "7", latitude: 31.2304, longitude: 121.4737, done: false)
-    private let from = (lat: 31.2200, lng: 121.4737)
 
     func testNearOnceDwellOnceDoneSilent() {
         var s = CastMomentReactionState()
-        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2284, longitude: 121.4737, target: target, from: from, now: 0))
-        XCTAssertEqual(CastMomentRules.reaction(&s, latitude: 31.2292, longitude: 121.4737, target: target, from: from, now: 1), .near)
-        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2294, longitude: 121.4737, target: target, from: from, now: 2))
-        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2304, longitude: 121.4737, target: target, from: from, now: 10))
-        XCTAssertEqual(CastMomentRules.reaction(&s, latitude: 31.2304, longitude: 121.4737, target: target, from: from, now: 100), .dwell)
+        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2284, longitude: 121.4737, target: target, now: 0))
+        XCTAssertEqual(CastMomentRules.reaction(&s, latitude: 31.2292, longitude: 121.4737, target: target, now: 1), .near)
+        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2294, longitude: 121.4737, target: target, now: 2))
+        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2304, longitude: 121.4737, target: target, now: 10))
+        XCTAssertEqual(CastMomentRules.reaction(&s, latitude: 31.2304, longitude: 121.4737, target: target, now: 100), .dwell)
         var done = CastMomentReactionState()
         XCTAssertNil(CastMomentRules.reaction(&done, latitude: 31.2292, longitude: 121.4737,
-            target: .init(id: "7", latitude: 31.2304, longitude: 121.4737, done: true), from: from, now: 0))
+            target: .init(id: "7", latitude: 31.2304, longitude: 121.4737, done: true), now: 0))
     }
 
-    func testOffRouteOver200mWithCooldown() {
+    func testOnlyL13ClientConceptsNoOffRoute() {
+        // Self-check 2026-12-22: reactions go through L13's reactive API; off-route / trust are not client concepts.
+        XCTAssertEqual(CastMomentEvent.allCases.map(\.concept), ["ARRIVE", "IDLE"])
         var s = CastMomentReactionState()
-        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2254, longitude: 121.4752, target: target, from: from, now: 0))
-        XCTAssertEqual(CastMomentRules.reaction(&s, latitude: 31.2254, longitude: 121.4767, target: target, from: from, now: 1), .offroute)
-        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2254, longitude: 121.4767, target: target, from: from, now: 200))
-        XCTAssertEqual(CastMomentRules.reaction(&s, latitude: 31.2254, longitude: 121.4767, target: target, from: from, now: 302), .offroute)
-        XCTAssertEqual(CastMomentRules.wrongEvent(count: 1), .wrong1); XCTAssertEqual(CastMomentRules.wrongEvent(count: 2), .wrong2)
-        XCTAssertNil(CastMomentRules.wrongEvent(count: 3))
+        XCTAssertNil(CastMomentRules.reaction(&s, latitude: 31.2254, longitude: 121.4767, target: target, now: 1))
     }
 
-    func testCompanionLineAndMomentUseCastAsSingleSource() {
-        XCTAssertNil(CompanionLine(.object(["line": .string("  ")])))
-        let line = CompanionLine(.object(["slot": .string("near"), "line": .string("快到了"), "castId": .string("c_bbb222"), "speaker": .string("别名"),
-                                          "audioUrl": .string("https://x.test/v.mp3"), "as": .string("call"), "ai": .bool(true)]))!
-        let moment = CastMoment(line: line, cast: [], look: CastMomentLook(style: "PAPER"))
-        XCTAssertEqual(moment.kind, .call); XCTAssertEqual(moment.look, .paper); XCTAssertEqual(moment.name, "别名"); XCTAssertEqual(moment.castID, "")
-        let noAudio = CompanionLine(.object(["line": .string("x"), "as": .string("call")]))!
-        XCTAssertEqual(CastMoment(line: noAudio, cast: [], look: .cyber).kind, .message)
+    func testReactiveLineMatchesCastBySpeakerName() {
+        XCTAssertNil(CastMomentLine(.object(["text": .string("  ")])))
+        XCTAssertNil(CastMomentLine(.null))
+        let member = CastMember(raw: .object(["id": .string("c_abc123"), "name": .string("沈青"), "color": .string("#3D8BFD")]))!
+        let line = CastMomentLine(.object(["text": .string("又见面啦。"), "speaker": .string("沈青"), "lineId": .string("r/a"),
+                                           "channel": .string("npc"), "concept": .string("ARRIVE")]))!
+        let m = CastMoment(line: line, cast: [member], look: CastMomentLook(style: "CYBER"))
+        XCTAssertEqual(m.name, "沈青"); XCTAssertEqual(m.castID, "c_abc123"); XCTAssertEqual(m.colorHex, "#3D8BFD"); XCTAssertEqual(m.kind, .message)
+        XCTAssertEqual(line.lineID, "r/a")
+        let loose = CastMoment(line: CastMomentLine(.object(["text": .string("再看一眼。"), "speaker": .string("老张")]))!, cast: [member], look: .paper)
+        XCTAssertEqual(loose.name, "老张"); XCTAssertEqual(loose.castID, "")
+        let call = CastMomentLine(.object(["text": .string("x"), "as": .string("call"), "audioUrl": .string("https://x.test/v.mp3"), "ai": .bool(true)]))!
+        XCTAssertEqual(CastMoment(line: call, cast: [], look: .cyber).kind, .call)
+        XCTAssertEqual(CastMoment(line: CastMomentLine(.object(["text": .string("x"), "as": .string("call")]))!, cast: [], look: .cyber).kind, .message)
         XCTAssertEqual(CastMomentLook(style: nil), .stardust)
+    }
+
+    func testL29PhaseNamesAndProposedCastIDs() {
+        let beats = CorridorBeat.parse(.array([
+            .object(["id": .string("l29-a"), "nodeId": .integer(9913021), "phase": .string("approach"), "castId": .string("host"), "text": .string("a")]),
+            .object(["id": .string("l29-b"), "nodeId": .integer(9913021), "phase": .string("arrival"), "castId": .string("zhongbo"), "text": .string("b")]),
+            .object(["id": .string("bad"), "phase": .string("later"), "castId": .string("钟伯"), "text": .string("c")]),
+        ]))
+        XCTAssertEqual(beats[0].phase, .enroute); XCTAssertEqual(beats[0].castID, "host")
+        XCTAssertEqual(beats[1].phase, .station); XCTAssertEqual(beats[1].castID, "zhongbo")
+        XCTAssertNil(beats[2].phase); XCTAssertEqual(beats[2].castID, "")
     }
 }

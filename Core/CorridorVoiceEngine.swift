@@ -7,7 +7,17 @@ import Foundation
 /// scope and `once` beats that persist across re-entry. Pure value type; no location or audio here.
 public struct CorridorBeat: Equatable, Sendable {
     public enum Trigger: String, Sendable { case landmark = "LANDMARK", progress = "PROGRESS", dwell = "DWELL" }
-    public enum Phase: String, Sendable { case enroute, station, after }
+    public enum Phase: String, Sendable {
+        case enroute, station, after
+        /// Also accepts L29's content-draft names: approach = enroute, arrival = station (same as the mini program / backend).
+        public init?(wire: String) {
+            switch wire.lowercased() {
+            case "approach": self = .enroute
+            case "arrival": self = .station
+            default: self.init(rawValue: wire.lowercased())
+            }
+        }
+    }
     public static let defaultCooldownSeconds: Double = 90
     public static let defaultMinAccuracyMeters: Double = 50
     public let id: String
@@ -63,11 +73,11 @@ public struct CorridorBeat: Equatable, Sendable {
         landmarkDwellSeconds = trigger == .landmark && (dwell ?? 0) > 0 ? dwell! : 0
         progressMin = Self.number(row["progressMin"]) ?? 0.5
         let node = Self.number(row["nodeId"]); nodeID = (node ?? 0) > 0 ? String(Int(node!)) : ""
-        phase = Phase(rawValue: Self.string(row["phase"]).lowercased())
+        phase = Phase(wire: Self.string(row["phase"]))
         let cooldown = Self.number(row["cooldownSec"]); cooldownSeconds = (cooldown ?? -1) >= 0 ? min(cooldown!, 3600) : Self.defaultCooldownSeconds
         let accuracy = Self.number(row["minAccuracyM"]); minAccuracyMeters = (accuracy ?? 0) > 0 ? accuracy! : Self.defaultMinAccuracyMeters
         let cast = Self.string(row["castId"])
-        castID = cast.range(of: "^c_[a-z0-9]{6,12}$", options: .regularExpression) != nil ? cast : ""
+        castID = cast.range(of: "^[a-z][a-z0-9_]{1,23}$", options: .regularExpression) != nil ? cast : ""   // cast id or L29 proposal (host…)
         once = row["once"].bool != false
         aiVoice = row["aiVoice"].bool == true
     }

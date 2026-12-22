@@ -27,13 +27,12 @@ import UIKit
     var targetNodeID: () -> String = { "" }
     var progress: () -> Double? = { nil }
     var persistFired: (Set<String>) -> Void = { _ in }
-    /// `/api/play/companionLine?event=` (JourneyContentService.companionLine); nil = reactions off.
-    var fetchLine: ((CastMomentEvent, Int?, String?) async -> CompanionLine?)?
+    /// L13 `POST /api/play/reactive/line` (JourneyContentService.castMomentLine); nil = reactions off.
+    var fetchLine: ((CastMomentEvent, Int?) async -> CastMomentLine?)?
 
     private var engine: CorridorVoiceEngine
     private var reactions = CastMomentReactionState()
     private var lastMomentAt = -Double.infinity
-    private var start: (lat: Double, lng: Double)?
     private var manager: CLLocationManager?
     private var player: AVPlayer?
     private var endObserver: NSObjectProtocol?
@@ -124,26 +123,22 @@ import UIKit
     // MARK: cast moments (#15)
     private func react(lat: Double, lng: Double, stations all: [Station], at t: TimeInterval) {
         guard fetchLine != nil, let target = all.first(where: { $0.id == targetNodeID() }) ?? all.first(where: { !$0.done }) else { return }
-        if start == nil { start = (lat, lng) }
-        let previous = all.last(where: \.done).map { (lat: $0.latitude, lng: $0.longitude) } ?? start
         let event = CastMomentRules.reaction(&reactions, latitude: lat, longitude: lng,
-            target: .init(id: target.id, latitude: target.latitude, longitude: target.longitude, done: target.done), from: previous, now: t)
+            target: .init(id: target.id, latitude: target.latitude, longitude: target.longitude, done: target.done), now: t)
         if let event { requestMoment(event, nodeID: Int(target.id)) }
     }
-    /// Server facts from the play screen: `answerWrong` count, station `trustChanged`.
-    func answeredWrong(count: Int, nodeID: Int?) { if let e = CastMomentRules.wrongEvent(count: count) { requestMoment(e, nodeID: nodeID) } }
-    func trustChanged(_ castIDs: [String], nodeID: Int?) { if let first = castIDs.first { requestMoment(.trust, nodeID: nodeID, castID: first) } }
+    /// Wrong answer: show only the `reactiveLine` the server picked in the judgement reply (KIT_FAIL is server-only).
+    func answeredWrong(reply: PlayWireValue) { if !cast.isEmpty, let line = CastMomentLine(reply["reactiveLine"]) { present(line) } }
 
-    private func requestMoment(_ event: CastMomentEvent, nodeID: Int?, castID: String? = nil) {
+    private func requestMoment(_ event: CastMomentEvent, nodeID: Int?) {
         guard let fetchLine, now - lastMomentAt >= CastMomentRules.globalGap else { return }
         lastMomentAt = now
         Task { [weak self] in
-            guard let line = await fetchLine(event, nodeID, castID), let self else { return }
+            guard let line = await fetchLine(event, nodeID), let self else { return }
             self.present(line)
         }
     }
-    /// Also used for the 50 % / 90 % companion line when it names a cast member.
-    func present(_ line: CompanionLine) {
+    func present(_ line: CastMomentLine) {
         let m = CastMoment(line: line, cast: cast, look: look)
         moment = m; momentAnswered = false
         guard m.kind == .message else { return }
