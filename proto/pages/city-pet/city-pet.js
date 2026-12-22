@@ -64,7 +64,7 @@
 .cpet-sg button{flex:1;z-index:1;border:0;background:none;color:#fff;font:inherit;cursor:pointer;min-height:30px}
 .cpet-top{position:relative;z-index:4;display:flex;justify-content:flex-end;padding:6px 12px 0;min-height:44px}
 .cpet-more{width:44px;height:44px;border-radius:50%;border:0;background:rgba(118,118,128,.24);color:#fff;display:grid;place-items:center;cursor:pointer}
-.cpet-bub{position:relative;z-index:3;align-self:center;width:min(310px,calc(100% - 64px));margin-top:-6px;background:#fff;color:#000;border-radius:20px;padding:12px 16px;font-size:17px;line-height:1.42;text-align:center}
+.cpet-bub{position:relative;z-index:3;align-self:center;width:min(310px,calc(100% - 64px));margin-top:8px;background:#fff;color:#000;border-radius:20px;padding:12px 16px;font-size:17px;line-height:1.42;text-align:center}
 .cpet-bub:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-9px;border:9px solid transparent;border-top-color:#fff;border-bottom:0}
 .cpet-bub small{display:block;font-size:13px;color:#6b6b70;margin-bottom:2px}
 .cpet-fig{position:relative;z-index:2;align-self:center;width:236px;height:280px;max-height:34vh;margin-top:14px;border:0;padding:0;background:center bottom/contain no-repeat;cursor:pointer;transform-origin:50% 100%;animation:cpbr 3.4s ease-in-out infinite}
@@ -75,14 +75,17 @@
 .reduce-motion .cpet-fig,.reduce-motion .cpet-fig.hop{animation:none}
 @media(prefers-reduced-motion:reduce){.cpet-fig,.cpet-fig.hop{animation:none}}
 .cpet-shf{position:relative;z-index:1;height:9px;margin:0 18px;border-radius:3px;background:linear-gradient(180deg,#77777c,#39393c 45%,#1f1f21);box-shadow:0 14px 22px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.1) inset;flex:0 0 auto}
-.cpet-obj{position:relative;z-index:2;display:flex;align-items:flex-end;gap:14px;padding:14px 34px 0;min-height:112px;overflow-x:auto;scrollbar-width:none}
-.cpet-obj button{flex:0 0 auto;width:92px;height:102px;border-radius:6px;border:4px solid #f4f4f4;background:center/cover no-repeat #333;box-shadow:0 8px 16px rgba(0,0,0,.6);transform-origin:50% 100%;cursor:pointer;padding:0}
-.cpet-obj button:nth-child(1){transform:rotate(-2.5deg)}.cpet-obj button:nth-child(2){transform:rotate(1.5deg)}
+.cpet-obj{position:relative;z-index:2;display:flex;align-items:flex-end;gap:14px;padding:14px 34px 0;min-height:116px;overflow:hidden}
+.cpet-obj .ph{flex:0 0 auto;width:92px;height:102px;border-radius:6px;border:4px solid #f4f4f4;background:center/cover no-repeat #333;box-shadow:0 8px 16px rgba(0,0,0,.6);transform-origin:50% 100%;cursor:pointer;padding:0}
+.cpet-obj .ph:nth-child(1){transform:rotate(-2.5deg)}.cpet-obj .ph:nth-child(2){transform:rotate(1.5deg)}
+.cpet-obj .all{flex:0 0 auto;width:92px;min-height:102px;border-radius:6px;border:0;background:#2c2c2e;color:#fff;font:600 15px var(--sys);cursor:pointer}
 .cpet-obj .e{flex:0 0 auto;width:92px;height:102px;border-radius:6px;border:1.5px dashed #6a6a6e}
-.cpet-obj .sk{flex:0 0 auto;width:92px;height:102px;border-radius:6px;background:#2a2a2d;animation:shimmer 1.4s ease-in-out infinite}
-.cpet-objmsg{display:flex;align-items:center;gap:10px;color:#98989d;font-size:15px;padding:0 0 4px}
-.cpet-objmsg button{border:0;background:#2c2c2e;color:#fff;border-radius:18px;min-height:44px;padding:0 16px;font:600 15px var(--sys);cursor:pointer}
-.cpet-ask{position:relative;z-index:3;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:26px 16px 0}
+.cpet-obj .sk{flex:0 0 auto;width:92px;height:102px;border-radius:6px;background:#2a2a2d;animation:cpsk 1.4s ease-in-out infinite}
+@keyframes cpsk{0%,100%{background:#2a2a2d}50%{background:#3a3a3c}}
+.reduce-motion .cpet-obj .sk{animation:none}
+.cpet-objmsg{flex:1;align-self:stretch;min-height:102px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#98989d;font-size:15px}
+.cpet-objmsg button{flex:0 0 auto;border:0;background:#2c2c2e;color:#fff;border-radius:22px;height:44px;padding:0 18px;transform:none;box-shadow:none;font:600 15px var(--sys);cursor:pointer}
+.cpet-ask{position:relative;z-index:3;display:flex;flex-wrap:wrap;gap:8px;padding:26px 16px 0}
 .cpet-ask button{flex:0 0 auto;min-height:44px;border-radius:22px;border:0;background:#2c2c2e;color:#fff;padding:0 15px;font:500 15px var(--sys);cursor:pointer}
 .cpet-ask button.skip{background:none;color:#98989d;box-shadow:inset 0 0 0 1px #3a3a3c}
 .cpet-ask button.go{background:#fff;color:#000;font-weight:600}
@@ -107,7 +110,8 @@
 .cpet-pm:before{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid #333}
 .cpet-btm{position:relative;z-index:4;padding:22px 16px 0;display:flex;flex-direction:column;gap:8px}
 .cpet-btm .btn{width:100%}
-.cpet-lts .cell{min-height:60px}
+.cpet-lts .cell{min-height:60px;cursor:pointer}
+.cpet-grid{display:flex;flex-wrap:wrap;gap:14px;padding:14px 24px 8px}.cpet-grid .ph{width:92px;height:102px;border-radius:6px;border:4px solid #f4f4f4;background:center/cover no-repeat #333}
 .cpet-fill{flex:1}
 `;
   if (!document.getElementById('cpet-css')) { const st = document.createElement('style'); st.id = 'cpet-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -128,7 +132,7 @@
     const bar = own ? `<div class="cpet-bar"><button class="cpet-x" data-back aria-label="${esc(t('关闭'))}">${I('xmark', 16)}</button>
       <div class="cpet-sg" role="tablist"><i></i><button role="tab" data-push="city-screens">${esc(t('消息'))}</button><button role="tab" data-back>${esc(t('故事'))}</button><button role="tab" aria-selected="true">${esc(t('宠物'))}</button></div><span></span></div>` : '';
     const menu = { title: '', items: [{ t: '收工', state: last ? 'last-stop' : 'letter' }].concat(signedIn && M.mem.length ? [{ t: '全部忘掉', destructive: true, dialog: { title: '全部忘掉？', msg: '它会忘掉你说过的每一句。', ok: '全部忘掉', danger: true, then: { toast: '已全部忘掉' } } }] : []) };
-    const more = `<div class="cpet-top">${s ? `<button class="cpet-more" aria-label="${esc(t('更多'))}" data-asheet='${esc(JSON.stringify(menu))}'>${I('ellipsis', 20)}</button>` : ''}</div>`;
+    const more = `<div class="cpet-top">${s && state !== 'letter' && state !== 'last-stop' ? `<button class="cpet-more" aria-label="${esc(t('更多'))}" data-asheet='${esc(JSON.stringify(menu))}'>${I('ellipsis', 20)}</button>` : ''}</div>`;
     const bub = `<div class="cpet-bub" aria-live="polite" data-line>${esc(t(line))}</div>`;
     const figure = fig ? `<button class="cpet-fig" style="background-image:url(${fig})" data-poke aria-label="${esc(t(story.character + '，戳一下'))}"></button>`
       : `<div class="cpet-fig nofig" aria-hidden="true"></div>`;
@@ -149,7 +153,7 @@
     else if (state === 'loading') shelf = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
     else if (state === 'error') shelf = `<div class="cpet-objmsg"><span>${esc(t('柜子没打开'))}</span><button data-state="normal">${esc(t('重试'))}</button></div>`;
     else if (state === 'nothing-found') shelf = `<div class="e" role="img" aria-label="${esc(t('柜子还空着'))}"></div>`;
-    else shelf = M.found.map((f) => `<button style="background-image:url(${f.img})" aria-label="${esc(t(f.label))}" data-toast="${esc(f.label)}"></button>`).join('') + '<div class="e" aria-hidden="true"></div>';
+    else shelf = shelfHTML(state === 'many-found' ? MANY : M.found, 3);
 
     let ask = '';
     if (state === 'ask') ask = ASK[3].a.map((a, i) => `<button data-ans="${i}">${esc(t(a[0]))}</button>`).join('') + `<button class="skip" data-skip>${esc(t('不说'))}</button>`;
@@ -162,7 +166,21 @@
       <div class="cpet-ask">${ask}</div>${two}<div class="cpet-fill"></div></div>`;
   }
 
+  /* no row scrolls sideways (the pet screen swipes back to Story): the newest that fit, then the dashed place or 全部 N */
+  const MANY = Array.from({ length: 12 }, (_, i) => ({ img: `assets/city-pet/c${i % 2 ? 3 : 1}.jpg`, label: i % 2 ? '街区印章 · 永嘉路' : '物件卡 · 老邮筒' }));
+  function shelfHTML(list, slots) {
+    const room = Math.max(1, slots - 1); const more = list.length > room; const shown = more ? list.slice(0, room) : list;
+    return shown.map((f) => `<button class="ph" style="background-image:url(${f.img})" aria-label="${esc(t(f.label))}" data-toast="${esc(t(f.label))}"></button>`).join('')
+      + (more ? `<button class="all" data-sheet="shelf">${esc(t('全部'))} ${list.length}</button>` : `<div class="e"${list.length ? ' aria-hidden="true"' : ` role="img" aria-label="${esc(t('柜子还空着'))}"`}></div>`);
+  }
   function bind(root, ctx) {
+    const obj = root.querySelector('.cpet-obj');
+    if (obj && obj.querySelector('.ph, .e, .all')) {
+      // measured once laid out (bind runs before the page is on screen)
+      const fit = () => { if (!obj.clientWidth) return; const slots = Math.max(2, Math.floor((obj.clientWidth - 68 + 14) / 106));
+        obj.innerHTML = shelfHTML(ctx.state === 'many-found' ? MANY : ctx.state === 'nothing-found' ? [] : M.found, slots); };
+      requestAnimationFrame(() => requestAnimationFrame(fit));
+    }
     const s = ctx.state === 'unknown-theme' ? XMAS : STORY;
     const lineEl = root.querySelector('[data-line]'); const fig = root.querySelector('[data-poke]');
     const say = (text) => {
@@ -193,14 +211,20 @@
   const head = (title) => `<div class="cpet-shh"><button data-close aria-label="${esc(t('关闭'))}">${I('xmark', 16)}</button><b>${esc(t(title))}</b><span></span></div>`;
   const remember = () => ({ html: `${head('它记得')}<div class="cpet-rem" style="margin-top:14px">${M.mem.length ? M.mem.map((m, i) => `<div class="r"><div><b>${esc(t(m.b))}</b><small>${esc(t(m.at + '那次你说的'))}</small></div><button data-forget="${i}" aria-label="${esc(t('忘掉：' + m.b))}">${esc(t('忘掉'))}</button></div>`).join('')
     : `<div class="r"><div><small>${esc(t('还没记住什么。走完一站，它偶尔会问一句。'))}</small></div></div>`}</div><p class="cpet-nt">${esc(t('只存在这台手机里'))}</p>` });
-  const letters = () => ({ html: head('信') + (M.letters.length ? `<div class="group cpet-lts">${M.letters.map((l) => `<div class="cell" data-toast="${esc(l.day)}"><div class="tx"><b>${esc(l.day)} · ${esc(l.by)}</b><span>${esc(t(`${l.total}站去了${l.done}站`))}${l.km != null ? ` · ${l.km.toFixed(2)} km` : ''}</span></div></div>`).join('')}</div><p class="cpet-nt">${esc(t('只存在这台手机里'))}</p>`
+  const letters = () => ({ html: head('信') + (M.letters.length ? `<div class="group cpet-lts">${M.letters.map((l, i) => `<div class="cell" role="button" data-letter="${i}" data-sheet="letter"><div class="tx"><b>${esc(l.day)} · ${esc(l.by)}</b><span>${esc(letterLines({ stopsDone: l.done, stopsTotal: l.total }, l.km).a.join(' '))}</span></div></div>`).join('')}</div><p class="cpet-nt">${esc(t('只存在这台手机里'))}</p>`
     : `<p class="cpet-nt">${esc(t('还没有信。走完一段，点「收工」。'))}</p>`) });
+
+  const letterSheet = () => { const l = M.letters[M.sel || 0] || M.letters[0]; if (!l) return { html: head('信') };
+    const L = letterLines({ stopsDone: l.done, stopsTotal: l.total }, l.km);
+    return { html: `${head(l.day)}<div class="cpet-lt-wrap" style="padding:18px 20px 24px"><div class="cpet-lt" style="animation:none"><div class="cpet-pm" aria-hidden="true">${esc(l.day)}</div><h5>${esc(t('今天的你'))}</h5><p>${L.a.map(esc).join('<br>')}</p><p style="margin-top:10px">${L.b.map(esc).join('<br>')}</p><div class="sg2">${esc(l.by)}</div></div></div>` }; };
+  const shelfSheet = () => ({ html: `${head('找到的东西')}<div class="cpet-grid">${MANY.map((f) => `<div class="ph" role="img" aria-label="${esc(t(f.label))}" style="background-image:url(${f.img})"></div>`).join('')}</div>` });
+  document.addEventListener('click', (e) => { const c = e.target.closest && e.target.closest('[data-letter]'); if (c) M.sel = +c.dataset.letter; }, true);
 
   P.page({
     id: 'city-pet', title: '宠物', area: '玩法', route: null,
-    states: ['normal', 'ask', 'letter', 'last-stop', 'no-story', 'unknown-theme', 'nothing-found', 'loading', 'error', 'signed-out'],
+    states: ['normal', 'ask', 'letter', 'last-stop', 'no-story', 'unknown-theme', 'nothing-found', 'many-found', 'loading', 'error', 'signed-out'],
     nav: false, large: false, dockHide: true,
-    sheets: { remember, letters },
+    sheets: { remember, letters, letter: letterSheet, shelf: shelfSheet },
     render: ({ state }) => body(state),
     bind: (root, ctx) => {
       bind(root, ctx);
@@ -219,7 +243,7 @@
   P.cityPet = { body: (state) => body(state || 'normal', { embedded: true }), bind };
   if (P.parents) P.parents['city-pet'] = 'orienteering';
   P.stateNames = P.stateNames || {};
-  Object.assign(P.stateNames, { ask: P.stateNames.ask || '问一句', letter: P.stateNames.letter || '收工信', 'last-stop': P.stateNames['last-stop'] || '最后一站', 'no-story': P.stateNames['no-story'] || '故事没开始', 'unknown-theme': P.stateNames['unknown-theme'] || '没有角色图', 'nothing-found': P.stateNames['nothing-found'] || '柜子空着' });
+  Object.assign(P.stateNames, { ask: P.stateNames.ask || '问一句', letter: P.stateNames.letter || '收工信', 'last-stop': P.stateNames['last-stop'] || '最后一站', 'no-story': P.stateNames['no-story'] || '故事没开始', 'unknown-theme': P.stateNames['unknown-theme'] || '没有角色图', 'nothing-found': P.stateNames['nothing-found'] || '柜子空着', 'many-found': P.stateNames['many-found'] || '找到很多' });
   if (!P.icons.bookmark) P.icons.bookmark = '<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M6 4h12v16l-6-4-6 4z"/>';
   if (!P.icons.envelope) P.icons.envelope = '<rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 8l8 6 8-6"/>';
 
@@ -240,6 +264,6 @@
     '多坐会儿': 'Stay a while', '带一杯走': 'Take one to go', '不喝咖啡': 'No coffee', '咖啡馆可以多坐会儿': 'Happy to sit in cafés', '咖啡带走就好': 'Coffee to go',
     '老房子': 'Old houses', '新店': 'New shops', '爱看老房子': 'Loves old houses', '爱逛新店': 'Likes new shops',
     '永嘉路那次你说的': 'You said it at Yongjia Road', '慎成里那次你说的': 'You said it at Shenchengli', '嘉澜庭那次你说的': 'You said it at Jialan Court',
-    '物件卡 · 老邮筒': 'Object card · Old postbox', '街区印章 · 永嘉路': 'District stamp · Yongjia Road',
+    '物件卡 · 老邮筒': 'Object card · Old postbox', '全部': 'All', '找到的东西': 'Found', '街区印章 · 永嘉路': 'District stamp · Yongjia Road',
   });
 })(window.Proto);
