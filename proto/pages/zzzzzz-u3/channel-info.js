@@ -86,11 +86,11 @@
   /* ---------------- the cluster: fixed slots from the drawing (320 pt board), by size ---------------- */
   // [x, y, size] on the 320-wide drawing; hub centre is (160, 132). Order = recency rank (most recent = largest).
   const SLOTS = [[236, 142, 66], [34, 52, 62], [222, 40, 58], [18, 152, 54], [74, 206, 46], [92, 14, 44], [190, 212, 42], [178, 8, 38], [6, 112, 32], [290, 112, 30]];
-  // fewer than ten: inner slots first (distance from the hub centre)
-  const INNER = SLOTS.map((s, i) => [i, Math.hypot(s[0] + s[2] / 2 - 160, s[1] + s[2] / 2 - 132)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  // small groups: hand-picked slots so the faces sit around the photo, never bunched on one side; six and up fill in order
+  const FEW = { 1: [0], 2: [0, 1], 3: [0, 1, 4], 4: [0, 1, 2, 4], 5: [0, 1, 2, 3, 6] };
   const cluster = (r) => {
     const people = r.roster.slice(0, 10);
-    const slots = people.length >= 10 ? SLOTS.map((_, i) => i) : INNER.slice(0, people.length).sort((a, b) => a - b);
+    const slots = FEW[people.length] || SLOTS.map((_, i) => i);
     const hub = r.hub ? `<img class="hub" src="${r.hub}" alt="">` : `<span class="hub u3-ini">${esc(r.letter || r.name[0])}</span>`;
     const label = `成员，${r.count} 人`;
     return `<div class="u3-orb u3-hero" role="group" aria-label="${esc(label)}" data-u3-orb>${hub}${people.map((k, n) => {
@@ -124,6 +124,7 @@
   .screen[data-page="channel-manage"]>.nav .t{top:50px;line-height:44px}
   .screen[data-page="channel-manage"]>.nav .glass-btn{background:rgba(44,44,46,.72);border:0;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}
   .screen[data-page="channel-info"] .u3-orb{position:relative;height:262px;margin-top:-6px}
+  .screen[data-page="channel-info"] .u3-orb i{font-style:normal}
   .screen[data-page="channel-info"] .u3-orb .hub{position:absolute;left:50%;top:70px;margin-left:-62px;width:124px;height:124px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 5px #000,0 0 0 6px #3a3a3c;font-size:46px}
   .screen[data-page="channel-info"] .u3-orb .f{position:absolute;padding:0;border:0;background:none;cursor:pointer;border-radius:50%;animation:u3ci-out .6s cubic-bezier(.2,.9,.3,1.18) calc(var(--i) * 30ms) both}
   .screen[data-page="channel-info"] .u3-orb .f i{display:block;animation:u3ci-fl var(--d) ease-in-out var(--dl) infinite}
