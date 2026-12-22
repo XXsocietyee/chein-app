@@ -1,0 +1,413 @@
+import Foundation
+import Testing
+import CheinDesign
+@testable import L06Messages
+
+// The live u3 chat store and its mapping, against a fake provider (no network, no Core).
+
+@MainActor
+private final class FakeChatData: U3ChatLiveData {
+    var isSignedIn = true
+    var sessionKey = "s1"
+    var row: U3ChatLiveConversation? = U3ChatLiveConversation(id: 7, kind: .direct, title: "阿柚", peerID: 42, muted: false)
+    var latestPages: [U3ChatLiveRead] = []
+    var olderPages: [U3ChatLiveRead] = []
+    var permissions = U3ChatLiveAllowed(send: true, poll: false, mute: true, report: true, block: true, hide: true)
+    var sendAnswers: [U3ChatLiveSend] = []
+    var retryAnswers: [U3ChatLiveSendResult] = []
+    var muteAnswer: U3ChatLiveOutcome = .done
+    var holdSend = false
+    private var held: CheckedContinuation<U3ChatLiveSend, Never>?
+
+    private(set) var sentTexts: [String] = []
+    private(set) var retriedIDs: [String] = []
+    private(set) var markedRead = 0
+    private(set) var muteCalls = 0
+    private(set) var latestCalls: [Bool] = []
+
+    func conversation(id: Int) async -> U3ChatLiveConversation? { row }
+
+    func latest(conversationID: Int, fresh: Bool) async -> U3ChatLiveRead {
+        latestCalls.append(fresh)
+        return latestPages.isEmpty ? .failed(.network) : latestPages.removeFirst()
+    }
+
+    func older(conversationID: Int) async -> U3ChatLiveRead {
+        olderPages.isEmpty ? .failed(.network) : olderPages.removeFirst()
+    }
+
+    func allowed(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAllowed { permissions }
+
+    func send(text: String, conversationID: Int) async -> U3ChatLiveSend {
+        sentTexts.append(text)
+        if holdSend { return await withCheckedContinuation { held = $0 } }
+        return sendAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .failed) : sendAnswers.removeFirst()
+    }
+
+    func release(_ answer: U3ChatLiveSend) {
+        held?.resume(returning: answer)
+        held = nil
+    }
+
+    func retry(clientID: String, conversationID: Int) async -> U3ChatLiveSendResult {
+        retriedIDs.append(clientID)
+        return retryAnswers.isEmpty ? .notConfirmed : retryAnswers.removeFirst()
+    }
+
+    func markRead(conversationID: Int) async { markedRead += 1 }
+
+    func setMuted(_ muted: Bool, conversationID: Int) async -> U3ChatLiveOutcome {
+        muteCalls += 1
+        return muteAnswer
+    }
+
+    func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome { .done }
+    func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome { .done }
+    func hide(conversationID: Int) async -> U3ChatLiveOutcome { .done }
+    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
+    func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
+    func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
+    func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome { .failed }
+    func picture(messageID: Int, conversationID: Int) async -> Data? { nil }
+}
+
+private let peer = U3ChatLiveSender(id: 42, name: "阿柚", isMe: false)
+private let me = U3ChatLiveSender(id: 1, name: "我", isMe: true)
+
+private func text(_ id: Int, _ value: String, from sender: U3ChatLiveSender = peer, at seconds: TimeInterval = 0) -> U3ChatLiveMessage {
+    U3ChatLiveMessage(id: id, sender: sender, body: .text(value), sentAt: Date(timeIntervalSince1970: 1_766_000_000 + seconds))
+}
+
+private func page(_ messages: [U3ChatLiveMessage], more: Bool = false, blocked: Bool? = nil, byMe: Bool? = nil) -> U3ChatLiveRead {
+    .loaded(U3ChatLivePage(messages: messages, hasMore: more, blocked: blocked, blockedByMe: byMe))
+}
+
+@MainActor
+private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async -> (U3ChatLiveStore, L06ChatBox) {
+    let store = U3ChatLiveStore(conversationID: 7, data: data, kind: kind)
+    let box = L06ChatBox(kind: .direct, state: "normal")
+    store.attach(box)
+    await store.open()
+    return (store, box)
+}
+
+// MARK: - Merging
+
+@MainActor
+@Test func mergeKeepsServerOrderAndOneRowPerID() {
+    let a = text(1, "a"), b = text(2, "b"), c = text(3, "c")
+    let replaced = U3ChatLiveStore.merged([a], [b, c, c], mode: .replace)
+    #expect(replaced.map(\.id) == [2, 3])
+
+    let edited = text(2, "b2")
+    let latest = U3ChatLiveStore.merged([a, b], [edited, c], mode: .latest)
+    #expect(latest.map(\.id) == [1, 2, 3])
+    #expect(latest[1].body == .text("b2"))
+
+    // An empty newest page keeps what is on screen.
+    #expect(U3ChatLiveStore.merged([a, b], [], mode: .latest).map(\.id) == [1, 2])
+
+    // An older page goes in front and never replaces a row already shown.
+    let older = U3ChatLiveStore.merged([b, c], [text(0, "z"), text(2, "stale")], mode: .older)
+    #expect(older.map(\.id) == [0, 2, 3])
+    #expect(older[1].body == .text("b"))
+}
+
+// MARK: - Reading
+
+@MainActor
+@Test func openShowsTheServerPageAndMarksRead() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "早"), text(2, "到了吗", from: me, at: 60)], more: true)]
+    let (store, box) = await openStore(data)
+    #expect(store.phase == .ready)
+    #expect(box.phase == "normal")
+    #expect(box.messages.map(\.id) == ["live-1", "live-2"])
+    #expect(box.messages.map(\.author) == ["u42", "me"])
+    #expect(box.noMore == false)
+    #expect(data.latestCalls == [true])
+    #expect(data.markedRead == 1)
+    #expect(store.title == CheinCopy(zh: "阿柚", en: "阿柚"))
+}
+
+@MainActor
+@Test func newMessagesMergeWithoutDuplicates() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "a"), text(2, "b")]), page([text(2, "b"), text(3, "c")])]
+    let (store, box) = await openStore(data)
+    #expect(await store.refreshLatest())
+    #expect(box.messages.map(\.id) == ["live-1", "live-2", "live-3"])
+    #expect(data.latestCalls == [true, false])
+}
+
+@MainActor
+@Test func olderPagesGoInFront() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(5, "e"), text(6, "f")], more: true)]
+    data.olderPages = [page([text(3, "c"), text(4, "d"), text(5, "e")], more: false)]
+    let (store, box) = await openStore(data)
+    await store.loadOlder()
+    #expect(box.messages.map(\.id) == ["live-3", "live-4", "live-5", "live-6"])
+    #expect(store.hasMore == false)
+    #expect(box.noMore == true)
+    #expect(box.loadingEarlier == false)
+}
+
+@MainActor
+@Test func aFailedOlderPageKeepsTheTranscript() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(5, "e")], more: true)]
+    let (store, box) = await openStore(data)
+    await store.loadOlder()
+    #expect(box.loadFailed == true)
+    #expect(box.messages.map(\.id) == ["live-5"])
+}
+
+@MainActor
+@Test func anErrorOrEmptyAnswerNeverShowsSamples() async {
+    let failing = FakeChatData()
+    let (_, box) = await openStore(failing)
+    #expect(box.phase == "error")
+    #expect(box.messages.isEmpty)
+
+    let empty = FakeChatData()
+    empty.latestPages = [page([])]
+    let (store, emptyBox) = await openStore(empty)
+    #expect(store.phase == .ready)
+    #expect(emptyBox.messages.isEmpty)
+}
+
+@MainActor
+@Test func signOutStopsAndDropsEverything() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "a")]), page([text(2, "b")])]
+    let (store, box) = await openStore(data)
+    data.sessionKey = "s2"
+    #expect(await store.refreshLatest() == false)
+    #expect(store.phase == .signedOut)
+    #expect(box.phase == "signed-out")
+    #expect(box.messages.isEmpty)
+    #expect(data.latestCalls == [true])
+}
+
+// MARK: - Sending
+
+@MainActor
+@Test func aSentMessageCountsOnlyWithTheServerAnswer() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "a")]), page([text(1, "a"), text(9, "好", from: me)])]
+    data.holdSend = true
+    let (store, box) = await openStore(data)
+    let sending = Task { @MainActor in await store.send("好") }
+    while data.sentTexts.isEmpty { await Task.yield() }
+    #expect(store.pending.map(\.state) == [.sending])
+    #expect(box.messages.last?.sending == true)
+    #expect(box.messages.last?.failed == false)
+    data.release(U3ChatLiveSend(clientID: "c1", result: .sent(text(9, "好", from: me))))
+    #expect(await sending.value == .sent(text(9, "好", from: me)))
+    #expect(store.pending.isEmpty)
+    #expect(box.messages.map(\.id) == ["live-1", "live-9"])
+    // The next newest page carries the same message: still one row.
+    await store.refreshLatest()
+    #expect(box.messages.map(\.id) == ["live-1", "live-9"])
+}
+
+@MainActor
+@Test func aRetryKeepsTheSameClientMessageID() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "abc", result: .notConfirmed)]
+    data.retryAnswers = [.notConfirmed, .sent(text(4, "hi", from: me))]
+    let (store, box) = await openStore(data)
+    #expect(await store.send("hi") == .notConfirmed)
+    let local = store.pending[0].localID
+    #expect(store.sendState(local) == .notConfirmed)
+    #expect(store.unconfirmed == [local])
+    await store.retry(local)
+    await store.retry(local)
+    #expect(data.retriedIDs == ["abc", "abc"])
+    #expect(data.sentTexts == ["hi"])
+    #expect(store.pending.isEmpty)
+    #expect(box.messages.map(\.id) == ["live-4"])
+}
+
+@MainActor
+@Test func aTimeoutIsNotConfirmedNeverSentOrFailed() async throws {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.holdSend = true
+    let (store, box) = await openStore(data)
+    store.sendTimeout = .milliseconds(20)
+    let sending = Task { @MainActor in await store.send("在吗") }
+    try await Task.sleep(for: .milliseconds(120))
+    #expect(store.pending.map(\.state) == [.notConfirmed])
+    #expect(box.messages.last?.sending == false)
+    #expect(store.unconfirmed.count == 1)
+    // A not confirmed message cannot be thrown away: it may still arrive.
+    store.discard(store.pending[0].localID)
+    #expect(store.pending.count == 1)
+    // The late answer still counts.
+    data.release(U3ChatLiveSend(clientID: "late", result: .sent(text(11, "在吗", from: me))))
+    _ = await sending.value
+    #expect(store.pending.isEmpty)
+    #expect(box.messages.map(\.id) == ["live-11"])
+}
+
+@MainActor
+@Test func aFailedMessageCanBeSentAgainOrRemoved() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed)]
+    let (store, box) = await openStore(data)
+    #expect(await store.send("x") == .failed)
+    #expect(store.pending.map(\.state) == [.failed])
+    #expect(box.messages.last?.failed == true)
+    #expect(store.unconfirmed.isEmpty)
+    store.discard(store.pending[0].localID)
+    #expect(store.pending.isEmpty)
+    #expect(box.messages.isEmpty)
+}
+
+@MainActor
+@Test func oneOpenMessageAtATime() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "a", result: .notConfirmed)]
+    let (store, _) = await openStore(data)
+    _ = await store.send("one")
+    #expect(await store.send("two") == .busy)
+    #expect(data.sentTexts == ["one"])
+    #expect(store.pending.count == 1)
+}
+
+// MARK: - Hidden and refused actions
+
+@MainActor
+@Test func nothingIsOfferedWithoutPermission() async {
+    let data = FakeChatData()
+    data.permissions = .none
+    data.latestPages = [page([text(1, "a")])]
+    let (store, _) = await openStore(data)
+    #expect(await store.send("hi") == nil)
+    #expect(data.sentTexts.isEmpty)
+    #expect(await store.setMuted(true) == .unavailable)
+    #expect(data.muteCalls == 0)
+    #expect(await store.report(messageID: 1) == .unavailable)
+    #expect(await store.setBlocked(true) == .unavailable)
+    #expect(await store.hide() == .unavailable)
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .unavailable)
+    #expect(store.readOnlyLine == CheinCopy(zh: "暂时不能在这里发消息", en: "You can't send messages here right now"))
+}
+
+@MainActor
+@Test func muteChangesOnlyAfterTheServerAnswered() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.muteAnswer = .failed
+    let (store, box) = await openStore(data)
+    #expect(await store.setMuted(true) == .failed)
+    #expect(store.muted == false)
+    #expect(box.muted == false)
+    data.muteAnswer = .done
+    #expect(await store.setMuted(true) == .done)
+    #expect(box.muted == true)
+}
+
+@MainActor
+@Test func blockedChatsShowTheRightState() async {
+    let byMe = FakeChatData()
+    byMe.latestPages = [page([text(1, "a")], blocked: true, byMe: true)]
+    let (_, box) = await openStore(byMe)
+    #expect(box.phase == "blocked")
+
+    let byThem = FakeChatData()
+    byThem.latestPages = [page([text(1, "a")], blocked: true, byMe: false)]
+    let (store, other) = await openStore(byThem)
+    #expect(other.phase == "normal")
+    #expect(store.readOnlyLine == CheinCopy(zh: "对方暂时不能接收你的消息", en: "They can't receive your messages right now"))
+}
+
+@MainActor
+@Test func anEndedChatIsReadOnly() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "a")])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "e", result: .closed)]
+    let (store, box) = await openStore(data)
+    _ = await store.send("hi")
+    #expect(store.ended)
+    #expect(box.phase == "ended")
+    #expect(await store.send("again") == nil)
+}
+
+// MARK: - Mapping
+
+@MainActor
+@Test func messagesMapOntoTheChatModel() {
+    let picture = U3ChatLiveMessage(id: 3, sender: peer, body: .picture, sentAt: nil)
+    let bubble = U3ChatLiveStore.bubble(picture, conversationID: 7, kind: .group)
+    #expect(bubble.kind == .image)
+    #expect(bubble.src == "live-picture:7:3")
+    #expect(U3ChatLive.pictureIDs(bubble.src ?? "")?.message == 3)
+
+    let recalled = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 4, sender: U3ChatLiveSender(id: 0, name: "", isMe: false), body: .recalled, sentAt: nil), conversationID: 7, kind: .direct)
+    #expect(recalled.kind == .recalled)
+
+    let system = U3ChatLiveStore.bubble(text(5, "通知"), conversationID: 7, kind: .system)
+    #expect(system.author == "sys")
+    #expect(system.kind == .notice)
+
+    let route = U3ChatLiveMessage(id: 6, sender: peer, body: .card(U3ChatLiveCard(kind: .route, title: "老城", lines: ["3.2 km"], topicID: 12)), sentAt: nil)
+    let routeBubble = U3ChatLiveStore.bubble(route, conversationID: 7, kind: .group)
+    #expect(routeBubble.kind == .route)
+    #expect(routeBubble.topicID == "12")
+    // No bundled cover stands in for a real route.
+    #expect(U3ChatLive.cover(routeBubble) == U3ChatLive.noCover)
+}
+
+@MainActor
+@Test func aTeamChatShowsNoPlacesOrRoutes() {
+    let place = U3ChatLiveMessage(id: 8, sender: peer, body: .card(U3ChatLiveCard(kind: .place, title: "老码头", lines: ["中山东二路"], topicID: nil)), sentAt: nil)
+    let bubble = U3ChatLiveStore.bubble(place, conversationID: 7, kind: .team)
+    #expect(bubble.kind == .system)
+    #expect(bubble.text.zh.contains("老码头") == false)
+    #expect(bubble.detail == nil)
+
+    let route = U3ChatLiveMessage(id: 9, sender: peer, body: .card(U3ChatLiveCard(kind: .route, title: "线索路线", lines: [], topicID: 3)), sentAt: nil)
+    #expect(U3ChatLiveStore.bubble(route, conversationID: 7, kind: .team).topicID == nil)
+}
+
+@MainActor
+@Test func pollItemsMapTheServerRead() {
+    let poll = U3ChatLivePoll(messageID: 20, creatorIsMe: false, question: "去哪？",
+                              options: [.init(id: 101, title: "生煎", votes: 3), .init(id: 102, title: "回家", votes: nil)],
+                              myOptionID: 102, open: false, deadline: nil, canVote: false, canClose: false)
+    let item = U3ChatLiveStore.pollItem(poll, author: "u42")
+    #expect(item.id == "live-poll-20")
+    #expect(U3ChatLive.pollMessageID(item.id) == 20)
+    #expect(item.after == "live-20")
+    #expect(item.mine == 1)
+    #expect(item.options.map(\.votes) == [3, 0])
+    #expect(item.isClosed())
+    #expect(item.author == "u42")
+}
+
+@MainActor
+@Test func timeLabelsUseThePageFormat() {
+    var calendar = Calendar.current
+    calendar.timeZone = .current
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 20, minute: 0)) ?? Date()
+    let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 19, minute: 24)) ?? Date()
+    let yesterday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 22, minute: 10)) ?? Date()
+    let earlier = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 10, minute: 20)) ?? Date()
+    #expect(U3ChatLiveStore.timeLabel(today, now: now).zh == "今天 19:24")
+    #expect(U3ChatLiveStore.timeLabel(yesterday, now: now).zh == "昨天 22:10")
+    #expect(U3ChatLiveStore.timeLabel(earlier, now: now) == CheinCopy(zh: "12月1日 10:20", en: "Dec 1 10:20"))
+}
+
+@MainActor
+@Test func liveNamesReplaceSampleNames() {
+    U3ChatLiveNames.table["u42"] = "阿柚"
+    #expect(U3ChannelChatNames.display("u42").zh == "阿柚")
+    #expect(U3ChannelChatNames.display("u43").zh == "用户")
+    U3ChatLiveNames.clear()
+}
