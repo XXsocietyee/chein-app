@@ -13,7 +13,7 @@ import CheinRoute
     #expect(abs(gcj.latitude - 31.2284577) < 1e-6)
     #expect(abs(gcj.longitude - 121.4782231) < 1e-6)
     // The known Shanghai offset is a few hundred metres.
-    let shift = Studio2PlaceGeo.distance(wgs, gcj)
+    let shift = Studio2PlaceGeo.metres(wgs, gcj)
     #expect(shift > 400 && shift < 600)
 }
 

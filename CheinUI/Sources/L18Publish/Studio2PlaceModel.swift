@@ -4,29 +4,6 @@ import CoreLocation
 import Foundation
 import MapKit
 
-/// Who is signed in, for `Studio2DraftStore` (drafts live in one folder per account), and the app's location
-/// agreement gate. The app registers it at launch (see the PR's shared entries).
-@MainActor
-public final class Studio2PlaceAccount {
-    let accountID: @MainActor () -> String?
-    let locationAllowed: @MainActor () -> Bool
-    let ensureLocation: @MainActor () async -> Bool
-
-    /// - Parameters:
-    ///   - accountID: nil when signed out.
-    ///   - locationAllowed: true when the user agreement already allows location reads. Checked silently at page open.
-    ///   - ensureLocation: asks for the agreement if needed (the locate button); true when location may be read.
-    public init(
-        accountID: @escaping @MainActor () -> String?,
-        locationAllowed: @escaping @MainActor () -> Bool,
-        ensureLocation: @escaping @MainActor () async -> Bool
-    ) {
-        self.accountID = accountID
-        self.locationAllowed = locationAllowed
-        self.ensureLocation = ensureLocation
-    }
-}
-
 /// A request to move the map's camera.
 struct Studio2PlaceFly: Equatable {
     var latitude: Double
@@ -125,12 +102,14 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
     private(set) var isSample = false
 
     private var store: Studio2DraftStore?
-    private var gate: Studio2PlaceAccount?
+    private var gate: Studio2Account?
     private var english = false
     /// The place a fly carries, kept when the map settles where the fly asked (`Studio2PlaceLanding`).
     private var pending: Studio2PlaceLanding.Pending?
     /// The author typed the name since the map last moved.
     private var nameTyped = false
+    /// The first landing is the page opening; it never plays the landing haptic.
+    private var settledOnce = false
     private var lastCameraCentre: CLLocationCoordinate2D?
     private var lastUnderPin: CLLocationCoordinate2D?
     private var lookupTask: Task<Void, Never>?
@@ -162,7 +141,7 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
     func load(english: Bool) async {
         self.english = english
         phase = .loading
-        guard let source = CheinData.resolve(Studio2PlaceAccount.self) else {
+        guard let source = CheinData.resolve(Studio2Account.self) else {
             #if DEBUG
             if CheinData.samplesAllowed {
                 isSample = true
@@ -170,11 +149,12 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
                 return
             }
             #endif
-            phase = .unreadable
+            // Studio2Account: without a registered account the pages show their signed-out state.
+            phase = .signedOut
             return
         }
         gate = source
-        guard let account = source.accountID() else {
+        guard let account = source.id() else {
             phase = .signedOut
             return
         }
@@ -254,6 +234,8 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
     func cameraSettled(cameraCentre: CLLocationCoordinate2D, underPin: CLLocationCoordinate2D?) {
         lastCameraCentre = cameraCentre
         lastUnderPin = underPin
+        let first = !settledOnce
+        settledOnce = true
         switch Studio2PlaceLanding.decide(cameraCentre: cameraCentre, underPin: underPin, pending: pending) {
         case .keep:
             guard let kept = pending?.target else { return }
@@ -275,7 +257,7 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
             pending = nil
             nameTyped = false
             centre = point
-            landings += 1
+            if !first { landings += 1 }
             completer.region = MKCoordinateRegion(center: point, latitudinalMeters: 4000, longitudinalMeters: 4000)
             lookup = .looking
             lookupTask?.cancel()
@@ -415,7 +397,7 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         guard showsDistance, let me else { return }
         rows = rows.map { row in
             var row = row
-            if let item = resolved[row.id] { row.distance = Studio2PlaceGeo.distance(me, item.placemark.coordinate) }
+            if let item = resolved[row.id] { row.distance = Studio2PlaceGeo.metres(me, item.placemark.coordinate) }
             return row
         }
         #endif
@@ -457,11 +439,11 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
     }
     #endif
 
-    /// The locate button: asks for the agreement first, then for permission, then shows distances and flies to the author.
+    /// The locate button (a tap): asks for the agreement first, then for permission, then shows distances and flies to the author.
     func locate() async {
         #if os(iOS)
         if let gate {
-            guard await gate.ensureLocation() else { return }
+            guard await gate.askForLocation() else { return }
         } else if !isSample {
             return
         }

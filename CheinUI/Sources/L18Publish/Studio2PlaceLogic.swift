@@ -41,13 +41,9 @@ enum Studio2PlaceGeo {
         c.longitude >= 72.004 && c.longitude <= 137.8347 && c.latitude >= 0.8293 && c.latitude <= 55.8271
     }
 
-    /// Great-circle distance in metres. Both points must be in the same coordinate system.
-    static func distance(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
-        let r = 6_371_000.0
-        let p1 = a.latitude * .pi / 180, p2 = b.latitude * .pi / 180
-        let dp = (b.latitude - a.latitude) * .pi / 180, dl = (b.longitude - a.longitude) * .pi / 180
-        let h = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
-        return 2 * r * atan2(sqrt(h), sqrt(1 - h))
+    /// Metres between two points in the same system, through the one studio2 formula (`Studio2Place.metres`).
+    static func metres(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
+        Studio2Place.metres(latitude: a.latitude, longitude: a.longitude, toLatitude: b.latitude, longitude: b.longitude)
     }
 
     /// 560 米 / 1.9 公里, as the HTML's distance column.
@@ -227,9 +223,9 @@ enum Studio2PlaceLanding: Equatable {
     case lookUp
 
     static func decide(cameraCentre: CLLocationCoordinate2D, underPin: CLLocationCoordinate2D?, pending: Pending?) -> Studio2PlaceLanding {
-        guard let pending, Studio2PlaceGeo.distance(cameraCentre, pending.requested) <= tolerance else { return .lookUp }
+        guard let pending, Studio2PlaceGeo.metres(cameraCentre, pending.requested) <= tolerance else { return .lookUp }
         guard let underPin, !pending.corrected else { return .keep }
-        return Studio2PlaceGeo.distance(underPin, pending.targetCoordinate) <= tolerance ? .keep : .correct
+        return Studio2PlaceGeo.metres(underPin, pending.targetCoordinate) <= tolerance ? .keep : .correct
     }
 
     /// The camera centre that puts `target` under the pin, given how far the pin sits from the camera centre now.
