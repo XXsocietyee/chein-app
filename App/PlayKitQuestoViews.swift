@@ -795,7 +795,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @State private var unavailable = false
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
-    /// r17 L15: set only in a team; the leader can send the server's suspects to a team vote.
+    /// r17 L15: set only in a team; where the station sets teamVote, the leader can send the suspects to a team vote.
     @Environment(\.teamSocial) private var team
 
     private var clueShown: Binding<Bool> {
@@ -959,7 +959,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
 
     private var bar: some View {
         HStack(spacing: CYSpacing.md) {
-            if let team, team.state.isLeader, projection.suspects.count > 1 {
+            if let team, team.state.offersTeamVote(configured: projection.teamVote), projection.suspects.count > 1 {
                 CYPillButton("teamSocial.teamVote", style: .secondary) {
                     let options = projection.suspects.map { TeamSocialState.Option(id: $0.id, label: $0.name) }
                     Task { await team.openAccusation(options: options, nodeID: nil) }

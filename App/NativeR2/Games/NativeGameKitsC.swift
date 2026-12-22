@@ -707,7 +707,7 @@ extension PlayKitScreen {
     @State private var confirmOpen = false
     @State private var openClue: PlayKitAccusationProjection.Clue?
     @State private var unavailable = false
-    /// r17 L15: set only in a team; the leader can send the server's suspects to a team vote.
+    /// r17 L15: set only in a team; where the station sets teamVote, the leader can send the suspects to a team vote.
     @Environment(\.teamSocial) private var team
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -843,7 +843,7 @@ extension PlayKitScreen {
                     .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.accusation.next")
                 }
-                if let team, team.state.isLeader, projection.suspects.count > 1 {
+                if let team, team.state.offersTeamVote(configured: projection.teamVote), projection.suspects.count > 1 {
                     Button {
                         let options = projection.suspects.map { TeamSocialState.Option(id: $0.id, label: $0.name) }
                         Task { await team.openAccusation(options: options, nodeID: nil) }

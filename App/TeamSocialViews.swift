@@ -12,12 +12,11 @@ extension EnvironmentValues {
     }
 }
 
-/// Polls `GET /api/team/social/state` every 6 s while the scene is active, reports the leader's open stop,
-/// covers members while the leader pauses, offers "follow the leader" and opens the team panel.
+/// Polls `GET /api/team/social/state` every 6 s while the scene is active and opens the read-only team sheet.
+/// With the sheet open the poll asks for the teammates' progress (`progress=1`).
 @MainActor struct TeamSocialHostModifier: ViewModifier {
     let activityID: Int?
     let nodeID: Int?
-    let onFollow: (Int) -> Void
     @Environment(\.playerGapService) private var service
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: TeamSocialCoordinator?
@@ -39,85 +38,39 @@ extension EnvironmentValues {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let live {
                     HStack(spacing: CYSpacing.sm) {
-                        if let follow = live.state.follow(currentNodeID: nodeID) {
-                            Button { onFollow(follow) } label: {
-                                Group {
-                                    if let name = live.state.leaderNodeName { Text("teamSocial.follow \(name)") } else { Text("teamSocial.followUnknown") }
-                                }
-                                .lineLimit(1)
-                            }
-                            .buttonStyle(CYPillButtonStyle(style: .secondary))
-                            .accessibilityIdentifier("teamSocial.follow")
-                        }
                         Spacer(minLength: 0)
                         let voting = live.state.vote.map { !$0.closed } == true
                         Button { panel = true } label: {
                             Label(LocalizedStringKey(Self.chipKey(live.state)), systemImage: "person.3")
                         }
-                        .buttonStyle(CYPillButtonStyle(style: voting ? .primary : .tertiary))
+                        .buttonStyle(CYPillButtonStyle(style: voting ? .primary : .tertiary, fullWidth: false))
                         .accessibilityIdentifier("teamSocial.open")
                     }
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .padding(.vertical, CYSpacing.xs)
                 }
             }
-            .sheet(isPresented: $panel) {
-                if let model {
-                    // Self-check: a sheet blocks the pause cover below it, so a member with the panel open sees the pause here.
-                    TeamSocialPanel(model: model, nodeID: nodeID, onFollow: { id in panel = false; onFollow(id) })
-                        .overlay { if model.showsPauseCover { TeamSocialPauseCover(model: model) } }
-                }
-            }
-            .fullScreenCover(isPresented: Binding(get: { model?.showsPauseCover == true }, set: { _ in })) {
-                if let model { TeamSocialPauseCover(model: model) }
-            }
-            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)|\(round)") {
+            .sheet(isPresented: $panel) { if let model { TeamSocialPanel(model: model) } }
+            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)|\(round)|\(panel)") {
                 guard let activityID, activityID > 0, let service, scenePhase == .active else { return }
                 let coordinator = model?.activityID == activityID ? model! : TeamSocialCoordinator(service: service, activityID: activityID)
                 model = coordinator
                 while !Task.isCancelled {
-                    await coordinator.refresh()
+                    await coordinator.refresh(progress: panel)
                     if coordinator.alone { return }
-                    await coordinator.reportLeaderNode(nodeID)
                     try? await Task.sleep(nanoseconds: PlayerGapService.teamSocialPollSeconds * 1_000_000_000)
                 }
             }
             .onChange(of: nodeID) { _, id in
-                if id != nil, model?.alone == true { round += 1 } else { Task { await model?.reportLeaderNode(id) } }
+                if id != nil, model?.alone == true { round += 1 }
             }
     }
 }
 
-/// Shown while the leader pauses. It closes when the leader resumes, when the server ends the pause after 10 minutes,
-/// or when this member taps 继续 to go on alone.
-@MainActor struct TeamSocialPauseCover: View {
-    let model: TeamSocialCoordinator
-    var body: some View {
-        VStack(spacing: CYSpacing.lg) {
-            Image(systemName: "pause.circle").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
-            Group {
-                if let name = model.state.leaderName { Text("teamSocial.paused \(name)") } else { Text("teamSocial.pausedNoName") }
-            }
-            .font(.title3.weight(.semibold))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("teamSocial.pausedCover")
-            Button("teamSocial.playOn") { model.playOnHere() }
-                .buttonStyle(CYPillButtonStyle(style: .primary))
-                .accessibilityIdentifier("teamSocial.playOn")
-        }
-        .padding(CYSpacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background)
-        .interactiveDismissDisabled()
-    }
-}
-
-/// The team panel: pause / resume (leader), the secret role, imposter switch and meeting, the vote and its recap.
+/// The team sheet: each teammate's progress (read-only), the secret role and its meeting when the route turned
+/// imposter mode on, and the vote with its recap.
 @MainActor struct TeamSocialPanel: View {
     @Bindable var model: TeamSocialCoordinator
-    let nodeID: Int?
-    let onFollow: (Int) -> Void
     @State private var peek = false
     @Environment(\.dismiss) private var dismiss
 
@@ -125,38 +78,22 @@ extension EnvironmentValues {
         NavigationStack {
             List {
                 let state = model.state
-                if let follow = state.follow(currentNodeID: nodeID) {
-                    Section {
-                        Button { onFollow(follow) } label: {
-                            if let name = state.leaderNodeName { Text("teamSocial.follow \(name)") } else { Text("teamSocial.followUnknown") }
-                        }
-                    }
+                if let members = state.members, !members.isEmpty {
+                    Section { ForEach(members) { TeamSocialMemberRow(member: $0) } }
                 }
-                if state.isLeader || state.imposterOn || state.canToggleImposter {
+                if state.imposterOn {
                     Section {
-                        if state.isLeader {
-                            Button(state.paused ? "teamSocial.resume" : "teamSocial.pause") { Task { await model.togglePause() } }
-                                .disabled(model.busy)
-                                .accessibilityIdentifier("teamSocial.pause")
-                        }
-                        if state.imposterOn {
-                            Button { peek.toggle() } label: {
-                                Group {
-                                    if !peek { Text("teamSocial.imposter.peek") }
-                                    else if state.imposterRole == .imposter { Text("teamSocial.imposter.you \(state.imposterGoal ?? "")") }
-                                    else { Text("teamSocial.imposter.crew") }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        Button { peek.toggle() } label: {
+                            Group {
+                                if !peek { Text("teamSocial.imposter.peek") }
+                                else if state.imposterRole == .imposter { Text("teamSocial.imposter.you \(state.imposterGoal ?? "")") }
+                                else { Text("teamSocial.imposter.crew") }
                             }
-                            .foregroundStyle(.primary)
-                            .privacySensitive()
-                            .accessibilityIdentifier("teamSocial.secret")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        if state.canToggleImposter {
-                            Button(state.imposterOn ? "teamSocial.imposter.off" : "teamSocial.imposter.on") { Task { await model.toggleImposter() } }
-                                .disabled(model.busy)
-                                .accessibilityIdentifier("teamSocial.imposterToggle")
-                        }
+                        .foregroundStyle(.primary)
+                        .privacySensitive()
+                        .accessibilityIdentifier("teamSocial.secret")
                         if state.canOpenImposterVote {
                             Button("teamSocial.imposter.meeting") { Task { await model.openImposterVote() } }
                                 .disabled(model.busy)
@@ -220,7 +157,61 @@ extension EnvironmentValues {
     }
 }
 
-/// Director takeover (MP club/topic-detail 组队内鬼): switch, assign, rewrite the goal, hold / reveal the vote, unpause.
+/// One teammate (mini-program `.ts-m`): avatar with a status dot, name and 队长, status · chapter · station, N 站.
+@MainActor struct TeamSocialMemberRow: View {
+    let member: TeamSocialState.Member
+
+    private var tone: Color {
+        switch member.status {
+        case .arrived, .done: CYDS.Tone.success
+        case .moving: CYDS.Tone.warning
+        case .notStarted: CYDS.Tone.neutral
+        }
+    }
+    private var statusKey: LocalizedStringKey {
+        switch member.status {
+        case .arrived: "teamSocial.status.arrived"
+        case .moving: "teamSocial.status.moving"
+        case .notStarted: "teamSocial.status.notStarted"
+        case .done: "teamSocial.status.done"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: CYSpacing.md) {
+            ZStack(alignment: .bottomTrailing) {
+                CYAvatarView(url: member.avatar, name: member.name ?? "", size: .md)
+                Circle().fill(tone).frame(width: 10, height: 10)
+                    .overlay(Circle().strokeBorder(CYColor.bgSurface, lineWidth: 1.5))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                HStack(spacing: CYSpacing.sm) {
+                    Group { if let name = member.name { Text(verbatim: name) } else { Text("teamSocial.teammate") } }
+                        .cyText(.body).lineLimit(1)
+                    if member.leader {
+                        Text("teamSocial.leader").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                            .padding(.horizontal, CYSpacing.sm).padding(.vertical, 2)
+                            .background(CYColor.bgRaised, in: Capsule())
+                    }
+                }
+                HStack(spacing: 0) {
+                    Text(statusKey).foregroundStyle(tone)
+                    ForEach([member.chapter, member.station].compactMap { $0 }, id: \.self) { part in
+                        Text(verbatim: " · " + part).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+                .cyText(.meta).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Text("teamSocial.stations \(member.done)").cyText(.cardTitle, monospacedDigit: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("teamSocial.member.\(member.id)")
+    }
+}
+
+/// Director takeover (MP club/topic-detail 组队内鬼): switch, assign, rewrite the goal, hold / reveal the vote.
 /// The server checks club EVENT_OPERATE for this activity; a refusal hides the section.
 @MainActor struct TeamSocialDirectorSection: View {
     let clubID: Int
@@ -262,7 +253,6 @@ extension EnvironmentValues {
                 if team.imposterOn { Text("teamSocial.director.imposter \(team.imposterName ?? "—")") } else { Text("teamSocial.director.imposterOff") }
                 if team.revealed { Text("teamSocial.director.revealed") }
                 if team.voteOpen { Text("teamSocial.director.vote \(team.voted) \(team.voteTotal)") }
-                if team.paused { Text("teamSocial.director.paused") }
             }
             .font(.footnote).foregroundStyle(.secondary)
             if team.imposterOn, let goal = team.goal { Text("teamSocial.director.goalLine \(goal)").font(.footnote).foregroundStyle(.secondary) }
@@ -272,7 +262,6 @@ extension EnvironmentValues {
                     if team.imposterOn { Button("teamSocial.director.goal") { goalText = team.goal ?? ""; goalTeam = team.id } }
                     if team.imposterOn && !team.voteOpen { Button("teamSocial.director.openVote") { act(team.id, .openVote) } }
                     if team.voteOpen { Button("teamSocial.director.closeVote") { act(team.id, .closeVote) } }
-                    if team.paused { Button("teamSocial.director.resume") { act(team.id, .resume) } }
                 }
                 .buttonStyle(CYPillButtonStyle(style: .secondary))
             }

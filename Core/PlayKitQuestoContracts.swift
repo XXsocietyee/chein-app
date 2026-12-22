@@ -308,6 +308,8 @@ public struct PlayKitAccusationProjection: Equatable {
     public let wrongAttempt: Bool
     public let retryNote: String
     public let screen: [Block]
+    /// r17 L15: the author turned on 全队投票 for this station (`accusation.teamVote`); off when absent.
+    public let teamVote: Bool
 
     /// The mini-program draws at most six notes on the board.
     public static let maxPins = 6
@@ -362,6 +364,7 @@ public struct PlayKitAccusationProjection: Equatable {
         retryNote = wrong ? PlayKitHandMark.strip(qa["lastFeedback"].text ?? "") : ""
         screen = result["terminal"].bool == true ? Self.blocks(acc["screen"]) : []
         title = qa["title"].text ?? ""
+        teamVote = acc["teamVote"].bool == true
     }
 
     /// The end screen covers the suspects once the server has a verdict other than "keep investigating".
