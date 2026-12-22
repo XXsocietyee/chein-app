@@ -2095,12 +2095,13 @@ struct ClubDetailPage: View {
 
     private func manageReady(offline: Bool) -> some View {
         let perms = role.perms
-        let stage = role.stage ?? .admin
+        let stage = L08ManageLive.stage(role, live: live != nil) ?? .admin
+        let stats = L08ManageLive.overviewStats(live: live != nil)
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             if offline { manageOfflineBanner }
             // Quick row follows the role's gates: 扫码 (scan), 出示二维码 (code), 分享, 结算 (finance), 设置.
             HStack(alignment: .top, spacing: 0) {
-                if perms.scan {
+                if L08ManageLive.scanShown(perms.scan, live: live != nil) {
                     quick("qrcode.viewfinder", CheinCopy(zh: "扫码", en: "Scan"), enabled: !offline) { askCamera() }
                 }
                 if perms.code {
@@ -2125,10 +2126,16 @@ struct ClubDetailPage: View {
             if role.owner && !hideProjects {
                 L08Text(copy: CheinCopy(zh: "成员与活动概况", en: "Members & events overview"), style: .footnote, weight: .semibold, color: CheinPaper.ink2)
                 HStack(spacing: CheinRadius.xs) {
-                    stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: statHint(CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management"), CheinCopy(zh: "项目暂无数据，打开俱乐部管理", en: "Projects unavailable, open club management"))) { go("club-workbench", params: clubParams) }
-                    stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: statHint(CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers"), CheinCopy(zh: "游玩人次暂无数据，查看客户", en: "Plays unavailable, view customers"))) { go("club-customers", params: clubParams) }
-                    stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: statHint(CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers"), CheinCopy(zh: "完成人次暂无数据，查看客户", en: "Completions unavailable, view customers"))) { go("club-customers", params: clubParams) }
-                    stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: statHint(CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement"), CheinCopy(zh: "完成率暂无数据，查看结算", en: "Completion rate unavailable, view settlement"))) { go("club-settlement", params: clubParams) }
+                    if live != nil {
+                        stat("\(eventRows.count)", CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 \(eventRows.count) 个，打开俱乐部管理", en: "\(eventRows.count) projects, open club management")) { go("club-workbench", params: clubParams) }
+                    } else {
+                        stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: statHint(CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management"), CheinCopy(zh: "项目暂无数据，打开俱乐部管理", en: "Projects unavailable, open club management"))) { go("club-workbench", params: clubParams) }
+                    }
+                    if stats.contains("plays") {
+                        stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: statHint(CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers"), CheinCopy(zh: "游玩人次暂无数据，查看客户", en: "Plays unavailable, view customers"))) { go("club-customers", params: clubParams) }
+                        stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: statHint(CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers"), CheinCopy(zh: "完成人次暂无数据，查看客户", en: "Completions unavailable, view customers"))) { go("club-customers", params: clubParams) }
+                        stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: statHint(CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement"), CheinCopy(zh: "完成率暂无数据，查看结算", en: "Completion rate unavailable, view settlement"))) { go("club-settlement", params: clubParams) }
+                    }
                 }
                 VStack(spacing: 0) {
                     ForEach(eventRows) { event in
@@ -2201,7 +2208,8 @@ struct ClubDetailPage: View {
             }
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
             }
-            if role.owner {
+            // Point 1 (12-22): all five folds are samples; a live owner sees none of them.
+            if !L08ManageLive.ownerFolds(owner: role.owner, live: live != nil).isEmpty {
                 fold("editions", CheinCopy(zh: "自由探索期次", en: "Free Explore sessions")) {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         L08Text(copy: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), style: .body, weight: .bold)
@@ -2657,7 +2665,8 @@ struct ClubDetailPage: View {
     private var settingsSheet: some View {
         let p = role.perms
         let full = fullManager
-        let showProject = p.customers || role.owner || p.activities || projectToolsVisible || (p.scan && !full) || (p.code && !full)
+        let scan = L08ManageLive.scanShown(p.scan, live: live != nil)
+        let showProject = p.customers || role.owner || p.activities || projectToolsVisible || (scan && !full) || (p.code && !full)
         let showMembers = full || p.members || p.roles || p.govern
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "俱乐部设置", en: "Club settings"), style: .title3, weight: .bold)
@@ -2675,7 +2684,7 @@ struct ClubDetailPage: View {
                     if projectToolsVisible {
                         CheinRow(CheinCopy(zh: "项目工具", en: "Project tools").text(lang)) { sheet = .projectTools }
                     }
-                    if p.scan && !full {
+                    if scan && !full {
                         CheinRow(CheinCopy(zh: "扫码核销", en: "Scan to redeem").text(lang)) {
                             sheet = nil
                             askCamera()
@@ -2877,8 +2886,9 @@ struct ClubDetailPage: View {
     private var channelAdminRows: [L08ChannelAdminRow] {
         let p = role.perms
         var rows: [L08ChannelAdminRow] = [
+            // Live: the club's own group chat, as 进入频道 in the header does (not the sample channel).
             L08ChannelAdminRow(id: "chat", title: CheinCopy(zh: "进入频道", en: "Open channel"), symbol: "bubble.left.and.bubble.right") {
-                go("channel", params: ["sel": L08DtLane.channel(for: club.id), "from": "club"])
+                openChannel()
             }
         ]
         if fullManager || p.members || p.roles {
@@ -3000,7 +3010,7 @@ struct ClubDetailPage: View {
                     : CheinCopy(zh: "已置顶为公告", en: "Pinned as announcement"))
             })
         }
-        if post.edited {
+        if L08ManageLive.historyShown(edited: post.edited, live: live != nil) {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "历史", en: "History"), closes: false) { sheet = .history })
         }
         if live == nil, role.manage || post.mine {
@@ -3514,9 +3524,11 @@ struct ClubDetailPage: View {
                     sheet = nil
                     go("club-roles", state: "event-scope", params: clubParams)
                 }
-                CheinRow(CheinCopy(zh: "通知本场成员", en: "Notify members of this session").text(lang)) {
-                    sheet = nil
-                    go("club-notify", params: ["clubId": club.id, "activityId": "a1"])
+                if L08ManageLive.sessionNotifyShown(live: live != nil) {
+                    CheinRow(CheinCopy(zh: "通知本场成员", en: "Notify members of this session").text(lang)) {
+                        sheet = nil
+                        go("club-notify", params: ["clubId": club.id, "activityId": "a1"])
+                    }
                 }
             }
         }

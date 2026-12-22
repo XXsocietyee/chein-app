@@ -104,6 +104,52 @@ enum L08PostAuthor {
     }
 }
 
+// MARK: - 管理 tab with live data (no sample content taken for real)
+
+/// What the club page's 管理 tab and its sheets may show for a live club. Everything here that has no live reader is
+/// sample content (苏州河胶片计划, sample merchants, an invite from 老码头咖啡 …): a live owner or manager must never
+/// see it as theirs, so a live club gets the real value when the page reads one and nothing otherwise.
+enum L08ManageLive {
+    /// The owner's folds: 自由探索期次, 可对接商家, 可对接的活动, 收到的合作邀约, 我发出的邀约. All five are samples.
+    static let ownerSampleFolds = ["editions", "merchants", "coop-pool", "received", "sent"]
+
+    static func ownerFolds(owner: Bool, live: Bool) -> [String] {
+        owner && !live ? ownerSampleFolds : []
+    }
+
+    /// 成员与活动概况: the project count is the live theme list; plays, completions and the rate have no reader.
+    static func overviewStats(live: Bool) -> [String] {
+        live ? ["projects"] : ["projects", "plays", "completions", "rate"]
+    }
+
+    /// The 现在要做 card. A live owner's state is only `owner` (or the first-use `manage-empty`), which the prototype
+    /// maps to 邀请商家 with a timeline and a primary that opens the sample merchants. With live data the card offers
+    /// 开一场 instead; every stage that lands on a sample fold or a sample project does the same.
+    static func stage(_ role: L08Role, live: Bool) -> L08OwnerStage? {
+        guard let stage = role.stage else { return nil }
+        guard live, role.owner else { return stage }
+        switch stage {
+        case .invite, .pending, .accepted, .coop, .recruit, .price, .contract: return .run
+        default: return stage
+        }
+    }
+
+    /// 扫码 / 扫码核销 opens a simulated scan (模拟识别成功 → a sample registration): samples only.
+    static func scanShown(_ allowed: Bool, live: Bool) -> Bool { allowed && !live }
+
+    /// 编辑历史 lists two sample versions: a live post has no history reader.
+    static func historyShown(edited: Bool, live: Bool) -> Bool { edited && !live }
+
+    /// 场次工具 · 通知本场成员 sends the sample session `a1`; a live 项目 row is a theme with no session id.
+    static func sessionNotifyShown(live: Bool) -> Bool { !live }
+
+    /// A 项目 row's picture: the live cover when there is one, otherwise the shared stand-in (never a blank card).
+    static func remoteCover(_ path: String) -> URL? {
+        guard let url = URL(string: path), url.scheme == "https" || url.scheme == "http" else { return nil }
+        return url
+    }
+}
+
 // MARK: - busy pill (A.busy: the label gives way to a spinner for 700–900 ms, then the action runs)
 
 struct L08DtBusyPill: View {
