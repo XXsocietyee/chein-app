@@ -328,6 +328,9 @@ public struct PlayNodesResult: Decodable, Equatable {
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
         case topicAiGenerated, productType, topicCover
         case lookJSON = "look_json"
+        /// `/api/play/nodes` sends the topic look as `look` (PlayNodeQueryApplication `data.put("look", …)`);
+        /// `look_json` is kept for older fixtures.
+        case look
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly
     }
     public init(from decoder: Decoder) throws {
@@ -352,7 +355,7 @@ public struct PlayNodesResult: Decodable, Equatable {
             aiGenerated: (try? c.decode(Bool.self, forKey: .topicAiGenerated)) == true,
             productType: PlayThemeServerFacts.lenientInt(c, .productType),
             coverURL: PlayThemeServerFacts.coverURL(coverRaw),
-            look: PlayThemeLookTokens.read(c, .lookJSON))
+            look: PlayThemeLookTokens.read(c, .look) ?? PlayThemeLookTokens.read(c, .lookJSON))
         let unlocked = try c.playInt(.storyUnlocked)
         let stories = try c.playInt(.storyTotal)
         if let unlocked, let stories, stories >= 0, (0...stories).contains(unlocked) {

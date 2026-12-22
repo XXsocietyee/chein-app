@@ -13,6 +13,11 @@ import SwiftUI
     let readableChapterIDs: Set<Int>
     let openChapter: (Int) -> Void
     var openCast: (() -> Void)? = nil
+    /// 出发前 (mini-program `_introBrief`): only for a topic with a look, before any chapter is done.
+    var brief: PlayDepartureBrief? = nil
+    /// 看路线，出发: opens the route fly-over, which then opens the first chapter. Nil keeps the plain start.
+    var onFly: (() -> Void)? = nil
+    @State private var showsGreet = false
 
     private var rows: [PlayChapterPickRow] { PlayChapterPickRow.rows(snapshot) }
     private var currentChapterID: Int? { NR2StoryRoute.currentChapterID(rows: rows, readable: readableChapterIDs) }
@@ -51,6 +56,9 @@ import SwiftUI
                         .accessibilityIdentifier("play.titleCard.aigc")
                 }
             }
+            if let brief, done == 0 {
+                NR2DepartureBriefRows(brief: brief, onGreet: brief.guide == nil ? nil : { showsGreet = true })
+            }
             if !rows.isEmpty {
                 ProgressView(value: Double(done), total: Double(rows.count)) {
                     Text("play.nr2.route.progress")
@@ -60,14 +68,21 @@ import SwiftUI
                 .accessibilityIdentifier("play.nr2.route.progress")
             }
             if let current {
-                Button { openChapter(current) } label: {
-                    Text(done == 0 ? "play.nr2.route.start" : "play.nr2.route.continue")
+                Button {
+                    if done == 0, brief != nil, let onFly { onFly() } else { openChapter(current) }
+                } label: {
+                    Text(done == 0 ? (brief != nil && onFly != nil ? "play.brief.fly" : "play.nr2.route.start") : "play.nr2.route.continue")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .accessibilityIdentifier("play.titleCard.start")
             }
+        }
+        .alert(Text(verbatim: brief?.guide ?? ""), isPresented: $showsGreet) {
+            Button("play.brief.greet.ok", role: .cancel) {}
+        } message: {
+            Text(verbatim: brief?.guideLine ?? "")
         }
         if !rows.isEmpty {
             Section {
@@ -176,5 +191,72 @@ enum NR2StoryRoute {
             .resizable().scaledToFit()
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
+    }
+}
+
+/// 出发前 rows (prototype `brief__meta` / `brief__pov` / `brief__first`): kicker, readings, viewpoints,
+/// first stop and the guide button. Rows only for readings that exist.
+@MainActor struct NR2DepartureBriefRows: View {
+    let brief: PlayDepartureBrief
+    var onGreet: (() -> Void)? = nil
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(kicker).font(.caption).foregroundStyle(.secondary).textCase(nil)
+                .accessibilityIdentifier("play.brief.kicker")
+            if !brief.stats.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 20) {
+                    ForEach(brief.stats, id: \.unit) { stat in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: stat.value).font(.title3.bold()).monospacedDigit()
+                            Text(LocalizedStringKey("play.brief.unit." + Self.unitKey(stat.unit))).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .accessibilityIdentifier("play.brief.stats")
+            }
+            if !brief.povs.isEmpty {
+                Text("play.brief.povs \(brief.povs.count) \(brief.povs.joined(separator: " · "))")
+                    .font(.subheadline)
+                    .accessibilityIdentifier("play.brief.povs")
+            }
+            if !brief.firstName.isEmpty {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("play.brief.first \(brief.firstName)").font(.subheadline.weight(.semibold))
+                        if !brief.firstAddress.isEmpty {
+                            Text(verbatim: brief.firstAddress).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "mappin.and.ellipse").foregroundStyle(.tint)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("play.brief.first")
+            }
+            if let guide = brief.guide, let onGreet {
+                Button(action: onGreet) { Text("play.brief.greet \(guide)") }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("play.brief.greet")
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var kicker: String {
+        let when = appLocalized(String.LocalizationValue("play.brief.when." + brief.when.rawValue), locale: locale)
+        let head = appLocalized("play.brief.kicker \(when)", locale: locale)
+        return brief.city.map { head + " · " + $0 } ?? head
+    }
+
+    static func unitKey(_ unit: PlayDepartureBrief.Unit) -> String {
+        switch unit {
+        case .minutes: return "minutes"
+        case .kilometres: return "km"
+        case .stops: return "stops"
+        case .year: return "year"
+        }
     }
 }
