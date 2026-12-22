@@ -106,6 +106,8 @@ struct L19CityLobby: View {
             L19CityGroup(key: "here", title: L19CityLobbyCopy.playingGroup(1)) {
                 ContentUnavailableView {
                     Label(L19CityLobbyCopy.nobody.text(lang), systemImage: "person.2")
+                } description: {
+                    EmptyView()
                 } actions: {
                     Button(L19CityLobbyCopy.inviteFriends.text(lang)) { model.sheet = .invite }
                         .buttonStyle(.cheinSecondary)
