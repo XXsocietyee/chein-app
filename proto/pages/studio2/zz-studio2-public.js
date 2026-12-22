@@ -59,8 +59,8 @@
     m.release = { version: m.release.version, share: 0, region: m.release.region };
     m.log.unshift({ t: '停止公开', r: String(reason).trim(), d: '刚刚' }); return true;
   };
-  /* the server takes CN or CN- plus the six digits of a region; people see names only */
-  E.CITIES = [['CN', '全国'], ['CN-310000', '上海'], ['CN-110000', '北京'], ['CN-440100', '广州'], ['CN-440300', '深圳'], ['CN-330100', '杭州'], ['CN-320500', '苏州'], ['CN-320100', '南京'], ['CN-510100', '成都'], ['CN-500000', '重庆'], ['CN-420100', '武汉'], ['CN-610100', '西安'], ['CN-370200', '青岛'], ['CN-120000', '天津']];
+  /* the server takes CN or CN- plus the six digits of a city (city level, the municipalities too: backend 12-22); people see names only */
+  E.CITIES = [['CN', '全国'], ['CN-310100', '上海'], ['CN-110100', '北京'], ['CN-440100', '广州'], ['CN-440300', '深圳'], ['CN-330100', '杭州'], ['CN-320500', '苏州'], ['CN-320100', '南京'], ['CN-510100', '成都'], ['CN-500100', '重庆'], ['CN-420100', '武汉'], ['CN-610100', '西安'], ['CN-370200', '青岛'], ['CN-120100', '天津']];
   E.city = (code) => (E.CITIES.find((c) => c[0] === code) || ['', '其他地区'])[1];
   E.find = (q) => { const t = String(q || '').trim(); return E.CITIES.filter((c) => !t || c[1].includes(t)); };
 
