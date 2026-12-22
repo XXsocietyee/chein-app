@@ -505,6 +505,7 @@
         "PublishingAIQuotaSectionTests",
         "QA201LiveEventDetailTests",
         "QA206RoamNearbyTests",
+        "QA218PassesNotSoldTests",
         "QuestLiveActivityMappingTests",
         "QuestLiveActivityUpdateBudgetTests",
         "QuestifyProgressiveBlurArtworkTests",
