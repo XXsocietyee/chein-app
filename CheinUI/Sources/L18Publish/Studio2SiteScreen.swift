@@ -22,6 +22,7 @@ struct Studio2SiteScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
+    @Environment(\.scenePhase) private var scenePhase
     @State private var visit: Studio2SiteVisit?
     @State private var hoursRoute: Studio2SiteHoursRoute?
     @State private var route: L18Route?
@@ -77,6 +78,12 @@ struct Studio2SiteScreen: View {
             #else
             .sheet(item: $visit, onDismiss: visitClosed, content: visitCover)
             #endif
+            .onChange(of: scenePhase) {
+                // Back in the app after another account signed in: show that account's folder, never the old doors.
+                if scenePhase == .active, model.accountChanged {
+                    Task { await model.load(state: state) }
+                }
+            }
             .l18Push($route)
             .accessibilityIdentifier("studio2-site")
     }

@@ -7194,7 +7194,7 @@ final class AppSession: ObservableObject {
             invalidateSession: { [weak self] captured in
                 guard let self, self.complianceSession == captured else { return }
                 let step = self.retainedCompliance?.state.step, status = self.retainedCompliance?.state.status
-                if let step, step == .freshLogin || step == .completed { PlayNodesFileCache.shared.removeAll(); if let id = self.account?.id { L19CityPetLive.accountDeleted(id); L18StudioLocalFiles.accountDeleted(id) } }
+                if let step, step == .freshLogin || step == .completed { PlayNodesFileCache.shared.removeAll(); if let id = self.account?.id { L19CityPetLive.accountDeleted(id); DeletedAccountLocalData.remove(id) } }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
                 if let step, (step == .freshLogin || step == .completed) {
                     self.retainedCompliance?.restorePostInvalidationConfirmation(step: step, status: status)
@@ -7668,6 +7668,7 @@ final class AppSession: ObservableObject {
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear(); cachedSessionAccount?.clear()
         clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("lead-group.outbox.") { UserDefaults.standard.removeObject(forKey: key) } // lead-group: waiting changes never outlive the account (LeadGroupOutboxStore.prefix)
         QuestCertLabels.clearAll() // quest-cert: the device-kept story titles never outlive the account (sign-out and deletion)
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()

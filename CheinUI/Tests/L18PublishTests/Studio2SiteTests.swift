@@ -360,3 +360,32 @@ private func studio2SiteModelOnDisk() async throws -> (Studio2SiteModel, URL) {
     _ = file.prune(to: Studio2Draft(id: "d1", chapters: [a, b]))
     #expect(file.checks["same"] != nil) // the first chapter wins; no crash
 }
+
+// MARK: another account
+
+@MainActor
+@Test func studio2SiteAnotherAccountNeverSeesTheOldDoors() async throws {
+    let (model, root) = try await studio2SiteModelOnDisk()
+    defer { try? FileManager.default.removeItem(at: root) }
+    var visit = try #require(model.visit(for: "c3"))
+    visit.step = 1
+    visit.answer(true); visit.answer(true); visit.answer(true)
+    #expect(await model.keep(visit))
+    #expect(model.missing == 0)
+
+    // Another account signs in while the page is open; it has no draft d1.
+    model.accountOverride = "acct_2"
+    #expect(model.accountChanged)
+    #expect(await model.keepHours(.fresh, chapterID: "c3") == false) // nothing written into either folder
+    await model.appear()
+    #expect(model.phase == .missing)
+    #expect(model.site == Studio2SiteFile())
+    #expect(model.doors.isEmpty)
+    #expect(try Studio2SiteStore(accountID: "acct_2", draftID: "d1", root: root).load() == Studio2SiteFile())
+    // The first account's check is still on disk, untouched.
+    #expect(try Studio2SiteStore(accountID: "acct_1", draftID: "d1", root: root).load().checks["c3"] != nil)
+
+    // Account deletion removes every draft's checks of that account only.
+    try Studio2SiteStore.deleteAccount("acct_1", root: root)
+    #expect(try Studio2SiteStore(accountID: "acct_1", draftID: "d1", root: root).load() == Studio2SiteFile())
+}

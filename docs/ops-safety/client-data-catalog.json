@@ -68,15 +68,6 @@
       "deletion": "Cleared by the roam consent withdraw path (AppSessionRoamConsent); removed with the app"
     },
     {
-      "file": "App/CheinDataL18PublishLive.swift",
-      "kinds": [
-        "file"
-      ],
-      "purpose": "Only deletes: L18StudioLocalFiles removes the per-account folders of the studio pages under Application Support (Studio2Drafts: story drafts with their pictures; Studio2Results: re-test plans; Studio2Site: place checks with cleaned photos). The stores themselves are in CheinUI (Studio2DraftStore, Studio2ResultsPlanStore, Studio2SiteStore)",
-      "retention": "Device-local, one folder per account id; kept through sign-out because they are unsent work, opened only for the account that is signed in",
-      "deletion": "The three folders of the account are removed when its account deletion is accepted or completed (AppSession.accountComplianceCoordinator), and with the app"
-    },
-    {
       "file": "App/CityIslandModel.swift",
       "kinds": [
         "userDefaults"
@@ -129,6 +120,16 @@
       "purpose": "Namespaced UserDefaults-backed channel rules-acceptance and blocked-users stores for club safety",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "App/DeletedAccountLocalData.swift",
+      "kinds": [
+        "file",
+        "userDefaults"
+      ],
+      "purpose": "Only deletes, when an account deletion is accepted or completed: the account's studio folders under Application Support (Studio2Drafts: story drafts with their pictures; Studio2Results: re-test plans; Studio2Site: place checks with cleaned photos), the story titles kept for ticket stubs (QuestCertLabels), waiting head counts (LeadGroupOutboxStore, lead-group.outbox.*) and the exported data-copy file. The stores themselves are in CheinUI",
+      "retention": "Studio folders: one per account id, kept through sign-out because they are unsent work and opened only for the account that is signed in. Ticket titles and head counts: until sign-out",
+      "deletion": "All of them when the account deletion is accepted or completed (AppSession.accountComplianceCoordinator), and with the app"
     },
     {
       "file": "App/ExternalGameReviewModel.swift",

@@ -142,6 +142,7 @@
         "CooperationPhoneCopyOwnerTests",
         "CoreLoopCopyPluralTests",
         "DeepLinkSafetyDiagnosticsSectionViewTests",
+        "DeletedAccountLocalDataTests",
         "DesignR1ClubRosterCardTests",
         "DesignR1FoundationTests",
         "DesignR1MerchantKitTests",

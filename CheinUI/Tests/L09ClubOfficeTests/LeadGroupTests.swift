@@ -213,6 +213,8 @@ private let people = [
     var gates: [CheckedContinuation<Void, Never>] = []
     var sentIDs: [String] = []
     var stoppedAt: Date?
+    var account: String?
+    var leadGroupAccountID: String? { account }
     /// Sends wait for `open()` only while this is true.
     var holds = true
     /// Ids the server refuses.
@@ -359,4 +361,62 @@ private let people = [
     #expect(!roll.resetNeedsConfirm(.stop))        // nobody yet: no question
     roll.toggle("a", in: .stop)
     #expect(roll.resetNeedsConfirm(.stop))
+}
+
+@Test func leadGroupOutboxIsKeptPerAccountAndClearedAtSignOut() throws {
+    let suite = "lead-group-tests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    var box = LeadGroupOutbox()
+    box.add(.mark(count: .gather, personID: "c", here: true), id: "1")
+
+    LeadGroupOutboxStore.write(box, account: "41", eventID: 7, defaults: defaults)
+    #expect(LeadGroupOutboxStore.read(account: "41", eventID: 7, defaults: defaults) == box)
+    // The next person on this phone does not get them.
+    #expect(LeadGroupOutboxStore.read(account: "42", eventID: 7, defaults: defaults).isEmpty)
+    // Without an account nothing is stored.
+    LeadGroupOutboxStore.write(box, account: nil, eventID: 8, defaults: defaults)
+    #expect(!defaults.dictionaryRepresentation().keys.contains { $0.hasSuffix(".8") && $0.hasPrefix(LeadGroupOutboxStore.prefix) })
+
+    // Sign-out: everything under the prefix is gone; other keys stay.
+    defaults.set("keep", forKey: "other.key")
+    LeadGroupOutboxStore.clearAll(defaults: defaults)
+    #expect(LeadGroupOutboxStore.read(account: "41", eventID: 7, defaults: defaults).isEmpty)
+    #expect(defaults.string(forKey: "other.key") == "keep")
+    // App/AppSession.swift clears by this exact prefix.
+    #expect(LeadGroupOutboxStore.prefix == "lead-group.outbox.")
+}
+
+@Test @MainActor func leadGroupOutboxSurvivesAnExpiredSession() async {
+    // A real (not sample) store, so the outbox goes to UserDefaults under the account.
+    let eventID = Int.random(in: 1_000_000...9_000_000)
+    defer { UserDefaults.standard.removeObject(forKey: LeadGroupOutboxStore.key(account: "41", eventID: eventID)) }
+    let before = LeadGroupSlowSource()
+    before.account = "41"
+    before.holds = false
+    before.offlineSends = 100
+    let store = LeadGroupStore(source: before, eventID: eventID, fixedNow: nil)
+    await store.load()
+    store.toggle(people[2])
+    await settle { !store.isFlushing && store.offline }
+    #expect(store.outbox.count == 1)
+
+    // The session expires: nothing is cleared (only sign-out clears). The same account signs in again.
+    let after = LeadGroupSlowSource()
+    after.account = "41"
+    after.holds = false
+    after.offlineSends = 100
+    let again = LeadGroupStore(source: after, eventID: eventID, fixedNow: nil)
+    await again.load()
+    #expect(again.outbox.count == 1)
+    #expect(again.roll.isHere("c", in: .gather))
+
+    // Another account on the same phone sees nothing.
+    let other = LeadGroupSlowSource()
+    other.account = "42"
+    other.holds = false
+    other.offlineSends = 100
+    let stranger = LeadGroupStore(source: other, eventID: eventID, fixedNow: nil)
+    await stranger.load()
+    #expect(stranger.outbox.isEmpty)
 }
