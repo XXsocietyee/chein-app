@@ -6,6 +6,30 @@ import FoundationNetworking
 
 @available(macOS 14.0, *)
 @MainActor final class PlayReadCapabilityTests: XCTestCase {
+    /// L33: underpass / metro — a reload that cannot reach the server keeps the last good read, read-only.
+    func testOfflineReloadKeepsLastGoodReadReadOnlyUntilReadbackSucceeds() async throws {
+        let wire = PlayReadCapabilityWire()
+        let service = PlayExperienceService(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/native")!),
+            transport: wire, enabled: [.reads, .hints])
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic", token: "synthetic")
+        let model = PlayExperienceCoordinator(scope: .activity(41), service: service,
+            recovery: PlayMemoryCompletionRecovery(), pausedStorage: PlayMemoryPausedStorage(), currentSession: { session })
+        await model.load(); let good = try XCTUnwrap(model.snapshot); XCTAssertTrue(model.canWrite); XCTAssertFalse(model.showsLastGoodRead)
+        for code in [URLError.Code.notConnectedToInternet, .timedOut, .networkConnectionLost] {
+            wire.failure = URLError(code)
+            await model.load()
+            XCTAssertEqual(model.snapshot, good); XCTAssertTrue(model.showsLastGoodRead)
+            XCTAssertEqual(model.phase, .failed); XCTAssertFalse(model.canWrite); XCTAssertFalse(model.hasCurrentMediaSnapshot)
+        }
+        wire.failure = URLError(.badServerResponse)   // not a connectivity failure: no stale content
+        await model.load(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.showsLastGoodRead)
+        wire.failure = URLError(.notConnectedToInternet)   // nothing good to keep after a non-offline failure
+        await model.load(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.showsLastGoodRead)
+        wire.failure = nil
+        await model.load(); XCTAssertEqual(model.phase, .ready); XCTAssertTrue(model.canWrite); XCTAssertFalse(model.showsLastGoodRead)
+        let writes = wire.requests.filter { $0.httpMethod != "GET" }
+        XCTAssertTrue(writes.isEmpty, "an offline reload never sends or replays a write")
+    }
     func testReadOnlyReadySnapshotCannotEnableCompletionControls() async throws {
         let wire = PlayReadCapabilityWire()
         let service = PlayExperienceService(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/native")!),
@@ -91,8 +115,10 @@ import FoundationNetworking
 @MainActor private final class PlayReadCapabilityWire: HTTPTransport {
     var requests: [URLRequest] = []
     var branch = false
+    var failure: URLError?
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         requests.append(request)
+        if let failure { throw failure }
         let body = branch ? (request.url?.lastPathComponent == "route-state" ? PlayExperienceSyntheticFixtures.route : PlayExperienceSyntheticFixtures.branch) : PlayExperienceSyntheticFixtures.classic
         return (PlayExperienceSyntheticFixtures.envelope(body), 200)
     }

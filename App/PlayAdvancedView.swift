@@ -40,9 +40,11 @@ import SwiftUI
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     /// Read once per station open; the 背景音乐 toggle lives on the play page, which owns the stored preference.
     private var stationBGMOn: Bool { PlaySoundSettings.shared.musicOn }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var body: some View {
         Group {
             if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
+            else if let refusal = model.refusal { PlayBusinessRefusalView(refusal: refusal) }
             else { currentContent }
         }
         // PLAY-r11-1: station 背景音乐 (`playKit.backgroundMusic`, MP pages/play/index.js:4175-4192, :1513-1518).
@@ -181,6 +183,10 @@ import SwiftUI
                 if state.playKit["hangman"].object != nil {
                     Section { kitRow(.hangman, title: state.playKit["hangman"]["title"].text, recorded: state.playKit["hangman"]["solved"].bool == true) }
                 }
+                ForEach(DeductionKitKind.present(in: state.playKit)) { kind in
+                    Section { kitRow(.deduction(kind), title: state.playKit[kind.rawValue]["title"].text ?? state.playKit[kind.rawValue]["prompt"].text,
+                                     recorded: DeductionVerdict(state.playKit[kind.rawValue]).done(kind)) }
+                }
                 if state.playKit["album"].object != nil {
                     Section { kitRow(.album, title: state.playKit["album"]["title"].text, recorded: state.playKit["album"]["done"].bool == true) }
                 }
@@ -202,6 +208,8 @@ import SwiftUI
         }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().privacySensitive().navigationTitle("playx.advanced").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.advanced.view")
         .onAppear { teamSurfaceVisible = true; model.beginTeamSurface(id: teamSurfaceID) }
         .task(id: model.state?.version) { await model.loadAdvancedLeaderboard(surfaceID: teamSurfaceID) }
+        // r17 L23 self-check P1: a timed station re-reads the server at its deadline until the end state arrives.
+        .task(id: model.state.map { "\($0.sessionID)@\($0.deadlineAt ?? 0)@\($0.status)" }) { await model.settleDeadline() }
         .onDisappear { teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID); model.closeAdvancedPanel() }
         .cySheet(item: $openKit, onDismiss: { kitDirty = false; albumCapture = false; model.closePlayKitSheet() }) { sheet in
             NavigationStack { kitSheet(sheet) }
@@ -230,7 +238,10 @@ import SwiftUI
 extension PlayAdvancedView {
     private func kitRow(_ sheet: PlayAdvancedKitSheet, title: String?, recorded: Bool) -> some View {
         Button {
-            openKit = sheet
+            // r17-L16: story → full-screen game opens without the slide when Reduce Motion is on.
+            var transaction = Transaction()
+            transaction.disablesAnimations = StoryGameTransition.duration(reduceMotion: reduceMotion) == 0
+            withTransaction(transaction) { openKit = sheet }
             model.openPlayKitSheet()
         } label: {
             HStack {
@@ -267,6 +278,17 @@ extension PlayAdvancedView {
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+        case .deduction(let kind):
+            Group {
+                if let segment = model.state?.playKit[kind.rawValue], segment.object != nil {
+                    ScrollView {
+                        if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                        DeductionKitView(kind: kind, segment: segment, enabled: model.canInteract, submit: deductionWrite(kind), close: { openKit = nil })
+                            .padding()
+                    }
+                } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
+            }
+            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
         case .album:
             Group {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
@@ -292,6 +314,20 @@ extension PlayAdvancedView {
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+        }
+    }
+
+    /// r17 deduction kits through the same advanced review and offline write opt-in as hangman.
+    private func deductionWrite(_ kind: DeductionKitKind) -> DeductionKitWrite {
+        { action, payload in
+            Task {
+                await SessionOfflineSyncModel.shared.performWriteOptIn(
+                    environmentSession: offlineWriteSession.session,
+                    routes: ["/api/play/advanced/action"]
+                ) {
+                    await model.submit(kind: kind.rawValue, action: action, detail: payload)
+                }
+            }
         }
     }
 
@@ -409,12 +445,13 @@ extension PlayAdvancedView {
 
 /// Which playkit sits in the sheet over the advanced pack.
 enum PlayAdvancedKitSheet: Identifiable, Equatable {
-    case screen(PlayKitScreenKind), hangman, album
+    case screen(PlayKitScreenKind), hangman, album, deduction(DeductionKitKind)
     /// playKit keys with their own native sheet outside PlayKitScreenKind.
-    static let ownKeys: Set<String> = ["hangman", "album"]
+    static let ownKeys: Set<String> = Set(["hangman", "album"] + DeductionKitKind.allCases.map(\.rawValue))
     var key: String {
         switch self {
         case .screen(let kind): return kind.rawValue
+        case .deduction(let kind): return kind.rawValue
         case .hangman: return "hangman"
         case .album: return "album"
         }
@@ -448,5 +485,23 @@ enum PlayAdvancedStatusWord {
         case "EXPIRED": return "playx.advanced.status.expired"
         default: return nil
         }
+    }
+}
+
+/// r17 #8: the full-screen state for an entitlement / run-end refusal (mini program `emptyTip` + `emptyKind`).
+struct PlayBusinessRefusalView: View {
+    let refusal: PlayBusinessRefusal
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text(verbatim: refusal.tip) } icon: {
+                Image(systemName: refusal.next == .missing ? "flag.checkered" : "ticket")
+            }
+        } actions: {
+            Button("playx.refusal.close") { dismiss() }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("playx.refusal.close")
+        }
+        .accessibilityIdentifier("playx.refusal." + refusal.next.rawValue)
     }
 }

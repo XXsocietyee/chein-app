@@ -126,9 +126,20 @@ public struct PlayCheckPending: Codable, Equatable, Sendable {
     public let scope: PlayCheckOriginal
     public let action: String
     public let actionID: String
+    /// r17 #8: how many times the same original was resent after a 404 receipt / `intentNotExecuted`.
+    public var resends: Int
     public init(scope: PlayCheckOriginal, action: JourneyCheckAction) {
         self.scope = scope; self.action = action.rawValue
         actionID = "check:\(scope.nodeID):\(scope.checkID):\(action.rawValue)"
+        resends = 0
+    }
+    private enum CodingKeys: String, CodingKey { case scope, action, actionID, resends }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        scope = try c.decode(PlayCheckOriginal.self, forKey: .scope)
+        action = try c.decode(String.self, forKey: .action)
+        actionID = try c.decode(String.self, forKey: .actionID)
+        resends = try c.decodeIfPresent(Int.self, forKey: .resends) ?? 0
     }
 }
 
@@ -206,34 +217,50 @@ public struct PlayCheckPending: Codable, Equatable, Sendable {
         } catch {
             unknown = true; disabledReason = "原检定记录无法保存或读取，暂不提交新动作"; return
         }
-        guard let pending, let client = client() else { markUnknown(); return }
+        guard var pending, let client = client() else { markUnknown(); return }
         acting = true; loading = true; unknown = true
-        let read = action == .recover
-        let response: PlayRuntimeEnvelope
-        do {
-            if read {
-                response = try await client.get("api/play/check/receipt", query: [
-                    "sessionId": String(original.sessionID), "nodeId": String(original.nodeID),
-                    "checkId": original.checkID, "action": pending.action])
-            } else {
-                response = try await client.postForm("api/play/check/" + action.rawValue, fields: [
-                    "topicId": String(original.topicID), "activityId": String(original.activityID),
-                    "sessionId": String(original.sessionID), "nodeId": String(original.nodeID), "checkId": original.checkID])
+        var read = action == .recover
+        let writeFields = ["topicId": String(original.topicID), "activityId": String(original.activityID),
+                           "sessionId": String(original.sessionID), "nodeId": String(original.nodeID), "checkId": original.checkID]
+        while true {
+            let response: PlayRuntimeEnvelope
+            do {
+                if read {
+                    response = try await client.get("api/play/check/receipt", query: [
+                        "sessionId": String(original.sessionID), "nodeId": String(original.nodeID),
+                        "checkId": original.checkID, "action": pending.action])
+                } else {
+                    response = try await client.postForm("api/play/check/" + pending.action, fields: writeFields)
+                }
+            } catch { markUnknown(); return }
+            if !read, let code = response.errorCode, ["CHECK_REJECTED", "CHECK_BAD_REQUEST"].contains(code) {
+                finish(reason: response.msg ?? "本次检定未被接受，请确认后重新操作"); return
             }
-        } catch { markUnknown(); return }
-        if !read, let code = response.errorCode, ["CHECK_REJECTED", "CHECK_BAD_REQUEST"].contains(code) {
-            try? store.write(nil, key: key)
-            acting = false; loading = false; unknown = false
-            disabledReason = response.msg ?? "本次检定未被接受，请确认后重新操作"
+            let data = response.data
+            // r17 #8: the original never reached the server (receipt 404) or the server proves nothing ran.
+            // The server is idempotent on the deterministic actionId, so resend the same original;
+            // after `maxResends` without a receipt, release it so the player can redo the check.
+            if read ? response.code == 404 : data["intentNotExecuted"].bool == true {
+                pending.resends += 1
+                if pending.resends > Self.maxResends { finish(reason: "检定没有送达，请重新操作"); return }
+                do { try store.write(pending, key: key) } catch { markUnknown(); return }
+                read = false
+                continue
+            }
+            guard response.code == 200, data.object != nil, data["sessionId"].playPositiveID == original.sessionID,
+                  data["nodeId"].playPositiveID == original.nodeID, data["checkId"].text == original.checkID,
+                  data["actionId"].text == pending.actionID, let parsed = try? JourneyCheckReceipt(data) else { markUnknown(message: response.msg); return }
+            finish(reason: "")
+            receipt = parsed; detailsHidden = Self.hidden(data)
             return
         }
-        let data = response.data
-        guard response.code == 200, data.object != nil, data["sessionId"].playPositiveID == original.sessionID,
-              data["nodeId"].playPositiveID == original.nodeID, data["checkId"].text == original.checkID,
-              data["actionId"].text == pending.actionID, let parsed = try? JourneyCheckReceipt(data) else { markUnknown(message: response.msg); return }
-        try? store.write(nil, key: key)
-        acting = false; loading = false; unknown = false; disabledReason = ""
-        receipt = parsed; detailsHidden = Self.hidden(data)
+    }
+
+    public static let maxResends = 3
+
+    private func finish(reason: String) {
+        try? store.write(nil, key: original.storageKey)
+        acting = false; loading = false; unknown = false; disabledReason = reason
     }
 
     private func markUnknown(message: String? = nil) {
@@ -361,6 +388,29 @@ public enum PlayCoopHelp {
 
     public static func freeText(_ remaining: PlayWireValue) -> String {
         remaining.integer.map { W8Text.t("本局剩余免费 \($0) 次", "\($0) free left this run") } ?? ""
+    }
+
+    /// r17-L18 (cloud-2 IMPROVE-4), `coop-help.js cooldownText`: the team-shared hint cooldown the server
+    /// reports in `cooperation.helpCooldownLeftSec`. Zero or absent shows nothing.
+    public static func cooldownText(_ cooperation: PlayWireValue) -> String {
+        cooldownText(seconds: cooperation["helpCooldownLeftSec"].integer ?? 0)
+    }
+
+    public static func cooldownText(seconds left: Int) -> String {
+        left > 0 ? W8Text.t("全队冷却 \(left) 秒", "Team cooldown \(left)s") : ""
+    }
+
+    /// round-2, `coop-help.js cooldownUntil`: the server count is a snapshot; the open sheet counts down
+    /// locally to this deadline and the text disappears at zero.
+    public static func cooldownUntil(_ cooperation: PlayWireValue, now: Date) -> Date? {
+        guard let left = cooperation["helpCooldownLeftSec"].integer, left > 0 else { return nil }
+        return now.addingTimeInterval(TimeInterval(left))
+    }
+
+    /// `coop-help.js cooldownLeftSec`: whole seconds left, rounded up.
+    public static func cooldownLeftSec(until: Date?, now: Date) -> Int {
+        guard let until, until > now else { return 0 }
+        return Int((until.timeIntervalSince(now)).rounded(.up))
     }
 
     public static func newRequestID() -> String { "coop-" + UUID().uuidString.lowercased() }

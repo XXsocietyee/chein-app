@@ -367,6 +367,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
             .environmentObject(session)
             .modifier(NativeSessionServices(session: session))
+            .modifier(CityRetentionRootModifier(session: session)) // r17-L16 festival overlay, daily lesson, author funnel, 遇到问题
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .modifier(PlatformDiagnosticsUploadTrigger(session: session))

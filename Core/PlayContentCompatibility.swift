@@ -107,9 +107,9 @@ public enum PlayClientCapabilities {
     static let base = ["chapter.blocks", "station.list", "media.image", "media.audio", "media.photo",
                        "location.gps", "route.branch", "theme.runtime"]
     /// Advanced sections rendered by `PlayKitScreenKind` plus the Questo hangman and album sheets in `PlayAdvancedView`.
-    /// The list is not `PlayKitScreenKind` alone: hangman and album have their own native sheets.
+    /// The list is not `PlayKitScreenKind` alone: hangman, album and the r17 deduction kits have their own native sheets.
     static var gameSections: [String] {
-        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman", "album"]).map { "game." + $0.lowercased() }
+        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman", "album"] + DeductionKitKind.allCases.map(\.rawValue)).map { "game." + $0.lowercased() }
     }
     public static var keys: [String] {
         Array(Set(base + storyBlocks.map { "chapter.blocks." + $0 } + answers + kitAnswers + sensors + features + gameSections)).sorted()

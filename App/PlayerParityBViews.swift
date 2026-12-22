@@ -34,7 +34,7 @@ extension AppSession {
             return now.session.epoch == epoch && now.session.accountID == account
         }, mayTrack: { PrivacyAnalyticsGate.shared.mayTrack(accountID: account) },
            mayFlush: { PrivacyAnalyticsGate.shared.mayFlush(accountID: account) },
-           post: { [weak self] events in
+           post: { [weak self] events -> AnalyticsBatchOutcome in
             let attribution = await self?.analyticsBatchAttribution() ?? [:]
             return await service.postAnalyticsBatch(events, attribution: attribution)
         })

@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 @testable import Questify
 
 /// Exercises the shipping adapter over a synthetic provider and explicit continuation seams.
@@ -237,5 +238,17 @@ import XCTest
         await task.value
         XCTAssertEqual(model.phase, .ready); XCTAssertEqual(model.failure, .permissionDenied)
         XCTAssertFalse(model.canRestore); XCTAssertEqual(service.verifications, 0); XCTAssertEqual(service.restores, 0)
+    }
+}
+
+/// L33 (battery on the street): Low Power Mode lowers only the foreground play hold to ten-metre fixes.
+@MainActor final class SessionLocationPowerAccuracyTests: XCTestCase {
+    func testLowPowerLowersOnlyTheForegroundPlayHold() {
+        XCTAssertEqual(SessionBackgroundLocationTracker.desiredAccuracy(background: false, lowPower: false), kCLLocationAccuracyBest)
+        XCTAssertEqual(SessionBackgroundLocationTracker.desiredAccuracy(background: false, lowPower: true), kCLLocationAccuracyNearestTenMeters)
+        XCTAssertEqual(SessionBackgroundLocationTracker.desiredAccuracy(background: true, lowPower: true), kCLLocationAccuracyBest)
+        XCTAssertEqual(SessionBackgroundLocationTracker.desiredAccuracy(background: true, lowPower: false), kCLLocationAccuracyBest)
+        // Ten-metre fixes stay well inside the arrival check's 80 m accuracy limit.
+        XCTAssertLessThan(kCLLocationAccuracyNearestTenMeters, 80)
     }
 }

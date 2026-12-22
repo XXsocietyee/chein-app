@@ -47,7 +47,7 @@ import CoreLocation
         let dawn = CYThemeLook(style: .cyber, palette: .red).colors
         XCTAssertEqual(dawn.bg, CYRGB(hex: 0x2A2442))
         XCTAssertEqual(dawn.a, CYRGB(hex: 0xFF9E7A))
-        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .white).colors.mute, CYRGB(hex: 0x575E6C))
+        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .white).colors.mute, CYRGB(hex: 0x515764)) // r17-L25 / L32: the mini-program look-tokens value (WCAG AA)
         // A mark-only accent never becomes link text: 牛皮纸 seal red falls back to the ink.
         XCTAssertEqual(kraft.readableAccent, kraft.ink)
         XCTAssertEqual(dawn.readableAccent, dawn.a)

@@ -14,12 +14,51 @@ public struct AnalyticsQueuedEvent: Codable, Equatable {
     public let propertiesJson: String
     public let idempotencyKey: String
     public let occurredAt: String
+    /// r17-L04 self-check: batches the server answered but did not take ("refused") that carried this event.
+    /// Local only: never sent and ignored when matching a reply to its queued event. Old stored queues decode it as nil.
+    public var tries: Int? = nil
+
+    /// The event without its local retry count, so a counted copy still matches its in-flight snapshot.
+    var identity: AnalyticsQueuedEvent { var copy = self; copy.tries = nil; return copy }
 
     var wire: PlayWireValue {
         .object(["eventName": .string(eventName), "anonymousId": .string(anonymousId), "actorScope": .string(actorScope),
                  "sessionId": .string(sessionId), "source": .string(source), "pagePath": .string(pagePath),
                  "bizType": .string(bizType), "bizId": bizId.map { .int($0) } ?? .null, "cityCode": .string(cityCode),
                  "propertiesJson": .string(propertiesJson), "idempotencyKey": .string(idempotencyKey), "occurredAt": .string(occurredAt)])
+    }
+}
+
+/// r17-L04 self-check: what the server said about one batch, in `analytics.js postBatch` terms. Deploy order must not
+/// matter: an app that ships before the server meets an older server that refuses a whole batch for one newer event
+/// name (`code 500 "不支持的埋点事件：X"`) or has no endpoint (HTTP 4xx). Such refusals are counted per event and dropped
+/// after `AnalyticsEventClient.maxRefusedTries`; a named event is dropped as a class. Offline, timeouts and 5xx are not counted.
+public enum AnalyticsBatchOutcome: Equatable {
+    /// Every event has a verdict: `accepted` plus `rejected[]` covers the batch. The batch leaves the queue.
+    case settled
+    /// The server answered without taking the batch. `unsupportedEvent` is the event name an older server refused.
+    case refused(unsupportedEvent: String?)
+    /// No usable answer: keep the batch, do not count it.
+    case unknown
+
+    public static func classify(envelope: PlayWireValue?, status: Int, count: Int) -> AnalyticsBatchOutcome {
+        if (400..<500).contains(status) { return [401, 408, 429].contains(status) ? .unknown : .refused(unsupportedEvent: nil) }
+        guard (200..<300).contains(status), let envelope, let code = envelope["code"].tolerantInteger else { return .unknown }
+        guard code == 200 else { return code == 401 ? .unknown : .refused(unsupportedEvent: unsupportedEvent(envelope["msg"].text)) }
+        let rejected: Int
+        switch envelope["data"]["rejected"] { case .array(let rows): rejected = rows.count; default: rejected = 0 }
+        guard let accepted = envelope["data"]["accepted"].integer, accepted + rejected == count else { return .refused(unsupportedEvent: nil) }
+        return .settled
+    }
+
+    /// The event name in an older server's whole-batch refusal `不支持的埋点事件：<name>`.
+    static func unsupportedEvent(_ message: String?) -> String? {
+        let text = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["不支持的埋点事件：", "不支持的埋点事件:"] where text.hasPrefix(prefix) {
+            let name = text.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+            if name.range(of: "^[A-Za-z0-9_]{1,64}$", options: .regularExpression) != nil { return name }
+        }
+        return nil
     }
 }
 
@@ -46,12 +85,16 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
 }
 
 /// Port of `utils/analytics.js`: allow-listed events, a persisted queue of at most 100, batches of at most 50,
-/// one batch in flight, and per-batch acknowledgement by exact `accepted` count. Built only when the player
+/// one batch in flight, and per-batch acknowledgement: `accepted` plus per-event `rejected[]` must cover the batch
+/// (r17-L04; rejected events leave the queue and are not retried). A refused batch counts against each of its events and an
+/// event refused `maxRefusedTries` times, past the age window, or named unsupported by the server is
+/// dropped, so the queue never stalls whatever the deploy order. Built only when the player
 /// grant admits `api/analytics/events/batch`; otherwise the app has no client and tracks nothing.
 @MainActor public final class AnalyticsEventClient {
     public static let maxQueue = 100
     public static let maxBatch = 50
     public static let source = "ios_app"
+    public static let maxRefusedTries = 3
     public static let allowedEvents: Set<String> = [
         "search_submit", "content_view", "content_like", "content_favorite", "content_share", "signup_submit",
         "payment_success", "topic_publish_success", "activity_publish_success", "template_reuse", "coupon_verify",
@@ -68,12 +111,20 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         "stage_enter", "hint_open", "stage_skip", "stage_issue_report", "material_view",
         "checkout_open", "checkout_profile_done", "pay_start", "pay_cancel", "pay_fail", "play_start", "route_finish"
     ]
+    /// r17-L04 make stuck visible (`PlayChapterAnalytics`), same names and fields as the mini program. Not sendable yet:
+    /// the server list this app is checked against (Tests/ContractChecks/fixtures/analytics_server_contract.json, the
+    /// backend's ApiAnalyticsController) does not have them, and one unknown name refuses a whole batch. `track` refuses
+    /// them until they move into `allowedEvents` together with that list.
+    public static let awaitingServerEvents: Set<String> = ["chapter_enter", "chapter_end_shown", "chapter_continue_tap", "tap_dead", "kit_fail",
+        // r17-L22 feedback loop (`PlayFeedbackLoop`): stage_issue_report, play_start and route_finish are already in
+        // `allowedEvents`; these five are not on the server list yet and wait the same way.
+        "route_survey", "play_hide", "verdict_wait", "flow_dead_end", "client_error"]
     /// The server refuses a batch holding an event older than 14 days; one day of margin.
     static let maxAge: TimeInterval = 13 * 24 * 60 * 60
 
     public let accountID: Int
     private let store: any AnalyticsQueueStoring
-    private let post: ([AnalyticsQueuedEvent]) async -> Bool
+    private let post: ([AnalyticsQueuedEvent]) async -> AnalyticsBatchOutcome
     /// False once the session that built this client is gone; late replies then touch nothing.
     private let isCurrent: () -> Bool
     /// st-privacy: the 使用数据 switch (`PrivacyAnalyticsGate`). False refuses new events; flush also waits while a
@@ -87,13 +138,23 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
     /// Shrinks after a refused batch. The server refuses a whole batch for one bad event, so smaller batches let the
     /// good ones through; a delivered batch grows it back.
     private var batchLimit = AnalyticsEventClient.maxBatch
+    /// Event names the server said it does not support; dropped and no longer queued in this process.
+    private var droppedEvents: Set<String> = []
 
     public init(accountID: Int, store: any AnalyticsQueueStoring, isCurrent: @escaping () -> Bool,
                 now: @escaping () -> Date = Date.init, mayTrack: @escaping () -> Bool = { true },
-                mayFlush: @escaping () -> Bool = { true }, post: @escaping ([AnalyticsQueuedEvent]) async -> Bool) {
+                mayFlush: @escaping () -> Bool = { true }, post: @escaping ([AnalyticsQueuedEvent]) async -> AnalyticsBatchOutcome) {
         self.accountID = accountID; self.store = store; self.isCurrent = isCurrent; self.now = now; self.post = post
         self.mayTrack = mayTrack; self.mayFlush = mayFlush
         sessionID = "s_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    }
+
+    /// A post that only says delivered or not: false is "no usable answer" (`.unknown`), never counted against an event.
+    public convenience init(accountID: Int, store: any AnalyticsQueueStoring, isCurrent: @escaping () -> Bool,
+                            now: @escaping () -> Date = Date.init, mayTrack: @escaping () -> Bool = { true },
+                            mayFlush: @escaping () -> Bool = { true }, post: @escaping ([AnalyticsQueuedEvent]) async -> Bool) {
+        self.init(accountID: accountID, store: store, isCurrent: isCurrent, now: now, mayTrack: mayTrack, mayFlush: mayFlush,
+                  post: { batch -> AnalyticsBatchOutcome in await post(batch) ? .settled : .unknown })
     }
 
     /// The `/api/analytics/events/batch` body: `{events}` plus only the known batch attribution keys, so an event
@@ -141,8 +202,10 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         // The server ties these two to a registration of the same activity or topic and refuses the batch otherwise.
         if ["signup_submit", "payment_success"].contains(eventName),
            bizID == nil || (properties["registrationId"]?.integer ?? 0) <= 0 { return false }
-        guard Self.allowedEvents.contains(eventName), isCurrent(), mayTrack(), var queue = store.load(accountID: accountID),
-              queue.count < Self.maxQueue else { return false }
+        guard Self.allowedEvents.contains(eventName), !droppedEvents.contains(eventName), isCurrent(), mayTrack(),
+              let stored = store.load(accountID: accountID) else { return false }
+        var queue = pruned(stored)
+        guard queue.count < Self.maxQueue else { return false }
         sequence += 1
         let date = now()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
@@ -174,32 +237,54 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         var refusals = 0
         while isCurrent(), mayFlush() {
             guard let stored = store.load(accountID: accountID) else { return }
-            let latest = stored.filter { !expired($0) }
+            let latest = pruned(stored)
             if latest.count != stored.count, !store.save(latest, accountID: accountID) { return }
             var tried = attempted
             let batch = Array(latest.filter { event in
-                if let index = tried.firstIndex(of: event) { tried.remove(at: index); return false }
+                if let index = tried.firstIndex(of: event.identity) { tried.remove(at: index); return false }
                 return true
             }.prefix(batchLimit))
             guard !batch.isEmpty else { return }
-            attempted += batch
-            let ok = await post(batch)
+            let snapshots = batch.map(\.identity)
+            attempted += snapshots
+            let outcome = await post(snapshots)
             guard isCurrent() else { return }
-            if !ok {
+            if case .refused(let name?) = outcome, batch.contains(where: { $0.eventName == name }) {
+                // r17-L04: an older server named the event it does not know: drop that class; the rest of the batch is
+                // not counted and goes again this round (each pass drops at least one class, so this ends).
+                droppedEvents.insert(name)
+                attempted.removeLast(snapshots.count)
+                guard let current = store.load(accountID: accountID), store.save(pruned(current), accountID: accountID) else { return }
+                continue
+            }
+            if outcome == .settled {
+                batchLimit = min(Self.maxBatch, batchLimit * 2)
+            } else {
                 batchLimit = max(1, batch.count / 2)
                 refusals += 1
-                if refusals >= 3 { return } // Offline or a bad stretch: the next flush goes on.
             }
-            if ok {
-                batchLimit = min(Self.maxBatch, batchLimit * 2)
+            if outcome != .unknown {
                 guard let current = store.load(accountID: accountID) else { return }
-                var sent = batch
-                let remaining = current.filter { event in
-                    if let index = sent.firstIndex(of: event) { sent.remove(at: index); return false }
-                    return true
+                var next: [AnalyticsQueuedEvent] = []
+                var pending = snapshots
+                for event in current {
+                    guard let index = pending.firstIndex(of: event.identity) else { next.append(event); continue }
+                    pending.remove(at: index)
+                    if outcome == .settled { continue }
+                    var counted = event
+                    counted.tries = (event.tries ?? 0) + 1
+                    next.append(counted)
                 }
-                guard store.save(remaining, accountID: accountID) else { return }
+                guard store.save(pruned(next), accountID: accountID) else { return }
             }
+            if refusals >= 3 { return } // Offline or a bad stretch: the next flush goes on.
+        }
+    }
+
+    /// `pruneQueue` (r17-L04): drop events the server will never take (unsupported name, refused too often, past the age window).
+    func pruned(_ queue: [AnalyticsQueuedEvent]) -> [AnalyticsQueuedEvent] {
+        queue.filter { event in
+            !droppedEvents.contains(event.eventName) && (event.tries ?? 0) < Self.maxRefusedTries && !expired(event)
         }
     }
 

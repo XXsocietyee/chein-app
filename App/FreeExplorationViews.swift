@@ -2128,6 +2128,40 @@ private struct PlayArrivalPurposeSheet: View {
     }
 }
 
+/// r17-L21 (cloud-5 P1-6): a city-orientation route that could not load offline shows its read-only copy
+/// (opened chapters, then reached and still-locked stops) instead of only the load error. Read only: pull to
+/// refresh or the retry button reloads, and nothing here arrives, answers or starts a run.
+@MainActor struct PlayOrientationOfflineArchiveList: View {
+    let model: PlayExperienceCoordinator
+    var body: some View {
+        if let archive = model.storyArchive {
+            List {
+                Section {
+                    Text("playFree.archive.readOnly").font(.subheadline).foregroundStyle(.secondary)
+                    // r17 self-check 8: the old load-error retry stays reachable while the copy is shown
+                    // (mini program: the same banner carries 「重试」), so one failed load never strands the player here.
+                    if model.available {
+                        Button("playx.refresh") { if model.phase != .submitting { Task { await model.load() } } }
+                            .accessibilityIdentifier("playx.offlineArchive.retry")
+                    }
+                }
+                ForEach(archive.chapters) { chapter in
+                    Section {
+                        ForEach(Array(chapter.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                            Text(verbatim: paragraph)
+                        }
+                    } header: {
+                        if let name = chapter.name { Text(verbatim: name) } else { Text("playFree.archive.untitledChapter") }
+                    }
+                    .accessibilityIdentifier("playx.offlineArchive.chapter.\(chapter.id)")
+                }
+                NativeFreeExploreArchiveSections(model: model)
+            }
+            .accessibilityIdentifier("playx.offlineArchive")
+        }
+    }
+}
+
 /// 「我已到达」. One control. The device scan/arrive row is hidden while this offer is up.
 @MainActor struct PlayArrivalControl: View {
     @Bindable var arrival: PlayArrivalService

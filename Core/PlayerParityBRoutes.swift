@@ -125,15 +125,19 @@ extension PlayerGapService {
 
     // MARK: analytics
 
-    /// `analytics.js postBatch`: JSON `{events}`. True only when `data.accepted` equals the batch size.
+    /// `analytics.js postBatch`: JSON `{events, clientNowAtSend}`. Settled when `data.accepted` plus `data.rejected[]`
+    /// (r17-L04 per-event validation) equals the batch size; an older server without `rejected` needs `accepted == count`.
+    /// A server that answers without taking the batch is `.refused` (see `AnalyticsBatchOutcome`); no answer is `.unknown`.
     /// `attribution` adds the batch-level fields of platform-metrics.md §1 (`platform`, `appVersion`, `region`,
     /// `testBuild`); the caller passes them only when `/api/config/features` has `platformMetrics: true`.
-    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue] = [:]) async -> Bool {
+    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue] = [:],
+                                   now: Date = Date()) async -> AnalyticsBatchOutcome {
+        var body = AnalyticsEventClient.batchBody(events, attribution: attribution)
+        body["clientNowAtSend"] = .integer(Int64(now.timeIntervalSince1970 * 1000))
         guard !events.isEmpty, events.count <= AnalyticsEventClient.maxBatch,
-              let request = try? makeRequest("api/analytics/events/batch", method: "POST",
-                                             json: AnalyticsEventClient.batchBody(events, attribution: attribution)),
-              case .ok(let data, _) = await send(request) else { return false }
-        return data["accepted"].integer == events.count
+              let request = try? makeRequest("api/analytics/events/batch", method: "POST", json: body),
+              let (envelope, status) = await sendRaw(request) else { return .unknown }
+        return AnalyticsBatchOutcome.classify(envelope: envelope, status: status, count: events.count)
     }
 }
 

@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// In-theme look tokens: native port of mini-program `pages/play/look-tokens.wxss` (`--lk-*`) and
-/// `pages/play/utils/look-colors.js`. Four looks × five palettes, values copied 1:1.
+/// `pages/play/utils/look-colors.js`. Four looks × five palettes, values copied 1:1 from the resolved
+/// output of `chengyinhub-xcx/scripts/gen-look-palettes.js` (r17-L32: every text pair meets WCAG AA,
+/// ink / mute / dim ≥ 4.5:1 on bg, card, pop and ctl; accent a / b ≥ 4.5:1 on bg, card and pop).
 /// Only applies inside a theme (play / story / chapter gate). Platform pages, the pass and the
 /// settlement keep the regular CYNight palette (mini-program `.lk-plain`).
 /// A topic with no look (or an unreadable one) renders `legacy`, exactly as before.
@@ -157,8 +159,9 @@ struct CYThemeLook: Equatable, Hashable {
     var buttonDesign: Font.Design {
         switch style { case .paper: return .serif; case .survival, .cyber: return .monospaced; case .stardust: return .default }
     }
-    /// Light palettes (white everywhere, paper yellow) flip system controls to light.
-    var colorScheme: ColorScheme { colors.bg.relativeLuminance > 0.5 ? .light : .dark }
+    /// Light palettes (dark ink on a lighter ground, e.g. kraft paper #B08C62) flip system controls to light.
+    /// Same test as the generator's `light` (bg brighter than ink), so system controls never sit dark-on-dark.
+    var colorScheme: ColorScheme { colors.bg.relativeLuminance > colors.ink.relativeLuminance ? .light : .dark }
     /// MP `utils/map-style.js:33-42` `kindForLook` (base map per look): PAPER → paper, CYBER → 2077, everything else
     /// (and a topic without a look) → black. The author's own `look.map` / `params.paper == CARD` are not in the native
     /// look facts, so PAPER always maps to paper.
@@ -179,31 +182,33 @@ struct CYThemeLook: Equatable, Hashable {
     /// `CYThemeLookPaletteTests` checks every text pair against WCAG 4.5:1.
     private static func table(_ style: Style, _ palette: Palette) -> CYThemeLookColors {
         switch (style, palette) {
+        // gen:look-palettes BEGIN (tools/check_look_palettes.py --write)
         case (.stardust, .black): return .init(bg: 0x0A0A0A, ink: 0xF2F2F0, mute: 0x9AA0AA, a: 0xE9E2D0, b: 0x9AA0AA, card: 0x1D1D1C, pop: 0x2A2A2A, ctl: 0x343433, dim: 0xB1B1B0)
         case (.stardust, .blue): return .init(bg: 0x0E1914, ink: 0xF2F4EF, mute: 0xA6B4AB, a: 0xDCE8D2, b: 0xA6B4AB, card: 0x202B26, pop: 0x2D3732, ctl: 0x37413C, dim: 0xB5C1B9)
         case (.stardust, .red): return .init(bg: 0x2A0E12, ink: 0xFFF4F5, mute: 0xE0AAB1, a: 0xFFB8AC, b: 0xE0AAB1, card: 0x3B2024, pop: 0x482E32, ctl: 0x50373B, dim: 0xC3B4B5)
         case (.stardust, .yellow): return .init(bg: 0x2A2208, ink: 0xFFFBEF, mute: 0xDFCD9A, a: 0xF2D58A, b: 0xDFCD9A, card: 0x3B331A, pop: 0x484028, ctl: 0x504932, dim: 0xC3BEAE)
-        case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x575E6C, a: 0x111318, b: 0x575E6C, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
+        case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x515764, a: 0x111318, b: 0x565D6B, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
         // 圣诞: winter-blue night, snow white, warm gold light (xmas.js; no red or green ground).
-        case (.stardust, .xmas): return .init(bg: 0x1A2550, ink: 0xF4F6FC, mute: 0xAEB8D6, a: 0xF2E6CF, b: 0xD9545B, card: 0x131D40, pop: 0x1A2650, ctl: 0x22305C, dim: 0xC6CEE6)
+        case (.stardust, .xmas): return .init(bg: 0x1A2550, ink: 0xF4F6FC, mute: 0xAEB8D6, a: 0xF2E6CF, b: 0xDE6C72, card: 0x131D40, pop: 0x1A2650, ctl: 0x22305C, dim: 0xC6CEE6)
         // 纸本: 乌金笺 / 牛皮纸 / 红格信笺 / 旧纸 / 宣纸.
         case (.paper, .black): return .init(bg: 0x1C1A18, ink: 0xEEE6D2, mute: 0xBDB299, a: 0xD9A93F, b: 0xA89C80, card: 0x2A2724, pop: 0x302C28, ctl: 0x3A3631, dim: 0xC8BFA8)
-        case (.paper, .blue): return .init(bg: 0xB08C62, ink: 0x2A1E12, mute: 0x2A1E12, a: 0x8E2A1E, b: 0x2A1E12, card: 0xBC9A70, pop: 0xC2A27A, ctl: 0xA5845C, dim: 0x2A1E12)
+        case (.paper, .blue): return .init(bg: 0xB08C62, ink: 0x2A1E12, mute: 0x2A1E12, a: 0x651E15, b: 0x2A1E12, card: 0xBC9A70, pop: 0xC2A27A, ctl: 0xA5845C, dim: 0x2A1E12)
         case (.paper, .red): return .init(bg: 0xF2EAD8, ink: 0x2A2420, mute: 0x5D524C, a: 0xB02C24, b: 0x5D524C, card: 0xF6F0E2, pop: 0xF7F1E4, ctl: 0xE4DCCB, dim: 0x5E554E)
         case (.paper, .yellow): return .init(bg: 0xE4D0A6, ink: 0x2E2416, mute: 0x47381F, a: 0x8A2B1C, b: 0x55442B, card: 0xEAD8B2, pop: 0xEDDDBA, ctl: 0xD6C196, dim: 0x55462E)
         case (.paper, .white): return .init(bg: 0xF4F0E6, ink: 0x1F1C18, mute: 0x5F5950, a: 0xB0302A, b: 0x5F5950, card: 0xF8F5EE, pop: 0xFAF7F1, ctl: 0xE6E1D6, dim: 0x5A554D)
         // 末世: 雷暴 / 雪 / 沙尘暴 / 晴 / 雾.
-        case (.survival, .black): return .init(bg: 0x0E1012, ink: 0xE4E7E9, mute: 0xCACED2, a: 0xFF8A3D, b: 0x8E959A, card: 0x1F2123, pop: 0x2C2E30, ctl: 0x353739, dim: 0xD2D5D7)
-        case (.survival, .blue): return .init(bg: 0x111A14, ink: 0xEAF0E6, mute: 0xD1D9CD, a: 0xFFB35C, b: 0x95A392, card: 0x232B25, pop: 0x2F3831, ctl: 0x38413A, dim: 0xD6DDD2)
+        case (.survival, .black): return .init(bg: 0x0E1012, ink: 0xE4E7E9, mute: 0xCACED2, a: 0xA99BFF, b: 0x8F969B, card: 0x1F2123, pop: 0x2C2E30, ctl: 0x353739, dim: 0xD2D5D7)
+        case (.survival, .blue): return .init(bg: 0x111A14, ink: 0xEAF0E6, mute: 0xD1D9CD, a: 0xF2CF63, b: 0x95A392, card: 0x232B25, pop: 0x2F3831, ctl: 0x38413A, dim: 0xD6DDD2)
         case (.survival, .red): return .init(bg: 0x1C0A0A, ink: 0xF3E3E0, mute: 0xEAD9D6, a: 0x7FE6C4, b: 0xB08A86, card: 0x2D1B1B, pop: 0x3A2828, ctl: 0x433131, dim: 0xEAD9D6)
         case (.survival, .yellow): return .init(bg: 0x2A1D0C, ink: 0xFFF2DC, mute: 0xF0DFC3, a: 0x8FD3FF, b: 0xCDB38A, card: 0x3B2E1D, pop: 0x483B29, ctl: 0x504331, dim: 0xEDE0CB)
-        case (.survival, .white): return .init(bg: 0xE3E9EE, ink: 0x14202B, mute: 0x3B4753, a: 0xD4561E, b: 0x475663, card: 0xD2D9DE, pop: 0xC6CDD3, ctl: 0xBEC5CB, dim: 0x4B555F)
+        case (.survival, .white): return .init(bg: 0xE3E9EE, ink: 0x14202B, mute: 0x3B4753, a: 0x185F6D, b: 0x475663, card: 0xD2D9DE, pop: 0xC6CDD3, ctl: 0xBEC5CB, dim: 0x49525C)
         // 城市: 夜晚 / 阴天 / 黎明 / 黄昏 / 白天.
         case (.cyber, .black): return .init(bg: 0x0B0B0F, ink: 0xECEBE4, mute: 0xBEBEBF, a: 0xF3E600, b: 0x24E0E8, card: 0x1D1D20, pop: 0x2B2A2D, ctl: 0x1D1D20, dim: 0xBEBEBF)
         case (.cyber, .blue): return .init(bg: 0x1C2128, ink: 0xEEF2F6, mute: 0xC9D0D8, a: 0x9FD0FF, b: 0x99A2AD, card: 0x262C34, pop: 0x2E353E, ctl: 0x262C34, dim: 0xC9D0D8)
         case (.cyber, .red): return .init(bg: 0x2A2442, ink: 0xFFF1EC, mute: 0xE4D2D8, a: 0xFF9E7A, b: 0x8FB8FF, card: 0x352E52, pop: 0x3F3860, ctl: 0x352E52, dim: 0xE4D2D8)
         case (.cyber, .yellow): return .init(bg: 0x2A1712, ink: 0xFFEBDD, mute: 0xE9C8B6, a: 0xFFB347, b: 0xFF6583, card: 0x3A231C, pop: 0x462C24, ctl: 0x3A231C, dim: 0xE9C8B6)
-        case (.cyber, .white): return .init(bg: 0x1A2230, ink: 0xFFFFFF, mute: 0xE1E6EC, a: 0xFF3B4E, b: 0x00C2D1, card: 0x243042, pop: 0x2C384B, ctl: 0x243042, dim: 0xE1E6EC)
+        case (.cyber, .white): return .init(bg: 0x1A2230, ink: 0xFFFFFF, mute: 0xE1E6EC, a: 0xFF7481, b: 0x00C2D1, card: 0x243042, pop: 0x2C384B, ctl: 0x243042, dim: 0xE1E6EC)
+        // gen:look-palettes END
         // XMAS exists for 星尘 only (panel.js restyle); `init` never builds it for another style, this is a safe fallback.
         case (_, .xmas): return table(style, .black)
         }
@@ -443,5 +448,49 @@ enum CYCJKText {
             attributed.append(piece)
         }
         return Text(attributed)
+    }
+}
+
+// MARK: r17 #8 verdict colours on light looks
+
+extension CYThemeLookColors {
+    /// `scripts/gen-look-palettes.js` `ensure`: push `fg` toward black (light ground) or white (dark ground)
+    /// in 1% steps until it reaches `minimum` against both the ground and the card.
+    func ensured(_ fg: CYRGB, minimum: Double = 4.5) -> CYRGB {
+        let grounds = [bg, card]
+        func worst(_ c: CYRGB) -> Double { grounds.map { c.contrastRatio(against: $0) }.min() ?? 21 }
+        if worst(fg) >= minimum { return fg }
+        let to: Double = bg.relativeLuminance > 0.18 ? 0 : 1
+        for k in 1...100 {
+            let t = Double(k) / 100
+            let c = CYRGB(r: fg.r + (to - fg.r) * t, g: fg.g + (to - fg.g) * t, b: fg.b + (to - fg.b) * t)
+            if worst(c) >= minimum { return c }
+        }
+        return CYRGB(r: to, g: to, b: to)
+    }
+}
+
+extension CYThemeLook {
+    /// Light looks only: the "correct" green / "wrong" red stay green and red (owner rule) but take a darker
+    /// step that reads at 4.5:1 on the look's paper and card (system green is about 2:1 on cream). Nil on
+    /// dark looks, where the regular colours already read.
+    var lightVerdictSuccess: CYRGB? { colorScheme == .light ? colors.ensured(CYRGB(hex: 0x0C7A50)) : nil }
+    var lightVerdictDanger: CYRGB? { colorScheme == .light ? colors.ensured(CYRGB(hex: 0xD2263C)) : nil }
+}
+
+extension View {
+    /// Verdict text colour (答对 / 答错, 检定通过 / 未通过). Inside a light theme look it uses the legible step;
+    /// elsewhere the given colours are unchanged.
+    func cyVerdictStyle(_ passed: Bool, success: Color = .green, danger: Color = .red) -> some View {
+        modifier(CYVerdictStyle(passed: passed, success: success, danger: danger))
+    }
+}
+
+private struct CYVerdictStyle: ViewModifier {
+    let passed: Bool; let success: Color; let danger: Color
+    @Environment(\.cyThemeLook) private var look
+    func body(content: Content) -> some View {
+        let light = passed ? look?.lightVerdictSuccess : look?.lightVerdictDanger
+        content.foregroundStyle(light?.swiftUIColor ?? (passed ? success : danger))
     }
 }

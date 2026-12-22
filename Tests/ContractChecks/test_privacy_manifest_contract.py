@@ -28,6 +28,30 @@ EVIDENCE = {
 }
 
 
+# r17 L27: diagnostics events (r17 #4) must not reach the iOS allow-list before the manifest declares them.
+# client_error carries an error kind code, not a crash log, so it is Other Diagnostic Data.
+DIAGNOSTIC_EVENTS = {
+    'client_perf': 'PerformanceData',
+    'kit_fail': 'OtherDiagnosticData',
+    'tap_dead': 'OtherDiagnosticData',
+    'verdict_wait': 'OtherDiagnosticData',
+    'flow_dead_end': 'OtherDiagnosticData',
+    'client_error': 'OtherDiagnosticData',
+}
+
+# Events the r17 lanes L04 / L22 add. Port note (r17 on the preview line): #614 sends only names the server list takes,
+# so on this line they wait in AnalyticsEventClient.awaitingServerEvents and are not declared until they are sent.
+R17_LANE_DIAGNOSTIC_EVENTS = ['kit_fail', 'tap_dead', 'verdict_wait', 'flow_dead_end', 'client_error']
+
+
+def sendable_events():
+    """Names in AnalyticsEventClient.allowedEvents: the only events `track` lets through."""
+    import re
+    text = (ROOT / 'Core/AnalyticsEventClient.swift').read_text(encoding='utf-8')
+    body = text.split('allowedEvents: Set<String> = [', 1)[1].split(']', 1)[0]
+    return set(re.findall(r'"([a-z_]+)"', body))
+
+
 class PrivacyManifestContract(unittest.TestCase):
     def setUp(self):
         self.manifest = plistlib.loads((ROOT / 'Resources/PrivacyInfo.xcprivacy').read_bytes())
@@ -54,6 +78,18 @@ class PrivacyManifestContract(unittest.TestCase):
     def test_no_duplicate_types(self):
         types = [item[PREFIX] for item in self.manifest['NSPrivacyCollectedDataTypes']]
         self.assertEqual(len(types), len(set(types)))
+
+
+    def test_diagnostic_events_are_declared_before_they_ship(self):
+        sendable = sendable_events()
+        for event, data_type in DIAGNOSTIC_EVENTS.items():
+            if event in sendable:
+                self.assertIn(PREFIX + data_type, self.declared, f'{event} is sent but {data_type} is not declared')
+
+    def test_r17_lane_diagnostics_are_declared_or_not_sent(self):
+        sendable = sendable_events()
+        for event in R17_LANE_DIAGNOSTIC_EVENTS:
+            self.assertTrue(event not in sendable or PREFIX + DIAGNOSTIC_EVENTS[event] in self.declared, event)
 
 
 if __name__ == '__main__':

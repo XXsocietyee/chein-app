@@ -128,7 +128,7 @@ import QuestifyCore
                 if let receipt = shownReceipt {
                     Text(receipt.success == true ? W8Text.t("检定通过", "Check passed") : W8Text.t("检定未通过", "Check failed"))
                         .cyText(.sectionTitle)
-                        .foregroundStyle(receipt.success == true ? CYColor.successText : CYColor.dangerText)
+                        .cyVerdictStyle(receipt.success == true, success: CYColor.successText, danger: CYColor.dangerText)
                     DiceJourneyReceiptSummaryCard(receipt: receipt)
                 } else {
                     Text(rolling ? W8Text.t("掷骰中…", "Rolling…") : W8Text.t("选择难度后掷骰", "Pick a difficulty, then roll"))
