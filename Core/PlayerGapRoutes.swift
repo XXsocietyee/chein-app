@@ -522,6 +522,9 @@ public struct TeamTrailState: Equatable {
     private var colorByKey: [String: Int] = [:]
     private let stopRetryWaits: [TimeInterval]
     private var stopped = false
+    /// Counts local stops (`stopSharing`, `finish`). A yes compares it across its awaits: a stop that came while
+    /// the yes was in flight wins, whatever the reply says.
+    private var stopEpoch = 0
     /// Set by `purgeLocal`; the host clears its sampler buffer when it sees a new value.
     public private(set) var purgeGeneration = 0
     /// The player has made a choice at least once on this entry. After that the consent sheet never opens by
@@ -561,23 +564,34 @@ public struct TeamTrailState: Equatable {
         defer { noteDecided() }
         // Without location permission nothing could be shared: never tell the server sharing is on.
         guard access().isGranted else { return false }
+        let epoch = stopEpoch
         // A stop from an earlier visit may still be retrying: end it (and let a request in flight land) first,
         // so it can never arrive after this yes and undo it.
-        let hadPendingStop = TeamAreaStopRetry.isRunning(service: service, activityID: activityID)
-        await TeamAreaStopRetry.cancel(service: service, activityID: activityID)
+        let stopOwed = await TeamAreaStopRetry.cancel(service: service, activityID: activityID)
+        if stopped || stopEpoch != epoch {
+            // The run ended, the player left or turned it off while we waited: send no yes. The earlier stop is
+            // still owed unless a newer one already runs.
+            if stopOwed && !TeamAreaStopRetry.isRunning(service: service, activityID: activityID) { startServerStop() }
+            return false
+        }
         let reply = await service.teamTrailConsent(activityID: activityID, share: true)
+        if stopped || stopEpoch != epoch {
+            // A stop came while the yes was in flight. The off wins: never start sharing, and since the server
+            // may have stored the yes, send the stop (through the retry, so it does not need the view).
+            state.share = false
+            teams = []
+            let service = service, activityID = activityID
+            await TeamAreaStopRetry.run(service: service, activityID: activityID, waits: stopRetryWaits) {
+                await Self.serverStop(service: service, activityID: activityID)
+            }
+            return false
+        }
         guard let data = reply.data, data.object != nil else {
             state = .init(available: state.available, share: false, decided: false)
             teams = []
-            if hadPendingStop {
-                // The yes did not land, so the earlier stop is still owed: send it again in the background.
-                let service = service, activityID = activityID, waits = stopRetryWaits
-                Task { @MainActor in
-                    await TeamAreaStopRetry.run(service: service, activityID: activityID, waits: waits) {
-                        await Self.serverStop(service: service, activityID: activityID)
-                    }
-                }
-            }
+            // The outcome is unknown (the server may have stored the yes), and an earlier stop may still be owed:
+            // send the stop in the background. A new yes cancels it and waits for it first.
+            startServerStop()
             return false
         }
         let shares = data["share"].bool == true
@@ -604,6 +618,7 @@ public struct TeamTrailState: Equatable {
     /// the server revoke follows and is retried by `tick` until it is confirmed.
     @discardableResult public func stopSharing(_ reason: TeamShareStopReason) async -> Bool {
         defer { noteDecided() }
+        stopEpoch &+= 1
         let wasShared = session.isRecording
         apply(session.stop(reason))
         state = .init(available: state.available, share: false, decided: reason == .playerStopped ? true : state.decided)
@@ -611,6 +626,8 @@ public struct TeamTrailState: Equatable {
         if wasShared || session.revokePending { return await revoke() }
         // Never shared this entry: still send the player's own off choice.
         let reply = await service.teamTrailConsent(activityID: activityID, share: false)
+        // A yes tapped after this off has landed meanwhile: it is the newer choice, so leave its state alone.
+        guard !session.isRecording else { return false }
         guard let data = reply.data, data.object != nil else { state.decided = false; return false }
         state = .init(available: data["available"].bool == true, share: false, decided: data["decided"].bool ?? true)
         return true
@@ -677,6 +694,7 @@ public struct TeamTrailState: Equatable {
     public func finish(_ reason: TeamShareStopReason = .runEnded) async {
         guard !stopped else { return }
         stopped = true
+        stopEpoch &+= 1
         let shared = session.isRecording || session.revokePending
         apply(session.stop(reason))
         state.share = false
@@ -684,6 +702,15 @@ public struct TeamTrailState: Equatable {
         guard shared else { return }
         await TeamAreaStopRetry.run(service: service, activityID: activityID, waits: stopRetryWaits) { [self] in
             await revoke()
+        }
+    }
+
+    /// Starts the server stop in the background without waiting. It is registered before this returns, so a yes
+    /// tapped right after still cancels it and waits for it.
+    private func startServerStop() {
+        let service = service, activityID = activityID
+        TeamAreaStopRetry.start(service: service, activityID: activityID, waits: stopRetryWaits) {
+            await Self.serverStop(service: service, activityID: activityID)
         }
     }
 
@@ -772,31 +799,42 @@ public struct TeamTrailState: Equatable {
     @discardableResult
     static func run(service: PlayerGapService, activityID: Int, waits: [TimeInterval],
                     attempt: @escaping @MainActor @Sendable () async -> Bool) async -> Bool {
+        await start(service: service, activityID: activityID, waits: waits, attempt: attempt).value
+    }
+
+    /// Starts the retry (replacing an earlier one for the same activity) without waiting for it. It is registered
+    /// before this returns, so `isRunning` and `cancel` see it at once.
+    @discardableResult
+    static func start(service: PlayerGapService, activityID: Int, waits: [TimeInterval],
+                      attempt: @escaping @MainActor @Sendable () async -> Bool) -> Task<Bool, Never> {
         let key = Key(service: ObjectIdentifier(service), activityID: activityID)
         let previous = running[key]?.task
         previous?.cancel()
         let token = UUID()
         let task = Task { @MainActor () -> Bool in
             _ = await previous?.value
+            var confirmed = false
             for wait in waits.isEmpty ? [0] : waits {
                 if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
-                if Task.isCancelled { return false }
-                if await attempt() { return true }
+                if Task.isCancelled { break }
+                if await attempt() { confirmed = true; break }
             }
-            return false
+            if Self.running[key]?.token == token { Self.running[key] = nil }
+            return confirmed
         }
         running[key] = Entry(token: token, task: task)
-        let confirmed = await task.value
-        if running[key]?.token == token { running[key] = nil }
-        return confirmed
+        return task
     }
 
     /// Cancels a pending stop for this activity and waits until it has ended (a request in flight lands first).
-    static func cancel(service: PlayerGapService, activityID: Int) async {
+    /// True when a stop was pending and did not get confirmed, so it is still owed.
+    @discardableResult
+    static func cancel(service: PlayerGapService, activityID: Int) async -> Bool {
         let key = Key(service: ObjectIdentifier(service), activityID: activityID)
-        guard let entry = running.removeValue(forKey: key) else { return }
+        guard let entry = running.removeValue(forKey: key) else { return false }
         entry.task.cancel()
-        _ = await entry.task.value
+        let confirmed = await entry.task.value
+        return !confirmed
     }
 
     static func isRunning(service: PlayerGapService, activityID: Int) -> Bool {

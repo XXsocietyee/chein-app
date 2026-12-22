@@ -440,6 +440,137 @@ final class LocationPrivacyControlTests: XCTestCase {
         XCTAssertTrue(fresh.canRun)
     }
 
+    // MARK: late yes after a stop
+
+    private let yesReply = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+    private let offReply = #"{"code":200,"data":{"available":true,"share":false,"decided":false,"expiresAt":null}}"#
+
+    /// Short polls on the main actor until `done` holds (at most about 2 s).
+    @MainActor private func until(_ done: () -> Bool) async {
+        for _ in 0..<400 where !done() { try? await Task.sleep(nanoseconds: 5_000_000) }
+    }
+
+    @MainActor private func assertEndsWithTheStop(_ transport: Scripted, file: StaticString = #filePath, line: UInt = #line) {
+        let last = Array(transport.log.suffix(2))
+        XCTAssertEqual(last.count, 2, file: file, line: line)
+        XCTAssertEqual(last.first?.hasPrefix("consent"), true, file: file, line: line)
+        XCTAssertEqual(last.first?.contains("\"share\":false"), true, "consent off", file: file, line: line)
+        XCTAssertEqual(last.last?.hasPrefix("sync"), true, file: file, line: line)
+        XCTAssertEqual(last.last?.contains("\"finished\":true"), true, file: file, line: line)
+        XCTAssertEqual(last.last?.contains("\"pts\":[]"), true, "nothing but the drop", file: file, line: line)
+    }
+
+    @MainActor func testFinishWhileTheYesIsInFlightWinsOverALateShareTrue() async {
+        let transport = Scripted()
+        let (model, service) = scriptedModel(transport, clock: { self.t0 })
+        transport.consentQueue = [yesReply]
+        transport.consent = offReply
+        transport.holdNextConsent()
+        let yes = Task { await model.consent(true) }
+        await until { transport.isHolding }
+        XCTAssertTrue(transport.isHolding, "the yes is in flight")
+        await model.finish()
+        transport.release()
+        let confirmed = await yes.value
+        XCTAssertFalse(confirmed)
+        XCTAssertFalse(model.session.isRecording, "the sampler must not start again after the run ended")
+        XCTAssertFalse(model.showsSharingIndicator)
+        XCTAssertFalse(model.canRun)
+        XCTAssertFalse(model.state.share)
+        XCTAssertTrue(model.teams.isEmpty)
+        XCTAssertFalse(TeamAreaStopRetry.isRunning(service: service, activityID: 9))
+        assertEndsWithTheStop(transport)
+        let count = transport.log.count
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertEqual(transport.log.count, count, "no upload after the stop")
+        XCTAssertFalse(model.session.isRecording)
+    }
+
+    @MainActor func testPlayerStopWhileTheYesIsInFlightWinsOverALateShareTrue() async {
+        let transport = Scripted()
+        let (model, service) = scriptedModel(transport, clock: { self.t0 })
+        transport.consentQueue = [yesReply]
+        // The player's own off is a decision.
+        transport.consent = #"{"code":200,"data":{"available":true,"share":false,"decided":true,"expiresAt":null}}"#
+        transport.holdNextConsent()
+        let yes = Task { await model.consent(true) }
+        await until { transport.isHolding }
+        XCTAssertTrue(transport.isHolding, "the yes is in flight")
+        _ = await model.stopSharing(.playerStopped)
+        transport.release()
+        let confirmed = await yes.value
+        XCTAssertFalse(confirmed)
+        XCTAssertFalse(model.session.isRecording)
+        XCTAssertFalse(model.showsSharingIndicator)
+        XCTAssertFalse(model.canRun)
+        XCTAssertFalse(model.state.share)
+        XCTAssertTrue(model.teams.isEmpty)
+        XCTAssertFalse(model.needsConsent, "the player decided: off")
+        XCTAssertFalse(TeamAreaStopRetry.isRunning(service: service, activityID: 9))
+        assertEndsWithTheStop(transport)
+        let count = transport.log.count
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertEqual(transport.log.count, count, "no upload after the stop")
+    }
+
+    @MainActor func testAFailedYesSendsTheStopAndANewYesIsNotUndoneByIt() async {
+        let transport = Scripted()
+        let (model, service) = scriptedModel(transport, clock: { self.t0 }, waits: [0, 30, 30, 30, 30])
+        // The yes fails (the server may still have stored it), then the stop's first try fails too.
+        transport.consentQueue = [nil, nil]
+        transport.consent = yesReply
+        let first = await model.consent(true)
+        XCTAssertFalse(first)
+        XCTAssertFalse(model.canRun)
+        XCTAssertTrue(TeamAreaStopRetry.isRunning(service: service, activityID: 9), "registered before consent returns")
+        await until { transport.log.last?.hasPrefix("sync") == true }
+        assertEndsWithTheStop(transport)
+        XCTAssertEqual(transport.consentBodies.count, 2)
+        XCTAssertTrue(TeamAreaStopRetry.isRunning(service: service, activityID: 9), "waiting for its next try")
+        let again = await model.consent(true)
+        XCTAssertTrue(again)
+        XCTAssertTrue(model.canRun)
+        XCTAssertFalse(TeamAreaStopRetry.isRunning(service: service, activityID: 9), "the stop was cancelled first")
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(transport.consentBodies.last?.contains("\"share\":true"), true, "no stop after the new yes")
+        XCTAssertEqual(transport.consentBodies.count, 3)
+        XCTAssertTrue(model.session.isRecording)
+    }
+
+    @MainActor func testFinishWhileWaitingForAnEarlierRetrySendsNoYes() async {
+        let transport = Scripted()
+        // The old page's model shared; its stop's first try is held in flight and then fails.
+        let (old, service) = scriptedModel(transport, clock: { self.t0 }, waits: [0, 30, 30, 30, 30])
+        transport.consent = yesReply
+        _ = await old.consent(true)
+        transport.consent = nil
+        transport.holdNextConsent()
+        let oldStop = Task { await old.finish() }
+        await until { transport.isHolding }
+        XCTAssertTrue(transport.isHolding, "the old stop is in flight")
+        let mark = transport.consentBodies.count
+        // A new page: the yes waits for the old retry to end.
+        let (fresh, _) = scriptedModel(transport, clock: { self.t0 }, service: service)
+        let yes = Task { await fresh.consent(true) }
+        await until { !TeamAreaStopRetry.isRunning(service: service, activityID: 9) }
+        XCTAssertFalse(TeamAreaStopRetry.isRunning(service: service, activityID: 9), "the yes cancelled the old retry")
+        // The run ends while the yes still waits.
+        await fresh.finish()
+        transport.consent = offReply
+        transport.release()
+        let confirmed = await yes.value
+        await oldStop.value
+        XCTAssertFalse(confirmed)
+        await until { !TeamAreaStopRetry.isRunning(service: service, activityID: 9) }
+        let after = Array(transport.consentBodies.suffix(from: mark - 1))
+        XCTAssertTrue(after.allSatisfy { $0.contains("\"share\":false") }, "no yes at all: \(after)")
+        XCTAssertGreaterThanOrEqual(after.count, 2, "the stop that was still owed was sent again")
+        assertEndsWithTheStop(transport)
+        XCTAssertFalse(fresh.session.isRecording)
+        XCTAssertFalse(fresh.showsSharingIndicator)
+        XCTAssertFalse(fresh.canRun)
+    }
+
     private final class Scripted: HTTPTransport, @unchecked Sendable {
         var state: String?, consent: String?, sync: String? = #"{"code":200,"data":{"available":true,"share":true,"mutual":true,"teams":[]}}"#
         /// One reply per consent call, used before `consent` (nil: the request fails).
@@ -450,18 +581,37 @@ final class LocationPrivacyControlTests: XCTestCase {
         var lastSyncBody: String?
         /// Every request in order: "<last path segment> <body>".
         var log: [String] = []
+        /// Holds the reply to the next consent request until `release()`. The request is logged and its reply
+        /// picked when it arrives; only the answer waits.
+        private let lock = NSLock()
+        private var holdNext = false
+        private var held: CheckedContinuation<Void, Never>?
+        func holdNextConsent() { lock.lock(); holdNext = true; lock.unlock() }
+        var isHolding: Bool { lock.lock(); defer { lock.unlock() }; return held != nil }
+        func release() {
+            lock.lock(); let waiting = held; held = nil; lock.unlock()
+            waiting?.resume()
+        }
+        private func takeHold() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            let hold = holdNext; holdNext = false; return hold
+        }
+        private func park(_ continuation: CheckedContinuation<Void, Never>) { lock.lock(); held = continuation; lock.unlock() }
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
             let path = request.url?.path ?? ""
             XCTAssertTrue(path.contains("/api/team/area/"), "only the teammates-only routes: \(path)")
             log.append("\(path.split(separator: "/").last ?? "") \(body)")
             let reply: String?
+            var hold = false
             if path.hasSuffix("area/state") { reply = state }
             else if path.hasSuffix("area/consent") {
                 consentBodies.append(body)
                 reply = consentQueue.isEmpty ? consent : consentQueue.removeFirst()
+                hold = takeHold()
             }
             else { lastSyncBody = body; reply = sync }
+            if hold { await withCheckedContinuation { park($0) } }
             guard let reply else { throw URLError(.notConnectedToInternet) }
             return (Data(reply.utf8), status)
         }
