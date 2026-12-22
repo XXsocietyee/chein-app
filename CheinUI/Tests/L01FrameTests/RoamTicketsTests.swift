@@ -8,6 +8,8 @@ import Testing
     #expect(tickets.map(\.kind) == [.roam, .findTeam, .myTeams])
     #expect(tickets.map(\.numberText) == ["NO.01", "NO.02", "NO.03"])
     #expect(!tickets.contains { $0.page == "orienteering" || $0.page == "monopoly" })
+    // No ticket names a game the App Store build does not have (开始漫游 has no 城市迷雾 line).
+    #expect(tickets.allSatisfy { $0.sub == nil })
 }
 
 @Test func roamTicketsTestFlightBuildAddsTheTwoGames() {
@@ -18,6 +20,7 @@ import Testing
     #expect(tickets.first { $0.kind == .monopoly }?.page == "monopoly")
     // 开始漫游 opens what it opened before the redesign.
     #expect(tickets.first?.page == "roam-start")
+    #expect(tickets.first?.sub?.zh == "城市迷雾")
 }
 
 @Test func roamTicketsLeaveOutTheRouteCountWithoutData() {

@@ -45,7 +45,8 @@ enum RoamTickets {
                 return RoamTicket(
                     kind: kind, number: index + 1,
                     title: continuing ? CheinCopy(zh: "继续漫游", en: "Continue roaming") : CheinCopy(zh: "开始漫游", en: "Start roaming"),
-                    sub: CheinCopy(zh: "城市迷雾", en: "City Mist"),
+                    // 城市迷雾 is a TestFlight-only game; the App Store row is the mini-program's, with no second line.
+                    sub: preview ? CheinCopy(zh: "城市迷雾", en: "City Mist") : nil,
                     page: "roam-start", identifier: "roam.startPin")
             case .orienteering:
                 return RoamTicket(
