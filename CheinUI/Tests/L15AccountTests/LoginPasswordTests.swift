@@ -15,7 +15,7 @@ import Testing
 }
 
 #if DEBUG
-@Test func loginPasswordSampleStatesAreListed() throws {
+@MainActor @Test func loginPasswordSampleStatesAreListed() throws {
     let settings = try #require(L15Account.pages.first { $0.id == "settings" })
     #expect(settings.states.contains("password-set") && settings.states.contains("password-unset"))
     let page = try #require(L15Account.pages.first { $0.id == L15LoginPassword.page })
