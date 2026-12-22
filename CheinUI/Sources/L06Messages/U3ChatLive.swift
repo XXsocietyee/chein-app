@@ -433,7 +433,13 @@ final class U3ChatLiveStore: ObservableObject {
 
     private var sessionKey: String?
     private var serial = 0
+    /// Polls read (or being read). An id leaves this set when its read failed, so the next re-read tries again.
     private var pollReads: Set<Int> = []
+    /// Open polls being read again right now.
+    private var pollRefreshes: Set<Int> = []
+    /// Successful quiet re-reads; open polls are read again with every fourth one.
+    private var rereads = 0
+    static let pollRefreshEvery = 4
     /// Local ids whose send or retry request is still running. While one runs, a retry changes nothing.
     private var inFlight: Set<String> = []
     private weak var box: L06ChatBox?
@@ -554,7 +560,9 @@ final class U3ChatLiveStore: ObservableObject {
             let known = Set(messages.map(\.id))
             apply(page, mode: .latest)
             push()
-            readPolls()
+            rereads += 1
+            // Other people's votes: open polls are read again with every fourth re-read.
+            readPolls(refreshOpen: rereads % Self.pollRefreshEvery == 0)
             // Someone else's new message is on screen: mark read again, once for this re-read.
             if page.messages.contains(where: { !known.contains($0.id) && !$0.sender.isMe }) {
                 await data.markRead(conversationID: conversationID, afterNewMessages: true)
@@ -647,6 +655,8 @@ final class U3ChatLiveStore: ObservableObject {
         pending = []
         polls = [:]
         pollReads = []
+        pollRefreshes = []
+        rereads = 0
         allowed = .none
         U3ChatLiveNames.clear()
         push()
@@ -797,16 +807,26 @@ final class U3ChatLiveStore: ObservableObject {
 
     // MARK: Polls
 
-    private func readPolls() {
+    private func readPolls(refreshOpen: Bool = false) {
         guard let data, allowed.poll || kind == .group || kind == .team else { return }
         for message in messages {
-            guard case .poll = message.body, !pollReads.contains(message.id) else { continue }
-            pollReads.insert(message.id)
+            guard case .poll = message.body else { continue }
             let id = message.id
+            let first = !pollReads.contains(id)
+            let again = !first && refreshOpen && polls[id]?.open == true && !pollRefreshes.contains(id)
+            guard first || again else { continue }
+            if first { pollReads.insert(id) } else { pollRefreshes.insert(id) }
             Task { @MainActor [weak self] in
                 let poll = await data.poll(messageID: id, conversationID: self?.conversationID ?? 0)
-                guard let self, self.current(), let poll else { return }
-                self.polls[id] = poll
+                guard let self else { return }
+                self.pollRefreshes.remove(id)
+                guard self.current() else { return }
+                if let poll {
+                    self.polls[id] = poll
+                } else if first {
+                    // The first read failed: try again with the next re-read. A failed refresh keeps the last read.
+                    self.pollReads.remove(id)
+                }
             }
         }
     }

@@ -72,7 +72,12 @@ private final class FakeChatData: U3ChatLiveData {
     func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome { .done }
     func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome { .done }
     func hide(conversationID: Int) async -> U3ChatLiveOutcome { .done }
-    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
+    var pollAnswers: [U3ChatLivePoll?] = []
+    private(set) var pollReadCount = 0
+    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
+        pollReadCount += 1
+        return pollAnswers.isEmpty ? nil : pollAnswers.removeFirst()
+    }
     func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
     func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome { .failed }
@@ -520,4 +525,40 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     await store.refreshLatest()
     #expect(data.readAfterNew == 1)
     #expect(data.markedRead == 2)
+}
+
+@MainActor
+private func settlePolls() async {
+    for _ in 0..<20 { await Task.yield() }
+}
+
+private func openPoll(votes: Int) -> U3ChatLivePoll {
+    U3ChatLivePoll(messageID: 30, creatorIsMe: false, question: "去哪？", options: [.init(id: 1, title: "生煎", votes: votes)],
+                   myOptionID: nil, open: true, deadline: nil, canVote: true, canClose: false)
+}
+
+@MainActor
+@Test func openPollsAreReadAgainAndAFailedFirstReadIsRepeated() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
+    let pollMessage = U3ChatLiveMessage(id: 30, sender: peer, body: .poll(question: "去哪？"), sentAt: nil)
+    data.latestPages = [page([pollMessage])] + Array(repeating: page([pollMessage]), count: 5)
+    data.pollAnswers = [nil, openPoll(votes: 1), openPoll(votes: 4)]
+    let (store, _) = await openStore(data, kind: .group)
+    await settlePolls()
+    // The first read failed: nothing shown, and the next re-read tries again.
+    #expect(store.polls[30] == nil)
+    await store.refreshLatest()
+    await settlePolls()
+    #expect(store.polls[30]?.options.first?.votes == 1)
+    #expect(data.pollReadCount == 2)
+    // Re-reads 2 and 3 leave it; the fourth reads the open poll again.
+    await store.refreshLatest()
+    await store.refreshLatest()
+    await settlePolls()
+    #expect(data.pollReadCount == 2)
+    await store.refreshLatest()
+    await settlePolls()
+    #expect(data.pollReadCount == 3)
+    #expect(store.polls[30]?.options.first?.votes == 4)
 }
