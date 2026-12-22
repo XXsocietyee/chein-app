@@ -1156,21 +1156,10 @@ struct L11DockButton: View {
 struct L11PaperRadio: View {
     var isOn: Bool
 
+    /// The kit radio: its tick is `onAccent`. This copy drew `onSeal` (white) on the accent fill, white on white
+    /// since the neutral palette.
     var body: some View {
-        Image(systemName: "checkmark")
-            .font(.chein(.caption, weight: .bold))
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .foregroundStyle(isOn ? CheinPaper.onSeal : Color.clear)
-            .frame(width: 24, height: 24)
-            .background {
-                if isOn {
-                    Circle().fill(CheinPaper.coral)
-                } else {
-                    Circle().strokeBorder(CheinPaper.ink3, lineWidth: 1.5)
-                }
-            }
-            .animation(CheinMotion.press, value: isOn)
-            .accessibilityHidden(true)
+        CheinPaperRadio(isOn: isOn)
     }
 }
 
