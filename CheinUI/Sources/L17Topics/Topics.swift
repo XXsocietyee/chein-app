@@ -209,6 +209,8 @@ struct L17TopicDetail: View {
     @State private var showsPass = false
     /// Counts route reads: the offer belongs to the last one.
     @State private var routeReads = 0
+    @StateObject private var runs = L17RunStore()
+    @Environment(\.cheinMe) private var me
 
     @State private var topicID: String
 
@@ -325,6 +327,11 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = liveMode ? topicID : nil
         }
         .task { await loadLive() }
+        .task(id: routeReads) { await readRuns() }
+        .onChange(of: me) {
+            runs.clear()
+            Task { await readRuns() }
+        }
         #if DEBUG
         .task { if session.pageState.hasPrefix("link-"), !L17Live.isLive { session.present(.checkout) } }
         #endif
@@ -337,6 +344,7 @@ struct L17TopicDetail: View {
         .modifier(L17StartRouting(offer: startOffer, passHeld: passHeld, started: startedCount, showsPass: $showsPass,
                                   startFailed: $startFailed, readAgain: { Task { await loadLive() } }))
         .l17Chrome($session)
+        .environment(\.l17Runs, liveMode ? runs : nil)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 
@@ -454,6 +462,18 @@ struct L17TopicDetail: View {
         }
     }
 
+    /// The second line of 游玩记录; nil leaves the row and its menu item out (signed out, or no ended run yet).
+    private var runSummary: CheinCopy? {
+        guard liveMode else { return L17Live.isLive ? nil : L17Copy("2 次 · 最近通关", "2 runs · cleared last time") }
+        guard !signedOut, let last = runs.runs.first else { return nil }
+        return L17RunText.subtitle(count: runs.runs.count, more: runs.next != nil, last: last)
+    }
+
+    private func readRuns() async {
+        guard liveMode, livePhase == "normal", let id = L17Live.serverID(topicID), let provider = L17Live.provider else { return }
+        await runs.read(topicID: id, from: provider)
+    }
+
     private var showsContent: Bool { !["loading", "error", "missing-param"].contains(state) }
 
     private func openMore() {
@@ -461,8 +481,7 @@ struct L17TopicDetail: View {
             L17MenuItem(id: "tdt-share", title: L17Copy("分享", "Share")),
             L17MenuItem(id: "tdt-poster", title: L17Copy("生成海报", "Make a poster"))
         ]
-        // Run history is sample-only; the live contract carries no runs.
-        if !liveMode { items.append(L17MenuItem(id: "tdt-history", title: L17Copy("游玩记录", "Run history"))) }
+        if runSummary != nil { items.append(L17MenuItem(id: "tdt-history", title: L17Copy("游玩记录", "Run history"))) }
         items += [
             L17MenuItem(id: "tdt-text", title: L17Copy("文字大小", "Text size")),
             L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map")),
@@ -475,7 +494,7 @@ struct L17TopicDetail: View {
         switch pick {
         case "tdt-share": session.present(.share(shareText, friend: friendRequest))
         case "tdt-poster": openPoster()
-        case "tdt-history": if !L17Live.isLive { session.presentFace(.history) }
+        case "tdt-history": session.presentFace(.history)
         case "tdt-text": session.presentFace(.textSize)
         case "tdt-map": session.go(CheinLink.to("roam-map"))
         case "tdt-report": session.present(.menu(reportMenu(page: false)))
@@ -1254,14 +1273,13 @@ struct L17TopicDetail: View {
                     CheinPaperLeadIcon("ticket.fill")
                 }
                 .accessibilityLabel(Text(ticketLabel.text(lang)))
-                // Run counts are sample-only; the live contract carries no runs.
-                if !L17Live.isLive {
-                    CheinPaperRow(L17Copy("游玩记录", "Run history").text(lang), subtitle: L17Copy("2 次 · 最近通关", "2 runs · cleared last time").text(lang), separator: 70, action: {
+                if let runSummary {
+                    CheinPaperRow(L17Copy("游玩记录", "Run history").text(lang), subtitle: runSummary.text(lang), separator: 70, action: {
                         session.presentFace(.history)
                     }) {
                         CheinPaperLeadIcon("point.topleft.down.to.point.bottomright.curvepath")
                     }
-                    .accessibilityLabel(Text(L17Copy("游玩记录，2 次，最近通关", "Run history, 2 runs, cleared last time").text(lang)))
+                    .accessibilityLabel(Text(L17Copy("游玩记录，\(runSummary.zh)", "Run history, \(runSummary.en)").text(lang).replacingOccurrences(of: " · ", with: lang == .en ? ", " : "，")))
                 }
             }
         }
@@ -3529,58 +3547,7 @@ struct L17TdPressStyle: ButtonStyle {
     }
 }
 
-// MARK: - run history + text size (zz-opt.js tto-history / tto-textsize)
-
-struct L17RunHistorySheet: View {
-    @Binding var session: L17Session
-    @Environment(\.cheinLang) private var lang
-
-    private let runs: [(CheinCopy, CheinCopy, String)] = [
-        (L17Copy("12月6日 19:40", "Dec 6, 19:40"), L17Copy("通关 · 第 12 名 · 6/6 站 · 3.4 公里 · 186 分钟", "Cleared · 12th · 6/6 stops · 3.4 km · 186 min"), "medal"),
-        (L17Copy("11月22日 14:05", "Nov 22, 14:05"), L17Copy("中途结束 · 第 2 章 · 4/6 站 · 2.1 公里 · 142 分钟", "Stopped midway · chapter 2 · 4/6 stops · 2.1 km · 142 min"), "clock")
-    ]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinRadius.s - 2) {
-                L17SheetHeader(title: L17Copy("游玩记录", "Run history"), onClose: { session.dismissSheet() })
-                    .padding(.bottom, 4)
-                ForEach(runs.indices, id: \.self) { index in
-                    let run = runs[index]
-                    Button(action: {
-                        session.dismissSheets()
-                        // zz-opt.js tto-history: read-only run report { readonly: 1, run: i }.
-                        session.go(CheinLink.to("journey-report"), params: ["readonly": "1", "run": "\(index)"])
-                    }) {
-                        HStack(spacing: CheinRadius.s) {
-                            L17Icon(name: run.2)
-                                .frame(width: CheinSpace.sectionTop + 4, height: CheinSpace.sectionTop + 4)
-                                .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.xs))
-                            VStack(alignment: .leading, spacing: 2) {
-                                L17Text(run.0, style: .subhead, weight: .semibold)
-                                L17Text(run.1, style: .footnote, color: CheinColor.textTertiary)
-                            }
-                            Spacer(minLength: L17Metric.tight)
-                            L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
-                        }
-                        .padding(.horizontal, CheinRadius.s + 2)
-                        .padding(.vertical, CheinRadius.s + 1)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 4, alignment: .leading)
-                        .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
-                        .overlay(CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L17PressStyle())
-                    .accessibilityLabel(Text(run.0.text(lang) + "，" + run.1.text(lang) + "，" + L17Copy("查看战报", "View the report").text(lang)))
-                }
-                L17Text(L17Copy("战报只读，记录不会因为重玩而被覆盖。", "The report is read-only. A replay does not overwrite the record."), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinRadius.s - 2)
-            }
-            .padding(L17Metric.inset)
-        }
-    }
-}
+// MARK: - text size (zz-opt.js tto-textsize; the run history is in L17Runs.swift)
 
 struct L17TextSizeSheet: View {
     @Binding var session: L17Session
