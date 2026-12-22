@@ -315,6 +315,7 @@ extension EnvironmentValues {
             switch await service.teamSocialDirectorAct(clubID: clubID, activityID: activityID, teamID: teamID, action: action, memberID: memberID, goal: goal) {
             case .ok(let data, _): teams = TeamSocialDirectorTeam.list(data)
             case .refused(_, let text): message = text ?? ""
+            case .retryable(let text): message = text
             default: message = ""
             }
         }
