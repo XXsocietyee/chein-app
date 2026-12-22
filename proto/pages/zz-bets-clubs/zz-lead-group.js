@@ -42,12 +42,13 @@
   };
   const EU112 = ['AT', 'BE', 'BG', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
   const numbers = (region) => EMERGENCY[region] || (EU112.includes(region) ? [['112', '急救 · 报警']] : []);
-  const region = () => ((X.region && X.region()) || 'cn').toUpperCase();
+  // the event's region (the review panel's region switch stands in for it), never the phone's own setting
+  const eventRegion = () => ((X.region && X.region()) || 'cn').toUpperCase();
 
   /* ---------- one model per state (the review panel shows the canonical state; flows then change it in place) ---------- */
   function seed(state) {
     const here = [new Set(SELF.concat([10, 11])), new Set(), new Set()];
-    const s = { view: 'roll', c: 0, here, self: new Set(SELF), done: 1, now: mins('19:24'), stop: 'idle', at: '', net: true, queue: [], duty: true, sheet: null, from: 'plan', k: 0 };
+    const s = { region: eventRegion(), view: 'roll', c: 0, here, self: new Set(SELF), done: 1, now: mins('19:24'), stop: 'idle', at: '', net: true, queue: [], duty: true, sheet: null, from: 'plan', k: 0 };
     const all = () => new Set(NAMES.keys());
     switch (state) {
       case 'all-here': here[0] = all(); break;
@@ -60,6 +61,7 @@
       case 'stopped': s.view = 'stop'; s.stop = 'on'; s.at = '19:52'; here[0] = all(); s.done = 3; s.now = mins('19:52'); break;
       case 'stop-failed': s.view = 'stop'; s.stop = 'fail'; s.net = false; here[0] = all(); s.done = 3; s.now = mins('19:52'); break;
       case 'no-duty-phone': s.view = 'stop'; s.duty = false; here[0] = all(); s.done = 2; break;
+      case 'no-region': s.view = 'stop'; s.region = null; here[0] = all(); s.done = 2; break;
       case 'offline': s.net = false; here[0].delete(11); s.queue = [{ c: 0, i: 10 }]; break;
       default: break;
     }
@@ -107,9 +109,10 @@
   const plan = (s) => `<div class="lg-plan"><div class="lg-scroll">
       <div class="lg-hd"><button type="button" class="lg-xb" data-back aria-label="返回">${ic('back')}</button></div>
       ${pill(s)}<div class="lg-nxt" aria-live="polite">${nxt(s)}</div><div class="lg-rail" role="list" aria-label="今晚的安排">${rail(s)}</div></div>
-      <div class="lg-dock2"><button type="button" class="lg-wb g" data-lg="to-stop">先停下</button><button type="button" class="lg-wb" data-lg="to-roll">点名</button></div></div>`;
+      <div class="lg-dock2"><button type="button" class="lg-wb g" data-lg="to-stop">${s.stop === 'on' ? '大家在等' : '先停下'}</button><button type="button" class="lg-wb" data-lg="to-roll">点名</button></div></div>`;
   const calls = (s) => {
-    const rows = numbers(region()).map(([n, w]) => `<button type="button" class="lg-row" data-tel="${n}" aria-label="打 ${n}，${w}">${ic('tel')}${n}<em>${w}</em></button>`);
+    const rows = numbers(s.region || '').map(([n, w]) => `<button type="button" class="lg-row" data-tel="${n}" aria-label="打 ${n}，${w}">${ic('tel')}${n}<em>${w}</em></button>`);
+    if (!rows.length) rows.push('<div class="lg-row lg-nd lg-local">拨当地的急救电话</div>');
     rows.push(s.duty ? `<button type="button" class="lg-row" data-tel="duty" aria-label="打给${DUTY}，俱乐部值班">${ic('tel')}${DUTY}<em>俱乐部值班</em></button>` : '<div class="lg-row lg-nd">没有值班电话<em>俱乐部没留</em></div>');
     return `<div class="lg-cl3">${rows.join('')}</div>`;
   };
@@ -135,6 +138,7 @@
         : '<p class="lg-p">人齐了。</p><button type="button" class="lg-wb g" data-lg="shut">知道了</button>'}
         <button type="button" class="lg-tx" data-lg="recount">重新点这一次</button>`;
     }
+    if (s.sheet === 'recount') return `<h4 id="lg-sh-t">重新点这一次？</h4><p class="lg-p">已点的 ${s.here[s.c].size} 个人会清空。</p><button type="button" class="lg-wb" data-lg="recount-yes">重新点</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
     if (s.sheet === 'confirm') return `<h4 id="lg-sh-t">让全队停下？</h4><p class="lg-p">${NAMES.length} 个人都会收到「原地等我」。</p><button type="button" class="lg-wb" data-lg="send-stop">全队停下</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
     return '';
   };
@@ -159,7 +163,7 @@
   P.page({
     id: 'lead-group', title: '带队', area: '俱乐部 · 聚会（新）', route: null, parent: 'club-event-ops',
     nav: false, large: false, dockHide: true,
-    states: ['normal', 'all-here', 'last-count', 'plan', 'plan-done', 'before-start', 'stop', 'holding', 'stopped', 'stop-failed', 'no-duty-phone', 'offline', 'no-permission', 'signed-out', 'loading', 'error', 'not-open'],
+    states: ['normal', 'all-here', 'last-count', 'plan', 'plan-done', 'before-start', 'stop', 'holding', 'stopped', 'stop-failed', 'no-duty-phone', 'no-region', 'offline', 'no-permission', 'signed-out', 'loading', 'error', 'not-open'],
     render: ({ state }) => `<div class="lead-group" tabindex="-1">${html(state)}</div>`,
     bind: (screen, ctx) => {
       const root = screen.querySelector('.lead-group'); if (!root) return;
@@ -249,7 +253,8 @@
           case 'go': if (missing(s, s.c).length) { P.toast(`还差 ${missing(s, s.c).length} 个人`); break; } finish(''); break;
           case 'menu': openSheet('menu'); break;
           case 'left-early': shut(); finish('left'); break;
-          case 'recount': shut(); s.here[s.c] = new Set(s.c === 0 ? s.self : []); send({ c: s.c, reset: true }); paintRoll(true); break;
+          case 'recount': if (s.here[s.c].size) { openSheet('recount'); break; } shut(); s.here[s.c] = new Set(s.c === 0 ? s.self : []); send({ c: s.c, reset: true }); paintRoll(true); break;
+          case 'recount-yes': shut(); s.here[s.c] = new Set(s.c === 0 ? s.self : []); send({ c: s.c, reset: true }); paintRoll(true); break;
           case 'shut': shut(); break;
           case 'ask-stop': if (s.stop !== 'on') openSheet('confirm'); break;
           case 'send-stop': shut(); sendStop(); break;
@@ -271,7 +276,7 @@
 
   /* review panel names for the states this page adds */
   P.stateNames = P.stateNames || {};
-  Object.entries({ 'all-here': '人齐了', 'last-count': '最后一次点名', plan: '今晚的安排', 'plan-done': '都做完了', 'before-start': '还没开始', stop: '先停下 · 准备', holding: '按住中', stopped: '已停下', 'stop-failed': '停下没发出去', 'no-duty-phone': '没有值班电话', offline: '没网', 'not-open': '还没开放' })
+  Object.entries({ 'all-here': '人齐了', 'last-count': '最后一次点名', plan: '今晚的安排', 'plan-done': '都做完了', 'before-start': '还没开始', stop: '先停下 · 准备', holding: '按住中', stopped: '已停下', 'stop-failed': '停下没发出去', 'no-duty-phone': '没有值班电话', 'no-region': '活动没有地区', offline: '没网', 'not-open': '还没开放' })
     .forEach(([k, v]) => { if (!P.stateNames[k]) P.stateNames[k] = v; });
   P.lgRules = { left, numbers, missLine }; // read by nothing else; lets a reviewer try the rules in the console
 
@@ -350,6 +355,8 @@
 .lead-group .lg-stp.on .lg-cl3{background:#f0f0f0}
 .lead-group .lg-stp.on .lg-cl3 .lg-row+.lg-row{border-color:#dcdcdc}
 .lead-group .lg-stp.on .lg-cl3 em{color:#6b6b6b}
+.lead-group .lg-cl3 .lg-nd.lg-local{color:#d0d0d4}
+.lead-group .lg-stp.on .lg-cl3 .lg-nd.lg-local{color:#3a3a3c}
 .lead-group .lg-go2{position:absolute;left:14px;right:14px;bottom:216px}
 .lead-group .lg-go2:empty{display:none}
 .lead-group .lg-dim{position:absolute;inset:0;border:0;padding:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20;cursor:default}
