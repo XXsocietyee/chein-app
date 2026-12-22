@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 import CheinDesign
 
@@ -31,7 +32,7 @@ enum U3SendToChatPreviewState: String, CaseIterable {
             let found = (U3SendToChatSamples.recent + U3SendToChatSamples.more).filter { $0.name.contains("林") && !$0.requestsOnly }
             model.previewSeed(phase: .ready, recent: recent, query: "林", results: found)
         case .noResult:
-            model.previewSeed(phase: .ready, recent: recent, query: "张三丰")
+            model.previewSeed(phase: .ready, recent: recent, query: "老码头")
         case .sending:
             model.previewSeed(phase: .ready, recent: recent, picked: several,
                               deliveries: Dictionary(uniqueKeysWithValues: several.map { ($0, U3SendToChatDelivery.sending) }), sending: true)
@@ -83,3 +84,4 @@ private struct U3SendToChatPreview: View {
     U3SendToChatPreview(state: .pickedSeveral)
         .environment(\.dynamicTypeSize, .accessibility5)
 }
+#endif

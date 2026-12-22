@@ -48,7 +48,9 @@ struct U3SendToChatPresenter: ViewModifier {
 enum U3SendToChatSource {
     static func resolve() -> (any U3SendToChatData)? {
         if let live = CheinData.resolve((any U3SendToChatData).self) { return live }
+        #if DEBUG
         if CheinData.showsSample("send-to-chat") { return U3SendToChatSampleData() }
+        #endif
         return nil
     }
 }

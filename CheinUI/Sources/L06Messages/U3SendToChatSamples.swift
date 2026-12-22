@@ -1,8 +1,9 @@
+#if DEBUG
 import Foundation
 import CheinRoute
 
-// u3 · 12-22 send-to-chat: prototype people and items for previews and CheinHost only. Used only behind
-// `CheinData.samplesAllowed` / `showsSample` (false in Release), never as live data.
+// u3 · 12-22 send-to-chat: prototype people and items for previews and CheinHost only. Compiled only in Debug;
+// `CheinData.samplesAllowed` / `showsSample` still decides whether they are shown. Never live data.
 // Same names and pictures as handoff/u3b/send-to-chat.html phone 1 and proto/pages/zzzzzz-u3/send-to-chat.js.
 
 enum U3SendToChatSamples {
@@ -68,3 +69,4 @@ final class U3SendToChatSampleData: U3SendToChatData {
 
     func arrived(_ message: U3SendToChatOutgoing) async -> Bool? { nil }
 }
+#endif

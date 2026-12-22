@@ -459,6 +459,7 @@ public final class U3SendToChatModel: ObservableObject {
         for chat in chats { known[chat.id] = chat }
     }
 
+    #if DEBUG
     /// Previews only: put the sheet straight into one of its states. Does nothing unless samples are allowed.
     func previewSeed(phase: Phase, recent: [U3SendToChatChat], picked: [String] = [], query: String = "",
                      results: [U3SendToChatChat] = [], deliveries: [String: U3SendToChatDelivery] = [:],
@@ -476,4 +477,5 @@ public final class U3SendToChatModel: ObservableObject {
         self.offline = offline
         self.note = note
     }
+    #endif
 }

@@ -146,7 +146,7 @@ private func ready(_ data: FakeSendData, item: U3SendToChatItem = theme) async -
     model.query = "林"
     await model.search()
     #expect(model.results.map(\.id) == ["linye", "xiaolin", "club"])
-    model.query = "张三丰"
+    model.query = "老码头"
     await model.search()
     #expect(model.noResult)
     // a chat picked from search stays in the grid after search closes, before the last eight
