@@ -65,6 +65,11 @@ struct AuthChannelAppleButton: UIViewRepresentable {
                 let rawNonce = await self.model.coordinator.prepareAppleNonce(attempt)
                 // Dismissed or cancelled while the nonce was in flight: the attempt is gone, open nothing.
                 guard self.attempt == attempt, self.controller == nil else { return }
+                // The coordinator cancelled or replaced this attempt while the nonce loaded: drop it, open no sheet.
+                guard self.model.coordinator.canCompleteAppleAuthorization(attempt) else {
+                    self.attempt = nil; self.window = nil
+                    return
+                }
                 self.present(rawNonce: rawNonce)
             }
         }

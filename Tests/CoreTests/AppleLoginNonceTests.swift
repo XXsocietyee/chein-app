@@ -22,13 +22,18 @@ private final class NonceFixtureTransport: HTTPTransport {
 @MainActor private final class NonceCoordinatorService: AuthChannelServing {
     var nonce: String?
     var seen: [(rawNonce: String?, code: String?)] = []
+    /// Runs while the nonce read is in flight (e.g. the coordinator cancels the attempt).
+    var duringNonce: (@MainActor () -> Void)?
     func account() throws -> Account {
         try JSONDecoder().decode(Account.self, from: Data("{\"id\":7,\"role\":\"player\",\"nickname\":\"N\"}".utf8))
     }
     func sendSMSCode(phone: String) async throws {}
     func loginWithPhone(phone: String, code: String) async throws -> LoginResult { LoginResult(token: "t", account: try account()) }
     func loginWithApple(identityToken: String) async throws -> LoginResult { LoginResult(token: "t", account: try account()) }
-    func appleLoginNonce() async -> String? { nonce }
+    func appleLoginNonce() async -> String? {
+        duringNonce?()
+        return nonce
+    }
     func loginWithApple(identityToken: String, givenName: String?, familyName: String?,
                         rawNonce: String?, authorizationCode: String?) async throws -> LoginResult {
         seen.append((rawNonce, authorizationCode))
@@ -127,6 +132,22 @@ final class AppleLoginNonceTests: XCTestCase {
         coordinator.cancel()
         let nonce = await coordinator.prepareAppleNonce(attempt)
         XCTAssertNil(nonce)
+    }
+
+    func testCancelWhileNonceLoadsMakesAttemptUncompletable() async throws {
+        let backend = NonceCoordinatorService()
+        backend.nonce = raw
+        let coordinator = AuthChannelCoordinator(service: backend, appleConfigurationVerified: true,
+            currentSession: { AuthChannelSessionSnapshot(epoch: 1, accountID: nil) }, commitLogin: { _, _ in true })
+        let attempt = try XCTUnwrap(coordinator.beginAppleAuthorization())
+        XCTAssertTrue(coordinator.canCompleteAppleAuthorization(attempt))
+        backend.duringNonce = { [weak coordinator] in coordinator?.cancel() }
+        let nonce = await coordinator.prepareAppleNonce(attempt)
+        // The Apple button reads exactly this after the nonce returns and opens no sheet when it is false.
+        XCTAssertNil(nonce)
+        XCTAssertFalse(coordinator.canCompleteAppleAuthorization(attempt))
+        await coordinator.completeAppleAuthorization(attempt, identityToken: "synthetic.apple.token")
+        XCTAssertTrue(backend.seen.isEmpty)
     }
 
     func testChinaProductionAdmitsOnlyTheNonceRead() {
