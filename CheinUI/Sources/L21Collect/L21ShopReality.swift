@@ -54,6 +54,9 @@ enum L21ShopDevice {
 final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var waiting: CheckedContinuation<L21ShopFix, Never>?
+    /// Which reading the running timer belongs to, so an old timer never ends a newer reading.
+    private var reading = 0
+    static let timeout: UInt64 = 12_000_000_000
 
     override init() {
         super.init()
@@ -67,13 +70,22 @@ final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
             waiting = continuation
             switch manager.authorizationStatus {
             case .denied, .restricted: finish(.denied)
+            // No timer while the system question is on screen: it starts when the reading is asked for.
             case .notDetermined: manager.requestWhenInUseAuthorization()
-            default: manager.requestLocation()
+            default: read()
             }
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 12_000_000_000)
-                self?.finish(.unavailable)
-            }
+        }
+    }
+
+    /// Asks for one reading and starts its timer.
+    private func read() {
+        reading += 1
+        let current = reading
+        manager.requestLocation()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: Self.timeout)
+            guard let self, self.reading == current else { return }
+            self.finish(.unavailable)
         }
     }
 
@@ -90,7 +102,7 @@ final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
             switch status {
             case .denied, .restricted: self.finish(.denied)
             case .notDetermined: break
-            default: self.manager.requestLocation()
+            default: self.read()
             }
         }
     }
