@@ -24,6 +24,20 @@ EVIDENCE = {
     'GameplayContent': ('Core/PlayRuntimeGap.swift', 'api/play/run-session/save'),
     'CustomerSupport': ('Core/JourneyLoopSource.swift', '/api/play/feedback/submit'),
     'OtherDataTypes': ('Core/PublisherIdentityRegistration.swift', 'idCard'),
+    'ProductInteraction': ('Core/AnalyticsEventClient.swift', 'api/analytics/events/batch'),
+}
+
+# r17 L27: product events also feed the funnel (Analytics). Every other type stays App Functionality only.
+EXTRA_PURPOSES = {
+    'ProductInteraction': ['NSPrivacyCollectedDataTypePurposeAnalytics', 'NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+}
+
+# r17 L27: diagnostics events (r17 #4) must not reach the iOS allow-list before the manifest declares them.
+DIAGNOSTIC_EVENTS = {
+    'client_perf': 'PerformanceData',
+    'kit_fail': 'OtherDiagnosticData',
+    'tap_dead': 'OtherDiagnosticData',
+    'client_error': 'CrashData',
 }
 
 
@@ -45,7 +59,14 @@ class PrivacyManifestContract(unittest.TestCase):
         for key, item in self.declared.items():
             self.assertIs(item['NSPrivacyCollectedDataTypeTracking'], False, key)
             self.assertIs(item['NSPrivacyCollectedDataTypeLinked'], True, key)
-            self.assertEqual(item['NSPrivacyCollectedDataTypePurposes'], ['NSPrivacyCollectedDataTypePurposeAppFunctionality'], key)
+            expected = EXTRA_PURPOSES.get(key[len(PREFIX):], ['NSPrivacyCollectedDataTypePurposeAppFunctionality'])
+            self.assertEqual(item['NSPrivacyCollectedDataTypePurposes'], expected, key)
+
+    def test_diagnostic_events_are_declared_before_they_ship(self):
+        client = (ROOT / 'Core/AnalyticsEventClient.swift').read_text()
+        for event, data_type in DIAGNOSTIC_EVENTS.items():
+            if '"' + event + '"' in client:
+                self.assertIn(PREFIX + data_type, self.declared, f'{event} is sent but {data_type} is not declared')
 
     def test_no_duplicate_types(self):
         types = [item[PREFIX] for item in self.manifest['NSPrivacyCollectedDataTypes']]

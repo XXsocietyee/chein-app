@@ -197,6 +197,22 @@
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
             </array>
         </dict>
+        <!-- Allow-listed product events queued per account and sent to api/analytics/events/batch
+             (Core/AnalyticsEventClient.swift). Used to see where players get stuck (r17 #4 funnel) and to keep
+             the play flow working, so both Analytics and App Functionality. Never joined with third-party data. -->
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeProductInteraction</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
         <!-- Resident ID number (idCard) for the China real-name publisher registration in Core/PublisherIdentityRegistration.swift. -->
         <dict>
             <key>NSPrivacyCollectedDataType</key>

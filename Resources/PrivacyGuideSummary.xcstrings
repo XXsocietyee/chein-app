@@ -97,6 +97,38 @@
         }
       }
     },
+    "play_records.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play records and error reports"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游玩记录与报错"
+          }
+        }
+      }
+    },
+    "play_records.detail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter progress, answer and hint counts, feedback you send and error reports from play are used only to fix and improve the game. Ending percentages are shown only as city-wide totals. Character voice lines at points along a route play only while the screen is on; character messages and call cards are prewritten lines, and synthesized voices are labeled “AI-generated”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游玩中的章节进度、答题与提示次数、问题反馈和报错只用于修复与改进玩法；结局占比只按全城汇总展示；到点角色语音只在亮屏游玩时触发，角色消息与来电卡均为预设台词，合成配音会标注「AI 合成」。"
+          }
+        }
+      }
+    },
     "privacy.guide.summaryItems": {
       "localizations": {
         "en": {
