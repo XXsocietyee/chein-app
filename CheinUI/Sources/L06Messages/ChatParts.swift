@@ -308,11 +308,7 @@ struct L06ChatFace: View {
         ZStack {
             Circle().fill(tint)
             if live, let url = U3ChatLiveNames.picture(id) {
-                CheinAsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    letter
-                }
+                CheinRemotePicture(url: url) { _ in letter }
                 .frame(width: size, height: size)
                 .clipShape(Circle())
             } else if !live, let path = L06People.picture(id) {
