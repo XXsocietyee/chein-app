@@ -1,13 +1,14 @@
 /* invite-log (ui2-1222, spec handoff/ui2-1222/r3-phones.html #ml): 商家邀请记录, a panel of the director page.
    Who was asked for every station of one club session and what came of it.
    1 every station (a relay: earlier merchants that did not work out are grey and struck through, the last one is the current one;
-     white = 已接受, white ring = 已邀请 · 等回复; the status word is always written; the title counts the stations nobody has taken yet;
-     an empty station offers 找一家 → the existing merchant picker, club-director 'merchant-invite'),
+     white = 已接受, white ring = 待回复; the status word is always written; the title counts the stations nobody has taken yet;
+     an empty station offers 邀请商家 → the existing merchant picker, club-director 'merchant-invite'),
    2 one station (who, when, what happened, newest first; an invitation that expired by itself is an entry too, 系统;
-     only a waiting invitation can be withdrawn: first tap → 确定撤回, back after 3 s; 再提醒一次 once a day, then says so).
+     only a waiting invitation can be withdrawn: first tap → 撤回邀请？, back after 3 s; 再提醒一次 once a day, then 今日已提醒).
+   12-22 copy pass: the same words as the native page (InviteLog*.swift): status words, the shop's name as its own element.
    Status words as in the mini-program 导演台: 已邀请 已接受 已拒绝 已撤回 已过期 未邀请.
    Only the host and admins with the director right see this page; a merchant never sees the names of the others (no-permission).
-   Round-3 note: a station whose last invitation failed shows that last word (已拒绝 / 已撤回 / 已过期) next to 找一家,
+   Round-3 note: a station whose last invitation failed shows that last word (已拒绝 / 已撤回 / 已过期) next to 邀请商家,
    where the drawing showed 未邀请; 未邀请 is kept for a station nobody was asked for. The names are samples. */
 (function (P) {
   'use strict';
@@ -80,12 +81,13 @@
   const word = (list) => {
     const l = last(list);
     if (!l) return WORD.none;
-    return l.st === 'invited' ? `${WORD.invited} · 等回复` : WORD[l.st];
+    return l.st === 'invited' ? '待回复' : WORD[l.st];
   };
   const openCount = (S) => S.filter((list) => !(last(list) && last(list).st === 'accepted')).length;
-  const title = (S) => { const n = openCount(S); return n ? `${n} 站还没人接` : '每站都有人接了'; };
+  const title = (S) => { const n = openCount(S); return n ? `${n} 站待承接` : '全部已承接'; };
   const when = (e) => (e.d === TODAY ? (e.now ? '刚刚' : `今天 ${e.t}`) : e.d === TODAY - 1 ? `昨天 ${e.t}` : `12月${e.d}日 ${e.t}`);
-  const what = (k, m) => ({ invite: `邀请了${m}`, accept: `${m}接受了`, decline: `${m}拒绝了`, withdraw: `撤回了${m}`, expire: `${m}过期了`, remind: `提醒了${m}` }[k]);
+  // a status word per step; the shop's name is its own element next to it
+  const what = (k) => ({ invite: '已邀请', accept: '已接受', decline: '已拒绝', withdraw: '已撤回', expire: '已过期', remind: '已提醒' }[k]);
   // every entry of one station, newest first (same minute: the later write first)
   const entries = (list) => list.flatMap((iv) => iv.ev.map((e) => ({ e, iv })))
     .sort((a, b) => (b.e.d - a.e.d) || (b.e.t < a.e.t ? -1 : b.e.t > a.e.t ? 1 : 0) || (b.e.n - a.e.n));
@@ -99,12 +101,12 @@
     const shown = h.length > 3 ? h.slice(-2) : h;
     const more = h.length > 3 ? `<i class="x m">+${h.length - 2}</i><u></u>` : '';
     const struck = shown.map((iv) => `<i class="x">${initial(iv.m)}</i><u></u>`).join('');
-    const tail = c ? `<i class="${c.st === 'accepted' ? 'y' : 'w'}">${initial(c.m)}</i><b>${esc(c.m)}</b>` : `<i class="n">${ic('plus')}</i><b>找一家</b>`;
+    const tail = c ? `<i class="${c.st === 'accepted' ? 'y' : 'w'}">${initial(c.m)}</i><b>${esc(c.m)}</b>` : `<i class="n">${ic('plus')}</i><b>邀请商家</b>`;
     return more + struck + tail;
   };
   const rowLabel = (list, i) => {
     const c = current(list); const h = earlier(list).length;
-    return `第 ${i + 1} 站，${word(list)}${c ? `，${c.m}` : '，找一家'}${h ? `，之前 ${h} 家没成` : ''}`;
+    return `第 ${i + 1} 站，${word(list)}${c ? `，${c.m}` : '，邀请商家'}${h ? `，此前 ${h} 家未成功` : ''}`;
   };
   const rows = (S) => S.map((list, i) => {
     const go = !list.length ? ` data-push="${PICKER.push}" data-pstate="${PICKER.pstate}"` : ` data-il="open" data-i="${i}"`;
@@ -115,14 +117,14 @@
     const list = s.st[s.open] || []; const c = current(list); const all = entries(list);
     const tl = all.map(({ e, iv }, k) => {
       const wd = k === 0 && canWithdraw(c) && iv === c
-        ? `<button type="button" class="il-wd${s.armed ? ' sure' : ''}" data-il="wd" aria-label="${s.armed ? `确定撤回${esc(iv.m)}` : `撤回${esc(iv.m)}`}">${s.armed ? '确定撤回' : '撤回'}</button>` : '';
-      return `<div class="il-e${k ? '' : ' now'}" role="listitem"><i aria-hidden="true">${initial(iv.m)}</i><div><b>${esc(what(e.k, iv.m))}</b>${e.reason ? `<p>「${esc(e.reason)}」</p>` : ''}<small>${esc(e.who)} · ${esc(when(e))}</small></div>${wd}</div>`;
+        ? `<button type="button" class="il-wd${s.armed ? ' sure' : ''}" data-il="wd" aria-label="${s.armed ? `撤回邀请？${esc(iv.m)}，再点一次撤回` : `撤回${esc(iv.m)}`}">${s.armed ? '撤回邀请？' : '撤回'}</button>` : '';
+      return `<div class="il-e${k ? '' : ' now'}" role="listitem"><i aria-hidden="true">${initial(iv.m)}</i><div><span class="nm"><b>${esc(iv.m)}</b><em>${what(e.k)}</em></span>${e.reason ? `<p>「${esc(e.reason)}」</p>` : ''}<small>${esc(e.who)} · ${esc(when(e))}</small></div>${wd}</div>`;
     }).join('');
     let foot = '';
-    if (canWithdraw(c)) foot = canRemind(c) ? '<button type="button" class="il-wb g" data-il="remind">再提醒一次</button>' : '<button type="button" class="il-wb off" disabled>提醒过了，今天不能再发</button>';
-    else if (!c) foot = `<button type="button" class="il-wb" data-push="${PICKER.push}" data-pstate="${PICKER.pstate}">${list.length ? '再找一家' : '找一家'}</button>`;
+    if (canWithdraw(c)) foot = canRemind(c) ? '<button type="button" class="il-wb g" data-il="remind">再提醒一次</button>' : '<button type="button" class="il-wb off" disabled>今日已提醒</button>';
+    else if (!c) foot = `<button type="button" class="il-wb" data-push="${PICKER.push}" data-pstate="${PICKER.pstate}">${list.length ? '再邀一家' : '邀请商家'}</button>`;
     return `<div class="il-hx"><b id="il-sh-t">第 ${s.open + 1} 站</b><button type="button" class="il-rb" data-il="close" aria-label="关闭">${ic('x')}</button></div>
-      <div class="il-tl" role="list" aria-label="第 ${s.open + 1} 站的来回，新的在上">${tl || '<p class="il-none">还没邀请过</p>'}</div>${foot ? `<div class="il-ft">${foot}</div>` : ''}`;
+      <div class="il-tl" role="list" aria-label="第 ${s.open + 1} 站邀请记录，最新在前">${tl || '<p class="il-none">暂无邀请</p>'}</div>${foot ? `<div class="il-ft">${foot}</div>` : ''}`;
   };
 
   const top = () => `<div class="il-sb" aria-hidden="true"></div><div class="il-top"><button type="button" class="il-xb" data-back aria-label="关闭">${ic('x')}</button></div>`;
@@ -135,12 +137,12 @@
   const plain = (inner) => `<div class="il-scr"><div class="il-scroll">${top()}<div class="il-plain">${inner}</div></div></div>`;
   function html(state) {
     if (state === 'loading') {
-      return `<div class="il-scr"><div class="il-scroll" aria-busy="true" aria-label="正在加载邀请记录">${top()}<div class="il-sk il-skh"></div><div class="il-sk il-sks"></div>
+      return `<div class="il-scr"><div class="il-scroll" aria-busy="true" aria-label="加载中">${top()}<div class="il-sk il-skh"></div><div class="il-sk il-sks"></div>
         <div class="il-sts">${'<div class="il-sk il-skr"></div>'.repeat(4)}</div></div></div>`;
     }
-    if (state === 'error') return plain(`<b>邀请记录没加载出来</b><small>${SESSION}</small><button type="button" class="il-wb" data-il="reload">重试</button>`);
-    if (state === 'no-permission') return plain(`<span class="il-lk">${ic('lock')}</span><b>只有主理人和导演台管理员能看</b><small>邀请记录 · ${SESSION}</small><button type="button" class="il-wb" data-back>返回</button>`);
-    if (state === 'not-open') return plain(`<b>邀请记录还没开放</b><small>这个功能还在准备</small><button type="button" class="il-wb" data-back>返回</button>`);
+    if (state === 'error') return plain(`<b>加载失败</b><button type="button" class="il-wb" data-il="reload">重试</button>`);
+    if (state === 'no-permission') return plain(`<span class="il-lk">${ic('lock')}</span><b>无权限</b><button type="button" class="il-wb" data-back>返回</button>`);
+    if (state === 'not-open') return plain(`<b>暂未开放</b><button type="button" class="il-wb" data-back>返回</button>`);
     return page(seed(state));
   }
 
@@ -154,7 +156,7 @@
       const tb = document.getElementById('tabbar'); if (tb) requestAnimationFrame(() => { if (root.isConnected) tb.classList.add('hide'); });
       const $ = (q) => root.querySelector(q);
       if (ctx.state === 'error') {
-        root.addEventListener('click', (e) => { const b = e.target.closest('[data-il="reload"]'); if (!b) return; b.textContent = '正在加载'; b.disabled = true; setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 700); });
+        root.addEventListener('click', (e) => { const b = e.target.closest('[data-il="reload"]'); if (!b) return; b.textContent = '加载中'; b.disabled = true; setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 700); });
         return;
       }
       if (['loading', 'no-permission', 'not-open'].includes(ctx.state)) return;
@@ -209,8 +211,8 @@
     },
   });
 
-  Object.entries({ 'all-taken': '每站都有人接', 'none-asked': '还没邀请过', waiting: '一站 · 等回复', 'withdraw-armed': '撤回 · 再点一次', withdrawn: '已撤回', reminded: '今天提醒过了',
-    declined: '已拒绝 · 有理由', 'not-open': '还没开放', 'long-names': '很长的商家名', 'many-attempts': '一站找过很多家' })
+  Object.entries({ 'all-taken': '全部已承接', 'none-asked': '暂无邀请', waiting: '待回复', 'withdraw-armed': '撤回邀请？', withdrawn: '已撤回', reminded: '今日已提醒',
+    declined: '已拒绝 · 含理由', 'not-open': '暂未开放', 'long-names': '商家名较长', 'many-attempts': '多次邀请' })
     .forEach(([k, v]) => { if (!P.stateNames[k]) P.stateNames[k] = v; });
 
   /* ---------- styles (ported from the spec, every rule under .invite-log) ---------- */
@@ -263,7 +265,9 @@
 .invite-log .il-e i{font-style:normal;width:44px;height:44px;border-radius:50%;background:#2c2c2e;color:#a1a1a6;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;box-shadow:0 0 0 4px #1c1c1e;position:relative}
 .invite-log .il-e.now i{background:#fff;color:#000}
 .invite-log .il-e div{min-width:0;padding:6px 0}
-.invite-log .il-e b{display:block;font-size:15.5px;font-weight:600;overflow-wrap:anywhere}
+.invite-log .il-e .nm{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+.invite-log .il-e b{display:block;font-size:15.5px;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.invite-log .il-e em{font-style:normal;font-size:14px;color:#a1a1a6;white-space:nowrap}
 .invite-log .il-e p{margin:2px 0 0;font-size:14px;color:#d0d0d4;overflow-wrap:anywhere}
 .invite-log .il-e small{display:block;font-size:12.5px;color:#a1a1a6;font-variant-numeric:tabular-nums}
 .invite-log .il-wd{height:36px;min-width:44px;border-radius:18px;border:0;background:#2c2c2e;color:#fff;font-size:14px;font-weight:600;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -272,7 +276,8 @@
 .invite-log .il-ft{flex:0 0 auto}
 .invite-log .il-plain{display:flex;flex-direction:column;align-items:center;text-align:center;padding:150px 28px 0;gap:6px}
 .invite-log .il-plain b{font-size:20px;font-weight:700}
-.invite-log .il-plain small{color:#a1a1a6;font-size:13.5px;margin-bottom:22px}
+.invite-log .il-plain small{color:#a1a1a6;font-size:13.5px}
+.invite-log .il-plain .il-wb{margin-top:22px}
 .invite-log .il-plain .il-wb{max-width:300px}
 .invite-log .il-lk{width:56px;height:56px;border-radius:50%;background:#1c1c1e;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
 .invite-log .il-lk .il-i{width:24px;height:24px}
