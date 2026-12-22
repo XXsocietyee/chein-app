@@ -74,6 +74,12 @@ public struct TopicSelfPlayPending: Codable, Equatable {
     func pending(owner: String, topic: SelfPlayTopicID) throws -> TopicSelfPlayPending?
     func write(_ pending: TopicSelfPlayPending) throws
     func resolve(_ pending: TopicSelfPlayPending, authoritativeOrder: OrderLifecycleDetail) throws
+    /// Drops an intent the server refused with a typed reason before creating anything. Never for an unknown outcome.
+    func discardRefused(_ pending: TopicSelfPlayPending) throws
+}
+public extension TopicSelfPlayJournaling {
+    /// A journal that cannot drop an intent keeps it, which keeps the order lock.
+    func discardRefused(_ pending: TopicSelfPlayPending) throws { throw APIError.invalidRequest }
 }
 /// Stores only opaque intent/order IDs. Unknown create remains locked across dismiss/relaunch.
 @MainActor public final class TopicSelfPlayDefaultsJournal: TopicSelfPlayJournaling {
@@ -92,6 +98,12 @@ public struct TopicSelfPlayPending: Codable, Equatable {
               pending.registrationID == authoritativeOrder.id, authoritativeOrder.ownerType == 1,
               authoritativeOrder.ownerID == pending.topic.rawValue,
               [3, 4].contains(authoritativeOrder.registrationStatus ?? 0) else { throw APIError.invalidRequest }
+        let key = key(pending.owner, pending.topic); defaults.removeObject(forKey: key)
+        guard defaults.object(forKey: key) == nil else { throw APIError.malformedResponse }
+    }
+    public func discardRefused(_ pending: TopicSelfPlayPending) throws {
+        guard pending.registrationID == nil, pending.paymentAttempted != true,
+              try self.pending(owner: pending.owner, topic: pending.topic) == pending else { throw APIError.invalidRequest }
         let key = key(pending.owner, pending.topic); defaults.removeObject(forKey: key)
         guard defaults.object(forKey: key) == nil else { throw APIError.malformedResponse }
     }
@@ -116,6 +128,9 @@ public enum TopicSelfPlayFailure: Error, Equatable {
     case unavailable, changed, invalid, consent, priceChanged, unknown
     /// The server answered create with a business refusal; `message` is its `msg` verbatim.
     case refused(String)
+    /// `ACCOUNT_LINK_REVIEW_PHONE_REQUIRED`: while support looks at a number, only the verified one may be on the order.
+    /// Refused before any order exists.
+    case reviewPhoneRequired
 }
 
 public struct TopicSelfPlayPaymentReview: Identifiable, Equatable {
