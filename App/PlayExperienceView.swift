@@ -1014,8 +1014,6 @@ import MapKit
         let stats = [
             CYStoryStat(key: "medalScreen.stat.time", value: Self.finishClockText(model.clock.elapsedSeconds), systemImage: "stopwatch"),
             CYStoryStat(key: "medalScreen.stat.nodes", value: done.flatMap { nodes.isEmpty ? nil : "\($0)/\(nodes.count)" }, systemImage: "book"),
-            // r17 L12 route rating S/A/B on the medal screen, as the mini program reuses its medal page; server value only.
-            CYStoryStat(key: "playx.finishLoop.rating", value: finishLoop?.rating?.grade, systemImage: "rosette"),
         ].filter { $0.value != nil }
         // r17 L12: the spoiler-free grid text is the share text when the server sent one (sharing grants nothing).
         CYMedalScreen(items: medals, title: title, subtitle: subtitle, stats: stats,
