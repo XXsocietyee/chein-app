@@ -37,11 +37,26 @@ public struct JourneyContentService {
             capability: .journeyChecks, token: review.session.token))
     }
     public func companion(scope: PlaySessionScope, token: String) async throws -> String? {
+        try await companionLine(scope: scope, token: token)?.bubbleText
+    }
+    /// L13: same read as `companion`, keeping the reactive speaker / line identity for the renderer.
+    public func companionLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
         guard readsEnabled else { throw PlayExperienceError.disabled }
         guard scope.isValid else { throw APIError.invalidRequest }
         let raw = try await api.request("api/play/companionLine", query: scope.fields, capability: .reads, token: token)
-        let line = (raw["line"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return line.isEmpty ? nil : line
+        return ReactiveLine.companion(raw)
+    }
+    /// L13 `POST /api/play/reactive/line`: non-judgement concepts only. `nil` = keep the caller's own copy.
+    public func reactiveLine(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int? = nil,
+                             token: String) async throws -> ReactiveLine? {
+        guard readsEnabled else { throw PlayExperienceError.disabled }
+        guard scope.isValid, ReactiveVocabulary.clientConcepts.contains(concept),
+              ReactiveVocabulary.channels.contains(channel), nodeID.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
+        var form = scope.fields
+        form["concept"] = concept; form["channel"] = channel
+        if let nodeID { form["nodeId"] = String(nodeID) }
+        let raw = try await api.request("api/play/reactive/line", form: form, capability: .reads, token: token)
+        return ReactiveLine(wire: raw["reactiveLine"])
     }
     public func collect(topicID: Int?, egg: JourneyEgg, token: String) async throws {
         guard collectEnabled else { throw PlayExperienceError.disabled }

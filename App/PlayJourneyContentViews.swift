@@ -238,7 +238,9 @@ struct JourneyCheckDCTrack: View {
     var locationSource: (any JourneyAmbientLocationSource)? = nil
     var body: some View {
         Group {
-            if let line = model.line { Section("journey.companion") { Text(verbatim: line).accessibilityIdentifier("journey.companion.line") } }
+            if let reactive = model.reactiveLine {
+                Section("journey.companion") { ReactiveLineBubble(line: reactive).accessibilityIdentifier("journey.companion.line") }
+            } else if let line = model.line { Section("journey.companion") { Text(verbatim: line).accessibilityIdentifier("journey.companion.line") } }
             if let egg = model.eggBubble {
                 Section("journey.egg") {
                     Text(verbatim: egg.text).accessibilityIdentifier("journey.egg.text")
