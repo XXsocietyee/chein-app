@@ -56,8 +56,11 @@ enum L21Art {
         guard let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Stickers")
             ?? Bundle.module.url(forResource: name, withExtension: "png"),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
-        cache.setObject(image, forKey: name as NSString)
-        return image
+        // O6: keep the decoded bitmap, so the picture is decoded once here instead of at every render commit
+        // that shows it in a new layer (same pixels).
+        let decoded = image.preparingForDisplay() ?? image
+        cache.setObject(decoded, forKey: name as NSString)
+        return decoded
     }
     #endif
 }
