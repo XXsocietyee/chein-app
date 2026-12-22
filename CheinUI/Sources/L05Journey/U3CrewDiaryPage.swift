@@ -211,8 +211,10 @@ struct U3CrewDiaryPage: View {
     private func dayLabel(_ index: Int) -> String {
         let rows = visible(index)
         let weekday = t(U3CrewDiaryData.weekdays[index])
-        if rows.isEmpty { return weekday + "，" + t(CheinCopy(zh: "没有人出门", en: "nobody went out")) }
-        return weekday + "，" + week.days[index].place + "，" + t(CheinCopy(zh: "\(rows.count) 人", en: "\(rows.count) people"))
+        let comma = lang == .en ? ", " : "，"
+        if rows.isEmpty { return weekday + comma + t(CheinCopy(zh: "没有人出门", en: "nobody went out")) }
+        let count = CheinCopy(zh: "\(rows.count) 人", en: rows.count == 1 ? "1 person" : "\(rows.count) people")
+        return weekday + comma + week.days[index].place + comma + t(count)
     }
 
     private var weekRow: some View {

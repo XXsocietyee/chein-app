@@ -99,9 +99,10 @@ enum U3CrewDiaryData {
     }
 
     #if DEBUG
+    // p8 / p11 use covers bundled in CheinAssets (the drawing's 9914401 / 9915101 are prototype-only)
     private static let m1 = "member/memoji-1.webp", m2 = "member/memoji-2.webp", m3 = "member/memoji-3.webp", m4 = "member/avatar-default.webp"
-    private static let p5 = "gameplay/cover-9913601.jpg", p7 = "gameplay/cover-9914301.jpg", p8 = "gameplay/cover-9914401.jpg"
-    private static let p11 = "gameplay/cover-9915101.jpg", p12 = "fe-night.jpg", p13 = "shanghai-slice.jpg", p16 = "midlife-day.jpg"
+    private static let p5 = "gameplay/cover-9913601.jpg", p7 = "gameplay/cover-9914301.jpg", p8 = "gameplay/cover-9913301.jpg"
+    private static let p11 = "gameplay/cover-9914001.jpg", p12 = "fe-night.jpg", p13 = "shanghai-slice.jpg", p16 = "midlife-day.jpg"
     private static let p19 = "treasure-hunter.jpg", p20 = "gameplay/xm-sh.jpg", p21 = "club_apply_hero.jpg"
     private static let none = U3CrewDiaryDay(place: "", cover: "", entries: [])
 
