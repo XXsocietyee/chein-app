@@ -1,4 +1,4 @@
-STATUS: in progress
+STATUS: ready to compile 93b366c9e
 
 # r17-port-B
 
@@ -24,17 +24,79 @@ So `PlayExperienceView` (E) is only reached from links and secondary pages, but 
 `PlayAdvancedView`, `PlayKit*` and `NativeGameKits*` are also reached from the L19 run through
 `PlayLiveStationPage` (C). A change in those shows in both. A change in `PlayExperienceView` itself does not reach A–D.
 
+Entry points that put a real `topicId` / `activityId` on "play-session": `CheinUI/Sources/L13Orders/TicketViews.swift:1084,1800`
+(票夹 开始游戏). `CheinAppRoot` keeps only those two parameters (`L19RootParams.filter`). A link or secondary page goes
+`NativeSessionDestination` → `MPParityDestination` → `App/MPReviewedPageScreen.swift:291` → E.
+
+`L19GamesUsage` (`App/CheinUsageLive.swift`) wraps `L19GamesLive`. A new `L19GamesData` member with a protocol default is
+silently hidden unless the wrapper forwards it. All new members are forwarded, and `CheinUsageLiveTests` checks it.
+
 ## Items
 
-| Item | What the player gets | Mounted screen | Plan |
+| Item | What the player gets | Mounted screen (letters above) | Result |
 |---|---|---|---|
-| L11 slots | Accusation asks who + how + why; submits `SUBMIT_ACCUSATION` | C `NativeGameAccusationKit` | port |
-| L11 closeHint | 「很接近了：N 处或更少错误」 | C sort / match / classify / hangman / accusation | port |
-| L11 remember | 「X会记住这件事」 after a branch choice | C `ChoiceKits` | port |
-| L09 answer cost | Cost line before answering, server cooldown, tries used up | B and C | port; B is moved |
-| L09 price before 看答案 | Confirmation names the price and the 0 score | C hint panel; B gets an entry to it | port; B is moved |
-| L14 | 卷宗 / 证言 / 街道序列 | C `PlayAdvancedView` sheet | port |
-| L13 | Reactive lines with a speaker | B (arrive, idle, wrong answer), D (run end), E (companion) | port; B and D are moved |
-| L10 | Walking lines while the run page is open | A | moved onto the launch line's existing `PlayCorridorCueOverlay` |
-| L12 | Route rating, record grid, endings, end countdown | D, A | moved |
-| R3A | Scoring version, accusation cap, reactive effects | server fields read by the above | checked per item |
+| L11 slots | The accusation asks who + how + why. 指认 waits for every slot, then sends `SUBMIT_ACCUSATION` after 确认指认 | C `NativeGameAccusationKit`; also `PlayKitAccusationView` when the native games flag is off | ported. The launch line's direct-send list only knew `SUBMIT_QA`; without the fix 确认指认 would have opened a second review |
+| L11 closeHint | 「很接近了：N 处或更少错误」 after a wrong answer | C sort, match, classify, hangman, accusation | ported; classify draws its own verdict, so the line was added there too |
+| L11 remember | 「X会记住这件事」 after a branch choice | C `ChoiceBranchKit` (`ChoiceKits.swift`) | ported |
+| L09 answer cost | The server's cost line before answering, its cooldown, and answering closed once the tries are used | C node page; **B plain station** | ported in C; **moved** into B |
+| L09 price before 看答案 | The confirmation names the points and 「这一站记 0 分」; a locked answer shows the server's wait text; free directions row; the entry pulses, never opens by itself | C hint panel and kit hint sheet; **B 提示 button** opens the same station page with the ladder | ported; B had no hint and no 看答案 at all, so a choice station with no tries left would have been a dead end |
+| L14 | 卷宗, 证言, 街道序列 (round-2 head: a withdrawn witness counts as finished) | C `PlayAdvancedView` sheets | ported. A write that does not settle frees the buttons (the lane version stayed busy) |
+| L13 | A character line on arrival and on a wrong answer, a closing line at the end, the companion on the way | **B**, C (wrong answer), **D**, **A** | **moved**. See the grant note below |
+| L10 | Authored walking lines and characters' near / long-stay lines | **A** (`PlayLiveWalkLines` over `L19LivePlay`), E | **moved** onto the launch line's own `PlayWalkingSync` + `PlayCorridorCueOverlay`; the lane's second engine was not added |
+| L12 rating, grid, endings | 路线评级 S/A/B, 战绩 squares with share, 结局图鉴 | **D** `L19FinishRecordView` | **moved** |
+| L12 D8 countdown | 距活动结束 N 分钟 / 本局还可玩 N 分钟, last two hours only | **A** | **moved** |
+| R3A scoring version | Runs opened before the switch get no `answerCost`: no cost line, the local cooldown rule stays | B, C | nothing to change, covered by the optional decode |
+| R3A accusation cap | 1–2 tries, then the server's 指认错误 ending | C reads `accusation.result` | nothing to change |
+| R3A reactive effects | The app sends client moments only and no effects | B, D, A | nothing to change |
+
+### Dropped, with reason
+
+| What | Why |
+|---|---|
+| L12 `nextRoute` card and 第二条 8 折 | A paid route with a price. v1NoPurchase |
+| L12 `TopicSelfPlayFlow` lower-price confirmation | Payment flow, closed in v1 |
+| L12 sections in the old finish summary (E) | The finish page players reach is D |
+| L10 author page 沿途语音 (`NativeCorridorBeatsAuthorView`) | A new page and entry |
+| L10 recorded voice, 「AI 合成」 label, screen kept awake | The launch line has no audio driver in production (`PlatformConsumerSessionOwner`), so lines are text only; the L19 run page has no navigation state to keep the screen on for |
+| L10 call-style card | No voice to play in it |
+| L13 `kits.json` drift test | The backend's `kits.json` is behind the launch line (sensor report / skip, `SKIP_CLOSED_PREDICT`, barter, mixer, L11 and L14 actions), so the test cannot pass until chengyin updates the file |
+
+## Contract notes
+
+- New request: `POST /api/play/reactive/line` (form: scope, `concept` ARRIVE / IDLE / RUN_END, `channel` npc / finale, `nodeId`).
+  Registered in `ChinaReviewedRouteCapability.playRuntimeOwnerGrant` and `ReviewedProductionGateLeases.playPaths`.
+  `GET /api/play/companionLine` was already live and is now on `playRuntimeReadPaths`.
+- `JourneyContentService` reads are off in Release (`ReleasePlayerServiceAuditTests`). That switch was not touched: the lines
+  go through the play service's `.reads` grant instead. An older server (404) means silence.
+- Read as optional: `answerCost`, `retryAfterSec`, `triesExhausted`, `data.reactiveLine`, help `tag / lockText / locked /
+  freeReason / hintReady / direction`, `accusation.slots / closeHint`, `branch.remember`, corridor beat `nodeId / phase /
+  cooldownSec / minAccuracyM / castId / once`, report `rating / shareGrid / endingGallery`, nodes `playUntil / playUntilInGrace`.
+- Sent: `SUBMIT_ACCUSATION {suspectId, slots}`, `confirmZeroScore: true` on the ANSWER level, and the three L14 action groups.
+
+## Known gaps
+
+- The backend does not attach `reactiveLine` to a wrong-answer reply yet (chengyin b6a9e3999). The app shows it when it does.
+- Walking lines read location only in the foreground and only when it was already allowed; the page never asks.
+- Not seen on a device or simulator from this lane: layout, haptics, compass, GPS drift.
+
+## Merging into `ui/batch-r17-1222`
+
+Tried against `71d5f9879` (A and D in). Eight files conflict and every hunk is two independent additions: keep both sides.
+`CheinDataL19GamesLive.swift`, `PlayExperienceView.swift` (`PlayLiveStationPage`: `opensHelp:` in the call, then A's
+`.environment(\.playRuntimeGap, …)`), `L19GamesData.swift` (one initialiser with all new parameters, this lane's first),
+`L19LivePlay.swift`, `L19Model.swift`, `L19GamesTests/Resilience.swift`, `PlayKitQuestoContracts.swift`, `CheinUsageLiveTests.swift`.
+In the two last ones, a function or type closes with the line after the hunk, so the first side needs its own closing brace.
+
+## Checks
+
+- `tools/check_test_shards.py`: 0 errors. `tools/check_scaffold.py`: stops at `team.network`, `team.stale` as on the base; with
+  that assertion skipped, the later lints report nothing that the base does not.
+- `Tests/ContractChecks`: no failure that the base does not have.
+- Swift syntax: all changed files parse (tree-sitter). Not compiled here.
+- iOS run: see `CI.md` on `ui/batch-r17-1222`. Tests of this lane: core `DeductionChoicesR17Tests`, `PlayKitQuestoContractsTests`,
+  `PlayAnswerCostHintV2Tests`, `DeductionKitsTests`, `ReactiveLineTests`, `PlayWalkingLinesTests`, `PlayContentRenderParityTests`,
+  `PostGameFinishLoopTests`; appunit `CheinUsageLiveTests` (shard 01), `ReviewedChinaLaunchCompositionTests` (shard 04);
+  cheinui `L19ResilienceTests`.
+- Generated files are only in the commit `chore: 重新生成` (project file, `Localizable.xcstrings`). Strings come from
+  `tools/add_r17_port_b_localizations.py`.
+- One dispatch of the iOS workflow on this branch (run 51108699685) was sent before the note of 16:20 UTC was read. It was cancelled.
