@@ -1,4 +1,5 @@
 import XCTest
+import CheinDesign
 import CheinRoute
 import L19Games
 #if canImport(QuestifyApp)
@@ -95,7 +96,7 @@ final class CheinCityMessagesTests: XCTestCase {
 
     func testFacesAreOnlyRealPeople() {
         let mate = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .team, invite: .inYourTeam)
-        let other = L19CityPerson(personRef: "r2", nickname: "路人", avatar: nil, relation: .none, invite: .canInvite)
+        let other = L19CityPerson(personRef: "r2", nickname: "路人", avatar: nil, relation: .unrelated, invite: .canInvite)
         XCTAssertEqual(CheinCityMessagesRules.faces(team: team(), people: [mate, other], me: "我"), ["阿", "我"])
         XCTAssertEqual(CheinCityMessagesRules.faces(team: team(), people: [], me: nil), [])
     }
