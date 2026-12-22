@@ -48,6 +48,10 @@ def main():
     if re.search(r'(?i)secret|token|password|api[_-]?key', code_lines):
         failures.append('Config/Release.xcconfig must not hold secrets')
 
+    # Owner 2026-12-22: the local city games open for signed-in players in TestFlight only.
+    if assigned.get('QUESTIFY_CITY_GAMES_PREVIEW') != 'NO':
+        failures.append('Config/Release.xcconfig must pin QUESTIFY_CITY_GAMES_PREVIEW = NO (App Store builds)')
+
     # Base keeps the debug-safe defaults.
     base = (ROOT / 'Config/Base.xcconfig').read_text()
     if 'PRODUCT_BUNDLE_IDENTIFIER = invalid.example.questify.ios' not in base:

@@ -147,7 +147,7 @@ struct L19Stage: View {
             }
             .task(id: model.routeParams) { await model.loadLivePlay() }
         case "monopoly", "city-fog", "orienteering":
-            if model.localGameAllowed {
+            if model.cityGameAllowed {
                 L19GameShell()
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
