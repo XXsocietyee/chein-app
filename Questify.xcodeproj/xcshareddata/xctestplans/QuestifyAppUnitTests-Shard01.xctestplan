@@ -348,6 +348,7 @@
         "NewFeatureViewsAndModelsTests",
         "NicknameC6HostTests",
         "NonCashRewardDetailCompositionTests",
+        "NotificationTapPageTests",
         "ObjectBadgeStorySeenKeyTests",
         "OfficialActionPresentationModelTests",
         "OfficialEventBrowseStateViewTests",

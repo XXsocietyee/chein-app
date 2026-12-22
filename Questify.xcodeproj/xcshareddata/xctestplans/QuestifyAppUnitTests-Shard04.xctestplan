@@ -351,6 +351,7 @@
         "NonCashRewardCompositionTests",
         "NonCashRewardDetailCompositionTests",
         "NormalHomeRuntimeRecoveryTests",
+        "NotificationTapPageTests",
         "ObjectBadgeStorySeenKeyTests",
         "OfficialActionPresentationModelTests",
         "OfficialEventComponentsClosureTests",
