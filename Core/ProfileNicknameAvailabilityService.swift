@@ -179,13 +179,16 @@ public enum ProfileNicknameRules {
         guard authorization.accepts(request), authorization.isCurrent else { throw ProfileNicknameReadFailure.unavailable }
         guard let releaseURL = request.url else { throw APIError.invalidConfiguration }
         let exchange = ProfileNicknameExchange(endpoint: releaseURL)
-        return try await withTaskCancellationHandler(operation: {
-            try await withCheckedThrowingContinuation { continuation in
-                exchange.install(continuation)
-                do { try authorization.forward(request) { exchange.start(request) } }
-                catch { exchange.fail(error) }
-            }
-        }, onCancel: { exchange.fail(CancellationError()) })
+        // PERF-1224: a POST outside URLSessionTransport, so the shared GET copies are dropped around it.
+        return try await HTTPGetCoalescer.aroundWrite(request) {
+            try await withTaskCancellationHandler(operation: {
+                try await withCheckedThrowingContinuation { continuation in
+                    exchange.install(continuation)
+                    do { try authorization.forward(request) { exchange.start(request) } }
+                    catch { exchange.fail(error) }
+                }
+            }, onCancel: { exchange.fail(CancellationError()) })
+        }
     }
 }
 private final class ProfileNicknameExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable {

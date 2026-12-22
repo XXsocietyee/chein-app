@@ -276,11 +276,18 @@ struct PostFeedPage: View {
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 L01ThreadCard(card: card)
+                    // PERF-1224: fetch the next rows' remote photos while this one scrolls in.
+                    .onAppear { Self.prefetch(after: index, in: cards) }
                 if index < cards.count - 1 { L01ClubsHairline() }
                 if index == 1 && showsRecs { L01FeedRecs() }
             }
             Color.clear.frame(height: CheinSpace.titleToContent)
         }
+    }
+
+    private static func prefetch(after index: Int, in cards: [L01Fixtures.FeedCard]) {
+        let next = cards.dropFirst(index + 1).prefix(3)
+        CheinImagePipeline.shared.prefetch(urls: next.flatMap { $0.photoURLs + [$0.avatarURL].compactMap { $0 } })
     }
 
     /// threads.js refreshing: `<div class="banner" style="margin:12px 16px">正在更新帖文</div>` above compose until the
