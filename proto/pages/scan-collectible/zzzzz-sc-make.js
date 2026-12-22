@@ -281,8 +281,8 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   const days = (a, b) => { const x = Date.parse(a + 'T00:00:00Z'); const y = Date.parse(b + 'T00:00:00Z'); return isNaN(x) || isNaN(y) ? NaN : Math.round((y - x) / 864e5); };
   function whenOK() {
     // both ends count (从 1月20日 到 1月20日 = 1 天), as the native page and the server window (midnight to midnight)
-    if (D.when === 'b') { const d = days(D.from, D.to); if (isNaN(d)) return { ok: false, t: '选两个日子' }; const n = d + 1; if (n < 1) return { ok: false, t: '结束不能早于开始' }; if (n > MAX_DAYS) return { ok: false, t: `最长 ${MAX_DAYS} 天` }; if (days(today(), D.to) < 0) return { ok: false, t: '这几天已经过了' }; return { ok: true, t: `${n} 天` }; }
-    if (D.when === 'c') { const [a, b] = D.h; if (a === b) return { ok: false, t: '开始和结束不能相同' }; return { ok: true, t: '' }; }
+    if (D.when === 'b') { const d = days(D.from, D.to); if (isNaN(d)) return { ok: false, t: '选两个日子' }; const n = d + 1; if (n < 1) return { ok: false, t: '结束日期早于开始日期' }; if (n > MAX_DAYS) return { ok: false, t: `最长 ${MAX_DAYS} 天` }; if (days(today(), D.to) < 0) return { ok: false, t: '日期已过' }; return { ok: true, t: `${n} 天` }; }
+    if (D.when === 'c') { const [a, b] = D.h; if (a === b) return { ok: false, t: '开始与结束相同' }; return { ok: true, t: '' }; }
     return { ok: true, t: '' };
   }
   // the sentence the server sent back, marked; plain text everywhere else
@@ -293,13 +293,13 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 
   /* ---------- 1 · walk around it (dark) ---------- */
   const R1 = {
-    intro: () => cam('', `${camClose('招牌收藏品')}${obj('要扫的东西')}<div class="mk-bt4"><div class="mk-bh">放在桌上</div><div class="mk-bs">四周留出走一圈的地方</div><button class="mk-wb" data-mk="ready">开始</button><button class="mk-wt" data-mk="import">导入模型文件</button></div>`),
-    ready: () => cam('', `${camClose('招牌收藏品')}<div class="mk-box" aria-hidden="true"></div>${obj('框住的东西')}<div class="mk-bt4"><div class="mk-bh">框住它</div><div class="mk-bs">框要贴着它的边</div><button class="mk-wb" data-mk="go">开始绕圈</button></div>`),
+    intro: () => cam('', `${camClose('招牌收藏品')}${obj('要扫的东西')}<div class="mk-bt4"><div class="mk-bh">放置物体</div><button class="mk-wb" data-mk="ready">开始</button><button class="mk-wt" data-mk="import">导入模型文件</button></div>`),
+    ready: () => cam('', `${camClose('招牌收藏品')}<div class="mk-box" aria-hidden="true"></div>${obj('框住的东西')}<div class="mk-bt4"><div class="mk-bh">框选物体</div><button class="mk-wb" data-mk="go">开始扫描</button></div>`),
     capturing: (low) => cam(low ? 'low' : '', `${camClose(S.pass === 2 ? '底下' : '')}<svg class="mk-dial" viewBox="0 0 300 300" aria-hidden="true"><g></g></svg><div class="mk-obj" role="slider" aria-label="绕着它走，左右拖" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
-      <div class="mk-bt4"><div class="mk-bh" aria-live="polite">${low ? '太暗了' : S.pass === 2 ? '再绕一圈' : '绕着它走一圈'}</div><div class="mk-bs">${low ? '开一盏灯再继续' : '0 张照片'}</div><button class="mk-wb mk-off" data-mk="${S.pass === 2 ? 'build' : 'flip'}" disabled>${S.pass === 2 ? '做模型' : '翻过来，扫底下'}</button></div>`),
-    flip: () => cam('flip', `${camClose('')}${obj('翻过来的东西')}<div class="mk-bt4"><div class="mk-bh">翻过来</div><div class="mk-bs">${S.shots || 62} 张照片 · 底朝外放好</div><button class="mk-wb" data-mk="pass2">翻好了</button><button class="mk-wt" data-mk="build">底下不用扫</button></div>`),
-    processing: () => cam('proc', `${camClose('')}<svg class="mk-dial" viewBox="0 0 300 300" aria-hidden="true"><g></g></svg>${obj('正在做的模型')}<div class="mk-bt4"><div class="mk-bh" aria-live="polite">正在做模型</div><div class="mk-bs"><span data-pct>0</span>% · 可以先去别的页面</div><button class="mk-wb" data-mk="leave">先离开</button></div>`),
-    'process-error': () => cam('proc', `${camClose('')}${obj('没做成的模型')}<div class="mk-bt4"><div class="mk-bh">没做成</div><div class="mk-bs">照片不够清楚</div><button class="mk-wb" data-mk="rescan">再扫一次</button><button class="mk-wt" data-mk="import">导入模型文件</button></div>`),
+      <div class="mk-bt4"><div class="mk-bh" aria-live="polite">${low ? '光线不足' : S.pass === 2 ? '扫描底部' : '绕着它走一圈'}</div><div class="mk-bs">${low ? '' : '0 张照片'}</div><button class="mk-wb mk-off" data-mk="${S.pass === 2 ? 'build' : 'flip'}" disabled>${S.pass === 2 ? '生成模型' : '扫描底部'}</button></div>`),
+    flip: () => cam('flip', `${camClose('')}${obj('翻过来的东西')}<div class="mk-bt4"><div class="mk-bh">翻过来</div><div class="mk-bs">${S.shots || 62} 张照片</div><button class="mk-wb" data-mk="pass2">继续</button><button class="mk-wt" data-mk="build">跳过底部</button></div>`),
+    processing: () => cam('proc', `${camClose('')}<svg class="mk-dial" viewBox="0 0 300 300" aria-hidden="true"><g></g></svg>${obj('正在做的模型')}<div class="mk-bt4"><div class="mk-bh" aria-live="polite">正在生成模型</div><div class="mk-bs"><span data-pct>0</span>%</div><button class="mk-wb" data-mk="leave">离开</button></div>`),
+    'process-error': () => cam('proc', `${camClose('')}${obj('没做成的模型')}<div class="mk-bt4"><div class="mk-bh">未成功</div><div class="mk-bs">照片不够清晰</div><button class="mk-wb" data-mk="rescan">重新扫描</button><button class="mk-wt" data-mk="import">导入模型文件</button></div>`),
   };
 
   /* ---------- model check (light): import · heavy · blocked · preview · no-lidar ---------- */
@@ -309,16 +309,16 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       : kind === 'heavy' ? { file: D.model && D.model.kind === 'file' && D.model.file ? D.model.file : 'riverside-kettle-hd.usdz', meta: 'USDZ · 9.6 MB' }
         : kind === 'blocked' ? { file: S.badFile || 'riverside-kettle-raw.usdz', meta: S.badMeta || 'USDZ · 31.6 MB' }
           : { file: D.model && D.model.kind === 'file' ? D.model.file : 'riverside-kettle.glb', meta: D.model && D.model.kind === 'file' && D.model.mb ? `${/\.glb$/i.test(D.model.file) ? 'GLB' : 'USDZ'} · ${D.model.mb} MB` : 'GLB · 6.4 MB' };
-    const line = { heavy: '<b>文件偏大</b>，有些手机转起来会慢', blocked: `<b>超过 ${MAX_MB} MB 或不是 USDZ / GLB</b>，换一个文件`, preview: '', import: '' }[kind];
-    const btn = kind === 'blocked' ? '<button class="mk-kb" data-mk="pick">换一个文件</button>'
-      : `<button class="mk-kb" data-mk="use" data-file="${esc(m.file)}" data-kind="${kind === 'preview' ? 'scan' : 'file'}">用这个</button>${kind === 'preview' ? '<button class="mk-tbk" data-mk="rescan">再扫一次</button>' : '<button class="mk-tbk" data-mk="pick">换一个文件</button>'}`;
+    const line = { heavy: '<b>文件较大</b>', blocked: `需 ${MAX_MB} MB 以内的 USDZ 或 GLB`, preview: '', import: '' }[kind];
+    const btn = kind === 'blocked' ? '<button class="mk-kb" data-mk="pick">更换文件</button>'
+      : `<button class="mk-kb" data-mk="use" data-file="${esc(m.file)}" data-kind="${kind === 'preview' ? 'scan' : 'file'}">使用</button>${kind === 'preview' ? '<button class="mk-tbk" data-mk="rescan">重新扫描</button>' : '<button class="mk-tbk" data-mk="pick">更换文件</button>'}`;
     return `<div class="sc-make mk-lt" data-sc-make><div class="mk-scroll"><div class="mk-in">${top(backBtn)}
       ${kind === 'blocked' ? `<div class="mk-none" role="img" aria-label="不能用的文件">${ic('file').replace('sc-make-i', 'sc-make-i" style="width:56px;height:56px;stroke-width:1.2')}</div>` : obj('模型，左右拖可以转')}
       <div class="mk-meta"><b>${esc(m.file)}</b><small>${esc(m.meta)}</small></div>${line ? `<p class="mk-one">${line}</p>` : ''}</div></div>
       <div class="mk-btm">${btn}</div>${fileInput}</div>`;
   }
   const noLidar = () => `<div class="sc-make mk-lt" data-sc-make><div class="mk-scroll"><div class="mk-in">${top(backBtn)}</div></div>
-    <div class="mk-hon"><h2>选一个模型文件</h2><p>这台手机没有激光雷达，扫不了</p><button class="mk-kb" data-mk="pick">选择文件</button><p style="font-size:13px">USDZ 或 GLB · 最大 ${MAX_MB} MB</p></div>${fileInput}</div>`;
+    <div class="mk-hon"><h2>选择模型文件</h2><p>此设备不支持扫描</p><button class="mk-kb" data-mk="pick">选择文件</button><p style="font-size:13px">USDZ 或 GLB · 最大 ${MAX_MB} MB</p></div>${fileInput}</div>`;
 
   /* ---------- 2 · two sentences (light) ---------- */
   const SEG = [['a', '一直都在'], ['b', '这几天'], ['c', '这几点']];
@@ -327,23 +327,23 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const loading = st === 'f-loading';
     const name = D.name; const story = D.story;
     // 没通过 with the server's words; 改一下标出来的那句 only when a sentence was found and marked
-    const reason = st === 'rejected' || st === 'f-error' ? `<div class="mk-note" role="alert"><b>${st === 'f-error' && anyFlag() ? '改一下标出来的那句' : '没通过'}</b>${esc(S.msg)}</div>` : '';
+    const reason = st === 'rejected' || st === 'f-error' ? `<div class="mk-note" role="alert"><b>${st === 'f-error' && anyFlag() ? '请修改标出的内容' : '未通过'}</b>${esc(S.msg)}</div>` : '';
     const ok = canSend() && !loading;
     return `<div class="sc-make mk-lt" data-sc-make data-st="${st}"><div class="mk-scroll"><div class="mk-in">${top(backBtn, `<button class="mk-rb" aria-label="更多" data-mk="more">${ic('dots')}</button>`)}
       ${reason}
-      ${hasModel() ? obj('铜壶，左右拖可以转') : '<div class="mk-none"><span>还没有模型</span><button class="mk-kb" data-mk="rescan">去扫</button></div>'}
-      <div class="mk-nm" contenteditable="plaintext-only" role="textbox" aria-label="名字" data-ph="它叫什么" data-f="name" spellcheck="false">${marked(name, 'name')}</div>
+      ${hasModel() ? obj('铜壶，左右拖可以转') : '<div class="mk-none"><span>无模型</span><button class="mk-kb" data-mk="rescan">扫描</button></div>'}
+      <div class="mk-nm" contenteditable="plaintext-only" role="textbox" aria-label="名字" data-ph="名称" data-f="name" spellcheck="false">${marked(name, 'name')}</div>
       <div class="mk-ct" data-ct="name" aria-live="polite"></div>
-      <div class="mk-story" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="它的故事" data-ph="它是怎么来的" data-f="story" spellcheck="false">${marked(story, 'story')}</div>
+      <div class="mk-story" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="它的故事" data-ph="故事" data-f="story" spellcheck="false">${marked(story, 'story')}</div>
       <div class="mk-ct" data-ct="story" aria-live="polite"></div>
       <div class="mk-sgm" role="radiogroup" aria-label="什么时候能找到"><i></i>${SEG.map(([k, t]) => `<button role="radio" aria-checked="${D.when === k}" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="mk-when"></div></div></div>
-      <div class="mk-btm"><button class="mk-kb${ok ? '' : ' mk-off'}" data-mk="send"${ok ? '' : ' disabled'}${loading ? ' aria-busy="true"' : ''}>${loading ? '正在交…' : '交去审核'}</button></div></div>`;
+      <div class="mk-btm"><button class="mk-kb${ok ? '' : ' mk-off'}" data-mk="send"${ok ? '' : ' disabled'}${loading ? ' aria-busy="true"' : ''}>${loading ? '正在提交…' : '提交审核'}</button></div></div>`;
   }
   const WHEN = {
-    a: () => '<p>开着门就能找到</p>',
+    a: () => '',
     b: () => `<div class="mk-dts"><label><small>从</small><b data-d="from">${md(D.from)}</b><input type="date" aria-label="从哪天" value="${esc(D.from)}" data-date="from"></label><label><small>到</small><b data-d="to">${md(D.to)}</b><input type="date" aria-label="到哪天" value="${esc(D.to)}" data-date="to"></label></div><div class="mk-wl" aria-live="polite"></div>`,
-    c: () => `<div class="mk-hr"><b class="mk-tt" aria-live="polite"></b><div class="mk-trk"><i></i><i></i><button class="mk-h1" role="slider" aria-label="从几点" aria-valuemin="0" aria-valuemax="23"></button><button class="mk-h2" role="slider" aria-label="到几点" aria-valuemin="1" aria-valuemax="24"></button></div></div><div class="mk-wl" aria-live="polite"></div><div class="mk-hint" contenteditable="plaintext-only" role="textbox" aria-label="给玩家的提示" data-ph="给玩家一句提示" data-f="hint" spellcheck="false">${marked(D.hint, 'hint')}</div><div class="mk-ct" data-ct="hint" aria-live="polite"></div>`,
+    c: () => `<div class="mk-hr"><b class="mk-tt" aria-live="polite"></b><div class="mk-trk"><i></i><i></i><button class="mk-h1" role="slider" aria-label="从几点" aria-valuemin="0" aria-valuemax="23"></button><button class="mk-h2" role="slider" aria-label="到几点" aria-valuemin="1" aria-valuemax="24"></button></div></div><div class="mk-wl" aria-live="polite"></div><div class="mk-hint" contenteditable="plaintext-only" role="textbox" aria-label="给玩家的提示" data-ph="提示" data-f="hint" spellcheck="false">${marked(D.hint, 'hint')}</div><div class="mk-ct" data-ct="hint" aria-live="polite"></div>`,
   };
 
   /* ---------- 3 · on the counter (light) ---------- */
@@ -352,11 +352,11 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const code = live || paused;
     const more = live || paused ? `<button class="mk-rb" aria-label="更多" data-mk="cmore">${ic('dots')}</button>` : '';
     const row = review ? '<div class="mk-rw"><b class="mk-stt">审核中</b></div>'
-      : retired ? '<div class="mk-rw"><b class="mk-stt">已下架</b><small>收下的人还留着</small></div>'
-        : `<div class="mk-rw"><b class="mk-stt" aria-live="polite">${live ? '正在店里展示' : '先收起来了'}</b><button class="mk-sw" role="switch" aria-checked="${live}" aria-label="在店里展示" data-mk="sw"></button></div>`;
-    const nums = code || retired ? `<div class="mk-nn"><div><b>${S.week}</b><small>这周找到它的人</small></div><div><b>${S.all}</b><small>一共</small></div></div>` : '';
-    const btm = code ? `<div class="mk-btm"><button class="mk-kb" data-mk="print">${ic('print')}打印这张卡</button></div>`
-      : retired ? '<div class="mk-btm"><button class="mk-kb" data-mk="again">再做一个</button></div>' : '';
+      : retired ? '<div class="mk-rw"><b class="mk-stt">已下架</b></div>'
+        : `<div class="mk-rw"><b class="mk-stt" aria-live="polite">${live ? '正在店内展示' : '已暂停展示'}</b><button class="mk-sw" role="switch" aria-checked="${live}" aria-label="在店里展示" data-mk="sw"></button></div>`;
+    const nums = code || retired ? `<div class="mk-nn"><div><b>${S.week}</b><small>本周找到</small></div><div><b>${S.all}</b><small>累计</small></div></div>` : '';
+    const btm = code ? `<div class="mk-btm"><button class="mk-kb" data-mk="print">${ic('print')}打印卡片</button></div>`
+      : retired ? '<div class="mk-btm"><button class="mk-kb" data-mk="again">新建</button></div>' : '';
     return `<div class="sc-make mk-lt${paused || retired ? ' mk-off' : ''}" data-sc-make><div class="mk-scroll"><div class="mk-in">${top(backBtn, more)}
       <div class="mk-stand"><div class="mk-tent"><canvas aria-hidden="true"></canvas><b>${esc(D.name || '河畔铜壶')}</b><small>打开城瘾，在店里找到它</small>
       ${code ? `<div class="mk-cd" role="img" aria-label="柜台码 ${S.code.split('').join(' ')}">${S.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>` : review ? '<span class="mk-rv">审核中</span>' : ''}</div></div>
@@ -367,11 +367,11 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   /* ---------- the honest pages ---------- */
   const honest = (h, p, btn) => `<div class="sc-make mk-lt" data-sc-make><div class="mk-scroll"><div class="mk-in">${top(backBtn)}</div></div><div class="mk-hon"><h2>${h}</h2>${p ? `<p>${p}</p>` : ''}${btn}</div></div>`;
   const R3 = {
-    'not-open': () => honest('招牌收藏品', '还没开放', `<button class="mk-kb"${at({ back: '' })}>返回</button>`),
-    'signed-out': () => honest('先登录', '', `<button class="mk-kb"${at({ push: 'login' })}>登录</button>`),
+    'not-open': () => honest('招牌收藏品', '暂未开放', `<button class="mk-kb"${at({ back: '' })}>返回</button>`),
+    'signed-out': () => honest('请先登录', '', `<button class="mk-kb"${at({ push: 'login' })}>登录</button>`),
     'no-permission': () => honest('只有店主和店长能做', '', `<button class="mk-kb"${at({ back: '' })}>返回</button>`),
     // COLLECTIBLE_LIMIT_REACHED: six objects per shop that are not taken down
-    limit: () => honest('一家店最多 6 个', '', `<button class="mk-kb"${at({ back: '' })}>去下架一个</button>`),
+    limit: () => honest('每家店最多 6 个', '', `<button class="mk-kb"${at({ back: '' })}>前往下架</button>`),
     loading: () => `<div class="sc-make mk-lt" data-sc-make aria-busy="true"><div class="mk-scroll"><div class="mk-in">${top(backBtn)}<div class="mk-stand"><div class="mk-sk" style="width:238px;height:312px;border-radius:26px"></div></div><div class="mk-sk" style="height:60px;margin-top:20px"></div><div class="mk-nn"><div class="mk-sk" style="height:84px"></div><div class="mk-sk" style="height:84px"></div></div></div></div></div>`,
   };
 
@@ -422,7 +422,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   function textField(el, root) {
     const f = el.dataset.f; const max = LIMIT[f]; const ct = root.querySelector(`[data-ct="${f}"]`);
     const near = { name: 16, story: 90, hint: 32 }[f];
-    const show = () => { const n = count(el.textContent); ct.textContent = n > near ? `还能写 ${Math.max(0, max - n)} 字` : ''; };
+    const show = () => { const n = count(el.textContent); ct.textContent = n > near ? (n > max ? `超出 ${n - max} 字` : `剩余 ${max - n} 字`) : ''; };
     // Chinese input: nothing is rewritten while pinyin is being composed; the check runs when the word is chosen
     const check = () => {
       let t = el.textContent;
@@ -501,13 +501,13 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       const c = ((Math.round((y + 0.45) / 6.2832 * N) % N) + N) % N; for (let k = -1; k < 2; k += 1) A.add((c + k + N) % N);
       T.forEach((l, i) => { l.classList.toggle('mk-on', A.has(i)); l.classList.toggle('mk-me', i === c); });
       const n = A.size; const was = full; full = n >= N; S.shots = Math.round(n / N * 62);
-      bh.textContent = full ? '这一圈好了' : S.pass === 2 ? '再绕一圈' : '绕着它走一圈'; bs.textContent = `${S.shots} 张照片`;
+      bh.textContent = full ? '本圈完成' : S.pass === 2 ? '扫描底部' : '绕着它走一圈'; bs.textContent = `${S.shots} 张照片`;
       b.disabled = !full; b.classList.toggle('mk-off', !full);
       o.setAttribute('aria-valuenow', Math.round(n / N * 100)); o.setAttribute('aria-valuetext', `${S.shots} 张照片`);
       if (full && !was) hap('success');
     };
     const K = spinner(root, '.mk-obj', { yaw: -0.45, pitch: S.pass === 2 ? -0.35 : 0.2 }, mark);
-    if (low) { T.forEach((l, i) => l.classList.toggle('mk-on', i < 20)); bs.textContent = '开一盏灯再继续'; }
+    if (low) { T.forEach((l, i) => l.classList.toggle('mk-on', i < 20)); bs.textContent = ''; }
     else { for (let y = -0.45; y < (S.pass === 2 ? 0.6 : 2.6); y += 0.05) mark(y); }
     // VoiceOver: increment = walk on
     o.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp') { e.preventDefault(); K.o.yaw += 0.3; K.draw(); mark(K.o.yaw); } });
@@ -543,7 +543,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const f = inp.files && inp.files[0]; if (!f) return;
     const ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || '';
     const mb = Math.round(f.size / 1048576 * 10) / 10;
-    if (!/^(usdz|glb)$/i.test(ext)) { S.badFile = f.name; S.badMeta = '只收 USDZ 和 GLB'; go('blocked'); return; }
+    if (!/^(usdz|glb)$/i.test(ext)) { S.badFile = f.name; S.badMeta = '仅支持 USDZ、GLB'; go('blocked'); return; }
     if (f.size > MAX_MB * 1048576) { S.badFile = f.name; S.badMeta = `${ext.toUpperCase()} · ${mb} MB`; go('blocked'); return; }
     D.model = { file: f.name, mb, kind: 'file' }; save(); go(f.size > MAX_MB * 1048576 * 0.8 ? 'heavy' : 'import');
   }
@@ -569,25 +569,25 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       else if (a === 'flip') { hap('selection'); go('flip'); }
       else if (a === 'pass2') { S.pass = 2; S.from = 'pass2'; go('capturing'); }
       else if (a === 'build') { S.prog = 0; go('processing'); }
-      else if (a === 'leave') { toast('做好了会回到这里'); P.nav.pop ? P.nav.pop() : history.back(); }
+      else if (a === 'leave') { toast('生成后可在此查看'); P.nav.pop ? P.nav.pop() : history.back(); }
       else if (a === 'rescan') { S.pass = 1; go(state === 'details' || state.indexOf('f-') === 0 ? 'intro' : 'capturing'); }
       else if (a === 'import' || a === 'pick') { if (a === 'pick') pickFile(root); else go('import'); }
       else if (a === 'use') { D.model = { file: b.dataset.file, mb: 8.2, kind: b.dataset.kind }; save(); hap('selection'); go('details'); }
-      else if (a === 'more') P.openActionSheet({ items: [{ t: '重扫', state: 'intro' }, { t: '换一个模型文件', state: 'import' }, { t: '清空', destructive: true, dialog: { title: '清空这份草稿？', msg: '名字、故事和时间都会清掉', ok: '清空', danger: true, then: { state: 'f-empty' } } }] });
+      else if (a === 'more') P.openActionSheet({ items: [{ t: '重新扫描', state: 'intro' }, { t: '更换模型文件', state: 'import' }, { t: '清空', destructive: true, dialog: { title: '清空草稿？', ok: '清空', danger: true, then: { state: 'f-empty' } } }] });
       else if (a === 'send') send(root);
       else if (a === 'sw') { const on = b.getAttribute('aria-checked') !== 'true'; b.disabled = true; setTimeout(() => { b.disabled = false; hap('selection'); go(on ? 'counter' : 'paused'); }, 350); }
       else if (a === 'cmore') P.openActionSheet({ items: [
-        { t: '换一个码', dialog: { title: '换一个码？', msg: '打印出来的卡会马上不能用', ok: '换码', then: { toast: '新码已生效，重新打印' } } },
-        { t: '下架', destructive: true, dialog: { title: '下架它？', msg: '下架后不能恢复。已经收下的人还留着', ok: '下架', danger: true, then: { state: 'retired' } } },
+        { t: '更换柜台码', dialog: { title: '更换柜台码？', msg: '已打印的卡片将立即失效。', ok: '更换', then: { toast: '已更换' } } },
+        { t: '下架', destructive: true, dialog: { title: '下架此收藏品？', msg: '下架后无法恢复，已收藏的用户仍会保留。', ok: '下架', danger: true, then: { state: 'retired' } } },
       ] });
       else if (a === 'print') P.openActionSheet({ title: `${D.name || '河畔铜壶'} · 柜台卡`, items: [{ t: '打印', toast: '已交给打印机' }, { t: '存到「文件」', toast: '已存为 PDF' }, { t: '分享…', toast: '系统分享' }] });
       else if (a === 'again') go('intro');
     });
   }
-  // 换一个码 changes the code only after the dialog says yes (the dialog's then.toast runs, then we redraw)
+  // 更换柜台码 changes the code only after the dialog says yes (the dialog's then.toast runs, then we redraw)
   document.addEventListener('click', (e) => {
     const ok = e.target.closest('.dialog button'); if (!ok) return;
-    const dlg = ok.closest('.dialog'); if (!dlg || !/换一个码/.test(dlg.textContent) || !/换码/.test(ok.textContent)) return;
+    const dlg = ok.closest('.dialog'); if (!dlg || !/更换柜台码/.test(dlg.textContent) || ok.textContent.trim() !== '更换') return;
     let c = ''; for (let i = 0; i < 6; i += 1) c += CODE_AB[Math.floor(Math.random() * CODE_AB.length)];
     S.code = c; setTimeout(() => { if (P.nav && document.querySelector(`.screen[data-page="${ID}"]`)) go('counter'); }, 320);
   }, true);
