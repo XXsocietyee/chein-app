@@ -136,6 +136,12 @@ enum NativeSessionLinkPage {
             guard let id = link.query["id"], !id.isEmpty else { return nil }
             return CheinOpenRequest(page: "info-detail", params: ["id": id])
         case "subpackageMember/report-mine/index": return CheinOpenRequest(page: "report-list")
+        case ClubShareLink.page:
+            // QA-310: opens the same page and id as chein://club/<id>.
+            guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
+                  let raw = link.query["id"], let id = Int(raw), String(id) == raw,
+                  let target = NativeContentTarget(kind: .club, id: id) else { return nil }
+            return request(target)
         default: return nil
         }
     }
@@ -161,13 +167,4 @@ enum NativeSessionLinkPage {
     /// `scope` link (owner 扫码核销, owned-club picker) keeps the reviewed page, which owns those flows.
     static let clubDetailUnsupportedKeys: Set<String> = ["tab", "postId", "topicId"]
     static let clubDetailReviewedOnlyKeys: Set<String> = ["scan", "owner", "scope"]
-
-    /// QA-310: a mini-program club-detail link with an id opens the same page and id as `chein://club/<id>`.
-    static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
-        guard link.page == ClubShareLink.page,
-              link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
-              let raw = link.query["id"], let id = Int(raw), String(id) == raw,
-              let target = NativeContentTarget(kind: .club, id: id) else { return nil }
-        return request(target)
-    }
 }
