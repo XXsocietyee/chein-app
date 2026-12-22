@@ -24,7 +24,6 @@ public enum L01PhoneLinkAsk: Equatable, Sendable {
 
 public enum L01PhoneLinkCopy {
     static let title = CheinCopy(zh: "绑定手机号", en: "Link your phone")
-    static let subtitle = CheinCopy(zh: "用于支付和找回账号", en: "For payment and account recovery")
     static let link = CheinCopy(zh: "绑定", en: "Link")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
     static let join = CheinCopy(zh: "合并账号", en: "Join accounts")
@@ -32,18 +31,18 @@ public enum L01PhoneLinkCopy {
     static let contact = CheinCopy(zh: "联系客服", en: "Contact support")
 
     public static let wrongCode = CheinCopy(zh: "验证码错误或已过期", en: "The code is wrong or has expired.")
-    public static let tooManyTries = CheinCopy(zh: "试了太多次，请 5 分钟后再试", en: "Too many tries. Try again in 5 minutes.")
-    public static let dailyLimit = CheinCopy(zh: "今日验证码发送次数已达上限，请明天再试。", en: "You've reached today's limit for verification codes. Try again tomorrow.")
+    public static let tooManyTries = CheinCopy(zh: "尝试次数过多，请 5 分钟后重试", en: "Too many attempts. Try again in 5 minutes.")
+    public static let dailyLimit = CheinCopy(zh: "今日验证码已达上限，请明天重试", en: "Daily code limit reached. Try again tomorrow.")
     public static let network = CheinCopy(zh: "网络错误，请重试", en: "Network error. Try again.")
     public static let invalidPhone = CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number")
-    public static let tooSoon = CheinCopy(zh: "操作太频繁，请稍后再试", en: "Too many requests. Try again in a moment.")
+    public static let tooSoon = CheinCopy(zh: "操作过于频繁，请稍后重试", en: "Too many requests. Try again shortly.")
     public static let busy = CheinCopy(zh: "账号正在处理，请稍后重新验证", en: "Your account is busy. Verify again in a moment.")
-    public static let refused = CheinCopy(zh: "没有成功，请稍后再试", en: "That didn't work. Try again later.")
+    public static let refused = CheinCopy(zh: "操作失败，请稍后重试", en: "Request failed. Try again later.")
     public static let storage = CheinCopy(zh: "无法保存登录，请重新登录", en: "Your sign-in couldn't be saved. Sign in again.")
 
     static func title(_ ask: L01PhoneLinkAsk) -> CheinCopy {
         if case .join = ask { return CheinCopy(zh: "合并到一个账号？", en: "Join into one account?") }
-        return CheinCopy(zh: "这个号码需要客服处理", en: "Support needs to look at this number")
+        return CheinCopy(zh: "该号码需由客服处理", en: "This number requires support")
     }
 
     static func message(_ ask: L01PhoneLinkAsk) -> CheinCopy {

@@ -1,0 +1,170 @@
+import CheinDesign
+import Foundation
+
+// ui-1 play-chapter (design/ui1-1222 `ui1-play/index.html`, phone A2): the chapter page of a live run.
+// Everything comes from the server's `PlayChapter` (/api/play/nodes `chapters`): name, description, the first picture of
+// `imgArr`, `audioUrl`. Whether a chapter is open is decided by the live side with the app's one rule
+// (`ChapterArrivalLock.opens`: a stop of that chapter reached and `chapterLocked != true`); this file never unlocks.
+
+/// One chapter of the live run as the chapter page and the 章节 list need it.
+public struct L19PlayChapter: Sendable, Equatable, Identifiable {
+    public let id: Int
+    /// 1-based position in the server's order (第 N 章).
+    public let number: Int
+    /// The server's name; nil when it sends none (the page then uses 第 N 章).
+    public let title: String?
+    /// The server's `description`, split into paragraphs. Always empty for a locked chapter.
+    public let paragraphs: [String]
+    /// The chapter's first picture (https only). Always nil for a locked chapter.
+    public let pictureURL: URL?
+    /// The chapter's recording. Always nil for a locked chapter.
+    public let narration: L19ChapterNarration?
+    public let open: Bool
+
+    /// A locked chapter keeps only its number and the title the server sent: no text, picture or recording.
+    public init(id: Int, number: Int, title: String?, text: String?, pictureURL rawPicture: String?,
+                narration: L19ChapterNarration?, open: Bool) {
+        self.id = id
+        self.number = number
+        self.title = Self.clean(title)
+        self.open = open
+        self.paragraphs = open ? Self.paragraphs(text) : []
+        self.pictureURL = open ? Self.https(rawPicture) : nil
+        self.narration = open ? narration : nil
+    }
+
+    /// The chapter has something to read or hear besides its number.
+    public var hasContent: Bool { title != nil || !paragraphs.isEmpty || pictureURL != nil || narration != nil }
+
+    /// Rows of 章节: every locked chapter (it is still ahead on the road), and the open ones that have something to show.
+    /// Server order.
+    public static func listed(_ chapters: [L19PlayChapter]) -> [L19PlayChapter] {
+        chapters.filter { !$0.open || $0.hasContent }
+    }
+
+    /// The server's text as paragraphs: split on line breaks, trimmed, empty lines dropped.
+    public static func paragraphs(_ text: String?) -> [String] {
+        (text ?? "")
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    static func clean(_ text: String?) -> String? {
+        guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        return value
+    }
+
+    static func https(_ raw: String?) -> URL? {
+        guard let raw = clean(raw), let url = URL(string: raw), url.scheme?.lowercased() == "https",
+              url.host?.isEmpty == false else { return nil }
+        return url
+    }
+}
+
+/// Chapters that open by themselves (owner review on #769, point 4). A chapter the server unlocks during the run waits
+/// here and opens only when the play page is in front and free: no sheet, camera, answer field, dialog, other chapter
+/// or running narration. If several unlock before it can open, only the newest (last in server order) waits; the
+/// others are in 章节. The first read of a run (launch, relaunch, resumed run) only learns what is already open, so a
+/// chapter that was open before never opens again.
+public struct L19ChapterUnlocks: Sendable, Equatable {
+    /// Open chapters already known in this run; nil before the first read.
+    public private(set) var known: Set<Int>?
+    /// The chapter that opens as soon as the page is free.
+    public private(set) var waiting: Int?
+
+    public init() {}
+
+    /// A read of the run (server order).
+    public mutating func read(_ chapters: [L19PlayChapter]) {
+        let open = chapters.filter(\.open)
+        let openIDs = Set(open.map(\.id))
+        guard let known else {
+            self.known = openIDs
+            return
+        }
+        if let newest = open.last(where: { !known.contains($0.id) && $0.hasContent }) {
+            waiting = newest.id
+        }
+        // A waiting chapter the server no longer lists as open does not open.
+        if let waiting, !openIDs.contains(waiting) { self.waiting = nil }
+        self.known = known.union(openIDs)
+    }
+
+    /// The chapter to open now, when the page is free; it then stops waiting. A busy page keeps it.
+    public mutating func take(pageFree: Bool) -> Int? {
+        guard pageFree, let id = waiting else { return nil }
+        waiting = nil
+        return id
+    }
+
+    /// The player opened this chapter from 章节: if it was waiting, it no longer opens by itself after Close.
+    public mutating func opened(_ id: Int) {
+        if waiting == id { waiting = nil }
+    }
+
+    /// Another account or content version: start again (the next read only learns).
+    public mutating func reset() {
+        known = nil
+        waiting = nil
+    }
+}
+
+/// When a chapter may open by itself (owner reviews on #769 / #771): the play page (or, after the last stop, the
+/// finished page) is in front and nothing covers it or plays. A chapter page that is already open is never swapped.
+public struct L19ChapterGate: Sendable, Equatable {
+    public enum Page: Sendable, Equatable {
+        /// The live run (`L19LivePlay`).
+        case run
+        /// The run was completed by this read: the finished page, before or while it is used.
+        case finished
+        /// Loading, error, sign-up, recovery, ended: nothing opens.
+        case other
+    }
+
+    public var page: Page
+    /// A page of this run is on screen (not covered by a pushed page or another tab).
+    public var inFront: Bool
+    /// The station sheet (camera, answer field, code entry, fork, playkit) is up.
+    public var stationSheet: Bool
+    /// A chapter page is already open.
+    public var chapterOpen: Bool
+    /// Any other sheet, dialog, seal, poster or pushed page over the play page.
+    public var otherCover: Bool
+    /// A narration is playing.
+    public var narrating: Bool
+
+    public init(page: Page, inFront: Bool, stationSheet: Bool = false, chapterOpen: Bool = false,
+                otherCover: Bool = false, narrating: Bool = false) {
+        self.page = page
+        self.inFront = inFront
+        self.stationSheet = stationSheet
+        self.chapterOpen = chapterOpen
+        self.otherCover = otherCover
+        self.narrating = narrating
+    }
+
+    public var free: Bool {
+        page != .other && inFront && !stationSheet && !chapterOpen && !otherCover && !narrating
+    }
+}
+
+/// The open chapter page of the live run.
+struct L19LiveChapterRef: Identifiable, Equatable {
+    let id: Int
+}
+
+enum L19ChapterCopy {
+    static let chapters = CheinCopy(zh: "章节", en: "Chapters")
+    static let locked = CheinCopy(zh: "未解锁", en: "Locked")
+    static let narrated = CheinCopy(zh: "有旁白", en: "Narrated")
+    static let close = CheinCopy(zh: "关闭", en: "Close")
+    private static let digits = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+
+    /// 第二章 / Chapter 2. Past ten the Chinese uses the number (第 11 章), as the app's chapter list does elsewhere.
+    static func mark(_ number: Int, lang: CheinLang) -> String {
+        if lang == .en { return "Chapter \(number)" }
+        if (1...10).contains(number) { return "第\(digits[number - 1])章" }
+        return "第 \(number) 章"
+    }
+}

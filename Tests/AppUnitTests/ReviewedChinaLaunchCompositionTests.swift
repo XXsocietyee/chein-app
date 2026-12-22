@@ -1032,6 +1032,29 @@ import XCTest
         XCTAssertEqual(recorder.paths.count, before + 1)
     }
 
+    /// r17-L15: the seven team social routes are admitted for the shipped China player like other non-money play routes.
+    func testShippedChinaAdmitsTeamSocialRoutes() async throws {
+        let recorder = PlayerWriteRecorder()
+        let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
+            market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),
+            makeTransport: { recorder })
+        let player = try playerContext(composition)
+        let transport = composition.transport()
+        transport.current = {
+            .init(epoch: player.session.epoch, accountID: player.session.accountID, role: player.role, token: player.session.token)
+        }
+        let grant = try XCTUnwrap(composition.playerWriteGrant(player))
+        for path in PlayerGapService.teamSocialPaths {
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
+            XCTAssertTrue(grant.play.paths.contains(path), path)
+        }
+        let service = PlayerGapService(baseURL: player.baseURL, accountID: player.session.accountID,
+                                       token: { player.session.token }, transport: transport)
+        _ = await service.teamSocialState(activityID: 9); XCTAssertEqual(recorder.paths.last, "api/team/social/state")
+        _ = await service.teamSocialCast(activityID: 9, voteID: "v1", choice: "s1"); XCTAssertEqual(recorder.paths.last, "api/team/social/vote/cast")
+        _ = await service.teamSocialDirector(clubID: 5, activityID: 9); XCTAssertEqual(recorder.paths.last, "api/team/social/director")
+    }
+
     /// Parity package P-B: organiser shared-run control, the lead ticket scan, editor alternatives, the circle host,
     /// and the analytics batch reach the network through the shipped China composition. Money stays closed.
     func testShippedChinaAdmitsParityBRoutesAndKeepsMoneyClosed() async throws {

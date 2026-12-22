@@ -90,6 +90,7 @@ public enum ChinaReviewedRouteCapability {
         if videoBountyOwnerGrant.contains(key) { return true }
         if hostTipSurfaceGrant.contains(key) { return true }
         if playerParityBOwnerGrant.contains(key) { return true }
+        if teamSocialOwnerGrant.contains(key) { return true }
         if playerGapOwnerGrant.contains(key) { return true }
         if creatorStudioOwnerGrant.contains(key) { return true }
         if clubAndMerchantCoopOwnerGrant.contains(key) { return true }
@@ -164,7 +165,7 @@ public enum ChinaReviewedRouteCapability {
             wp04OwnerGrant, wp06PartialPagesOwnerGrant, imRecipientPreviewGrant, channelsSocialOwnerGrant,
             beGapImOwnerGrant, creatorEditorAndOrderCenterOwnerGrant, socialRoamOwnerGrant, wp09PresetGrant,
             playRuntimeOwnerGrant, videoBountyOwnerGrant, hostTipSurfaceGrant, playerParityBOwnerGrant,
-            playerGapOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
+            playerGapOwnerGrant, teamSocialOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
@@ -188,9 +189,6 @@ public enum ChinaReviewedRouteCapability {
         "/api/pay/", "/api/privacy/", "/api/progress/", "/api/reward-pledge/",
         "/api/rewards/", "/api/space/", "/api/ugc/",
         "/api/us/", "/api/welcome-screen/",
-        // G6 (games-1222): chengyin master serves POST /api/support/ticket (ApiSupportController); the plural
-        // tickets family still has no controller, so only it stays listed.
-        "/api/support/tickets/",
         // Single routes inside served families, or the bare family root.
         "/api/channel/{}/board/{}/detail", "/api/channel/{}/board/{}/me/best", "/api/channel/{}/board/{}/me/recent",
         "/api/channel/{}/board/{}/top", "/api/channel/{}/board/{}/version", "/api/channels",
@@ -238,9 +236,12 @@ public enum ChinaReviewedRouteCapability {
     /// `POST /api/support/ticket` (form `type`, `contact`, `orderId`, `content`; `SecurityConfig` permits guests) only
     /// stores a support ticket and returns its number. No money. The plural `/api/support/tickets` stays `.missing`.
     /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
-    /// The one support-ticket entry: 我的工单 (backend #438 `tickets/list`, `tickets/detail`) adds its routes here too.
+    /// The one support-ticket entry. st-support (ui-1 1222, 客服记录): backend #438 adds the two read-only POST
+    /// projections `tickets/list` and `tickets/detail` (`SupportTicketReadReader`). No money, no write. While the
+    /// server switch `supportTickets` is off they answer 409 `CS_CAPABILITY_NOT_ENABLED` and the entry stays hidden.
+    /// Every other `/api/support/tickets/*` child (request, reply, attachments) is in no grant and stays refused.
     public static let supportTicketOwnerGrant: Set<String> = [
-        "/api/support/ticket"
+        "/api/support/ticket", "/api/support/tickets/list", "/api/support/tickets/detail"
     ]
 
     /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
@@ -481,6 +482,18 @@ public enum ChinaReviewedRouteCapability {
         "/api/play/environment"
     ]
 
+    /// r17 L15 team social layer (PlayerGapService.teamSocialPaths): synced session, team vote, imposter mode and the
+    /// club director takeover. Non-money; the server checks team membership / leader, and club EVENT_OPERATE.
+    private static let teamSocialOwnerGrant: Set<String> = [
+        "/api/team/social/state",
+        "/api/team/social/sync",
+        "/api/team/social/imposter",
+        "/api/team/social/vote/open",
+        "/api/team/social/vote/cast",
+        "/api/team/social/vote/close",
+        "/api/team/social/director"
+    ]
+
     /// Parity package P-B (PlayerGapService.parityBPaths): organiser shared-run control, the lead's group member
     /// ticket scan and seat receipt, editor orient alternatives, the personal circle host, and the analytics batch.
     /// Payment, payout, withdrawal, and merchant-scope writes stay out.
@@ -706,7 +719,6 @@ public enum ChinaReviewedRouteCapability {
         "/api/v1/community/reference-options/{}", "/api/v1/community/reports", "/api/v1/community/media/register",
         "/api/topic/cover/selection/current", "/api/topic/cover/upload", "/api/topic/cover/selection",
         "/api/topic/cover/selection/status", "/api/topic/cover/{}/content",
-        "/api/support/tickets/list", "/api/support/tickets/detail",
         "/api/friend/directory", "/api/friend/directory/detail", "/api/friend/remark", "/api/friend/group/save",
         "/api/friend/group/delete", "/api/friend/metadata", "/api/friend/metadata/receipt", "/api/friend/group/list",
         "/api/friend/metadata/settle", "/api/friend/progress", "/api/friend/relationship", "/api/friend/removal/receipt",

@@ -36,6 +36,8 @@ public enum L11LiveAction: Sendable, Equatable {
     case signedUp
     /// No button that does anything: shown disabled with this reason.
     case unavailable(L11LiveCopy)
+    /// Nothing to press: one plain sentence takes the button's place.
+    case notice(L11LiveCopy)
 }
 
 /// Server text is shown as is in both languages; app sentences carry both.
@@ -118,13 +120,30 @@ public struct L11LiveOfficialEvent: Sendable, Equatable, Identifiable {
     /// The server's own pause / recruitment-closed sentence, when it sends one.
     public let notice: String?
     public let action: L11LiveAction
+    /// The server says this viewer is signed up: the status word reads 已报名.
+    public let signedUp: Bool
 
     public init(id: String, title: String, subtitle: String?, coverURL: String?, stage: L11LiveStage, city: String?,
                 dateText: String?, participants: Int?, story: String?, missions: [L11LiveMission], notice: String?,
-                action: L11LiveAction) {
+                action: L11LiveAction, signedUp: Bool = false) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.coverURL = coverURL; self.stage = stage
         self.city = city; self.dateText = dateText; self.participants = participants; self.story = story
-        self.missions = missions; self.notice = notice; self.action = action
+        self.missions = missions; self.notice = notice; self.action = action; self.signedUp = signedUp
+    }
+}
+
+/// The app's live sign-up for one official event, handed over as views like `registration(activityID:)`: CheinUI cannot
+/// import Core. The page only places them.
+public struct L11LiveOfficialSignup {
+    /// The kept request or its result, above everything else. Empty while there is neither.
+    public let recovery: AnyView
+    /// 安全须知 with its unchecked consent. Empty when the event has none.
+    public let safety: AnyView
+    /// The main button, for the dock.
+    public let button: AnyView
+
+    public init(recovery: AnyView, safety: AnyView, button: AnyView) {
+        self.recovery = recovery; self.safety = safety; self.button = button
     }
 }
 
@@ -137,6 +156,13 @@ public protocol L11CheckoutData: AnyObject {
     func officialEvent(id: String) async -> L11LiveRead<L11LiveOfficialEvent>
     /// The app's existing live sign-up flow for the activity last read with this id, or nil when there is none.
     func registration(activityID: String) -> AnyView?
+    /// The app's existing live sign-up for the official event last read with this id, or nil when there is none.
+    /// `refresh` reads the event again and shows it; false when the read failed (the page keeps what it showed).
+    func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup?
+}
+
+public extension L11CheckoutData {
+    func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup? { nil }
 }
 
 enum L11LiveIDs {

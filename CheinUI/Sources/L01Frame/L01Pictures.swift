@@ -43,6 +43,9 @@ enum L01Pictures {
         }
     }
 
+    /// A live club without a cover, as the club page draws it (`cl.cover || A.img('club_cover_default.jpg')`).
+    static let clubCoverDefault = "clubs-a/club_cover_default.jpg"
+
     static func club(_ id: String) -> String {
         switch id {
         case "c1": return "club_apply_hero.jpg"

@@ -392,7 +392,7 @@ struct DiscordRoleEditPage: View {
             Toggle(isOn: value) { Text(permission.title.text(lang)) }
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .tint(CheinColor.success)
+                .tint(CheinPaper.switchOn)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .disabled(locked)
                 .accessibilityLabel(Text(permission.title.text(lang)))
@@ -504,7 +504,7 @@ struct DiscordServerProfilePage: View {
                             .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.35), lineWidth: 2))
                         Image(systemName: "pencil")
                             .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .frame(width: CheinRadius.l, height: CheinRadius.l)
                             .background(CheinColor.accent, in: Circle())
                     }

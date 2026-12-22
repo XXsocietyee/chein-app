@@ -122,6 +122,8 @@ import QuestifyCore
             Task { await activity.update(ActivityContent(state: next, staleDate: staleDate)) }
             return
         }
+        // ui-1 live-activity: no new team / plan card while a run holds the only Live Activity.
+        guard !QuestLiveActivityCenter.shared.isRunActive else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled, content.joined != true,
               Activity<QuestPlanActivityAttributes>.activities.count < Self.maxLocalPlans else { return }
         let attributes = QuestPlanActivityAttributes(kind: descriptor.kind, planKey: descriptor.planKey,
@@ -201,6 +203,8 @@ import QuestifyCore
 
     /// Team status read during a run (`PlayPlayerTeamStatusView`). Leaving the run (`nil`) ends the card.
     func teamStatus(scope: String, title: String?, members: [PlayPlayerTeamMember]?) {
+        // ui-1 live-activity: the run card's 队伍 n/m comes from the same readback.
+        QuestLiveActivityCenter.shared.team(members)
         guard NativeR2Flags.island else { return }
         let key = QuestPlanActivityMapping.teamStatusKey(scope)
         guard let members else {

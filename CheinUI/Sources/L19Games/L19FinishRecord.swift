@@ -189,6 +189,13 @@ struct L19FinishRecordView: View {
                         }
                     }
                 }
+                // ui-1 live-report: the run's 本局战报 with this scope's own id.
+                if L19PlayScope.from(params: model.routeParams) != nil {
+                    CheinButton(lang == .en ? "This round's report" : "本局战报", kind: .secondary) {
+                        model.go("journey-report", params: model.routeParams.filter { $0.key == "activityId" || $0.key == "topicId" })
+                    }
+                    .padding(.top, CheinSpace.side)
+                }
                 CheinButton(L19Copy.myHistory.text(lang), kind: .secondary) { model.go("participation-list") }
                     .padding(.top, CheinSpace.side)
             }

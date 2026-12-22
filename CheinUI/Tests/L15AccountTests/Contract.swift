@@ -16,6 +16,8 @@ enum L15AccountContract {
         "consent-record",
         "legal",
         "deregister",
+        "my-data-copy",
+        "support-requests",
         "age-gate",
         "minor-mode",
         "guardian-auth"

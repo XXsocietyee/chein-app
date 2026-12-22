@@ -20,8 +20,10 @@ class JourneyRoleViewChecks(unittest.TestCase):
         self.assertIn('public static let roleIDs = ["A", "B", "C", "D"]',self.domain)
     def test_assignment_privacy_cardinality(self):
         # An assigned member still sees exactly their own role. SOLO is 2–4 distinct ids (C4), not a fixed A+B pair.
-        self.assertIn('parsed.count == 1, ids == [role]',self.domain)
-        self.assertIn('assignment == .solo ? (2...Self.roleIDs.count).contains(rows.count) : rows.count == 1',self.domain)
+        # r17 L15 complementary clues: own role first; more than one piece only when the server sends requiredFragments.
+        self.assertIn('parsed.first?.roleID == role, parsed.count == 1 || pieces != nil',self.domain)
+        self.assertIn('assignment == .solo ? (2...Self.roleIDs.count).contains(rows.count)',self.domain)
+        self.assertIn(': rows.count == 1 || (pieces != nil && (1...Self.roleIDs.count).contains(rows.count))',self.domain)
         self.assertIn('guard rows.isEmpty',self.domain)
         self.assertIn('ids.insert(id).inserted',self.domain)
     def test_node_run_version_binding(self):
@@ -35,7 +37,7 @@ class JourneyRoleViewChecks(unittest.TestCase):
         self.assertNotIn('form:',method);self.assertNotIn('json:',method)
     def test_session_and_generation_fences(self):
         self.assertIn('generation == stamp, currentSession() == session',self.coordinator)
-        self.assertIn('projection = nil; status = .idle; loaded = false',self.coordinator)
+        self.assertIn('projection = nil; rendezvous = nil; status = .idle; loaded = false',self.coordinator)  # r17 L15 meeting point cleared too
         self.assertIn('service.readsEnabled',self.coordinator)
         self.assertNotIn('UserDefaults',self.coordinator)
     def test_player_ui_has_no_role_picker(self):

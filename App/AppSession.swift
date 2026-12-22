@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import SwiftUI
+import L05Journey
 
 @MainActor
 final class AppSession: ObservableObject {
@@ -649,7 +650,7 @@ final class AppSession: ObservableObject {
         change()
     }
 
-    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
+    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() }; if let old = account?.id, let new = newValue?.id, old != new { PlayNodesFileCache.shared.removeAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
     /// Survives logout so the next positive id can be classified as a return or a switch. Not a credential.
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
@@ -1330,8 +1331,9 @@ final class AppSession: ObservableObject {
                 guard let self, snapshot == captured, current() == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: captured.token)
             })
-        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator)
+        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator); coordinator.nodesOfflineCache = PlayNodesFileCache.shared
         registerPlayContinuationScope(scope)
+        coordinator.answerFix = { await PlayAnswerFix.current() }
         return coordinator
     }
     private lazy var cityOriginalJournal = CityOrientationTaskJournal(
@@ -3424,6 +3426,9 @@ final class AppSession: ObservableObject {
         guard let self, self.weChatContext == expected, expected.permitsLogin else { return false }
         return try self.commitChannelLogin(result, expected: expected.session)
     })
+    /// st-wechat-reconfirm: the delete page's WeChat reconfirmation on the same SDK adapter, through its separate purpose.
+    /// It returns the one-time code to the page only: no exchange, no commit, no token, no profile, no account switch.
+    lazy var accountDeleteWeChatReconfirm = AccountDeleteWeChatReconfirm(adapter: weChatSDKAdapter, member: { [weak self] in self?.account?.id })
     private let authChannelService: AuthChannelService?
     var authChannelSnapshot: AuthChannelSessionSnapshot {
         AuthChannelSessionSnapshot(epoch:gate.currentStamp,accountID:account?.id,isBusy:isWorking)
@@ -3439,10 +3444,9 @@ final class AppSession: ObservableObject {
         guard self.account == nil else { return false }; return try commitNewSession(result, expected: expected)
     }
     lazy var phoneLinkFlow: AccountPhoneLinkFlow = makePhoneLinkFlow(auth: authChannelService)
-    private func clearCachesOfReplacedMember() { retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release(); storedRoles?.clear(); cachedSessionAccount?.clear(); clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea = nil; searchMapSelection.select(nil); pendingDeepLink = nil } // as logout()
     func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
         guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
-        try self.vault.write(result.token); if let old = account?.id, old != result.account.id { clearCachesOfReplacedMember() }
+        try self.vault.write(result.token); if let old = account?.id, old != result.account.id { forgetMember() }
         self.invalidateInvoiceLaunch(); self.invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         self.gate.invalidate(); sessionDefaults.set(false,forKey:self.restoreBlockedKey)
@@ -7189,6 +7193,7 @@ final class AppSession: ObservableObject {
             invalidateSession: { [weak self] captured in
                 guard let self, self.complianceSession == captured else { return }
                 let step = self.retainedCompliance?.state.step, status = self.retainedCompliance?.state.status
+                if let step, step == .freshLogin || step == .completed { PlayNodesFileCache.shared.removeAll(); if let id = self.account?.id { L19CityPetLive.accountDeleted(id); DeletedAccountLocalData.remove(id) } }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
                 if let step, (step == .freshLogin || step == .completed) {
                     self.retainedCompliance?.restorePostInvalidationConfirmation(step: step, status: status)
@@ -7646,21 +7651,17 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
-        retainedPersonalLocationShareHost?.prepareLogout()
-        nativeWeChatPaymentAdapter.cancelPending()
+        forgetMember()
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token
-        expiredPages.release()
         invalidateInvoiceLaunch()
         invalidateWorkshopReadBindings()
-        ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         gate.invalidate()
         // Persist a non-secret tombstone before deletion. A Keychain failure cannot
         // silently restore a logged-out account at the next cold start.
         sessionDefaults.set(true,forKey:restoreBlockedKey)
-        storedRoles?.clear(); cachedSessionAccount?.clear()
-        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
+        token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
@@ -7670,6 +7671,13 @@ final class AppSession: ObservableObject {
             // Captured old credential only. Completion cannot mutate a newer login.
             try? await accountSessionService.logout(token:oldToken)
         }
+    }
+    /// What this phone keeps for one member. Signing out and a changed member (phone linking) both call it, before `account` changes; add the next cache here.
+    private func forgetMember() {
+        DeletedAccountLocalData.clearCaches(); ClubPinnedNoticeReads.clearAll(); clearLinkedMiniProgramAccountNote()
+        retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release()
+        ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
+        storedRoles?.clear(); cachedSessionAccount?.clear(); roamArea = nil; searchMapSelection.select(nil); pendingDeepLink = nil
     }
 
     func activities(page:Int,keyword:String) async throws -> [ActivitySummary] {

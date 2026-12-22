@@ -145,7 +145,8 @@ enum JourneyReportScrubberCopy {
 struct JourneyReportHero: View {
     let path: JourneyReportPath
     let stops: [JourneyReportStop]
-    let pill: CheinCopy
+    /// Nil: the server sent no result, so no pill.
+    let pill: CheinCopy?
     let title: CheinCopy
     let subtitle: CheinCopy
     @ObservedObject var ruler: JourneyReportRulerModel
@@ -187,7 +188,8 @@ struct JourneyReportHero: View {
 
 /// `.tt`: white result pill, 32 px heavy name (hero title for the nav bar), date · place · km.
 struct JourneyReportTitleBlock: View {
-    let pill: CheinCopy
+    /// Nil: the server sent no result, so no pill.
+    let pill: CheinCopy?
     let title: CheinCopy
     let subtitle: CheinCopy
     var onMap: Bool = true
@@ -195,23 +197,27 @@ struct JourneyReportTitleBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(pill.text(lang))
-                .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(JourneyReportPalette.onInk)
-                .padding(.horizontal, CheinRadius.s - 2)
-                .padding(.vertical, 3)
-                .background(JourneyReportPalette.ink, in: Capsule())
+            if let pill {
+                Text(pill.text(lang))
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(JourneyReportPalette.onInk)
+                    .padding(.horizontal, CheinRadius.s - 2)
+                    .padding(.vertical, 3)
+                    .background(JourneyReportPalette.ink, in: Capsule())
+            }
             Text(title.text(lang))
                 .font(.chein(.largeTitle, weight: .heavy))
                 .foregroundStyle(JourneyReportPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 7)
+                .padding(.top, pill == nil ? 0 : 7)
                 .accessibilityAddTraits(.isHeader)
-            Text(subtitle.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(onMap ? JourneyReportPalette.ink2OnMap : JourneyReportPalette.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 3)
+            if !subtitle.text(lang).isEmpty {
+                Text(subtitle.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(onMap ? JourneyReportPalette.ink2OnMap : JourneyReportPalette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 3)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -606,7 +612,8 @@ struct JourneyReportRow: View {
 struct JourneyReportNodeRow: View {
     let number: Int
     let name: CheinCopy
-    let kind: CheinCopy
+    /// Nil (live data without a completion mode) shows the name alone.
+    let kind: CheinCopy?
     let score: Int?
     let photo: String?
     var divider: Bool = true
@@ -635,9 +642,11 @@ struct JourneyReportNodeRow: View {
                     .font(.chein(.body))
                     .foregroundStyle(JourneyReportPalette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(kind.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(JourneyReportPalette.ink2)
+                if let kind, !kind.text(lang).isEmpty {
+                    Text(kind.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(JourneyReportPalette.ink2)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let score {

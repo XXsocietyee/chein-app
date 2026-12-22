@@ -72,6 +72,7 @@ public final class URLSessionTransport: HTTPMetadataTransport {
         let (data, response) = try await session.data(for: outgoing)
         guard let http = response as? HTTPURLResponse else { throw APIError.malformedResponse }
         RequestReferenceLedger.shared.record(http) // OWN-OPT-072: id and path only.
+        AppUpdateRequiredSignal.observe(status: http.statusCode, body: data, path: http.url?.path ?? outgoing.url?.path ?? "") // st-update: marked 426 → update cover.
         var headers: [String: String] = [:]
         for (rawKey, rawValue) in http.allHeaderFields {
             if let key = rawKey as? String, let value = rawValue as? String {

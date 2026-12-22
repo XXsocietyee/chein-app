@@ -16,7 +16,7 @@ private let everyAsk: [L01PhoneLinkAsk] = [.join(maskedPhone: "138****8001"), .p
 
 @Test func phoneLinkSupportTitleNeverSaysWhichCaseItIs() {
     let titles = [L01PhoneLinkAsk.payOrContact, .contact, .contactOnly].map { L01PhoneLinkCopy.title($0).zh }
-    #expect(Set(titles) == ["这个号码需要客服处理"])
+    #expect(Set(titles) == ["该号码需由客服处理"])
     #expect(L01PhoneLinkCopy.message(.contactOnly).zh == "请联系客服处理，现在还没有任何改动。")
     #expect(L01PhoneLinkCopy.message(.contactOnly).en == "Please contact support. Nothing has changed yet.")
 }

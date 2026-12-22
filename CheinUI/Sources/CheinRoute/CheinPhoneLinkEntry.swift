@@ -21,12 +21,12 @@ public enum CheinPhoneLinkResult: Equatable, Sendable {
 
 public enum CheinPhoneLinkText {
     public static let linked = CheinCopy(zh: "已绑定手机号", en: "Phone number linked")
-    public static let expired = CheinCopy(zh: "确认已过期，请重新验证手机号", en: "This took too long. Confirm your number again.")
-    public static let unavailable = CheinCopy(zh: "暂时不能绑定手机号", en: "Linking a phone isn't available right now")
+    public static let expired = CheinCopy(zh: "确认已过期，请重新验证手机号", en: "Confirmation expired. Verify your number again.")
+    public static let unavailable = CheinCopy(zh: "手机号绑定暂不可用", en: "Phone linking is unavailable")
     public static let joining = CheinCopy(zh: "合并处理中", en: "Joining accounts")
     public static let signInAgainTitle = CheinCopy(zh: "请重新登录", en: "Sign in again")
     public static func signInAgain(_ masked: String) -> CheinCopy {
-        CheinCopy(zh: "没有收到合并结果。请用 \(masked) 重新登录，会进入正确的账号。", en: "We didn't get the result. Sign in again with \(masked) to reach the right account.")
+        CheinCopy(zh: "未收到合并结果，请使用 \(masked) 重新登录。", en: "No result was received. Sign in again with \(masked).")
     }
     public static let phone = CheinCopy(zh: "手机号", en: "Phone")
     public static let linkRow = CheinCopy(zh: "绑定手机号", en: "Link a phone number")
@@ -37,7 +37,7 @@ public enum CheinPhoneLinkText {
     public static let copyNumber = CheinCopy(zh: "复制客服电话", en: "Copy support number")
     public static let copied = CheinCopy(zh: "已复制", en: "Copied")
     public static let feedback = CheinCopy(zh: "投诉建议", en: "Feedback")
-    public static let gotIt = CheinCopy(zh: "知道了", en: "Got it")
+    public static let gotIt = CheinCopy(zh: "好", en: "OK")
 
     /// VoiceOver reads a masked number digit by digit in two groups: 138****8001 → "1 3 8, 8 0 0 1".
     public static func spoken(_ masked: String) -> String {

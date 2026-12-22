@@ -18,6 +18,7 @@ enum L05JourneyContract {
         "p3-stamp-camera",
         "p3-object-cards",
         "game-recap",
+        "quest-cert",
         "crew-diary"
     ]
 }

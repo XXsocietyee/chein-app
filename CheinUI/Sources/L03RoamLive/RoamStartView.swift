@@ -237,7 +237,7 @@ struct RoamStartPage: View {
                 }
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .padding(.horizontal, 18)
         .padding(.vertical, CheinRadius.s)
         .frame(minHeight: CheinSpace.rowHeight)

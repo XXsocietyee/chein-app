@@ -259,7 +259,8 @@ struct L17ProjStateBox: View {
     let symbol: String
     let title: CheinCopy
     var detail: CheinCopy?
-    var tone: Color = CheinColor.textSecondary
+    /// nil = the quiet default (`textTertiary`). Not decided by comparing colours: palette roles can be equal since U10.
+    var tone: Color? = nil
     var actionTitle: CheinCopy?
     var primary: Bool = true
     var busy: Bool = false
@@ -272,7 +273,7 @@ struct L17ProjStateBox: View {
             title: title,
             detail: detail,
             actionTitle: actionTitle,
-            tone: tone == CheinColor.textSecondary ? CheinColor.textTertiary : tone,
+            tone: tone ?? CheinColor.textTertiary,
             busy: busy,
             action: action
         )

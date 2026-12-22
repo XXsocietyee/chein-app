@@ -239,7 +239,7 @@ struct L06PeopleToggleCell: View {
                     }
                 }
             }
-            .tint(CheinColor.success)
+            .toggleStyle(CheinToggleStyle())
             .disabled(disabled)
             .padding(.horizontal, L06PeopleCellMetrics.side)
             .padding(.vertical, CheinRadius.s)

@@ -80,8 +80,11 @@ extension EnvironmentValues {
 }
 
 /// One palette app-wide (owner 12-19, FORMS-REVOLUT-1219 §1 + OWNER-DECISIONS #12; proto `zzzzz-forms-1219g/00-kit.js`
-/// DARK / LIGHT and `a1-skin-1219f.js`): the player side is always the A 朱印 warm paper-dark set, the merchant side is
-/// always the light paper set with the same roles. No page or section defines its own ground or surface shades — read
+/// DARK / LIGHT). U10 neutral pass (owner 12-22): the interface is black, white and grey only — photos, map artwork
+/// and the games keep their colour, and red is for errors and destructive actions only (`destructive`, `fieldError`).
+/// The player side is always the dark set, the merchant side is always the light set with the same roles.
+/// Because `accent` and `success` are white on dark (black on light), anything drawn ON an accent or success fill uses
+/// `primaryText`, and a state is never told apart by hue alone (use a symbol, weight or fill). No page or section defines its own ground or surface shades — read
 /// these roles (or `@Environment(\.cheinPalette)` where a view can sit on either side).
 public struct CheinPalette: Sendable, Equatable {
     public enum Side: String, Sendable { case player, merchant }
@@ -106,12 +109,13 @@ public struct CheinPalette: Sendable, Equatable {
     public let placeholder: Color
     /// `--line` hairlines between rows.
     public let separator: Color
-    /// `--accent` / `--link` caret, selected check, links.
+    /// `--accent` / `--link` caret, selected check, links. Neutral: the same value as `textPrimary`.
     public let accent: Color
-    /// `--fk-err` error text and icon.
+    /// `--fk-err` error text and icon, and destructive actions. The only red role with `fieldError`.
     public let destructive: Color
+    /// Success ink. Neutral (same as `textPrimary`): pair it with a symbol (checkmark), never hue alone.
     public let success: Color
-    /// `--orange` / `--warn` pending and caution states.
+    /// `--orange` / `--warn` pending and caution states: a lighter (dark side) / darker (light side) grey; pair with a symbol.
     public let warning: Color
     /// `--fk-pri` / `--fk-on-pri` the one primary capsule.
     public let primaryFill: Color
@@ -126,7 +130,8 @@ public struct CheinPalette: Sendable, Equatable {
     public let systemFillStrong: Color
     /// `--fk-glass` the centred confirm card.
     public let glass: Color
-    /// `--r2-seal` vermilion seal (full-screen flow glow).
+    /// `--r2-seal` the stamped seal tile and the full-screen flow glow: a dark grey on both sides (glyph `textPrimary`
+    /// on the player side).
     public let seal: Color
 
     private static func rgb(_ hex: UInt32, _ alpha: Double = 1) -> Color {
@@ -139,33 +144,37 @@ public struct CheinPalette: Sendable, Equatable {
         )
     }
 
-    /// Player side (always dark).
+    /// Player side (always dark): black ground, grey surfaces, white ink and a white primary capsule.
     public static let player = CheinPalette(
         side: .player,
-        ground: rgb(0x15110D), surface: rgb(0x231D17), sheet: rgb(0x1B1611), raised: rgb(0x2E261F),
-        strong: rgb(0x3A3128), fieldError: rgb(0x3A1714),
-        textPrimary: rgb(0xF2EBDF), textSecondary: rgb(0xB3A797), textTertiary: rgb(0x9C9081),
-        placeholder: rgb(0x998C7A), separator: rgb(0xF2EBDF, 0.10),
-        accent: rgb(0xFF6F61), destructive: rgb(0xFF6961), success: rgb(0x5FC2A4), warning: rgb(0xFF9F0A),
-        primaryFill: rgb(0xF2EBDF), primaryText: rgb(0x15110D), secondaryButton: rgb(0x2E261F),
-        disabledFill: rgb(0x2E261F), disabledText: rgb(0x7A6F62),
-        systemFill: rgb(0x766858, 0.24), systemFillStrong: rgb(0x766858, 0.32),
-        glass: rgb(0x2E261F, 0.72), seal: rgb(0xB8281F)
+        ground: rgb(0x000000), surface: rgb(0x1C1C1E), sheet: rgb(0x161618), raised: rgb(0x2C2C2E),
+        strong: rgb(0x3A3A3C), fieldError: rgb(0x3A1614),
+        textPrimary: rgb(0xFFFFFF), textSecondary: rgb(0xBABABF), textTertiary: rgb(0xA6A6AB),
+        placeholder: rgb(0xA6A6AB), separator: rgb(0xFFFFFF, 0.12),
+        accent: rgb(0xFFFFFF), destructive: rgb(0xFF7B73), success: rgb(0xFFFFFF), warning: rgb(0xD1D1D6),
+        primaryFill: rgb(0xFFFFFF), primaryText: rgb(0x000000), secondaryButton: rgb(0x2C2C2E),
+        disabledFill: rgb(0x2C2C2E), disabledText: rgb(0x7C7C80),
+        systemFill: rgb(0x787880, 0.24), systemFillStrong: rgb(0x787880, 0.32),
+        glass: rgb(0x2C2C2E, 0.72), seal: rgb(0x3A3A3C)
     )
 
-    /// Merchant side (always light), same roles.
+    /// Merchant side (always light), same roles: system grey ground, white cards, black ink and a black primary capsule.
     public static let merchant = CheinPalette(
         side: .merchant,
-        ground: rgb(0xF5F0E6), surface: rgb(0xFFFDF8), sheet: rgb(0xF5F0E6), raised: rgb(0xEDE6D8),
-        strong: rgb(0xE2D9C8), fieldError: rgb(0xF8E1DD),
-        textPrimary: rgb(0x1F1A15), textSecondary: rgb(0x6A5F53), textTertiary: rgb(0x6F655A),
-        placeholder: rgb(0x6F665C), separator: rgb(0x1F1A15, 0.12),
-        accent: rgb(0xB3202C), destructive: rgb(0xB3202C), success: rgb(0x1F6E5A), warning: rgb(0x895100),
-        primaryFill: rgb(0x1F1A15), primaryText: rgb(0xFFF7EE), secondaryButton: rgb(0xEDE6D8),
-        disabledFill: rgb(0xE2D9C8), disabledText: rgb(0x8A7F72),
-        systemFill: rgb(0x766858, 0.14), systemFillStrong: rgb(0x766858, 0.24),
-        glass: rgb(0xFFFDF8, 0.82), seal: rgb(0xB3202C)
+        ground: rgb(0xF2F2F7), surface: rgb(0xFFFFFF), sheet: rgb(0xF2F2F7), raised: rgb(0xE9E9EB),
+        strong: rgb(0xD8D8DC), fieldError: rgb(0xFBE4E2),
+        textPrimary: rgb(0x000000), textSecondary: rgb(0x4A4A4E), textTertiary: rgb(0x5C5C61),
+        placeholder: rgb(0x5C5C61), separator: rgb(0x000000, 0.12),
+        accent: rgb(0x000000), destructive: rgb(0xBF0019), success: rgb(0x000000), warning: rgb(0x3A3A3C),
+        primaryFill: rgb(0x000000), primaryText: rgb(0xFFFFFF), secondaryButton: rgb(0xE9E9EB),
+        disabledFill: rgb(0xD8D8DC), disabledText: rgb(0x8A8A8E),
+        systemFill: rgb(0x787880, 0.14), systemFillStrong: rgb(0x787880, 0.24),
+        glass: rgb(0xFFFFFF, 0.82), seal: rgb(0x3A3A3C)
     )
+
+    /// The on-track colour of a switch. `success` is white on the player side, and a white track under the white knob
+    /// would hide the knob, so the player track is a mid grey (white knob 3.3:1); the merchant track is black.
+    public var switchOn: Color { side == .player ? Self.rgb(0x8E8E93) : primaryFill }
 
     /// Focused-field fill: one step lighter than the resting field on either side.
     public var fieldFocus: Color { side == .player ? raised : Self.rgb(0xFFFFFF) }
@@ -212,17 +221,24 @@ public enum CheinColor {
     public static let secondaryFill = p.systemFillStrong
     public static let destructive = p.destructive
     public static let swipePin = Color(red: 99 / 255, green: 99 / 255, blue: 102 / 255)
-    public static let swipeMute = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
+    /// Neutral grey under a white label (9.1:1).
+    public static let swipeMute = Color(red: 0x48 / 255, green: 0x48 / 255, blue: 0x4A / 255)
+    /// Red stays: a destructive action.
     public static let swipeDelete = Color(red: 255 / 255, green: 59 / 255, blue: 48 / 255)
     public static let accent = p.accent
     public static let success = p.success
     public static let warning = p.warning
-    // v36 zz-replay.js, shared by the route and its moving head.
-    public static let replayRoute = Color(red: 127 / 255, green: 212 / 255, blue: 198 / 255)
-    public static let replayPaper = Color(red: 239 / 255, green: 230 / 255, blue: 210 / 255)
-    public static let exploreQueue = Color(red: 255 / 255, green: 179 / 255, blue: 64 / 255)
-    public static let exploreNote = Color(red: 176 / 255, green: 124 / 255, blue: 255 / 255)
-    public static let exploreNoteTitle = Color(red: 201 / 255, green: 164 / 255, blue: 255 / 255)
+    // v36 zz-replay.js, shared by the route and its moving head. Interface colours, neutral since U10: the walked
+    // route is solid white over the faint dashed full route (told apart by dash and weight, not hue).
+    public static let replayRoute = p.textPrimary
+    /// The light replay card under `primaryText` at 55 % (4.8:1).
+    public static let replayPaper = CheinPalette.merchant.ground
+    /// Queue / owner / waiting ink: the `warning` grey (text, 4.5:1 on its 18 % tint).
+    public static let exploreQueue = p.warning
+    /// Note tint and the rarity dot (shape, 3:1 on the grounds); its title reads in `exploreNoteTitle`.
+    public static let exploreNote = Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
+    public static let exploreNoteTitle = p.textSecondary
+    // Game and printed-stamp artwork below (d20*, collectionPaper, collectionInk, sealInk): left coloured on purpose.
     // gameplay/_common.js · GP.d20
     public static let d20Light = Color(red: 246 / 255, green: 197 / 255, blue: 68 / 255)
     public static let d20Gold = Color(red: 219 / 255, green: 140 / 255, blue: 26 / 255)

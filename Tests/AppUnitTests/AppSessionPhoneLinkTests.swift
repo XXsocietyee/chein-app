@@ -1,5 +1,7 @@
 import CheinRoute
 import L01Frame
+import L09ClubOffice
+import L15Account
 import XCTest
 @testable import Questify
 
@@ -76,6 +78,64 @@ private final class PhoneLinkWire: HTTPTransport {
         await session.phoneLinkFlow.join()
         XCTAssertEqual(session.account?.id, 9); XCTAssertEqual(vault.value, "synthetic-9")
         XCTAssertEqual(session.phoneLinkFlow.state.outcome, .linked(maskedPhone: "138****8001", memberChanged: true))
+    }
+
+    private func join(_ session: AppSession, _ wire: PhoneLinkWire, as member: Int) async {
+        wire.linkReply = #"{"code":500,"errorCode":"ACCOUNT_LINK_CONFIRM_REQUIRED","nextStep":"CONFIRM","linkTicket":"one-time"}"#
+        wire.confirmReply = "{\"code\":200,\"result\":\"JOINED\",\"token\":\"synthetic-\(member)-new\",\"data\":{\"id\":\(member),\"role\":\"player\"}}"
+        session.phoneLinkFlow.open(from: .profile)
+        await session.phoneLinkFlow.link(phone: phone, code: "482913")
+        await session.phoneLinkFlow.join()
+    }
+
+    /// Fills what this phone keeps for a member and returns the names of the stores that still hold something.
+    private func fillMemberStores(_ session: AppSession) throws -> () -> [String] {
+        let run = "phone-link-run", titles = "quest-cert.labels", counts = LeadGroupOutboxStore.prefix + "7.1"
+        _ = try MyDataCopyFileStore.write(Data("{}".utf8), requestNo: "1")
+        PlayNodesFileCache.shared.write(.object(["a": .bool(true)]), key: run)
+        UserDefaults.standard.set(Data("{}".utf8), forKey: titles)
+        UserDefaults.standard.set(Data("{}".utf8), forKey: counts)
+        session.pendingDeepLink = .roamGo
+        return {
+            var left: [String] = []
+            if !MyDataCopyFileStore.isEmpty() { left.append("data copy") }
+            if PlayNodesFileCache.shared.read(key: run) != nil { left.append("offline play") }
+            if UserDefaults.standard.object(forKey: titles) != nil { left.append("ticket titles") }
+            if UserDefaults.standard.object(forKey: counts) != nil { left.append("head counts") }
+            if session.pendingDeepLink != nil { left.append("link") }
+            return left
+        }
+    }
+
+    /// Signing out and a changed member go through the same clean-up (`AppSession.forgetMember`).
+    func testAChangedMemberLeavesTheSameNothingBehindAsSigningOut() async throws {
+        let joined = try await harness(), afterJoin = try fillMemberStores(joined.session)
+        XCTAssertGreaterThanOrEqual(afterJoin().count, 4, "the stores are filled")
+        await join(joined.session, joined.wire, as: 9)
+        XCTAssertEqual(joined.session.account?.id, 9); XCTAssertEqual(afterJoin(), [])
+
+        let left = try await harness(), afterLogout = try fillMemberStores(left.session)
+        await left.session.logout()
+        XCTAssertNil(left.session.account); XCTAssertEqual(afterLogout(), [])
+    }
+
+    func testTheSameMemberKeepsTheirWaitingWork() async throws {
+        let (session, _, wire) = try await harness(), left = try fillMemberStores(session)
+        await join(session, wire, as: 7)
+        XCTAssertEqual(session.account?.id, 7)
+        XCTAssertTrue(left().contains("head counts")); XCTAssertTrue(left().contains("ticket titles"))
+        await session.logout()
+        XCTAssertEqual(left(), [])
+    }
+
+    /// The server closes an account that looks empty to it; its drafts are only on this phone.
+    func testStoriesOfTheClosedAccountStayReachable() async throws {
+        let (session, _, wire) = try await harness(), id = "phone-link-" + UUID().uuidString
+        let closed = try Studio2DraftStore(accountID: "7"), kept = try Studio2DraftStore(accountID: "9")
+        addTeardownBlock { try? closed.delete(id); try? kept.delete(id) }
+        try closed.save(Studio2Draft(id: id, title: "draft"))
+        await join(session, wire, as: 9)
+        XCTAssertEqual(try kept.load(id)?.title, "draft"); XCTAssertNil(try closed.load(id))
     }
 
     /// The server ends the old sign-in before its answer arrives, so an unrelated 401 in between is not a sign-out.

@@ -34,6 +34,8 @@ import CoreMotion
     /// Stage analytics codes. Nil until the play host passes the current node.
     var analyticsNodeID: Int? = nil
     var analyticsKit: String? = nil
+    /// r17 #10: opens Maps to the stop. Nil hides the free "can't find the place" row.
+    var openDirections: (() -> Void)? = nil
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
@@ -98,6 +100,8 @@ import CoreMotion
                         PlayHintChargeSection(charge: $charge) { useCharged($0) }
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         if let teamPool, teamPool.isVisible { TeamPoolHintSection(model: teamPool) }
+                        // r17 #10: "can't find the place" is free directions, kept apart from the paid ladder.
+                        if model.directionAvailable, let openDirections { directionRow(openDirections) }
                         CYScreenOfflineWriteBanner(
                             routes: ["/api/play/help/use", "/api/play/help/skip"],
                             session: offlineWriteSession.session
@@ -129,9 +133,8 @@ import CoreMotion
             if let level = confirmLevel, let row = model.row(level) {
                 CYModal(
                     title: appLocalized(String.LocalizationValue(stringLiteral: row.typeLabelKey), locale: locale),
-                    message: row.state == .cost
-                        ? appLocalized("playHelp.confirm.cost \(row.cost)", locale: locale)
-                        : appLocalized("playHelp.confirm.free", locale: locale),
+                    // r17 #9: the price first when charged; the answer also says this stop scores 0.
+                    message: row.confirmText(locale: locale),
                     cancelTitle: appLocalized("playHelp.cancel", locale: locale),
                     confirmTitle: appLocalized("playHelp.view", locale: locale),
                     confirmIdentifier: "playHelp.confirm",
@@ -139,6 +142,11 @@ import CoreMotion
                     onCancel: { confirmLevel = nil },
                     onConfirm: {
                         confirmLevel = nil
+                        // r17 #9: a free ANSWER row confirmed its zero score; it still charges like every free unlock.
+                        if row.state == .free, !row.pending {
+                            charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge)
+                            return
+                        }
                         Task {
                             await SessionOfflineSyncModel.shared.performWriteOptIn(
                                 environmentSession: offlineWriteSession.session,
@@ -195,6 +203,8 @@ import CoreMotion
                         // MP play-help.wxss:86: a gated or unavailable row dims its name (`.is-off .tb-name`).
                         Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body)
                             .foregroundStyle(row.state == .gated || row.state == .unavailable ? CYColor.textSecondary : CYColor.textPrimary)
+                        // r17 #10 ladder v2: level and topic exactly as the server sends them (「去哪看 · 地点」).
+                        if let tag = row.tag { Text(verbatim: tag).cyText(.meta).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("playHelp.tag.\(row.level)") }
                         if let charged = row.chargedPoints, charged > 0 {
                             Group {
                                 if let balance = row.balanceAfter { Text("playHelp.charged \(charged) \(balance)") }
@@ -258,9 +268,11 @@ import CoreMotion
         switch row.state {
         case .review: return Text("playHelp.review")
         case .gated: return Text("playHelp.gated")
-        case .free: return Text("playHelp.free")
+        case .free: return row.arrivalFree ? Text("playHelp.arrivalFree") : Text("playHelp.free")
         case .cost: return Text("playHelp.cost \(row.cost)")
         case .unavailable: return Text("playHelp.unavailable")
+        // r17 #9: server sentence (「先试一次或 60 秒后」); older servers never send `.locked`.
+        case .locked: return row.lockText.map { Text(verbatim: $0) } ?? Text("playHelp.locked")
         }
     }
 
@@ -299,6 +311,22 @@ import CoreMotion
             .frame(height: 0.5)
             .padding(.leading, CYDS.Space.x4)
             .accessibilityHidden(true)
+    }
+
+    private func directionRow(_ open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            HStack {
+                Label { Text("playHelp.direction") } icon: { Image(systemName: "location.north.circle") }
+                    .cyText(.body).foregroundStyle(CYColor.textPrimary)
+                Spacer()
+                Text("playHelp.direction.free").cyText(.label).foregroundStyle(CYColor.textSecondary)
+            }
+            .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
+            .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("playHelp.direction")
     }
 
     private var skipRow: some View {
@@ -401,6 +429,8 @@ import CoreMotion
         // MP play-help-panel.js:268 (L02-078): 「重看」 on a row that already shows its content sends nothing.
         if row.state == .review, row.content != nil, !row.pending { return }
         // MP wave2 play-help-panel.js:274-281: every free first unlock charges first; a paid one confirms its cost.
+        // r17 #9: the ANSWER level first confirms "this stop scores 0" (free) or its price (paid); a free one then charges.
+        if row.state == .free, !row.pending, row.isAnswer { confirmLevel = row.level; return }
         if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level }
         else { Task { await model.use(row.level) } }
@@ -444,6 +474,7 @@ import CoreMotion
         case .bonus: return Text("playHelp.receipt.bonus")
         case .helpDeduction: return Text("playHelp.receipt.helpDeduction")
         case .skipDeduction: return Text("playHelp.receipt.skipDeduction")
+        case .wrongDeduction: return Text("playHelp.receipt.wrongDeduction")
         case .netScore: return Text("playHelp.receipt.net")
         case .pointsCharged: return Text("playHelp.receipt.points")
         case .level(let level, let type, _, _):
@@ -460,7 +491,7 @@ import CoreMotion
         case .notScored: return Text("playHelp.receipt.notScored")
         case .baseScore(let value), .netScore(let value): return Text(verbatim: String(value))
         case .bonus(let value): return Text(verbatim: "+" + String(value))
-        case .helpDeduction(let value), .skipDeduction(let value): return Text(verbatim: "-" + String(value))
+        case .helpDeduction(let value), .skipDeduction(let value), .wrongDeduction(let value): return Text(verbatim: "-" + String(value))
         case .pointsCharged(let value): return Text("playHelp.points \(value)")
         case .level(_, _, let free, let points):
             if free { return Text("playHelp.free") }
@@ -559,4 +590,16 @@ import CoreMotion
         }
     }
     func stop() { if manager.isAccelerometerActive { manager.stopAccelerometerUpdates() } }
+}
+
+extension PlayHelpRow {
+    /// First-unlock confirm text, shared by the play ladder and the native game hint sheet.
+    func confirmText(locale: Locale) -> String {
+        switch confirmMessage {
+        case .free: return appLocalized("playHelp.confirm.free", locale: locale)
+        case .cost(let points): return appLocalized("playHelp.confirm.cost \(points)", locale: locale)
+        case .answer: return appLocalized("playHelp.confirm.answer", locale: locale)
+        case .answerCost(let points): return appLocalized("playHelp.confirm.answerCost \(points)", locale: locale)
+        }
+    }
 }

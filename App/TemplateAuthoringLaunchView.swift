@@ -36,11 +36,13 @@ extension AppSession {
                         .id(session.templateShelfViewIdentity)
                 } label: { Label("templateAuthor.mine", systemImage: "square.stack") }
                     .accessibilityIdentifier("templateAuthor.openMine")
+                #if DEBUG
                 NavigationLink {
                     PrefabPreviewView(store: session.prefabPreviewStore, identity: .preview,
                                       sessionRevision: session.sessionRevision, currentSession: { session.currentTemplateAuthoringSession })
                 } label: { Label("templateAuthor.prefab.title", systemImage: "book.pages") }
                     .accessibilityIdentifier("templateAuthor.openPrefab")
+                #endif
             }
         }.listStyle(.insetGrouped)
             .navigationTitle(Text("templateAuthor.title"))
