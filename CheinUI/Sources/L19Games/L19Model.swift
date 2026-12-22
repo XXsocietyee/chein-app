@@ -1018,6 +1018,8 @@ final class L19Session: ObservableObject {
     /// 章节 row: the player opens that chapter.
     func openLiveChapter(_ id: Int) {
         guard liveChapterRead(id) != nil, liveStop == nil else { return }
+        // Opened by hand: a waiting copy of the same chapter must not open again after Close.
+        chapterUnlocks.opened(id)
         liveChapter = L19LiveChapterRef(id: id)
         pulse()
     }

@@ -98,6 +98,11 @@ public struct L19ChapterUnlocks: Sendable, Equatable {
         return id
     }
 
+    /// The player opened this chapter from 章节: if it was waiting, it no longer opens by itself after Close.
+    public mutating func opened(_ id: Int) {
+        if waiting == id { waiting = nil }
+    }
+
     /// Another account or content version: start again (the next read only learns).
     public mutating func reset() {
         known = nil

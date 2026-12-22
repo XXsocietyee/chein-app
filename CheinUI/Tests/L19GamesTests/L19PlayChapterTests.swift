@@ -64,6 +64,21 @@ import Testing
         #expect(unlocks.waiting == nil)
     }
 
+    // Owner review on #771 (6b27dcace): a waiting chapter opened by hand from 章节 does not open again after Close.
+    @Test func waitingChapterOpenedFromListDoesNotOpenAgain() {
+        var unlocks = L19ChapterUnlocks()
+        unlocks.read([chapter(1), chapter(2, open: false), chapter(3, open: false)])
+        unlocks.read([chapter(1), chapter(2), chapter(3, open: false)])
+        #expect(unlocks.waiting == 2)
+        unlocks.opened(2)
+        #expect(unlocks.waiting == nil)
+        #expect(unlocks.take(pageFree: true) == nil)
+        // Opening another chapter by hand leaves the waiting one alone.
+        unlocks.read([chapter(1), chapter(2), chapter(3)])
+        unlocks.opened(1)
+        #expect(unlocks.take(pageFree: true) == 3)
+    }
+
     @Test func twoUnlocksAtOnceOpenOnlyTheNewest() {
         var unlocks = L19ChapterUnlocks()
         unlocks.read([chapter(1), chapter(2, open: false), chapter(3, open: false)])
