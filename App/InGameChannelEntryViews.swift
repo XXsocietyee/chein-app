@@ -19,7 +19,7 @@ import SwiftUI
     }
 
     func refresh(scope: InGameChannelScope, host: InGameChannelHost?) async {
-        guard let host, host.reader.isSummaryConfigured, host.reader.identity != nil, scope.isValid else {
+        guard let host, host.reader.isSummaryConfigured, host.reader.identity != nil, case .team = scope, scope.isValid else {
             summary = nil
             summaryStale = false
             return
@@ -38,7 +38,7 @@ import SwiftUI
 
     func open(scope: InGameChannelScope, host: InGameChannelHost?) async {
         guard !isOpening else { return }
-        guard let host, host.reader.isConfigured, host.reader.identity != nil, scope.isValid else {
+        guard let host, host.reader.isConfigured, host.reader.identity != nil, case .team = scope, scope.isValid else {
             errorMessage = ""
             return
         }
@@ -153,7 +153,7 @@ import SwiftUI
     @StateObject private var model = InGameChannelEntryModel()
 
     var body: some View {
-        if let host, host.reader.isConfigured, host.reader.identity != nil, scope.isValid {
+        if let host, host.reader.isConfigured, host.reader.identity != nil, case .team = scope, scope.isValid {
             Button {
                 Task { await model.open(scope: scope, host: host) }
             } label: {
@@ -188,7 +188,7 @@ import SwiftUI
     @StateObject private var model = InGameChannelEntryModel()
 
     var body: some View {
-        if let host, host.reader.isConfigured, host.reader.identity != nil, scope.isValid {
+        if let host, host.reader.isConfigured, host.reader.identity != nil, case .team = scope, scope.isValid {
             Button {
                 Task { await model.open(scope: scope, host: host) }
             } label: {

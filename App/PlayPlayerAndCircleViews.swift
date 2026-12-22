@@ -31,6 +31,11 @@ import SwiftUI
         default: return "star"
         }
     }
+    private var followsTeam: Bool {
+        scenePhase == .active && canAct && model.projection?.status == "RUNNING"
+            && evidenceTarget == nil && focusedNode == nil && !actionReview.hasDraft
+            && submissionReadback?.canRefresh == true
+    }
     var body: some View {
         let ticket = sameModel ? actionReview.capture() : nil
         ScrollViewReader { proxy in
@@ -183,7 +188,18 @@ import SwiftUI
                 if phase == "ready" { teamReadback?.acceptFreshRead() }
                 if phase == "ready" { leaderboardReadback?.acceptFreshRead() }
             }
-            .onChange(of: model.projection) { _, _ in
+            .task(id: followsTeam) {
+                while followsTeam && !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    guard followsTeam else { return }
+                    await model.refreshTeam()
+                }
+            }
+            .onChange(of: model.projection) { old, new in
+                if let old, old.sessionID != new?.sessionID || old.teamID != new?.teamID {
+                    actionReview.clearVisit()
+                    evidenceTarget = nil; focusedNode = nil; submitToast = nil
+                }
                 teamReadback?.acceptFreshRead()
                 leaderboardReadback?.acceptFreshRead()
             }

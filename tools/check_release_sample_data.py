@@ -36,7 +36,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 sys.path.insert(0, str(TOOLS_DIR))
 
-from check_release_excludes import release_active, release_swift_sources  # noqa: E402
+from check_release_excludes import DEBUG_ONLY_RESOURCE_FOLDERS, release_active, release_swift_sources  # noqa: E402
 
 BASELINE = ROOT / "tools/release_sample_data_baseline.json"
 
@@ -173,10 +173,16 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     counts, examples = scan(args.root)
+    # Sample stories (city play, owner 12-22) are bundled resources, not Swift: they must stay Debug only.
+    _, excluded = release_swift_sources(args.root)
+    resource_failures = [f"{folder}: sample stories would ship in Release (not in the Release EXCLUDED_SOURCE_FILE_NAMES)"
+                         for folder in DEBUG_ONLY_RESOURCE_FOLDERS
+                         if any((args.root / folder).glob("*")) and Path(folder).name not in excluded]
     if args.write:
         write_baseline(args.baseline, counts)
     baseline = load_baseline(args.baseline)
     failures, lowered = compare(counts, baseline, examples)
+    failures = resource_failures + failures
     total = sum(sum(f.values()) for f in counts.values())
     if failures:
         print("FAIL release sample data (new hard-coded demo data in Release code):")

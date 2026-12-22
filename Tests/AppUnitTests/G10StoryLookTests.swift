@@ -120,6 +120,61 @@ import UIKit
         XCTAssertNil(other?.look)
     }
 
+    func testReaderCannotLeakPresentationAcrossReleasesOrAccounts() throws {
+        var owner = PlayThemeFactsStore.Owner(accountID: 7, epoch: 1)
+        let store = PlayThemeFactsStore { owner }
+        store.accept(try result(#","publishedConfigVersion":2,"look":{"style":"PAPER"},"topicAiGenerated":true,"productType":1,"topicCover":"https://example.com/2.jpg""#))
+        let same = PlayThemePresentationFacts.resolve(result: try result(#","publishedConfigVersion":2"#), reader: store)
+        XCTAssertEqual(same?.look?.style, .paper)
+        XCTAssertEqual(same?.aiGenerated, true)
+        XCTAssertEqual(same?.productType, 1)
+        XCTAssertNotNil(same?.coverURL)
+        for extra in ["", #","publishedConfigVersion":3"#, #","publishedConfigVersion":2,"contentSnapshotVersion":2"#] {
+            let other = PlayThemePresentationFacts.resolve(result: try result(extra), reader: store)
+            XCTAssertNil(other?.look)
+            XCTAssertNil(other?.productType)
+            XCTAssertNil(other?.coverURL)
+            XCTAssertEqual(other?.aiGenerated, false)
+        }
+        owner = .init(accountID: 8, epoch: 2)
+        XCTAssertNil(store.facts(topicID: 71))
+    }
+
+    func testAllGameSectionsResolveEveryThemeSkin() {
+        let kinds = PlayKitScreenKind.allCases
+        XCTAssertTrue(kinds.allSatisfy { NativeGameKits.covers($0) })
+        let sections = Set(PlayClientCapabilities.gameSections(nativeGames: true))
+        var skins = Dictionary(uniqueKeysWithValues: kinds.map {
+            ("game." + $0.rawValue.lowercased(), NativeGameSkin.name(for: $0))
+        })
+        skins["game.hangman"] = .qadark
+        XCTAssertEqual(Set(skins.keys), sections)
+        for style in CYThemeLook.Style.allCases {
+            let look = CYThemeLook(style: style)
+            for (section, name) in skins {
+                let skin = NativeGameSkin.resolve(name, look: look)
+                let context = "\(style.rawValue) \(section)"
+                XCTAssertEqual(skin.bg, look.colors.bg, context)
+                XCTAssertEqual(skin.ink, look.colors.ink, context)
+                XCTAssertEqual(skin.accent, look.colors.a, context)
+                XCTAssertEqual(skin.ok, NativeGameSkin.success, context)
+                XCTAssertNotEqual(skin.ink, skin.bg, context)
+            }
+        }
+    }
+
+    func testCreatorKeepsDraftIdentityWhenNativeGamesAreDisabled() throws {
+        for enabled in [true, false] {
+            let items = TemplateGameplayPickerSheet.catalogItems(current: .manual, nativeGames: enabled)
+            for id in ["barter", "mixer"] {
+                let item = try XCTUnwrap(items.first { $0.id == id })
+                XCTAssertEqual(item.isInfoOnly, !enabled)
+                if enabled { XCTAssertEqual(item.payload, .namedSection(id)) }
+            }
+            XCTAssertEqual(items.first { $0.id == "sort" }?.isInfoOnly, false)
+        }
+    }
+
     func testServerFactsMapOneToOne() throws {
         let nodes = try result(#","topicAiGenerated":true,"productType":1,"look":{"style":"PAPER","transition":"INK","storyFont":"KAI"}"#)
         let facts = PlayThemePresentationFacts(server: nodes.themeFacts)

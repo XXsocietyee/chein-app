@@ -102,6 +102,25 @@ import FoundationNetworking
         }
         XCTAssertThrowsError(try OwnedTemplateConfigurationSnapshot(response: response(["future": String(repeating: "x", count: 1_048_576)]), requestedID: id, accountID: 7))
     }
+    func testOwnedGameplayRechecksOwnerDraftDeletionAndReadApproval() async throws {
+        let base = URL(string: "https://example.test/native")!, wire = Wire()
+        let context = RuntimeDependencyContext(market: .china, baseURL: base, role: "player", session: try .init(accountID: 7, epoch: 1, namespace: "scope", token: "synthetic"))
+        let lease = try TemplateShelfReadApproval(context: context, expiresAt: Date().addingTimeInterval(600))
+        let transport = TemplateShelfReadTransport(configuration: try .init(baseURL: base), http: wire, approval: lease, current: { context })
+        wire.bytes = try response(["draftStatus": 0, "delFlag": 0])
+        let choice = try await transport.ownedGameplay(id)
+        XCTAssertEqual(choice.row.id, id)
+        for bad in [["memberId": 8], ["id": 102], ["draftStatus": 1], ["delFlag": 1], ["validationMethod": 99]] {
+            wire.bytes = try response(["draftStatus": 0, "delFlag": 0].merging(bad) { _, new in new })
+            do { _ = try await transport.ownedGameplay(id); XCTFail("Invalid gameplay reference accepted") }
+            catch ProjectStoryTemplateError.invalidResponse, ProjectStoryTemplateError.unsupported {}
+        }
+        lease.revoke()
+        let count = wire.requests.count
+        do { _ = try await transport.ownedGameplay(id); XCTFail("Revoked shelf accepted") }
+        catch APIError.notConfigured {}
+        XCTAssertEqual(wire.requests.count, count)
+    }
     func testHostRevocationClearsOwnerSnapshotWithoutGivingAnyWriteCapability() async throws {
         let base = URL(string: "https://example.test/native")!, wire = Wire()
         wire.bytes = try response(["validationMethod": 7, "sensorType": "still", "sensorConfig": #"{"durationSec":5}"#])

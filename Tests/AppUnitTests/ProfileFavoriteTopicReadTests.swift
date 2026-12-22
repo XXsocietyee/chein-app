@@ -138,18 +138,25 @@ import UIKit
         await until { probe.rootAppearances > 0 }
         XCTAssertGreaterThan(probe.rootAppearances,0);XCTAssertTrue(h.wire.requests.isEmpty)
         XCTAssertTrue(owner.open(selected,scope:scope))
-        await until { h.wire.paths.contains("info-to-user") }
+        let nav = try XCTUnwrap(navigationController(sceneWindow.window.rootViewController))
+        await until { h.wire.paths.contains("info-to-user") && probe.detailAppearances > 0 &&
+            nav.viewControllers.count > 1 && nav.transitionCoordinator == nil }
+        let detailController = try XCTUnwrap(nav.topViewController)
+        let depth = nav.viewControllers.count, disappearances = probe.detailDisappearances
         XCTAssertTrue(h.wire.paths.contains("info-to-user"));XCTAssertEqual(probe.readerCreations,1)
         probe.trace.record("test.cover.request")
         try await openChapter(in: sceneWindow.window)
-        await until { probe.childAppearances > 0 }
+        await until {
+            probe.childAppearances > 0 && probe.detailDisappearances > disappearances &&
+                nav.viewControllers.count == depth + 1 && nav.transitionCoordinator == nil
+        }
         XCTAssertGreaterThan(probe.childAppearances,0);XCTAssertGreaterThan(probe.detailDisappearances,0)
         XCTAssertTrue(selected.isCurrent);XCTAssertEqual(owner.selection?.id,selected.id)
         probe.trace.record("test.return.request")
-        let nav = try XCTUnwrap(navigationController(sceneWindow.window.rootViewController))
+        let appearances = probe.detailAppearances
         XCTAssertGreaterThan(nav.viewControllers.count, 2)
         XCTAssertNotNil(nav.popViewController(animated: false))
-        await until { probe.detailAppearances >= 2 }
+        await until { nav.topViewController === detailController && nav.transitionCoordinator == nil && probe.detailAppearances > appearances }
         XCTAssertGreaterThanOrEqual(probe.detailAppearances,2);XCTAssertEqual(probe.readerCreations,1);XCTAssertTrue(reader.isConfigured)
         XCTAssertTrue(h.wire.paths.allSatisfy{$0=="info-to-user"})
         probe.trace.record("test.root.remove")
@@ -169,21 +176,18 @@ import UIKit
     }
 
     /// Sheet and push callbacks land on run-loop turns. Task.sleep does not return to that loop on the iOS 27 host.
-    private func until(_ ready: () -> Bool) async {
+    private func until(line: UInt = #line, _ ready: () -> Bool) async {
         for _ in 0..<100 where !ready() {
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             try? await Task.sleep(for: .milliseconds(20))
         }
+        XCTAssertTrue(ready(), "Topic navigation did not settle", line: line)
     }
     private func openChapter(in window: UIWindow) async throws {
         await until { find("favorite.topic.chapter.cover", in: window) != nil }
         let target = try XCTUnwrap(find("favorite.topic.chapter.cover", in: window))
         if let control = target as? UIControl { control.sendActions(for: .touchUpInside) }
         else { XCTAssertTrue(target.accessibilityActivate()) }
-        await until { probeChildAppeared(in: window) }
-    }
-    private func probeChildAppeared(in window: UIWindow) -> Bool {
-        navigationController(window.rootViewController)?.viewControllers.count ?? 0 > 2
     }
     private func find(_ id: String, in window: UIWindow) -> NSObject? {
         var seen = Set<ObjectIdentifier>()
@@ -227,6 +231,7 @@ import UIKit
                     ProfileFavoriteTopicNavigationLayer(owner:owner) { selected in
                         VStack {
                             ProfileFavoriteTopicDestination(selection:selected,session:session,navigationOwner:owner,makeReader:{probe.trace.record("detail.reader.create");probe.readerCreations += 1;return reader})
+                                .onAppear{probe.trace.record("detail.appear");probe.detailAppearances += 1}.onDisappear{probe.trace.record("detail.disappear");probe.detailDisappearances += 1}
                             // The chapter stays a child link. A stack destination on this row can replace the detail.
                             NavigationLink {
                                 TopicChapterView(chapter:chapter,reader:reader,scope:reader.scope).onAppear{probe.trace.record("chapter.appear");probe.childAppearances += 1}.onDisappear{probe.trace.record("chapter.disappear")}
@@ -234,7 +239,6 @@ import UIKit
                                 Text("Open chapter").accessibilityIdentifier("favorite.topic.chapter.cover")
                             }
                         }
-                        .onAppear{probe.trace.record("detail.appear");probe.detailAppearances += 1}.onDisappear{probe.trace.record("detail.disappear");probe.detailDisappearances += 1}
                     }
                 }
             }.onAppear{probe.trace.record("root.appear");owner.appear(scope:scope,foreground:true);probe.rootAppearances += 1}.onDisappear{probe.trace.record("root.disappear");owner.disappear()}

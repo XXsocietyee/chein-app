@@ -8,17 +8,19 @@ import FoundationNetworking
 @MainActor final class WorkshopLibraryReadRejectionRecoveryTests: XCTestCase {
     final class Wire: HTTPTransport {
         var response: (Data, Int) = (Data(), 401)
-        var requests = 0, pause = false, failNetwork = false
+        var requests = 0, failNetwork = false
+        var suspended: XCTestExpectation?
         var pending: CheckedContinuation<(Data, Int), Never>?
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             requests += 1
             if failNetwork { throw URLError(.timedOut) }
-            if pause { return await withCheckedContinuation { pending = $0 } }
+            if let suspended {
+                return await withCheckedContinuation { continuation in
+                    pending = continuation
+                    suspended.fulfill()
+                }
+            }
             return response
-        }
-        func wait() async {
-            for _ in 0..<1000 { if pending != nil { return }; await Task.yield() }
-            XCTFail("Expected synthetic suspended read")
         }
         func release401() { let old = pending; pending = nil; old?.resume(returning: (Data(), 401)) }
     }
@@ -111,10 +113,15 @@ import FoundationNetworking
     }
     func testLate401CannotRetireNewOwnedPresentation() async throws {
         let wire = Wire(), (browser, lease) = try owned(wire), old = try XCTUnwrap(browser.presentList())
-        wire.pause = true
+        let suspended = expectation(description: "First list read has installed its continuation")
+        wire.suspended = suspended
         let action = try XCTUnwrap(old.offer()), task = Task { await browser.load(action: action) }
-        await wire.wait(); browser.leaveList(old, closing: true)
-        let fresh = try XCTUnwrap(browser.presentList()); wire.pause = false
+        await fulfillment(of: [suspended], timeout: 10)
+        wire.suspended = nil
+        defer { wire.release401() }
+        guard wire.pending != nil else { return XCTFail("First read never suspended") }
+        browser.leaveList(old, closing: true)
+        let fresh = try XCTUnwrap(browser.presentList())
         wire.response = try WorkshopOwnedTestData.response(WorkshopOwnedTestData.page())
         await browser.load(action: try XCTUnwrap(fresh.offer()))
         wire.release401(); await task.value

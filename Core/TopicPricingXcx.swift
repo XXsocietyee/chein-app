@@ -114,7 +114,9 @@ public enum TopicPricingXcx {
     /// amounts are `unknownMoney`, never `0`. The page paints `¥` in front of this body.
     public static func moneyText(_ raw: String?) -> String {
         let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmed.isEmpty, let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) else { return unknownMoney }
+        // An absent quote must remain distinguishable from a confirmed zero price: only a plain decimal is a price.
+        guard trimmed.range(of: #"^[+-]?[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil,
+              let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) else { return unknownMoney }
         return moneyText(decimal: value)
     }
 

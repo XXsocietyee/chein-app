@@ -1,3 +1,4 @@
+import L01Frame
 import CheinApp
 import CheinRoute
 import CheinDesign
@@ -42,12 +43,22 @@ struct QuestifyApp: App {
                 appRoot
                 #endif
             }
+            .environment(\.localEpisode, localEpisode)
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .cheinAppUpdateCover(lang: CheinNativeUI.lang(storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
             .cheinAccentTint()
         }
+    }
+
+    /// City play: the radio row on home exists only while `CityPlaySwitch` is on (Debug). Release passes nil,
+    /// so `L01HomeA1` draws no row and no gap, and nothing else opens the radio, its duet or the local studio.
+    private var localEpisode: (@MainActor () -> AnyView)? { Self.localEpisode() }
+
+    static func localEpisode(switchOn: Bool = CityPlaySwitch.compiledOn) -> (@MainActor () -> AnyView)? {
+        guard CityPlaySwitch.admits(.radioRow, switchOn: switchOn) else { return nil }
+        return { AnyView(RadioEpisodeView()) }
     }
 
     @ViewBuilder private var appRoot: some View {
@@ -366,6 +377,10 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // NativeSessionDestination's `.environmentObject(session)`. Injecting the session at the shell root gives every
             // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
             .environmentObject(session)
+            .environment(\.studioRemotePreview, StudioRemotePreviewView.destination(session))
+            #if DEBUG
+            .environment(\.studioVault, StudioRemoteAPI(session))
+            #endif
             .modifier(NativeSessionServices(session: session))
             .modifier(CityRetentionRootModifier(session: session)) // r17-L16 festival overlay, daily lesson, author funnel, 遇到问题
             .modifier(SessionRestorationRetryAlert(session: session))

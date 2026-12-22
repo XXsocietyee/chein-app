@@ -34,6 +34,8 @@ Current baseline (SHAs, branches, CI runs, TestFlight build): [docs/questify-202
 | `ios-tests-hosted.yml` | Manual; nightly on the default branch | CheinUI package tests, `swift test` CoreTests, AppUnitTests shards 01–04 on GitHub-hosted `macos-26` |
 | `ios-ci.yml` | Manual; PRs to `rc/**` | Self-hosted `xcode-27` runner |
 
+[Theme creation and play](docs/questify-2026/THEME-RUNTIME.md)
+
 Test triage: [docs/questify-2026/TEST-TRIAGE.md](docs/questify-2026/TEST-TRIAGE.md).
 Crash/hang reporting: [docs/questify-2026/METRICKIT.md](docs/questify-2026/METRICKIT.md).
 Release and TestFlight: [docs/release/LAUNCH-STATUS.md](docs/release/LAUNCH-STATUS.md), [docs/release/TESTFLIGHT.md](docs/release/TESTFLIGHT.md).

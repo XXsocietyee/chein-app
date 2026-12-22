@@ -118,14 +118,25 @@ import UIKit
     func testActualDetailPushAndBackUseOriginalTargetWithoutHiddenParentRead() async throws {
         let state = OfficialTaskLifetimeHostState(), scene = try HostedNavigationSceneWindow(); defer { scene.retire() }
         mount(state, in: scene.window); try await tap("roam.tasks.event.71", in: scene.window)
-        try await waitFor { state.official.details == [71] && self.find("official.detail.content", in: scene.window) != nil }
-        state.phase = .background; try await Task.sleep(for: .milliseconds(150)); state.phase = .active
-        try await Task.sleep(for: .milliseconds(150))
+        let nav = try XCTUnwrap(navigation(scene.window.rootViewController))
+        try await waitFor {
+            state.listHidden && nav.viewControllers.count > 1 && nav.transitionCoordinator == nil
+                && state.official.details == [71] && self.find("official.detail.content", in: scene.window) != nil
+        }
+        let detail = try XCTUnwrap(nav.topViewController)
+        state.phase = .background
+        try await waitFor { state.appliedPhase == .background }
+        state.phase = .active
+        try await waitFor {
+            state.appliedPhase == .active && state.listHidden
+                && nav.visibleViewController === detail && nav.transitionCoordinator == nil
+                && self.find("official.detail.content", in: scene.window) != nil
+        }
         XCTAssertEqual(state.official.calls, ["all", "mine"])
         XCTAssertNotNil(find("official.detail.content", in: scene.window), "The original accepted detail must not lose its snapshot")
         state.official.rowID = 91
-        let nav = try XCTUnwrap(navigation(scene.window.rootViewController)); XCTAssertNotNil(nav.popViewController(animated: false))
-        try await waitFor { self.find("roam.tasks.event.91", in: scene.window) != nil }
+        XCTAssertTrue(nav.popViewController(animated: false) === detail)
+        try await waitFor { !state.listHidden && self.find("roam.tasks.event.91", in: scene.window) != nil }
         XCTAssertEqual(state.official.calls, ["all", "mine", "all", "mine"]); XCTAssertTrue(state.official.details.allSatisfy { $0 == 71 })
     }
     func testActualSameScopeReaderReplacementCannotRetainOldViewModel() async throws {
@@ -208,6 +219,8 @@ import UIKit
     @Published var official = OfficialTaskLifetimeOfficial()
     @Published var phase: ScenePhase = .active
     @Published var revision = 0
+    var listHidden = false
+    var appliedPhase: ScenePhase?
 }
 @MainActor private struct OfficialTaskLifetimeHost: View {
     @ObservedObject var state: OfficialTaskLifetimeHostState
@@ -215,8 +228,13 @@ import UIKit
         let _ = state.revision
         // The app remounts this page per session revision (`SessionRoamOfficialTasksDestination` `.id(session.sessionRevision)`).
         // Without it SwiftUI sees the same reader references, skips the page body and never re-derives the signed-out owner.
-        NavigationStack { RoamOfficialTasksView(roamReader: state.roam, reader: state.official).id(state.revision) }
+        NavigationStack {
+            RoamOfficialTasksView(roamReader: state.roam, reader: state.official).id(state.revision)
+                .onAppear { state.listHidden = false }
+                .onDisappear { state.listHidden = true }
+        }
             .environment(\.scenePhase, state.phase).environment(\.locale, Locale(identifier: "en_US"))
+            .onChange(of: state.phase) { _, phase in state.appliedPhase = phase }
     }
 }
 @MainActor private final class OfficialTaskLifetimeRoam: RoamExperienceReading {

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>NSBonjourServices</key><array><string>_cy-radio-duet._tcp</string></array>
+    <key>QuestifyMarket</key><string>$(QUESTIFY_MARKET)</string>
+    <key>QuestifyAPIBaseURL</key><string>$(QUESTIFY_API_BASE_URL)</string>
+    <key>QuestifySessionRealm</key><string>$(QUESTIFY_SESSION_REALM)</string>
+    <key>QuestifyAlipayAppScheme</key><string>$(QUESTIFY_ALIPAY_APP_SCHEME)</string>
+    <key>QuestifyCityGameRegion</key><string>$(QUESTIFY_CITY_GAME_REGION)</string>
+    <key>QuestifyCityGamesPreview</key><string>$(QUESTIFY_CITY_GAMES_PREVIEW)</string>
+    <key>QuestifyDeploymentEnvironment</key><string>$(QUESTIFY_DEPLOYMENT_ENVIRONMENT)</string>
+    <key>QuestifyWeChatAppID</key><string>$(QUESTIFY_WECHAT_APP_ID)</string>
+    <key>QuestifyWeChatUniversalLink</key><string>$(QUESTIFY_WECHAT_UNIVERSAL_LINK)</string>
+    <key>QuestifyWeChatPayMerchantID</key><string>$(QUESTIFY_WECHAT_PAY_MERCHANT_ID)</string>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>QuestifyAppLinkDomain</key><string>$(QUESTIFY_APP_LINK_DOMAIN)</string>
+    <key>QuestifyICPFiling</key><string>$(QUESTIFY_ICP_FILING)</string>
+    <key>QuestifyAppStoreID</key><string>$(QUESTIFY_APP_STORE_ID)</string>
+    <key>QuestifyShareBaseURL</key><string>$(QUESTIFY_SHARE_BASE_URL)</string>
+    <key>QuestifySignupNoticeURL</key><string>$(QUESTIFY_SIGNUP_NOTICE_URL)</string>
+    <key>QuestifyWithdrawSupportWeChatID</key><string>$(QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID)</string>
+    <key>CYStampImageOrigins</key><string>$(QUESTIFY_IMAGE_ORIGINS)</string>
+    <key>CYWeatherKitEnabled</key><string>$(CY_WEATHERKIT_ENABLED)</string>
+    <key>CFBundleURLTypes</key><array>
+        <dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>weixin</string><key>CFBundleURLSchemes</key><array><string>$(QUESTIFY_WECHAT_APP_ID)</string></array></dict>
+        <dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>chein</string><key>CFBundleURLSchemes</key><array><string>chein</string></array></dict>
+        <dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>alipay-return</string><key>CFBundleURLSchemes</key><array><string>$(QUESTIFY_ALIPAY_RETURN_URL_SCHEME)</string></array></dict>
+    </array>
+    <key>CFBundleDocumentTypes</key><array>
+        <dict><key>CFBundleTypeName</key><string>3D model</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>com.pixar.universal-scene-description-mobile</string><string>com.apple.reality</string><string>org.khronos.glb</string></array></dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key><array>
+        <dict><key>UTTypeIdentifier</key><string>org.khronos.glb</string><key>UTTypeDescription</key><string>glTF Binary</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.3d-content</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>glb</string></array><key>public.mime-type</key><array><string>model/gltf-binary</string></array></dict></dict>
+    </array>
+    <key>LSSupportsOpeningDocumentsInPlace</key><false/>
+    <key>LSApplicationQueriesSchemes</key><array><string>weixin</string><string>weixinULAPI</string><string>weixinURLParamsAPI</string><string>alipay</string><string>alipays</string><string>iosamap</string><string>baidumap</string></array>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>Save your first stamp photo, a walk card, a medal card, a city stamp slip, a club game code, or a game picture to Photos when you choose to save it to Photos.</string>
+    <key>NSSupportsLiveActivities</key><true/>
+    <key>UIAppFonts</key><array><string>NotoSerifSC-Regular.otf</string><string>NotoSerifSC-Bold.otf</string><string>CYWenKai-Regular.ttf</string></array>
+    <key>UIBackgroundModes</key><array><string>location</string></array>
+    <key>UIUserInterfaceStyle</key><string>Dark</string>
+    <key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBackground</string><key>UIImageName</key><string>LaunchMark</string></dict>
+</dict></plist>

@@ -66,16 +66,46 @@ import UIKit
 
     private func openRouteAndReturn(in window: UIWindow, rig r: AnniversaryHostRig, initialRequests: Int) async throws {
         XCTAssertEqual(r.wire.requests.count, initialRequests)
+        let navigation = try XCTUnwrap(navigation(in: window.rootViewController))
+        try await waitFor("Archive transition completes") {
+            navigation.transitionCoordinator == nil && navigation.topViewController?.viewIfLoaded?.window === window
+                && navigation.visibleViewController === navigation.topViewController
+        }
+        let archive = try XCTUnwrap(navigation.topViewController)
+        let archiveDepth = navigation.viewControllers.count
         try await tap("roam.tools.anniversary.openRoute", in: window)
         try await reveal("anniversary.host.topic.7001", in: window)
+        try await waitFor("Topic push completes and archive leaves the window") {
+            guard let topic = navigation.topViewController else { return false }
+            return navigation.viewControllers.count == archiveDepth + 1 && navigation.viewControllers.dropLast().last === archive
+                && navigation.visibleViewController === topic && navigation.transitionCoordinator == nil
+                && archive.viewIfLoaded?.window == nil && topic.viewIfLoaded?.window === window
+                && self.find("anniversary.host.topic.7001", in: window) != nil
+        }
         XCTAssertFalse(r.topics.isEmpty)
         XCTAssertTrue(r.topics.allSatisfy { $0 == "7001" }, "Use the exact topicID, never memoryID 31")
         XCTAssertEqual(r.wire.requests.count, initialRequests, "Opening the supplied destination is not a new archive read")
-        let navigation = try XCTUnwrap(navigation(in: window.rootViewController))
-        XCTAssertNotNil(navigation.popViewController(animated: false))
-        try await waitFor("Original return reloads the archive") {
-            r.wire.requests.count == initialRequests + 1 && self.find("roam.tools.anniversary.row", in: window) != nil
+        let topic = try XCTUnwrap(navigation.topViewController)
+        XCTAssertTrue(navigation.popViewController(animated: false) === topic)
+        func returned() -> Bool {
+            navigation.viewControllers.count == archiveDepth && navigation.topViewController === archive
+                && navigation.visibleViewController === archive && navigation.transitionCoordinator == nil
+                && archive.viewIfLoaded?.window === window && topic.viewIfLoaded?.window == nil
         }
+        func diagnostics() -> String {
+            let visible = ["row", "openRoute", "loading", "error", "empty"].filter {
+                self.find("roam.tools.anniversary." + $0, in: window) != nil
+            }
+            return "returned=\(returned()) depth=\(navigation.viewControllers.count)/\(archiveDepth) "
+                + "reads=\(r.wire.requests.count)/\(initialRequests + 1) visible=\(visible)"
+        }
+        try await waitFor("Original return reloads the archive", detail: diagnostics()) {
+            returned() && r.wire.requests.count == initialRequests + 1
+                && self.find("roam.tools.anniversary.row", in: window) != nil
+                && self.find("roam.tools.anniversary.openRoute", in: window) != nil
+                && self.find("roam.tools.anniversary.loading", in: window) == nil
+        }
+        XCTAssertEqual(r.wire.requests.count, initialRequests + 1)
         XCTAssertNil(find("anniversary.host.topic.7001", in: window))
         XCTAssertEqual(r.storage.writes, 0)
         XCTAssertTrue(r.wire.requests.allSatisfy {
@@ -117,19 +147,19 @@ import UIKit
         for child in view.subviews { if let picker = segment(in: child) { return picker } }
         return nil
     }
-    private func waitFor(_ message: String, _ condition: () -> Bool) async throws {
-        for _ in 0..<150 {
-            if condition() { return }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
-            try await Task.sleep(nanoseconds: 20_000_000)
+    private func waitFor(_ message: String, detail: @autoclosure () -> String = "",
+                         file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) async throws {
+        await hostedWait(timeout: 3, condition)
+        try Task.checkCancellation()
+        guard condition() else {
+            XCTFail(message + " " + detail(), file: file, line: line)
+            throw APIError.notConfigured
         }
-        XCTFail(message); throw APIError.notConfigured
     }
     private func reveal(_ id: String, in window: UIWindow) async throws {
         for _ in 0..<35 {
             if find(id, in: window) != nil { return }
             scroll(window)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             try await Task.sleep(nanoseconds: 40_000_000)
         }
         XCTFail("Original control not found: " + id + " " + hostedDiagnostics()); throw APIError.notConfigured

@@ -83,17 +83,40 @@ import UIKit
     func testActualDetailPushBackgroundAndBackKeepOriginalCurrentReaderAuthority() async throws {
         let state = EnrolledLifetimeHostState(), window = mount(state); defer { close(window) }
         try await tap("roam.chapters.row.1", in: window)
-        try await waitFor { state.tickets.details == [1] && self.find("ticketWallet.detail", in: window) != nil }
+        let nav = try XCTUnwrap(navigation(window.rootViewController))
+        func detailLoaded() -> Bool {
+            self.find("ticketWallet.detail", in: window) != nil && self.find("ticketWallet.present.open", in: window) != nil
+                && nav.visibleViewController?.viewIfLoaded?.window === window && nav.transitionCoordinator == nil
+        }
+        func diagnostics() -> String {
+            let visible = ["ticketWallet.detail", "ticketWallet.present.open", "ticketWallet.detail.loading",
+                           "roam.chapters.status.1", "roam.chapters.row.1"].filter { self.find($0, in: window) != nil }
+            return "depth=\(nav.viewControllers.count) hidden=\(state.listHidden) phase=\(String(describing: state.appliedPhase)) "
+                + "reads=\(state.tickets.reads) details=\(state.tickets.details.count) visible=\(visible)"
+        }
+        try await waitFor(detail: diagnostics()) {
+            state.listHidden && nav.viewControllers.count > 1 && nav.transitionCoordinator == nil
+                && state.tickets.details == [1] && detailLoaded()
+        }
+        let detail = try XCTUnwrap(nav.topViewController)
         XCTAssertNil(find("ticketWallet.play.open", in: window), "No fake play provider")
         state.phase = .background
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await waitFor(detail: diagnostics()) { state.appliedPhase == .background }
+        XCTAssertEqual(state.tickets.details, [1])
         state.phase = .active
-        try await waitFor { state.tickets.details.count == 2 }
+        try await waitFor(detail: diagnostics()) {
+            state.appliedPhase == .active && state.tickets.details == [1, 1]
+                && state.listHidden && nav.visibleViewController === detail && detailLoaded()
+        }
         XCTAssertEqual(state.tickets.reads, 1, "Pushed detail owns its current refresh; hidden list must not clear its source snapshot")
         XCTAssertNotNil(find("ticketWallet.detail", in: window))
         state.tickets.status = 3
-        let nav = try XCTUnwrap(navigation(window.rootViewController)); XCTAssertNotNil(nav.popViewController(animated: false))
-        try await waitFor { self.find("roam.chapters.status.1", in: window) != nil }
+        XCTAssertTrue(nav.popViewController(animated: false) === detail)
+        try await waitFor(detail: diagnostics()) {
+            !state.listHidden && nav.transitionCoordinator == nil && detail.viewIfLoaded?.window == nil
+                && self.find("roam.chapters.status.1", in: window) != nil
+        }
+        XCTAssertNil(find("roam.chapters.row.1", in: window))
         XCTAssertEqual(state.tickets.reads, 2); XCTAssertEqual(state.tickets.details, [1, 1])
     }
     func testActualSameScopeReaderReplacementDoesNotKeepOriginalViewModel() async throws {
@@ -134,19 +157,19 @@ import UIKit
         if let index = ownedScenes.firstIndex(where: { $0.window === window }) { ownedScenes.remove(at: index).retire(); return }
         window.isHidden = true; window.rootViewController = nil
     }
-    private func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<150 {
-            if condition() { return }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
-            try await Task.sleep(nanoseconds: 20_000_000)
+    private func waitFor(detail: @autoclosure () -> String = "", file: StaticString = #filePath, line: UInt = #line,
+                         _ condition: () -> Bool) async throws {
+        await hostedWait(timeout: 3, condition)
+        try Task.checkCancellation()
+        guard condition() else {
+            XCTFail("Original enrolled-topic control/read state did not settle. " + detail(), file: file, line: line)
+            throw APIError.notConfigured
         }
-        XCTFail("Original enrolled-topic control/read state did not settle" + " " + hostedDiagnostics()); throw APIError.notConfigured
     }
     private func tap(_ id: String, in window: UIWindow) async throws {
         for _ in 0..<35 {
             if find(id, in: window) != nil { break }
             scroll(window)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             try await Task.sleep(nanoseconds: 40_000_000)
         }
         let target = try XCTUnwrap(find(id, in: window))
@@ -188,6 +211,8 @@ import UIKit
     @Published var tickets = EnrolledLifetimeTickets()
     @Published var phase: ScenePhase = .active
     @Published var revision = 0
+    var listHidden = false
+    var appliedPhase: ScenePhase?
 }
 @MainActor private struct EnrolledLifetimeHost: View {
     @ObservedObject var state: EnrolledLifetimeHostState
@@ -195,8 +220,13 @@ import UIKit
         let _ = state.revision
         // The app remounts this page per session revision (`SessionRoamEnrolledChaptersDestination` `.id(session.sessionRevision)`).
         // Without it SwiftUI sees the same reader references, skips the page body and never re-derives the signed-out owner.
-        NavigationStack { RoamEnrolledChaptersView(roam: state.roam, tickets: state.tickets).id(state.revision) }
+        NavigationStack {
+            RoamEnrolledChaptersView(roam: state.roam, tickets: state.tickets).id(state.revision)
+                .onAppear { state.listHidden = false }
+                .onDisappear { state.listHidden = true }
+        }
             .environment(\.scenePhase, state.phase).environment(\.locale, Locale(identifier: "en_US"))
+            .onChange(of: state.phase) { _, phase in state.appliedPhase = phase }
     }
 }
 @MainActor private final class EnrolledLifetimeRoam: RoamExperienceReading {

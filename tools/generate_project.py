@@ -30,6 +30,12 @@ if design_fixture_names:
 debug_fixture_resources = sorted([*ROOT.glob('Resources/DebugFixtures/*.json'), *ROOT.glob('handoff/fixtures/fixture-*.json')])
 if debug_fixture_resources:
     release_excluded_names += ' '+' '.join(path.name for path in debug_fixture_resources)
+# City play sample stories (Resources/StudioStories: platform.json, zz-*.json, README.txt) feed only the local story
+# studio, which CityPlaySwitch compiles off in Release (owner 12-22: no sample stories in Release). The folder
+# reference is bundled in Debug and excluded by name from Release.
+debug_only_resource_folders = [path for path in [ROOT/'Resources/StudioStories'] if path.is_dir()]
+if debug_only_resource_folders:
+    release_excluded_names += ' '+' '.join(path.name for path in debug_only_resource_folders)
 unit_source_paths = sorted([*ROOT.glob('Tests/AppUnitTests/**/*.swift'), *release_test_fixture_sources])
 # Live Activity widget extension (roam walk / play session). It compiles its own folder plus the one shared,
 # Foundation/ActivityKit-only Core file that declares the ActivityAttributes; that file stays in the app too.
@@ -58,11 +64,11 @@ for target_name, paths in [('Questify', sources), ('QuestifyUITests', ui_source_
                            ('QuestifyAppUnitTests', unit_source_paths), ('QuestifyLiveActivity', live_activity_sources)]:
     validate_swift_basenames(target_name, paths)
 headers = sorted(ROOT.glob('App/*.h'))
-resources = sorted([*ROOT.glob('Resources/*.xcstrings'), *ROOT.glob('Resources/*Notices.txt'), *ROOT.glob('Resources/PrivacyInfo.xcprivacy'), *ROOT.glob('Resources/SettingsBrandMark.png'), *ROOT.glob('Resources/Story/*.json'), *ROOT.glob('Resources/XmasHuntCatalog.json'), *debug_fixture_resources, *ROOT.glob('Resources/Fonts/*.otf'), *ROOT.glob('Resources/Fonts/*.ttf'), *ROOT.glob('Resources/Fonts/LICENSES/*.txt'), *ROOT.glob('App/Assets.xcassets')])
+resources = sorted([*ROOT.glob('Resources/Radio'), *ROOT.glob('Resources/StudioStories'), *ROOT.glob('Resources/StudioSchemas/*.schema.json'), *ROOT.glob('Resources/StudioField'), *ROOT.glob('Resources/*.xcstrings'), *ROOT.glob('Resources/*Notices.txt'), *ROOT.glob('Resources/PrivacyInfo.xcprivacy'), *ROOT.glob('Resources/SettingsBrandMark.png'), *ROOT.glob('Resources/Story/*.json'), *ROOT.glob('Resources/XmasHuntCatalog.json'), *debug_fixture_resources, *ROOT.glob('Resources/Fonts/*.otf'), *ROOT.glob('Resources/Fonts/*.ttf'), *ROOT.glob('Resources/Fonts/LICENSES/*.txt'), *ROOT.glob('App/Assets.xcassets')])
 refs, source_builds, resource_builds = [], [], []
 for path in sources + resources + headers:
     relative = str(path.relative_to(ROOT))
-    ref = obj(relative, isa='PBXFileReference', lastKnownFileType={'.swift': 'sourcecode.swift', '.metal': 'sourcecode.metal', '.m': 'sourcecode.c.objc', '.h': 'sourcecode.c.h', '.xcprivacy': 'text.xml', '.png': 'image.png', '.xcassets': 'folder.assetcatalog', '.otf': 'file', '.ttf': 'file'}.get(path.suffix, 'text.json.xcstrings' if path.suffix == '.xcstrings' else 'text'), path=relative, sourceTree='<group>')
+    ref = obj(relative, isa='PBXFileReference', lastKnownFileType='folder' if relative in ('Resources/Radio', 'Resources/StudioStories', 'Resources/StudioField') else {'.swift': 'sourcecode.swift', '.metal': 'sourcecode.metal', '.m': 'sourcecode.c.objc', '.h': 'sourcecode.c.h', '.xcprivacy': 'text.xml', '.png': 'image.png', '.xcassets': 'folder.assetcatalog', '.otf': 'file', '.ttf': 'file'}.get(path.suffix, 'text.json.xcstrings' if path.suffix == '.xcstrings' else 'text'), path=relative, sourceTree='<group>')
     refs.append(ref)
     if path in headers: continue
     options = {'settings': {'COMPILER_FLAGS': '-fobjc-arc'}} if path.suffix == '.m' else {}

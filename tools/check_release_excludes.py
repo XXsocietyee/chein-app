@@ -58,7 +58,13 @@ FORBIDDEN_FILE_PATTERNS = (
     re.compile(r"^DebugFixtures$"),
     re.compile(r"^CheinHost(App)?(\..*)?$"),
     re.compile(r"^.*DesignFixture.*$"),
+    # City play sample stories (Debug only, owner 12-22).
+    re.compile(r"^StudioStories$"),
 )
+
+# Resource folders bundled only in Debug: each must be on the Release exclusion list (tools/generate_project.py
+# debug_only_resource_folders). tools/check_release_sample_data.py checks the same folders.
+DEBUG_ONLY_RESOURCE_FOLDERS = ("Resources/StudioStories",)
 
 RELEASE_SWIFT_DIRS = ("Core", "CheinUI/Sources", "LiveActivityWidget")
 
@@ -117,6 +123,10 @@ def check_sources(root: Path = ROOT) -> list[str]:
     for fixture in sorted((root / "Resources/DebugFixtures").glob("*")):
         if fixture.is_file() and fixture.name not in excluded:
             failures.append(f"Resources/DebugFixtures/{fixture.name} is not in the Questify Release EXCLUDED_SOURCE_FILE_NAMES")
+
+    for folder in DEBUG_ONLY_RESOURCE_FOLDERS:
+        if (root / folder).is_dir() and Path(folder).name not in excluded:
+            failures.append(f"{folder} is Debug only but not in the Questify Release EXCLUDED_SOURCE_FILE_NAMES")
 
     # CheinHost is its own project; none of its files may be referenced by Questify.xcodeproj.
     pbx = (root / "Questify.xcodeproj/project.pbxproj").read_text(encoding="utf-8")

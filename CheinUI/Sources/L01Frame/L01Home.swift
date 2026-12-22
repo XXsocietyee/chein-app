@@ -293,3 +293,14 @@ struct L01HomeLogo: Shape {
         return path
     }
 }
+
+private struct LocalEpisodeKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> AnyView)? = nil
+}
+
+public extension EnvironmentValues {
+    var localEpisode: (@MainActor () -> AnyView)? {
+        get { self[LocalEpisodeKey.self] }
+        set { self[LocalEpisodeKey.self] = newValue }
+    }
+}
