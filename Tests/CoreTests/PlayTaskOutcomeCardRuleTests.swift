@@ -53,7 +53,9 @@ final class PlayTaskOutcomeCardRuleTests: XCTestCase {
         XCTAssertFalse(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .awaitingRead, hasNode: false))
         XCTAssertFalse(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .loading, hasNode: false))
         XCTAssertTrue(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .unavailable, hasNode: false))
-        XCTAssertTrue(PlayTaskOutcomePresentation.showsNodeUnavailable(state: .failed, hasNode: false))
+        for value: State in [.failed, .unknown, .needsReadback, .submitting, .reviewing, .pending, .locked, .completed] {
+            XCTAssertFalse(PlayTaskOutcomePresentation.showsNodeUnavailable(state: value, hasNode: false), "\(value)")
+        }
         for value in quiet + reported {
             XCTAssertFalse(PlayTaskOutcomePresentation.showsNodeUnavailable(state: value, hasNode: true), "\(value)")
         }

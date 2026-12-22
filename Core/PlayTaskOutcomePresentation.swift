@@ -67,9 +67,9 @@ extension PlayTaskOutcomePresentation {
         }
     }
 
-    /// The stop page says 这个任务已不可用 only once a read has finished without the stop, never while one is due or running.
+    /// The stop page says 这个任务已不可用 only when a read succeeded and the stop isn't in it: never while a read is due
+    /// or running, and never after a failed or unknown read, when nobody knows yet.
     public static func showsNodeUnavailable(state: State, hasNode: Bool) -> Bool {
-        if hasNode { return false }
-        return state != .awaitingRead && state != .loading
+        return !hasNode && state == .unavailable
     }
 }
