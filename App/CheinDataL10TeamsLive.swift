@@ -289,7 +289,7 @@ final class L10TeamsLive: L10TeamsData {
             }
             return picked.isEmpty ? .empty : .loaded(picked)
         } catch {
-            return .failed(message: "team.network")
+            return .failed(message: nil)
         }
     }
 
@@ -357,10 +357,10 @@ final class L10TeamsLive: L10TeamsData {
         detailCoordinator = (id, coordinator)
         guard coordinator.configured else { return .failed(message: "team.unconfigured") }
         await coordinator.loadDetail(.id(id), requireMembership: true)
-        guard detailCoordinator?.coordinator === coordinator else { return .failed(message: "team.stale") }
+        guard detailCoordinator?.coordinator === coordinator else { return .failed(message: nil) }
         if coordinator.messageKey == "team.signIn" { return .failed(message: "team.signIn") }
         guard let detail = coordinator.detail, detail.team.id == id else {
-            return coordinator.readFailure == .network ? .failed(message: "team.network") : .empty
+            return coordinator.readFailure == .network ? .failed(message: nil) : .empty
         }
         let members: [L10TeamMemberData] = detail.members.filter(\.identified).map {
             L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain)
