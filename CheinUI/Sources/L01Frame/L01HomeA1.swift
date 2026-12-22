@@ -132,7 +132,7 @@ struct HomePage: View {
                         Text(verbatim: unread > 99 ? "99+" : "\(unread)")
                             .font(.chein(.caption, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(CheinPaper.onSeal)
+                            .foregroundStyle(CheinPaper.onAccent)
                             .padding(.horizontal, 5)
                             .frame(minWidth: 18, minHeight: 18)
                             .background(CheinPaper.hot, in: Capsule())

@@ -378,7 +378,7 @@ struct L13OrderDetailView: View {
                             set: { _ in session.toggleInvite() }
                         ))
                         .labelsHidden()
-                        .tint(CheinColor.success)
+                        .toggleStyle(CheinToggleStyle())
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
                     .frame(minHeight: CheinSpace.rowHeight)

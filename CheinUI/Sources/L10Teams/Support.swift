@@ -1511,7 +1511,7 @@ struct L10ToggleRow: View {
             .padding(.vertical, teamStyle ? L10TeamRow.verticalPadding : 0)
         }
         .toggleStyle(.switch)
-        .tint(teamStyle ? CheinPaper.green : CheinColor.success)
+        .tint(CheinPaper.switchOn)
         .disabled(locked)
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: teamStyle ? L10TeamRow.minimumHeight : CheinSpace.rowHeight)

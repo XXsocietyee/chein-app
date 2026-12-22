@@ -578,6 +578,7 @@ struct L01TplFolderTabs: View {
                         Text("\(counts.indices.contains(i) ? counts[i] : 0)")
                             .font(.chein(.caption, weight: .bold))
                             .monospacedDigit()
+                            .foregroundStyle(CheinColor.primaryText)
                             .padding(.horizontal, CheinRadius.xs * 0.6)
                             .frame(minWidth: CheinRadius.l * 0.65)
                             .background(CheinColor.accent, in: CheinRadius.continuous(CheinRadius.xs))

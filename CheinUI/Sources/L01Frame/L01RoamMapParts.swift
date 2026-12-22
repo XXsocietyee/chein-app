@@ -106,7 +106,7 @@ struct L01RoamMapArt: View {
             Color.clear
                 .overlay {
                     Circle()
-                        .fill(L01RoamWalkTone.me)
+                        .fill(CheinPaper.location)
                         .frame(width: L01RoamWalkMetric.me, height: L01RoamWalkMetric.me)
                         .padding(L01RoamWalkMetric.meRing)
                         .background(L01RoamWalkTone.paper, in: Circle())

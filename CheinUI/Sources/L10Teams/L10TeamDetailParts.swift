@@ -353,7 +353,7 @@ struct L10TeamLeaveBar: View {
                     Button(role: .destructive, action: onDisband) {
                         Text(disbandTitle.text(lang))
                             .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinPaper.alert)
+                            .foregroundStyle(CheinPaper.danger)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.swipeDelete.opacity(0.16), in: Capsule())
                     }

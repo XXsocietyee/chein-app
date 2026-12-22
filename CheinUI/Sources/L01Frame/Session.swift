@@ -936,7 +936,7 @@ struct L01FolderTabs: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Text("\(counts.indices.contains(i) ? counts[i] : 0)")
                             .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .padding(.horizontal, CheinRadius.xs)
                             .frame(minHeight: CheinRadius.l)
                             .background(CheinColor.accent, in: Capsule())

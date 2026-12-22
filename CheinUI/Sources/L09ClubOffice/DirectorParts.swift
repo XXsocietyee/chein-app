@@ -1026,7 +1026,7 @@ struct L09DirToolsCard: View {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: tool.symbol)
                             .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinPaper.onSeal)
+                            .foregroundStyle(CheinPaper.onAccent)
                             .frame(width: 30, height: 30)
                             .background(CheinColor.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         Text(tool.title.text(lang))

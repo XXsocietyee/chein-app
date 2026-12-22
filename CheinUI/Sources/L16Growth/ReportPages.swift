@@ -814,7 +814,7 @@ fileprivate struct L16RepSheet<Content: View>: View {
                     } label: {
                         Image(systemName: "checkmark")
                             .font(.chein(.subhead, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(CheinColor.accent, in: Circle())
                             .shadow(color: CheinColor.accent.opacity(0.35), radius: CheinRadius.xs - 1, x: 0, y: CheinRadius.xs / 2)

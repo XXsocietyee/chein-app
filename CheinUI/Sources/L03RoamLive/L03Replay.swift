@@ -304,7 +304,7 @@ struct L03ReplayBlock: View {
             Button { privacy.wrappedValue.toggle() } label: {
                 Toggle("", isOn: .constant(hideEnds))
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .allowsHitTesting(false)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
@@ -312,7 +312,7 @@ struct L03ReplayBlock: View {
             .buttonStyle(L03PressStyle())
             .accessibilityRepresentation {
                 Toggle(L03ReplayText.privacyA11y.text(lang), isOn: privacy)
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)

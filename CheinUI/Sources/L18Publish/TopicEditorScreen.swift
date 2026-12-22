@@ -613,7 +613,7 @@ struct TopicEditorScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Toggle("", isOn: castOnBinding)
                             .labelsHidden()
-                            .tint(CheinColor.success)
+                            .toggleStyle(CheinToggleStyle())
                             .accessibilityLabel(c("角色露面", "Show characters").text(lang))
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -1728,7 +1728,7 @@ struct TopicEditorScreen: View {
         staticRow(icon: icon, title: title, sub: sub) {
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .accessibilityLabel(title.text(lang))
         }
         .cheinHaptic(.selection, trigger: isOn.wrappedValue)
@@ -5104,7 +5104,7 @@ extension TopicEditorScreen {
                             if on {
                                 Text("1")
                                     .font(.chein(.caption, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .foregroundStyle(CheinColor.primaryText)
                                     .frame(width: 22, height: 22)
                                     .background(CheinColor.accent, in: Circle())
                                     .padding(6)

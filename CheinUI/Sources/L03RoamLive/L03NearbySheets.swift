@@ -211,7 +211,7 @@ struct L03NearbyPlaceCard: View {
         HStack(spacing: 6) {
             Text(place.letter)
                 .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.primaryText)
                 .frame(minWidth: 24, minHeight: 24)
                 .background(CheinColor.success, in: Circle())
                 .accessibilityHidden(true)

@@ -228,7 +228,7 @@ struct L18ToggleRow: View {
                 }
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .cheinHaptic(.selection, trigger: isOn)

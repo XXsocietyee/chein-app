@@ -258,7 +258,7 @@ fileprivate struct L06ChannelToggleCell: View {
                 Text(title.text(lang))
             }
             .labelsHidden()
-            .tint(CheinColor.success)
+            .toggleStyle(CheinToggleStyle())
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)

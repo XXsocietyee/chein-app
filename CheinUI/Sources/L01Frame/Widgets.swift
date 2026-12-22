@@ -1624,7 +1624,7 @@ struct WidgetsGalleryPage: View {
                     set: { next in withAnimation(reduce ? nil : CheinMotion.push) { session.standbyNight = next } }
                 ))
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.xs + 2)

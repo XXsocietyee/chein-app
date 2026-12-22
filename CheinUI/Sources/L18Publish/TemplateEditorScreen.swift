@@ -434,7 +434,7 @@ struct TemplateEditorScreen: View {
                     .font(.chein(.caption, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minWidth: CheinSpace.cardGap + 4, minHeight: CheinSpace.cardGap + 4)
-                    .background(CheinColor.accent.opacity(0.6), in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(CheinColor.strong, in: CheinRadius.continuous(CheinRadius.xs))
                 L18Label(copy: CheinCopy(zh: "时间节点", en: "Timeline node"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 Spacer(minLength: 0)
                 Image(systemName: "line.3.horizontal")

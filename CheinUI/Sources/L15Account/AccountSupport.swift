@@ -1402,7 +1402,7 @@ struct AccountToggleRow: View {
             ZStack {
                 Toggle(hub.text(title), isOn: .constant(isOn))
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .allowsHitTesting(false)
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)

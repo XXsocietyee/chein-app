@@ -378,7 +378,7 @@ struct L03WalkLivePage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -395,7 +395,7 @@ struct L03WalkLivePage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .disabled(presenceBusy)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)

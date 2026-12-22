@@ -258,7 +258,7 @@ struct L19AuditOverlay: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
-            .tint(CheinColor.accent)
+            .toggleStyle(CheinToggleStyle())
             CheinButton(CheinCopy(zh: "开始", en: "Start").text(lang), enabled: !busy) {
                 guard !busy else { return }
                 busy = true

@@ -904,7 +904,7 @@ struct ServerInfoSheet: View {
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer(minLength: CheinSpace.side)
                 Capsule()
-                    .fill(session.showAllChannels ? CheinColor.success : CheinColor.secondaryFill)
+                    .fill(session.showAllChannels ? CheinPaper.switchOn : CheinColor.secondaryFill)
                     .frame(width: CheinSpace.rowHeight, height: CheinRadius.l)
                     .overlay(alignment: session.showAllChannels ? .trailing : .leading) {
                         Circle()

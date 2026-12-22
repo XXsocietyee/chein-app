@@ -1528,7 +1528,7 @@ struct ClubApplyPage: View {
         Toggle(isOn: $hasCert) {
             L08Text(copy: CheinCopy(zh: "持导游 / 旅游资质", en: "Licensed guide / tourism qualification"), style: .body, weight: .semibold)
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: 56)
         .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))

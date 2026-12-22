@@ -138,7 +138,7 @@ struct L04FairRow: View {
             HStack(spacing: 12) {
                 Image(systemName: "checkmark")
                     .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.primaryText)
                     .frame(width: 30, height: 30)
                     .background(CheinColor.success.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)

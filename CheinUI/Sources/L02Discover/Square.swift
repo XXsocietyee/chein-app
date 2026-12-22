@@ -948,7 +948,7 @@ struct L02Square: View {
         } label: {
             Image(systemName: "arrow.up")
                 .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinPaper.ink)
+                .foregroundStyle(CheinColor.primaryText)
                 .frame(width: L02SQMetric.send, height: L02SQMetric.send)
                 .background(CheinColor.accent, in: Circle())
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
