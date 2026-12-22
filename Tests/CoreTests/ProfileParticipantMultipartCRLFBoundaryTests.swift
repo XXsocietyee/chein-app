@@ -42,7 +42,8 @@ import FoundationNetworking
             return try await withCheckedThrowingContinuation { pending = $0 }
         }
         func wait() async throws {
-            guard await waitUntil("the original underlying send to be entered") { pending != nil } else { throw APIError.invalidRequest }
+            let reached = await waitUntil("the original underlying send to be entered") { pending != nil }
+            guard reached else { throw APIError.invalidRequest }
         }
         func finish(status: Int, data: Data? = nil) {
             let held = pending; pending = nil

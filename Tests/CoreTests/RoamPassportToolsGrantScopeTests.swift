@@ -118,7 +118,8 @@ import FoundationNetworking
         XCTAssertTrue(r.wire.requests.isEmpty)
     }
     private func waitFor(_ ready: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
-        guard await waitUntil("the memory read to reach the expected state", file: file, line: line) { ready() } else { throw APIError.notConfigured }
+        let reached = await waitUntil("the memory read to reach the expected state", file: file, line: line) { ready() }
+        guard reached else { throw APIError.notConfigured }
     }
 }
 

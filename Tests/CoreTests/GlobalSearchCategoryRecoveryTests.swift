@@ -34,7 +34,8 @@ import XCTest
         return try XCTUnwrap(state.context(for: .init(reader: reader)))
     }
     private func wait(_ calls: Int, _ reader: GlobalCategoryReader) async throws {
-        guard await waitUntil("the directory read to start (\(calls) in total)") { reader.calls == calls } else { throw APIError.notConfigured }
+        let reached = await waitUntil("the directory read to start (\(calls) in total)") { reader.calls == calls }
+        guard reached else { throw APIError.notConfigured }
     }
     private func values(_ id: Int) throws -> [DiscoveryCategory] {
         try JSONDecoder().decode([DiscoveryCategory].self, from: Data("[{\"id\":\(id),\"categoryName\":\"Category\"}]".utf8))

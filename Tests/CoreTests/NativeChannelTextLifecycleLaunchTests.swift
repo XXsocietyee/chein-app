@@ -35,7 +35,8 @@ import XCTest
         ]))
     }
     private func awaitCount(_ count: Int, _ value: () -> Int) async throws {
-        guard await waitUntil("\(count) suspended operations") { value() == count } else { throw APIError.notConfigured }
+        let reached = await waitUntil("\(count) suspended operations") { value() == count }
+        guard reached else { throw APIError.notConfigured }
     }
     private func pending(_ rig: Rig) async throws -> MessageTextIntent {
         rig.access.sendError = URLError(.timedOut)

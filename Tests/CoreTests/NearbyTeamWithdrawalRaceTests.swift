@@ -33,7 +33,8 @@ import XCTest
         """
     }
     private func waitFor(_ predicate: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
-        guard await waitUntil("the fake transport to reach the expected state", file: file, line: line) { predicate() } else { throw NearbyWithdrawalTestFailure.timedOut }
+        let reached = await waitUntil("the fake transport to reach the expected state", file: file, line: line) { predicate() }
+        guard reached else { throw NearbyWithdrawalTestFailure.timedOut }
     }
 
     func testAcknowledgedWithdrawSuppressesRepeatedPendingReadsAndActiveCount() async throws {

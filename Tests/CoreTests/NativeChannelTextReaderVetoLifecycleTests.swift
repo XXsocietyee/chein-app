@@ -89,7 +89,8 @@ import FoundationNetworking
             }
         }
         func waitForReceipt() async throws {
-            guard await waitUntil("the original receipt request to enter the underlying wire") { pending != nil } else { throw APIError.invalidRequest }
+            let reached = await waitUntil("the original receipt request to enter the underlying wire") { pending != nil }
+            guard reached else { throw APIError.invalidRequest }
         }
         func finishReceipt() {
             let continuation = pending; pending = nil

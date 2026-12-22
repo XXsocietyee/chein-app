@@ -38,7 +38,8 @@ private actor OwnMediaLifecycleWire: HTTPTransport {
         .init(rows: ids.map { .init(id: $0, reviewState: .hold, reviewReason: "Synthetic reason", mediaType: .image) })
     }
     private func wait(_ reader: Reader, _ index: Int) async throws {
-        guard await waitUntil("synthetic request \(index)") { reader.pending[index] != nil } else { throw APIError.invalidRequest }
+        let reached = await waitUntil("synthetic request \(index)") { reader.pending[index] != nil }
+        guard reached else { throw APIError.invalidRequest }
     }
     private func loaded(_ flow: OwnMediaReviewController, _ reader: Reader) async throws {
         let task = try XCTUnwrap(flow.appear(foreground: true)); try await wait(reader, 1)
@@ -229,7 +230,8 @@ private actor OwnMediaLifecycleWire: HTTPTransport {
         let flow = OwnMediaReviewController(reader: reader)
         defer { flow.disappear() }
         func waitForWire(_ index: Int) async throws {
-            guard await waitUntil("synthetic wire request \(index)") { await wire.isWaiting(index) } else { throw APIError.invalidRequest }
+            let reached = await waitUntil("synthetic wire request \(index)") { await wire.isWaiting(index) }
+            guard reached else { throw APIError.invalidRequest }
         }
         let first = try XCTUnwrap(flow.appear(foreground: true)); try await waitForWire(1)
         let rows = (151...200).reversed().map { "{\"assetId\":\($0),\"reviewState\":\"HOLD\"}" }.joined(separator: ",")

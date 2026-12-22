@@ -42,7 +42,8 @@ import FoundationNetworking
             return try await withCheckedThrowingContinuation { pending = $0 }
         }
         func wait() async throws {
-            guard await waitUntil("the canonical request to reach the synthetic wire") { pending != nil } else { throw APIError.invalidRequest }
+            let reached = await waitUntil("the canonical request to reach the synthetic wire") { pending != nil }
+            guard reached else { throw APIError.invalidRequest }
         }
         func finish(_ outcome: Int) {
             let continuation = pending; pending = nil
