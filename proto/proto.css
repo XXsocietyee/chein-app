@@ -398,6 +398,8 @@ img{max-width:100%}
 
 /* ---------- sheets: detents, layers, full-screen cover (review 4) ---------- */
 .sheet.large{max-height:92%}
+.sheet.full.large{max-height:none} /* a full sheet keeps its height once it scrolls */
+.sheet:empty,.asheet:empty{visibility:hidden} /* an unused sheet's top edge peeked over the bottom of every page */
 .grab{cursor:pointer;position:sticky;top:0;z-index:2}
 .sheet.behind{transform:translateY(calc(var(--depth,1) * -14px)) scale(calc(1 - var(--depth,1) * .05));filter:brightness(.62);pointer-events:none;z-index:60;transition:transform .45s var(--el),filter .3s}
 .sheet.cover{top:0;left:0;right:0;bottom:0;max-height:none;border-radius:0;padding-top:58px;background:rgba(14,14,16,.78);transform:translateY(100%)}

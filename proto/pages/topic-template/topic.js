@@ -91,7 +91,7 @@
     fav: {},
     buy: { opt: 0, qty: 1 },
     sess: { day: 0, ticket: null, qty: 1 },
-    ck: { consent: false, promo: '', promoOk: false, phone: '', name: '探索者' },
+    ck: { consent: false, promo: '', promoOk: false, name: '探索者' }, // the phone number lives in P.link (one number per account)
     vote: { star: -1, text: '', photos: [] },
     prep: [false, false, false],
     pr: { mode: 0, leadCost: '200', teamSize: '10', price: 49 },
@@ -326,7 +326,7 @@
     .topic-template-tpd-foot .row{justify-content:space-between;margin-bottom:10px}
     .topic-template-tpd-ck .hero{position:relative;height:150px;border-radius:22px;overflow:hidden;background:center/cover;margin-bottom:12px}
     .topic-template-tpd-ck .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.8))}
-    .topic-template-tpd-ck .hero div{position:absolute;left:14px;right:14px;bottom:12px;z-index:1}.topic-template-tpd-ck .hero b{font:700 20px var(--sysd);display:block}
+    .topic-template-tpd-ck .hero>div{position:absolute;left:14px;right:14px;bottom:12px;z-index:1}.topic-template-tpd-ck .hero b{font:700 20px var(--sysd);display:block}
     .topic-template-tpd-ck .pills{display:flex;gap:6px;margin-top:6px}.topic-template-tpd-ck .pills span{font-size:12px;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.18)}
     .topic-template-tpd-ck .ckopt{display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:rgba(255,255,255,.08);border:1.5px solid #fff;cursor:pointer}
     .topic-template-tpd-ck .ckopt .dot{width:10px;height:10px;border-radius:50%;background:#30D158}
@@ -336,17 +336,20 @@
     .topic-template-tpd-ck .fld{display:flex;align-items:center;gap:10px;min-height:48px;border-top:.5px solid var(--line);cursor:pointer}
     .topic-template-tpd-ck .fld:first-child{border-top:0}
     .topic-template-tpd-ck .fld span{width:64px;color:var(--ink2);font-size:13px}
+    html[lang="en"] .topic-template-tpd-ck .fld span{width:98px}
     .topic-template-tpd-ck .fld input{flex:1;background:none;border:0;color:var(--ink);font:15px var(--sys);outline:none;min-width:0}
-    .topic-template-tpd-ck .fld em{flex:1;font-style:normal;color:var(--link);font-size:15px}
+    .topic-template-tpd-ck .fld em{flex:1;font-style:normal;color:var(--ink2);font-size:15px}
     .topic-template-tpd-ck .fld em.ok{color:var(--ink)}
     .topic-template-tpd-ck .tot{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-top:.5px solid var(--line)}
     .topic-template-tpd-ck .tot b{font:700 20px var(--sysd)}
     .topic-template-tpd-ck .minus{color:#5BE584}
     .topic-template-tpd-ck .trust{display:flex;justify-content:space-around;margin-top:10px;font-size:12px;color:var(--ink3)}
     .topic-template-tpd-ck .trust div{display:flex;flex-direction:column;align-items:center;gap:4px}
-    .topic-template-tpd-ck .pbtn{height:32px;padding:0 14px;border-radius:16px;border:0;background:#fff;color:#000;font:600 13px var(--sys);cursor:pointer}
+    .topic-template-tpd-ck .pbtn::after,.topic-template-tpd-ck .btn.small::after{content:"";position:absolute;inset:-6px -4px}
+    .topic-template-tpd-ck .btn.small{position:relative}
+    .topic-template-tpd-ck .pbtn{position:relative;height:32px;padding:0 14px;border-radius:16px;border:0;background:#fff;color:#000;font:600 13px var(--sys);cursor:pointer}
     .topic-template-tpd-ck .err{font-size:12px;color:#FF6961;margin:6px 4px 0}
-    .topic-template-tpd-consent{display:flex;gap:10px;align-items:flex-start;margin:16px 4px 10px;font-size:13px;color:var(--ink2);cursor:pointer}
+    .topic-template-tpd-consent{display:flex;gap:10px;align-items:center;min-height:44px;margin:6px 4px 2px;font-size:13px;color:var(--ink2);cursor:pointer}
     .topic-template-tpd-consent i{flex:0 0 20px;height:20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);display:grid;place-items:center;transition:background .2s}
     .topic-template-tpd-consent.on i{background:#30D158;border-color:#30D158}
     .topic-template-tpd-consent.alert i{border-color:#FF453A}
@@ -606,7 +609,7 @@
 
   P.page({
     id: 'topic-detail', title: '主题详情', area: '主题', route: '/pages/topic/index/index',
-    states: ['normal', 'route', 'loading', 'error', 'missing-param', 'signed-out', 'sold-out', 'ended', 'applied', 'offline'],
+    states: ['normal', 'route', 'loading', 'error', 'missing-param', 'signed-out', 'sold-out', 'ended', 'applied', 'offline'].concat(P.link.states(['link-joining'])),
     refs: { normal: 'C23-topic-index-detail', route: 'C24-topic-index-route', 'missing-param': 'C25-topic-index-missing' },
     nav: ({ state, params }) => {
       if (state === 'error' || state === 'missing-param') return { title: '' };
@@ -625,7 +628,8 @@
       photo: () => `<h4>评价图片</h4><div class="topic-template-tpd-sh"><img class="topic-template-tpd-big" data-tp-photo src="${S.photoSrc || C('topic-old-movie')}" alt="评价图片"><div style="height:12px"></div><button class="btn secondary" data-close>关闭</button></div>`,
       'login-hint': () => `<h4>登录后解锁</h4><div class="topic-template-tpd-sh"><p class="topic-template-tpd-snote" style="text-align:center;margin:0 0 16px">登录城瘾，购买后即可查看全部章节</p><button class="btn primary" data-push="login">登录</button></div>`,
     },
-    render: ({ state, params }) => {
+    render: (ctx) => {
+      const { state, params } = ctx; P.link.prepare(ctx);
       if (state === 'loading') return `<div class="topic-template-tpd-skel">${ui.skeleton('detail')}</div>`;
       if (state === 'error') return ui.error({ title: '主题详情加载失败', detail: '主题详情暂时无法加载，请稍后重试。', label: '重新加载' });
       if (state === 'missing-param') return `<div class="topic-template-tpd-missing"><span class="ic">${I('info', 30)}</span><b>链接已失效</b><button class="btn primary small" style="height:44px;padding:0 22px" data-back>返回</button></div>`;
@@ -657,6 +661,7 @@
     },
     bind: (root, ctx) => {
       root._tpParams = ctx.params;
+      P.link.run(ctx, 'checkout');
       const nav = root.querySelector('.nav');
       const T = topicOf(ctx.params);
       const title = nav && nav.querySelector('.t');
@@ -736,14 +741,32 @@
     const off = S.ck.promoOk ? Math.min(10, sub) : 0;
     return { unit, sub, off, total: sub - off };
   }
+  /* storyboard frames 6 and 9: the phone row opens the link form inside this sheet; everything typed here lives in S.ck / S.buy,
+     so the ticket, name and promo code survive. After a switch to the other account the consent needs a new tick. */
+  const LK = P.link;
+  const ckPhone = () => { const n = LK.phone || LK.orderPhone; return n ? LK.mask(n) : ''; };
+  const ckSheet = () => document.querySelector('#sheet.on .topic-template-tpd-ck');
+  const ckAgain = () => { const el = ckSheet(); if (!el) return; const d = document.createElement('div'); d.innerHTML = checkoutSheet(topicOf(currentParams())); el.replaceWith(d.querySelector('.topic-template-tpd-ck')); };
+  LK.hosts.checkout = {
+    pays: true,
+    show: (state) => {
+      if (state) { S.ck.consent = !/switched|owned/.test(state) && /done/.test(state); S.ck.promo = /done|cancel/.test(state) ? 'CHENGYIN10' : ''; S.ck.promoOk = !!S.ck.promo; }
+      P.openSheet('checkout', true);
+      if (state && /done|owned/.test(state)) setTimeout(() => { const sh = document.getElementById('sheet'); sh.scrollTop = sh.scrollHeight - sh.clientHeight - (LK.L('', 'en') ? 0 : 20); }, 60);
+    },
+    open: (start, instant) => LK.pushIn(LK.hosts.checkout, start, instant),
+    close: () => { LK.popIn(); ckAgain(); },
+    done: ({ switched }) => { if (switched) S.ck.consent = false; LK.popIn(); ckAgain(); },
+    contact: () => LK.contactMenu(),
+  };
   function checkoutSheet(T) {
-    const t = ckTotals(T); const o = BUY_OPTS[S.buy.opt]; const ck = S.ck;
-    return `<h4>确认订单</h4><div class="topic-template-tpd-sh topic-template-tpd-ck">
+    const t = ckTotals(T); const o = BUY_OPTS[S.buy.opt]; const ck = S.ck; const ph = ckPhone();
+    return `<div class="lk-ckhd"><b>确认订单</b><button class="sh-x" data-close aria-label="关闭">${I('xmark', 17)}</button></div><div class="topic-template-tpd-sh topic-template-tpd-ck" data-lk-scope>
       <div class="hero" style="background-image:url(${T.cover})"><div><b>${esc(T.title)}</b><div class="pills"><span>${esc(T.type)}</span><span>${D.chapters.length} 章</span><span>${esc(T.city)}</span></div></div></div>
-      <div class="ckopt" role="button" data-sheet="buy"><span class="dot"></span><b>${esc(o.name)} × ${S.buy.qty}</b><span class="num">${yuan(t.unit)}</span>${I('chev', 14)}</div>
+      <div class="ckopt" role="button" data-sheet="buy"><span class="dot"></span><b>${LK.owned ? LK.T.owned() : `${esc(o.name)} × ${S.buy.qty}`}</b><span class="num">${yuan(t.unit)}</span>${I('chev', 14)}</div>
       <div class="m topic-template-tpd-snote" style="margin:6px 4px 0">可玩至购买后 90 天 · 期间随时开玩</div>
       <h5>参与人信息</h5><div class="grp"><label class="fld"><span>姓名</span><input data-ttin="ck-name" value="${esc(ck.name)}" placeholder="输入姓名" aria-label="姓名"></label>
-        <div class="fld" role="button" data-ttact="ck-phone"><span>手机号</span><em class="${ck.phone ? 'ok' : ''}" data-tp="phone">${ck.phone || '绑定手机号'}</em>${I('chev', 14)}</div></div>
+        <div class="fld" role="button" tabindex="0" data-ttact="ck-phone"><span>手机号</span><em class="${ph ? 'ok' : ''}" data-tp="phone">${ph || LK.T.linkPhone()}</em>${ph ? '' : I('chev', 14)}</div></div>
       <h5>费用明细</h5><div class="grp"><div class="tot" style="border-top:0"><span class="muted">${esc(o.name)} × ${S.buy.qty}</span><span data-tp="sub">${yuan(t.sub)}</span></div>
         <div class="tot" data-tp="offrow"${t.off ? '' : ' hidden'}><span class="muted">优惠码</span><span class="minus" data-tp="off">-${yuan(t.off)}</span></div>
         <div class="tot"><span class="muted">截止日期</span><span>购买后 90 天</span></div>
@@ -754,7 +777,7 @@
       <div class="err" data-tp="promoerr" hidden></div>
       <div class="topic-template-tpd-consent${ck.consent ? ' on' : ''}" role="checkbox" aria-checked="${ck.consent}" data-ttact="ck-consent"><i>${I('check', 12)}</i><span>同意将姓名、手机号提供给主办方，用于报名核验</span></div>
       <div class="err" data-tp="consenterr" hidden>请先勾选同意</div>
-      <div class="topic-template-tpd-payrow"><div class="sum"><b data-tp="ptotal">${yuan(t.total)}</b><span>${o.people * S.buy.qty} 人</span></div><button class="btn primary" data-ttact="ck-pay">去支付</button></div>
+      <div class="topic-template-tpd-payrow"><div class="sum"><b data-tp="ptotal">${yuan(t.total)}</b><span>${o.people * S.buy.qty} 人</span></div><button class="btn primary" data-ttact="ck-pay">${LK.owned ? LK.T.keepPlaying() : '去支付'}</button></div>
       <button class="btn secondary small" style="width:100%;margin-top:10px"${at({ push: 'checkout', params: { topic: T.id, sku: o.name, qty: S.buy.qty } })}>在完整结算页打开</button></div>`;
   }
   function refreshCk() {
@@ -1147,7 +1170,7 @@
       case 'sess-ticket': { if (el.classList.contains('off')) { P.toast('该票种已售罄'); break; } S.sess.ticket = el.dataset.id; refreshSess(); break; }
       case 'sess-next': { const k = TD.tickets.find((x) => x.id === S.sess.ticket); const T = topicOf(currentParams()); closeThen(() => P.nav.push('checkout', { topic: T.id, ticket: k && k.name, qty: S.sess.qty, day: TD.days[S.sess.day].day })); break; }
       case 'ck-consent': { S.ck.consent = !S.ck.consent; el.classList.toggle('on', S.ck.consent); el.classList.remove('alert'); el.setAttribute('aria-checked', String(S.ck.consent)); sheet.querySelector('[data-tp="consenterr"]').hidden = true; break; }
-      case 'ck-phone': { if (!S.ck.phone) { S.ck.phone = '138****6620'; const em = el.querySelector('em'); em.textContent = S.ck.phone; em.classList.add('ok'); P.toast('已绑定手机号'); } else P.toast('手机号已绑定'); break; }
+      case 'ck-phone': { if (ckPhone()) P.toast('手机号已绑定'); else LK.hosts.checkout.open(); break; }
       case 'ck-promo': {
         const err = sheet.querySelector('[data-tp="promoerr"]');
         if (S.ck.promoOk) { S.ck.promoOk = false; S.ck.promo = ''; sheet.querySelector('[data-ttin="ck-promo"]').value = ''; err.hidden = true; refreshCk(); break; }
@@ -1157,7 +1180,8 @@
         break;
       }
       case 'ck-pay': {
-        if (!S.ck.phone) { P.toast('请先绑定手机号'); break; }
+        if (LK.owned) { closeThen(() => P.nav.push('play-session', { topic: topicOf(currentParams()).id })); break; }
+        if (!ckPhone()) { P.toast('请先绑定手机号'); break; }
         if (!S.ck.consent) { sheet.querySelector('[data-tp="consenterr"]').hidden = false; sheet.querySelector('.topic-template-tpd-consent').classList.add('alert'); break; }
         el.classList.add('busy'); el.textContent = '';
         setTimeout(() => { el.classList.remove('busy'); closeThen(() => P.nav.push('checkout-success', { topic: topicOf(currentParams()).id })); }, 900);

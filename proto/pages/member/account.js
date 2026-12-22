@@ -56,10 +56,28 @@
   /* ============ profile-edit · /pages/gerenziliao/gerenziliao ============ */
   const TAKEN = ['城瘾玩家', '探索者', '城市漫游者', 'admin'];
   const suggest = (base) => { const b = (base || '城瘾玩家').slice(0, 8); return [b + '_沪', b + '2026', '夜行' + b, b + '·漫游'].sort(() => Math.random() - 0.5).slice(0, 3); };
+  /* 手机号行 (storyboard frame 6): not linked → the link form as a sheet; linked → the existing menu; joining → status only.
+     The number lives in P.link so the ticket checkout shows the same one. */
+  const LK = P.link;
+  Object.defineProperty(S.profile, 'phone', { get: () => LK.phone, set: (v) => { LK.phone = v; LK.changed(); }, configurable: true, enumerable: true });
+  function phoneRow(p) {
+    if (LK.joining && !p.phone) return M.rcell({ title: '手机号', right: `<span class="member-rv">${esc(LK.T.joining())}</span>`, chev: false });
+    return M.rcell({ title: '手机号', right: p.phone ? `<span class="member-rv">${LK.mask(p.phone)}</span>` : '<span class="member-rv empty">未绑定</span>', on: p.phone
+      ? { asheet: { title: '手机号', items: [{ t: '更换手机号', lk: 'open', host: 'profile' }, { t: '解除绑定', destructive: true, dialog: { title: '解除绑定手机号？', msg: '解绑后将无法通过短信验证注销账号', danger: true, ok: '解除绑定', then: { mact: 'unbindPhone', toast: '已解除绑定' } } }] } }
+      : { lk: 'open', host: 'profile' } });
+  }
+  const profileAgain = () => { const top = document.querySelector('#stack>.screen:last-child'); if (top && top.dataset.page === 'profile-edit') P.nav.setState('normal'); };
+  LK.hosts.profile = {
+    pays: false,
+    open: (start) => LK.openSheet(LK.hosts.profile, start),
+    close: () => { P.closeOverlays(); if (LK.joining) profileAgain(); },
+    done: () => { P.closeOverlays(); profileAgain(); },
+    contact: () => LK.contactMenu(),
+  };
   P.page({
     id: 'profile-edit', title: '个人资料', area: '我的', route: '/pages/gerenziliao/gerenziliao',
     bg: () => S.profile.hero || 'assets/member/profile-hero.jpg',
-    states: ['normal', 'editing', 'empty', 'loading', 'error', 'offline', 'refreshing', 'submitting', 'success', 'failed', 'save-taken', 'avatar-rejected', 'nick-checking', 'nick-error', 'signed-out'],
+    states: ['normal', 'editing', 'empty', 'loading', 'error', 'offline', 'refreshing', 'submitting', 'success', 'failed', 'save-taken', 'avatar-rejected', 'nick-checking', 'nick-error', 'signed-out'].concat(LK.states(['link-owned'])),
     refs: { normal: 'A52-gerenziliao-default', editing: 'A53-gerenziliao-editing', empty: 'A52-gerenziliao-default' },
     nav: { title: '', clear: true, right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '预览我的公开主页', push: 'user-profile', params: { self: 1 } }, { t: '参与人信息', push: 'address-list' }, { t: '复制我的城瘾号', toast: '已复制城瘾号 CY208816' }] } } }] },
     sheets: {
@@ -69,11 +87,13 @@
       wechat: () => `<h4>联系二维码</h4><div class="pad"><div class="member-grid3" id="m-wx">${wxTile()}</div><div class="tiny faint" style="margin:10px 2px">仅互相关注的玩家可以看到</div><button class="btn primary" data-close data-toast="联系二维码已更新">完成</button></div>`,
       prefs: () => `<h4>路线偏好</h4><div class="member-chipsel" id="m-prefs">${M.prefOptions.map((t) => `<button class="${S.profile.prefs.includes(t) ? 'on' : ''}" data-mact="pref" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="pad" style="margin-top:16px"><div class="tiny faint" style="margin:0 2px 10px">最多选 3 个，会用于推荐主题</div><button class="btn primary" data-mact="savePrefs">完成</button></div>`,
     },
-    render: ({ state }) => {
+    render: (ctx) => {
+      const { state } = ctx;
       if (state === 'signed-out') return `<div style="height:20px"></div>${ui.signedOut({ detail: '登录后编辑头像、昵称和路线偏好' })}`;
       if (state === 'loading') return `<div class="pad gap12" style="margin-top:10px"><div class="sk" style="width:111px;height:111px;border-radius:50%;align-self:center"></div>${'<div class="sk" style="height:52px"></div>'.repeat(5)}<div class="tiny faint" style="text-align:center">正在读取个人资料</div></div>`;
       if (state === 'error') return ui.error({ title: '资料暂时不可用', detail: '请稍后重新加载', label: '重新加载' });
       if (state === 'offline') return ui.error({ icon: 'wifioff', title: '网络没连上', detail: '检查网络连接后重试', label: '重新加载' });
+      LK.prepare(ctx);
       const p = state === 'empty' ? { name: '', intro: '', phone: '', pics: [], wechat: '', prefs: [], avatar: M.img('avatar-default.webp'), hero: S.profile.hero } : S.profile;
       const rv = (v, emptyText) => v ? `<span class="member-rv">${esc(v)}</span>` : `<span class="member-rv empty">${emptyText || '未填写'}</span>`;
       const save = state === 'submitting' ? `<div class="banner info" style="margin-top:14px"><span class="member-spin" style="width:16px;height:16px;border-width:2px"></span>正在保存资料 · 请勿离开本页</div>`
@@ -92,7 +112,7 @@
         </div>
         <div class="group">${M.rcell({ title: '昵称', right: rv(p.name), on: { sheet: 'name' } })}${M.rcell({ title: '个人介绍', right: p.intro ? '' : rv(''), below: p.intro ? `<span class="member-intro">${esc(p.intro)}</span>` : '', on: { sheet: 'intro' } })}</div>
         <div style="height:14px"></div>
-        <div class="group">${M.rcell({ title: '手机号', right: rv(p.phone ? p.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '', '未绑定'), on: { asheet: { title: '手机号', items: p.phone ? [{ t: '更换手机号', push: 'login' }, { t: '解除绑定', destructive: true, dialog: { title: '解除绑定手机号？', msg: '解绑后将无法通过短信验证注销账号', danger: true, ok: '解除绑定', then: { mact: 'unbindPhone', toast: '已解除绑定' } } }] : [{ t: '使用微信绑定的手机号', mact: 'bindPhone' }, { t: '输入其他手机号', push: 'login' }] } } })}</div>
+        <div class="group">${phoneRow(p)}</div>
         <div style="height:14px"></div>
         <div class="group">
           ${M.rcell({ title: '探索作品', right: p.pics.length ? `<span class="member-thumbs">${p.pics.slice(0, 3).map((s) => `<img src="${s}" alt="">`).join('')}</span>` : rv(''), on: { sheet: 'pics' } })}
@@ -103,7 +123,9 @@
         <div style="height:90px"></div>
         <div class="cta"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-mact="saveProfile"${state === 'submitting' ? ' disabled' : ''}>${state === 'submitting' ? '保存中…' : '保存'}</button></div>`;
     },
-    bind: (root, { state }) => {
+    bind: (root, ctx) => {
+      const { state } = ctx;
+      LK.run(ctx, 'profile');
       if (state === 'editing') setTimeout(() => { if (root.isConnected && !root.classList.contains('under')) P.openSheet('intro'); }, 480);
       if (state === 'refreshing') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1400);
       // gerenziliao.js checkNickname: checking → available / taken / invalid / error (重新检查, or save anyway)
@@ -149,7 +171,6 @@
     pref: (el) => { const on = el.classList.contains('on'); const n = document.querySelectorAll('#m-prefs button.on').length; if (!on && n >= 3) { P.toast('最多选 3 个'); return; } el.classList.toggle('on'); },
     savePrefs: () => { S.profile.prefs = [...document.querySelectorAll('#m-prefs button.on')].map((b) => b.dataset.v); P.closeOverlays(); M.rerender('normal'); P.toast('路线偏好已更新'); },
     wxAvatar: () => { S.profile.uploading = true; M.rerender(); setTimeout(() => { S.profile.uploading = false; S.profile.avatar = M.img('memoji-2.webp'); S.profile.avatarReview = true; M.rerender(); P.toast('头像已上传，审核中'); }, 1300); },
-    bindPhone: () => { S.profile.phone = '13800008001'; M.rerender(); P.toast('已绑定手机号'); },
     unbindPhone: () => { S.profile.phone = ''; setTimeout(() => M.rerender(), 50); },
     saveProfile: () => { P.nav.setState('submitting'); setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
     retrySave: () => { setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
@@ -303,7 +324,7 @@
   /* ============ address-edit · /pages/addressinfo/addressinfo ============ */
   P.page({
     id: 'address-edit', title: '参与人信息', area: '我的', route: '/pages/addressinfo/addressinfo',
-    states: ['normal', 'edit', 'invalid', 'loading', 'error', 'offline', 'submitting', 'success', 'failed', 'missing-param', 'signed-out', 'bound-phone'],
+    states: ['normal', 'edit', 'invalid', 'loading', 'error', 'offline', 'submitting', 'success', 'failed', 'missing-param', 'signed-out', 'bound-phone', 'session-expired'],
     nav: ({ params, state }) => ({ title: '', right: (params.id || state === 'edit') && !['missing-param', 'signed-out'].includes(state) ? [{ icon: 'trash', label: '删除', on: { dialog: { title: '删除参与人信息？', danger: true, ok: '删除', then: { mact: 'delAddrEdit', id: params.id || 'a1' } } } }] : [] }),
     render: ({ state, params }) => {
       const head = `<div class="lt">${params.id || state === 'edit' ? '编辑参与人' : '新增参与人'}</div>`;
@@ -316,7 +337,8 @@
       if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看', detail: '登录后管理常用参与人信息' });
       const a = (params.id || state === 'edit') ? (S.addresses.find((x) => x.id === (params.id || 'a1')) || { name: '', phone: '' }) : { name: '', phone: '' };
       const inv = state === 'invalid';
-      const name = inv ? '' : a.name, phone = inv ? '1380000' : a.phone;
+      const exp = state === 'session-expired'; // the sign-in ran out while this form was being filled in
+      const name = inv ? '' : exp ? '探索者' : a.name, phone = inv ? '1380000' : exp ? LK.SAMPLE : a.phone;
       // addressinfo.wxml: once the account has a bound WeChat phone, the phone row is read-only and shows that number
       const bound = state === 'bound-phone';
       const status = state === 'submitting' ? `<div class="banner info"><span class="member-spin" style="width:16px;height:16px;border-width:2px"></span>正在保存参与人信息 · 请勿离开本页</div>`
@@ -329,6 +351,11 @@
         <div class="cta"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" id="m-asave" data-mact="saveAddr">${state === 'submitting' ? '' : '保存参与人信息'}</button></div>`;
     },
     bind: (root, { state }) => {
+      if (state === 'session-expired') {
+        const page = { expired: true };
+        root.addEventListener('click', (e) => { if (page.expired && e.target.closest('#m-asave')) { e.stopPropagation(); LK.askExpired(page); } }, true);
+        setTimeout(() => { if (root.isConnected) LK.askExpired(page); }, 420);
+      }
       const use = root.querySelector('.cell'); if (use) use.addEventListener('click', () => { root.querySelector('#m-ap').value = '13800008001'; M.inp.addr(root.querySelector('#m-ap')); });
       const n = root.querySelector('#m-an'); if (n) M.inp.addr(n, true);
       if (state === 'submitting') setTimeout(() => { if (root.isConnected) P.nav.setState('success'); }, 1200);

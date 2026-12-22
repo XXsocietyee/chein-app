@@ -300,6 +300,7 @@
   function setExpanded(v) { expanded = v; tabbar.classList.toggle('expanded', v); avatar.setAttribute('aria-expanded', String(v)); if (v) tabbar.classList.remove('mini'); }
   function switchTab(tab, opts) {
     const id = ROOTS[tab] || tab;
+    if (P.missingText && !P.pages[id]) { toast(P.missingText(id)); return; }
     currentTab = Object.keys(ROOTS).find((k) => ROOTS[k] === id) || tab;
     if (['home', 'roam', 'clubs', 'posts'].includes(currentTab)) setExpanded(false);
     const entry = { id, params: (opts && opts.params) || {}, state: (opts && opts.state) || 'normal' };
@@ -323,7 +324,7 @@
     return { t: (r.top - pr.top) / z, l: (r.left - pr.left) / z, b: (pr.bottom - r.bottom) / z, r: (pr.right - r.right) / z, w: r.width / z, h: r.height / z };
   }
   function push(id, params, state) {
-    if (!P.pages[id]) { toast('页面未完成：' + id); return; }
+    if (!P.pages[id]) { toast(P.missingText ? P.missingText(id) : '页面未完成：' + id); return; }
     const entry = { id, params: params || {}, state: state || 'normal' };
     const el = render(entry, false); if (!el) return;
     const prev = stack[stack.length - 1];
@@ -605,7 +606,9 @@
     const ok = cfg.ok || '确定';
     const okOn = Object.assign({}, cfg.then || { toast: ok });
     const icon = cfg.icon || (cfg.danger ? 'warn' : '');
-    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    // optional: value = one large line under the title, more = extra buttons between ok and cancel, cancelOn = cancel's own action, cls = class on the card
+    dialogEl.className = 'dialog' + (cfg.cls ? ' ' + cfg.cls : '');
+    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.value ? `<span class="val">${esc(cfg.value)}</span>` : ''}${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${(cfg.more || []).map((m) => `<button class="rv-btn"${attrs(m.on)}>${esc(m.t)}</button>`).join('')}${cfg.cancel === false ? '' : `<button class="rv-btn"${cfg.cancelOn ? attrs(cfg.cancelOn) : ' data-close'}>${esc(cfg.cancel || '取消')}</button>`}</div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
   }
   let tt;
