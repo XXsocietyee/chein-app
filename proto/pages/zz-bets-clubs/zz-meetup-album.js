@@ -1,8 +1,9 @@
 /* meetup-album (ui2-1222, spec handoff/ui2-1222/r2-phones.html #al): the shared photo album of a club meetup after it ended.
    1 album (cover = first photo, people row filters, mosaic with large tiles, title fades into a small top title on scroll),
    2 one photo (grows out of its tile, swipe / arrow keys, pull down or × to close, who and which stop, thumbnail strip),
-   3 take down (more → sheet; hidden from everybody at once, the photographer is told but never who asked; own photo → 删除,
-     host → 移除 any photo; the photographer's notice links to the existing support chat to appeal),
+   3 take down (more → sheet; hidden from everybody at once, the photographer is told but never who asked; own photo → ⋯ offers
+     存到手机 and 删除, host → 移除 any photo; the photographer appeals in the app, once per photo, and sees 正在看 / 不恢复 / 已恢复),
+     12-22 review: no 全部存到手机 button (other people's photos can only be looked at); only the host shares, and can withdraw the link,
    4 add photos (that day's photos first, check + shrink, the button counts, per-photo upload progress with retry).
    Photos: proto/games/world/assets/xmas/img/sh-*.jpg (read by path only). xm-sh-rockbund from the spec is not on this branch,
    so those tiles reuse the other sh-* photos with a different crop. Cover of an empty album: assets/shanghai-slice.jpg. */
@@ -40,7 +41,7 @@
   const PATHS = {
     back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12.5l4.5 4.5L19 7', plus: 'M12 5v14M5 12h14',
     share: 'M12 15V4M8 7.5L12 3.5l4 4M6.5 11H6a1.5 1.5 0 00-1.5 1.5V18A1.5 1.5 0 006 19.5h12a1.5 1.5 0 001.5-1.5v-5.5A1.5 1.5 0 0018 11h-.5',
-    down: 'M12 4v11M8 11.5l4 4 4-4M5 19.5h14', lock: 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z', retry: 'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4',
+    chev: 'M9 6l6 6-6 6', lock: 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z', retry: 'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4',
   };
   const ic = (n) => n === 'dots'
     ? '<svg class="ma-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3"/></svg>'
@@ -51,21 +52,30 @@
 
   /* ---------- rules (the native page has the same rules with unit tests) ---------- */
   // who may remove what: own photo → delete; host → remove any; anyone else who took part → ask for a take-down
-  const removeKind = (p, viewer, role) => (p.who === viewer ? 'delete' : role === 'host' ? 'host' : 'take');
+  // 12-22 review: own photo → ⋯ offers 存到手机 and 删除 ('mine'); other people's photos can only be looked at.
+  const removeKind = (p, viewer, role) => (p.who === viewer ? 'mine' : role === 'host' ? 'host' : 'take');
+  const REASON = '客服看过：照片里的人不同意公开。';
+  const LINK = 'chein.app/a/k7Q2';
   const people = (list) => PEOPLE.filter((n) => list.some((p) => p.who === n));
 
   /* ---------- one model per state (the review panel always shows the canonical state; flows then change it in place) ---------- */
   function seed(state) {
-    const s = { list: BASE.slice(), flt: '', role: 'member', open: null, sheet: null, notice: null, pick: null };
+    const s = { list: BASE.slice(), flt: '', role: 'member', open: null, sheet: null, hidden: [], link: null, pick: null };
+    const hide = (id, appeal) => { s.hidden = [{ p: BASE.find((x) => x.id === id), appeal: appeal || null }]; s.list = s.list.filter((x) => x.id !== id); };
     const pick = (sel, up) => ({ sel: sel || [], all: false, up: up || null });
     switch (state) {
       case 'person': s.flt = '乔乔'; break;
       case 'photo': s.open = 'p1'; break;
       case 'takedown': s.open = 'p4'; s.sheet = 'take'; break;
       case 'removed': s.list = s.list.filter((p) => p.id !== 'p4'); break;
-      case 'own-photo': s.open = 'p7'; s.sheet = 'delete'; break;
+      case 'own-photo': s.open = 'p7'; s.sheet = 'mine'; break;
       case 'host': s.role = 'host'; s.open = 'p3'; s.sheet = 'host'; break;
-      case 'notice': s.notice = BASE.find((p) => p.id === 'p7'); s.list = s.list.filter((p) => p.id !== 'p7'); s.sheet = 'notice'; break;
+      case 'host-share': s.role = 'host'; s.link = { url: LINK, h: 72 }; s.sheet = 'share'; break;
+      case 'notice': hide('p7'); s.sheet = 'notice'; break;
+      case 'appeal': hide('p7'); s.sheet = 'appeal'; break;
+      case 'appeal-pending': hide('p7', { status: 'pending' }); s.sheet = 'notice'; break;
+      case 'appeal-kept': hide('p7', { status: 'kept', reason: REASON }); s.sheet = 'notice'; break;
+      case 'appeal-restored': s.hidden = [{ p: BASE.find((x) => x.id === 'p7'), appeal: { status: 'restored' } }]; s.sheet = 'notice'; break;
       case 'empty': s.list = []; break;
       case 'one-person': s.list = BASE.filter((p) => p.who === ME); break;
       case 'add-none': s.pick = pick(); break;
@@ -77,7 +87,7 @@
     return s;
   }
   const vis = (s) => s.list.filter((p) => !s.flt || p.who === s.flt);
-  const byId = (s, id) => s.list.find((p) => p.id === id) || (s.notice && s.notice.id === id ? s.notice : null);
+  const byId = (s, id) => s.list.find((p) => p.id === id) || null;
 
   /* ---------- pieces ---------- */
   const sub = (s) => {
@@ -88,8 +98,11 @@
     const c = s.list[0] || { src: MEET.cover, pos: 'center' };
     return `<div class="ma-hero" style="${bg(c)}"><div class="ma-t"><b>${esc(MEET.name)}</b><small>${esc(sub(s))}</small></div></div>`;
   };
-  const acts = (s) => `<div class="ma-act"><button type="button" class="ma-wb" data-ma="add">${ic('plus')}加照片</button>${s.list.length
-    ? `<button type="button" class="ma-xb ma-big" aria-label="分享相册"${X.share ? X.share({ title: MEET.name, sub: `${MEET.day} · 聚会相册`, img: s.list[0].src }) : ' data-ma="share"'}>${ic('share')}</button><button type="button" class="ma-xb ma-big" aria-label="全部存到手机" data-ma="save">${ic('down')}</button>` : ''}</div>`;
+  const acts = (s) => `<div class="ma-act"><button type="button" class="ma-wb" data-ma="add">${ic('plus')}加照片</button>${s.list.length && s.role === 'host'
+    ? `<button type="button" class="ma-xb ma-big" aria-label="分享相册" data-ma="share">${ic('share')}</button>` : ''}</div>`;
+  const APPEAL = { pending: '申诉正在看', kept: '不恢复', restored: '已恢复' };
+  /* the photographer's own hidden photos: one row each, opens the notice */
+  const hid = (s) => (s.hidden.length ? `<div class="ma-hids">${s.hidden.map((h, i) => `<button type="button" class="ma-hid" data-ma="notice" data-h="${i}"><i style="background-image:url(${h.p.src});background-position:${h.p.pos}"></i><span><b>${h.appeal && h.appeal.status === 'restored' ? '照片已恢复' : '一张照片已隐藏'}</b><small>${h.appeal ? APPEAL[h.appeal.status] : '可以申诉'}</small></span>${ic('chev')}</button>`).join('')}</div>` : '');
   const avatar = (n) => (n === ME ? '<i class="ma-me"></i>' : `<i>${esc(n[0])}</i>`);
   const ppl = (s) => {
     const ps = people(s.list); if (!ps.length) return '';
@@ -107,19 +120,41 @@
       <div class="ma-wh">${p ? `${avatar(p.who)}<div><b>${esc(p.who)}</b><small>${esc(p.at)}</small></div>` : ''}</div>
       <div class="ma-strip" aria-hidden="true">${p ? strip(s, p.id) : ''}</div></div>`;
   };
+  const head = (t) => `<div class="ma-hx"><b id="ma-shx-t">${t}</b><button type="button" class="ma-rb" data-ma="shut" aria-label="关闭">${ic('x')}</button></div>`;
+  const ths = (p, line) => `<div class="ma-ths"><i style="background-image:url(${p.src});background-position:${p.pos}"></i><span>${line}</span></div>`;
   const sheetBody = (s) => {
     const k = s.sheet; if (!k) return '';
-    const p = k === 'notice' ? s.notice : byId(s, s.open); if (!p) return '';
+    if (k === 'share') {
+      return s.link
+        ? `${head('分享相册')}<div class="ma-link"><b>${esc(s.link.url)}</b><small>只有参加的人能打开 · ${s.link.h} 小时后失效</small></div>
+          <button type="button" class="ma-wb"${X.share ? X.share({ title: MEET.name, sub: `${MEET.day} · 聚会相册`, img: (s.list[0] || {}).src || MEET.cover }) : ''}>发送</button>
+          <button type="button" class="ma-tx" data-ma="share-revoke">收回链接</button>`
+        : `${head('分享相册')}<p class="ma-p">只有参加的人能打开。</p><button type="button" class="ma-wb" data-ma="share-make">生成链接</button>`;
+    }
+    if (k === 'notice' || k === 'appeal') {
+      const h = s.hidden[0]; if (!h) return '';
+      if (k === 'appeal') {
+        return `${head('申诉')}${ths(h.p, '说说为什么应该恢复。<br>只能提交一次。')}
+          <label class="ma-ta"><textarea id="ma-appeal" maxlength="500" rows="4" aria-label="申诉理由" placeholder="写点什么">${esc(s.draft || '')}</textarea><small id="ma-appeal-n">${(s.draft || '').length} / 500</small></label>
+          <button type="button" class="ma-wb${(s.draft || '').trim() ? '' : ' off'}" data-ma="appeal-send"${(s.draft || '').trim() ? '' : ' aria-disabled="true"'}>提交</button>`;
+      }
+      const a = h.appeal;
+      const T = !a ? ['一张照片已隐藏', '有人请求撤下，大家已经看不到它。<br>申诉有结论前，它会一直隐藏。']
+        : a.status === 'pending' ? ['申诉正在看', '有结论会通知你。<br>在那之前，它会一直隐藏。']
+          : a.status === 'kept' ? ['不恢复', esc(a.reason || '')]
+            : ['已恢复', '大家又能看到它了。'];
+      return `${head(T[0])}${ths(h.p, T[1])}${!a ? '<button type="button" class="ma-wb" data-ma="appeal-open">申诉</button><button type="button" class="ma-tx" data-ma="shut">知道了</button>' : '<button type="button" class="ma-wb" data-ma="shut">知道了</button>'}`;
+    }
+    const p = byId(s, s.open); if (!p) return '';
+    if (k === 'mine') {
+      return `${head('你拍的照片')}${ths(p, esc(p.at))}<button type="button" class="ma-wb" data-ma="mine-save">存到手机</button><button type="button" class="ma-wb ma-dk" data-ma="mine-delete">删除</button>`;
+    }
     const T = {
       take: ['撤下这张照片？', `大家马上看不到它。<br>${esc(p.who)}会收到通知，不会知道是谁提的。`, '照片里有我，撤下'],
       delete: ['删除这张照片？', '大家都看不到了。', '删除'],
       host: ['移除这张照片？', `大家马上看不到它。<br>${esc(p.who)}会收到通知。`, '移除'],
-      notice: ['一张照片已隐藏', '有人请求撤下，大家已经看不到它。<br>客服看过之前，它会一直隐藏。', '知道了'],
     }[k];
-    return `<div class="ma-hx"><b id="ma-shx-t">${T[0]}</b><button type="button" class="ma-rb" data-ma="shut" aria-label="关闭">${ic('x')}</button></div>
-      <div class="ma-ths"><i style="background-image:url(${p.src});background-position:${p.pos}"></i><span>${T[1]}</span></div>
-      <button type="button" class="ma-wb" data-ma="${k === 'notice' ? 'shut' : 'confirm'}">${T[2]}</button>
-      ${k === 'notice' ? `<button type="button" class="ma-tx" data-push="im-chat" data-params='${esc(JSON.stringify({ name: '城瘾客服', photoId: p.id }))}'>联系客服申诉</button>` : ''}`;
+    return `${head(T[0])}${ths(p, T[1])}<button type="button" class="ma-wb" data-ma="confirm">${T[2]}</button>`;
   };
   const sheet = (s) => `<button type="button" class="ma-dim${s.sheet ? ' on' : ''}" data-ma="shut" aria-label="关闭" tabindex="-1"></button>
     <div class="ma-shx${s.sheet ? ' on' : ''}" role="dialog" aria-modal="true" aria-labelledby="ma-shx-t">${sheetBody(s)}</div>`;
@@ -150,7 +185,7 @@
 
   const album = (s) => `<button type="button" class="ma-xb ma-back" data-back aria-label="返回">${ic('back')}</button>
     <div class="ma-veil" aria-hidden="true"><b>${esc(MEET.name)}</b></div>
-    <div class="ma-scroll">${hero(s)}${acts(s)}${ppl(s)}${s.list.length ? mos(s) : ''}</div>
+    <div class="ma-scroll">${hero(s)}${acts(s)}${hid(s)}${ppl(s)}${s.list.length ? mos(s) : ''}</div>
     ${viewer(s)}${picker(s)}${sheet(s)}`;
 
   const plain = (inner) => `<button type="button" class="ma-xb ma-back" data-back aria-label="返回">${ic('back')}</button><div class="ma-plain">${inner}</div>`;
@@ -169,7 +204,7 @@
   P.page({
     id: 'meetup-album', title: '聚会相册', area: '俱乐部 · 聚会（新）', route: null, parent: 'club-event',
     nav: false, large: false, dockHide: true,
-    states: ['normal', 'person', 'photo', 'takedown', 'removed', 'own-photo', 'host', 'notice', 'add-none', 'add-some', 'uploading', 'upload-failed', 'empty', 'one-person', 'not-participant', 'loading', 'error', 'not-open'],
+    states: ['normal', 'person', 'photo', 'takedown', 'removed', 'own-photo', 'host', 'host-share', 'notice', 'appeal', 'appeal-pending', 'appeal-kept', 'appeal-restored', 'add-none', 'add-some', 'uploading', 'upload-failed', 'empty', 'one-person', 'not-participant', 'loading', 'error', 'not-open'],
     render: ({ state }) => `<div class="meetup-album" tabindex="-1">${html(state)}</div>`,
     bind: (screen, ctx) => {
       const root = screen.querySelector('.meetup-album'); if (!root) return;
@@ -184,7 +219,7 @@
       /* ----- album paint ----- */
       const paintAlbum = () => {
         const sc = $('.ma-scroll'); const y = sc.scrollTop;
-        sc.innerHTML = hero(s) + acts(s) + ppl(s) + (s.list.length ? mos(s) : '');
+        sc.innerHTML = hero(s) + acts(s) + hid(s) + ppl(s) + (s.list.length ? mos(s) : '');
         sc.scrollTop = y; onScroll();
       };
       const paintMos = () => {
@@ -289,6 +324,11 @@
       const runUp = () => { stopUp(); timer = setInterval(tick, 110); };
       if (s.pick && s.pick.up && Object.values(s.pick.up).some((u) => u.st === 'run')) runUp();
 
+      root.addEventListener('input', (e) => {
+        if (e.target.id !== 'ma-appeal') return;
+        s.draft = e.target.value; const n = s.draft.trim().length; const b = $('[data-ma="appeal-send"]');
+        $('#ma-appeal-n').textContent = `${s.draft.length} / 500`; b.classList.toggle('off', !n); if (n) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+      });
       root.addEventListener('click', (e) => {
         const a = e.target.closest('[data-ma]'); const act = a && a.dataset.ma;
         const tile = e.target.closest('.ma-mos [data-i]'); if (tile) { open(tile.dataset.i, tile); return; }
@@ -300,13 +340,20 @@
           b.classList.toggle('off', !n); b.textContent = n ? `加 ${n} 张` : '选几张'; if (n) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); P.haptic && P.haptic('selection'); return; }
         switch (act) {
           case 'add': openPicker(); break;
-          case 'save': { if (a.disabled) break; a.disabled = true; a.classList.add('busy'); setTimeout(() => { if (!root.isConnected) return; a.disabled = false; a.classList.remove('busy'); P.toast(`${s.list.length} 张已存到手机`); }, 900); break; }
-          case 'share': P.toast('分享相册'); break;
+          case 'share': s.sheet = 'share'; paintSheet(); break;
+          case 'share-make': s.link = { url: LINK, h: 72 }; paintSheet(); P.haptic && P.haptic('success'); break;
+          case 'share-revoke': s.link = null; s.sheet = null; paintSheet(); P.toast('链接已收回，打不开了'); break;
+          case 'notice': s.sheet = 'notice'; paintSheet(); break;
+          case 'appeal-open': s.draft = ''; s.sheet = 'appeal'; paintSheet(); setTimeout(() => { const t = $('#ma-appeal'); if (t) t.focus({ preventScroll: true }); }, 420); break;
+          case 'appeal-send': { const text = (s.draft || '').trim(); if (!text) { P.toast('先写几句'); break; } a.disabled = true; a.textContent = '正在提交';
+            setTimeout(() => { if (!root.isConnected) return; s.hidden[0].appeal = { status: 'pending', text }; s.draft = ''; s.sheet = 'notice'; paintSheet(); paintAlbum(); P.toast('申诉已提交'); }, 700); break; }
+          case 'mine-save': { if (a.disabled) break; a.disabled = true; a.textContent = '正在存'; setTimeout(() => { if (!root.isConnected) return; s.sheet = null; paintSheet(); P.toast('已存到手机'); }, 800); break; }
+          case 'mine-delete': s.sheet = 'delete'; paintSheet(); break;
           case 'close': close(); break;
           case 'prev': step(-1); break;
           case 'next': step(1); break;
           case 'more': { const p = byId(s, s.open); if (!p) break; s.sheet = removeKind(p, ME, s.role); paintSheet(); break; }
-          case 'shut': s.sheet = null; s.notice = null; paintSheet(); break;
+          case 'shut': s.sheet = null; paintSheet(); break;
           case 'confirm': confirm(); break;
           case 'pclose': closePicker(); break;
           case 'pall': s.pick.all = !s.pick.all; paintPicker(); break;
@@ -320,7 +367,8 @@
 
   /* review panel names for the states this page adds */
   P.stateNames = P.stateNames || {};
-  Object.entries({ person: '只看一个人', photo: '一张照片', takedown: '请求撤下', removed: '已撤下', 'own-photo': '自己的照片 · 删除', host: '主办 · 移除', notice: '拍的人收到通知',
+  Object.entries({ person: '只看一个人', photo: '一张照片', takedown: '请求撤下', removed: '已撤下', 'own-photo': '自己的照片 · 存到手机 / 删除', host: '主办 · 移除', 'host-share': '主办 · 分享链接', notice: '拍的人收到通知', appeal: '写申诉',
+    'appeal-pending': '申诉 · 正在看', 'appeal-kept': '申诉 · 不恢复', 'appeal-restored': '申诉 · 已恢复',
     'add-none': '加照片 · 没选', 'add-some': '加照片 · 选了几张', uploading: '上传中', 'upload-failed': '上传失败', 'one-person': '只有一个人的照片', 'not-participant': '没参加', 'not-open': '还没开放' })
     .forEach(([k, v]) => { if (!P.stateNames[k]) P.stateNames[k] = v; });
 
@@ -427,6 +475,22 @@
 .meetup-album .ma-skc{width:54px;height:54px;border-radius:50%;flex:0 0 auto}
 .meetup-album .ma-ska{width:46px;height:46px;border-radius:50%;flex:0 0 auto}
 .meetup-album .ma-mos .ma-sk{border-radius:3px}
+.meetup-album .ma-dk{background:#2c2c2e;color:#fff;margin-top:8px}
+.meetup-album .ma-p{color:#b0b0b5;font-size:14.5px;line-height:1.5;margin:10px 0 14px}
+.meetup-album .ma-link{background:#2c2c2e;border-radius:18px;padding:14px 16px;margin:12px 0 14px;display:flex;flex-direction:column;gap:4px}
+.meetup-album .ma-link b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.meetup-album .ma-link small{color:#a1a1a6;font-size:13px}
+.meetup-album .ma-ta{display:block;position:relative;margin:0 0 12px}
+.meetup-album .ma-ta textarea{width:100%;box-sizing:border-box;border:0;border-radius:18px;background:#2c2c2e;color:#fff;font:inherit;font-size:15px;line-height:1.5;padding:12px 14px 26px;resize:none;outline:0}
+.meetup-album .ma-ta textarea:focus-visible{box-shadow:0 0 0 2px #fff}
+.meetup-album .ma-ta small{position:absolute;right:14px;bottom:8px;color:#8e8e93;font-size:12px;font-variant-numeric:tabular-nums}
+.meetup-album .ma-hids{display:flex;flex-direction:column;gap:8px;padding:14px 14px 0}
+.meetup-album .ma-hid{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:20px;background:#1c1c1e;color:#fff;padding:10px 14px 10px 10px;cursor:pointer;text-align:left}
+.meetup-album .ma-hid i{width:48px;height:48px;border-radius:12px;background-size:cover;flex:0 0 auto}
+.meetup-album .ma-hid span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.meetup-album .ma-hid b{font-size:15px;font-weight:600}
+.meetup-album .ma-hid small{color:#a1a1a6;font-size:13px}
+.meetup-album .ma-hid .ma-i{width:16px;height:16px;color:#8e8e93}
 @keyframes meetup-album-sh{to{transform:translateX(100%)}}
 .reduce-motion .meetup-album .ma-shx,.reduce-motion .meetup-album .ma-pck{transition:visibility 0s!important}
 .reduce-motion .meetup-album .ma-sk:after{animation:none}
