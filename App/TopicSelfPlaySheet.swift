@@ -225,7 +225,8 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
             },
             onPay: pay,
             phoneLink: phoneLink,
-            onPlay: play == nil ? nil : { revealDestination = .play }
+            // Back to the route page, which reads the topic again and offers to start.
+            onPlay: { dismiss() }
         )
     }
     private var billSection: some View {
