@@ -154,9 +154,11 @@ final class JourneyUITests: XCTestCase {
         expectPage("city-stamp", shot: "08 city stamp")
     }
 
-    /// Dock 频道 → messages, then a channel chat.
+    /// Dock avatar → 主页 with the menu expanded → 频道 → messages, then a channel chat.
     func testMessagesAndChannel() {
         launch(page: "home")
+        tap("dock.avatar")
+        expectPage("me", shot: "09 me with dock menu")
         tap("dock.channel")
         expectAnyPage(["channel", "im-list"], shot: "09 channel from dock")
 
