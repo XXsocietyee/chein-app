@@ -257,9 +257,9 @@ struct MyDataCopyScreen: View {
     private func rows(for status: MyDataCopyStatus) -> [(CheinCopy, String?)] {
         var out: [(CheinCopy, String?)] = []
         if let at = status.requestedAt { out.append((C("申请时间", "Requested"), MyDataCopyCopy.time(at, hub.lang))) }
-        if let at = status.expiresAt { out.append((C("下载到", "Download until"), MyDataCopyCopy.time(at, hub.lang))) }
+        if let at = status.expiresAt { out.append((C("下载截止", "Download until"), MyDataCopyCopy.time(at, hub.lang))) }
         if status.state != .expired, let left = status.downloadsLeft {
-            out.append((C("还能下载", "Downloads left"), hub.text(C("\(left) 次", "\(left)"))))
+            out.append((C("剩余下载次数", "Downloads left"), hub.text(C("\(left) 次", "\(left)"))))
         }
         out.append((C("格式", "Format"), hub.text(C("JSON 文本", "JSON text"))))
         return out
@@ -319,7 +319,7 @@ struct MyDataCopyScreen: View {
         switch await data.dataCopyDownload(requestNo: status.requestNo) {
         case .file(let url, let complete, let next):
             if let next { phase = .ready(next, offered: offered) }
-            line = complete ? nil : Line(text: C("文件不完整，只有一部分资料。可以再下载一次。", "The file is incomplete. You can download it again."), isError: true)
+            line = complete ? nil : Line(text: C("文件不完整，请重新下载。", "The file is incomplete. You can download it again."), isError: true)
             hub.pulse(complete ? .success : .warning)
             lastShared = url
             sharing = SharedFile(url: url)
@@ -412,8 +412,8 @@ enum MyDataCopyCopy {
     static func title(for status: MyDataCopyStatus) -> CheinCopy {
         switch status.state {
         case .expired: return C("副本已过期", "This copy has expired")
-        case .usedUp: return C("次数用完了", "No downloads left")
-        case .ready: return status.canDownload ? C("可以下载了", "Ready to download") : C("次数用完了", "No downloads left")
+        case .usedUp: return C("下载次数已用完", "No downloads left")
+        case .ready: return status.canDownload ? C("可下载", "Ready to download") : C("下载次数已用完", "No downloads left")
         }
     }
 
@@ -524,7 +524,7 @@ struct MyDataCopyVerifySheet: View {
                 .padding(.horizontal, CheinSpace.side)
             }
             .background(MyDataCopyInk.ground.ignoresSafeArea())
-            .navigationTitle(hub.text(C("确认是你", "Confirm it's you")))
+            .navigationTitle(hub.text(C("身份验证", "Verify your identity")))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
