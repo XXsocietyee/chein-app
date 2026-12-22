@@ -29,16 +29,22 @@ enum L01LoginFixture {
         }
     }
 
-    /// The phone step with a password: filled in, a wrong password, too many tries.
-    static let passwordStates = ["password", "password-error", "password-locked"]
-    static func isPassword(_ state: String) -> Bool {
+    /// The phone step with a password: filled in, a wrong password, too many tries. Release has none.
+    static var passwordStates: [String] {
         #if DEBUG
-        return passwordStates.contains(state)
+        return ["password", "password-error", "password-locked"]
         #else
-        return false
+        return []
         #endif
     }
-    static func password(for state: String) -> String { isPassword(state) && state != "password-error" ? "sample-text" : "" }
+    static func isPassword(_ state: String) -> Bool { passwordStates.contains(state) }
+    static func password(for state: String) -> String {
+        #if DEBUG
+        return isPassword(state) && state != "password-error" ? "sample-text" : ""
+        #else
+        return ""
+        #endif
+    }
 
     static func isCodeStep(_ state: String) -> Bool {
         ["code", "code-filled", "code-error", "code-loading"].contains(state)
