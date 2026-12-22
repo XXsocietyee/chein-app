@@ -69,7 +69,7 @@ public enum ClubTopicDirectorCopy {
     public static let showLeaderboard = "显示榜单"
     public static let unknownWriteTitle = "上一次操作结果未确认"
     public static let confirmResult = "确认结果"
-    public static let retryOriginalAction = "重试原操作"
+    public static let retryOriginalAction = "重新提交"
     public static let resubmitRejected = "修改并重新提交"
     public static let moreMenuTitle = "更多"
     public static let editTopicContent = "编辑主题内容"

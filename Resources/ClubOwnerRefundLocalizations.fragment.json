@@ -758,13 +758,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server evidence is incomplete."
+            "value": "The refund details are incomplete."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端证据不完整。"
+            "value": "退款信息不完整。"
           }
         }
       }
@@ -908,7 +908,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回执确认到账"
+            "value": "退款已到账"
           }
         }
       }

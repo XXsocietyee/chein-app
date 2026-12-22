@@ -75,7 +75,7 @@ import SwiftUI
                 onCancel:{acknowledge=false},
                 onConfirm:{
                     acknowledge=false
-                    do{try flow.acknowledgeKnown();clearLocal()}catch{localIssue="未确认匹配原结果，未清除。"}
+                    do{try flow.acknowledgeKnown();clearLocal()}catch{localIssue="未能确认结果，未清除。"}
                 }
             )
             .cyDomainScreen(.merchant)

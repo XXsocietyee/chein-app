@@ -1622,7 +1622,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果未确认；不能发起另一个修改。"
+            "value": "上次修改待确认，暂不能再次修改。"
           }
         },
         "en": {

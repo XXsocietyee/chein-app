@@ -7,7 +7,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "城市点位经营权与原回执"
+            "value": "城市点位经营权"
           }
         },
         "en": {
@@ -126,13 +126,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知时只读取原回执，不换新 key，不重复扣分或行动。"
+            "value": "结果待确认。可以查看进度，不会重新提交，也不会重复扣分或消耗行动。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We’re still waiting for the result. Check its status; don’t send it again, so you aren’t charged twice."
+            "value": "The result isn’t confirmed yet. You can check its status; it won’t be submitted again, so you won’t be charged points or actions twice."
           }
         }
       }
@@ -959,7 +959,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前条件读取失败，未新增扣分；历史原回执仍可查询"
+            "value": "当前条件加载失败，未扣分；过往记录仍可查看"
           }
         },
         "en": {
@@ -1146,7 +1146,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以下为原提交时的回执快照，当前可用性请看下方最新归属。"
+            "value": "以下为提交时的记录，当前状态请看下方最新归属。"
           }
         },
         "en": {

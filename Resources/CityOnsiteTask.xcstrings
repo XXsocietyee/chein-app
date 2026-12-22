@@ -45,7 +45,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现场任务与原结果"
+            "value": "现场任务"
           }
         }
       }
@@ -930,7 +930,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读唯一原结果"
+            "value": "查看结果"
           }
         }
       }
@@ -1110,7 +1110,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已核实原结果，不代表当前任务资格。"
+            "value": "结果已确认，不代表当前仍可参加任务。"
           }
         }
       }
@@ -1121,13 +1121,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your request is confirmed, but we couldn’t check whether you can continue. Try again later."
+            "value": "Your result is confirmed, but we couldn’t check whether you can continue. Try again later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原回执已核实，但当前资格暂无法读取，不能开始新操作。"
+            "value": "结果已确认，但暂时无法查看当前资格，暂不能开始新操作。"
           }
         }
       }
@@ -1155,13 +1155,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your request is confirmed, but we couldn’t save it on this device. Try again before starting anything new."
+            "value": "Your result is confirmed, but we couldn’t save it on this device. Try again before starting anything new."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原回执已核实，但恢复记录暂无法保存；已阻止新操作，请重试读取。"
+            "value": "结果已确认，但无法在本机保存；请重试后再开始新操作。"
           }
         }
       }

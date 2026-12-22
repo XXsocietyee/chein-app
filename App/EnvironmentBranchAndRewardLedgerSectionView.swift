@@ -239,7 +239,7 @@ public struct RewardLedgerHostSectionView: View {
                     Text(verbatim: "\(row.entryID) · 事件 \(row.sourceEventID)")
                         .font(.caption.monospaced())
                     if let revOf = row.reversalOf {
-                        Text(verbatim: "冲正原记录: \(revOf)")
+                        Text(verbatim: "冲正记录: \(revOf)")
                             .cyText(.caption)
                             .foregroundStyle(CYColor.warningText)
                     } else if let pairedRev = row.pairedReversalEntryID {

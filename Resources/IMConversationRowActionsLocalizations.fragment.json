@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unknown. The original action is kept when you close this sheet. Retry only the same action; this does not resend a message."
+            "value": "The result isn’t confirmed yet. The action is kept when you close this. You can only submit the same action again; no message is resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作结果尚未确认。关闭后仍会保留原操作；只能重试原操作，不会重发聊天消息。"
+            "value": "操作结果待确认。关闭后操作会保留；只能重新提交同一操作，不会重发聊天消息。"
           }
         }
       }

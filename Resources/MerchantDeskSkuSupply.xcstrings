@@ -390,13 +390,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读原锚点保存请求"
+            "value": "查看锚点保存结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original anchor save request"
+            "value": "Check anchor save result"
           }
         }
       }
@@ -422,13 +422,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原保存请求已受理；当前配置另行回读，不代表核销资格。"
+            "value": "保存已受理；当前配置另行刷新，不代表核销资格。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save accepted. Not a redeem right."
+            "value": "Save accepted. This doesn’t grant redemption."
           }
         }
       }

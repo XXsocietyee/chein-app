@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original server draft"
+            "value": "Reload saved draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读原服务端草稿"
+            "value": "刷新已保存的草稿"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original server draft"
+            "value": "Saved draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端原草稿"
+            "value": "已保存的草稿"
           }
         }
       }
@@ -678,13 +678,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original server draft could not be read in this session."
+            "value": "The saved draft couldn’t be loaded."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前会话未能回读原服务端草稿。"
+            "value": "无法加载已保存的草稿。"
           }
         }
       }

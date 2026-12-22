@@ -262,7 +262,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原记录时间"
+            "value": "时间"
           }
         },
         "en": {
@@ -432,7 +432,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先填写说明，再确认原操作。"
+            "value": "请先填写说明，再确认提交。"
           }
         },
         "en": {
@@ -806,13 +806,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间按服务端原值展示，不据此推断权限或处置是否已结束。"
+            "value": "时间按平台记录显示，不代表权限或处置已结束。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Times are shown as returned by the server, not as proof of permissions or expiry."
+            "value": "Times are shown as recorded. They don’t prove permissions or that an action has ended."
           }
         }
       }
@@ -999,7 +999,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认原操作"
+            "value": "发送前确认"
           }
         }
       }
@@ -1197,7 +1197,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端原状态"
+            "value": "状态"
           }
         },
         "en": {
@@ -1282,7 +1282,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交回执只表示申诉已受理，不代表撤销原处置。"
+            "value": "申诉已受理，正在审核，不代表已撤销原处置。"
           }
         },
         "en": {
@@ -1373,7 +1373,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原操作"
+            "value": "你的申请"
           }
         }
       }
