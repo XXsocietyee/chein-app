@@ -15,10 +15,10 @@
   const ui = P.ui;
   const S2 = (P.s2 = P.s2 || {});
 
-  Object.assign(P.stateNames, { writing: '写作中', insert: '插入菜单', 'format': '格式栏', 'publish-sheet': '发布弹层', submitted: '已提交', searching: '搜索地点', gate: '到达前', puzzle: '谜题' });
+  Object.assign(P.stateNames, { check: '下一步 · 发布前检查', map: '地图', writing: '写作中', insert: '插入菜单', 'format': '格式栏', 'publish-sheet': '发布弹层', submitted: '已提交', searching: '搜索地点', gate: '到达前', puzzle: '谜题' });
 
   /* parents: 我的 → 我的作品 → 编辑器 → (地点 · 试玩 · 发布); the storyboard is review-only */
-  Object.assign(P.parents, { 'studio2-works': 'me', 'studio2-editor': 'studio2-works', 'studio2-place': 'studio2-editor', 'studio2-test': 'studio2-editor', 'studio2-publish': 'studio2-editor', 'studio2-storyboard': '' });
+  Object.assign(P.parents, { 'studio2-works': 'me', 'studio2-publish': 'studio2-works', 'studio2-editor': 'studio2-publish', 'studio2-place': 'studio2-editor', 'studio2-test': 'studio2-editor', 'studio2-storyboard': '' });
 
   /* ---------------- sample work (original fiction; answers are never shown in the clear) ---------------- */
   S2.work = {
@@ -35,36 +35,43 @@
   };
 
   /* journey frames — shared by the storyboard and the PR table */
+  /* journey frames — shared by the storyboard and the PR table.
+     origin: 'xcx' = the page exists in the mini-program → optimised from its current state (owner rule 12-22: same name,
+     structure, sections and order); 'new' = no mini-program page → reference-first (excellent reference → components → our style). */
   S2.SCREENS = [
-    { id: 'studio2-works', step: '0', verb: '我的作品', state: 'normal', shot: 'studio2-works',
-      ref: 'Apple Notes（大标题、按时间分组、底部搜索 + 新建）· Granola（分组卡片、底部唯一动作）· 小程序 我的项目（B43 卡片与状态色）',
-      reuse: ['.lt 大标题（可收起）', '我的项目 卡片封面/状态色', 'glass-btn', '小程序空状态插画'], fresh: ['底部搜索 + 新建 栏'],
-      header: '大标题，滚动收起', why: '这是作者的“书架”：需要一眼认出是哪个页面并快速扫过列表；Notes/Granola 都用大标题 + 内容分组。' },
-    { id: 'studio2-editor', step: '1', verb: '写', state: 'writing', shot: 'studio2-editor-writing',
+    { id: 'studio2-works', step: '0', verb: '我的项目', state: 'normal', shot: 'studio2-works', origin: 'xcx',
+      ref: '小程序 我的项目（B43 / B44）原样保留：大标题、主题 / 活动 / 模板 三个标签、卡片（左缩略图 · 标题 · 右上状态 · 底部 “3 报名 · 28 浏览”）',
+      reuse: ['.lt 大标题', 'ui.seg 主题/活动/模板', '我的项目 卡片结构', '小程序空状态插画'], fresh: ['主题按 最近 / 已上架 分组', '状态圆点', '底部搜索 + 新建 栏'],
+      header: '大标题（与小程序相同）', why: '小程序已有的页面只做优化：名字、标签、卡片结构和顺序都不变，只加分组、更好的封面、底部搜索和空状态。' },
+    { id: 'studio2-publish', step: '1', verb: '发布主题', state: 'normal', shot: 'studio2-publish', origin: 'xcx',
+      ref: '小程序 发布主题（publish-fabu__new / B48）逐行保留：大标题 + 已存本机 · 主题详情 · 模式 / 票务 两格 · 角色 · 章节 · 底栏 列表/地图 + 保存草稿 + 下一步',
+      reuse: ['未命名主题 标题', '已存本机 胶囊', '主题详情 行', '模式 / 票务 两格', '角色 开关', '章节 空状态', '列表/地图 底栏'], fresh: ['章节行（点开进入故事编辑器）', '玩家端暗色', '下一步 里的发布前检查'],
+      header: '与小程序相同：前置返回 + 大标题', why: '这是小程序已有的页面：结构、名称、顺序不变，只换成暗色、理清层级，并让每一章直接打开新的故事编辑器。' },
+    { id: 'studio2-editor', step: '2', verb: '写', state: 'writing', shot: 'studio2-editor-writing', origin: 'new',
       ref: 'Craft / Notion（一份流动文档，块菜单在键盘上方）· Bear（纯文字优先）· Substack（Cancel 在前、已保存胶囊、主按钮在后）· Squarespace（键盘上方的 B/I/H/引用 工具栏）',
       reuse: ['小程序 章节/插入词汇（段落·图片·音频·玩法·分割线）', 'fabu-* 图标', '草稿 · 已存本机 文案', 'glass-btn', '.btn.primary'], fresh: ['文档页头条', '章节标题块', '地点胶囊', '谜题块（答案 + 提示）', '照片/音频块', '键盘工具栏 + 格式栏', '“/” 插入菜单'],
-      header: '只有工具条，没有标题', why: '写作要专注：标题就是文档第一行，页头只留 关闭 · 保存状态 · 试玩 · 发布。' },
-    { id: 'studio2-editor', step: '1b', verb: '插入', state: 'insert', shot: 'studio2-editor-insert',
+      header: '只有工具条，没有标题', why: '写作要专注：标题就是文档第一行，页头只留 关闭 · 保存状态 · 试玩 · 完成。' },
+    { id: 'studio2-editor', step: '2b', verb: '插入', state: 'insert', shot: 'studio2-editor-insert', origin: 'new',
       ref: 'Notion 块菜单（键盘上方网格）· Substack 插入弹层（图片/视频/按钮/分割线）',
       reuse: ['小程序 STORY_ADD 六类', 'fabu-* 图标'], fresh: ['“/” 插入菜单（替换键盘位置的半屏弹层）'],
       header: '弹层：抓手 + 前置关闭', why: '插入是一次性的选择，用弹层盖住键盘，选完回到同一行继续写。' },
-    { id: 'studio2-place', step: '2', verb: '放', state: 'normal', shot: 'studio2-place',
+    { id: 'studio2-place', step: '3', verb: '放', state: 'normal', shot: 'studio2-place', origin: 'new',
       ref: 'Wolt / Lyft / Grab 选点（全屏地图、中心大头针、顶部搜索、底部短卡片 一个标题 + 一个主按钮）· 漫游地图外观',
       reuse: ['P.rj.map 漫游地图（不用自建瓦片）', 'glass-btn', '.btn.primary', '搜索框'], fresh: ['中心大头针 + 到达范围圈', '选点底卡'],
       header: '全屏地图 + 浮动按钮', why: '地图就是内容，不能被导航栏切掉；关闭和搜索浮在地图上。' },
-    { id: 'studio2-test', step: '3', verb: '试', state: 'normal', shot: 'studio2-test',
+    { id: 'studio2-test', step: '4', verb: '试', state: 'normal', shot: 'studio2-test', origin: 'new',
       ref: '真实游玩页（play-session 外观 + 玩法卡 文字作答 F42）+ 一个很小的预览浮层',
       reuse: ['P.gp.lookClass 游玩外观', 'P.gp.kits.type 文字作答卡', '玩法提示/提交逻辑'], fresh: ['预览浮层（不计分 · 跳章 · 模拟到达 · 回到编辑）'],
       header: '游玩页自己的界面', why: '试玩必须和玩家看到的一模一样，所以不另画页面，只加一层很小的预览控制。' },
-    { id: 'studio2-publish', step: '4', verb: '发', state: 'normal', shot: 'studio2-publish',
-      ref: '小程序 发布主题（B48 主题详情 / 模式 / 票务 / 角色）· Substack 发布前确认',
-      reuse: ['发布主题 行（ui.group / ui.cell）', '.btn.primary', '审核中 文案'], fresh: ['发布前检查（跳回文档对应位置）'],
-      header: '弹层：抓手 + 前置关闭', why: '发布是写完之后的一步，不离开文档；关掉就回到原来的位置。' },
+    { id: 'studio2-publish', step: '5', verb: '下一步', state: 'check', shot: 'studio2-publish-check', origin: 'xcx',
+      ref: '小程序 下一步（B49 / B50）之前加一层发布前检查 · Substack 发布前确认',
+      reuse: ['发布主题 底栏 下一步', '.btn.primary', '审核中 文案'], fresh: ['发布前检查（跳回对应的行或章节）'],
+      header: '弹层：抓手 + 前置关闭', why: '检查只是 下一步 里的增强，不改变小程序的步骤；没填完的项直接跳过去补。' },
   ];
 
   /* ---------------- styles ---------------- */
   const css = `
-  .s2{--p:#15110D;--c:#231D17;--r:#2E261F;--k:#3D342B;--i:#F2EBDF;--i2:#B3A797;--i3:#958979;--a:#FF6F61;--j:#5FC2A4;--g:#D9B54A;--ln:rgba(242,235,223,.12);color:var(--i);font-family:var(--sys)}
+  .s2{--p:#15110D;--c:#231D17;--r:#2E261F;--k:#3D342B;--i:#F2EBDF;--i2:#B3A797;--i3:#958979;--a:#FF6F61;--am:#E9895F;--j:#5FC2A4;--g:#D9B54A;--ln:rgba(242,235,223,.12);color:var(--i);font-family:var(--sys)}
   .screen.s2-scr{background:#15110D}
   .s2 .btn.primary{background:#F2EBDF;color:#15110D}
   .s2 .glass-btn{background:rgba(46,38,31,.62);border-color:rgba(242,235,223,.14);color:#F2EBDF}
@@ -74,14 +81,22 @@
   .s2-sec{margin:22px 4px 8px;font:600 13px var(--sys);color:var(--i3);letter-spacing:.02em}
   .s2-sec:first-child{margin-top:6px}
   .s2-cards{display:flex;flex-direction:column;gap:10px}
-  .s2-card{display:flex;align-items:center;gap:14px;padding:12px;border-radius:20px;background:var(--c);cursor:pointer;transition:transform .18s var(--spring)}
+  /* 我的项目 card — the mini-program anatomy (B43): thumbnail left · title · status top-right · hairline · '3 报名 · 28 浏览' footer */
+  .s2-tabs{margin:0 16px 4px}
+  #stack .screen.s2-scr .s2-tabs .seg.cyt.cyt-wide{margin:0!important;height:44px!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;box-shadow:inset 0 -.5px 0 var(--ln)!important}
+  .s2-card{display:block;padding:14px 14px 0;border-radius:20px;background:var(--c);cursor:pointer;transition:transform .18s var(--spring)}
   .s2-card:active{transform:scale(.98)}
-  .s2-card img{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:var(--r)}
-  .s2-card .tx{flex:1;min-width:0}
-  .s2-card b{display:block;font:600 17px/1.3 var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .s2-card p{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--i2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
-  .s2-card small{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--i3)}
-  .s2-st{font-weight:600;color:var(--i2)}.s2-st.ok{color:#5FC2A4}.s2-st.warn{color:#D9B54A}
+  .s2-card .mn{display:flex;gap:14px;align-items:flex-start;padding-bottom:14px}
+  .s2-card img{width:84px;height:84px;border-radius:14px;object-fit:cover;flex:none;background:var(--r)}
+  .s2-card .tx{flex:1;min-width:0;display:flex;flex-direction:column;min-height:84px}
+  .s2-card .hd{display:flex;align-items:center;gap:6px;min-height:20px}
+  .s2-card .hd .when{flex:1;min-width:0;font-size:12px;color:var(--i3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .s2-card b{display:block;margin-top:6px;font:600 17px/1.35 var(--sysd);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .s2-card p{margin:4px 0 0;font-size:13px;line-height:1.45;color:var(--i2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .s2-card .ft{display:flex;align-items:center;gap:8px;height:40px;border-top:.5px solid var(--ln);font-size:13px;color:var(--i2);font-variant-numeric:tabular-nums}
+  .s2-card .ft span{margin-left:auto;color:var(--i3);display:inline-flex;align-items:center;gap:2px}
+  .s2-st{flex:none;font:600 12px var(--sys);color:var(--i2)}.s2-st.ok{color:var(--j)}.s2-st.warn{color:var(--g)}.s2-st.dim{color:var(--i3)}
+  .s2-st.ok::before,.s2-st.warn::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}
   .s2-works{min-height:620px}
   .s2-bottom{position:sticky;bottom:30px;margin:0 16px;display:flex;gap:10px;z-index:30}
   .s2-search{flex:1;height:48px;border-radius:24px;display:flex;align-items:center;gap:8px;padding:0 16px;background:rgba(46,38,31,.72);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:.5px solid rgba(242,235,223,.14);color:var(--i3);font-size:15px;cursor:text}
@@ -115,7 +130,8 @@
   .s2-chip svg{color:var(--j);flex:none}.s2-chip span{color:var(--i3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .s2-chip.add{border-style:dashed;border-color:rgba(242,235,223,.22);background:none;color:var(--i2)}.s2-chip.add svg{color:var(--i3)}
   .s2-pz{margin:6px 0 16px;border-radius:18px;background:var(--c);padding:14px 16px 8px;position:relative}
-  .s2-pz::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:var(--a)}
+  .s2-pz::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:2px;border-radius:0 2px 2px 0;background:rgba(242,235,223,.18)}
+  .s2-pz .s2-k>svg{color:var(--am)}
   .s2-k{display:flex;align-items:center;gap:6px;font:600 12px var(--sys);color:var(--i3);letter-spacing:.04em}
   .s2-k button{margin-left:auto;border:0;background:none;color:var(--i3);display:grid;place-items:center;width:32px;height:28px;cursor:pointer;margin-right:-8px}
   .s2-pz .q{font:600 17px/1.5 var(--sysd);margin:8px 0 10px}
@@ -133,9 +149,9 @@
   .s2-au .wv{flex:1;display:flex;align-items:center;gap:2px;height:24px}
   .s2-au .wv i{flex:1;border-radius:1px;background:var(--i3)}
   .s2-au small{font-size:12px;color:var(--i3);font-variant-numeric:tabular-nums}
-  .s2-caret{display:inline-block;width:2px;height:1.15em;vertical-align:-3px;background:var(--a);margin-left:1px;animation:s2blink 1s steps(1) infinite}
+  .s2-caret{display:inline-block;width:2px;height:1.15em;vertical-align:-3px;background:var(--i);margin-left:1px;animation:s2blink 1s steps(1) infinite}
   @keyframes s2blink{50%{opacity:0}}
-  .s2-slash{background:rgba(255,111,97,.14);border-radius:4px;padding:0 3px;color:var(--i)}
+  .s2-slash{background:rgba(242,235,223,.12);border-radius:4px;padding:0 3px;color:var(--i)}
   .s2-hr{height:1px;background:var(--ln);margin:22px 0}
 
   /* accessory toolbar + format bar + keyboard */
@@ -176,13 +192,13 @@
   .s2-grid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0 10px;border-radius:16px;border:0;background:rgba(242,235,223,.06);color:var(--i);font:500 13px var(--sys);cursor:pointer;transition:transform .18s var(--spring)}
   .s2-grid button:active{transform:scale(.95)}
   .s2-grid button span{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--r)}
-  .s2-grid button.hl span{background:rgba(255,111,97,.16);color:var(--a)}
+  .s2-grid button.hl span{background:var(--r);color:var(--am)}
   .s2-grid button.pl span{background:rgba(95,194,164,.16);color:var(--j)}
   .s2-kinds{margin:14px 16px 0}
   .s2-kinds .group-title{margin:0 4px 8px}
   .s2-kc{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
   .s2-kc button{flex:none;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:20px;border:.5px solid var(--ln);background:none;color:var(--i);font:500 14px var(--sys);cursor:pointer}
-  .s2-kc button svg{color:var(--a)}
+  .s2-kc button svg{color:var(--i2)}
 
   /* place picker */
   .s2-map{position:absolute;inset:0;overflow:hidden;background:#0c1014}
@@ -208,7 +224,7 @@
 
   /* test play overlay */
   .s2-pv{position:absolute;left:50%;top:56px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 14px;border-radius:18px;background:rgba(21,17,13,.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid rgba(242,235,223,.16);font:600 13px var(--sys);color:#F2EBDF;white-space:nowrap}
-  .s2-pv i{width:7px;height:7px;border-radius:50%;background:var(--a)}
+  .s2-pv i{width:7px;height:7px;border-radius:50%;background:var(--am)}
   .s2-pv button{height:28px;border-radius:14px;border:0;background:rgba(242,235,223,.12);color:#F2EBDF;font:600 12px var(--sys);padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
   .s2-back{position:absolute;left:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);z-index:30}
   .s2-back.glass-btn{padding:0 16px;font-size:15px}
@@ -223,6 +239,65 @@
   .s2-gate b{display:block;font:600 17px var(--sysd)}
   .s2-gate p{margin:6px 0 14px;font-size:14px;color:rgba(242,235,223,.7)}
   .s2-gate .dist{font:700 34px var(--sysd);font-variant-numeric:tabular-nums;margin:2px 0}
+
+  /* 发布主题 page — the mini-program hub (publish-fabu__new) kept row for row, in the player-dark palette */
+  .s2-pg{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--p)}
+  .s2-pg-sc{flex:1;overflow-y:auto;scrollbar-width:none;padding:0 16px 24px}
+  .s2-ptop{display:flex;justify-content:space-between;padding:56px 0 6px}
+  .s2-pt{display:flex;align-items:flex-start;gap:4px;margin:14px 0 0}
+  .s2-pt i{font-style:normal;color:var(--am);font:700 18px var(--sys);margin-top:6px}
+  .s2-pt textarea{flex:1;min-width:0;resize:none;border:0;background:none;color:var(--i);font:700 32px/1.25 var(--sysd);padding:0;outline:none;height:42px;overflow:hidden}
+  .s2-pt textarea::placeholder{color:var(--i3)}
+  .s2-local{display:inline-flex;align-items:center;gap:6px;height:28px;margin:10px 0 0 14px;padding:0 12px;border-radius:14px;background:rgba(217,181,74,.14);color:#E3C878;font-size:12px}
+  .s2-local i{width:6px;height:6px;border-radius:50%;background:currentColor}
+  .s2-entry{display:flex;align-items:center;gap:12px;min-height:72px;margin-top:16px;padding:0 16px 0 18px;border-radius:20px;background:var(--c);cursor:pointer;transition:transform .18s var(--spring)}
+  .s2-entry:active{transform:scale(.985)}
+  .s2-entry .m{flex:1;min-width:0}
+  .s2-entry b{display:block;font:600 17px var(--sysd)}
+  .s2-entry>svg{color:var(--i3);flex:none}
+  .s2-miss{display:block;margin-top:4px;font-size:13px;color:var(--am)}
+  .s2-miss.ok{color:var(--i3)}
+  .s2-entry .faces{display:flex;align-items:center;margin-top:6px}
+  .s2-entry .faces span{width:24px;height:24px;border-radius:50%;border:2px solid var(--c);margin-left:-6px;display:grid;place-items:center;font:600 11px var(--sys);color:#15110D}
+  .s2-entry .faces span:first-child{margin-left:0}
+  .s2-entry .faces small{margin-left:8px;font-size:12px;color:var(--i3)}
+  .s2-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .s2-tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:18px 16px 18px 18px;min-height:178px;border-radius:24px;border:0;background:var(--c);color:var(--i);cursor:pointer;transition:transform .18s var(--spring)}
+  .s2-tile:active{transform:scale(.97)}
+  .s2-tile .ico{width:40px;height:40px;border-radius:20px;background:var(--r);display:grid;place-items:center;margin-bottom:auto}
+  .s2-tile .eb{margin-top:18px;font-size:13px;color:var(--i3)}
+  .s2-tile .nm{margin-top:4px;font:600 18px var(--sysd)}
+  .s2-tile .ac{margin-top:6px;font-size:13px;color:var(--i2);display:inline-flex;align-items:center;gap:2px}
+  .s2-tile .ac.s2-miss{color:var(--am)}
+  .s2-chh{display:flex;align-items:baseline;justify-content:space-between;margin:26px 2px 10px}
+  .s2-chh b{font:700 20px var(--sysd)}.s2-chh span{font-size:13px;color:var(--i3)}
+  .s2-chs{border-radius:20px;background:var(--c);overflow:hidden}
+  .s2-chr{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 14px 10px 12px;cursor:pointer;position:relative}
+  .s2-chr+.s2-chr::before{content:"";position:absolute;left:62px;right:0;top:0;border-top:.5px solid var(--ln)}
+  .s2-chr:active{background:rgba(242,235,223,.04)}
+  .s2-chr .no{width:38px;height:38px;border-radius:12px;background:var(--r);display:grid;place-items:center;font:700 15px var(--sysd);flex:none}
+  .s2-chr .tx{flex:1;min-width:0}
+  .s2-chr .tx b{display:block;font:600 16px var(--sysd)}
+  .s2-chr .tx p{margin:3px 0 0;font-size:13px;color:var(--i2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .s2-chr .tx small{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:12px;color:var(--i3)}
+  .s2-chr .tx small svg{color:var(--j)}.s2-chr .tx small.no-pl svg{color:var(--g)}
+  .s2-chr>svg{color:var(--i3);flex:none}
+  .s2-chempty{display:flex;flex-direction:column;align-items:center;padding:34px 20px 26px;border-radius:24px;background:var(--c);text-align:center}
+  .s2-chempty .ico{width:56px;height:56px;border-radius:28px;background:var(--r);color:var(--i2);display:grid;place-items:center}
+  .s2-chempty b{margin-top:14px;font:600 18px var(--sysd);color:var(--i2)}
+  .s2-chempty p{margin:6px 0 16px;font-size:14px;line-height:1.5;color:var(--i3);max-width:250px}
+  .s2-pill{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:20px;border:.5px dashed rgba(242,235,223,.28);background:none;color:var(--i2);font:500 14px var(--sys);cursor:pointer;margin-top:12px}
+  .s2-fbar{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 26px);background:linear-gradient(rgba(21,17,13,0),var(--p) 30%);position:relative;z-index:20}
+  .s2-fbar .tabs{display:flex;gap:2px;margin-right:auto}
+  .s2-fbar .tab{width:44px;height:44px;border-radius:22px;border:0;background:none;color:var(--i3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+  .s2-fbar .tab.on{color:var(--i)}
+  .s2-fbar .tab i{width:4px;height:4px;border-radius:2px;background:transparent}.s2-fbar .tab.on i{background:var(--i)}
+  .s2-fbar .sec{height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--r);color:var(--i);font:600 15px var(--sys);cursor:pointer}
+  .s2-fbar .pri{height:44px;padding:0 20px;border-radius:22px;border:0;background:#F2EBDF;color:#15110D;font:600 15px var(--sys);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .s2-fbar button:active{transform:scale(.96)}
+  .s2-pg .s2-map{position:relative;flex:1;inset:auto}
+  .s2-pg.mapv .s2-fbar{background:rgba(21,17,13,.86);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:.5px solid var(--ln);padding-top:12px}
+  .s2-pg.mapv .s2-ptop{position:absolute;left:16px;right:16px;top:0;z-index:20}
 
   /* publish */
   .s2-checks{margin:0 16px;border-radius:16px;background:var(--c);padding:4px 14px}
@@ -251,6 +326,8 @@
   .s2-fr .an h4 em{font-style:normal;width:24px;height:24px;border-radius:12px;background:#F2EBDF;color:#15110D;font-size:12px;display:grid;place-items:center}
   .s2-fr .an dt{margin-top:8px;font-weight:600;color:var(--i3);font-size:11px;letter-spacing:.04em}
   .s2-fr .an dd{margin:2px 0 0}
+  .s2-orig{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:11px;font:600 11px var(--sys);margin:0 0 2px}
+  .s2-orig.xcx{background:rgba(95,194,164,.14);color:#9FD6C4}.s2-orig.new{background:rgba(242,235,223,.1);color:var(--i)}
   .s2-tag{display:inline-block;margin:2px 3px 0 0;padding:1px 7px;border-radius:8px;background:var(--r);color:var(--i2);font-size:11px}
   .s2-tag.new{background:none;border:.5px solid rgba(242,235,223,.4);color:var(--i)}
   .s2-link{display:flex;align-items:center;gap:8px;margin:6px 0 6px 58px;height:44px;font-size:12px;color:var(--i3)}
@@ -272,7 +349,7 @@
       <button class="glass-btn" style="width:44px;padding:0" data-back aria-label="关闭">${I('xmark', 18)}</button>
       <span class="s2-saved" role="status"><i></i>草稿 · ${o && o.cloud ? '已存云端' : '已存本机'}</span>
       <button class="glass-btn" style="width:44px;padding:0" data-push="studio2-test" aria-label="试玩">${I('play', 18)}</button>
-      <button class="s2-pub" data-s2="publish">发布</button></div>`;
+      <button class="s2-pub" data-back aria-label="完成，回到发布主题">完成</button></div>`;
   S2.sheetHead = (title, closeAttr) => `<div class="gr" aria-hidden="true"></div><div class="s2-sh"><button class="s2-x" ${closeAttr || 'data-s2="close"'} aria-label="关闭">${I('xmark', 16)}</button><b>${esc(title)}</b></div>`;
 
   /* ---------------- editor blocks (new) ---------------- */
@@ -340,21 +417,18 @@
     return `<div class="s2-map">${rj.X(rj.map({ lit, pins: [], labels: true }))}</div>`;
   };
 
+  /* 下一步 → 发布前检查 (enhancement inside 下一步; the mini-program goes straight to step 2) */
   S2.publishBody = (done) => (done
-    ? `<div class="s2-done"><span class="ic">${I('check', 30)}</span><b>已提交审核</b><p>通常 1 个工作日内完成，结果会发到通知里。审核期间你仍可以继续改草稿。</p><button class="btn primary" data-push="studio2-works">回到我的作品</button></div>`
-    : `${ui.group([
-        { icon: 'doc', title: '主题详情', sub: '封面 · 简介 · 还有 1 项未填', on: { toast: '打开主题详情' } },
-        { icon: 'flag', title: '模式', value: '城市定向', on: { asheet: { title: '模式', items: [{ t: '城市定向', toast: '已选城市定向' }, { t: '自由探索', toast: '已选自由探索' }] } } },
-        { icon: 'ticket', title: '票务设置', value: '还差 5 项', on: { push: 'topic-pricing' } },
-        { icon: 'person', title: '角色', value: '0 位', on: { toast: '可以稍后再加角色' } },
-      ])}
-      <div class="group-title">发布前检查</div>
+    ? `<div class="s2-done"><span class="ic">${I('check', 30)}</span><b>已提交审核</b><p>通常 1 个工作日内完成，结果会发到通知里。审核期间你仍可以继续改草稿。</p><button class="btn primary" data-push="studio2-works">回到我的项目</button></div>`
+    : `<p style="margin:0 20px 12px;font-size:14px;line-height:1.5;color:var(--i2)">提交前看一眼。没填完的可以直接跳过去补，补完回到这里。</p>
       <div class="s2-checks">
+        <div class="s2-ck"><span class="w">${I('warn', 18)}</span><span>主题详情还有 1 项未填（封面）</span><button data-state="normal" aria-label="去填主题详情">去填 ${I('chev', 12)}</button></div>
+        <div class="s2-ck"><span class="w">${I('warn', 18)}</span><span>票务设置还有 5 项未填</span><button data-push="topic-pricing" aria-label="去填票务设置">去填 ${I('chev', 12)}</button></div>
         <div class="s2-ck"><span class="ok">${I('check', 18)}</span><span>第 1、2 章都放了地点</span></div>
         <div class="s2-ck"><span class="ok">${I('check', 18)}</span><span>谜题有答案和 2 条提示</span></div>
-        <div class="s2-ck"><span class="w">${I('warn', 18)}</span><span>第 3 章还没写完</span><button data-s2="close" aria-label="去第 3 章">去写 ${I('chev', 12)}</button></div>
+        <div class="s2-ck"><span class="w">${I('warn', 18)}</span><span>第 3 章还没写完</span><button${ui.attrs({ push: 'studio2-editor', params: { ch: 3 }, pstate: 'writing' })} aria-label="去写第 3 章">去写 ${I('chev', 12)}</button></div>
       </div>
-      <div class="pad gap8" style="margin-top:18px"><button class="btn primary" data-s2="submit">提交审核</button><button class="btn" style="background:none;color:var(--i2);height:44px" data-push="studio2-test">先试玩一遍</button></div>`);
+      <div class="pad gap8" style="margin-top:18px"><button class="btn primary" data-s2p="submit">提交审核</button><button class="btn" style="background:none;color:var(--i2);height:44px" data-push="studio2-test">先试玩一遍</button></div>`);
 
   /* behaviour shared by the editor + publish screens */
   S2.bindDoc = (root) => {
@@ -373,9 +447,7 @@
       if (a === 'fmt') setTray(tray && tray.dataset.kind === 'fmt' ? 'kb' : 'fmt');
       else if (a === 'kb') setTray('none');
       else if (a === 'insert') { close(); ed.insertAdjacentHTML('beforeend', '<div class="s2-scrim" data-s2="close"></div>' + S2.insertSheet()); }
-      else if (a === 'publish') { close(); ed.insertAdjacentHTML('beforeend', `<div class="s2-scrim" data-s2="close"></div><div class="s2-sheet" role="dialog" aria-label="发布主题" style="max-height:86%;overflow-y:auto">${S2.sheetHead('发布主题')}${S2.publishBody(false)}</div>`); }
       else if (a === 'close') close();
-      else if (a === 'submit') { b.disabled = true; b.innerHTML = '<span class="s2-spin" aria-label="提交中"></span>'; setTimeout(() => { const sh = b.closest('.s2-sheet'); if (!sh || !sh.isConnected) return; sh.innerHTML = S2.sheetHead('发布主题') + S2.publishBody(true); }, 900); }
       else if (a === 'reveal') { const m = b.querySelector('.mask'); if (m) { const on = m.dataset.on === '1'; m.dataset.on = on ? '0' : '1'; m.textContent = on ? '• •' : '（示例）'; } }
       else if (a === 'hint') { b.insertAdjacentHTML('beforebegin', `<div class="s2-row"><em>提示 ${b.parentNode.querySelectorAll('.s2-row em').length}</em><span contenteditable="true" class="s2-p" style="margin:0;font-size:15px" data-ph="写一条提示"></span></div>`); const n = b.previousElementSibling.querySelector('[contenteditable]'); if (n) n.focus(); }
       else if (a.indexOf('ins-') === 0) { close(); P.toast('已插入' + (b.textContent || '').trim()); if (a === 'ins-place') P.nav.push('studio2-place', { ch: 3 }); }
