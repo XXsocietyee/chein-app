@@ -1,33 +1,24 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// u3 · 12-22 channel-chat / im-chat. One switch per v1 feature that has no backend endpoint yet.
-/// They are on in DEBUG (previews, CheinHost) and off in release until the endpoint lands (handoff/u3 README rule 6).
+/// They are on where samples are allowed (previews, CheinHost) and off in every signed-in build until the endpoint lands (handoff/u3 README rule 6).
 enum U3ChannelChatCapability {
-    #if DEBUG
     /// 编辑 — needs `api/im/edit`.
-    static let edit = true
+    static var edit: Bool { CheinData.samplesAllowed }
     /// 撤回 — needs `api/im/recall`.
-    static let recall = true
+    static var recall: Bool { CheinData.samplesAllowed }
     /// 置顶 — needs `api/im/pin` / `unpin` and the pinned message in the conversation payload.
-    static let pin = true
+    static var pin: Bool { CheinData.samplesAllowed }
     /// 慢速模式 — needs the slow-mode interval in the conversation payload and the "too fast" send error.
-    static let slowMode = true
+    static var slowMode: Bool { CheinData.samplesAllowed }
     /// 查找聊天记录 — needs `api/im/search` (draft server PR im-dm-gate-group-extras).
-    static let search = true
+    static var search: Bool { CheinData.samplesAllowed }
     /// 私信请求 — needs the request state in the conversation payload (draft server PR im-dm-gate-group-extras).
-    static let requests = true
+    static var requests: Bool { CheinData.samplesAllowed }
     /// 进入本场 in a team's chat — needs `playTogether` on and the team's current game.
-    static let teamRun = true
-    #else
-    static let edit = false
-    static let recall = false
-    static let pin = false
-    static let slowMode = false
-    static let search = false
-    static let requests = false
-    static let teamRun = false
-    #endif
+    static var teamRun: Bool { CheinData.samplesAllowed }
 }
 
 /// A group poll. `L06Bubble` has no poll kind yet, so polls sit beside the shared chat model and are anchored after
