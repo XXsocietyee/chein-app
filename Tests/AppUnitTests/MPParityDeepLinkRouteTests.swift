@@ -252,12 +252,46 @@ import XCTest
     func testWebAddressesAndUnknownPathsOpenHome() {
         for text in ["https://example.com/pages/index/index", "http://x/y", "//example.com/a", "javascript:alert(1)",
                      "chein://mp/pages/index/index", "weixin://dl/business", "pages/x/../../etc", "", "   ",
-                     "pages/not/a/page/index", "pages/coop/invite-detail/index?inviteId=3&box=received"] {
+                     "pages/not/a/page/index"] {
             XCTAssertTrue(path(text) == ("home", [:]), text)
             XCTAssertTrue(page(["page": text]) == ("home", [:]), text)
         }
         XCTAssertTrue(page([:]) == ("home", [:]))
         XCTAssertTrue(page(["aps": ["category": "im.message.reply"], "page": "https://example.com"]) == ("home", [:]))
+    }
+
+    /// The paths the server really sends (review of #791) and the ones the app itself uses.
+    func testServerAndAppPaths() {
+        XCTAssertTrue(path("pages/index/index") == ("home", [:]))
+        XCTAssertTrue(path("pages/roam/index") == ("roam", [:]))
+        XCTAssertTrue(path("subpackageMember/order/order") == ("order-list", [:]))
+        XCTAssertTrue(path("subpackageA/pages/myproject/index") == ("my-projects", [:]))
+        XCTAssertTrue(path("pages/club/workbench/index") == ("club-workbench", [:]))
+        XCTAssertTrue(path("pages/activity/official-detail/index?id=9") == ("official-detail", ["id": "9"]))
+        XCTAssertTrue(path("pages/activity/official-detail/index?id=x") == ("home", [:]))
+        XCTAssertTrue(path("pages/play/index?topicId=7") == ("play-session", ["topicId": "7"]))
+        XCTAssertTrue(path("pages/play/index?activityId=8&topicId=7") == ("play-session", ["activityId": "8"]))
+        XCTAssertTrue(path("pages/play/index") == ("home", [:]))
+        // Merchant and coop pages are hidden for players (Lane G): 首页.
+        for hidden in ["pages/coop/list/index", "pages/coop/list/index?tab=sent", "pages/merchant/ledger/index",
+                       "pages/merchant/index/index"] {
+            XCTAssertTrue(path(hidden) == ("home", [:]), hidden)
+        }
+        // The app's own paths.
+        XCTAssertTrue(path(IslandRoutes.messageCenter) == ("im-list", [:]))
+        XCTAssertTrue(path(IslandRoutes.coopInvite(id: 3)) == ("im-list", [:]))
+        XCTAssertTrue(path("pages/coop/invite-detail/index?inviteId=3&box=received") == ("im-list", [:]))
+        XCTAssertTrue(path("pages/shezhi/shezhi") == ("settings", [:]))
+    }
+
+    /// A tap that waits for the shell (cold start) is dropped at sign-out (`take()` in the root's sign-out change, see
+    /// the PR's shared entries), so the next person never gets the old account's page.
+    func testAWaitingTapIsDroppedAtSignOut() {
+        let inbox = QuestAppIntentInbox()
+        inbox.post(NotificationTapPage.request(pagePath: "subpackageB/pages/im/chat/index?conversationId=55"))
+        _ = inbox.take() // sign-out
+        XCTAssertNil(inbox.pending)
+        XCTAssertNil(inbox.take()) // the next shell gets nothing
     }
 
     func testTheInboxKeepsATapUntilTheShellTakesItAndGivesItOnce() {
