@@ -679,6 +679,8 @@ struct ClubDetailPage: View {
                     .foregroundStyle(CheinPaper.ink2)
                 L08Text(copy: club.policy, style: .footnote, color: CheinPaper.ink2)
                 Spacer(minLength: CheinRadius.s)
+                // QA-310: a live club offers 进入频道 only to a member (`openChannel` refuses a guest anyway).
+                if live == nil || role.joined {
                 Button {
                     openChannel()
                 } label: {
@@ -700,6 +702,7 @@ struct ClubDetailPage: View {
                 }
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "进入\(club.name.zh)频道", en: "Open the \(club.name.en) channel").text(lang)))
+                }
             }
             if state == "admin-removed" && !removedAcked {
                 adminRemovedNotice

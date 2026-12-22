@@ -47,28 +47,51 @@ class CityShell(unittest.TestCase):
         allow = body(code(PAGER), 'private func allowSwipes(')
         self.assertIn('pager?.dataSource = swipes ? self : nil', allow)
         self.assertIn('screen != .story || edgeSwipe', body(code(ROUTE), 'public static func swipes('))
-        self.assertIn('@Published public var storyEdgeSwipe = false', code(ROUTE))
+        self.assertIn('@Published public var storyEdgeSwipe = true', code(ROUTE))
 
     def test_an_edge_swipe_never_takes_a_touch_away_from_the_game(self):
+        # a web view hears of a touch before a recognizer around it can hold it back, so the strips lie over the game
+        shell = code(SHELL)
+        # over the page, under the app's own controls (the team button is near the left side)
+        game = body(shell, 'private var game: some View')
+        self.assertLess(game.index('L19WebBox('), game.index('storyEdges'))
+        self.assertLess(game.index('storyEdges'), game.index('L19TeamPanelOverlay()'))
+        self.assertIn('if slots != nil, city.storyEdgeSwipe {', body(shell, 'private var storyEdges'))
+        self.assertIn('public static let edge: CGFloat = 16', code(ROUTE))
         pager = code(PAGER)
-        hold = body(pager, 'final class L19EdgeHold')
-        # held back from the start, so the page never sees a touch that is cancelled later
-        self.assertIn('delaysTouchesBegan = true', hold)
-        # the pager moves only once the hold has decided it is a swipe
         self.assertIn('scroll.panGestureRecognizer.require(toFail: gate)', pager)
-        self.assertEqual(pager.count('gate?.open()'), 1)
-        self.assertLess(hold.index('case .swipe:'), hold.index('gate?.open()'))
-        self.assertNotIn('DragGesture', pager)
+        gate = body(pager, 'final class L19StoryGate')
+        self.assertIn('let free = !guarding || touches.allSatisfy { $0.view is L19StoryEdgeView }', gate)
+        # decided at finger-down: a gate that fails when the finger lifts hands the pager the whole drag, and the screen jumps
+        self.assertIn('state = free ? .failed : .began', gate)
+        self.assertEqual(gate.count('.failed'), 1)
+        self.assertNotIn('delaysTouchesBegan', pager)
 
     def test_the_game_pauses_once_another_screen_has_settled(self):
-        settled = body(code(SHELL), 'private func settled(')
-        self.assertLess(settled.index('uncover()'), settled.index('.cover()'))
+        self.assertIn('runGame()', body(code(SHELL), 'private func settled('))
+        run = body(code(SHELL), 'private func runGame()')
+        self.assertIn('gameRuns(settled: resting, held: city.held)', run)
+        self.assertLess(run.index('uncover()'), run.index('.cover()'))
         cover = body(code(KEEPER), 'func cover()')
         self.assertIn('hide(entry.web)', cover)
         self.assertIn('pause(entry.web)', cover)
         uncover = body(code(KEEPER), 'func uncover()')
         self.assertIn('L19GamePause.resumeCall', uncover)
         self.assertIn('show(entry.web)', uncover)
+
+    def test_a_sheet_in_front_of_the_game_can_pause_it(self):
+        self.assertIn('.onChange(of: city.held) { runGame() }', code(SHELL))
+        hold = body(code(ROUTE), 'func cheinHoldsCityGame(')
+        self.assertIn('.onDisappear { CheinCityShell.shared.hold(false) }', hold)
+
+    def test_the_team_panel_and_the_close_rules_survive_the_container(self):
+        shell = code(SHELL)
+        frame = body(shell, 'private var frame: some View')
+        for word in ['.cheinGround(.settings)', '.modifier(L19RunClose(', '.task(id: model.state) { model.openPlayMenuState() }',
+                     '.onChange(of: model.pageID) { gaveUp = false }']:
+            self.assertEqual(shell.count(word), 1, word)
+            self.assertIn(word, frame)
+        self.assertNotIn('L19GamePlayHUD', shell)
 
     def test_a_page_that_loads_behind_another_screen_is_paused(self):
         finish = body(code(SHELL), 'func webView(_ webView: WKWebView, didFinish')

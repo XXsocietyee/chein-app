@@ -170,12 +170,20 @@ struct L05RankBoard: View {
 struct JourneyReportPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var state: String
+    /// The run's stops, coordinates, saved track and memory times. Live data fills it; previews use the DEBUG sample.
+    /// Nil (or no coordinates) → no map: the page starts with the title and the three numbers.
+    var route: JourneyReportRoute? = JourneyReportRoute.fixture
+    /// C1 你走过的路 + C2 附近还有一条 (JourneyReportExtras.swift); nil or empty hides them.
+    var extras: JourneyReportExtras? = JourneyReportExtras.fixture
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
-    @State private var landed = false
-    @State private var stamped = 0
+    @State private var walkingLegs: [[JourneyReportPoint]]?
+    /// Held, not observed: only `JourneyReportHero` re-renders while the ruler moves, so a drag never rebuilds the page.
+    @State private var ruler = JourneyReportRulerModel()
+    /// Built only when the route, the shown stops or the walking legs change (never per ruler frame).
+    @State private var builtPath: JourneyReportPath?
 
     private func present(_ kind: String, full: Bool, title: CheinCopy?) {
         covers.append(L05Cover(kind: kind, full: full, title: title))
@@ -203,12 +211,42 @@ struct JourneyReportPage: View {
     private var blocked: Bool {
         ["loading", "missing-param", "signed-out", "gone", "no-permission", "error"].contains(state)
     }
-    /// Seals land for a finished run (`normal`, `legacy`, and the memory states that open over it).
-    private var stampsIn: Bool { !blocked && !inProgress }
+
+    /// The stops reached so far (in progress: the first three), with their route facts.
+    private var stops: [JourneyReportStop] {
+        Array((route?.stops ?? []).prefix(doneCount))
+    }
+
+    /// What the path depends on; the path is rebuilt only when this changes.
+    private struct PathInput: Equatable {
+        var route: JourneyReportRoute?
+        var legs: [[JourneyReportPoint]]?
+    }
+
+    private var pathInput: PathInput {
+        guard !blocked, var shown = route else { return PathInput(route: nil, legs: nil) }
+        shown.stops = stops
+        return PathInput(route: shown, legs: walkingLegs)
+    }
+
+    /// Saved track → walking route between the stops → stops only; nil when no stop has a coordinate.
+    private func rebuildPath() {
+        let input = pathInput
+        builtPath = input.route.flatMap { JourneyReportPath.build($0, walkingLegs: input.legs) }
+    }
+
+    /// Located stops that need walking directions (no saved track).
+    private var walkingKey: [JourneyReportPoint] {
+        guard let route, route.track.count < 2 else { return [] }
+        return stops.compactMap(\.point)
+    }
 
     var body: some View {
+        let hero = builtPath
         L05Screen(
             title: pageTitle,
+            showsLargeTitle: blocked,
+            overImage: hero != nil,
             trailing: blocked ? nil : L05BarAction(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), action: presentShare)
         ) {
             ScrollView {
@@ -221,10 +259,14 @@ struct JourneyReportPage: View {
                             .accessibilityAddTraits(.isHeader)
                         blockedBody
                     } else {
-                        reportBody
+                        reportBody(hero)
                     }
                 }
                 .padding(.bottom, CheinSpace.side)
+            }
+            .ignoresSafeArea(.container, edges: hero != nil ? .top : [])
+            .background {
+                if !blocked { JourneyReportPalette.ground.ignoresSafeArea() }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !blocked { cta }
@@ -243,22 +285,26 @@ struct JourneyReportPage: View {
             }
         }
         .l05Toast($toast)
-        .cheinHaptic(.success, trigger: stamped)
-        .onAppear { openMemorySheet() }
-        .onChange(of: state) { _, _ in openMemorySheet() }
-        .task(id: state) { await land() }
+        .onAppear {
+            rebuildPath()
+            ruler.configure(count: stops.count)
+            openMemorySheet()
+        }
+        .onChange(of: pathInput) { _, _ in rebuildPath() }
+        .onChange(of: state) { _, _ in
+            ruler.configure(count: stops.count)
+            openMemorySheet()
+        }
+        .task(id: walkingKey) { await loadWalking() }
     }
 
-    private func land() async {
-        guard stampsIn else {
-            // In progress: the sealed stops simply show; no drop, no haptic.
-            landed = true
-            return
-        }
-        landed = false
-        try? await Task.sleep(nanoseconds: 120_000_000)
-        landed = true
-        stamped += 1
+    private func loadWalking() async {
+        walkingLegs = nil
+        #if canImport(MapKit)
+        let points = walkingKey
+        guard points.count >= 2 else { return }
+        walkingLegs = await JourneyReportWalking.legs(between: points)
+        #endif
     }
 
     private func openMemorySheet() {
@@ -319,62 +365,70 @@ struct JourneyReportPage: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 8 + CheinSpace.titleToContent)
     }
 
-    /// R4 rebuild (`zzzz-r4-1219f.js` journey-report): moment, seal card, three big numbers, 本局 and 节点 lists.
-    private var reportBody: some View {
+    /// ui-1 run-report (design/ui1-1222 C1 → C2): map + ruler (or the title alone when there is no coordinate),
+    /// the three numbers, 名次 / 提示扣减 / 主题背包 / 本局回忆 / 同行席位, then 节点 with photos.
+    private func reportBody(_ hero: JourneyReportPath?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L05RptMoment(
-                title: inProgress ? L05ReportData.stopInProgress : L05ReportData.allSealed,
-                kicker: L05ReportData.kicker
-            )
-            .padding(.top, 4)
-            L05RptSealCard(
-                stops: L05ReportData.nodes.map { (glyph: $0.glyph, name: $0.name) },
-                done: doneCount,
-                landed: landed
-            )
-            .padding(.top, 20)
-            L05RptBigStats(items: statItems)
-                .padding(.top, 26)
-            CheinPaperGroupHeader(CheinCopy(zh: "本局", en: "This run").text(lang))
-            CheinPlayGroup {
-                L05RptPaperRow(
-                    title: CheinCopy(zh: "名次", en: "Rank"),
-                    value: inProgress ? CheinCopy(zh: "—", en: "—") : CheinCopy(zh: "第 3 名", en: "3rd place"),
-                    action: inProgress ? nil : presentRank
-                )
-                L05RptPaperRow(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: L05ReportData.hintCost, divider: true)
+            if let hero {
+                JourneyReportHero(path: hero, stops: stops, pill: pill, title: L05ReportData.theme, subtitle: subtitle(hero), ruler: ruler)
+            } else {
+                JourneyReportTitleBlock(pill: pill, title: L05ReportData.theme, subtitle: subtitle(nil), onMap: false)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs)
+            }
+            JourneyReportNumbers(items: numbers)
+                .padding(.top, hero == nil ? CheinRadius.m : CheinRadius.l - 2)
+            JourneyReportGroup {
+                if !inProgress {
+                    JourneyReportRow(title: CheinCopy(zh: "名次", en: "Rank"), value: CheinCopy(zh: "第 3 名", en: "3rd place"), strong: true, divider: false, action: presentRank)
+                }
+                JourneyReportRow(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: L05ReportData.hintCost, divider: !inProgress)
                 if !legacy {
-                    L05RptPaperRow(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: L05ReportData.backpack, divider: true) {
-                        toast = CheinCopy(zh: "主题背包 · 2 件道具 · 1 张券", en: "Theme backpack · 2 items · 1 coupon")
-                    }
-                    L05RptPaperRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), value: CheinCopy(zh: "3 条", en: "3"), divider: true) {
+                    JourneyReportRow(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: L05ReportData.backpack)
+                    JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories")) {
                         present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
                     }
                 }
-                L05RptPaperRow(title: CheinCopy(zh: "同行席位", en: "Companion seats"), value: CheinCopy(zh: "3 人", en: "3 people"), divider: true) {
+                JourneyReportRow(title: CheinCopy(zh: "同行席位", en: "Companion seats"), value: CheinCopy(zh: "3 人", en: "3 people")) {
                     l05.open(CheinLink.to("journey-seats"))
                 }
             }
-            CheinPaperGroupHeader(CheinCopy(zh: "节点", en: "Stops").text(lang))
-            CheinPlayGroup {
+            .padding(.top, CheinRadius.s)
+            Text(CheinCopy(zh: "节点", en: "Stops").text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(JourneyReportPalette.ink)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side + 6)
+                .accessibilityAddTraits(.isHeader)
+            JourneyReportGroup {
                 ForEach(Array(visibleNodes.enumerated()), id: \.offset) { index, node in
-                    L05RptPaperRow(
-                        lead: .seal(node.glyph, .on),
-                        title: node.name,
-                        subtitle: CheinCopy(zh: "\(node.kind.zh) · \(node.time)", en: "\(node.kind.en) · \(node.time)"),
-                        value: CheinCopy(zh: "+\(node.score)", en: "+\(node.score)"),
-                        divider: index > 0
-                    ) {
-                        if index < 2 {
-                            present("nodephoto", full: false, title: nil)
-                        } else {
-                            toast = CheinCopy(zh: "\(node.name.zh) · \(node.kind.zh)", en: "\(node.name.en) · \(node.kind.en)")
-                        }
-                    }
+                    JourneyReportNodeRow(
+                        number: index + 1,
+                        name: node.name,
+                        kind: node.kind,
+                        score: node.score,
+                        photo: node.picture,
+                        divider: index > 0,
+                        action: node.picture == nil ? nil : { present("nodephoto", full: false, title: nil) }
+                    )
                 }
             }
+            .padding(.top, CheinRadius.s)
+            JourneyReportExtrasView(extras: extras, finished: !inProgress)
         }
-        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var pill: CheinCopy {
+        if inProgress { return CheinCopy(zh: "进行中", en: "In progress") }
+        if legacy { return CheinCopy(zh: "主题记录", en: "Theme record") }
+        return CheinCopy(zh: "通关", en: "Cleared")
+    }
+
+    /// Date · place, plus the walked distance only when the run saved a track and the server sent its length.
+    private func subtitle(_ hero: JourneyReportPath?) -> CheinCopy {
+        guard hero?.source == .track, !inProgress, let meters = route?.walkedMeters else { return L05ReportData.event }
+        let km = String(format: "%.2f", meters / 1000)
+        return CheinCopy(zh: "\(L05ReportData.event.zh) · \(km) 公里", en: "\(L05ReportData.event.en) · \(km) km")
     }
 
     private var doneCount: Int { inProgress ? 3 : L05ReportData.nodes.count }
@@ -383,24 +437,13 @@ struct JourneyReportPage: View {
         Array(L05ReportData.nodes.prefix(doneCount))
     }
 
-    private var statItems: [L05RptStatItem] {
-        if inProgress {
-            return [
-                L05RptStatItem(value: "—", label: CheinCopy(zh: "用时", en: "Time")),
-                L05RptStatItem(value: "420", label: CheinCopy(zh: "解谜分", en: "Puzzle points")),
-                L05RptStatItem(value: "—", label: CheinCopy(zh: "名次", en: "Rank"))
-            ]
-        }
-        return [
-            L05RptStatItem(value: "1:42", label: CheinCopy(zh: "用时", en: "Time")),
-            L05RptStatItem(value: "905", label: CheinCopy(zh: "解谜分", en: "Puzzle points")),
-            L05RptStatItem(
-                value: "3",
-                unit: CheinCopy(zh: "名", en: "th"),
-                label: CheinCopy(zh: "共 \(L05ReportData.players) 人", en: "of \(L05ReportData.players)"),
-                action: presentRank
-            )
-        ]
+    /// 完成节点 · 用时 · 解谜分 (C1/C2 order). A value the run has not produced yet is left out, never "—".
+    private var numbers: [JourneyReportNumber] {
+        let total = L05ReportData.nodes.count
+        var items = [JourneyReportNumber(value: "\(doneCount) / \(total)", label: CheinCopy(zh: "完成节点", en: "Stops done"))]
+        if !inProgress { items.append(JourneyReportNumber(value: "1:42", label: CheinCopy(zh: "用时", en: "Time"))) }
+        items.append(JourneyReportNumber(value: inProgress ? "420" : "905", label: CheinCopy(zh: "解谜分", en: "Puzzle points")))
+        return items
     }
 
     private var cta: some View {
@@ -413,9 +456,9 @@ struct JourneyReportPage: View {
                 Button(CheinCopy(zh: "结算", en: "Settle").text(lang)) {
                     l05.open(CheinLink.to("journey-settle"))
                 }
-                .buttonStyle(CheinPaperButtonStyle(prominent: false))
+                .buttonStyle(JourneyReportCapsuleStyle(prominent: false))
                 Button(CheinCopy(zh: "分享", en: "Share").text(lang), action: presentShare)
-                    .buttonStyle(CheinPaperButtonStyle(prominent: true))
+                    .buttonStyle(JourneyReportCapsuleStyle(prominent: true))
             }
         }
     }
@@ -489,7 +532,7 @@ struct JourneyReportPage: View {
             }
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 Circle()
-                    .fill(CheinColor.warning)
+                    .fill(JourneyReportPalette.ink)
                     .frame(width: CheinRadius.s - 2, height: CheinRadius.s - 2)
                     .padding(.top, CheinRadius.xs - 2)
                     .accessibilityHidden(true)
