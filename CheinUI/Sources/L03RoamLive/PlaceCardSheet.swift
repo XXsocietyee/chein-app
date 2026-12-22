@@ -62,7 +62,7 @@ public struct PlaceCardSheet: View {
         ScrollView {
             VStack(spacing: 0) {
                 if typeSize.isAccessibilitySize { header }
-                PlaceCardVisitorsRow(roamID: place.roamID)
+                PlaceCardVisitorsRow(roamID: place.roamID, fixture: fixture?.visitors)
                 buttons
                 facts
                 map
@@ -503,6 +503,8 @@ extension PlaceCardSheet {
         var favourite: Bool
         var favourited: Bool
         var amap: Bool
+        /// 谁来过 (CheinHost / previews only): the faces the sample shows; nil reads nothing.
+        var visitors: PlaceCardVisitors? = nil
     }
 }
 
@@ -540,6 +542,24 @@ struct PlaceCardRoutePage: View {
     }
 }
 
+/// `place-card` as a host page: the card in its system sheet over the ground, as another lane shows it. Closing the
+/// sheet goes back.
+struct PlaceCardHostPage: View {
+    let state: String
+    let params: [String: String]
+    @Environment(\.cheinLocalBack) private var localBack
+    @State private var shown = true
+
+    var body: some View {
+        CheinColor.ground
+            .ignoresSafeArea()
+            .sheet(isPresented: $shown, onDismiss: { localBack?() }) {
+                CheinNavigationRoot { PlaceCardRoutePage(params: params, state: state) }
+                    .cheinOwnsNavigation()
+            }
+    }
+}
+
 #if DEBUG
 /// The A3 phone's place, for previews and CheinHost states. Sample content, Debug only.
 enum PlaceCardSamples {
@@ -552,7 +572,9 @@ enum PlaceCardSamples {
     static func state(_ state: String) -> (place: PlaceCardPlace, fixture: PlaceCardSheet.Fixture)? {
         let route = PlaceCardRouteModel.Phase.route(seconds: 240, meters: 290)
         switch state {
-        case "normal": return (place, .init(phase: route, favourite: true, favourited: false, amap: true))
+        case "normal":
+            return (place, .init(phase: route, favourite: true, favourited: false, amap: true, visitors: PlaceCardVisitorsSamples.twelve))
+        case "no-visitors": return (place, .init(phase: route, favourite: true, favourited: false, amap: true))
         case "loading": return (place, .init(phase: .loading, favourite: true, favourited: false, amap: true))
         case "no-location", "offline", "error":
             return (place, .init(phase: .pinOnly, favourite: true, favourited: false, amap: true))
