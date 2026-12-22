@@ -41,7 +41,7 @@ public enum AppStoreSubmissionReadinessAudit: Equatable, Sendable {
         "tbd",
         "placeholder",
         "fixme",
-        "lorem ipsum", // release-sample-ok: detector token, not shown copy
+        "lorem ipsum", // release-sample-ok: placeholder-detector token, not shown text
         "invalid.example"
     ]
 
