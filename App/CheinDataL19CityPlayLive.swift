@@ -115,27 +115,26 @@ final class L19CityPlayLive: L19CityPlayData {
         return await team(.post("api/play/invites/\(inviteID)/accept", [:]))
     }
 
-    func l19InviteDecline(inviteID: String) async -> L19CityResult<Bool> {
+    func l19InviteDecline(inviteID: String) async -> L19CityResult<L19CityInviteEnd> {
         guard Self.safeRef(inviteID) else { return .failure(.gone) }
-        return await call(.post("api/play/invites/\(inviteID)/decline", [:])).map { _ in true }
+        return await call(.post("api/play/invites/\(inviteID)/decline", [:])).map { L19CityPlayDecode.inviteEnd($0) }
     }
 
-    func l19InviteCancel(inviteID: String) async -> L19CityResult<Bool> {
+    func l19InviteCancel(inviteID: String) async -> L19CityResult<L19CityInviteEnd> {
         guard Self.safeRef(inviteID) else { return .failure(.gone) }
-        return await call(.post("api/play/invites/\(inviteID)/cancel", [:])).map { _ in true }
+        return await call(.post("api/play/invites/\(inviteID)/cancel", [:])).map { L19CityPlayDecode.inviteEnd($0) }
     }
 
     // MARK: - Block and report
 
-    func l19PersonBlock(personRef: String) async -> L19CityResult<Bool> {
+    func l19PersonBlock(personRef: String, scope: L19CityScope) async -> L19CityResult<Bool> {
         guard Self.safeRef(personRef) else { return .failure(.personUnavailable) }
-        return await call(.post("api/play/people/\(personRef)/block", [:])).map { _ in true }
+        return await call(.post("api/play/people/\(personRef)/block", L19CityPlayRequest.block(scope: scope))).map { _ in true }
     }
 
-    func l19PersonReport(personRef: String, reason: String, note: String?) async -> L19CityResult<Bool> {
+    func l19PersonReport(personRef: String, scope: L19CityScope, reason: String, note: String?) async -> L19CityResult<Bool> {
         guard Self.safeRef(personRef) else { return .failure(.personUnavailable) }
-        var body: [String: Any] = ["reason": reason]
-        if let note { body["note"] = String(note.prefix(200)) }
+        let body = L19CityPlayRequest.report(scope: scope, reason: reason, note: note)
         return await call(.post("api/play/people/\(personRef)/report", body)).map { _ in true }
     }
 

@@ -64,6 +64,12 @@ public struct L19CityChannel: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .onChange(of: play.joined) { _, _ in joining = false; codeInput = "" }
+        // ALREADY_IN_TEAM on accept, team unchanged: the existing "leave first" question.
+        .onChange(of: play.leaveFirst) { _, invite in
+            guard let invite else { return }
+            acceptAsking = invite
+            play.leaveFirstShown()
+        }
         .onChange(of: play.people) { _, people in
             if let selected, !people.contains(where: { $0.personRef == selected }) { self.selected = nil }
         }
@@ -311,7 +317,8 @@ public struct L19CityChannel: View {
     /// 邀请一起玩 / 已邀请 · N 分钟内有效 + 撤回 / 已过期 for one person. `UNAVAILABLE`: nothing, only the name.
     @ViewBuilder private func inviteControl(_ person: L19CityPerson, compact: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            switch L19CityPlayRules.button(for: person, sent: play.sent[person.personRef], now: context.date) {
+            switch L19CityPlayRules.button(for: person, sent: play.sent[person.personRef], received: play.received(from: person),
+                                            now: context.date) {
             case .invite:
                 Button { play.invite(person) } label: {
                     Text(L19CityChannelCopy.invite.text(lang))
@@ -346,6 +353,19 @@ public struct L19CityChannel: View {
                             .disabled(play.busy)
                     }
                 }
+            case .accept(let invite):
+                // They invited this player already: accept their invite (the player taps; never by itself).
+                Button {
+                    if play.team != nil { acceptAsking = invite } else { play.accept(invite) }
+                } label: {
+                    Text(L19CityChannelCopy.accept.text(lang))
+                        .font(compact ? .subheadline.weight(.semibold) : .headline)
+                        .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 44 : 50)
+                        .padding(.horizontal, compact ? 12 : 0)
+                }
+                .buttonStyle(L19CityPillStyle(kind: .white))
+                .disabled(play.busy)
+                .accessibilityLabel(Text(L19CityChannelCopy.invitedBy(person.nickname).text(lang)))
             case .inTeam:
                 Text(L19CityChannelCopy.inTeam.text(lang)).font(.subheadline).foregroundStyle(L19CityChannelPalette.secondary)
             case .none:
@@ -459,7 +479,7 @@ public struct L19CityChannel: View {
 
     /// `.also .l div`: a face with + to invite. A full team or `UNAVAILABLE` shows no +.
     private func alsoFace(_ person: L19CityPerson, full: Bool) -> some View {
-        let state = L19CityPlayRules.button(for: person, sent: play.sent[person.personRef])
+        let state = L19CityPlayRules.button(for: person, sent: play.sent[person.personRef], received: play.received(from: person))
         return VStack(spacing: 5) {
             ZStack(alignment: .bottomTrailing) {
                 personTap(person) {

@@ -55,6 +55,13 @@ public struct L19CityInviteNotice: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: play.arriving?.inviteID)
+        // ALREADY_IN_TEAM on an accept from the pill, team unchanged: ask "leave first". While the channel sheet is open
+        // (it holds the game), the sheet asks instead.
+        .onChange(of: play.leaveFirst) { _, invite in
+            guard let invite, !CheinCityShell.shared.held else { return }
+            askLeave = invite
+            play.leaveFirstShown()
+        }
         .onChange(of: play.notice) { _, notice in if notice != nil { joinedWith = nil } }
         .confirmationDialog(L19CityChannelCopy.leaveForInvite.text(lang),
                             isPresented: Binding(get: { askLeave != nil }, set: { if !$0 { askLeave = nil } }),
