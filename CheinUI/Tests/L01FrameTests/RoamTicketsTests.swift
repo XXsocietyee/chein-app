@@ -35,7 +35,7 @@ import Testing
     let seals = (0..<12).map { L01LiveStampBook.Seal(glyph: "\($0)", stamped: $0 < 9) }
     let shown = RoamSeasonStrip.shown(seals)
     #expect(shown.count == 7)
-    #expect(shown.prefix(6).allSatisfy(\.stamped))
+    #expect(shown.prefix(6).allSatisfy { $0.stamped })
     #expect(shown.last?.stamped == false)
 }
 

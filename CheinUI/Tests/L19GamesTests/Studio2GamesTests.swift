@@ -77,7 +77,7 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
     #expect(try game("photoCheck").row(.count)?.choices.count == 3)
     #expect(try game("barter").row(.pairs)?.pick == true)
     for id in ["steps", "walk", "compass", "photoCheck", "scan", "timeWindow"] {
-        let off = try #require(try game(id).rows.first(where: \.offsite), "\(id)")
+        let off = try #require(try game(id).rows.first(where: { $0.offsite }), "\(id)")
         #expect(off.range == 2...2 && off.correct == 1, "\(id)")
     }
     #expect(Studio2GamesCatalog.all.filter { $0.rows.contains(where: \.offsite) }.count == 6)
@@ -290,7 +290,7 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
     c.correct = []
     #expect(Studio2GamesValidator.issue(off, question: "", content: c) == .noCorrect)
 
-    let steps = try #require(try game("steps").rows.first(where: \.offsite))
+    let steps = try #require(try game("steps").rows.first(where: { $0.offsite }))
     #expect(Studio2GamesValidator.issue(steps, question: "", content: try filled("steps")) == .emptyItem)
     #expect(Studio2GamesValidator.issue(steps, question: "", content: try filled("steps") { $0.options = ["甲", "甲"]; $0.correct = [0] }) == .repeated)
 }
