@@ -6,5 +6,5 @@ import SwiftUI
 @MainActor
 public enum CheinGameReportEntry {
     /// `pageID` names the game when one is already chosen; nil asks which game.
-    public static var sheet: ((_ pageID: String?, _ lang: CheinLang) -> AnyView)?
+    public static var sheet: (@MainActor (_ pageID: String?, _ lang: CheinLang) -> AnyView)?
 }

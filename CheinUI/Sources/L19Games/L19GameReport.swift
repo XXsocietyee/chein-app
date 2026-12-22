@@ -151,7 +151,8 @@ public enum L19GameReport {
         if note.count > noteLimit { return .noteTooLong }
         let contact = cleaned(draft.contact)
         if contact.isEmpty { return .contact }
-        if contact.count > contactLimit || contact.contains(where: { $0.isNewline }) { return .contactTooLong }
+        // The server counts Java UTF-16 units.
+        if contact.utf16.count > contactLimit || contact.contains(where: { $0.isNewline }) { return .contactTooLong }
         return nil
     }
 
@@ -163,17 +164,33 @@ public enum L19GameReport {
         }
     }
 
-    /// The text the support team reads: game, page, reason, note, app and system version. Never longer than 2000.
+    /// The text the support team reads: game, page, reason, note, app and system version. Cut to the server's 2000
+    /// UTF-16 units at a character boundary.
     public static func content(_ draft: L19ReportDraft, pageID: String?, appVersion: String, system: String) -> String {
-        var lines: [String] = []
-        if let game = draft.game { lines.append("游戏 Game: \(game.title.zh) (\(game.rawValue))") }
-        if let pageID, !pageID.isEmpty, pageID.count <= 40 { lines.append("页面 Page: \(pageID)") }
-        if let reason = draft.reason { lines.append("原因 Reason: \(reason.title.zh) (\(reason.rawValue))") }
-        let note = String(cleaned(draft.note).prefix(noteLimit))
-        if !note.isEmpty { lines.append("说明 Note: \(note)") }
-        lines.append("App: \(String(appVersion.prefix(40)))")
-        lines.append("系统 OS: \(String(system.prefix(40)))")
-        return String(lines.joined(separator: "\n").prefix(contentLimit))
+        var head: [String] = []
+        if let game = draft.game { head.append("游戏 Game: \(game.title.zh) (\(game.rawValue))") }
+        if let pageID, !pageID.isEmpty, pageID.count <= 40 { head.append("页面 Page: \(pageID)") }
+        if let reason = draft.reason { head.append("原因 Reason: \(reason.title.zh) (\(reason.rawValue))") }
+        let tail: [String] = ["App: \(String(appVersion.prefix(40)))", "系统 OS: \(String(system.prefix(40)))"]
+        let label = "说明 Note: "
+        // The note gets what is left of the server's limit, so the game, reason and versions are never cut.
+        let fixed = (head + tail).joined(separator: "\n").utf16.count + 1 + label.utf16.count
+        let note = prefix(String(cleaned(draft.note).prefix(noteLimit)), utf16: max(0, contentLimit - fixed))
+        let lines: [String] = head + (note.isEmpty ? [] : [label + note]) + tail
+        return prefix(lines.joined(separator: "\n"), utf16: contentLimit)
+    }
+
+    /// The longest start of `text` (whole characters) that is at most `limit` UTF-16 units, as the server counts.
+    public static func prefix(_ text: String, utf16 limit: Int) -> String {
+        var units = 0
+        var end = text.startIndex
+        for index in text.indices {
+            let next = text[index].utf16.count
+            if units + next > limit { break }
+            units += next
+            end = text.index(after: index)
+        }
+        return String(text[text.startIndex..<end])
     }
 
     public static func ticket(_ draft: L19ReportDraft, pageID: String?, appVersion: String, system: String) -> L19GameReportTicket {
