@@ -1,4 +1,6 @@
-STATUS: blocked - 代码全部完成并推送；App 与 CheinUI 没有经过 macOS 编译：仓库的 mac-gate 不给车道分支开 macOS 任务（要 `ci-mac` 标签的 PR，或由集成者合进 `ui/batch-*` 编译）
+STATUS: ready to compile 2be3d3ee9
+
+代码全部完成；按 NOTE.md 等 `ui/batch-r17-1222` 编译。App 与 CheinUI 还没有经过 macOS 编译。
 
 # r17 port · lane D
 
@@ -50,7 +52,7 @@ L33 的一处接线差异：读回失败时保留的是提交**之前**的读数
 | `check_default_styling` | 失败在 `App/TeamSocialViews.swift`，基线就有，归别的车道，没碰 |
 | a11y lint | 62 条，与基线数量相同 |
 
-集成者要跑：把本分支合进 `ui/batch-*` 后 `suites=cheinui,core,appunit`、`shards=02,03`。
+`ui/batch-r17-1222` 上要跑：`suites=cheinui,core,appunit`，本车道的测试在分片 02、03。
 
 ## 4. 契约与已知缺口
 
