@@ -2079,6 +2079,7 @@ struct TemplateEditorScreen: View {
     /// Prototype `P.nav.pop()` (ACTS.back with nothing unsaved, ACTS.discard). Leaving never toasts.
     private func leave() {
         pendingDraft = nil
+        EditorPicked.clear()
         CheinData.resolve(L18PublishData.self)?.l18EndTemplateVisit(visit)
         opened = CheinLink.to("back")
         l18Leave(popAction, dismiss)
@@ -3447,6 +3448,14 @@ private enum EditorPicked {
     #endif
 
     static func isPicked(_ path: String) -> Bool { path.hasPrefix(prefix) }
+
+    /// The editor closed: no picked photo is kept.
+    static func clear() {
+        data.removeAll()
+        #if canImport(UIKit)
+        images.removeAll()
+        #endif
+    }
 
     static func add(_ bytes: Data) -> String? {
         #if canImport(UIKit)
