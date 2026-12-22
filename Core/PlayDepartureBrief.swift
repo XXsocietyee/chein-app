@@ -26,8 +26,8 @@ public struct PlayDepartureBrief: Equatable, Sendable {
     public let guideLine: String?
 
     /// - Parameters:
-    ///   - minutes / kilometres: `totalTime` (seconds) and `totalMileage` when the read carries them; the live
-    ///     `/api/play/nodes` read does not, so both stay nil there exactly as in the mini-program.
+    ///   - minutes / kilometres: `totalTime` (seconds) and `totalMileage` from `/api/play/nodes` (r17-L31 sends both,
+    ///     only when positive). The kilometre reading is the server value, as `play-fly.js _routeKm` prefers it.
     public static func make(look: PlayThemeLookTokens?, nodes: [PlayNode], city: String? = nil,
                             totalTimeSeconds: Double? = nil, totalMileage: Double? = nil) -> PlayDepartureBrief? {
         guard let look else { return nil }
@@ -64,6 +64,13 @@ public struct PlayDepartureBrief: Equatable, Sendable {
     }
 }
 
+extension PlayDepartureBrief {
+    /// The live read: `PlayNodesResult` carries `totalTime` / `totalMileage` since r17-L31.
+    public static func make(look: PlayThemeLookTokens?, result: PlayNodesResult, city: String? = nil) -> PlayDepartureBrief? {
+        make(look: look, nodes: result.nodes, city: city, totalTimeSeconds: result.totalTimeSeconds, totalMileage: result.totalMileageKm)
+    }
+}
+
 /// 开场路线飞越 layout (mini-program `route-fly.js layoutFromCoords`, prototype `vmCustomLayout`): z17 Web-Mercator
 /// pixels, rounded corners and two Chaikin passes. The native fly-over draws the same smoothed path on MapKit,
 /// and its length is the kilometre reading the route card shows.
@@ -79,6 +86,20 @@ public enum PlayRouteFlyLayout {
         }
     }
     static let zoom = 17.0
+
+    /// Route-card kilometres (`play-fly.js _routeKm`, r17-L31 order): the server `totalMileage` first (the along-the-road
+    /// length the detail page shows), then the length computed from the stops. Nil when neither is positive.
+    public static func routeKilometres(server: Double?, layout: Layout?) -> Double? {
+        if let server, server.isFinite, server > 0 { return server }
+        if let km = layout?.kilometres, km > 0 { return km }
+        return nil
+    }
+    /// Route-card minutes: `Math.round(totalTime / 60)`; nil without a positive `totalTime`.
+    public static func routeMinutes(totalTimeSeconds: Double?) -> Int? {
+        guard let seconds = totalTimeSeconds, seconds.isFinite, seconds > 0 else { return nil }
+        let minutes = Int((seconds / 60).rounded())
+        return minutes > 0 ? minutes : nil
+    }
 
     /// Stops in route order as (longitude, latitude). Fewer than two finite points is no layout.
     public static func layout(_ coords: [(longitude: Double, latitude: Double)]) -> Layout? {

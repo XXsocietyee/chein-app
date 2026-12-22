@@ -323,6 +323,10 @@ public struct PlayNodesResult: Decodable, Equatable {
     public let altStations: [PlayAltStation]
     /// Only an explicit `true` hides chapter progress. Missing or a non-bool stays nil.
     public let perkOnly: Bool?
+    /// r17-L31: topic `totalTime` (seconds) and `totalMileage` (km), the same `cms_topic` columns the detail page
+    /// reads. Sent only when positive; a missing, non-positive or malformed value stays nil and never fails the route.
+    public let totalTimeSeconds: Double?
+    public let totalMileageKm: Double?
     private enum CodingKeys: String, CodingKey {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
@@ -332,6 +336,7 @@ public struct PlayNodesResult: Decodable, Equatable {
         /// `look_json` is kept for older fixtures.
         case look
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly
+        case totalTime, totalMileage
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -366,10 +371,22 @@ public struct PlayNodesResult: Decodable, Equatable {
         runStartMode = (try? c.decodeIfPresent(PlayRunStartMode.self, forKey: .runStartMode)) ?? nil
         altStations = PlayAltStation.unique(from: (try? c.decodeIfPresent(PlayWireValue.self, forKey: .altStations)) ?? nil)
         perkOnly = (try? c.decodeIfPresent(Bool.self, forKey: .perkOnly)) ?? nil
+        totalTimeSeconds = Self.positive(c, .totalTime, below: 1e9)
+        totalMileageKm = Self.positive(c, .totalMileage, below: 1e6)
         guard Set(nodes.map(\.id)).count == nodes.count, Set(chapters.map(\.id)).count == chapters.count,
               total.map({ $0 >= 0 }) ?? true, doneCount.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
     }
     public var allDone: Bool { if let total, let doneCount { return total > 0 && doneCount >= total }; return false }
+
+    /// A finite positive number, or a numeric string (Java `BigDecimal` may arrive either way); anything else is nil.
+    private static func positive(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys, below limit: Double) -> Double? {
+        let value: Double?
+        if let number = try? c.decode(Double.self, forKey: key) { value = number }
+        else if let text = try? c.decode(String.self, forKey: key) { value = Double(text.trimmingCharacters(in: .whitespaces)) }
+        else { value = nil }
+        guard let value, value.isFinite, value > 0, value < limit else { return nil }
+        return value
+    }
 }
 
 public struct PlayAnswerReceipt: Decodable, Equatable {

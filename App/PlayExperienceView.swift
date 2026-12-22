@@ -165,6 +165,8 @@ import MapKit
                                     NR2RouteFlyView.Chapter(id: $0.id, title: NR2StoryRoute.title($0.title), stops: $0.nodeCount)
                                 },
                                 tint: themeFacts?.look?.colors.a.swiftUIColor ?? .accentColor,
+                                serverKilometres: snapshot.result.totalMileageKm,
+                                totalTimeSeconds: snapshot.result.totalTimeSeconds,
                                 onGo: { nr2FlyGo = true })
             }
         }
@@ -415,7 +417,7 @@ import MapKit
                                       readableChapterIDs: nr2ReadableChapters(snapshot),
                                       openChapter: { nr2ReaderChapter = $0 },
                                       openCast: castModel?.config == nil ? nil : { showingCastRoster = true },
-                                      brief: PlayDepartureBrief.make(look: themeFacts?.lookTokens, nodes: snapshot.result.nodes),
+                                      brief: PlayDepartureBrief.make(look: themeFacts?.lookTokens, result: snapshot.result),
                                       onFly: nr2FlyStops(snapshot).count >= 2 && themeFacts?.lookTokens?.isXmas != true ? { nr2Fly = true } : nil)
             }
             // Template 6 order: (1) Current goal + location/arrival + 6-state status + primary CTA FIRST,

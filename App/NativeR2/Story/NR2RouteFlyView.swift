@@ -22,6 +22,9 @@ import MapKit
     let stops: [Stop]
     let chapters: [Chapter]
     var tint: Color = .accentColor
+    /// r17-L31 `/api/play/nodes` `totalMileage` / `totalTime`: the card reads the server distance first, like `_routeKm`.
+    var serverKilometres: Double? = nil
+    var totalTimeSeconds: Double? = nil
     let onGo: () -> Void
     @State private var camera: MapCameraPosition = .automatic
     @State private var focused: Int?
@@ -74,8 +77,11 @@ import MapKit
     private var card: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 20) {
-                if let km = layout?.kilometres, km > 0 {
+                if let km = PlayRouteFlyLayout.routeKilometres(server: serverKilometres, layout: layout) {
                     reading(PlayDepartureBrief.format(km), unit: "play.brief.unit.km")
+                }
+                if let minutes = PlayRouteFlyLayout.routeMinutes(totalTimeSeconds: totalTimeSeconds) {
+                    reading("\(minutes)", unit: "play.brief.unit.minutes")
                 }
                 reading("\(stops.count)", unit: "play.brief.unit.stops")
                 if !chapters.isEmpty { reading("\(chapters.count)", unit: "play.brief.unit.chapters") }
