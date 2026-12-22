@@ -7310,7 +7310,7 @@ final class AppSession: ObservableObject {
 #else
             service=nil
 #endif
-            authChannelService=regional.canUsePhoneSignIn ? AuthChannelService(configuration:configuration,transport:transport,allowLoginRoleFallback:composition.reviewed?.allowLoginRoleFallbackOnRolelessUserInfo ?? false,deviceFields:nil /* st-devices: SignInDeviceFields.current() once /api/session/devices is on and the privacy text names model + system version */) : nil
+            authChannelService=regional.canUsePhoneSignIn ? AuthChannelService(configuration:configuration,transport:transport,allowLoginRoleFallback:composition.reviewed?.allowLoginRoleFallbackOnRolelessUserInfo ?? false,deviceFields:SignInDeviceFields.current()) : nil
             searchMapService=composition.reviewed?.reads.isDisjoint(with: [.homeAndSearch, .manualMap, .publicMapLayers]) == false ? SearchMapService(configuration:configuration,transport:transport.scopedForManualMap(searchMapSelection)) : nil
             mapPublicLayerService=composition.reviewed?.reads.isDisjoint(with: [.manualMap, .publicMapLayers]) == false && regional.showsRoute("/api/map/public-layers") ? MapPublicLayerService(configuration:configuration,transport:transport.scopedForManualMap(searchMapSelection)) : nil
             activityService=ActivityService(configuration:configuration,transport:transport)

@@ -27,9 +27,7 @@ extension AppSession {
     var weChatExchangeService: WeChatAppAuthService? {
         guard composition.reviewed?.weChatSignInApproved == true,
               let configuration = regionalConfiguration?.apiConfiguration else { return nil }
-        // st-devices: `SignInDeviceFields.current()` only once /api/session/devices is switched on (same change as
-        // AppSession's AuthChannelService) and the privacy text names the phone model and system version.
-        return WeChatAppAuthService(configuration: configuration, transport: compositionTransport, deviceFields: nil)
+        return WeChatAppAuthService(configuration: configuration, transport: compositionTransport, deviceFields: SignInDeviceFields.current())
     }
 
     func weChatReleaseGate(sdkLinked: Bool, configured: Bool) -> WeChatAppAuthGate {
