@@ -607,8 +607,8 @@ The callers are often audit, allow-list or contract files rather than screens, a
 
 | route | player | Release | user sees | callers |
 |---|---|---|---|---|
-| `/api/privacy/analytics/set` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/PrivacyAnalyticsPreference.swift` |
-| `/api/privacy/analytics/state` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/PrivacyAnalyticsPreference.swift` |
+| `/api/privacy/analytics/set` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
+| `/api/privacy/analytics/state` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
 | `/api/privacy/data-copy/download` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/request` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/status` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
