@@ -404,7 +404,8 @@
     [120, 400].forEach((t) => setTimeout(() => { if (!touched && root.isConnected) toEnd(false); }, t));
     /* queued messages from an offline visit go out when the chat opens online */
     if (ctx.state !== 'offline') v.msgs.filter((m) => m.st === 'queued').forEach((m) => { m.st = 'sending'; setTimeout(() => { m.st = 'sent'; redraw(S, m); }, 700); });
-    if (ctx.state === 'poll-voted') { const pm = v.msgs.find((m) => m.kind === 'poll'); if (pm && pm.poll.mine == null) { pm.poll.mine = 0; pm.poll.opts[0].n += 1; redraw(S, pm); } }
+    /* on a direct load the page is not attached yet and redraw() would skip: vote on the next frame */
+    if (ctx.state === 'poll-voted') requestAnimationFrame(() => { const pm = v.msgs.find((m) => m.kind === 'poll'); if (pm && pm.poll.mine == null) { pm.poll.mine = 0; pm.poll.opts[0].n += 1; } if (pm) redraw(S, pm); });
     layout(S);
     requestAnimationFrame(() => { if (root.isConnected) layout(S); });
     if (S.ta) {
