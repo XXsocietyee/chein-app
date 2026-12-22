@@ -208,11 +208,11 @@ import SwiftUI
                 offline = true
                 return
             case .refused?:
-                // Nothing is on its way now, so the read cannot cross a change.
+                // The refused change is dropped. Nothing is on its way now, so the read cannot cross a change;
+                // then the remaining changes go on in order instead of waiting for the next tap.
                 offline = false
                 readAfterFlush = false
                 await read()
-                return
             default:
                 offline = false
             }

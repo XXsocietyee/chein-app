@@ -213,6 +213,10 @@ private let people = [
     var gates: [CheckedContinuation<Void, Never>] = []
     var sentIDs: [String] = []
     var stoppedAt: Date?
+    /// Sends wait for `open()` only while this is true.
+    var holds = true
+    /// Ids the server refuses.
+    var refuse: Set<String> = []
 
     func leadGroupEvening(eventID: Int) async -> CheinLoad<LeadGroupEvening> {
         reads += 1
@@ -224,7 +228,8 @@ private let people = [
 
     func leadGroupSend(eventID: Int, _ item: LeadGroupEnvelope) async -> LeadGroupSendResult {
         sending += 1
-        await withCheckedContinuation { gates.append($0) }
+        if holds { await withCheckedContinuation { gates.append($0) } }
+        if refuse.contains(item.id) { sending -= 1; return .refused }
         if case .mark(_, let id, let isHere) = item.change {
             if isHere { serverHere.insert(id) } else { serverHere.remove(id) }
         }
@@ -297,4 +302,29 @@ private let people = [
     let other = LeadGroupStore(source: calm, eventID: 7, fixedNow: 0)
     await other.load()
     #expect(!other.isStopped)
+}
+
+@Test @MainActor func leadGroupGoesOnAfterARefusedChange() async {
+    let source = LeadGroupSlowSource()
+    source.holds = false
+    let store = LeadGroupStore(source: source, eventID: 7, fixedNow: 0)
+    await store.load()
+    // Three changes made offline-style: queue them first, then flush once.
+    store.toggle(people[2])
+    store.toggle(people[3])
+    store.toggle(people[4])
+    await settle { !store.isFlushing && store.outbox.isEmpty }
+    let ids = source.sentIDs
+    #expect(ids.count == 3)
+
+    // Now the server refuses the first of the next three: it is dropped, the page reads once, the other two still go.
+    let before = source.reads
+    store.toggle(people[2])
+    store.toggle(people[3])
+    store.toggle(people[4])
+    if let first = store.outbox.head?.id { source.refuse = [first] }
+    await settle { !store.isFlushing && store.outbox.isEmpty }
+    #expect(store.outbox.isEmpty)
+    #expect(source.sentIDs.count == ids.count + 2)
+    #expect(source.reads == before + 1)
 }
