@@ -101,6 +101,12 @@ public struct PlayCompletionReview: Equatable {
         return .init(nodeID: nodeID, evidence: evidence, advance: advance, session: session, generation: generation,
                      routeSessionID: routeSessionID, id: id, gameplayMode: gameplayMode, startFields: startFields)
     }
+    /// QA-091: the same answer carrying the player's current fix. Every other evidence stays as reviewed.
+    func located(at fix: PlayAnswerFix) -> PlayCompletionReview {
+        guard case .answer(let text, nil) = evidence else { return self }
+        return .init(nodeID: nodeID, evidence: .answer(text, fix: fix), advance: advance, session: session, generation: generation,
+                     routeSessionID: routeSessionID, id: id, gameplayMode: gameplayMode, startFields: startFields)
+    }
 }
 /// Independent of the existing linear-answer reader. A successful write invalidates the
 /// snapshot; only authoritative readback changes progress. No hidden write retries.
@@ -195,6 +201,9 @@ public struct PlayCompletionReview: Equatable {
     public enum Phase: String { case idle, loading, ready, reviewing, submitting, needsReadback, unknown, failed }
     private let service: PlayExperienceService
     private let currentSession: () -> PlayExperienceSession?
+    /// QA-091: reads the player's current GCJ-02 fix for an answer that would start the run. The app sets it once for
+    /// every screen that answers; unset (fixtures, tests) or without a fix, the answer is sent without a location.
+    @ObservationIgnored public var answerFix: (@MainActor () async -> PlayAnswerFix?)?
     private let recovery: any PlayCompletionRecoveryStore
     private let pausedStorage: any PlayPausedStorage
     private let onUnauthorized: (PlayExperienceSession) -> Void
@@ -572,12 +581,35 @@ public struct PlayCompletionReview: Equatable {
         return nil
     }
     public func cancelReview() { if phase == .reviewing { phase = .ready } }
-    public func submit(_ review: PlayCompletionReview) async {
+    /// The server checks the start fence on an answer only while the run has no finished stop, and only for a stop with
+    /// a position (MP pages/play/index.js `submitGame` `located`; 桌面完成 needs none). A stop whose last command was
+    /// refused for its location asks again even if this snapshot says the run has started (MP `_forceStartFix`).
+    private func answerNeedsFix(_ review: PlayCompletionReview, refusedForLocation: Bool) -> Bool {
+        guard case .answer(_, nil) = review.evidence, gameplayMode == .cityOrientation, let snapshot,
+              snapshot.result.runStartMode != .desk,
+              let node = snapshot.visibleNodes.first(where: { $0.id == review.nodeID }),
+              node.latitude != nil, node.longitude != nil else { return false }
+        if refusedForLocation { return true }
+        if let done = snapshot.displayedDoneCount, done > 0 { return false }
+        return !snapshot.visibleNodes.contains { snapshot.isDone($0) }
+    }
+    public func submit(_ reviewed: PlayCompletionReview) async {
+        var review = reviewed
         guard service.enabled.contains(.classicCompletion), review.gameplayMode == gameplayMode, gameplayMode != nil, phase == .reviewing, review.session == currentSession(), review.session == loadedSession,
               review.generation == generation, !unresolved else { return }
         do { try review.evidence.validateNewLocationMeasurement() }
         catch { issue = .invalidAction; return }
+        let needsFix = answerNeedsFix(review, refusedForLocation: arrivalFailure?.nodeID == review.nodeID)
         arrivalFailure = nil; submitRecovery = nil
+        if needsFix, let answerFix {
+            // Shown as submitting while the phone finds its position; nothing is journaled or sent yet.
+            let session = review.session, request = generation
+            phase = .submitting
+            let fix = await answerFix()
+            guard generation == request else { return }
+            guard currentSession() == session else { invalidate(); return }
+            if let fix { review = review.located(at: fix) }
+        }
         guard service.enabled.contains(.actionContextBinding) else { await dispatch(review); return }
         // UG-09: read the run identity first. Nothing is journaled or sent until it is known.
         let session = review.session, request = generation

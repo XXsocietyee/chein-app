@@ -110,15 +110,8 @@ import QuestifyCore
     }
 
     func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome {
-        let fix = await answerFix()
-        return await submit(scope: scope, stationID: stationID, evidence: .answer(answer, fix: fix))
-    }
-
-    /// QA-091: like the mini-program, an answer carries the current fix when there is one; without it the server
-    /// refuses an answer that would start the run (开局前请先开启定位). No fix (denied, unavailable) sends none.
-    private func answerFix() async -> PlayAnswerFix? {
-        guard let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) else { return nil }
-        return PlayAnswerFix(longitude: fix.coordinate.longitude, latitude: fix.coordinate.latitude, accuracyMeters: fix.accuracyMeters)
+        // QA-091: the coordinator adds the current fix when this answer would start the run (`answerFix`).
+        await submit(scope: scope, stationID: stationID, evidence: .answer(answer))
     }
 
     func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome {
@@ -453,5 +446,14 @@ import QuestifyCore
         #endif
         CheinData.register(L19GamesData.self, L19GamesUsage(L19GamesLive(session: session), owner: { [weak session] in session?.account?.id },
                                                             record: { [weak session] in session?.recordUsage($0) }))
+    }
+}
+
+extension PlayAnswerFix {
+    /// QA-091: like the mini-program, an answer that would start the run carries the current fix; without it the server
+    /// refuses it (开局前请先开启定位). No fix (denied, unavailable) is nil.
+    @MainActor static func current() async -> PlayAnswerFix? {
+        guard let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) else { return nil }
+        return PlayAnswerFix(longitude: fix.coordinate.longitude, latitude: fix.coordinate.latitude, accuracyMeters: fix.accuracyMeters)
     }
 }
