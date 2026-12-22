@@ -34,7 +34,7 @@
     const ev = long ? '苏州河胶片计划 · 冬至夜跑与老厂房摄影特别场' : '外滩夜行';
     const who = long ? '欧阳千山暮雪' : '阿柚';
     return [
-      { kind: 'start', title: '活动即将开始', when: '现在', body: `${ev} 即将开始，请准时到场`, go: { push: 'order-list' } },
+      { kind: 'start', title: ev, when: '现在', body: '今天 19:30 开始 · 外滩观景台', go: { push: 'order-list' } },
       { kind: 'message', title: '', when: '12 分钟前', body: `${who}发来一条消息`, go: { push: 'im-chat' } },
       { kind: 'refund', title: '退款已处理', when: '16:40', body: '退款 ¥48.00 已退回，到账时间以支付渠道通知为准。', go: { push: 'order-list' } },
       { kind: 'signup', title: '报名成功', when: '15:21', body: `${ev} 报名成功`, go: { push: 'order-list' } },
@@ -84,9 +84,8 @@
   }
 
   /* ---------------- push-lock ---------------- */
-  // The start reminder does not say which event it is about, so the map, 导航过去 and 打开票 wait for `activityId`.
-  // The state 按住 · 地图 stays here as the drawing of that later step; a press and hold does not open it yet.
-  const START_DETAILS = false;
+  // The start reminder names its event and ticket (`activityId`, `ticketId`), so a press and hold opens the map, 导航过去
+  // and 打开票. A theme ticket has no event: the app then offers 打开票 only and shows no map.
   function lockHtml(state) {
     if (state === 'signed-out') {
       return `<div class="u3p-bg" aria-hidden="true"><div class="u3p-lock"></div></div><div class="u3p-time"><div class="d">12月19日 周六</div><div class="h">18:58</div></div>
@@ -104,7 +103,7 @@
       </div>
       ${exp ? `<button type="button" class="u3p-dim" data-u3p-collapse aria-label="关闭"></button>
       <div class="u3p-pop"><div class="u3p-exp" role="dialog" aria-label="${esc(first.title)}">
-        <div class="mpw"><div class="mp" aria-hidden="true"></div><div class="mk"><i></i>老码头</div></div>
+        <div class="mpw"><div class="mp" aria-hidden="true"></div><div class="mk"><i></i>外滩观景台</div></div>
         <button type="button" class="u3p-nf flat" data-u3p-go="start">${appMark(38)}<span class="tx"><b><span class="t">${esc(first.title)}</span></b><span class="p">${esc(first.body)}</span></span></button>
       </div>
       <div class="u3p-acts" role="group" aria-label="操作">
@@ -137,13 +136,13 @@
       const n = list.find((x) => x.kind === kind); if (n) P.run(Object.assign({}, n.go));
     };
     let hold = null; let held = false;
-    if (START_DETAILS) root.addEventListener('pointerdown', (e) => {
+    root.addEventListener('pointerdown', (e) => {
       const c = e.target.closest('.u3p-ns.o .u3p-nf[data-u3p-kind="start"]') || (e.target.closest('[data-u3p-open]') && root.querySelector('.u3p-nf[data-u3p-kind="start"][style*="--n:0"]')); if (!c) return;
       held = false; clearTimeout(hold);
       hold = setTimeout(() => { held = true; P.nav.setState('expanded'); }, 500);
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => root.addEventListener(t, () => clearTimeout(hold)));
-    if (START_DETAILS) root.addEventListener('contextmenu', (e) => { const c = e.target.closest('.u3p-ns.o .u3p-nf[data-u3p-kind="start"]'); if (c) { e.preventDefault(); clearTimeout(hold); P.nav.setState('expanded'); } });
+    root.addEventListener('contextmenu', (e) => { const c = e.target.closest('.u3p-ns.o .u3p-nf[data-u3p-kind="start"]'); if (c) { e.preventDefault(); clearTimeout(hold); P.nav.setState('expanded'); } });
     root.addEventListener('click', (e) => {
       const t = e.target;
       if (t.closest('[data-u3p-open]')) { e.stopPropagation(); if (held) { held = false; return; } ns.classList.add('o'); layoutStack(ns); if (e.detail === 0) { const f = ns.querySelector('.u3p-nf'); f && f.focus({ preventScroll: true }); } return; }
@@ -160,7 +159,7 @@
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && ctx.state === 'expanded') { e.preventDefault(); P.nav.setState('lock-open'); }
       const c = e.target.closest && e.target.closest('.u3p-nf[data-u3p-kind="start"]');
-      if (START_DETAILS && c && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); P.nav.setState('expanded'); }
+      if (c && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); P.nav.setState('expanded'); }
     });
   }
 
