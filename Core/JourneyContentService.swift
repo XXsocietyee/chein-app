@@ -37,23 +37,38 @@ public struct JourneyContentService {
             capability: .journeyChecks, token: review.session.token))
     }
     public func companion(scope: PlaySessionScope, token: String) async throws -> String? {
+        try await companionReactiveLine(scope: scope, token: token)?.bubbleText
+    }
+    /// L13: same read as `companion`, keeping the reactive speaker / line identity for the renderer.
+    /// Named apart from r17-L10's cast reader (`castMomentLine`) so the two lanes never produce an ambiguous overload.
+    public func companionReactiveLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
         guard readsEnabled else { throw PlayExperienceError.disabled }
         guard scope.isValid else { throw APIError.invalidRequest }
         let raw = try await api.request("api/play/companionLine", query: scope.fields, capability: .reads, token: token)
-        let line = (raw["line"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return line.isEmpty ? nil : line
+        return ReactiveLine.companion(raw)
+    }
+    /// L13 `POST /api/play/reactive/line`: non-judgement concepts only. `nil` = keep the caller's own copy.
+    public func reactiveLine(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int? = nil,
+                             token: String) async throws -> ReactiveLine? {
+        ReactiveLine(wire: try await reactiveLineWire(scope: scope, concept: concept, channel: channel, nodeID: nodeID, token: token))
     }
     /// r17-L10 #15: cast reaction via L13 `POST /api/play/reactive/line` (channel `npc`, facts read server-side).
-    /// `nil` = no rule matched or the endpoint is absent (older server): stay silent. Collapses into L13's
-    /// `reactiveLine(scope:concept:channel:nodeID:token:)` when both lanes are integrated.
+    /// `nil` = no rule matched or the endpoint is absent (older server): stay silent. Same single fetch as
+    /// `reactiveLine(scope:concept:channel:nodeID:token:)`; only the parse keeps the cast extras (castId / audioUrl / as / ai).
     public func castMomentLine(scope: PlaySessionScope, event: CastMomentEvent, nodeID: Int? = nil, token: String) async throws -> CastMomentLine? {
+        CastMomentLine(try await reactiveLineWire(scope: scope, concept: event.concept, channel: "npc", nodeID: nodeID, token: token))
+    }
+    /// The one `api/play/reactive/line` read behind `reactiveLine` and `castMomentLine`: returns the `reactiveLine` object.
+    private func reactiveLineWire(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int?,
+                                  token: String) async throws -> PlayWireValue {
         guard readsEnabled else { throw PlayExperienceError.disabled }
-        guard scope.isValid, nodeID.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
+        guard scope.isValid, ReactiveVocabulary.clientConcepts.contains(concept),
+              ReactiveVocabulary.channels.contains(channel), nodeID.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
         var form = scope.fields
-        form["concept"] = event.concept; form["channel"] = "npc"
+        form["concept"] = concept; form["channel"] = channel
         if let nodeID { form["nodeId"] = String(nodeID) }
         let raw = try await api.request("api/play/reactive/line", form: form, capability: .reads, token: token)
-        return CastMomentLine(raw["reactiveLine"])
+        return raw["reactiveLine"]
     }
     public func collect(topicID: Int?, egg: JourneyEgg, token: String) async throws {
         guard collectEnabled else { throw PlayExperienceError.disabled }
