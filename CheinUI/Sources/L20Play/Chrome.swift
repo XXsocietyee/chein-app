@@ -378,10 +378,6 @@ struct PButton: View {
         self.action = action
     }
 
-    /// QA-327: CheinButton draws a disabled button at full strength, so PButton and GateButton dim it here
-    /// (the same strength as FidEBusyButton). The reason below stays at full strength so it can be read.
-    static let disabledOpacity = 0.45
-
     @ViewBuilder var body: some View {
         VStack(spacing: CheinRadius.xs / 2) {
             CheinButton(

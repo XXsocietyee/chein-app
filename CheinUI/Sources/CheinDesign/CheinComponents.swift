@@ -80,10 +80,22 @@ extension CheinButton {
     /// The press dim of an enabled CheinButton (unchanged).
     public static let pressedOpacity: Double = 0.72
 
-    /// The whole button's opacity: 1 at rest, the press dim while pressed, `disabledOpacity` when disabled.
-    public static func capsuleOpacity(isEnabled: Bool, isPressed: Bool) -> Double {
+    /// The whole button's opacity: 1 at rest, the style's press dim while pressed, `disabledOpacity` when disabled.
+    /// Every kit button style draws its disabled look through this (U10: one rule for every button).
+    public static func capsuleOpacity(isEnabled: Bool, isPressed: Bool, pressed: Double = pressedOpacity) -> Double {
         guard isEnabled else { return disabledOpacity }
-        return isPressed ? pressedOpacity : 1
+        return isPressed ? pressed : 1
+    }
+}
+
+/// The kit's disabled look for a button style that has no state of its own: the whole button at
+/// `CheinButton.disabledOpacity` when disabled, nothing at all when enabled. A custom ButtonStyle is not dimmed by
+/// the system, so each kit capsule / circle style ends its body with this.
+struct CheinDisabledLook: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
     }
 }
 

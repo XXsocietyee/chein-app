@@ -296,7 +296,6 @@ struct MarketPassScreen: View {
                 Button(L12Copy.cantBuy.text(lang)) {}
                     .buttonStyle(CheinDockButtonStyle(.primary))
                     .disabled(true)
-                    .opacity(0.38)
             case "requote":
                 Button {
                     retryQuote()

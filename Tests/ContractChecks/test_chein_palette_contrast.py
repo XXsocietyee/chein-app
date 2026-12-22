@@ -17,8 +17,6 @@ SURFACES = ("ground", "surface", "sheet", "raised", "strong", "fieldError", "fie
 # The only roles allowed to carry hue.
 RED_ROLES = ("destructive", "fieldError")
 NEUTRAL_SPREAD = 8
-# Disabled text is exempt (WCAG 1.4.3). It is printed, not judged.
-EXEMPT = ("disabledText",)
 
 
 def palettes():
@@ -85,7 +83,7 @@ class PaletteContrastTests(unittest.TestCase):
 
     def test_every_role_but_red_is_neutral(self):
         for side, colors in palettes().items():
-            self.assertGreaterEqual(len(colors), 25, side)  # every role was parsed, alpha ones included
+            self.assertGreaterEqual(len(colors), 23, side)  # every role was parsed, alpha ones included
             for name, value in colors.items():
                 if name in RED_ROLES:
                     continue
@@ -141,7 +139,7 @@ def color_constants():
 
 if __name__ == "__main__":
     for side, colors in palettes().items():
-        print(side.ljust(14) + "".join(name.rjust(13) for name in SURFACES + ("disabledFill",)))
-        for text in TEXT + EXEMPT:
-            row = (contrast(colors[text], colors[name]) for name in SURFACES + ("disabledFill",))
+        print(side.ljust(14) + "".join(name.rjust(13) for name in SURFACES))
+        for text in TEXT:
+            row = (contrast(colors[text], colors[name]) for name in SURFACES)
             print(text.ljust(14) + "".join(f"{value:13.2f}" for value in row))
