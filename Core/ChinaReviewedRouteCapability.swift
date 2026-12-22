@@ -73,6 +73,8 @@ public enum ChinaReviewedRouteCapability {
         if wiredPatterns.contains(key) { return true }
         // F-14: TEST-backend-only topic publish routes, admitted only in a DEBUG/TEST E2E run (constant false in Release).
         if TestHostOnlyRouteAdmission.admits(key) { return true }
+        // Release route review 12-22: the routes chengyin master serves that F-14 had listed (publish-status).
+        if ReleaseReviewedRouteAdmission.admits(key) { return true }
         if let kind = moneyAreaOwnerGrant[key], ReleaseMoneyWriteSwitch.isEnabled(kind) { return true }
         if playerJourneyOwnerGrant.contains(key) { return true }
         if let claimPhone = seatClaimPhoneGrantKey(key), playerJourneyOwnerGrant.contains(claimPhone) { return true }
@@ -184,7 +186,7 @@ public enum ChinaReviewedRouteCapability {
     public static let backendAbsentGrantPaths: Set<String> = [
         // Families with no controller at all.
         "/api/approved-topic-release/", "/api/asset/", "/api/channel-platform/", "/api/channels/",
-        "/api/city-game/", "/api/city-value/", "/api/external-game/", "/api/friend/",
+        "/api/city-game/", "/api/city-value/", "/api/friend/",
         "/api/guilds/", "/api/invite/", "/api/join-request/", "/api/location-share/",
         "/api/mod-commerce/", "/api/mod-installation/", "/api/mod-owned-report/", "/api/mod-settlement/",
         "/api/mod-upgrade/", "/api/native/", "/api/npc/", "/api/onboarding/",
@@ -192,6 +194,11 @@ public enum ChinaReviewedRouteCapability {
         "/api/rewards/", "/api/space/", "/api/ugc/",
         "/api/us/", "/api/welcome-screen/",
         // Single routes inside served families, or the bare family root.
+        // Release route review 12-22: chengyin master (ebff74be) serves ApiExternalGameController, so the whole
+        // `/api/external-game/` family row was wrong. These are the children the app calls that master does not serve.
+        "/api/external-game/catalog/{}/monetization", "/api/external-game/creator/summary", "/api/external-game/entitlements/mine",
+        "/api/external-game/nodes/{}/binding", "/api/external-game/orders", "/api/external-game/orders/{}",
+        "/api/external-game/orders/{}/confirm-test", "/api/external-game/sessions/start", "/api/external-game/sessions/{}/result",
         "/api/channel/{}/board/{}/detail", "/api/channel/{}/board/{}/me/best", "/api/channel/{}/board/{}/me/recent",
         "/api/channel/{}/board/{}/top", "/api/channel/{}/board/{}/version", "/api/channels",
         "/api/club/post/operation", "/api/club/post/operation/comment", "/api/club/roles",
@@ -927,6 +934,9 @@ public enum ChinaReviewedRouteCapability {
            TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base) { return }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
            TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: base) { return }
+        // Release route review 12-22: the same signed-in check for the routes chengyin master serves, on in Release.
+        if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
+           ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: base) { return }
         guard admitsChinaProductionCall(url) else { throw APIError.notConfigured }
     }
 
@@ -1164,7 +1174,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/activity/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/activity/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/activity/join": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/admission/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/admission/receipt": .liveInProduction, // Release route review 12-22: chengyin master ebff74be ApiClubController @PostMapping("/admission/receipt"); the G7 .missing row was wrong
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
         "/api/club/badge/list": .liveInProduction,
@@ -1253,10 +1263,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/recruit/overview": .liveInProduction,
         "/api/club/remove-member": .liveInProduction,
         "/api/club/roles/assign": .liveInProduction,
-        "/api/club/roles/assign-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/assign-receipt": .liveInProduction, // Release route review 12-22: chengyin master ebff74be ApiClubRoleController @PostMapping("/roles/assign-receipt"); the G7 .missing row was wrong
         "/api/club/roles/list": .liveInProduction,
         "/api/club/roles/revoke": .liveInProduction,
-        "/api/club/roles/revoke-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/revoke-receipt": .liveInProduction, // Release route review 12-22: chengyin master ebff74be ApiClubRoleController @PostMapping("/roles/revoke-receipt"); the G7 .missing row was wrong
         "/api/club/set-member-role": .liveInProduction,
         "/api/club/settings/notify-level": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/settlement/summary": .liveInProduction,

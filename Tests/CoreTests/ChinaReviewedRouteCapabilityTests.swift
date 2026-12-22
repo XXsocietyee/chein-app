@@ -7,10 +7,10 @@ import FoundationNetworking
 final class ChinaReviewedRouteCapabilityTests: XCTestCase {
     func testEveryCallSiteHasOneMark() {
         XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 996)
-        XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount, 647)  // G7-routes 2026-12-01: 337 rows have no controller on chengyin master or wave2-1130 (984 -> 647)
+        XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount, 650)  // G7-routes 2026-12-01: 337 rows have no controller on chengyin master or wave2-1130 (984 -> 647); release review 12-22: chengyin master ebff74be serves club admission/receipt, roles/assign-receipt, roles/revoke-receipt (647 -> 650)
         XCTAssertEqual(ChinaReviewedRouteCapability.newBackendOnlyCount, 0)
         // Channels contract 8.1: the five /api/native/blacklist/* routes are live (375 -> 370).
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs (2026-11-13) + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 346)  // 12 workshop stubs (2026-11-13) + 334 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount
                 + ChinaReviewedRouteCapability.newBackendOnlyCount
                 + ChinaReviewedRouteCapability.missingCount,
@@ -289,7 +289,7 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
             "/api/rewards/noncash", "/api/space/join-pause", "/api/support/tickets",
             "/api/team/original-request", "/api/template/author-requests/read", "/api/topic/attribute-author",
             "/api/ugc/block", "/api/us/auth/apple/challenges", "/api/user/follow-list",
-            "/api/welcome-screen/get", "/api/workshop/owned", "/api/external-game/probe",
+            "/api/welcome-screen/get", "/api/workshop/owned", "/api/external-game/sessions/start",
             "/api/mod-commerce/probe", "/api/mod-installation/probe", "/api/mod-owned-report/probe",
             "/api/mod-settlement/probe", "/api/mod-upgrade/probe", "/api/coop/candidates/reject",
             "/api/creator/analytics/post-game-outcome", "/api/member/attributes", "/api/roam/territory/checkin"

@@ -30,9 +30,12 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
         }
     }
 
+    /// Release route review 12-22: publish-status is served on chengyin master and moved to `ReleaseReviewedRouteAdmission`;
+    /// the three edit-request routes stay TEST-only (test name kept for the CI manifest).
     func testOnlyTheFourTopicPublishRoutesAreListedAndNoneMovesMoney() {
         TestHostOnlyRouteAdmission.testHostActive = true
-        XCTAssertEqual(TestHostOnlyRouteAdmission.paths.count, 4)
+        XCTAssertEqual(TestHostOnlyRouteAdmission.paths.count, 3)
+        XCTAssertFalse(TestHostOnlyRouteAdmission.paths.contains("/api/topic/publish-status"))
         XCTAssertFalse(TestHostOnlyRouteAdmission.admits(ChinaReviewedRouteCapability.normalized("/api/pay/create")))
         XCTAssertFalse(TestHostOnlyRouteAdmission.admits(ChinaReviewedRouteCapability.normalized("/api/wallet/withdraw")))
         for path in TestHostOnlyRouteAdmission.rawPaths {
@@ -100,13 +103,14 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
         }
     }
 
-    /// QA-260: the finished-walk archive (ApiRoamController POST /api/roam/session/records) is a TEST-host signed-in route.
+    /// QA-260: the finished-walk archive (ApiRoamController POST /api/roam/session/records) was a TEST-host signed-in route.
+    /// Release route review 12-22: chengyin master serves it, so it is a Release-reviewed signed-in route now.
     func testRoamSessionRecordsArchiveIsASignedInTestHostRoute() {
         TestHostOnlyRouteAdmission.testHostActive = false
-        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "POST"))
+        XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "POST"))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "GET"))
         TestHostOnlyRouteAdmission.testHostActive = true
-        XCTAssertTrue(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "POST"))
-        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "GET"))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "POST"))
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: ChinaReviewedRouteCapability.normalized("/api/roam/session/records")))
     }
 }
