@@ -197,12 +197,13 @@ jobs:
       - name: Compose pairs (reference | native)
         if: env.ALL_STATES == ''
         env:
-          REF_BRANCHES: ${{ github.event.inputs.refs || 'shots/ui1-refs-1222 shots/ui1-channel-lobby-1222 parity-ref/ui2-1222' }}
+          REF_BRANCHES: ${{ github.event.inputs.refs || 'shots/ui1-refs-1222 shots/ui1-channel-lobby-1222 parity-ref/ui3-1222 parity-ref/ui2-1222' }}
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
-          # native/launch-1217 first; pages approved after it have their reference on the branches in REF_BRANCHES (same folders).
+          # The branches in REF_BRANCHES first: they hold the pages approved after native/launch-1217 (same folders). The first
+          # hit wins, so parity-ref/ui2-1222, which also carries the whole older set, comes last of them.
           srcs=""
-          for b in native/launch-1217 $REF_BRANCHES; do
+          for b in $REF_BRANCHES native/launch-1217; do
             git fetch --no-tags --depth=1 origin "$b" 2>/dev/null && srcs="$srcs $(git rev-parse FETCH_HEAD)" || echo "::warning::no reference branch $b"
           done
           mkdir -p refs pairs
