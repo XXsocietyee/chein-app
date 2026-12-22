@@ -129,3 +129,30 @@ struct PassCheckoutPass: Identifiable, Equatable {
         }
     }
 }
+
+/// r17-L24 c8 P1-4: topic detail pass saving anchor. Server numbers only; tap opens the pass detail.
+struct PassAnchor: Equatable {
+    let productID: String
+    let text: String
+}
+
+@MainActor struct MPPassAnchorRow: View {
+    let topicID: Int
+    @Environment(\.mpParity) private var bindings
+    @State private var anchor: PassAnchor?
+
+    var body: some View {
+        Group {
+            if let anchor, !bindings.isMerchant {
+                NavigationLink { MPParityDestination(route: .pass(productID: anchor.productID)) } label: {
+                    Label { Text(verbatim: anchor.text).cyText(.meta) } icon: { Image(systemName: "ticket").foregroundStyle(.tint) }
+                }
+                .accessibilityIdentifier("topic.detail.passAnchor")
+            }
+        }
+        .task(id: topicID) {
+            guard !bindings.isMerchant, let load = bindings.passAnchor else { return }
+            anchor = await load(topicID)
+        }
+    }
+}

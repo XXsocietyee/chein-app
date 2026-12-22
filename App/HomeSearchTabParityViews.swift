@@ -7,6 +7,8 @@ struct HomeHeroHeaderSectionView: View {
     @Environment(\.locale) private var locale
     var nickname: String? = nil
     var selectedCity: String? = nil
+    /// r17-L24 c8 P1-1: 城市剧情定向 · 边走边解谜 · ¥X 起 (lowest real recommended price; no price when unknown).
+    var valueLine: String? = nil
     var isNationwide: Bool = false
     var isMerchantViewer: Bool = false
     var avatarSource: String? = nil
@@ -36,6 +38,11 @@ struct HomeHeroHeaderSectionView: View {
                         // PL-11 / PL-54: the 首页 large title is the header; the greeting is its one-line subtitle.
                         CYRootSubtitle(verbatim: HomeIndexParityPresentation.greetingText(nickname: nickname, locale: locale))
                             .accessibilityIdentifier("homeIndex.hero.greeting")
+                        if let valueLine, !valueLine.isEmpty {
+                            Text(verbatim: valueLine).font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("homeIndex.hero.valueLine")
+                        }
                         (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))) {
                             if nickname?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
                                 // MP asset (pages/index/index.wxml:46): the player badge is `index-figma/icon-member.png`.

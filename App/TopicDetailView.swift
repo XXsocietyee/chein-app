@@ -330,6 +330,13 @@ struct TopicDetailView: View {
                 // Design hand-off r1 PL-23: one hero, then the title and stats. The cover's 查看详情与报名 scroll button is
                 // gone: the pinned 详情 / 故事 / 路线 tabs and the sticky bar (price left, primary right) carry those paths.
                 TopicXcxStatBar(cells: TopicXcxFacts.statBar(value), stops: value.locationCount)
+                // r17-L24: social proof (≥3 reviews) and the pass saving anchor, same rules as the mini-program hero.
+                let proof = GrowthLines.proofLine(averageRating: value.averageRating, commentCount: value.commentCount, signupCount: nil)
+                if !proof.isEmpty {
+                    Text(verbatim: proof).font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("topic.detail.proof")
+                }
+                MPPassAnchorRow(topicID: value.id)
                 // One container for 详情 / 故事 / 路线: inline here, and pinned under the bar once it scrolls away.
                 let line = pinLine
                 TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)

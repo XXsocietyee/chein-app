@@ -165,7 +165,8 @@ extension MPParityBindings {
             giftAllowed: false,
             giftOnly: product.giftOnly,
             isExtraSeat: product.isExtraSeat,
-            faceText: product.city.isEmpty ? (product.name.isEmpty ? MPText.unknown : product.name) : product.city)
+            faceText: product.city.isEmpty ? (product.name.isEmpty ? MPText.unknown : product.name) : product.city,
+            savingText: product.savingLine.isEmpty ? nil : product.savingLine)
     }
 
     static func orderRow(_ order: PlatformPassOrder, names: [String: String], locale: Locale = .current) -> PassOrderRow {
@@ -302,6 +303,8 @@ extension MPParityBindings {
         if product.coverCount > 0 {
             parts.append(String(localized: LocalizedStringResource("mp.pass.store.themes \(product.coverCount)", locale: locale)))
         }
+        // r17-L24 c8 P1-4: server-computed 单买 ¥A · 省 ¥B (same line as the mini-program checkout pass row).
+        if !product.savingLine.isEmpty { parts.append(product.savingLine) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -423,11 +426,19 @@ extension AppSession {
         bindings.passOrder = { [weak self] orderNo in MPParityPassOrderModel(session: self, orderNo: orderNo) }
         bindings.passStoreCard = { [weak self] in await self?.loadPassStoreCard() ?? nil }
         bindings.passCheckoutCover = { [weak self] topicID in await self?.loadPassCheckoutCover(topicID: topicID) ?? nil }
+        bindings.passAnchor = { [weak self] topicID in await self?.loadPassAnchor(topicID: topicID) ?? nil }
         bindings.orderDetail = { [weak self] id in
             guard let self else { return AnyView(EmptyView()) }
             return AnyView(MPParityRegistrationOrder(registrationID: id, session: self))
         }
         return bindings
+    }
+
+    /// r17-L24 c8 P1-4: topic detail 含在「X」中 · 单买 N 条 ¥A，通票 ¥B（省 ¥C）; nil when no covering pass saves money.
+    func loadPassAnchor(topicID: Int) async -> PassAnchor? {
+        guard topicID > 0, !mpViewerIsMerchant, let reader = makePlatformPassReader() else { return nil }
+        guard let products = try? await reader.productList(token: passReadToken()) else { return nil }
+        return GrowthLines.passAnchor(products: products, topicID: String(topicID)).map { PassAnchor(productID: $0.productID, text: $0.text) }
     }
 
     func loadPassStoreCard() async -> PassStoreCard? {

@@ -68,6 +68,8 @@ struct PassProductCard: Identifiable, Equatable {
     let isExtraSeat: Bool
     /// Ticket face text for the hero (server city / kind).
     let faceText: String?
+    /// r17-L24 c8 P1-4: server 单买 ¥A · 省 ¥B; nil hides the line.
+    var savingText: String? = nil
 
     var coverCount: Int { topics.count }
 }
@@ -493,6 +495,10 @@ struct PassProductCardView: View {
                 }
             }
             .font(.subheadline).foregroundStyle(.secondary)
+            if let saving = product.savingText {
+                Text(verbatim: saving).font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+                    .accessibilityIdentifier("passMarket.product.saving")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
