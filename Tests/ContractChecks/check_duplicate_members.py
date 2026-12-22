@@ -6,13 +6,17 @@ A 10-minute Mac build once failed because one enum declared `static let notch` t
 
 1. two stored or computed `let`/`var` with the same name, both `static`/`class` or both instance, in the same type of
    the same module: the type's own body and all its extensions (in any file of the module) count together;
-2. two enum `case`s with the same full name (`a`, `a(_:)`, `a(x:)`) in one enum.
+2. two enum `case`s with the same full name (`a`, `a(_:)`, `a(x:)`) in one enum;
+3. two functions or initialisers with the same signature: name, generics, labels, parameter types, `async`/`throws`,
+   result type and `where` clause are all written the same. On 22 December 2026 two PRs each added
+   `static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest?` to one enum, and git merged both cleanly.
 
 It stays silent on what Swift allows: a protocol requirement plus its default in an extension; private or fileprivate
 members in different files; private types with the same name in different files; the same nested type name inside
 different outer types; local variables inside functions, closures and accessors; declarations in different branches
 of `#if` / `#else` (or under different `#if` conditions it cannot compare); extensions with different `where` clauses
-or generic arguments; functions, initialisers and subscripts (overloads are left out altogether).
+or generic arguments; overloads (any difference in the signature as written); operators and subscripts; functions with
+`@available` or `@_disfavoredOverload`, which may exist twice.
 
 A module is one folder under CheinUI/Sources or CheinUI/Tests, one folder under Tests, or App, or Core.
 Comments and string literals are ignored (the stripper of check_design_names.py is reused).
@@ -156,6 +160,96 @@ def _case_label(toks, j, end):
     return "(" + "".join(labels) + ")"
 
 
+def _signature(toks, i):
+    """toks[i] is `func` or `init`: (index after the head, signature text, label for the message), or None when it cannot be read."""
+    n = len(toks)
+    j = i + 1
+    name = "init"
+    if toks[i][0] == "func":
+        name = _ident(toks[j][0]) if j < n else ""
+        if not name:
+            return None  # an operator
+        j += 1
+    elif j < n and toks[j][0] in ("?", "!"):
+        name += toks[j][0]
+        j += 1
+    generics = ""
+    if j < n and toks[j][0] == "<":
+        k = _skip(toks, j, "<", ">")
+        generics = "".join(x[0] for x in toks[j:k] if x[0] != "\n")
+        j = k
+    if j >= n or toks[j][0] != "(":
+        return None
+    end = _skip(toks, j, "(", ")")
+    params, current, depth = [], [], 0
+    for tok, _ in toks[j + 1:end - 1]:
+        if tok == "\n":
+            continue
+        if tok in "([{<":
+            depth += 1
+        elif tok in ")]}>":
+            depth -= 1
+        if tok == "," and depth == 0:
+            params.append(current)
+            current = []
+        else:
+            current.append(tok)
+    if current:
+        params.append(current)
+    parts, labels = [], []
+    for param in params:
+        depth, colon, default = 0, None, len(param)
+        for x, tok in enumerate(param):
+            if tok in "([{<":
+                depth += 1
+            elif tok in ")]}>":
+                depth -= 1
+            elif depth == 0 and tok == ":" and colon is None:
+                colon = x
+            elif depth == 0 and tok == "=" and colon is not None:
+                default = x
+                break
+        if not colon:
+            return None
+        names = [x for x in param[:colon] if not x.startswith("@")]
+        labels.append(names[0] + ":")
+        parts.append(names[0] + ":" + " ".join(param[colon + 1:default]))
+    k, tail = end, []
+    while k < n and toks[k][0] not in ("{", "}", ";"):
+        if toks[k][0] == "\n":
+            after = k + 1
+            while after < n and toks[after][0] == "\n":
+                after += 1
+            goes_on = after < n and toks[after][0] in ("->", "where", "async", "throws", "rethrows")
+            if not goes_on and not (tail and tail[-1] in ("->", "where", ",", "&")):
+                break
+        else:
+            tail.append(toks[k][0])
+        k += 1
+    return k, f"{name}{generics}({', '.join(parts)}) {' '.join(tail)}", f"{name}({''.join(labels)})"
+
+
+def _attributes(toks, i):
+    """Names of the attributes written before toks[i], on the same or the lines above."""
+    found = set()
+    j = i - 1
+    while j >= 0:
+        t = toks[j][0]
+        if t == ")":
+            depth = 0
+            while j >= 0:
+                depth += (toks[j][0] == ")") - (toks[j][0] == "(")
+                if depth == 0:
+                    break
+                j -= 1
+        elif t.startswith("@"):
+            found.add(t)
+        elif t != "\n" and t not in MODIFIERS:
+            break
+        j -= 1
+    return found
+
+
 def parse_file(path, module, raw):
     text = strip_swift(raw)
     toks = [(m.group(), m.start()) for m in _TOKEN_RE.finditer(text)]
@@ -289,6 +383,20 @@ def parse_file(path, module, raw):
                 prev = toks[j - 1][0]
                 i = j
                 continue
+            if t == "func" or (t == "init" and nxt in ("(", "<", "?", "!")):
+                signature = _signature(toks, i)
+                if signature and not _attributes(toks, i) & {"@available", "@_disfavoredOverload"}:
+                    mods = _modifiers(toks, i)
+                    static = bool(mods & {"static", "class"})
+                    private = bool(mods & PRIVATE) or (top.kind == "extension" and top.access in PRIVATE
+                                                       and not mods & {"public", "open", "internal", "package"})
+                    origin = "requirement" if top.kind == "protocol" else "member"
+                    members.append(Member(top, ("function", static, origin, signature[1]),
+                                          f"{'static ' if static else ''}func {signature[2]}".replace("func init", "init"),
+                                          path, line_of(pos), private, cond))
+                    prev = toks[signature[0] - 1][0]
+                    i = signature[0]
+                    continue
             if t in ("let", "var") and _ident(nxt):
                 mods = _modifiers(toks, i)
                 static = bool(mods & {"static", "class"})

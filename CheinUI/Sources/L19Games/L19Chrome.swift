@@ -496,6 +496,7 @@ struct L19RunClose: ViewModifier {
         ZStack(alignment: .topLeading) {
             Color.clear.allowsHitTesting(false)
             if running, floats, !gameHasBack {
+                // native-ok: the approved game frame has no bar; the system back swipe would close the game when a map is dragged
                 Button { ask() } label: { Image(systemName: "chevron.backward") }
                     .buttonStyle(CheinPaperGlassStyle())
                     .accessibilityLabel(Text(L19Copy.back.text(lang)))
