@@ -14,17 +14,32 @@ import SwiftUI
             .onOpenURL { url in
                 // "Open in 城瘾" for a .usdz / .glb / .reality: held for the 显形 station's 3D model row.
                 if TemplateScanIncomingModel.shared.receive(url) { return }
-                session.receiveNativeURL(url)
-                takeEntry()
+                takeShareLink(url, source: "url") {
+                    session.receiveNativeURL(url)
+                    takeEntry()
+                }
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                session.receiveUniversalLink(activity)
-                takeEntry()
+                guard let url = activity.webpageURL else {
+                    session.receiveUniversalLink(activity)
+                    takeEntry()
+                    return
+                }
+                takeShareLink(url, source: "universal_link") {
+                    session.receiveUniversalLink(activity)
+                    takeEntry()
+                }
             }
+            .task(id: session.account?.id) { await ShareLinkRuntime.shared.refresh(session) }
             .onChange(of: session.pendingDeepLink, initial: true) { _, link in
                 if link != nil { takeDeepLink() }
             }
-            .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry))
+            .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, receive: { url in
+                takeShareLink(url, source: "url") {
+                    session.receiveNativeURL(url)
+                    takeEntry()
+                }
+            }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
                 get: { landing },
                 set: { next in
@@ -41,6 +56,27 @@ import SwiftUI
                 }
                 .cySheet(detents: [.large])
             }
+    }
+
+    /// A short share link (`/t/12`) on a configured share host opens its page; anything else, or a link whose flags
+    /// are off, goes to `fallback` (the existing intake). A cold-launch link waits for the first flag read.
+    private func takeShareLink(_ url: URL, source: String, fallback: @escaping @MainActor () -> Void) {
+        let runtime = ShareLinkRuntime.shared
+        guard runtime.isShareLinkShape(url) else { fallback(); return }
+        Task { @MainActor in
+            if !runtime.loaded { await runtime.refresh(session) }
+            switch await runtime.intake(url, source: source) {
+            case .open(let request)?:
+                if session.nativeEntry != nil { session.dismissNativeEntry() }
+                landing = nil
+                open = request
+            case .entry(let intent)?:
+                session.receiveNativeIntent(intent)
+                takeEntry()
+            case nil:
+                fallback()
+            }
+        }
     }
 
     private func takeDeepLink() {

@@ -745,6 +745,12 @@ final class L19Session: ObservableObject {
             show("error")
         case .loaded(let read):
             accept(read)
+            if read.availability == .active {
+                switch scope {
+                case .topic(let id): CheinShareFunnel.report(.runStarted(topicID: id, activityID: read.activityID))
+                case .activity(let id): CheinShareFunnel.report(.runStarted(topicID: nil, activityID: id))
+                }
+            }
         }
     }
 

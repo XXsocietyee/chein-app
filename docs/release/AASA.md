@@ -208,3 +208,60 @@ Development to skip the CDN.
 Add a component here **and** in `docs/release/aasa.json` / `aasa-template.json` whenever the app starts routing a new
 path (`AppUniversalLinkRouter`, `PublicContentShareLink`). A path that is listed but not routed opens the app (on home, via
 `appLinkRouter.fallback`) instead of the web page, so do not list paths ahead of the app.
+
+## Short share links (share-links lane)
+
+The app builds short links on one share host per store region and opens them natively. They stay off until all of
+these are true, so nothing changes for users today:
+
+- `QUESTIFY_SHARE_BASE_URL_CN` / `QUESTIFY_SHARE_BASE_URL_US` (`Config/OwnerValues.xcconfig`) hold the region's
+  `https:/$()/host` (both empty now; owner decision 1 in the share research: the global host and the ICP-filed `.cn` host).
+- `POST /api/config/features` returns `shareLinks: true` (a new backend key), plus the kind's own flag below.
+- The host serves the AASA file below and the web page for each path, and its `applinks:` entry is in
+  `Config/QuestifyAssociatedDomains.entitlements`. Add one line per share host there, for example
+  `applinks:q.example.com`; an empty or placeholder entry fails signing, so add it only with the real host.
+
+| Path | Opens in the app | Extra flag | Web page (backend) |
+|---|---|---|---|
+| `/e/{token}` | Club event invite. The app resolves the token with `GET /api/club/event/invite/{token}`, then opens `activity-detail`. An unknown or rotated token lands on home. | `clubRsvp` | be-clubs `docs/api/club-loop-rsvp.md` §5 |
+| `/t/{id}` | `topic-detail` | none | not built |
+| `/r/{id}` | Home. No native page shows another player's recap yet, because that page is waiting for HTML review. | `recapStories` | not built |
+| `/s/{id}` | Home, for the same reason as recaps | `passportSets` | not built |
+| `/j/{code}` | The existing team invitation landing (`TeamInvitationRoute`) | none | not built |
+
+Rules the parser enforces (`CheinShareLinkBuilder.target(of:)`):
+
+- https only, on a configured share host, with no port, user, query or fragment.
+- Exactly two path segments with no trailing slash and no percent-encoding.
+- `{id}` must be a canonical positive integer.
+- `{token}` must be 16–64 base64url characters.
+- `{code}` must be 4–32 letters or digits.
+
+Links carry no member id, phone number, name or position. A link on any configured host opens, so a CN link sent to a
+US phone still works. When the flags are off, the link goes to the existing intake (`appLinkRouter`) unchanged.
+
+Serve this file at `https://<share host>/.well-known/apple-app-site-association`, under the same hosting rules as
+section 1:
+
+```json
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["9VHY8N755R.com.chengyinhub.chengyinApp"],
+        "components": [
+          { "/": "/e/*", "comment": "Club event invite token. CheinShareTarget.event." },
+          { "/": "/t/*", "comment": "Topic id. CheinShareTarget.topic." },
+          { "/": "/r/*", "comment": "Recap id. CheinShareTarget.recap." },
+          { "/": "/s/*", "comment": "Passport stamp id. CheinShareTarget.stamp." },
+          { "/": "/j/*", "comment": "Team invite code. CheinShareTarget.team." }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The same JSON is in `docs/release/aasa-share.json`. Each web page must carry `og:title`, an `og:image` at least
+900 px wide (served in the HTML, not added by script), `og:url`, the Smart App Banner
+(`<meta name="apple-itunes-app" content="app-id=…, app-argument=<the link>">`), and `noindex` on `/e` and `/j`.

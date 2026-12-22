@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["9VHY8N755R.com.chengyinhub.chengyinApp"],
+        "components": [
+          { "/": "/e/*", "comment": "Club event invite token. CheinShareTarget.event." },
+          { "/": "/t/*", "comment": "Topic id. CheinShareTarget.topic." },
+          { "/": "/r/*", "comment": "Recap id. CheinShareTarget.recap." },
+          { "/": "/s/*", "comment": "Passport stamp id. CheinShareTarget.stamp." },
+          { "/": "/j/*", "comment": "Team invite code. CheinShareTarget.team." }
+        ]
+      }
+    ]
+  }
+}
