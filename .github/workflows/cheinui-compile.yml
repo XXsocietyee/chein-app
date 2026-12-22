@@ -21,8 +21,30 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+  # Seconds on Linux before minutes on a Mac: a typo such as `.chein(.headline)` (no such CheinTextStyle case) or a
+  # ratchet regression fails here, and 'app' (which needs this job) never takes a macOS runner. 'app' still runs the
+  # same two ratchets at its end.
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - name: Design names (members no source declares)
+        run: python3 Tests/ContractChecks/check_design_names.py
+      - name: Native-rules and default-styling ratchets (counts only go down)
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          python3 Tests/ContractChecks/check_native_rules.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          exit $status
   app:
-    needs: gate
+    needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 90
