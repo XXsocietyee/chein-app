@@ -19,10 +19,12 @@ struct L17RunHistorySheet: View {
     @Binding var session: L17Session
     @Environment(\.l17Runs) private var store
 
+    #if DEBUG
     private static let samples = [
         L17RunRow(id: 0, when: L17Copy("12月6日 19:40", "Dec 6, 19:40"), line: L17Copy("通关 · 第 12 名 · 6/6 站 · 3.4 公里 · 186 分钟", "Cleared · 12th · 6/6 stops · 3.4 km · 186 min"), won: true, report: ["readonly": "1", "run": "0"]),
         L17RunRow(id: 1, when: L17Copy("11月22日 14:05", "Nov 22, 14:05"), line: L17Copy("中途结束 · 第 2 章 · 4/6 站 · 2.1 公里 · 142 分钟", "Stopped midway · chapter 2 · 4/6 stops · 2.1 km · 142 min"), won: false, report: ["readonly": "1", "run": "1"])
     ]
+    #endif
 
     var body: some View {
         ScrollView {
@@ -31,8 +33,10 @@ struct L17RunHistorySheet: View {
                     .padding(.bottom, 4)
                 if let store {
                     L17LiveRunRows(store: store, open: open)
-                } else if !L17Live.isLive {
-                    ForEach(Self.samples) { L17RunRowView(row: $0, open: open) }
+                } else {
+                    #if DEBUG
+                    if !L17Live.isLive { ForEach(Self.samples) { L17RunRowView(row: $0, open: open) } }
+                    #endif
                 }
                 L17Text(L17Copy("战报只读，记录不会因为重玩而被覆盖。", "The report is read-only. A replay does not overwrite the record."), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity)

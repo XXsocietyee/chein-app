@@ -328,7 +328,8 @@ struct L17TopicDetail: View {
         }
         .task { await loadLive() }
         .task(id: routeReads) { await readRuns() }
-        .onChange(of: me) {
+        // The name only: the shell reloads the avatar at every return to the app.
+        .onChange(of: me?.nickname) {
             runs.clear()
             Task { await readRuns() }
         }
