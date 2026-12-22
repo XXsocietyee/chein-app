@@ -415,7 +415,11 @@ enum JourneyFeedbackState: Equatable {
             onRetry: { binding.load() }, onSignIn: { binding.signIn() }, onLoadMemory: { binding.loadMemory() }, onLoadRank: { binding.loadRank() },
             onRankScope: { binding.selectRankScope($0) }, onRankPeriod: { binding.selectRankPeriod($0) },
             feedbackAvailable: binding.feedbackAvailable, feedback: binding.feedback,
-            onSubmitFeedback: { binding.submitFeedback(category: $0, nodeID: $1, text: $2) },
+            onSubmitFeedback: { choice, nodeID, text in
+                // r17-L22: same mapping and default content as the mini program (`PlayFeedbackLoop.feedbackDraft`).
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                binding.submitFeedback(category: choice.category, nodeID: nodeID, text: trimmed.isEmpty ? choice.label : trimmed)
+            },
             onRecheckFeedback: { binding.recheckFeedback() }, onResetFeedback: { binding.resetFeedback() },
             onOpenSettle: bindings.journeySettle == nil ? nil : {
                 var settle = scope
@@ -448,7 +452,7 @@ struct JourneyReportView: View {
     let onRankPeriod: (JourneyRankPeriod) -> Void
     var feedbackAvailable = false
     var feedback: JourneyFeedbackState = .editing(nil)
-    var onSubmitFeedback: (PostGameFeedbackCategory, String?, String) -> Void = { _, _, _ in }
+    var onSubmitFeedback: (PlayReportChoice, String?, String) -> Void = { _, _, _ in }
     var onRecheckFeedback: () -> Void = {}
     var onResetFeedback: () -> Void = {}
     let onOpenSettle: (() -> Void)?

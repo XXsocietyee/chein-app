@@ -64,7 +64,9 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         "roam_exploreday_reco_shown", "roam_exploreday_reco_click", "roam_share_channel", "roam_share_complete",
         "roam_share_fail", "square_share_complete", "square_share_fail", "chapter_blocks_parse_failed",
         "npc_profile_loaded", "npc_bubble_impression", "npc_chat_open", "npc_chat_submit", "npc_chat_complete", "npc_chat_cancel",
-        "finish_offer_shown", "finish_offer_click"
+        "finish_offer_shown", "finish_offer_click",
+        // r17-L22 feedback loop (same names as the mini program and the backend allow-list).
+        "stage_issue_report", "play_start", "route_finish", "route_survey", "play_hide", "verdict_wait", "flow_dead_end", "client_error"
     ]
 
     private let accountID: Int
