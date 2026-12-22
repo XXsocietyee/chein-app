@@ -62,7 +62,7 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
     }
 
     func testTheChecksStayStrict() throws {
-        // No Authorization header: refused (the guest community read stays on the TEST host, owner decision #15).
+        // No Authorization header: not a signed-in route (guests have `admitsGuestCommunityRead` for five reads only).
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("POST /api/im/send", token: nil), baseURL: base))
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("GET /api/v1/community/feeds/LATEST", token: nil), baseURL: base))
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("POST /api/im/send", token: ""), baseURL: base))
@@ -102,6 +102,36 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
                      "api/registration/cancel-refund", "api/withdrawal/create"] {
             XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: path, method: "POST"), path)
         }
+    }
+
+    /// Coordinator 2026-12-22 (#823): a guest reads exactly the five `@Anonymous` community routes in Release.
+    func testAGuestReadsTheFiveAnonymousCommunityRoutesOnly() throws {
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes.count, 4 + SquareFeedMode.allCases.count)
+        for entry in ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes {
+            let guest = try request(entry, token: nil)
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(guest, baseURL: base), entry)
+            XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(guest), entry)
+            // With a token it is a signed-in read, never a guest one.
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(try request(entry), baseURL: base), entry)
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(try request(entry, token: ""), baseURL: base), entry)
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(
+                try request(entry, token: nil, body: Data("{}".utf8)), baseURL: base), entry)
+        }
+        for entry in ["GET /api/v1/community/me/posts", "GET /api/v1/community/drafts", "GET /api/v1/community/notifications",
+                      "GET /api/v1/community/me/bookmarks", "GET /api/v1/community/me/enforcements",
+                      "GET /api/v1/community/notification-preferences", "GET /api/v1/community/posts/{}/revisions",
+                      "GET /api/v1/community/reference-options/TOPIC", "GET /api/v1/community/feeds/ANY",
+                      "POST /api/v1/community/reports", "POST /api/v1/community/posts/{}/comments"] {
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(try request(entry, token: nil), baseURL: base), entry)
+            if !ChinaReviewedRouteCapability.admitsChinaProductionCall(String(entry.split(separator: " ")[1]).replacingOccurrences(of: "{}", with: "42")) {
+                XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(try request(entry, token: nil)), entry)
+            }
+        }
+        var other = try request("GET /api/v1/community/capabilities", token: nil)
+        other.url = URL(string: "https://evil.example/prod-api/api/v1/community/capabilities")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(other, baseURL: base))
+        other.url = URL(string: "https://www.chengyinhub.com/api/v1/community/capabilities")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(other, baseURL: base))
     }
 
     func testMerchantReadsNeedAMerchantViewer() throws {
