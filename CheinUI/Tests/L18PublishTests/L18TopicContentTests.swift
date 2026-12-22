@@ -70,12 +70,12 @@ private func ticket(_ name: String, meeting: String) -> Ticket {
 }
 
 @Test func topicCountryCodeIsTwoCapitalLetters() {
-    #expect(L18PublishPlace.countryCode("US") == "US")
-    #expect(L18PublishPlace.countryCode("CN") == "CN")
-    #expect(L18PublishPlace.countryCode("us") == nil)
-    #expect(L18PublishPlace.countryCode("USA") == nil)
-    #expect(L18PublishPlace.countryCode("") == nil)
-    #expect(L18PublishPlace.countryCode(nil) == nil)
+    #expect(L18PublishPlace.normalizedCountry("US") == "US")
+    #expect(L18PublishPlace.normalizedCountry("CN") == "CN")
+    #expect(L18PublishPlace.normalizedCountry("us") == nil)
+    #expect(L18PublishPlace.normalizedCountry("USA") == nil)
+    #expect(L18PublishPlace.normalizedCountry("") == nil)
+    #expect(L18PublishPlace.normalizedCountry(nil) == nil)
     #expect(L18PublishPlace(name: "A", address: "", latitude: 1, longitude: 1, countryCode: "u1").countryCode == nil)
 }
 

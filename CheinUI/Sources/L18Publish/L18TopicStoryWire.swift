@@ -118,7 +118,7 @@ enum L18TopicWire {
             return L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
                                 minutes: stop.visit > 0 ? stop.visit : 30, id: stop.id,
                                 latitude: picked ? stop.latitude : nil, longitude: picked ? stop.longitude : nil,
-                                countryCode: picked ? L18PublishPlace.countryCode(stop.countryCode) : nil,
+                                countryCode: picked ? L18PublishPlace.normalizedCountry(stop.countryCode) : nil,
                                 templateID: (stop.templateID ?? 0) > 0 ? stop.templateID : nil)
         }
     }

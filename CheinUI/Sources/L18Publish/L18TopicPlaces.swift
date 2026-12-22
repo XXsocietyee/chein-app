@@ -9,7 +9,7 @@ extension L18PublishPlace {
     public static let networkFailure = "network"
 
     /// ISO 3166 alpha-2 as the server wants it: exactly two capital ASCII letters, otherwise nil. Nothing is guessed.
-    public static func countryCode(_ raw: String?) -> String? {
+    public static func normalizedCountry(_ raw: String?) -> String? {
         guard let raw else { return nil }
         let scalars = Array(raw.unicodeScalars)
         guard scalars.count == 2, scalars.allSatisfy({ $0.value >= 65 && $0.value <= 90 }) else { return nil }

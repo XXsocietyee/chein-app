@@ -2743,32 +2743,32 @@ struct TopicEditorScreen: View {
                 sheetScroll { liveTemplateRows(query: query) }
                     .task { await loadTemplates() }
             } else {
-            segment([c("公共模板", "Public templates"), c("我的模板", "My templates")], selected: gameTab) { pick in
-                withAnimation(CheinMotion.pop) { gameTab = pick }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.xs + 2)
-            searchField(c("搜索公共模板", "Search public templates"), text: $gameQuery)
-            sheetScroll {
-                if list.isEmpty {
-                    L18TopicEdStateBox(icon: "magnifyingglass", title: c("暂无公共模板", "No public templates yet"), detail: c("换个关键词试试", "Try another keyword"))
-                } else {
-                    ForEach(Array(list.enumerated()), id: \.element.id) { order, game in
-                        Button {
-                            nodeEdit?.game = game.title
-                            buzz.play(.selection)
-                            openSheet(.node)
-                            report(c("已选用「\(game.title)」", "Using “\(Self.english[game.title] ?? game.title)”"))
-                        } label: {
-                            gameLine(game, on: nodeEdit?.game == game.title, mark: gameTab == 0 ? c("公共", "Public") : c("我的", "Mine"))
+                segment([c("公共模板", "Public templates"), c("我的模板", "My templates")], selected: gameTab) { pick in
+                    withAnimation(CheinMotion.pop) { gameTab = pick }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.xs + 2)
+                searchField(c("搜索公共模板", "Search public templates"), text: $gameQuery)
+                sheetScroll {
+                    if list.isEmpty {
+                        L18TopicEdStateBox(icon: "magnifyingglass", title: c("暂无公共模板", "No public templates yet"), detail: c("换个关键词试试", "Try another keyword"))
+                    } else {
+                        ForEach(Array(list.enumerated()), id: \.element.id) { order, game in
+                            Button {
+                                nodeEdit?.game = game.title
+                                buzz.play(.selection)
+                                openSheet(.node)
+                                report(c("已选用「\(game.title)」", "Using “\(Self.english[game.title] ?? game.title)”"))
+                            } label: {
+                                gameLine(game, on: nodeEdit?.game == game.title, mark: gameTab == 0 ? c("公共", "Public") : c("我的", "Mine"))
+                            }
+                            .buttonStyle(L18TopicEdRowPress())
+                            .accessibilityLabel(c("选用\(game.title)", "Use \(Self.english[game.title] ?? game.title)").text(lang))
+                            .l18TopicRise(order)
                         }
-                        .buttonStyle(L18TopicEdRowPress())
-                        .accessibilityLabel(c("选用\(game.title)", "Use \(Self.english[game.title] ?? game.title)").text(lang))
-                        .l18TopicRise(order)
                     }
                 }
-            }
-            .animation(CheinMotion.pop, value: list.map(\.id))
+                .animation(CheinMotion.pop, value: list.map(\.id))
             }
         }
     }

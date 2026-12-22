@@ -479,7 +479,7 @@ public struct L18PublishPlace: Sendable, Equatable {
         self.address = address
         self.latitude = latitude
         self.longitude = longitude
-        self.countryCode = L18PublishPlace.countryCode(countryCode)
+        self.countryCode = L18PublishPlace.normalizedCountry(countryCode)
     }
 }
 
