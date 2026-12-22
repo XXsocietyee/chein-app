@@ -8,3 +8,4 @@ theme-picker
 theme-editor
 xmas-intro
 xmas-hunt
+studio2-games

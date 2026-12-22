@@ -221,7 +221,7 @@ struct L06IMListRow: View {
     @ViewBuilder
     private var tags: some View {
         if item.official {
-            pill(CheinCopy(zh: "官方", en: "Official"), tone: .official)
+            pill(CheinCopy(zh: "官方", en: "Official"), tone: .official, symbol: "checkmark.seal.fill")
         }
         if let invite = item.invite {
             // Invite status in the reference: a 6 pt tone dot and the status in secondary ink, no chip.

@@ -188,7 +188,7 @@ struct PrivacyScreen: View {
                             .opacity(agreed ? 1 : 0)
                         Image(systemName: "checkmark")
                             .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .scaleEffect(agreed ? 1 : 0.4)
                             .opacity(agreed ? 1 : 0)
                     }

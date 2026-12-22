@@ -178,6 +178,8 @@ struct L19Stage: View {
             L19XmasIntro()
         case "xmas-hunt":
             L19XmasHunt()
+        case "studio2-games":
+            Studio2GamesScreen(state: model.state)
         default:
             L19Handoff(pageID: model.pageID)
         }

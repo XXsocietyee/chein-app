@@ -261,7 +261,7 @@ struct L08FmMark: View {
                     .opacity(on ? 1 : 0)
                 Image(systemName: "checkmark")
                     .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinPaper.ink)
+                    .foregroundStyle(CheinPaper.onAccent)
                     .scaleEffect(on ? 1 : 0.3)
                     .opacity(on ? 1 : 0)
             } else {
@@ -1537,7 +1537,7 @@ struct ClubApplyPage: View {
         Toggle(isOn: $hasCert) {
             L08Text(copy: CheinCopy(zh: "持导游 / 旅游资质", en: "Licensed guide / tourism qualification"), style: .body, weight: .semibold)
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: 56)
         .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))

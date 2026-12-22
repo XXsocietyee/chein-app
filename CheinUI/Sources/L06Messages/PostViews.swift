@@ -232,9 +232,9 @@ struct PostDetailView: View {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
                                 .font(.chein(.caption, weight: .bold))
-                                .foregroundStyle(following ? CheinPaper.ink : CheinColor.primaryText)
+                                .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
                                 .frame(width: CheinRadius.card, height: CheinRadius.card)
-                                .background(following ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                                .background(following ? CheinColor.strong : CheinColor.primaryFill, in: Circle())
                                 .overlay(Circle().strokeBorder(CheinPaper.ground, lineWidth: 2.5))
                                 .rotationEffect(.degrees(following ? 360 : 0))
                                 .animation(CheinMotion.pop, value: following)

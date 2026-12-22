@@ -1001,7 +1001,7 @@ struct ArriveAppealSteps: View {
                 Circle().fill(CheinColor.success)
                 Image(systemName: "checkmark")
                     .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.primaryText)
             } else if index == current {
                 Circle().fill(tone.color.opacity(0.25)).frame(width: dot * 1.5, height: dot * 1.5)
                 Circle().fill(tone.color).frame(width: dot * 1.1, height: dot * 1.1)

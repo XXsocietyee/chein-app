@@ -1031,7 +1031,7 @@ struct AccountCheckRing: View {
                 .opacity(on ? 1 : 0)
             Image(systemName: "checkmark")
                 .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.primaryText)
                 .scaleEffect(on ? 1 : 0.4)
                 .opacity(on ? 1 : 0)
         }
@@ -1420,7 +1420,7 @@ struct AccountToggleRow: View {
             ZStack {
                 Toggle(hub.text(title), isOn: .constant(isOn))
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .allowsHitTesting(false)
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)

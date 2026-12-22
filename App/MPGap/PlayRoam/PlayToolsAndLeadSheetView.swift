@@ -338,19 +338,9 @@ public struct PlayToolsAndLeadSheetView: View {
                                     symbol: "point.topleft.down.to.point.bottomright.curvepath", identifier: "playTools.loc.track")
                     }
                 }
-                // MP pages/play/index.wxml:523-537 游玩工具: 背景音乐 / 旁白 only when the run has music / a voice (sound-prefs.js),
+                // Decision #57: no background-music toggle; narration never auto-plays, so the autoplay switch is gone.
                 // then 动态效果 (on = normal motion; subtitle 已减少 / 正常播放).
                 Section("playTools.preferences.section") {
-                    if showsMusic {
-                        Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
-                            .cyHaptic(.selection, trigger: bgmEnabled)
-                            .accessibilityIdentifier("playTools.pref.bgm")
-                    }
-                    if showsNarration {
-                        Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
-                            .cyHaptic(.selection, trigger: narrationAutoplay)
-                            .accessibilityIdentifier("playTools.pref.narration")
-                    }
                     Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
                         Text("playTools.pref.motion")
                         Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))

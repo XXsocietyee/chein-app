@@ -1511,7 +1511,7 @@ struct L10ToggleRow: View {
             .padding(.vertical, teamStyle ? L10TeamRow.verticalPadding : 0)
         }
         .toggleStyle(.switch)
-        .tint(teamStyle ? CheinPaper.green : CheinColor.success)
+        .tint(CheinPaper.switchOn)
         .disabled(locked)
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: teamStyle ? L10TeamRow.minimumHeight : CheinSpace.rowHeight)
@@ -1715,7 +1715,7 @@ struct L10PosterShareSheet: View {
             L10SheetTitle(title: CheinCopy(zh: "分享到", en: "Share to"))
             ForEach(rows.indices, id: \.self) { index in
                 Button {
-                    if rows[index].0.zh == L10Word.copyLink.zh {
+                    if rows[index].0.zh == L10Word.copyLink.zh, CheinData.samplesAllowed {
                         L10Pasteboard.copy(L10Word.teamCode)
                     }
                     session.feel(rows[index].2)

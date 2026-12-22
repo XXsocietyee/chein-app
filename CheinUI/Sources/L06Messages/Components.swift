@@ -558,7 +558,7 @@ struct L06ToggleRow: View {
                 }
             }
         }
-        .tint(CheinColor.accent)
+        .toggleStyle(CheinToggleStyle())
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
     }

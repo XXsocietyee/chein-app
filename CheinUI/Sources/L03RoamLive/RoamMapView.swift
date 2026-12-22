@@ -737,7 +737,7 @@ struct RoamMapPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
     }
 

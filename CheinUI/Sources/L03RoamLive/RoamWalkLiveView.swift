@@ -272,6 +272,7 @@ struct L03WalkLivePage: View {
                 }
                 .buttonStyle(L03PressStyle())
             }
+            if L03WalkWire.map != nil { L03FogLayersButton() } // ui-1 fog-memory: 地图显示 (L03FogMemory.swift)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -378,7 +379,7 @@ struct L03WalkLivePage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -395,7 +396,7 @@ struct L03WalkLivePage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .disabled(presenceBusy)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)

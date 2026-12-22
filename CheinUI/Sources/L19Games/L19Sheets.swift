@@ -166,7 +166,6 @@ struct L19SheetHost: View {
             L19MenuGroup {
                 menuToggle("mappin", L19Copy.footprints.text(lang), L19Copy.footprintsDetail.text(lang), model.footprints) { model.toggleFootprints() }
                 menuToggle("bell.fill", L19Copy.reminder.text(lang), L19Copy.reminderDetail.text(lang), model.reminderOn) { model.toggleReminder() }
-                menuToggle("music.note", L19Copy.music.text(lang), L19Copy.musicDetail.text(lang), model.musicOn) { model.toggleMusic() }
                 menuToggle("bubble.left.fill", L19Copy.narration.text(lang), L19Copy.narrationDetail.text(lang), model.narration) { model.narratorLang = lang; model.toggleNarration() }
                 menuToggle("sparkles", L19Copy.motion.text(lang), L19Copy.motionDetail.text(lang), model.motionOn) { model.toggleMotion() }
                 menuRow("paintpalette.fill", L19Copy.lookRow.text(lang), "\(L19LookTable.familyName(model.look.family).text(lang)) · \(L19LookTable.name(family: model.look.family, palette: model.look.palette).text(lang))") {
@@ -209,7 +208,7 @@ struct L19SheetHost: View {
             L19MenuCell(icon: icon, tint: CheinColor.secondaryFill, title: title, sub: sub, chevron: false)
             Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .padding(.trailing, 16)
         }
     }
@@ -539,7 +538,7 @@ struct L19SheetHost: View {
             }
             Toggle("", isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .labelsHidden()
-                .tint(CheinColor.primaryFill)
+                .toggleStyle(CheinToggleStyle())
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
         .padding(.horizontal, CheinSpace.side)

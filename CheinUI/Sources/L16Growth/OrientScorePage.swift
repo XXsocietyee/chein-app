@@ -364,7 +364,7 @@ struct OrientScorePage: View {
                                     .frame(minWidth: CheinSpace.titleToContent + CheinRadius.xs / 4)
                                 Text(rows[i].0)
                                     .font(.chein(.body, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .foregroundStyle(!rows[i].4 && i != 0 ? CheinColor.primaryText : CheinColor.textPrimary)
                                     .frame(width: L16Metric.tile, height: L16Metric.tile)
                                     .background(rows[i].4 ? CheinColor.sealInk.opacity(0.8) : (i == 0 ? CheinColor.exploreNote : CheinColor.success), in: Circle())
                                     .accessibilityHidden(true)

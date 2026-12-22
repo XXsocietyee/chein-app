@@ -394,7 +394,7 @@ struct L17InfoDetail: View {
                 // proto `<p>…领取 <a>城市印记</a>。</p>`: one sentence, the accent link inline, the full stop after it.
                 (Text(copy.text(lang)).foregroundStyle(CheinColor.textPrimary)
                     + Text(lang == .en ? " " : "")
-                    + Text(link.text(lang)).foregroundStyle(CheinColor.accent)
+                    + Text(link.text(lang)).foregroundStyle(CheinColor.accent).underline()
                     + Text(lang == .en ? "." : "。").foregroundStyle(CheinColor.textPrimary))
                     .font(.chein(.body))
                     .lineSpacing(L17Metric.tight)

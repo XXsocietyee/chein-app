@@ -510,7 +510,7 @@ struct L01ThreadCard: View {
                         .imageScale(.small)
                         .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                         .frame(width: L01FeedSize.badge, height: L01FeedSize.badge)
-                        .background(on ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                        .background(on ? CheinColor.strong : CheinColor.primaryFill, in: Circle())
                         .background(Circle().fill(CheinColor.ground).frame(width: L01FeedSize.badgeRing, height: L01FeedSize.badgeRing))
                         .rotationEffect(.degrees(on ? 360 : 0))
                         .animation(CheinMotion.pop, value: on)
