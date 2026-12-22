@@ -174,6 +174,14 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(taken.phase == .found(L21ShopFake.found))
 }
 
+// A live page without an id never asks for a sample item (review point 8).
+@Test func noSampleIDOnALivePage() {
+    #expect(L21ShopScreens.itemID(nil, state: "normal", page: .item, sample: false) == nil)
+    #expect(L21ShopScreens.itemID("", state: "placed", page: .find, sample: false) == nil)
+    #expect(L21ShopScreens.itemID("42", state: "placed", page: .find, sample: false) == "42")
+    #expect(L21ShopScreens.itemID(nil, state: "ended", page: .find, sample: true) == "c2")
+}
+
 // MARK: the tick
 
 @MainActor @Test func theTickIsOffAtEveryStart() async {

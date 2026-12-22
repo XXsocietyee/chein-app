@@ -29,7 +29,8 @@ struct L21ShopFindScreen: View {
         self.initial = initial
         self.isRoot = isRoot
         review = source.isSample
-        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: L21ShopScreens.itemID(itemID, state: initial, page: .find), source: source.source))
+        let id = L21ShopScreens.itemID(itemID, state: initial, page: .find, sample: source.isSample)
+        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: id ?? "", source: source.source, phase: id == nil ? .gone : .loading))
     }
 
     var body: some View {
@@ -57,7 +58,8 @@ struct L21ShopItemScreen: View {
         let source = L21ShopSources.resolve(page: "sc-item")
         initial = state
         review = source.isSample
-        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: L21ShopScreens.itemID(itemID, state: state, page: .item), source: source.source))
+        let id = L21ShopScreens.itemID(itemID, state: state, page: .item, sample: source.isSample)
+        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: id ?? "", source: source.source, phase: id == nil ? .gone : .loading))
     }
 
     var body: some View {
@@ -84,8 +86,11 @@ enum L21ShopScreens {
         return !started || flow.phase == .signedOut
     }
 
-    static func itemID(_ id: String?, state: String, page: L21ShopPlace) -> String {
+    /// The route's `id`. Only the Debug sample source falls back to a sample item for the review state; a live page
+    /// without an id has no item (这件东西不在了).
+    static func itemID(_ id: String?, state: String, page: L21ShopPlace, sample: Bool) -> String? {
         if let id, !id.isEmpty { return id }
+        guard sample else { return nil }
         return (page == .find ? findItems[state] : itemItems[state]) ?? "c1"
     }
 
