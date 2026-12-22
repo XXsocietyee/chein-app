@@ -218,7 +218,6 @@ struct PrivacyUsageWindow: Equatable {
 }
 
 enum PrivacyYourDataStyle {
-    /// Black-and-white icon well for this page (owner rule: black, white and grey only). CheinPaper has no neutral
-    /// well other than `leadWell`; listed under "For U10" in the PR.
+    /// The approved page's own tile for a row without a colour, as on 漫游定位.
     static var well: Color { CheinPaper.leadWell }
 }

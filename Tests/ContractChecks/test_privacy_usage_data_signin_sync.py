@@ -51,6 +51,18 @@ class PrivacyUsageDataSignInSync(unittest.TestCase):
         for text in (gate, live, row):
             self.assertNotIn("?? true", text)
 
+    def test_a_stored_on_does_not_count_where_the_switch_is_not_offered(self):
+        gate = read("Core/PrivacyAnalyticsPreference.swift")
+        track = gate[gate.index("public func mayTrack("):gate.index("public func mayFlush(")]
+        self.assertLess(track.index("guard PlayerGapService.offersPrivacyAnalytics(baseURL: baseURL) else { return false }"),
+                        track.index("deviceUnsent"))
+        live = read("App/CheinDataPrivacyYourDataLive.swift")
+        sync = live[live.index("func syncUsageChoice()"):live.index("func sendSignedOutChoice()")]
+        closed = sync[sync.index("guard offered else {"):sync.index("return\n        }")]
+        for step in ("gate.forgetMember(account)", "gate.forgetDevice()", "Self.dropQueue(account)"):
+            self.assertIn(step, closed)
+        self.assertLess(sync.index("guard offered else {"), sync.index("privacyAnalyticsState()"))
+
     def test_every_event_client_asks_the_gate(self):
         """One sender: nothing in the app builds a client, or posts a batch, past the switch."""
         built, posted = [], []
@@ -61,8 +73,8 @@ class PrivacyUsageDataSignInSync(unittest.TestCase):
                 for match in re.finditer(r"AnalyticsEventClient\(accountID:", text):
                     built.append(rel)
                     call = text[match.start():match.start() + 1200]
-                    self.assertIn("mayTrack: { PrivacyAnalyticsGate.shared.mayTrack(accountID: account) }", call, rel)
-                    self.assertIn("mayFlush: { PrivacyAnalyticsGate.shared.mayFlush(accountID: account) }", call, rel)
+                    self.assertIn("mayTrack: { PrivacyAnalyticsGate.shared.mayTrack(accountID: account, baseURL: host) }", call, rel)
+                    self.assertIn("mayFlush: { PrivacyAnalyticsGate.shared.mayFlush(accountID: account, baseURL: host) }", call, rel)
                 if re.search(r"\.postAnalyticsBatch\(", text):
                     posted.append(rel)
         self.assertEqual(built, ["App/PlayerParityBViews.swift"])

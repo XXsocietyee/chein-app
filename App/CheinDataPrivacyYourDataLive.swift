@@ -25,9 +25,8 @@ import SwiftUI
 
     // MARK: 使用数据
 
-    private var offered: Bool {
-        PlayerGapService.offersPrivacyAnalytics(baseURL: session.regionalConfiguration?.apiConfiguration?.baseURL)
-    }
+    private var host: URL? { session.regionalConfiguration?.apiConfiguration?.baseURL }
+    private var offered: Bool { PlayerGapService.offersPrivacyAnalytics(baseURL: host) }
 
     func privacyUsage() async -> PrivacyUsageRead {
         guard offered else { return .hidden }
@@ -38,7 +37,7 @@ import SwiftUI
         case .state(let state):
             guard accountID == account else { return .hidden }
             gate.recordServer(state, accountID: account)
-            return .ready(on: gate.mayTrack(accountID: account)) // `DEFAULT` shows off: this person never chose
+            return .ready(on: gate.mayTrack(accountID: account, baseURL: host)) // `DEFAULT` shows off: this person never chose
         case .notOffered, .loginRequired, .tryAgain:
             // A read that did not work never shows a guessed value or an error: the row is left out.
             return .hidden
@@ -63,7 +62,7 @@ import SwiftUI
         switch reply {
         case .state(let state):
             gate.recordServer(state, accountID: account)
-            let saved = gate.mayTrack(accountID: account)
+            let saved = gate.mayTrack(accountID: account, baseURL: host)
             // Turned on: what waited from before this moment is not sent either.
             if !saved || previous != true { Self.dropQueue(account) }
             return .saved(on: saved)
@@ -89,14 +88,20 @@ import SwiftUI
     /// sign-in, and otherwise reads the member's choice, which may have been made on another phone.
     func syncUsageChoice() async {
         guard let account = accountID else { return }
+        guard offered else {
+            // No switch on this host, so no stored choice either (it may come from a TEST build on the same phone).
+            gate.forgetMember(account)
+            gate.forgetDevice()
+            Self.dropQueue(account)
+            return
+        }
         if gate.memberChoice(account) != true { Self.dropQueue(account) }
-        guard offered else { return }
         if gate.deviceUnsent { await sendSignedOutChoice(); return }
         let before = gate.memberChoice(account)
         guard let service = session.playerGapService, case .state(let state) = await service.privacyAnalyticsState(),
               accountID == account, gate.memberChoice(account) == before, !gate.deviceUnsent else { return }
         gate.recordServer(state, accountID: account)
-        if !gate.mayTrack(accountID: account) { Self.dropQueue(account) }
+        if !gate.mayTrack(accountID: account, baseURL: host) { Self.dropQueue(account) }
     }
 
     /// Right after sign-in: the signed-out choice goes out with `/set` before any waiting event (flush waits on the gate).

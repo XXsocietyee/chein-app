@@ -10,6 +10,9 @@ import XCTest
         func save(_ queue: [AnalyticsQueuedEvent], accountID: Int) -> Bool { self.queue = queue; return true }
     }
 
+    /// Any host that is not the production one is a fixture and offers every switch.
+    private let fixture = URL(string: "https://fixture.invalid")
+
     private func envelope(_ json: String) -> PlayWireValue? { try? JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)) }
     private func defaults() -> UserDefaults {
         let name = "privacy-analytics-\(UUID().uuidString)"
@@ -36,25 +39,25 @@ import XCTest
 
     func testMemberChoiceStaysWithThatMember() {
         let gate = PrivacyAnalyticsGate(defaults: defaults())
-        XCTAssertFalse(gate.mayTrack(accountID: 7)); XCTAssertFalse(gate.mayFlush(accountID: 7)) // no choice = off
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: fixture)) // no choice = off
         gate.recordServer(.init(enabled: true, changedAt: 1, source: .member), accountID: 7)
-        XCTAssertTrue(gate.mayTrack(accountID: 7)); XCTAssertTrue(gate.mayFlush(accountID: 7))
-        XCTAssertFalse(gate.mayTrack(accountID: 8)) // the next member does not inherit it
+        XCTAssertTrue(gate.mayTrack(accountID: 7, baseURL: fixture)); XCTAssertTrue(gate.mayFlush(accountID: 7, baseURL: fixture))
+        XCTAssertFalse(gate.mayTrack(accountID: 8, baseURL: fixture)) // the next member does not inherit it
         gate.recordServer(.init(enabled: false, changedAt: 2, source: .member), accountID: 7)
-        XCTAssertFalse(gate.mayTrack(accountID: 7)); XCTAssertFalse(gate.mayFlush(accountID: 7))
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: fixture))
         gate.recordServer(.init(enabled: true, changedAt: 3, source: .member), accountID: 7)
         gate.forgetMember(7)
-        XCTAssertNil(gate.memberChoice(7)); XCTAssertFalse(gate.mayTrack(accountID: 7))
+        XCTAssertNil(gate.memberChoice(7)); XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture))
     }
 
     /// The server answers `enabled: true, source: DEFAULT` for a member who never chose. That is not this person's choice.
     func testAServerDefaultNeverTurnsItOn() {
         let gate = PrivacyAnalyticsGate(defaults: defaults())
         gate.recordServer(.init(enabled: true, changedAt: nil, source: .default), accountID: 7)
-        XCTAssertNil(gate.memberChoice(7)); XCTAssertFalse(gate.mayTrack(accountID: 7)); XCTAssertFalse(gate.mayFlush(accountID: 7))
+        XCTAssertNil(gate.memberChoice(7)); XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: fixture))
         gate.recordServer(.init(enabled: true, changedAt: 1, source: .member), accountID: 7)
         gate.recordServer(.init(enabled: true, changedAt: nil, source: .default), accountID: 7)
-        XCTAssertFalse(gate.mayTrack(accountID: 7)) // the choice is gone on the server, so it is gone here
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture)) // the choice is gone on the server, so it is gone here
     }
 
     /// Turned on while signed out, signed in, then turned off before the first choice was sent: off stands.
@@ -64,7 +67,7 @@ import XCTest
         gate.forgetDevice()
         gate.recordServer(.init(enabled: false, changedAt: nil, source: .member), accountID: 7)
         XCTAssertFalse(gate.deviceUnsent); XCTAssertNil(gate.deviceChoice)
-        XCTAssertFalse(gate.mayTrack(accountID: 7)); XCTAssertFalse(gate.mayFlush(accountID: 7))
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: fixture))
     }
 
     /// Release has no server for the switch yet: not offered, so it is hidden for members and for signed-out people.
@@ -79,15 +82,32 @@ import XCTest
                        Set(PlayerGapService.privacyAnalyticsPaths.map { "POST /" + $0 }))
     }
 
+    /// Turned on in a TEST build, then the store version on the same phone: no switch there, so the "on" does not count.
+    func testAStoredOnDoesNotCountWhereTheSwitchIsNotOffered() throws {
+        let store = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        TestHostOnlyRouteAdmission.testHostActive = false
+        defer { TestHostOnlyRouteAdmission.testHostActive = false }
+        let gate = PrivacyAnalyticsGate(defaults: defaults())
+        gate.recordServer(.init(enabled: true, changedAt: 1, source: .member), accountID: 7)
+        XCTAssertEqual(gate.memberChoice(7), true)
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: store)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: store))
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: nil)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: nil))
+        gate.recordSignedOut(true)
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: store))
+        gate.forgetDevice()
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertTrue(gate.mayTrack(accountID: 7, baseURL: store)); XCTAssertTrue(gate.mayFlush(accountID: 7, baseURL: store))
+    }
+
     func testSignedOutChoiceGoesOutBeforeAnyWaitingEvent() {
         let gate = PrivacyAnalyticsGate(defaults: defaults())
         gate.recordSignedOut(true)
-        XCTAssertTrue(gate.mayTrack(accountID: 7))
-        XCTAssertFalse(gate.mayFlush(accountID: 7)) // queued, not sent, until /set confirmed
+        XCTAssertTrue(gate.mayTrack(accountID: 7, baseURL: fixture))
+        XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: fixture)) // queued, not sent, until /set confirmed
         gate.deviceChoiceSent(.init(enabled: true, changedAt: 1, source: .member), accountID: 7)
-        XCTAssertTrue(gate.mayFlush(accountID: 7)); XCTAssertNil(gate.deviceChoice)
+        XCTAssertTrue(gate.mayFlush(accountID: 7, baseURL: fixture)); XCTAssertNil(gate.deviceChoice)
         gate.recordSignedOut(false)
-        XCTAssertFalse(gate.mayTrack(accountID: 7))
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture))
     }
 
     func testClientRefusesAndDropsWhenOff() async {

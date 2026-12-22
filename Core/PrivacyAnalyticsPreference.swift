@@ -94,6 +94,8 @@ extension PlayerGapService {
 ///   `/set` before any waiting event: while it is unsent, `mayFlush` is false for every account.
 /// - Off means: `mayTrack` false at once, and the caller drops the waiting queue (`AnalyticsEventClient.dropQueued`).
 /// - No choice anywhere = off. Only the person's own choice turns it on; a server `DEFAULT` never does.
+/// - A stored "on" counts only on a host that offers the switch. Without that, a tester who goes from a TEST build to the
+///   store version would send events with no switch to stop them.
 @MainActor public final class PrivacyAnalyticsGate {
     public static let shared = PrivacyAnalyticsGate(defaults: .standard)
     static let memberPrefix = "privacy_analytics_member_v1"
@@ -104,12 +106,15 @@ extension PlayerGapService {
     public init(defaults: UserDefaults) { self.defaults = defaults }
 
     /// Called by the client on every event and every flush.
-    public func mayTrack(accountID: Int) -> Bool {
+    public func mayTrack(accountID: Int, baseURL: URL?) -> Bool {
+        guard PlayerGapService.offersPrivacyAnalytics(baseURL: baseURL) else { return false }
         if deviceUnsent, let device = deviceChoice { return device }
         return memberChoice(accountID) ?? false
     }
 
-    public func mayFlush(accountID: Int) -> Bool { !deviceUnsent && mayTrack(accountID: accountID) }
+    public func mayFlush(accountID: Int, baseURL: URL?) -> Bool {
+        !deviceUnsent && mayTrack(accountID: accountID, baseURL: baseURL)
+    }
 
     public func memberChoice(_ accountID: Int) -> Bool? {
         defaults.object(forKey: "\(Self.memberPrefix):\(accountID)") as? Bool
