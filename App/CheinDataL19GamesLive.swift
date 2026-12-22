@@ -48,7 +48,7 @@ import QuestifyCore
         if let failed = Self.failure(runtime, stationID: runtime.submitRecovery?.nodeID ?? 0) {
             return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
         }
-        if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
+        if runtime.unresolved || runtime.showsLastGoodRead || runtime.offlineCached { return .pending(Self.read(runtime, scope: scope)) }
         return Self.read(runtime, scope: scope).map(L19CommandOutcome.confirmed) ?? .pending(nil)
     }
 
@@ -121,6 +121,9 @@ import QuestifyCore
         case .locationUnavailable:
             return .unavailable(.locationOff)
         case .idle where runtime.unresolved:
+            return .pending(read)
+        case .unavailable where runtime.offlineCached:
+            // `ready` was online, so the arrival went out; only its readback fell back to the kept offline copy.
             return .pending(read)
         default:
             return .unavailable(.notOpen)
@@ -348,8 +351,8 @@ import QuestifyCore
         if case .rejected(_, let message)? = runtime.issue {
             return .rejected(.server(PlayerSafeMessage.display(message) ?? ""), read: Self.read(runtime, scope: scope))
         }
-        // r17-L16: the readback is the kept offline copy from before this command, so it proves nothing.
-        if runtime.offlineCached { return .pending(Self.read(runtime, scope: scope)) }
+        // r17-L16 / L33: the readback is the kept offline copy or the last good read from before this command, so it proves nothing.
+        if runtime.offlineCached || runtime.showsLastGoodRead { return .pending(Self.read(runtime, scope: scope)) }
         guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
         let node = snapshot.result.nodes.first { $0.id == stationID }
         let landed = node.map { snapshot.isDone($0) || $0.arrived == true } ?? false
@@ -360,7 +363,8 @@ import QuestifyCore
     private func ready(_ scope: L19PlayScope) async -> PlayExperienceCoordinator? {
         guard let session, scope.id > 0, let runtime = session.playExperience(for: Self.core(scope)) else { return nil }
         if runtime.snapshot == nil || runtime.phase != .ready || runtime.offlineCached { await runtime.load() }
-        guard runtime.snapshot != nil, Self.writesGranted(runtime) else { return nil }
+        // r17-L33: a snapshot kept through an offline reload is for reading only.
+        guard runtime.snapshot != nil, !runtime.showsLastGoodRead, !runtime.offlineCached, Self.writesGranted(runtime) else { return nil }
         return runtime
     }
 
@@ -467,7 +471,7 @@ import QuestifyCore
             stations: stations,
             doneCount: done,
             activityID: activityID,
-            canSubmit: runtime.map { Self.writesGranted($0) && !$0.offlineCached } ?? false,
+            canSubmit: runtime.map { Self.writesGranted($0) && !$0.offlineCached && !$0.showsLastGoodRead } ?? false,
             submission: runtime.flatMap(Self.submission),
             retryAllowed: runtime?.canRetryExactBranch ?? false,
             contentVersion: runtime?.contentVersion,
@@ -478,7 +482,7 @@ import QuestifyCore
             chapters: chapters(snapshot),
             playUntil: PlayEndCountdown.date(result.playUntil),
             inGrace: result.playUntilInGrace == true,
-            offline: runtime?.offlineCached ?? false,
+            offline: runtime.map { $0.offlineCached || $0.showsLastGoodRead } ?? false,
             remainingMeters: result.mode == 1 ? PlayRemainingRoute.meters(in: snapshot) : nil,
             hasStationCodes: Self.hasStationCodes(snapshot)
         )

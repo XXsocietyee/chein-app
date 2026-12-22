@@ -294,6 +294,30 @@ struct L19ResilienceTests {
         #expect(L19EndCountdown.minutesLeft(until: nil, now: now) == nil)
     }
 
+    // MARK: r17-L33 underpass / metro
+
+    @Test func anOfflineRereadKeepsTheRouteReadOnlyAndRetryOnlyReads() async {
+        let fake = FakePlay(read([station(1, done: true), station(2)]))
+        let model = session(fake)
+        await model.loadLivePlay()
+        #expect(model.livePlay?.offline == false)
+        // The re-read could not reach the server: the provider hands back the last good read.
+        fake.read = L19PlayRead(scope: scope, title: "t", summary: "", mode: .story, availability: .active,
+                                stations: [station(1, done: true), station(2)], doneCount: 1, activityID: 7,
+                                canSubmit: false, contentVersion: "v1", offline: true)
+        await model.loadLivePlay()
+        #expect(model.liveRun)
+        #expect(model.livePlay?.offline == true)
+        #expect(model.livePlay?.canSubmit == false)
+        #expect(model.livePlay?.stations.count == 2)
+        // 重试 reads; it never sends a command.
+        fake.read = read([station(1, done: true), station(2)])
+        await model.resumeLive(.reconnected)
+        #expect(model.livePlay?.offline == false)
+        #expect(fake.reads == 3)
+        #expect(fake.answers + fake.arrives + fake.scans + fake.retries == 0)
+    }
+
     // MARK: (5) sharing stopped
 
     @Test func sharingStoppedShowsItsScreen() {

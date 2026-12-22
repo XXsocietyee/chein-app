@@ -274,7 +274,7 @@ public struct L19PlayRead: Sendable, Equatable {
     public let playUntil: Date?
     /// The activity has ended and this run, begun before that, is inside its grace period.
     public let inGrace: Bool
-    /// r17-L16 / L21: the kept copy of the last read, shown because the network is gone. Nothing can be submitted.
+    /// r17-L16 / L21 / L33: the kept copy (offline cache or last good read), shown because the network is gone. Nothing can be submitted.
     public let offline: Bool
     /// r17-L17: straight line from the last finished stop through the stops left, in metres; nil when unknown or short.
     public let remainingMeters: Double?
