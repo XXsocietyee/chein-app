@@ -36,6 +36,23 @@ enum RadioDuetPairing {
     static func accepts(_ context: Data?, room: UUID, code: String, challenge: StudioDuetChallenge? = nil) -> Bool {
         valid(code) && context == invitation(room: room, code: code, challenge: challenge)
     }
+
+    static func newCode() -> String { String(Int.random(in: 10_000_000...99_999_999)) }
+
+    /// The first four digits of the code are broadcast, so the host allows at most `maxWrongTries` wrong
+    /// invitations per code and then makes a new code (review 12-22).
+    struct Attempts: Equatable {
+        static let maxWrongTries = 5
+        private(set) var wrong = 0
+        /// Records one wrong invitation. True when the code must be replaced; the count then starts again.
+        mutating func recordWrong() -> Bool {
+            wrong += 1
+            guard wrong >= Self.maxWrongTries else { return false }
+            wrong = 0
+            return true
+        }
+        mutating func reset() { wrong = 0 }
+    }
 }
 
 /// Local play only. Each peer owns one half. A remote packet never changes our dial.
@@ -149,6 +166,7 @@ final class RadioDuetLink: NSObject, ObservableObject {
     private var partner: MCPeerID?
     private var timeout: Task<Void, Never>?
     private var challenge: StudioDuetChallenge?
+    private var attempts = RadioDuetPairing.Attempts()
 
     @Published private(set) var phase = Phase.idle
     @Published private(set) var code = ""
@@ -158,8 +176,9 @@ final class RadioDuetLink: NSObject, ObservableObject {
     func start(host: Bool, input: String, challenge: StudioDuetChallenge? = nil) {
         guard phase == .idle else { return }
         self.challenge = challenge
+        attempts.reset()
         if host {
-            code = String(Int.random(in: 10_000_000...99_999_999))
+            code = RadioDuetPairing.newCode()
             round = .init(room: UUID(), role: .tape, challenge: challenge)
         } else {
             guard RadioDuetPairing.valid(input) else { return }
@@ -215,6 +234,21 @@ final class RadioDuetLink: NSObject, ObservableObject {
         hint = message
     }
 
+    /// Too many wrong invitations: drop this code, advertise a new one in the same room.
+    private func renewCode() {
+        guard let round, round.role == .tape else { return }
+        stopDiscovery()
+        session?.delegate = nil
+        session?.disconnect()
+        session = nil
+        candidate = nil
+        attempts.reset()
+        code = RadioDuetPairing.newCode()
+        phase = .paused
+        connect()
+        hint = "配对码已更换：错误尝试过多。请把新的配对码告诉队友。"
+    }
+
     func leave() {
         pause()
         phase = .idle
@@ -261,9 +295,13 @@ extension RadioDuetLink: MCNearbyServiceAdvertiserDelegate, MCNearbyServiceBrows
         Task { @MainActor [weak self] in
             guard let self, self.advertiser === advertiser, let session = self.session,
                   self.phase == .searching, self.candidate == nil, self.partner == nil || self.partner == peerID,
-                  let room = self.round?.room,
-                  RadioDuetPairing.accepts(context, room: room, code: self.code, challenge: self.challenge) else {
+                  let room = self.round?.room else {
                 invitationHandler(false, nil)
+                return
+            }
+            guard RadioDuetPairing.accepts(context, room: room, code: self.code, challenge: self.challenge) else {
+                invitationHandler(false, nil)
+                if self.attempts.recordWrong() { self.renewCode() }
                 return
             }
             self.candidate = peerID

@@ -16,6 +16,17 @@ final class RadioDuetTests: XCTestCase {
         }
     }
 
+    func testFifthWrongInvitationAsksForANewCode() {
+        var attempts = RadioDuetPairing.Attempts()
+        for _ in 1..<RadioDuetPairing.Attempts.maxWrongTries { XCTAssertFalse(attempts.recordWrong()) }
+        XCTAssertTrue(attempts.recordWrong())
+        XCTAssertEqual(attempts.wrong, 0)
+        XCTAssertEqual(RadioDuetPairing.Attempts.maxWrongTries, 5)
+        attempts.reset()
+        XCTAssertFalse(attempts.recordWrong())
+        XCTAssertTrue(RadioDuetPairing.valid(RadioDuetPairing.newCode()))
+    }
+
     func testBothPartnersMustSendEvidenceAndTuneTheMissingHalf() throws {
         let room = UUID()
         var a = Round(room: room, role: .tape)
