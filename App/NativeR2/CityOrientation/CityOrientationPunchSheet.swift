@@ -37,6 +37,8 @@ import SwiftUI
     @Environment(\.locale) private var locale
 
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
+    /// c1-P2-3 (MP `_hasStationCodes`): only routes with merchant stops have codes to scan; street routes never offer scanning.
+    private var hasStationCodes: Bool { model.snapshot?.visibleNodes.contains { ($0.merchantID ?? 0) > 0 } == true }
     private var done: Bool {
         guard let snapshot = model.snapshot, let node else { return false }
         return snapshot.isDone(node)
@@ -171,7 +173,9 @@ import SwiftUI
         } footer: {
             if !done {
                 if offer == .start {
-                    Text(location.access == .denied ? "nativeR2.city.punch.locationOff" : "nativeR2.city.punch.startFooter")
+                    Text(location.access == .denied
+                         ? (hasStationCodes ? "nativeR2.city.punch.locationOff" : "nativeR2.city.punch.locationOffNoCode")
+                         : "nativeR2.city.punch.startFooter")
                 } else if offer == .stationTap {
                     Text("playArrival.station.hint")
                 }
@@ -184,7 +188,8 @@ import SwiftUI
         switch offer {
         case .start?:
             guard let fix = location.fix, let distance else {
-                return location.access == .denied ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.noFix"
+                if location.access == .denied { return hasStationCodes ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode" }
+                return "nativeR2.city.lock.noFix"
             }
             switch PlayArrivalPolicy.start(distanceMeters: distance, accuracyMeters: fix.accuracyMeters) {
             case .pass: return "nativeR2.city.lock.pass"
