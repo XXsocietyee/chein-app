@@ -51,8 +51,6 @@ struct TemplateEditorScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
-    /// Set when a story's 玩法 sheet opened this editor through 创建玩法.
-    @Environment(\.l18TemplateCreated) private var templateCreated
 
     init(state: String) {
         self.state = state
@@ -2051,15 +2049,6 @@ struct TemplateEditorScreen: View {
         flow = false
         dirty = false
         live = "review"
-        // The sample path has no server id, so nothing goes back to the story.
-        handBack(serverID: nil)
-    }
-
-    /// Hands a template the server really created back to the story that opened this editor (studio2-editor's
-    /// 创建玩法). Only a server id counts; the publish write does not exist yet, so today nothing is handed back.
-    private func handBack(serverID: Int?) {
-        guard let templateCreated, let created = Studio2EditorGames.created(serverID: serverID, title: draft.title) else { return }
-        templateCreated(created)
     }
 
     private func goError() {

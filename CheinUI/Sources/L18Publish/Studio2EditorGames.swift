@@ -7,18 +7,6 @@ import SwiftUI
 
 private func s2c(_ zh: String, _ en: String) -> CheinCopy { CheinCopy(zh: zh, en: en) }
 
-/// Set by the 玩法 sheet; `TemplateEditorScreen` calls it only with a template id from the server.
-private struct L18TemplateCreatedKey: EnvironmentKey {
-    static var defaultValue: ((Studio2GameRef) -> Void)? { nil }
-}
-
-extension EnvironmentValues {
-    var l18TemplateCreated: ((Studio2GameRef) -> Void)? {
-        get { self[L18TemplateCreatedKey.self] }
-        set { self[L18TemplateCreatedKey.self] = newValue }
-    }
-}
-
 enum Studio2EditorGames {
     /// More rows than this and the list gets a search field.
     static let searchThreshold = 8
