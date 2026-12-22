@@ -106,7 +106,7 @@ extension L19TeamPanelData {
 extension L19TeamPanelInfo {
     /// The panel from the live parts. Each part is optional and stands alone.
     static func live(team: L19TeamRead?, rank: Int?, contact: L19TeamContactRead?, positions: [Int: Int]?, left: Int) -> L19TeamPanelInfo {
-        var info = L19TeamPanelInfo(team: nil, contact: contact.map(Self.contact), broadcastAllowed: false)
+        var info = L19TeamPanelInfo(team: nil, contact: contact.map(Self.liveContact), broadcastAllowed: false)
         info.live = true
         info.wholeSession = false
         info.opensSheets = false
@@ -129,7 +129,7 @@ extension L19TeamPanelInfo {
             stop: nil,
             mates: mates,
             rank: rank,
-            teamReach: max(team.total ?? 0, team.members.count),
+            teamReach: Self.othersReached(total: team.total, members: team.members.count),
             sessionReach: nil
         )
         info.broadcastAllowed = team.canBroadcast
@@ -138,7 +138,13 @@ extension L19TeamPanelInfo {
         return info
     }
 
-    private static func contact(_ read: L19TeamContactRead) -> L19TeamPanelContact {
+    /// 已发出 · n 人 counts who gets it: the whole team (`total` when sent, else the members) without the sender, never
+    /// below 0. The samples keep their own numbers.
+    static func othersReached(total: Int?, members: Int) -> Int {
+        max(0, max(total ?? 0, members) - 1)
+    }
+
+    static func liveContact(_ read: L19TeamContactRead) -> L19TeamPanelContact {
         let name = read.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let fallback = read.merchant ? L19TeamPanelCopy.shopName : L19TeamPanelCopy.hostName
         return L19TeamPanelContact(
@@ -149,16 +155,24 @@ extension L19TeamPanelInfo {
     }
 }
 
-/// The live parts as they land (L19TeamPanelOverlay.refresh). A failed team read keeps the team that was shown.
+/// The live parts as they land (L19TeamPanelOverlay.refresh). It starts from what is shown: a part keeps its shown
+/// value until its own read has finished, then the read replaces it (a read that ends with none removes the row).
+/// A failed team read keeps the team that was shown.
 struct L19TeamPanelParts {
     var kept: L19TeamPanelInfo?
-    var team: L19TeamRead?
-    var teamFailed = false
-    var rank: Int?
-    var contact: L19TeamContactRead?
-    var positions: [Int: Int]?
+    private(set) var team: L19TeamRead?
+    private(set) var teamFailed = false
+    private var teamDone = false
+    private var rank: Int??
+    private var contact: L19TeamContactRead??
+    private var positions: [Int: Int]??
+
+    init(kept: L19TeamPanelInfo? = nil) {
+        self.kept = kept
+    }
 
     mutating func take(_ load: CheinLoad<L19TeamRead>) {
+        teamDone = true
         switch load {
         case .loaded(let read): team = read; teamFailed = false
         case .empty: team = nil; teamFailed = false
@@ -166,33 +180,72 @@ struct L19TeamPanelParts {
         }
     }
 
+    mutating func take(rank read: Int?) { rank = .some(read) }
+    mutating func take(contact read: L19TeamContactRead?) { contact = .some(read) }
+    mutating func take(positions read: [Int: Int]?) { positions = .some(read) }
+
     func info(left: Int) -> L19TeamPanelInfo {
-        var info = L19TeamPanelInfo.live(team: team, rank: rank, contact: contact, positions: positions, left: left)
-        if teamFailed, let kept, kept.team != nil {
-            info.team = kept.team
-            if let rank { info.team?.rank = rank }
-            info.broadcastAllowed = kept.broadcastAllowed
-            info.senderBlocked = kept.senderBlocked
+        let shownRank: Int? = rank ?? kept?.team?.rank
+        var info: L19TeamPanelInfo
+        if !teamDone || teamFailed, let kept, kept.team != nil {
+            // The team read is still out or failed: the team that is shown stays.
+            info = kept
+            info.team?.rank = shownRank
             info.broadcastLeft = left
+        } else if !teamDone, let kept {
+            info = kept
+        } else {
+            info = L19TeamPanelInfo.live(team: team, rank: shownRank, contact: nil, positions: positions ?? nil, left: left)
+            if positions == nil, var fresh = info.team {
+                // Distances stay until their own read has finished.
+                fresh.mates = fresh.mates.map { mate in
+                    var mate = mate
+                    if !mate.arrived, !mate.isMe {
+                        mate.metersAway = kept?.team?.mates.first(where: { $0.id == mate.id })?.metersAway
+                    }
+                    return mate
+                }
+                info.team = fresh
+            }
         }
+        if let contact {
+            info.contact = contact.map(L19TeamPanelInfo.liveContact)
+        } else {
+            info.contact = kept?.contact
+        }
+        info.live = true
+        info.wholeSession = false
+        info.opensSheets = false
         return info
     }
 
     /// A poll: the new team, with the rank, the contact and the on-the-way distances of `current`.
     static func polled(_ team: L19TeamRead?, keeping current: L19TeamPanelInfo, left: Int) -> L19TeamPanelInfo {
-        var info = L19TeamPanelInfo.live(team: team, rank: current.team?.rank, contact: nil, positions: nil, left: left)
-        info.contact = current.contact
-        if var fresh = info.team {
-            fresh.mates = fresh.mates.map { mate in
-                var mate = mate
-                if !mate.arrived, !mate.isMe {
-                    mate.metersAway = current.team?.mates.first(where: { $0.id == mate.id })?.metersAway
-                }
-                return mate
-            }
-            info.team = fresh
+        var parts = L19TeamPanelParts(kept: current)
+        parts.take(team.map { CheinLoad<L19TeamRead>.loaded($0) } ?? .empty)
+        return parts.info(left: left)
+    }
+}
+
+/// When the panel polls team progress (as `PlayLeadProgressPollingModifier`: only while the scene is active, and
+/// only while the server has not said there is no team). A failed read never stops it.
+enum L19TeamPolling {
+    struct Key: Equatable {
+        let scope: L19PlayScope?
+        let polls: Bool
+    }
+
+    /// After a team read: whether the server said this player has no team. A failed read changes nothing.
+    static func noTeam(after load: CheinLoad<L19TeamRead>, was: Bool) -> Bool {
+        switch load {
+        case .loaded: return false
+        case .empty: return true
+        case .failed, .loading: return was
         }
-        return info
+    }
+
+    static func key(scope: L19PlayScope?, live: Bool, active: Bool, noTeam: Bool) -> Key {
+        Key(scope: scope, polls: live && scope != nil && active && !noTeam)
     }
 }
 

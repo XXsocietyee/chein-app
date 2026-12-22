@@ -261,12 +261,15 @@ struct L19TeamPanelOverlay: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var panel = L19TeamPanelState()
     @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 48
 
     /// The live panel once a provider and a play scope exist (never in previews / CheinHost samples).
     @State private var liveInfo: L19TeamPanelInfo?
     @State private var watch = L19TeamMessageWatch()
+    /// The server said this player has no team (`.empty`); a failed read never sets it.
+    @State private var noTeam = false
 
     private var provider: L19TeamPanelData? {
         CheinData.samplesAllowed ? nil : CheinData.resolve(L19TeamPanelData.self)
@@ -300,8 +303,22 @@ struct L19TeamPanelOverlay: View {
                 .task { await refresh() }
         }
         .task(id: model.state) { arrive(model.state) }
-        // Live: watch the team while this game is open; the task ends when the game closes.
-        .task(id: scope) { await follow() }
+        // Live: the first read for this play; the tasks end when the game closes.
+        .task(id: scope) {
+            noTeam = false
+            watch.reset()
+            await refresh()
+        }
+        // Polls only while the scene is active and a team may exist; a found team starts it again.
+        .task(id: pollKey) { await follow(pollKey) }
+        // Back from the background: read once (`PlayLeadProgressPollingModifier` restarts its poll the same way).
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await refresh() } }
+        }
+    }
+
+    private var pollKey: L19TeamPolling.Key {
+        L19TeamPolling.key(scope: scope, live: provider != nil, active: scenePhase == .active, noTeam: noTeam)
     }
 
     // MARK: live
@@ -323,26 +340,27 @@ struct L19TeamPanelOverlay: View {
             liveInfo = parts.info(left: ledger.left(scope))
             return true
         }
-        parts.take(await provider.l19Team(scope: scope))
+        let load = await provider.l19Team(scope: scope)
+        parts.take(load)
+        guard !Task.isCancelled, self.scope == scope else { return }
+        noTeam = L19TeamPolling.noTeam(after: load, was: noTeam)
         if !parts.teamFailed { _ = watch.next(parts.team) }
         guard publish() else { return }
-        parts.contact = await provider.l19TeamContact(scope: scope)
+        parts.take(contact: await provider.l19TeamContact(scope: scope))
         guard publish() else { return }
         guard parts.team != nil || parts.teamFailed else { return }
-        parts.rank = await provider.l19TeamRank(scope: scope)
+        parts.take(rank: await provider.l19TeamRank(scope: scope))
         guard publish() else { return }
-        parts.positions = await provider.l19TeamPositions(scope: scope)
+        parts.take(positions: await provider.l19TeamPositions(scope: scope))
         _ = publish()
     }
 
-    /// First read, then team progress at the app's own interval while a team exists. A new captain line shows B2 and
-    /// refreshes the panel. Sign-out or another account clears it.
-    @MainActor private func follow() async {
-        guard let provider, let scope else { liveInfo = nil; return }
-        watch.reset()
-        await refresh()
+    /// Team progress at the app's own interval while `key.polls`. A failed read keeps polling; the server saying there
+    /// is no team stops it (the key changes). A new captain line shows B2 and refreshes the panel.
+    @MainActor private func follow(_ key: L19TeamPolling.Key) async {
+        guard key.polls, let provider, let scope else { return }
         let interval = max(provider.l19TeamPollSeconds, 4)
-        while !Task.isCancelled, liveInfo?.team != nil {
+        while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
             guard !Task.isCancelled, self.scope == scope else { return }
             let ledger = L19TeamBroadcastLedger.shared
@@ -368,6 +386,8 @@ struct L19TeamPanelOverlay: View {
                 // Only the team part changes; the rank, the contact and known distances stay until the next full read.
                 liveInfo = L19TeamPanelParts.polled(read, keeping: current, left: ledger.left(scope))
             }
+            // `.empty` changes the key, which ends this task.
+            noTeam = L19TeamPolling.noTeam(after: load, was: noTeam)
         }
     }
 

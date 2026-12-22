@@ -33,8 +33,8 @@ private let team = L19TeamRead(
     #expect(mates[2].isMe && mates[2].name == L19TeamPanelCopy.me)
     #expect(mates[3].name == L19TeamPanelCopy.teammate)
     #expect(info.team?.rank == 3)
-    // The whole team when the server sends it (members are capped at eight).
-    #expect(info.team?.teamReach == 6)
+    // Who gets it: the whole team when the server sends it (members are capped at eight), without the sender.
+    #expect(info.team?.teamReach == 5)
     #expect(info.live && !info.wholeSession && !info.opensSheets)
 }
 
@@ -53,7 +53,7 @@ private let team = L19TeamRead(
 @Test func missingRankDoesNotHideMembers() {
     var parts = L19TeamPanelParts()
     parts.take(.loaded(team))
-    parts.rank = nil
+    parts.take(rank: nil)
     let info = parts.info(left: 5)
     #expect(info.team?.mates.count == 4)
     #expect(info.team?.rank == nil)
@@ -62,7 +62,7 @@ private let team = L19TeamRead(
 @Test func contactStandsWithoutATeam() {
     var parts = L19TeamPanelParts()
     parts.take(.empty)
-    parts.contact = L19TeamContactRead(merchant: true, name: "  ", phone: "021-6431 2291")
+    parts.take(contact: L19TeamContactRead(merchant: true, name: "  ", phone: "021-6431 2291"))
     let info = parts.info(left: 5)
     #expect(info.team == nil)
     #expect(info.contact?.kind == .shop)
@@ -93,7 +93,8 @@ private let team = L19TeamRead(
     let captain = L19TeamRead(members: team.members, total: nil, canBroadcast: true, broadcast: nil)
     let info = L19TeamPanelInfo.live(team: captain, rank: nil, contact: nil, positions: nil, left: 5)
     #expect(info.broadcastAllowed && info.senderBlocked == nil && info.broadcastLeft == 5)
-    #expect(info.team?.teamReach == 4)
+    // A captain with three teammates (no total sent): 已发出 · 3 人, not 4.
+    #expect(info.team?.teamReach == 3)
 }
 
 @Test func distanceOnlyForATeammateOnTheWay() {
@@ -182,4 +183,86 @@ private let team = L19TeamRead(
     _ = watch.next(L19TeamRead(members: team.members, total: nil, canBroadcast: false, broadcast: nil))
     let message = watch.next(L19TeamRead(members: team.members, total: nil, canBroadcast: false, broadcast: long))
     #expect(message?.text.count == 50)
+}
+
+// MARK: review of e14276d82
+
+@Test func sentCountLeavesOutTheSender() {
+    #expect(L19TeamPanelInfo.othersReached(total: 5, members: 5) == 4)
+    #expect(L19TeamPanelInfo.othersReached(total: nil, members: 3) == 2)
+    #expect(L19TeamPanelInfo.othersReached(total: 12, members: 8) == 11)
+    #expect(L19TeamPanelInfo.othersReached(total: nil, members: 1) == 0)
+    #expect(L19TeamPanelInfo.othersReached(total: 0, members: 0) == 0)
+    let captain = L19TeamRead(members: [member(1, "我", leader: true, me: true), member(2, "阿柚"), member(3, "老周"),
+                                        member(4, "小南"), member(5, "陈")], total: 5, canBroadcast: true, broadcast: nil)
+    #expect(L19TeamPanelInfo.live(team: captain, rank: nil, contact: nil, positions: nil, left: 5).team?.teamReach == 4)
+    // The samples keep their numbers.
+    #expect(L19TeamPanelInfo.sample.team?.teamReach == 5)
+}
+
+@Test func failedThenLoadedKeepsPolling() {
+    var noTeam = false
+    noTeam = L19TeamPolling.noTeam(after: .failed(message: ""), was: noTeam)
+    #expect(!noTeam)
+    #expect(L19TeamPolling.key(scope: .activity(7), live: true, active: true, noTeam: noTeam).polls)
+    noTeam = L19TeamPolling.noTeam(after: .loaded(team), was: noTeam)
+    #expect(L19TeamPolling.key(scope: .activity(7), live: true, active: true, noTeam: noTeam).polls)
+}
+
+@Test func emptyStopsPollingAndAFoundTeamStartsItAgain() {
+    var noTeam = L19TeamPolling.noTeam(after: .empty, was: false)
+    let stopped = L19TeamPolling.key(scope: .activity(7), live: true, active: true, noTeam: noTeam)
+    #expect(!stopped.polls)
+    // A failed read while stopped changes nothing.
+    noTeam = L19TeamPolling.noTeam(after: .failed(message: ""), was: noTeam)
+    #expect(noTeam)
+    // The sheet opens and finds a team: the key changes and polling starts again.
+    noTeam = L19TeamPolling.noTeam(after: .loaded(team), was: noTeam)
+    let again = L19TeamPolling.key(scope: .activity(7), live: true, active: true, noTeam: noTeam)
+    #expect(again.polls && again != stopped)
+}
+
+@Test func noPollInTheBackgroundOrWithoutLiveData() {
+    #expect(!L19TeamPolling.key(scope: .activity(7), live: true, active: false, noTeam: false).polls)
+    #expect(!L19TeamPolling.key(scope: nil, live: true, active: true, noTeam: false).polls)
+    #expect(!L19TeamPolling.key(scope: .activity(7), live: false, active: true, noTeam: false).polls)
+    // Back to active: the key changes, so the poll task starts again.
+    #expect(L19TeamPolling.key(scope: .activity(7), live: true, active: false, noTeam: false)
+            != L19TeamPolling.key(scope: .activity(7), live: true, active: true, noTeam: false))
+}
+
+@Test func contactAndRankStayDuringARefresh() {
+    let shown = L19TeamPanelInfo.live(team: team, rank: 2,
+                                      contact: L19TeamContactRead(merchant: false, name: "外滩夜行俱乐部", phone: "02163210419"),
+                                      positions: [14: 210], left: 5)
+    var parts = L19TeamPanelParts(kept: shown)
+    // Before any read has finished: everything shown stays.
+    #expect(parts.info(left: 5) == shown)
+    // The team read lands: the contact, the rank and the distance stay until their own reads finish.
+    parts.take(.loaded(team))
+    var info = parts.info(left: 5)
+    #expect(info.contact?.kind == .host)
+    #expect(info.team?.rank == 2)
+    #expect(info.team?.mates.last?.metersAway == 210)
+    // Each read replaces its own part.
+    parts.take(contact: L19TeamContactRead(merchant: true, name: "一只猫咖啡", phone: "02164312291"))
+    info = parts.info(left: 5)
+    #expect(info.contact?.kind == .shop)
+    #expect(info.team?.rank == 2)
+    parts.take(rank: 1)
+    #expect(parts.info(left: 5).team?.rank == 1)
+}
+
+@Test func aReadEndingWithNoneRemovesTheRow() {
+    let shown = L19TeamPanelInfo.live(team: team, rank: 2,
+                                      contact: L19TeamContactRead(merchant: false, name: "外滩夜行俱乐部", phone: "02163210419"),
+                                      positions: nil, left: 5)
+    var parts = L19TeamPanelParts(kept: shown)
+    parts.take(.loaded(team))
+    parts.take(contact: nil)
+    parts.take(rank: nil)
+    let info = parts.info(left: 5)
+    #expect(info.contact == nil)
+    #expect(info.team?.rank == nil)
+    #expect(info.team?.mates.count == 4)
 }
