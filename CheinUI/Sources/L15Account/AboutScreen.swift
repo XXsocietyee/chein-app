@@ -20,6 +20,8 @@ struct AboutScreen: View {
     @State private var checking = false
     /// Live bundle facts, filing number and contact; nil keeps the prototype lines.
     @State private var live: L15SettingsAbout?
+    /// G6: 报告游戏问题 under the TestFlight games.
+    @State private var reportingGame = false
 
     init(state: String) {
         self.state = state
@@ -188,6 +190,10 @@ struct AboutScreen: View {
                 AccountRow(title: Self.gameTitle(page), value: C("本地试玩", "Local game"), systemImage: Self.gameSymbol(page), action: {
                     hub.go(CheinLink.to(page))
                 })
+            }
+            if let report = CheinGameReportEntry.sheet {
+                AccountRow(title: C("报告游戏问题", "Report a game problem"), systemImage: "exclamationmark.bubble.fill", action: { reportingGame = true })
+                    .sheet(isPresented: $reportingGame) { report(nil, hub.lang) }
             }
         }
     }
