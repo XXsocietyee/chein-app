@@ -4,7 +4,7 @@ import SwiftUI
 
 /// studio2-versions · 版本 (ui2-1222 spec `#vr` phone 1; HTML `proto/pages/studio2/zz-studio2-versions.js`).
 ///
-/// A large cover shows the selected version with its badge (上线中, 没上线, 以前的版本). Below it, the timeline, newest first:
+/// A large cover shows the selected version with its badge (上线中, 未上线, 以前的版本). Below it, the timeline, newest first:
 /// one row per version saying what changed; the filled dot is the live version and there is only ever one. Tapping a row
 /// changes the cover and the bottom button: the live version opens the results page, a returned version opens the review
 /// note, an older approved version offers 换回第 N 版 (a sheet that needs a reason). Putting a version back changes the
@@ -57,7 +57,8 @@ struct Studio2VersionsScreen: View {
             .sheet(item: $restoreTarget) { target in
                 Studio2VersionsRestoreSheet(store: store, versionID: target.id) { number in
                     restoredTick += 1
-                    AccessibilityNotification.Announcement(t("新开局的队伍玩第 \(number) 版", "New groups now play version \(number)")).post()
+                    // VoiceOver only: the moved live mark shows it on screen.
+                    AccessibilityNotification.Announcement(t("第 \(number) 版上线中", "Version \(number) is live")).post()
                 }
             }
             .sensoryFeedback(.success, trigger: restoredTick)
@@ -73,13 +74,13 @@ struct Studio2VersionsScreen: View {
         case .ready:
             if let version = store.selected { page(version) } else { loading }
         case .notOpen:
-            unavailable(title: t("版本", "Versions"), symbol: "clock", detail: t("这里还没开放", "Not open yet"),
+            unavailable(title: t("版本", "Versions"), symbol: "clock", detail: t("暂未开放", "Not open yet"),
                         action: t("返回", "Back")) { leave() }
         case .signedOut:
             unavailable(title: t("请先登录", "Sign in first"), symbol: "person.crop.circle", detail: nil,
                         action: t("登录", "Sign in")) { route = L18Route("login") }
         case .empty:
-            unavailable(title: t("还没有版本", "No versions yet"), symbol: "square.stack", detail: nil,
+            unavailable(title: t("暂无版本", "No versions"), symbol: "square.stack", detail: nil,
                         action: t("返回", "Back")) { leave() }
         case .failed:
             unavailable(title: t("读不到版本", "Unable to load versions"), symbol: "exclamationmark.triangle", detail: nil,
@@ -183,7 +184,7 @@ struct Studio2VersionsScreen: View {
         switch version.status {
         case .returned:
             let count = Studio2VersionsLogic.noteCount(version)
-            return count > 0 ? t("要改 \(count) 处", "\(count) to change") : t("被退回", "Returned")
+            return count > 0 ? t("\(count) 处待修改", "\(count) to revise") : t("被退回", "Returned")
         case .inReview:
             return t("审核中", "In review")
         case .approved:
@@ -308,7 +309,7 @@ struct Studio2VersionsCover: View {
     private var badgeText: String {
         switch badge {
         case .live: return t("上线中", "Live")
-        case .notLive: return t("没上线", "Not live")
+        case .notLive: return t("未上线", "Not live")
         case .older: return t("以前的版本", "Earlier version")
         }
     }
@@ -392,11 +393,11 @@ struct Studio2VersionsRestoreSheet: View {
     private var number: Int { store.version(versionID)?.number ?? 0 }
 
     private var fact: String {
-        if let live {
-            return t("新开局的队伍玩第 \(number) 版。正在玩的队伍继续玩完第 \(live) 版。",
-                     "New groups play version \(number). Groups already playing finish version \(live).")
+        if live != nil {
+            return t("新队伍使用第 \(number) 版，进行中的队伍不受影响。",
+                     "New groups use version \(number). Groups in progress are not affected.")
         }
-        return t("新开局的队伍玩第 \(number) 版。", "New groups play version \(number).")
+        return t("新队伍使用第 \(number) 版。", "New groups use version \(number).")
     }
 
     var body: some View {
@@ -418,7 +419,7 @@ struct Studio2VersionsRestoreSheet: View {
                     Text(t("原因", "Reason"))
                 } footer: {
                     if store.restoreFailed {
-                        Text(t("没能换回，再试一次", "Couldn't restore. Try again."))
+                        Text(t("未成功，请重试", "Failed. Try again"))
                     }
                 }
             }
