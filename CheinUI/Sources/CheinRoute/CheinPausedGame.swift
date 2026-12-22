@@ -58,14 +58,20 @@ public enum CheinGamePause {
         }
     }
 
+    /// Both orienteering pages load the same game, so one continues the other.
+    public static func game(of pageID: String) -> String {
+        pageID == "orient-world" ? "orienteering" : pageID
+    }
+
     /// True when the row of `pageID` should say 继续 / Continue.
     public static func continues(_ pageID: String, paused: String?) -> Bool {
-        paused != nil && paused == pageID
+        guard let paused else { return false }
+        return game(of: paused) == game(of: pageID)
     }
 
     /// The question to ask before opening `next`, or nil when opening it ends nothing.
     public static func switchPrompt(opening next: String, paused: String?) -> CheinCopy? {
-        guard let paused, paused != next, let opening = title(of: next), let ending = title(of: paused) else { return nil }
+        guard let paused, !continues(next, paused: paused), let opening = title(of: next), let ending = title(of: paused) else { return nil }
         return CheinCopy(
             zh: "打开「\(opening.zh)」会结束暂停中的「\(ending.zh)」。",
             en: "Opening \(opening.en) ends your paused \(ending.en) game."

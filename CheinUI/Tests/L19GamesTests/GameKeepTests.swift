@@ -37,8 +37,8 @@ import Testing
     #expect(!L19GameKeep.continues(kept: nil, keptOnScreen: false, keptBroken: false, opening: "city-fog", navPhase: nil))
     // another game
     #expect(!L19GameKeep.continues(kept: "monopoly", keptOnScreen: false, keptBroken: false, opening: "city-fog", navPhase: nil))
-    // orient-world and orienteering load the same file but are separate pages
-    #expect(!L19GameKeep.continues(kept: "orienteering", keptOnScreen: false, keptBroken: false, opening: "orient-world", navPhase: nil))
+    // orient-world and orienteering are the same game
+    #expect(L19GameKeep.continues(kept: "orienteering", keptOnScreen: false, keptBroken: false, opening: "orient-world", navPhase: nil))
     // the kept one is still on screen (a web view can only be in one place)
     #expect(!L19GameKeep.continues(kept: "city-fog", keptOnScreen: true, keptBroken: false, opening: "city-fog", navPhase: nil))
     // it failed: recover-web's reload must be fresh
