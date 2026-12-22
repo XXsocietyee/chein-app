@@ -151,13 +151,19 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   // kinds for the shader; a hidden item not found yet is always the cloth and nothing else
   const KIND = { kettle: 0, kettleGold: 0, lantern: 1, teapot: 2, vinyl: 3, steamer: 4, umbrella: 5, mooncake: 6 };
   // the list as the server orders it: found first (newest first), then the rest
-  const ORDER = ['c1', 'c2', 'c3', 'c5', 'c6', 'c7', 'c9', 'c8', 'c12', 'c10'];
+  const ORDER = ['c1', 'c2', 'c3', 'c5', 'c6', 'c7', 'c9', 'c8', 'x1', 'x2', 'x3', 'c12', 'c10'];
+  // three more not-found objects of 黄浦 (this page's samples only), so a shelf with more than five can be seen
+  const EXTRA = {
+    x1: { id: 'x1', art: 'teapot', name: '紫砂小壶', shop: '老城隍庙茶庄', d: '黄浦', rar: 'common' },
+    x2: { id: 'x2', art: 'steamer', name: '蟹粉小笼', shop: '南翔馒头店', d: '黄浦', rar: 'common' },
+    x3: { id: 'x3', art: 'lantern', name: '荷花灯', shop: '城隍庙灯笼铺', d: '黄浦', rar: 'common' },
+  };
   // districts with total and found exactly as sent; the page never counts them itself
-  const DISTRICTS = [{ name: '静安', total: 2, found: 1 }, { name: '黄浦', total: 5, found: 4 }, { name: '徐汇', total: 2, found: 1 }, { name: '虹口', total: 1, found: 0 }];
-  const CITIES = [{ id: 'sh', name: '上海', total: 10, found: 6 }, { id: 'hz', name: '杭州', total: 0, found: 0 }];
+  const DISTRICTS = [{ name: '静安', total: 2, found: 1 }, { name: '黄浦', total: 8, found: 4 }, { name: '徐汇', total: 2, found: 1 }, { name: '虹口', total: 1, found: 0 }];
+  const CITIES = [{ id: 'sh', name: '上海', total: 13, found: 6 }, { id: 'hz', name: '杭州', total: 0, found: 0 }];
   const day = (s) => String(s || '').split(' ')[0];
   const list = (none) => ORDER.map((id) => {
-    const it = SC.item(id);
+    const it = EXTRA[id] || SC.item(id);
     const hidden = it.rar === 'hidden';
     const f = !none && !!it.found;
     // what the page may know: a hidden item not found has only its hint
@@ -234,9 +240,11 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     if (x.hidden) return `${big('盖着的一件')}<div class="s">${esc(x.hint || '')}</div>`;
     return `${big('还没找到')}<button class="s"${at({ push: 'poi-detail', params: { name: x.shop } })}>在${esc(x.shop)}${I('chev', 16)}</button>`;
   };
+  // five on a row; every row stands on its own board
+  const rows = (g) => { const out = []; for (let i = 0; i < g.length; i += 5) out.push(g.slice(i, i + 5)); return out; };
   const shelves = (L) => DISTRICTS.map((d) => {
     const g = L.map((x, i) => [x, i]).filter(([x]) => x.d === d.name);
-    return `<div class="scc2-shf" data-d="${esc(d.name)}"><h4 aria-label="${esc(d.name)}，找到 ${d.found} 件，一共 ${d.total} 件">${esc(d.name)}<em>${d.found} / ${d.total}</em></h4><div class="scc2-rwx">${g.map(([x, i]) => `<button data-i="${i}" class="${x.f ? 'f' : ''}" aria-pressed="false" aria-label="${esc(label(x))}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div></div>`;
+    return `<div class="scc2-shf" data-d="${esc(d.name)}"><h4 aria-label="${esc(d.name)}，找到 ${d.found} 件，一共 ${d.total} 件">${esc(d.name)}<em>${d.found} / ${d.total}</em></h4>${rows(g).map((row) => `<div class="scc2-rwx">${row.map(([x, i]) => `<button data-i="${i}" class="${x.f ? 'f' : ''}" aria-pressed="false" aria-label="${esc(label(x))}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div>`).join('')}</div>`;
   }).join('');
   const skeleton = () => [5, 3].map((n) => `<div class="scc2-shf scc2-sk" aria-hidden="true"><h4><i></i><i></i></h4><div class="scc2-rwx">${'<span><i></i></span>'.repeat(n)}</div></div>`).join('');
   const SH = CITIES[0];
@@ -245,7 +253,9 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   const SEL = { normal: null, district: null, silhouette: 'c8', covered: 'c9' };
   function render(state, params) {
     if (state === 'loading') return shell('em', `<div class="scc2-tx" aria-live="polite"><div class="scc2-spin" role="progressbar" aria-label="正在加载"></div></div><div class="scc2-shs">${skeleton()}</div>`);
-    if (state === 'error') return shell('em lk', `<div class="scc2-tx">${big('没有加载出来')}<div class="s">检查网络后再试</div></div><div class="scc2-bot"><button class="scc2-wb" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`);
+    if (state === 'error') return shell('em lk', `<div class="scc2-tx">${big('没有加载出来')}</div><div class="scc2-bot"><button class="scc2-wb" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`);
+    // only when the phone is offline does the page say so; every other failure is 没有加载出来 and 重试
+    if (state === 'offline') return shell('em lk', `<div class="scc2-tx">${big('没有加载出来')}<div class="s">检查网络后再试</div></div><div class="scc2-bot"><button class="scc2-wb" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`);
     if (state === 'signed-out') return shell('em', `<div class="scc2-tx">${big('登录后看收藏')}<div class="s">在店里收下的东西都站在这里</div></div><div class="scc2-bot"><button class="scc2-wb"${at({ push: 'login' })}>登录</button></div>`);
     if (state === 'not-open') return shell('em lk', `<div class="scc2-tx">${big('还没开放')}<div class="s">收藏品还没上线</div></div><div class="scc2-bot"><button class="scc2-wb"${at({ back: '' })}>返回</button></div>`);
     if (state === 'no-shops') { const c = CITIES[1]; return shell('em', `<div class="scc2-tx">${big('这里还没有收藏品')}<div class="s">${esc(c.name)}还没有店参加</div></div><div class="scc2-bot"><button class="scc2-wb" data-sc="scc2-city">换城市</button></div>`, { city: c }); }
@@ -317,7 +327,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 
   P.page({
     id: 'sc-collection', title: '我的城市收藏', area: '收藏品 · 玩家', route: null,
-    states: ['normal', 'district', 'empty', 'loading', 'error', 'signed-out', 'not-open', 'silhouette', 'covered', 'no-shops'],
+    states: ['normal', 'district', 'empty', 'loading', 'error', 'offline', 'signed-out', 'not-open', 'silhouette', 'covered', 'no-shops'],
     nav: false, large: false, dockHide: true,
     render: ({ state, params }) => render(state, params || {}),
     bind: (root, ctx) => bind(root, ctx),
