@@ -458,6 +458,8 @@ struct U3ChannelChatDirectComposer: View {
     let onPlus: (() -> Void)?
     let onSend: () -> Void
     let onCancelBar: () -> Void
+    /// What ＋ offers, for VoiceOver, when it is not the full set.
+    var plusLabel: String? = nil
 
     private var ready: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -481,7 +483,7 @@ struct U3ChannelChatDirectComposer: View {
             }
             HStack(alignment: .bottom, spacing: 8) {
                 if let onPlus {
-                    CheinRoundButton(systemName: "plus", label: lang == .en ? "Send a photo, place or route" : "发送图片、位置或路线", action: onPlus)
+                    CheinRoundButton(systemName: "plus", label: plusLabel ?? (lang == .en ? "Send a photo, place or route" : "发送图片、位置或路线"), action: onPlus)
                 }
                 HStack(alignment: .bottom, spacing: 6) {
                     TextField(lang == .en ? "Message…" : "发消息…", text: $draft, axis: .vertical)
