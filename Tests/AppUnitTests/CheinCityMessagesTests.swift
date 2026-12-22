@@ -1,0 +1,160 @@
+import XCTest
+import CheinRoute
+import L19Games
+#if canImport(QuestifyApp)
+@testable import QuestifyApp
+#else
+@testable import Questify
+#endif
+
+/// Lane city-messages (BRIEF-5): which state the 消息 screen shows, fill without and with the channel, the draft kept,
+/// and the quick phrases.
+@MainActor
+final class CheinCityMessagesTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func team(minutes: Double = 102, conversation: Int = 77) -> L19CityTeam {
+        L19CityTeam(teamID: 5, conversationID: conversation, isLeader: true, count: 3, code: nil,
+                    expiresAt: now.addingTimeInterval(minutes * 60))
+    }
+
+    // MARK: State
+
+    func testSignedOutWinsOverEverything() {
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: false, available: true, team: team(), teamGone: false, now: now), .signedOut)
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: false, available: false, team: nil, teamGone: false, now: now), .signedOut)
+    }
+
+    func testSwitchOffShowsOnlyRecentConversations() {
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: true, available: false, team: nil, teamGone: false, now: now), .recent)
+        // The team chat stays behind `available`, even when a team is still known.
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: true, available: false, team: team(), teamGone: false, now: now), .recent)
+    }
+
+    func testNoTeam() {
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: true, available: true, team: nil, teamGone: false, now: now), .noTeam)
+    }
+
+    func testTeam() {
+        let t = team()
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: true, available: true, team: t, teamGone: false, now: now), .team(t))
+    }
+
+    func testTeamEnded() {
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: true, available: true, team: team(minutes: 0), teamGone: false, now: now), .teamEnded)
+        XCTAssertEqual(CheinCityMessagesRules.state(signedIn: true, available: true, team: nil, teamGone: true, now: now), .teamEnded)
+    }
+
+    // MARK: Draft kept
+
+    func testChatIdentityStaysForTheSameConversation() {
+        let a = CheinCityMessagesRules.state(signedIn: true, available: true, team: team(minutes: 100), teamGone: false, now: now)
+        // Thirty seconds later (Story and back, a second fill): the same chat, so its draft is still there.
+        let b = CheinCityMessagesRules.state(signedIn: true, available: true, team: team(minutes: 99.5), teamGone: false, now: now)
+        XCTAssertEqual(CheinCityMessagesRules.chatIdentity(a), 77)
+        XCTAssertEqual(CheinCityMessagesRules.chatIdentity(a), CheinCityMessagesRules.chatIdentity(b))
+        XCTAssertNil(CheinCityMessagesRules.chatIdentity(.noTeam))
+    }
+
+    func testSecondFillKeepsTheMessagesScreen() {
+        let shell = CheinCityShell.shared
+        CheinCityScreens.fill(available: false, shell: shell)
+        XCTAssertNotNil(shell.slots)
+        let visit = CheinCityShell.Visit(pageID: "orienteering", lang: .zh, show: { _ in })
+        let before = String(describing: type(of: shell.slots!.messages(visit)))
+        CheinCityScreens.fill(available: true, shell: shell)
+        let after = String(describing: type(of: shell.slots!.messages(visit)))
+        XCTAssertEqual(before, after)
+    }
+
+    // MARK: Fill
+
+    func testFillWithoutChannel() {
+        XCTAssertEqual(CheinCityScreensRules.parts(available: false), .init(channel: false, notice: false))
+        CheinCityScreens.fill(available: false)
+        XCTAssertNil(CheinCityShell.shared.slots?.channel)
+        XCTAssertNil(CheinCityShell.shared.slots?.notice)
+    }
+
+    func testFillWithChannel() {
+        XCTAssertEqual(CheinCityScreensRules.parts(available: true), .init(channel: true, notice: true))
+        CheinCityScreens.fill(available: true)
+        XCTAssertNotNil(CheinCityShell.shared.slots?.channel)
+        XCTAssertNotNil(CheinCityShell.shared.slots?.notice)
+        CheinCityScreens.fill(available: false)
+    }
+
+    // MARK: Strip
+
+    func testTimeLeft() {
+        XCTAssertEqual(CheinCityMessagesRules.timeLeft(minutes: 102).zh, "还剩 1 小时 42 分")
+        XCTAssertEqual(CheinCityMessagesRules.timeLeft(minutes: 120).zh, "还剩 2 小时")
+        XCTAssertEqual(CheinCityMessagesRules.timeLeft(minutes: 9).en, "9 min left")
+        XCTAssertEqual(CheinCityMessagesRules.timeLeft(minutes: -3).zh, "还剩 0 分")
+    }
+
+    func testFacesAreOnlyRealPeople() {
+        let mate = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .team, invite: .inYourTeam)
+        let other = L19CityPerson(personRef: "r2", nickname: "路人", avatar: nil, relation: .none, invite: .canInvite)
+        XCTAssertEqual(CheinCityMessagesRules.faces(team: team(), people: [mate, other], me: "我"), ["阿", "我"])
+        XCTAssertEqual(CheinCityMessagesRules.faces(team: team(), people: [], me: nil), [])
+    }
+
+    func testRecentLeavesOutRequestsAndSortsNewestFirst() {
+        let old = CheinCityMessagesConversation(id: 1, title: .init(zh: "a", en: "a"), lastAt: now, unread: 0, isRequest: false, peerID: 9)
+        let new = CheinCityMessagesConversation(id: 2, title: .init(zh: "b", en: "b"), lastAt: now.addingTimeInterval(60), unread: 1, isRequest: false, peerID: nil)
+        let request = CheinCityMessagesConversation(id: 3, title: .init(zh: "c", en: "c"), lastAt: now.addingTimeInterval(120), unread: 1, isRequest: true, peerID: nil)
+        XCTAssertEqual(CheinCityMessagesRules.recent([old, request, new]).map(\.id), [2, 1])
+        XCTAssertEqual(old.params, ["conversation": "1", "peer": "u9"])
+    }
+
+    // MARK: Phrases
+
+    func testPhraseCatalogueDecoding() {
+        let data = Data(#"{"code":0,"data":{"phrases":[{"phraseId":1,"text":"准备好了","textEn":"Ready"},{"phraseId":"wait","text":"等我一下"},{"phraseId":1,"text":"dup"},{"text":"no id"},{"phraseId":"x"}]}}"#.utf8)
+        let phrases = CheinCityPhrasesDecode.phrases(data)
+        XCTAssertEqual(phrases?.map(\.id), ["1", "wait"])
+        XCTAssertEqual(phrases?.first?.number, 1)
+        XCTAssertEqual(phrases?.first?.text(english: true), "Ready")
+        XCTAssertEqual(phrases?.last?.text(english: true), "等我一下")
+        XCTAssertEqual(CheinCityPhrasesDecode.phrases(Data("[]".utf8)), [])
+        XCTAssertNil(CheinCityPhrasesDecode.phrases(Data("nope".utf8)))
+    }
+
+    #if DEBUG
+    func testEmptyCatalogueLeavesTheRowOut() async {
+        let sample = CheinCityPhrasesSample()
+        sample.catalogue = .success([])
+        let model = CheinCityMessagesPhrases(data: sample)
+        await model.load()
+        XCTAssertTrue(model.phrases.isEmpty)
+    }
+
+    func testSameRequestIDAfterATimeout() async {
+        let sample = CheinCityPhrasesSample()
+        let model = CheinCityMessagesPhrases(data: sample)
+        await model.load()
+        let phrase = model.phrases[0]
+        sample.answer = .timeout
+        await model.send(phrase, team: team())
+        XCTAssertEqual(model.failed, phrase.id)
+        sample.answer = .sent
+        await model.send(phrase, team: team())
+        XCTAssertEqual(sample.sent.count, 2)
+        XCTAssertEqual(sample.sent[0].requestID, sample.sent[1].requestID)
+        XCTAssertNil(model.failed)
+        // Sent: the next tap is a new request.
+        XCTAssertNotEqual(model.requestID(for: phrase), sample.sent[1].requestID)
+        XCTAssertEqual(model.sentTick, 2)
+    }
+
+    func testTeamGoneRemovesTheRow() async {
+        let sample = CheinCityPhrasesSample()
+        let model = CheinCityMessagesPhrases(data: sample)
+        await model.load()
+        sample.answer = .failed(.gone)
+        await model.send(model.phrases[0], team: team())
+        XCTAssertTrue(model.phrases.isEmpty)
+    }
+    #endif
+}
