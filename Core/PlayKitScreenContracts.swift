@@ -479,6 +479,47 @@ public enum PlayKitReferenceImage {
     }
 }
 
+/// r17-L19: where the answer comes from, set per station by the author (root `answerSource` of the kit config).
+/// The server sends only `onsite`, `knowledge` or `story`, on the run view's `playKit` (and the template projection).
+/// It is a label, not part of judging. Missing or unknown values show nothing, like the mini program's stage.
+public enum PlayKitAnswerSource: String, Equatable, CaseIterable {
+    case onsite, knowledge, story
+
+    /// Reads the kit segment first, then the run's `playKit` root, the same order as the mini program's `pickPlayKit`.
+    public static func resolve(segment: PlayWireValue, playKit: PlayWireValue) -> PlayKitAnswerSource? {
+        for value in [segment["answerSource"], playKit["answerSource"]] {
+            if let raw = value.text, let source = PlayKitAnswerSource(rawValue: raw) { return source }
+        }
+        return nil
+    }
+
+    /// Same words as the mini program: 现场观察 / 知识题 / 线索推理.
+    public var title: String {
+        switch self {
+        case .onsite: return W8Text.t("现场观察", "Look on site")
+        case .knowledge: return W8Text.t("知识题", "General knowledge")
+        case .story: return W8Text.t("线索推理", "From the clues")
+        }
+    }
+
+    /// One line for VoiceOver that says what the label means for the player.
+    public var accessibilityHint: String {
+        switch self {
+        case .onsite: return W8Text.t("答案要在现场看", "The answer is something you can see here")
+        case .knowledge: return W8Text.t("不在现场也能答", "You can answer this without being here")
+        case .story: return W8Text.t("答案在故事线索里", "The answer is in the story's clues")
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .onsite: return "eye"
+        case .knowledge: return "book"
+        case .story: return "magnifyingglass"
+        }
+    }
+}
+
 extension PlayKitInputContract {
     public static func imagePoint(x: Double, y: Double, viewWidth: Double, viewHeight: Double, imageWidth: Double, imageHeight: Double) -> (Double, Double)? {
         guard [x,y,viewWidth,viewHeight,imageWidth,imageHeight].allSatisfy(\.isFinite), viewWidth > 0, viewHeight > 0, imageWidth > 0, imageHeight > 0 else { return nil }

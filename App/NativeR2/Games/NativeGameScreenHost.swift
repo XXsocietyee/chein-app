@@ -160,6 +160,7 @@ extension PlayKitScreen {
                 Text(verbatim: eyebrow).font(.footnote).foregroundStyle(.secondary)
                     .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
             }
+            if let source = answerSource { PlayKitAnswerSourceLabel(source: source, kind: kind) }
             if !projection.title.isEmpty {
                 Text(verbatim: projection.title).font(.title2.bold())
                     .fixedSize(horizontal: false, vertical: true)
