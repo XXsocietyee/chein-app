@@ -7,7 +7,7 @@
    and the quick phrases the server's catalogue returns, sent to the whole team; chips wrap, no sideways row.
    No team: 还没有队伍 + 找人一起玩. Switch off: only the recent conversations; a tap opens im-chat. Signed out: sign in.
    Pet: lane city-pet's page (`city-pet`, mounted through Proto.cityPet). Channel: lane city-channel's page
-   (`city-channel`), opened as a full-height sheet when it is registered; until then the framework says it is missing.
+   (`city-channel`, #761), opened by its page id.
    Native: App/CheinCityScreens.swift, App/CheinCityMessages*.swift (#763). */
 (function (P) {
   'use strict';
@@ -109,9 +109,9 @@
   const TEAM_STATES = ['normal', 'messages', 'no-phrases', 'phrase-failed'];
   const NO_CHANNEL = ['switch-off', 'no-conversations', 'signed-out', 'loading', 'error'];
   const channelOn = (state) => NO_CHANNEL.indexOf(state) < 0;
-  const channelPage = () => !!P.pages['city-channel'];
-  // the channel as a full-height sheet when lane city-channel registered it; otherwise the framework's "missing" toast
-  const openChannelAttr = () => (channelPage() ? `data-sheet="__page:city-channel" data-full` : `data-push="city-channel"`);
+  // lane city-channel's page by its id (#761). It draws its own full-height sheet look and Close, and its styles belong to
+  // its own page, so it is opened as that page, not rendered inside a framework sheet.
+  const openChannelAttr = () => `data-push="city-channel"`;
 
   function timeLeft(m) {
     const h = Math.floor(m / 60), r = m % 60;
