@@ -347,7 +347,16 @@ private let people = [
     #expect(source.sentIDs[1] == first)
 
     // A new stop after 继续走 is a new message.
-    #expect(await store.resume())
+    let resumed = await store.resume()
+    #expect(resumed)
     await store.sendStop()
     #expect(source.sentIDs.last != first)
+}
+
+@Test func leadGroupCountAgainAsksWhenSomebodyIsCounted() {
+    var roll = LeadGroupRoll(people: people)
+    #expect(roll.resetNeedsConfirm(.gather))       // the self check-ins are counted
+    #expect(!roll.resetNeedsConfirm(.stop))        // nobody yet: no question
+    roll.toggle("a", in: .stop)
+    #expect(roll.resetNeedsConfirm(.stop))
 }

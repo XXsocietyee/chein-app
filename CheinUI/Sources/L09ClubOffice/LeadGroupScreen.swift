@@ -375,6 +375,7 @@ struct LeadGroupRollView: View {
     @ObservedObject var store: LeadGroupStore
     let onDone: () -> Void
     @State private var asking = false
+    @State private var askingReset = false
     @State private var doneTick = 0
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
@@ -409,6 +410,18 @@ struct LeadGroupRollView: View {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(store.roll.people) { person in faceButton(person) }
                 }
+                // On the grid, not the page: one confirmation dialog per view.
+                .confirmationDialog(
+                    CheinCopy(zh: "重新点这一次？", en: "Count again?").text(lang),
+                    isPresented: $askingReset,
+                    titleVisibility: .visible
+                ) {
+                    Button(CheinCopy(zh: "重新点", en: "Count again").text(lang), role: .destructive) { store.reset() }
+                    Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
+                } message: {
+                    Text(CheinCopy(zh: "已点的 \(store.roll.present(store.count)) 个人会清空",
+                                   en: "The \(store.roll.present(store.count)) people counted will be cleared").text(lang))
+                }
                 .padding(.horizontal, 12)
                 .padding(.top, 20)
             }
@@ -428,7 +441,7 @@ struct LeadGroupRollView: View {
                     }
                     .disabled(missing.isEmpty)
                     Button {
-                        store.reset()
+                        if store.roll.resetNeedsConfirm(store.count) { askingReset = true } else { store.reset() }
                     } label: {
                         Label(CheinCopy(zh: "重新点这一次", en: "Count again").text(lang), systemImage: "arrow.counterclockwise")
                     }

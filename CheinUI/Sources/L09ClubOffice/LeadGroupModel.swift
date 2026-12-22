@@ -137,6 +137,11 @@ public struct LeadGroupRoll: Sendable, Equatable {
         here[count] = count == .gather ? Set(people.filter(\.selfCheckedIn).map(\.id)) : []
     }
 
+    /// 重新点这一次 clears a whole count: ask first when somebody is already counted.
+    public func resetNeedsConfirm(_ count: LeadGroupCount) -> Bool {
+        present(count) > 0
+    }
+
     /// Re-applies a change the server has not taken yet, after a reload.
     public mutating func apply(_ change: LeadGroupChange) {
         switch change {
