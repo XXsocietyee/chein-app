@@ -173,7 +173,7 @@ private let people = [
     #expect(LeadGroupEmergency.numbers(region: "").isEmpty)
     // Every number in the table is digits only.
     for (_, list) in LeadGroupEmergency.table {
-        for n in list { #expect(n.digits.allSatisfy(\.isNumber)) }
+        for n in list { #expect(n.digits.allSatisfy { $0.isNumber }) }
     }
 }
 
@@ -184,7 +184,7 @@ private let people = [
     #expect(LeadGroupEmergency.needsLocalLine(region: "BR"))
     #expect(!LeadGroupEmergency.needsLocalLine(region: "CN"))
     #expect(LeadGroupEmergency.localLine.zh == "拨当地的急救电话")
-    #expect(!LeadGroupEmergency.localLine.zh.contains(where: \.isNumber))
+    #expect(!LeadGroupEmergency.localLine.zh.contains { $0.isNumber })
 }
 
 @Test func leadGroupTelURLKeepsDigitsOnly() {
