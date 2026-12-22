@@ -106,25 +106,7 @@ import SwiftUI
                 }
             }
         }
-        let quests = snapshot.helpQuests
-        if !quests.isEmpty {
-            Section("playTeam.quests") {
-                ForEach(quests) { row in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: row.title)
-                            if !row.statusText.isEmpty { Text(verbatim: row.statusText).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                        }
-                        Spacer()
-                        Button("playTeam.hint") { openHelp(snapshot, questKey: row.contentId) }
-                            .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
-                            .disabled(help != nil)
-                            .accessibilityLabel(Text("playTeam.hint.a11y \(row.title)"))
-                            .accessibilityIdentifier("playTeam.hint.\(row.contentId)")
-                    }
-                }
-            }
-        }
+        PlayTeamHelpQuestSection(quests: snapshot.helpQuests, busy: help != nil) { openHelp(snapshot, questKey: $0) }
         tradeSection(snapshot)
         if !bag.clues.isEmpty {
             Section("playx.backpack.tab.clues") {
@@ -198,6 +180,64 @@ import SwiftUI
         case .genericNumber: return Text("playx.backpack.genericNumber")
         case .genericSupply: return Text("playx.backpack.genericSupply")
         }
+    }
+}
+
+/// QUEST rows that carry the shared 「提示」 (`snapshot.helpQuests`). Nothing without one.
+@MainActor struct PlayTeamHelpQuestSection: View {
+    let quests: [PlayThemeGameplayActionRow]
+    let busy: Bool
+    let open: (String) -> Void
+    var body: some View {
+        if !quests.isEmpty {
+            Section("playTeam.quests") {
+                ForEach(quests) { row in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: row.title)
+                            if !row.statusText.isEmpty { Text(verbatim: row.statusText).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                        }
+                        Spacer()
+                        Button("playTeam.hint") { open(row.contentId) }
+                            .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
+                            .disabled(busy)
+                            .accessibilityLabel(Text("playTeam.hint.a11y \(row.title)"))
+                            .accessibilityIdentifier("playTeam.hint.\(row.contentId)")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// r17-L18 on the L19 station page: the team run's shared hints, with the team cooldown, where a playkit station is
+/// played. The read and the sheet live on the page's stable host; the rows are drawn by `PlayTeamHelpQuestSection`.
+@MainActor struct PlayStationTeamHelp: ViewModifier {
+    let gap: PlayRuntimeGapProduction?
+    @Binding var snapshot: PlayTeamBackpackSnapshot?
+    @Binding var flow: PlayCoopHelpFlow?
+    private struct SheetID: Identifiable { let id: String }
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: gap?.activityID) { await reload() }
+            .cySheet(item: Binding(get: { flow.map { SheetID(id: $0.questKey) } }, set: { if $0 == nil { close() } })) { _ in
+                if let flow {
+                    PlayCoopHelpSheet(flow: flow) { close() }
+                        .cyDomainSheet(detents: [.half, .full])
+                }
+            }
+    }
+
+    private func reload() async {
+        guard let gap, let activityID = gap.activityID, let client = gap.client() else { snapshot = nil; return }
+        if case .loaded(let next) = await PlayTeamBackpackRead.read(client: client, activityID: activityID) { snapshot = next } else { snapshot = nil }
+    }
+
+    private func close() {
+        guard let open = flow, open.busyLevel == nil, !open.isBusy else { return }
+        flow = nil
+        if open.finished { Task { await reload() } }
     }
 }
 

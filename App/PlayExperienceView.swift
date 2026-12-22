@@ -1886,6 +1886,10 @@ struct PlayThemeMusicKey: Equatable {
     var opensHelp = false
     /// MP p03 「线索册」 (index.wxml:1261; index.js:4050-4058): the theme backpack; nil hides the entry.
     var openClues: (() -> Void)? = nil
+    /// r17-L18: team run hints with the shared cooldown (`PlayStationTeamHelp`). Nil on the play page, whose team backpack has them.
+    var teamHelpGap: PlayRuntimeGapProduction? = nil
+    @State private var teamHelpSnapshot: PlayTeamBackpackSnapshot?
+    @State private var teamHelpFlow: PlayCoopHelpFlow?
     @State private var helpOpenedOnce = false
     /// MP index.js:4139-4151, 7616-7625: the wrong-answer cooldown and the count of server-judged wrong answers.
     @State private var cooldown = PlayKitCooldownTicker()
@@ -2014,6 +2018,7 @@ struct PlayThemeMusicKey: Equatable {
 
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
+            .modifier(PlayStationTeamHelp(gap: teamHelpGap, snapshot: $teamHelpSnapshot, flow: $teamHelpFlow))
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
             .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
     }
@@ -2360,6 +2365,14 @@ struct PlayThemeMusicKey: Equatable {
                             if !Task.isCancelled { help?.noteIdleReached() }
                         }
                 }
+            }
+        }
+        if let teamHelpSnapshot, let teamHelpGap {
+            PlayTeamHelpQuestSection(quests: teamHelpSnapshot.helpQuests, busy: teamHelpFlow != nil) { questKey in
+                let flow = PlayCoopHelpFlow(activityID: teamHelpSnapshot.activityID, cooperation: teamHelpSnapshot.cooperation, questKey: questKey,
+                                            client: { teamHelpGap.client() })
+                teamHelpFlow = flow
+                Task { await flow.open() }
             }
         }
         if !helpEnabled, !skippedHere, let extra = model.extras[nodeID], extra.hintLocked == true || extra.puzzleScoring == true {
@@ -3447,7 +3460,8 @@ struct PlayLeadGatherAvatars: View {
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                     spatialApproval: session.playKitSpatialApproval,
                     makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) },
-                    opensHelp: opensHelp)
+                    opensHelp: opensHelp,
+                    teamHelpGap: PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")

@@ -60,6 +60,9 @@ public struct L19FinishRecord: Sendable, Equatable {
     public let endingQuote: String?
     public let stamps: [L19FinishStamp]
     public let topicID: Int?
+    /// r17-L18: cleared with at least three scored stops, all at 100, none skipped or revealed.
+    public let flawless: Bool
+
     /// r17 L12, all from the server's report of a completed run: S / A / B, and the puzzle score behind it.
     public let grade: String?
     public let gradePercent: Int?
@@ -71,7 +74,7 @@ public struct L19FinishRecord: Sendable, Equatable {
     public init(outcome: Outcome, dateText: String?, stationsText: String?, elapsedText: String?, score: Int?, rank: Int?,
                 earnedXP: Int?, medalName: String?, endingQuote: String?, stamps: [L19FinishStamp], topicID: Int?,
                 grade: String? = nil, gradePercent: Int? = nil, grid: [L19FinishCell] = [], gridText: String? = nil,
-                endings: [L19FinishEnding] = []) {
+                endings: [L19FinishEnding] = [], flawless: Bool = false) {
         self.outcome = outcome
         self.dateText = dateText
         self.stationsText = stationsText
@@ -88,6 +91,7 @@ public struct L19FinishRecord: Sendable, Equatable {
         self.grid = grid
         self.gridText = gridText
         self.endings = endings
+        self.flawless = flawless
     }
 }
 
@@ -200,6 +204,7 @@ struct L19FinishRecordView: View {
                         L19Stat(value: "\(score)", label: L19Copy.puzzleScore.text(lang))
                     }
                 }
+                L19FestivalLine()
                 if let grade = record.grade {
                     L19Card {
                         HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
@@ -215,8 +220,12 @@ struct L19FinishRecordView: View {
                 if let text = record.gridText, !record.grid.isEmpty {
                     L19FinishGrid(cells: record.grid, text: text)
                 }
-                if record.earnedXP != nil || record.medalName != nil || record.rank != nil {
+                if record.earnedXP != nil || record.medalName != nil || record.rank != nil || record.flawless {
                     L19Card {
+                        if record.flawless {
+                            L19Text(text: L19RunCopy.flawless.text(lang), style: .body, weight: .semibold)
+                                .accessibilityIdentifier("play.finish.flawless")
+                        }
                         if let xp = record.earnedXP, xp > 0 {
                             L19Text(text: lang == .en ? "Explore +\(xp)" : "探索值 +\(xp)", style: .body, weight: .semibold)
                         }
