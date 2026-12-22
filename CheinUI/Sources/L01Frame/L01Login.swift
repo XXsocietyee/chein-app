@@ -302,7 +302,9 @@ public struct L01SignInForm: View {
     @ViewBuilder private var dock: some View {
         if codeStep {
             CheinCapsuleButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), isLoading: signingIn) { gate(.phone) }
-                .disabled(code.wrappedValue.count != 6 || !phoneValid || channel?.phoneEnabled == false || channel?.authenticated == true)
+                // Reference login@code-error: 登录 dims while the wrong-code message shows (fixture; live errors clear on edit).
+                .disabled(code.wrappedValue.count != 6 || !phoneValid || channel?.phoneEnabled == false || channel?.authenticated == true
+                          || (channel == nil && errorLine != nil))
                 .accessibilityIdentifier("auth.signIn")
             CheinCapsuleButton(CheinCopy(zh: "更换手机号", en: "Change number").text(lang), kind: .secondary) {
                 code.wrappedValue = ""
