@@ -7456,7 +7456,7 @@ final class AppSession: ObservableObject {
         defer { restorationFinished = true; synchronizeAccountMarketingEntry() }
         guard let accountSessionService, accountSessionService.storageScope == storageScope else { return }
         if sessionDefaults.bool(forKey:restoreBlockedKey) {
-            try? vault.clear()
+            try? vault.clear(); noteWidgetOwner(nil)
             return
         }
         invalidateInvoiceLaunch()
@@ -7474,7 +7474,7 @@ final class AppSession: ObservableObject {
                !sessionDefaults.bool(forKey: restoreBlockedKey) { sessionRestorationRetry.offer() }
         }
         do {
-            guard let saved=try vault.read() else { retryableRestoration = false; return }
+            guard let saved=try vault.read() else { retryableRestoration = false; noteWidgetOwner(nil); return }
             let restored=try await accountSessionService.currentAccount(token:saved,storedRole:storedRoles?.read())
             guard !Task.isCancelled, gate.isCurrent(operation) else { return }
             retryableRestoration = false
@@ -7489,7 +7489,7 @@ final class AppSession: ObservableObject {
             if SessionRestorationRetryPolicy.isUnreadableKeychainAtLaunch(error) { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
@@ -7589,7 +7589,7 @@ final class AppSession: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true, forKey: restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             errorKey = Self.messageKey(for: error)
