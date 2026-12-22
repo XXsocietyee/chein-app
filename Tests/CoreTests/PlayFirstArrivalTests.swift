@@ -5,6 +5,7 @@ import FoundationNetworking
 @testable import QuestifyCore
 
 /// r17 #6 first-run arrival, mirrored from the mini program (`tests/unit/r17-l06-first-arrival.test.js`).
+@available(macOS 14.0, *)
 @MainActor final class PlayFirstArrivalTests: XCTestCase {
     private func snapshot(mode: Int = 1, extra: String = "", nodes: String) throws -> PlaySnapshot {
         try PlaySnapshot(scope: .activity(41), result: JSONDecoder().decode(PlayNodesResult.self, from: Data("""

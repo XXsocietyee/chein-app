@@ -1032,7 +1032,7 @@ final class L19Session: ObservableObject {
     }
 
     /// recover-permission behind the start: turning location on comes first, the start needs it.
-    var permissionStopIsStart: Bool { closedStationID.flatMap(liveStation)?.start == true }
+    var permissionStopIsStart: Bool { closedStationID.flatMap { liveStation($0) }?.start == true }
 
     func openLiveStop(_ id: Int) {
         liveNotice = nil
