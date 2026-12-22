@@ -172,7 +172,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const st = document.createElement('style'); st.id = 'scc2-css';
     st.textContent = `
 .scc2{position:absolute;inset:0;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;-webkit-user-select:none;user-select:none}
-.scc2 button{font:inherit;-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.scc2 button{font-family:inherit;-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .scc2 button:active{transform:scale(.97)}
 .scc2 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .scc2-top{position:absolute;left:16px;right:16px;top:58px;z-index:7;display:flex;justify-content:space-between}
@@ -207,9 +207,9 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 .scc2-shf button.f:before{content:"";position:absolute;left:2px;right:2px;bottom:2px;height:58px;background:radial-gradient(50% 70% at 50% 100%,rgba(255,255,255,.15),rgba(255,255,255,0));pointer-events:none}
 .scc2-shf button[aria-pressed=true]:after{content:"";position:absolute;left:15px;right:15px;bottom:5px;height:4px;border-radius:2px;background:#fff;z-index:2;box-shadow:0 0 15px 1px rgba(255,255,255,.75)}
 .scc2-shf button[aria-pressed=true] canvas,.scc2-shf button[aria-pressed=true] .scc2-flat{transform:translateY(-6px)}
-.scc2-shf.sk .scc2-rwx span{height:88px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px}
-.scc2-shf.sk .scc2-rwx span i{width:44px;height:52px;border-radius:12px 12px 4px 4px;background:#1c1c1e}
-.scc2-shf.sk h4 i{display:block;width:44px;height:16px;border-radius:6px;background:#1c1c1e}
+.scc2-shf.scc2-sk .scc2-rwx span{height:88px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px}
+.scc2-shf.scc2-sk .scc2-rwx span i{width:44px;height:52px;border-radius:12px 12px 4px 4px;background:#1c1c1e}
+.scc2-shf.scc2-sk h4 i{display:block;width:44px;height:16px;border-radius:6px;background:#1c1c1e}
 .scc2-flat{display:inline-grid;place-items:center;width:var(--s);height:var(--s);transition:transform .3s cubic-bezier(.2,.9,.25,1.2)}
 .scc2-flat svg{width:100%;height:100%;display:block}
 .scc2-flat .sc-stk{--s:100%!important;width:100%;height:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
@@ -226,7 +226,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   /* ---------- pieces ---------- */
   const top = () => `<div class="scc2-top"><button class="scc2-xb" aria-label="返回"${at({ back: '' })}>${I('back', 21)}</button><button class="scc2-xb" aria-label="收藏品是什么"${at({ sheet: 'scp-about' })}>${I('info', 21)}</button></div>`;
   const cityBtn = (c) => `<button class="scc2-cty" data-sc="scc2-city" aria-label="${esc(c.name)}，找到 ${c.found} 件，一共 ${c.total} 件，换城市">${esc(c.name)}<em>${c.found} / ${c.total}</em>${I('down', 16)}</button>`;
-  const shell = (cls, body, o) => `<div class="scc2${cls ? ' ' + cls : ''}" data-scc2>${'<div class="scc2-lamp" aria-hidden="true"></div>'}${top()}${o && o.city ? cityBtn(o.city) : ''}<div class="scc2-ped" aria-hidden="true"></div>${body}</div>`;
+  const shell = (cls, body, o) => `<div class="scc2${cls ? ' ' + cls : ''}" data-scc2 translate="no">${'<div class="scc2-lamp" aria-hidden="true"></div>'}${top()}${o && o.city ? cityBtn(o.city) : ''}<div class="scc2-ped" aria-hidden="true"></div>${body}</div>`;
   const big = (txt) => `<div class="n" role="heading" aria-level="1">${txt}</div>`;
   const words = (x) => {
     if (!x) return `${big('还没有收藏')}<div class="s">找到第一件，它就站在这里</div>`;
@@ -238,7 +238,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const g = L.map((x, i) => [x, i]).filter(([x]) => x.d === d.name);
     return `<div class="scc2-shf" data-d="${esc(d.name)}"><h4 aria-label="${esc(d.name)}，找到 ${d.found} 件，一共 ${d.total} 件">${esc(d.name)}<em>${d.found} / ${d.total}</em></h4><div class="scc2-rwx">${g.map(([x, i]) => `<button data-i="${i}" class="${x.f ? 'f' : ''}" aria-pressed="false" aria-label="${esc(label(x))}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div></div>`;
   }).join('');
-  const skeleton = () => [5, 3].map((n) => `<div class="scc2-shf sk" aria-hidden="true"><h4><i></i><i></i></h4><div class="scc2-rwx">${'<span><i></i></span>'.repeat(n)}</div></div>`).join('');
+  const skeleton = () => [5, 3].map((n) => `<div class="scc2-shf scc2-sk" aria-hidden="true"><h4><i></i><i></i></h4><div class="scc2-rwx">${'<span><i></i></span>'.repeat(n)}</div></div>`).join('');
   const SH = CITIES[0];
 
   /* ---------- render ---------- */
@@ -253,7 +253,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const L = list(none);
     const city = none ? Object.assign({}, SH, { found: 0 }) : SH;
     if (none) return shell('em', `<div class="scc2-stg" role="img" aria-label="空的台子"><canvas aria-hidden="true"></canvas></div><div class="scc2-tx" aria-live="polite">${words(null)}</div><div class="scc2-shs" style="padding-bottom:140px">${shelvesNone(L)}</div><div class="scc2-bot"><button class="scc2-wb"${at({ push: 'search-map' })}>去附近的店里找</button></div>`, { city });
-    return shell('', `<div class="scc2-stg" role="img" tabindex="0"><canvas aria-hidden="true"></canvas></div><div class="scc2-tx" aria-live="polite"></div><div class="scc2-shs">${shelves(L)}</div>`, { city });
+    return shell('', `<div class="scc2-stg" role="img" tabindex="0"><canvas aria-hidden="true"></canvas></div><div class="scc2-tx" aria-live="polite" translate="no"></div><div class="scc2-shs">${shelves(L)}</div>`, { city });
   }
   // nothing found: the server still sends every district, all of them 0 / total
   const shelvesNone = (L) => shelves(L).replace(/<em>\d+ \/ (\d+)<\/em>/g, '<em>0 / $1</em>').replace(/找到 \d+ 件/g, '找到 0 件');
