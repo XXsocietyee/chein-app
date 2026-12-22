@@ -14,7 +14,15 @@ concurrency:
   group: fixture-world-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Lane branches need the label ci-mac on their PR (see mac-gate.yml); integration and release branches pass.
+  gate:
+    uses: ./.github/workflows/mac-gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
   release:
+    needs: gate
+    if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 120
     steps:
@@ -33,6 +41,8 @@ jobs:
       - name: Grep the Release product for fixture code and data
         run: bash tools/ci/check_release_fixture_free.sh DerivedData-Release/Build/Products/Release-iphonesimulator/Questify.app
   tests:
+    needs: gate
+    if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 90
     steps:
