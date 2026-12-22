@@ -38,3 +38,54 @@ import Testing
     #expect(shown.prefix(6).allSatisfy(\.stamped))
     #expect(shown.last?.stamped == false)
 }
+
+/// roam-continue (BRIEF-6): the small label of the two game tickets while a city game is paused in memory.
+private func gameLines(paused: String?) -> [String: String?] {
+    let tickets = RoamTickets.list(preview: true, paused: paused)
+    var lines: [String: String?] = [:]
+    for kind in [RoamTicket.Kind.orienteering, .monopoly] {
+        lines[kind.rawValue] = tickets.first { $0.kind == kind }?.shownSub.map { "\($0.zh)|\($0.en)" }
+    }
+    return lines
+}
+
+@Test func roamTicketsNothingPausedKeepTheirOwnLines() {
+    let lines = gameLines(paused: nil)
+    #expect(lines["orienteering"] == .some(nil))
+    #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
+    #expect(RoamTickets.list(preview: true).allSatisfy { $0.continuing == nil })
+}
+
+@Test func roamTicketsOrienteeringPausedSaysContinue() {
+    let lines = gameLines(paused: "orienteering")
+    #expect(lines["orienteering"] == "继续|Continue")
+    #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
+}
+
+@Test func roamTicketsOrientWorldPausedContinuesOrienteering() {
+    let lines = gameLines(paused: "orient-world")
+    #expect(lines["orienteering"] == "继续|Continue")
+    #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
+}
+
+@Test func roamTicketsMonopolyPausedSaysContinueBeforeItsLine() {
+    let lines = gameLines(paused: "monopoly")
+    #expect(lines["orienteering"] == .some(nil))
+    #expect(lines["monopoly"] == "继续 · 走到店门口就能买|Continue · Walk to the door to buy")
+}
+
+@Test func roamTicketsCityFogPausedContinuesNoTicket() {
+    let tickets = RoamTickets.list(preview: true, paused: "city-fog")
+    #expect(tickets.allSatisfy { $0.continuing == nil })
+    // 开始漫游 keeps its 城市迷雾 line and does not say 继续.
+    #expect(tickets.first?.shownSub?.zh == "城市迷雾")
+}
+
+@Test func roamTicketsContinueKeepsIdentifiersAndAppStoreRow() {
+    let paused = RoamTickets.list(preview: true, routeCount: 5, paused: "orienteering")
+    #expect(paused.first { $0.kind == .orienteering }?.shownSub?.zh == "继续 · 5 条步行路线")
+    #expect(paused.first { $0.kind == .orienteering }?.identifier == "roam.orienteering")
+    #expect(paused.first { $0.kind == .monopoly }?.identifier == "roam.monopoly")
+    // App Store build: no game tickets, so nothing says 继续 even with a paused game.
+    #expect(RoamTickets.list(preview: false, paused: "monopoly").allSatisfy { $0.continuing == nil })
+}
