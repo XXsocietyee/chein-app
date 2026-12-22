@@ -41,11 +41,12 @@ struct CheinCityMessagesScreen: View {
             .tint(Color.white)
             .environment(\.colorScheme, .dark)
             .task(id: me != nil) { await recent.load(force: true) }
-            .sheet(item: $sheets.page) { page in
+            // Back from a chat: read the list again so its unread dot goes, without a spinner over the rows.
+            .sheet(item: $sheets.page, onDismiss: { Task { await recent.load(force: true) } }) { page in
                 CheinCityMessagesPageSheet(page: page, sheets: sheets, lang: lang)
             }
             .sheet(isPresented: $channelOpen) {
-                CheinCityScreensPending.channelSheet(visit: visit, close: { channelOpen = false }, signIn: signIn)
+                L19CityChannel(visit: visit, close: { channelOpen = false }, signIn: signIn)
             }
             .cheinResumesAfterSignIn($returnAfterSignIn) { _ in
                 Task { await recent.load(force: true) }
@@ -59,7 +60,7 @@ struct CheinCityMessagesScreen: View {
         case .team(let team):
             VStack(spacing: 0) {
                 CheinCityMessagesStrip(team: team, people: play.people, me: me?.nickname, lang: lang,
-                                       opens: CheinCityScreensPending.opensChannel) { channelOpen = true }
+                                       opens: true) { channelOpen = true }
                 U3TeamChat(conversationID: String(team.conversationID), kind: .team, open: { page, params in
                     sheets.open(page, params)
                 }) {
@@ -84,17 +85,15 @@ struct CheinCityMessagesScreen: View {
                 .font(.title3.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if CheinCityScreensPending.opensChannel {
-                Button { channelOpen = true } label: {
-                    Text(CheinCityMessagesCopy.findPeople.text(lang))
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.black)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .padding(.horizontal, 16)
-                        .background(Capsule().fill(Color.white))
-                }
-                .buttonStyle(.plain)
+            Button { channelOpen = true } label: {
+                Text(CheinCityMessagesCopy.findPeople.text(lang))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.black)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .padding(.horizontal, 16)
+                    .background(Capsule().fill(Color.white))
             }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.top, 16)
@@ -176,8 +175,7 @@ struct CheinCityMessagesScreen: View {
 
 // MARK: - Strip
 
-/// `.tmh`: faces, "我们队 · 3 人", time left, chevron. Opens the channel once its sheet is public (see
-/// CheinCityScreensPending); until then it is plain text. Time left reads `expiresAt` every 30 s and ends the team on
+/// `.tmh`: faces, "我们队 · 3 人", time left, chevron. Opens the channel (#758's `L19CityChannel`) as a sheet. Time left reads `expiresAt` every 30 s and ends the team on
 /// screen when it runs out, as the channel does.
 struct CheinCityMessagesStrip: View {
     let team: L19CityTeam
@@ -289,7 +287,7 @@ struct CheinCityMessagesPhraseRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .task(id: team.teamID) { await model.load() }
+        .task(id: team.teamID) { await model.load(teamID: team.teamID) }
         .sensoryFeedback(.impact(weight: .light), trigger: model.sentTick)
     }
 }
@@ -399,7 +397,11 @@ struct CheinCityMessagesRow: View {
 }
 
 enum CheinCityMessagesTime {
+    /// Under a minute ago, or a server time slightly ahead of the phone: 刚刚 / Just now, never "0 秒钟后" / "in 0 sec".
     static func relative(_ date: Date, lang: CheinLang, now: Date = Date()) -> String {
+        if now.timeIntervalSince(date) < 60 {
+            return CheinCopy(zh: "刚刚", en: "Just now").text(lang)
+        }
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = Locale(identifier: lang == .en ? "en" : "zh-Hans")
         formatter.unitsStyle = .short
@@ -436,17 +438,24 @@ final class CheinCityMessagesRecent: ObservableObject {
             phase = .empty
             return
         }
+        // A second read keeps the rows on screen: no spinner over them.
         if case .loaded = phase {} else { phase = .loading }
-        switch await data.conversations() {
+        phase = Self.next(phase, after: await data.conversations())
+    }
+
+    /// The phase after a read. A failed read again (e.g. after a chat closed) keeps the rows already on screen.
+    static func next(_ current: Phase, after answer: CheinLoad<[L06LiveConversation]>) -> Phase {
+        switch answer {
         case .loaded(let rows):
-            let mapped = CheinCityMessagesRules.recent(rows.map(Self.row))
-            phase = mapped.isEmpty ? .empty : .loaded(mapped)
+            let mapped = CheinCityMessagesRules.recent(rows.map(row))
+            return mapped.isEmpty ? .empty : .loaded(mapped)
         case .empty:
-            phase = .empty
+            return .empty
         case .failed:
-            phase = .failed
+            if case .loaded = current { return current }
+            return .failed
         case .loading:
-            phase = .loading
+            return current
         }
     }
 

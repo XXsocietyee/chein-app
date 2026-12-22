@@ -1,6 +1,7 @@
 import XCTest
 import CheinDesign
 import CheinRoute
+import L06Messages
 import L19Games
 #if canImport(QuestifyApp)
 @testable import QuestifyApp
@@ -109,6 +110,30 @@ final class CheinCityMessagesTests: XCTestCase {
         XCTAssertEqual(old.params, ["conversation": "1", "peer": "u9"])
     }
 
+    // MARK: Recent list
+
+    func testSecondReadThatFailsKeepsTheRows() {
+        let rows: CheinCityMessagesRecent.Phase = .loaded([
+            CheinCityMessagesConversation(id: 1, title: .init(zh: "a", en: "a"), lastAt: now, unread: 1, isRequest: false, peerID: nil),
+        ])
+        XCTAssertEqual(CheinCityMessagesRecent.next(rows, after: .failed(message: "")), rows)
+        XCTAssertEqual(CheinCityMessagesRecent.next(.loading, after: .failed(message: "")), .failed)
+        let read = L06LiveConversation(id: 1, kind: .direct, title: "a", peerID: nil, lastAt: now, unread: 0, muted: false)
+        if case .loaded(let after) = CheinCityMessagesRecent.next(rows, after: .loaded([read])) {
+            XCTAssertEqual(after.first?.unread, 0)
+        } else {
+            XCTFail("expected rows")
+        }
+    }
+
+    func testJustNow() {
+        XCTAssertEqual(CheinCityMessagesTime.relative(now.addingTimeInterval(-30), lang: .zh, now: now), "刚刚")
+        XCTAssertEqual(CheinCityMessagesTime.relative(now.addingTimeInterval(-59), lang: .en, now: now), "Just now")
+        // A server time slightly ahead of the phone.
+        XCTAssertEqual(CheinCityMessagesTime.relative(now.addingTimeInterval(20), lang: .zh, now: now), "刚刚")
+        XCTAssertNotEqual(CheinCityMessagesTime.relative(now.addingTimeInterval(-7200), lang: .zh, now: now), "刚刚")
+    }
+
     // MARK: Phrases
 
     func testPhraseCatalogueDecoding() {
@@ -127,14 +152,14 @@ final class CheinCityMessagesTests: XCTestCase {
         let sample = CheinCityPhrasesSample()
         sample.catalogue = .success([])
         let model = CheinCityMessagesPhrases(data: sample)
-        await model.load()
+        await model.load(teamID: 5)
         XCTAssertTrue(model.phrases.isEmpty)
     }
 
     func testSameRequestIDAfterATimeout() async {
         let sample = CheinCityPhrasesSample()
         let model = CheinCityMessagesPhrases(data: sample)
-        await model.load()
+        await model.load(teamID: 5)
         let phrase = model.phrases[0]
         sample.answer = .timeout
         await model.send(phrase, team: team())
@@ -149,10 +174,49 @@ final class CheinCityMessagesTests: XCTestCase {
         XCTAssertEqual(model.sentTick, 2)
     }
 
+    func testNewTeamReadsTheCatalogueAgainAfterGone() async {
+        let sample = CheinCityPhrasesSample()
+        let model = CheinCityMessagesPhrases(data: sample)
+        await model.load(teamID: 5)
+        sample.answer = .failed(.gone)
+        await model.send(model.phrases[0], team: team())
+        XCTAssertTrue(model.phrases.isEmpty)
+        // Team A ended; team B starts in the same visit.
+        await model.load(teamID: 6)
+        XCTAssertEqual(sample.reads, 2)
+        XCTAssertEqual(model.phrases.count, 4)
+    }
+
+    func testAnotherTeamReadsTheCatalogueAgain() async {
+        let sample = CheinCityPhrasesSample()
+        let model = CheinCityMessagesPhrases(data: sample)
+        await model.load(teamID: 5)
+        await model.load(teamID: 5)
+        XCTAssertEqual(sample.reads, 1)
+        await model.load(teamID: 6)
+        XCTAssertEqual(sample.reads, 2)
+        XCTAssertEqual(model.loadedFor, 6)
+    }
+
+    func testFailedReadIsTriedAgain() async {
+        let sample = CheinCityPhrasesSample()
+        let model = CheinCityMessagesPhrases(data: sample)
+        let list = try! sample.catalogue.get()
+        sample.catalogue = .failure(.offline)
+        await model.load(teamID: 5)
+        XCTAssertTrue(model.phrases.isEmpty)
+        XCTAssertNil(model.loadedFor)
+        sample.catalogue = .success(list)
+        // The screen opens again (or the team changes): the catalogue is read again.
+        await model.load(teamID: 5)
+        XCTAssertEqual(sample.reads, 2)
+        XCTAssertEqual(model.phrases.count, 4)
+    }
+
     func testTeamGoneRemovesTheRow() async {
         let sample = CheinCityPhrasesSample()
         let model = CheinCityMessagesPhrases(data: sample)
-        await model.load()
+        await model.load(teamID: 5)
         sample.answer = .failed(.gone)
         await model.send(model.phrases[0], team: team())
         XCTAssertTrue(model.phrases.isEmpty)

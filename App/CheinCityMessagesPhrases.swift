@@ -94,7 +94,10 @@ final class CheinCityMessagesPhrases: ObservableObject {
     @Published private(set) var sentTick = 0
 
     private let data: (any CheinCityPhrasesData)?
-    private var loaded = false
+    /// The team whose catalogue was read. Set only after a read that answered; a failed read is tried again when the
+    /// screen opens again or the team changes, and another team reads the catalogue again.
+    private(set) var loadedFor: Int?
+    private var reading: Int?
     private var requests: [String: UUID] = [:]
 
     init(data: (any CheinCityPhrasesData)? = CheinCityMessagesPhrases.resolve()) {
@@ -109,12 +112,25 @@ final class CheinCityMessagesPhrases: ObservableObject {
         return nil
     }
 
-    func load() async {
-        guard !loaded, let data else { return }
-        loaded = true
-        switch await data.cityPhrases() {
-        case .success(let list): phrases = list
-        case .failure: phrases = []
+    func load(teamID: Int) async {
+        guard loadedFor != teamID, reading != teamID, let data else { return }
+        if loadedFor != nil {
+            // Another team: nothing of the last one's catalogue or requests carries over.
+            loadedFor = nil
+            phrases = []
+            requests = [:]
+            failed = nil
+        }
+        reading = teamID
+        let answer = await data.cityPhrases()
+        guard reading == teamID else { return }
+        reading = nil
+        switch answer {
+        case .success(let list):
+            loadedFor = teamID
+            phrases = list
+        case .failure:
+            phrases = []
         }
     }
 
@@ -138,9 +154,10 @@ final class CheinCityMessagesPhrases: ObservableObject {
         case .sent:
             requests[phrase.id] = nil
         case .failed(.off), .failed(.gone):
-            // The catalogue or the team is gone: the row goes.
-            requests[phrase.id] = nil
+            // The catalogue or the team is gone: the row goes, and the next team reads the catalogue again.
+            requests = [:]
             phrases = []
+            loadedFor = nil
         case .timeout, .failed:
             failed = phrase.id
         }
@@ -160,7 +177,12 @@ final class CheinCityPhrasesSample: CheinCityPhrasesData {
     var answer: CheinCityPhraseSend = .sent
     private(set) var sent: [(phraseID: String, requestID: UUID)] = []
 
-    func cityPhrases() async -> L19CityResult<[CheinCityPhrase]> { catalogue }
+    private(set) var reads = 0
+
+    func cityPhrases() async -> L19CityResult<[CheinCityPhrase]> {
+        reads += 1
+        return catalogue
+    }
 
     func citySendPhrase(teamID: Int, conversationID: Int, phrase: CheinCityPhrase, requestID: UUID) async -> CheinCityPhraseSend {
         sent.append((phrase.id, requestID))
