@@ -113,6 +113,7 @@ public enum ChinaReviewedRouteCapability {
         if feReferenceSettlementReadGrant.contains(key) { return true }
         if popupCloseOwnerGrant.contains(key) { return true }
         if appleLoginNonceGrant.contains(key) { return true }
+        if applePassDeliveryGrant.contains(key) { return true }
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
         if memberGiftClaimOwnerGrant.contains(key) { return true }
@@ -168,7 +169,7 @@ public enum ChinaReviewedRouteCapability {
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
-            PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant
+            PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant, applePassDeliveryGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -246,6 +247,19 @@ public enum ChinaReviewedRouteCapability {
     /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
     /// Sign in with Apple nonce read. Not a money route. Before that backend ships it 404s and sign-in proceeds without a nonce.
     public static let appleLoginNonceGrant: Set<String> = ["/api/login/apple/nonce"]
+
+    /// Owner 2026-12-22 (chengyin docs/api/apple-pass.md): sends Apple's signed transaction to the server. It starts no
+    /// payment, so it is not a money kind and `ReleaseCommerce.v1NoPurchase` stays as it is.
+    public static let applePassDeliveryGrant: Set<String> = ["/api/platform-pass/apple/transactions"]
+
+    /// Owner 2026-12-22: `GET /api/platform-pass?storefront=USA`, only with a storefront on the app's list. The same
+    /// path without it (China, every other country) stays refused as before.
+    public static func isApplePassRead(_ request: URLRequest) -> Bool {
+        guard let url = request.url, (request.httpMethod?.uppercased() ?? "GET") == "GET", request.httpBody == nil,
+              let relative = relativePath(url), normalized(relative) == "/api/platform-pass" else { return false }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return items.count == 1 && items[0].name == "storefront" && ApplePassStorefronts.sells(items[0].value)
+    }
 
     /// Popup-closure owner grant: reviewed non-money routes surfaced by the popup parity closure pass
     /// (`beta/graduate`, `transfer-to-club`, owned clubs lookup, and official attendance read/commands).
@@ -901,6 +915,7 @@ public enum ChinaReviewedRouteCapability {
         guard let url = request.url, targetsChinaProduction(url) else { return }
         // The order-list path is a player read. A write on that path is not admitted.
         if isPlatformPassOrderWrite(request) { throw APIError.notConfigured }
+        if isApplePassRead(request) { return }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
            TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base) { return }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
