@@ -71,6 +71,7 @@
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
         "CheinCommunityLiveResultTests",
+        "CheinRunLayerLiveTests",
         "CheinServerBlocklistContractTests",
         "CheinUsageLiveTests",
         "CityAcquisitionNormalEntryTests",
