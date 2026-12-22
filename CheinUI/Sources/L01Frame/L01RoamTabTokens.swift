@@ -72,7 +72,7 @@ enum RoamTabTokens {
     static let ticketHeight: CGFloat = 86
     static let ticketRadius: CGFloat = 12
     static let stubWidth: CGFloat = 92
-    static let notch: CGFloat = 12
+    static let notchSize: CGFloat = 12
     static let tearInset: CGFloat = 9
     static let ticketGap: CGFloat = 10
     /// `.dots i` 5 × 5, on 14 wide, gap 5, 10 above.

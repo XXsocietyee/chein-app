@@ -299,7 +299,7 @@ struct RoamTicketCard: View {
 struct RoamTicketShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path(roundedRect: rect, cornerRadius: RoamTabTokens.ticketRadius, style: .continuous)
-        let r = RoamTabTokens.notch / 2
+        let r = RoamTabTokens.notchSize / 2
         let x = RoamTabTokens.stubWidth
         path.addEllipse(in: CGRect(x: x - r, y: rect.minY - r, width: r * 2, height: r * 2))
         path.addEllipse(in: CGRect(x: x - r, y: rect.maxY - r, width: r * 2, height: r * 2))
