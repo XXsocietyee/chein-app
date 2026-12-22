@@ -265,7 +265,7 @@ struct L19TeamPanelOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var panel = L19TeamPanelState()
-    @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 48
+    @ObservedObject private var gameBack = L19GameBackState.shared
 
     /// The live panel once a provider and a play scope exist (never in previews / CheinHost samples).
     @State private var liveInfo: L19TeamPanelInfo?
@@ -286,17 +286,20 @@ struct L19TeamPanelOverlay: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .trailing, spacing: 18) {
             if let message = panel.message {
                 messageCard(message)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
+            // The place of the channel button: only one of the two is on screen. It goes while the game's own panel is open.
             teamButton
-                .padding(.leading, 2)
+                .opacity(gameBack.now.panel ? 0 : 1)
+                .allowsHitTesting(!gameBack.now.panel)
+                .accessibilityHidden(gameBack.now.panel)
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, CheinRadius.xs)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .padding(.horizontal, L19GameColumn.trailing)
+        .padding(.bottom, L19GameColumn.bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .sheet(isPresented: $panel.open, onDismiss: afterClose) {
             L19TeamPanelSheet(panel: panel, info: info, onSend: liveSend)
                 .environmentObject(model)
@@ -428,26 +431,23 @@ struct L19TeamPanelOverlay: View {
             model.pulse(.light)
             panel.present()
         } label: {
-            Image(systemName: "person.2")
-                .font(.chein(.body, weight: .medium))
-                .foregroundStyle(Color.white)
-                .frame(width: max(buttonSize, CheinHit.minimum), height: max(buttonSize, CheinHit.minimum))
-                .background(L19TeamPanelPalette.control, in: Circle())
-                .overlay(alignment: .topTrailing) {
-                    if panel.unread > 0 {
-                        Text("\(panel.unread)")
-                            .font(.chein(.caption, weight: .bold).monospacedDigit())
-                            .foregroundStyle(Color.black)
-                            .padding(.horizontal, 5)
-                            .frame(minWidth: 19, minHeight: 19)
-                            .background(Color.white, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Color.black, lineWidth: 2))
-                            .offset(x: 2, y: -3)
-                            .accessibilityHidden(true)
-                    }
-                }
+            Image(systemName: "person.2").frame(width: L19GameColumn.size, height: L19GameColumn.size)
         }
-        .buttonStyle(L19Press())
+        .buttonStyle(CheinPaperGlassStyle())
+        .overlay(alignment: .topTrailing) {
+            if panel.unread > 0 {
+                Text("\(panel.unread)")
+                    .font(.chein(.caption, weight: .bold).monospacedDigit())
+                    .foregroundStyle(Color.black)
+                    .padding(.horizontal, 5)
+                    .frame(minWidth: 19, minHeight: 19)
+                    .background(Color.white, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.black, lineWidth: 2))
+                    .offset(x: 2, y: -3)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .accessibilityLabel(Text((panel.unread > 0 ? L19TeamPanelCopy.unread(panel.unread) : L19TeamPanelCopy.team).text(lang)))
     }
 
