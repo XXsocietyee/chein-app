@@ -226,17 +226,11 @@ private extension AccountPhoneLinkFailure {
     static func unreadable(confirming: Bool) -> AccountPhoneLinkFailure { confirming ? .replyLost : .network }
 }
 
-/// The one way a phone number is written for display and for VoiceOver.
+/// The only form in which this flow hands a number to a screen, apart from the order's own phone.
 public enum AccountPhoneMask {
     /// 138****8001, or nil when it is not an 11-digit mainland number.
     public static func text(_ phone: String) -> String? {
         guard phone.utf8.count == 11, phone.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
         return "\(phone.prefix(3))****\(phone.suffix(4))"
-    }
-    /// "1 3 8, 8 0 0 1": digits one by one in two groups, for a masked text such as 138****8001.
-    public static func spoken(_ masked: String) -> String {
-        masked.split(whereSeparator: { !$0.isNumber })
-            .map { $0.map(String.init).joined(separator: " ") }
-            .joined(separator: ", ")
     }
 }

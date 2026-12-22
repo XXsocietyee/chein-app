@@ -32,7 +32,8 @@ public enum AccountPhoneLinkOutcome: Equatable {
     case linked(maskedPhone: String, memberChanged: Bool)
     /// This checkout may send the verified number with its order. Kept in memory by the checkout only.
     case payWith(phone: String)
-    case contactSupport
+    /// `reviewOpen`: a support case exists, so the profile row reads 合并处理中.
+    case contactSupport(reviewOpen: Bool)
     /// 确认已过期，请重新验证手机号
     case expired
     /// The answer to the join was lost: sign in again with this number.
@@ -170,6 +171,7 @@ public final class AccountPhoneLinkFlow {
         state.work = .sendingCode
         state.issue = nil
         state.codeSpent = false
+        state.codeSent = false
         // Before the request: a lost answer does not prove that no SMS went out.
         state.nextCodeAllowedAt = now().addingTimeInterval(Self.resendSeconds)
         publish()
@@ -244,9 +246,9 @@ public final class AccountPhoneLinkFlow {
     }
 
     public func contactSupport() {
-        guard case .support? = state.question else { return }
+        guard case .support(let support)? = state.question else { return }
         state.question = nil
-        finish(.contactSupport)
+        finish(.contactSupport(reviewOpen: support != .contactOnly))
     }
 
     // MARK: answers
@@ -315,6 +317,7 @@ public final class AccountPhoneLinkFlow {
         case .wrongCode:
             applyLock(for: phone)
             if state.lockedUntil == nil { state.issue = .wrongCode }
+            state.codeSpent = true
             publish()
         case .invalidPhone: show(.invalidPhone)
         case .ticketExpired: finish(.expired)

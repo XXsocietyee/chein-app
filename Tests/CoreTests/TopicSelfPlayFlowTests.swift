@@ -25,6 +25,28 @@ import FoundationNetworking
         XCTAssertNil(TopicSelfPlayHTTPClient.refusal(Data("{\"code\":500,\"msg\":\" \"}".utf8)))
         XCTAssertNil(TopicSelfPlayHTTPClient.refusal(Data("<html>".utf8)))
     }
+    func testReviewPhoneRefusalIsReadFromTheErrorCodeOnly() {
+        XCTAssertTrue(TopicSelfPlayHTTPClient.needsReviewPhone(Data("{\"code\":400,\"msg\":\"x\",\"errorCode\":\"ACCOUNT_LINK_REVIEW_PHONE_REQUIRED\"}".utf8)))
+        XCTAssertFalse(TopicSelfPlayHTTPClient.needsReviewPhone(Data("{\"code\":400,\"msg\":\"ACCOUNT_LINK_REVIEW_PHONE_REQUIRED\"}".utf8)))
+        XCTAssertFalse(TopicSelfPlayHTTPClient.needsReviewPhone(Data("<html>".utf8)))
+    }
+    func testReviewPhoneRefusalClearsThePhoneAndTheOrderLock() async throws {
+        let client = try Client(), defaults = try XCTUnwrap(UserDefaults(suiteName: "selfplay.review-phone.\(UUID().uuidString)"))
+        client.createError = TopicSelfPlayFailure.reviewPhoneRequired
+        let journal = TopicSelfPlayDefaultsJournal(defaults: defaults)
+        let flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: journal)
+        await flow.open(); fill(flow); flow.prepare(); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertTrue(flow.reviewPhoneRefused); XCTAssertEqual(flow.phone, ""); XCTAssertEqual(flow.realName, "Synthetic")
+        XCTAssertNil(flow.pending); XCTAssertEqual(flow.phase, .editing); XCTAssertNil(flow.serverMessage)
+        XCTAssertNil(try journal.pending(owner: XCTUnwrap(client.session).storageKey, topic: XCTUnwrap(SelfPlayTopicID(rawValue: 77))))
+        flow.acknowledgeReviewPhoneRefusal(); XCTAssertFalse(flow.reviewPhoneRefused)
+    }
+    func testAnUnknownCreateStillKeepsTheOrderLock() async throws {
+        let client = try Client(); client.failCreate = true
+        let journal = Journal(), flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: journal)
+        await flow.open(); fill(flow); flow.prepare(); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertNotNil(flow.pending); XCTAssertEqual(flow.phase, .unknown); XCTAssertFalse(flow.reviewPhoneRefused)
+    }
     func testCancelReviewDoesNotConsentCreateOrJournal() async throws {
         let client = try Client(), journal = Journal(), flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: journal)
         await flow.open(); fill(flow); XCTAssertTrue(flow.prepare()); flow.cancelReview()
@@ -242,7 +264,7 @@ import FoundationNetworking
     private final class Client: TopicSelfPlayServing {
         var session: PublishingSession? = .init(namespace: "fixture", accountID: 1, epoch: UUID(), role: "player", region: .china)
         var configured: Bool { session != nil }
-        var calls: [String] = []; var failConsent = false; var failCreate = false
+        var calls: [String] = []; var failConsent = false; var failCreate = false; var createError: TopicSelfPlayFailure?
         var suppliedParameters: [String: String]?
         var fresh: TopicDetail; var orderValue: OrderLifecycleDetail
         init() throws { fresh = try TopicSelfPlayFlowTests.topic(); orderValue = try TopicSelfPlayFlowTests.order() }
@@ -250,7 +272,7 @@ import FoundationNetworking
         func freshTopic(_ topic: SelfPlayTopicID) async throws -> TopicDetail { calls.append("fresh"); return fresh }
         func recordConsent(requestID: String, document: TopicSelfPlayDocument) async throws { calls.append("consent"); if failConsent { throw TopicSelfPlayFailure.consent } }
         func create(_ intent: TopicSelfPlayIntent) async throws -> RegistrationCreateResult {
-            calls.append("create"); if failCreate { throw TopicSelfPlayFailure.unknown }
+            calls.append("create"); if let createError { throw createError }; if failCreate { throw TopicSelfPlayFailure.unknown }
             return try JSONDecoder().decode(RegistrationCreateResult.self, from: Data(#"{"registrationId":701,"payableAmount":0}"#.utf8))
         }
         func paymentParameters(registrationID: Int) async throws -> [String: String] {
