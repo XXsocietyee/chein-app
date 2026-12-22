@@ -141,11 +141,11 @@ public struct L19RewardLedger: Sendable, Equatable {
 
 enum L19RecoveryCopy {
     static let saveAndExit = CheinCopy(zh: "保存并退出", en: "Save and exit")
-    static let saved = CheinCopy(zh: "已保存，进度在服务器上，下次从这里继续", en: "Saved. Your progress is on the server; pick up here next time")
-    static let savedLocal = CheinCopy(zh: "已退出，这局游戏的进度留在本机", en: "Left. This game's progress stays on this phone")
-    static let saveFailed = CheinCopy(zh: "没能确认保存。已完成的站点在服务器上，计时可能没存上。可以再试一次，再点一次会直接退出",
-                                      en: "Couldn't confirm the save. Finished stops are on the server; the timer may not be saved. Try again, or tap once more to leave")
-    static let leftUnsaved = CheinCopy(zh: "已退出，计时没有确认保存", en: "Left. The timer wasn't confirmed as saved")
+    static let saved = CheinCopy(zh: "已保存，下次从这里继续", en: "Saved. Continue here next time")
+    static let savedLocal = CheinCopy(zh: "已退出，进度保存在本机", en: "Exited. Progress saved on this device")
+    static let saveFailed = CheinCopy(zh: "保存未确认，计时可能未保存。可重试，再点一次直接退出",
+                                      en: "Save not confirmed. The timer may not be saved. Try again, or tap again to exit")
+    static let leftUnsaved = CheinCopy(zh: "已退出，计时未保存", en: "Exited. Timer not saved")
     static let checkAgain = CheinCopy(zh: "再核对一次", en: "Check again")
     static let sendSame = CheinCopy(zh: "重新发送同一个答案", en: "Send the same answer again")
     static let viewStops = CheinCopy(zh: "先看站点", en: "See the stops")
@@ -160,8 +160,8 @@ enum L19RecoveryCopy {
     static let otherStop = CheinCopy(zh: "换一站", en: "Pick another stop")
     static let skipSafely = CheinCopy(zh: "安全跳过这一站", en: "Skip this stop safely")
     static let continueSolo = CheinCopy(zh: "自己继续", en: "Continue on my own")
-    static let notSent = CheinCopy(zh: "这一局在等你确认，先没有发送", en: "This game is waiting for you. Nothing was sent")
-    static let sameSent = CheinCopy(zh: "已重新发送同一个答案，不会重复计分", en: "Sent the same answer again. It won't score twice")
+    static let notSent = CheinCopy(zh: "待你确认，尚未发送", en: "Awaiting your confirmation. Not sent")
+    static let sameSent = CheinCopy(zh: "已重新发送，不会重复计分", en: "Resent. It won't score twice")
 
     static func title(_ recovery: L19Recovery) -> CheinCopy {
         switch recovery {
@@ -180,19 +180,19 @@ enum L19RecoveryCopy {
     static func detail(_ recovery: L19Recovery) -> CheinCopy {
         switch recovery {
         case .pending:
-            return CheinCopy(zh: "已经向服务器核对过。可以再核对一次，或重新发送同一个答案，不会重复计分。",
-                             en: "We checked with the server. Check again, or send the same answer again. It won't score twice.")
+            return CheinCopy(zh: "可再核对一次，或重新发送同一答案，不会重复计分。",
+                             en: "Check again or resend the same answer. It won't score twice.")
         case .resumed:
-            return CheinCopy(zh: "进度已从服务器读取。计时和现场任务暂停中，准备好再继续。",
-                             en: "Progress was read from the server. The timer and on-site tasks are paused until you continue.")
+            return CheinCopy(zh: "计时和现场任务已暂停。",
+                             en: "The timer and on-site tasks are paused.")
         case .account:
             return CheinCopy(zh: "上一个账号的进度不会显示，也不会用这个账号提交。", en: "The other account's progress isn't shown, and nothing is sent as this account.")
         case .version:
-            return CheinCopy(zh: "已完成的站点保留在服务器上。新旧版本不会混在一起。", en: "Finished stops stay on the server. Versions are never mixed.")
+            return CheinCopy(zh: "已完成的站点会保留。", en: "Finished stops are kept.")
         case .permission:
-            return CheinCopy(zh: "可以去设置打开，或改用现场编号继续。", en: "Turn it on in Settings, or continue with the on-site number.")
+            return CheinCopy(zh: "去设置打开，或改用现场编号。", en: "Turn it on in Settings, or use the on-site number.")
         case .model:
-            return CheinCopy(zh: "这一站可以改用现场编号或手动答题完成。", en: "Finish this stop with the on-site number or by typing the answer.")
+            return CheinCopy(zh: "请改用现场编号或手动作答。", en: "Use the on-site number or type the answer.")
         case .web:
             return CheinCopy(zh: "进度已保存在本机。可以重新载入，或保存后退出。", en: "Your progress is saved on this phone. Reload, or save and exit.")
         case .closed:
