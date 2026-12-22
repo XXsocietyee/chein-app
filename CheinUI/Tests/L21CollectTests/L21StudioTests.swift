@@ -607,3 +607,32 @@ private func picture(clearCorners: Bool, alpha: Bool) -> CGImage {
     let read = L21StudioThumbnail.image(at: url)
     #expect(read.map(L21StudioThumbnail.isClear) == true)
 }
+
+// MARK: review 788 (2nd) · 2 · each account and shop has its own files
+
+@Test func sendingInOneShopLeavesAnotherShopsScan() {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-files-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let shopA = L21StudioFiles.root(for: L21StudioDraftStore.key(account: "a1", shop: "5"), in: root)
+    let shopB = L21StudioFiles.root(for: L21StudioDraftStore.key(account: "a1", shop: "6"), in: root)
+    let scanA = L21StudioFiles.newSession(in: shopA)
+    let scanB = L21StudioFiles.newSession(in: shopB)
+    L21StudioFiles.removeAll(in: shopA)
+    #expect(!FileManager.default.fileExists(atPath: scanA.path))
+    #expect(FileManager.default.fileExists(atPath: scanB.path))
+}
+
+@Test func removingAFolderStaysInsideTheRoot() {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-prefix-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let root = base.appendingPathComponent("L21Studio", isDirectory: true)
+    let sibling = base.appendingPathComponent("L21Studio2/x", isDirectory: true)
+    try? FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+    // A path that only starts with the root's name is not inside it.
+    L21StudioFiles.removeFolder(of: L21StudioModelFile(relativePath: "../L21Studio2/x/model.usdz", displayName: "x", bytes: 1, origin: .file), in: root)
+    #expect(FileManager.default.fileExists(atPath: sibling.path))
+    // The root itself is never removed this way.
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    L21StudioFiles.removeFolder(of: L21StudioModelFile(relativePath: "model.usdz", displayName: "x", bytes: 1, origin: .file), in: root)
+    #expect(FileManager.default.fileExists(atPath: root.path))
+}

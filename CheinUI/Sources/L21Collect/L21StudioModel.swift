@@ -493,6 +493,11 @@ enum L21StudioFiles {
         return caches.appendingPathComponent("L21Studio", isDirectory: true)
     }
 
+    /// The folder of one account and shop (`L21Studio/<storeKey>/`): sending or 清空 in one shop never touches another's.
+    static func root(for key: String?, in root: URL = root) -> URL {
+        root.appendingPathComponent(key ?? "_unowned", isDirectory: true)
+    }
+
     /// A fresh folder for one capture: `Images/`, `Checkpoint/`, and the model next to them.
     static func newSession(in root: URL = root) -> URL {
         let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -515,7 +520,7 @@ enum L21StudioFiles {
     /// Removes the one folder a model sits in (its capture pictures go with it), never the whole root.
     static func removeFolder(of file: L21StudioModelFile, in root: URL = root) {
         let folder = url(for: file.relativePath, in: root).deletingLastPathComponent().standardizedFileURL
-        guard folder.path != root.standardizedFileURL.path, folder.path.hasPrefix(root.standardizedFileURL.path) else { return }
+        guard folder.path.hasPrefix(root.standardizedFileURL.path + "/") else { return }
         try? FileManager.default.removeItem(at: folder)
     }
 

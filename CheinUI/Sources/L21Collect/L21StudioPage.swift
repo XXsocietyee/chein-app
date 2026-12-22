@@ -78,7 +78,7 @@ struct L21StudioPage: View {
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: L21StudioModelTypes.all) { result in
             guard case .success(let url) = result else { return }
-            switch L21StudioImport.take(url) {
+            switch L21StudioImport.take(url, sessions: flow.filesRoot) {
             case .ready(let file):
                 flow.dropCandidate()
                 flow.candidate = file
@@ -122,7 +122,7 @@ struct L21StudioPage: View {
     @ViewBuilder private var capture: some View {
         #if os(iOS) && canImport(RealityKit) && !targetEnvironment(simulator)
         if flow.canScan {
-            L21StudioCaptureView(title: t("招牌收藏品", "Signature collectible"), leave: { leave() }, finished: { folder in
+            L21StudioCaptureView(title: t("招牌收藏品", "Signature collectible"), sessions: flow.filesRoot, leave: { leave() }, finished: { folder in
                 builder.build(folder: folder)
                 flow.state = "processing"
             }, report: { flow.state = $0 }, importFile: { importing = true })

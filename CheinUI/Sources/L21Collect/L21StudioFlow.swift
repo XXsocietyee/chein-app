@@ -231,9 +231,12 @@ import Foundation
         }
     }
 
+    /// This account and shop's pictures and models (`L21Studio/<storeKey>/`).
+    var filesRoot: URL { L21StudioFiles.root(for: storeKey) }
+
     /// After sending: the files go, the draft goes.
     private func sent() {
-        L21StudioFiles.removeAll()
+        L21StudioFiles.removeAll(in: filesRoot)
         builder.reset()
         if let storeKey { store.clear(storeKey) }
         let today = L21StudioDay(now(), in: zone)
@@ -242,7 +245,7 @@ import Foundation
 
     /// The person gives up the scan or the file: pictures and models go; typed text stays.
     func giveUpFiles() {
-        L21StudioFiles.removeAll()
+        L21StudioFiles.removeAll(in: filesRoot)
         builder.reset()
         draft.model = nil
         draft.thumbnailPath = nil

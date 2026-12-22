@@ -218,14 +218,15 @@ enum L21StudioImport {
         case unreadable
     }
 
-    static func take(_ picked: URL, root: URL = L21StudioFiles.root) -> Outcome {
+    /// `sessions`: the account and shop's folder; the relative path is kept against `root`.
+    static func take(_ picked: URL, sessions: URL, root: URL = L21StudioFiles.root) -> Outcome {
         let scoped = picked.startAccessingSecurityScopedResource()
         defer { if scoped { picked.stopAccessingSecurityScopedResource() } }
         let name = picked.lastPathComponent
         let bytes = Int64((try? picked.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         let check = L21StudioFiles.checkModel(name: name, bytes: bytes)
         guard check == .fine else { return .refused(name: name, check: check) }
-        let folder = L21StudioFiles.newSession(in: root)
+        let folder = L21StudioFiles.newSession(in: sessions)
         let copy = folder.appendingPathComponent("model." + (name as NSString).pathExtension.lowercased())
         do {
             try FileManager.default.copyItem(at: picked, to: copy)
@@ -242,6 +243,8 @@ struct L21StudioCaptureView: View {
     enum Step: Equatable { case starting, ready, capturing, flip, finishing, failed, noRoom, noCamera }
 
     let title: String
+    /// The account and shop's folder: this scan's pictures and model go in there.
+    let sessions: URL
     let leave: () -> Void
     /// The pictures are taken: build the model from this folder.
     let finished: (URL) -> Void
@@ -379,7 +382,7 @@ struct L21StudioCaptureView: View {
             step = .noRoom
             return
         }
-        let folder = L21StudioFiles.newSession()
+        let folder = L21StudioFiles.newSession(in: sessions)
         self.folder = folder
         let next = ObjectCaptureSession()
         var configuration = ObjectCaptureSession.Configuration()
