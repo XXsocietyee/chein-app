@@ -403,18 +403,25 @@ final class ClubArrivalLocator: NSObject, CLLocationManagerDelegate {
         }
         return await withCheckedContinuation { (continuation: CheckedContinuation<Result, Never>) in
             waiting = continuation
-            timer = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: ClubArrivalLocator.limit)
-                guard !Task.isCancelled else { return }
-                self?.finish(.unavailable)
-            }
             manager.delegate = self
             manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
             switch manager.authorizationStatus {
             case .notDetermined: manager.requestWhenInUseAuthorization()
-            case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+            case .authorizedWhenInUse, .authorizedAlways: request()
             default: finish(.denied)
             }
+        }
+    }
+
+    /// Asks for the one fix and starts the 12 s only now: the time a person spends reading the permission question
+    /// never counts. A second call while the timer runs does not restart it.
+    private func request() {
+        manager.requestLocation()
+        guard timer == nil else { return }
+        timer = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: ClubArrivalLocator.limit)
+            guard !Task.isCancelled else { return }
+            self?.finish(.unavailable)
         }
     }
 
@@ -431,7 +438,7 @@ final class ClubArrivalLocator: NSObject, CLLocationManagerDelegate {
         MainActor.assumeIsolated {
             guard self.waiting != nil else { return }
             switch manager.authorizationStatus {
-            case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+            case .authorizedWhenInUse, .authorizedAlways: self.request()
             case .notDetermined: break
             default: self.finish(.denied)
             }
