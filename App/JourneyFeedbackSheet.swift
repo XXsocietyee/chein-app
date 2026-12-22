@@ -1,18 +1,20 @@
 import SwiftUI
 
 /// §九 U08-02 post-game problem feedback, opened from the battle report.
-/// Category + optional stop + text go to `POST /api/play/feedback/submit` tied to this run.
+/// r17-L22: the same five "遇到问题" choices as the mini program (`PlayReportChoice`); the text is optional and
+/// defaults to the choice label, so both clients store the same content. Choice → category + optional stop + text
+/// go to `POST /api/play/feedback/submit` tied to this run.
 /// No answers, private clues or photos are attached. Only a server receipt says "received";
 /// an unknown answer locks the text and offers the same-request check, never a fresh send.
 @MainActor struct JourneyFeedbackSheet: View {
     let nodes: [JourneyNodeRow]
     let state: JourneyFeedbackState
-    let onSubmit: (PostGameFeedbackCategory, String?, String) -> Void
+    let onSubmit: (PlayReportChoice, String?, String) -> Void
     let onRecheck: () -> Void
     let onReset: () -> Void
     let onClose: () -> Void
 
-    @State private var category: PostGameFeedbackCategory = .place
+    @State private var choice: PlayReportChoice?
     @State private var nodeID: String?
     @State private var text = ""
     @Environment(\.offlineWriteSession) private var offlineWriteSession
@@ -48,12 +50,24 @@ import SwiftUI
     @ViewBuilder private var form: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Text("mp.feedback.category").cyText(.label).foregroundStyle(CYColor.textSecondary)
-            Picker(selection: $category) {
-                Text("mp.feedback.category.place").tag(PostGameFeedbackCategory.place)
-                Text("mp.feedback.category.question").tag(PostGameFeedbackCategory.question)
-                Text("mp.feedback.category.other").tag(PostGameFeedbackCategory.other)
-            } label: { Text("mp.feedback.category") }
-            .pickerStyle(.segmented)
+            VStack(spacing: 0) {
+                ForEach(PlayReportChoice.allCases, id: \.self) { item in
+                    Button { choice = item } label: {
+                        HStack {
+                            Text(LocalizedStringKey(item.localizationKey)).cyText(.body)
+                                .foregroundStyle(choice == item ? CYColor.textPrimary : CYColor.textSecondary)
+                            Spacer(minLength: CYSpacing.sm)
+                            if choice == item { Image(systemName: "checkmark").foregroundStyle(CYColor.textPrimary).accessibilityHidden(true) }
+                        }
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(choice == item ? [.isSelected] : [])
+                    .accessibilityIdentifier("journeyFeedback.choice." + item.rawValue)
+                    if item != PlayReportChoice.allCases.last { Divider() }
+                }
+            }
             .disabled(locked)
             .accessibilityIdentifier("journeyFeedback.category")
         }
@@ -125,8 +139,8 @@ import SwiftUI
         case .unconfirmed:
             CYPillButton("mp.feedback.recheck", action: onRecheck).accessibilityIdentifier("journeyFeedback.recheck")
         default:
-            CYPillButton("mp.feedback.submit") { onSubmit(category, nodeID, text) }
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            CYPillButton("mp.feedback.submit") { if let choice { onSubmit(choice, nodeID, text) } }
+                .disabled(choice == nil)
                 .accessibilityIdentifier("journeyFeedback.submit")
         }
     }
@@ -139,7 +153,7 @@ import SwiftUI
                 .accessibilityIdentifier("journeyFeedback.received")
             HStack(spacing: CYSpacing.md) {
                 CYPillButton("mp.feedback.another", style: .secondary) {
-                    text = ""; nodeID = nil; onReset()
+                    text = ""; nodeID = nil; choice = nil; onReset()
                 }
                 .accessibilityIdentifier("journeyFeedback.another")
                 CYPillButton("action.done", action: onClose).accessibilityIdentifier("journeyFeedback.done")

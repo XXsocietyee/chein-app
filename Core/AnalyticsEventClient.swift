@@ -111,7 +111,9 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         "npc_profile_loaded", "npc_bubble_impression", "npc_chat_open", "npc_chat_submit", "npc_chat_complete", "npc_chat_cancel",
         "finish_offer_shown", "finish_offer_click",
         // r17-L04 make stuck visible (`PlayChapterAnalytics`), same names and fields as the mini program.
-        "chapter_enter", "chapter_end_shown", "chapter_continue_tap", "tap_dead", "kit_fail"
+        "chapter_enter", "chapter_end_shown", "chapter_continue_tap", "tap_dead", "kit_fail",
+        // r17-L22 feedback loop (same names as the mini program and the backend allow-list).
+        "stage_issue_report", "play_start", "route_finish", "route_survey", "play_hide", "verdict_wait", "flow_dead_end", "client_error"
     ]
 
     private let accountID: Int
