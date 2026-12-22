@@ -93,7 +93,9 @@ struct L13Page: View {
             if session.data != nil && session.liveTickets == nil {
                 // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).
                 L13TicketDetailLoading()
-            } else if let ref, let ticket = session.tickets.first(where: { $0.id == ref }) {
+            } else if let ref = ref ?? (session.data == nil ? session.tickets.first?.id : nil),
+                      let ticket = session.tickets.first(where: { $0.id == ref }) {
+                // Without a live provider (review host, previews) a bare link shows the first fixture ticket.
                 if let reason = session.codeBlockReason(for: ref) {
                     L13StatusBlock(title: reason)
                 } else {

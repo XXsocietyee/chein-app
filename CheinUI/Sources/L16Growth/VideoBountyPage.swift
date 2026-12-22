@@ -302,7 +302,14 @@ struct VideoBountyPage: View {
                     L16DotStatus(word: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: CheinColor.success)
                 }
             }
-            if let formDetail {
+            if !live {
+                // proto `.vb-stats`: the rate and the cap as two figures over their labels, not one sentence.
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    bountyFigure("¥8", CheinCopy(zh: "每千次有效播放", en: "Per 1,000 valid plays"))
+                    bountyFigure("¥400", CheinCopy(zh: "单条上限", en: "Cap per video"))
+                }
+                .padding(.horizontal, CheinRadius.s)
+            } else if let formDetail {
                 Text(formDetail.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -332,6 +339,23 @@ struct VideoBountyPage: View {
             submit
                 .padding(.top, -4)
         }
+    }
+
+    private func bountyFigure(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+            Text(value)
+                .font(.cheinNumber(30, relativeTo: .title))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private var formTitle: CheinCopy {

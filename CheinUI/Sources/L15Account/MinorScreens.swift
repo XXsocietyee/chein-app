@@ -239,9 +239,12 @@ struct MinorModeScreen: View {
             AccountNav()
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
-                AccountLargeTitle(title: C("未成年模式", "Minor mode"))
-                content
-                    .padding(.bottom, CheinSpace.sectionTop * 2)
+                // One explicit stack: left to ScrollView's implicit stack, the section titles and cards spread apart.
+                VStack(alignment: .leading, spacing: 0) {
+                    AccountLargeTitle(title: C("未成年模式", "Minor mode"))
+                    content
+                }
+                .padding(.bottom, CheinSpace.sectionTop * 2)
             }
         }
         .task { await load() }
