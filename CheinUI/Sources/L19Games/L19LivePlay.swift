@@ -25,6 +25,14 @@ struct L19LivePlay: View {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
                             .accessibilityIdentifier("play.live.progress")
+                        if read.playUntil != nil {
+                            TimelineView(.periodic(from: .now, by: 30)) { timeline in
+                                if let minutes = L19EndCountdown.minutesLeft(until: read.playUntil, now: timeline.date) {
+                                    L19Text(text: L19LiveCopy.endsIn(minutes, inGrace: read.inGrace).text(lang), style: .footnote, weight: .semibold, color: CheinColor.warning)
+                                        .accessibilityIdentifier("play.live.endsIn")
+                                }
+                            }
+                        }
                         if !read.summary.isEmpty {
                             L19Text(text: read.summary, style: .footnote, color: CheinColor.textSecondary, lines: 3)
                         }
@@ -61,6 +69,7 @@ struct L19LivePlay: View {
                     AccessibilityNotification.Announcement(L19LiveCopy.youAreHere(station.name).text(lang)).post()
                 }
             }
+            .overlay { model.liveWalkLines() }
             .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
                 if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
                     L19LiveKitSheet(page: page)
@@ -179,6 +188,7 @@ struct L19LiveStopSheet: View {
     @State private var answer = ""
     @State private var code = ""
     @State private var scanning = false
+    @State private var hinting = false
 
     var body: some View {
         ScrollView {
@@ -204,6 +214,13 @@ struct L19LiveStopSheet: View {
         }
         .background(CheinColor.ground)
         .sheet(isPresented: $scanning) { scanner.environment(\.cheinSystemBack, false) }
+        .sheet(isPresented: $hinting, onDismiss: { Task { await model.hintPageClosed(stationID) } }) {
+            if let page = model.liveHintPage(stationID) {
+                L19LiveKitSheet(page: page, onClose: { hinting = false })
+                    .environmentObject(model)
+                    .presentationDetents([.large])
+            }
+        }
     }
 
     private var busy: Bool { model.liveBusy != nil }
@@ -215,6 +232,10 @@ struct L19LiveStopSheet: View {
             L19Banner(text: notice.text.text(lang), tone: notice.failed ? CheinColor.destructive : CheinColor.success,
                       icon: notice.failed ? "exclamationmark.triangle" : "checkmark.circle")
                 .accessibilityIdentifier("play.live.notice")
+        }
+        if let line = model.liveLine, !station.done {
+            L19SpokenLineCard(line: line)
+                .accessibilityIdentifier("play.live.line")
         }
         if station.done {
             L19Banner(text: L19LiveCopy.done.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
@@ -285,23 +306,44 @@ struct L19LiveStopSheet: View {
         }
     }
 
+    /// r17 #9: the server's cost line sits above the answer; its cooldown and used-up tries hold the buttons.
     private func answerStep(_ station: L19PlayStation) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            answerForm(station, wait: L19AnswerGate.secondsLeft(until: station.answerAfter, now: timeline.date))
+        }
+    }
+
+    private func answerForm(_ station: L19PlayStation, wait: Int) -> some View {
+        let open = !busy && wait == 0 && !station.outOfTries
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
             if !station.question.isEmpty {
                 L19Text(text: station.question, style: .body, weight: .semibold)
+            }
+            if !station.answerCost.isEmpty {
+                L19Text(text: station.answerCost, style: .footnote, color: CheinColor.textSecondary)
+                    .accessibilityIdentifier("play.live.answerCost")
+            }
+            if wait > 0 {
+                L19Text(text: L19LiveCopy.answerIn(wait).text(lang), style: .footnote, color: CheinColor.textSecondary)
+                    .accessibilityIdentifier("play.live.cooldown")
             }
             if station.options.isEmpty {
                 CheinField(L19LiveCopy.yourAnswer.text(lang), text: $answer)
                     .accessibilityIdentifier("play.live.answerField")
-                CheinButton(L19LiveCopy.submit.text(lang), enabled: !busy && !answer.isEmpty, haptic: .light, identifier: "play.live.submit") {
+                CheinButton(L19LiveCopy.submit.text(lang), enabled: open && !answer.isEmpty, haptic: .light, identifier: "play.live.submit") {
                     let value = answer
                     Task { await model.liveAnswer(station.id, answer: value) }
                 }
             } else {
                 ForEach(station.options, id: \.id) { option in
-                    CheinButton(option.text, kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.option") {
+                    CheinButton(option.text, kind: .secondary, enabled: open, haptic: .light, identifier: "play.live.option") {
                         Task { await model.liveAnswer(station.id, answer: option.id) }
                     }
+                }
+            }
+            if station.hints {
+                CheinButton(L19LiveCopy.hint.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.hint") {
+                    hinting = true
                 }
             }
         }
@@ -331,6 +373,8 @@ struct L19LiveStopSheet: View {
 /// A playkit station (MP advanced-game, then the base task) in the app's full station page, in its own stack.
 struct L19LiveKitSheet: View {
     let page: AnyView
+    /// Nil closes the open station.
+    var onClose: (() -> Void)? = nil
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
 
@@ -346,9 +390,46 @@ struct L19LiveKitSheet: View {
 
     @ViewBuilder private var close: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            Button(role: .close) { model.liveStop = nil }
+            Button(role: .close) { leave() }
         } else {
-            Button(L19LiveCopy.close.text(lang)) { model.liveStop = nil }
+            Button(L19LiveCopy.close.text(lang)) { leave() }
         }
+    }
+
+    private func leave() {
+        if let onClose { onClose() } else { model.liveStop = nil }
+    }
+}
+
+enum L19AnswerGate {
+    /// Whole seconds left of the server's cooldown, rounded up so the button never opens early.
+    static func secondsLeft(until: Date?, now: Date) -> Int {
+        guard let until else { return 0 }
+        return max(0, Int(until.timeIntervalSince(now).rounded(.up)))
+    }
+}
+
+/// A character's line: the speaker, then the words, as the server sent them.
+struct L19SpokenLineCard: View {
+    let line: L19SpokenLine
+
+    var body: some View {
+        L19Card {
+            if !line.speaker.isEmpty {
+                L19Text(text: line.speaker, style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            }
+            L19Text(text: line.text)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// r17 D8: shown only in the last two hours; when the time is up the server decides, not this page.
+enum L19EndCountdown {
+    static let shownWithin: TimeInterval = 2 * 3600
+
+    static func minutesLeft(until: Date?, now: Date) -> Int? {
+        guard let left = until?.timeIntervalSince(now), left > 0, left <= shownWithin else { return nil }
+        return max(1, Int((left / 60).rounded(.up)))
     }
 }

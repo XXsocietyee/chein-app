@@ -288,6 +288,17 @@ public struct PlayKitAccusationProjection: Equatable {
         /// First character of the name, for the avatar placeholder.
         public var initial: String { name.first.map { String($0) } ?? "" }
     }
+    /// r17 #12: an extra statement the accusation asks for besides "who" (how / why).
+    /// The server's public view never carries which option is correct.
+    public struct StatementSlot: Equatable, Identifiable {
+        public struct Option: Equatable, Identifiable {
+            public let id: String
+            public let label: String
+        }
+        public let id: String
+        public let label: String
+        public let options: [Option]
+    }
     public struct Clue: Equatable, Identifiable {
         public let id: String
         /// Empty when the server gave no name; the screen shows the localized word for clue.
@@ -310,6 +321,10 @@ public struct PlayKitAccusationProjection: Equatable {
     public let screen: [Block]
     /// r17 L15: the author turned on 全队投票 for this station (`accusation.teamVote`); off when absent.
     public let teamVote: Bool
+    /// r17 #12: how / why slots. Empty = the original "pick a suspect" accusation (SUBMIT_QA).
+    public let slots: [StatementSlot]
+    /// r17 #12: after a wrong accusation, "N or fewer wrong" (1...3). Count only, never which slot.
+    public let closeHint: Int?
 
     /// The mini-program draws at most six notes on the board.
     public static let maxPins = 6
@@ -365,6 +380,25 @@ public struct PlayKitAccusationProjection: Equatable {
         screen = result["terminal"].bool == true ? Self.blocks(acc["screen"]) : []
         title = qa["title"].text ?? ""
         teamVote = acc["teamVote"].bool == true
+        slots = (acc["slots"].array ?? []).compactMap { row in
+            guard let id = row["id"].text, !id.isEmpty else { return nil }
+            let options = (row["options"].array ?? []).compactMap { option -> StatementSlot.Option? in
+                guard let optionID = option["id"].text, !optionID.isEmpty else { return nil }
+                return StatementSlot.Option(id: optionID, label: option["label"].text ?? optionID)
+            }
+            return options.isEmpty ? nil : StatementSlot(id: id, label: row["label"].text ?? "", options: options)
+        }
+        closeHint = wrong ? PlayKitCloseHint.read(acc["closeHint"]) : nil
+    }
+
+    /// True when every slot has a pick from its own options.
+    public func statementsComplete(_ picks: [String: String]) -> Bool {
+        slots.allSatisfy { slot in slot.options.contains { $0.id == picks[slot.id] } }
+    }
+
+    /// The picks a submission carries: only this station's own slots.
+    public func submittedStatements(_ picks: [String: String]) -> [String: String] {
+        picks.filter { key, _ in slots.contains { $0.id == key } }
     }
 
     /// The end screen covers the suspects once the server has a verdict other than "keep investigating".
@@ -437,7 +471,24 @@ public struct PlayKitAlbumProjection: Equatable {
     }
 }
 
-/// Names for the three play writes. Accusation reuses SUBMIT_QA.
+/// r17 #12 「两处或更少错误」: the server writes `closeHint` (1...3) on sort / match / classify /
+/// hangman / accusation after a wrong answer within the author's threshold. Count only, no positions.
+public enum PlayKitCloseHint {
+    public static func read(_ value: PlayWireValue) -> Int? {
+        guard let n = value.integer, (1...3).contains(n) else { return nil }
+        return n
+    }
+}
+
+/// r17 #13: the NPC name a branch option asked to remember (server `branch.remember`, after CHOOSE).
+public enum PlayKitBranchRemember {
+    public static func name(_ branch: PlayWireValue) -> String? {
+        guard let name = branch["remember"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
+    }
+}
+
+/// Names for the play writes. A plain accusation reuses SUBMIT_QA; r17 #12 multi-slot uses SUBMIT_ACCUSATION.
 public enum PlayKitPublishedWrites {
     public static let hangmanKind = "hangman"
     public static let hangmanAction = "SUBMIT_HANGMAN"
@@ -445,6 +496,18 @@ public enum PlayKitPublishedWrites {
     public static let accusationAction = "SUBMIT_QA"
     public static func accusationDetail(optionID: String) -> [String: PlayWireValue] {
         ["optionId": .string(optionID)]
+    }
+    /// r17 #12: who + how + why in one submission. The server still accepts a plain SUBMIT_QA (older clients).
+    public static let accusationSlotsAction = "SUBMIT_ACCUSATION"
+    public static func accusationSlotsDetail(suspectID: String, slots: [String: String]) -> [String: PlayWireValue] {
+        ["suspectId": .string(suspectID), "slots": .object(slots.mapValues(PlayWireValue.string))]
+    }
+    /// The two actions 确认指认 may send.
+    public static func isAccusation(_ action: String) -> Bool { action == accusationAction || action == accusationSlotsAction }
+    /// One accusation write: a plain pick when there are no slots, otherwise the multi-slot action.
+    public static func accusation(suspectID: String, slots: [String: String]) -> (action: String, detail: [String: PlayWireValue]) {
+        slots.isEmpty ? (accusationAction, accusationDetail(optionID: suspectID))
+            : (accusationSlotsAction, accusationSlotsDetail(suspectID: suspectID, slots: slots))
     }
     public static let albumKind = "album"
     public static let albumAction = "SUBMIT_ALBUM"

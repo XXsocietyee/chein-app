@@ -381,6 +381,7 @@ extension PlayKitScreen {
                         .font(.headline)
                         .cyVerdictStyle(ok, success: CYColor.successText, danger: CYColor.dangerText)
                         .accessibilityIdentifier("playkit.classify.verdict")
+                    PlayKitCloseHintLine(count: projection.closeHint)
                 }
             }
         }

@@ -1142,7 +1142,9 @@ struct PlayThemeMusicKey: Equatable {
         // MP `_onWalkingLocation` (index.js:4103): corridor beats fire on location fixes; progress = doneCount / total.
         .modifier(PlayCorridorCueOverlay(beats: model.hasCurrentMediaSnapshot ? model.corridorBeats : [],
                                          latitude: cityLocation.fix?.latitude, longitude: cityLocation.fix?.longitude,
-                                         progress: model.snapshot.map { Double(max(0, $0.result.doneCount ?? 0)) / Double(max(1, $0.result.total ?? 1)) }))
+                                         progress: model.snapshot.map { Double(max(0, $0.result.doneCount ?? 0)) / Double(max(1, $0.result.total ?? 1)) },
+                                         accuracy: cityLocation.fix?.accuracyMeters, targetNodeID: hudStop?.node.id,
+                                         doneNodeIDs: model.walkDoneNodeIDs, cast: castModel?.config?.cast ?? [], memory: PlayWalkMemory(run: model)))
         .cyFullScreenCover(isPresented: Binding(get: { gatherCurtainShown }, set: { shown in if !shown { gatherCurtainClosed = true } })) {
             PlayLeadGatherCurtain(model: model, onClose: { gatherCurtainClosed = true })
         }
@@ -1833,6 +1835,17 @@ struct PlayThemeMusicKey: Equatable {
         return .idle
     }
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
+    @Environment(\.accessibilityReduceMotion) private var helpReduceMotion
+    /// r17 #10 "can't find the place": free directions to this stop in Maps, outside the paid hint ladder.
+    private var directionsAction: (() -> Void)? {
+        guard let lat = node?.latitude, let lng = node?.longitude else { return nil }
+        let name = node?.name
+        return {
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng)))
+            item.name = name
+            item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+        }
+    }
     /// The server's done flag for this stop: node `done`, or a `COMPLETED` node or route state.
     private var nodeDone: Bool { node.map { model.snapshot?.isDone($0) == true } ?? false }
     private var activeDispatchedTask: PlayRandomDispatchedTask? {
@@ -1872,6 +1885,7 @@ struct PlayThemeMusicKey: Equatable {
                 if let help {
                     PlayHelpLadderPanel(model: help, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
                                          onPoolTrimmed: { Task { await advanced?.refreshAuthoritative() } },
+                                         openDirections: directionsAction,
                                          close: { showHelpPanel = false })
                 }
             }
@@ -1906,7 +1920,7 @@ struct PlayThemeMusicKey: Equatable {
 
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
-            .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
+            .onAppear { cooldown.adopt(model.answerCooldownLeft(nodeID: nodeID)); if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
             .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
     }
 
@@ -2015,7 +2029,8 @@ struct PlayThemeMusicKey: Equatable {
             .modifier(PlaySystemConfirm(
                 isPresented: showReveal,
                 title: appLocalized("playx.hints.reveal", locale: .current),
-                message: appLocalized("playx.hints.revealDetail", locale: .current),
+                // r17 #9: where answers are scored, seeing one costs the whole stop; say so before it is sent.
+                message: appLocalized(model.answerCost(nodeID: nodeID) == nil ? "playx.hints.revealDetail" : "playHelp.confirm.answer", locale: .current),
                 cancelTitle: appLocalized("playx.cancel", locale: .current),
                 confirmTitle: appLocalized("playx.hints.reveal", locale: .current),
                 confirmIdentifier: "playx.hints.reveal.confirm",
@@ -2076,11 +2091,21 @@ struct PlayThemeMusicKey: Equatable {
                     // MP index.js:5293, 7627: r.msg, else 答案还没咬合，再看看四周……
                     rejectionText = message ?? appLocalized("playx.answer.wrongDefault", locale: locale)
                     // Only a server-judged wrong answer counts (MP `data.answerWrong`): cooldown, and 揭示 after two.
-                    if case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong {
-                        wrongCount += 1
-                        let explicit = model.extras[nodeID]?.mistakeCooldownSec
-                        cooldown.start(PlayMistakeCooldown.seconds(explicit: explicit, difficulty: node?.difficulty, enabled: explicit != 0))
+                    if case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID {
+                        // r17 #9: a run with answer costs sends its own cooldown; without one the local rule stays.
+                        // A cooldown or tries-used-up reply is not another wrong answer (`answerWrong` there is for old clients).
+                        if refusal.answerRefusal == nil, refusal.answerWrong {
+                            wrongCount += 1
+                            if refusal.answerCost == nil {
+                                let explicit = model.extras[nodeID]?.mistakeCooldownSec
+                                cooldown.start(PlayMistakeCooldown.seconds(explicit: explicit, difficulty: node?.difficulty, enabled: explicit != 0))
+                            }
+                        }
+                        cooldown.adopt(model.answerCooldownLeft(nodeID: nodeID))
                     }
+                    // r17 #10: the server's wrong count may reach hintReadyAfter.wrong — pulse the entry, never open it.
+                    if let wrong = model.answerCost(nodeID: nodeID)?.wrongCount { help?.noteWrong(wrong) }
+                    if let help { Task { await help.refreshLocks() } }
                 }
             }
             .onChange(of: model.reward) { _, reward in
@@ -2183,6 +2208,12 @@ struct PlayThemeMusicKey: Equatable {
                         .foregroundStyle(palette.textPrimary)
                         .accessibilityIdentifier("playx.answer.field")
                 }
+                // r17 #9: the cost is written before answering, exactly as the server sends it (「答对 +100 · 答错 −15」).
+                let cost = model.answerCost(nodeID: nodeID)
+                if let line = cost?.line {
+                    Text(verbatim: line).font(CYTypography.meta).foregroundStyle(palette.textSecondary)
+                        .accessibilityIdentifier("playx.answer.cost")
+                }
                 // F-05: a done, locked or not-yet-ready stop says why and keeps its submit disabled.
                 let blocker = model.reviewRefusal(nodeID: nodeID)
                 if answerPhase == .idle, let shown = refusal ?? blocker, shown != .busy { PlayReviewRefusalRow(refusal: shown) }
@@ -2194,6 +2225,9 @@ struct PlayThemeMusicKey: Equatable {
                     .cyErrorShake(trigger: wrongCount)
                     .accessibilityIdentifier("playx.answer.rejected")
                 }
+                // r17 L13: the character's own words about this wrong answer, when the server picked any.
+                if answerPhase == .idle, rejectionText != nil, case .failed(let failedID, let refusal)? = model.submitRecovery,
+                   failedID == nodeID, let line = refusal.reactiveLine { ReactiveLineBubble(line: line).accessibilityIdentifier("playx.answer.line") }
                 // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
                 if answerPhase == .idle, cooldown.active { PlayKitCooldownNotice(clock: cooldown.clock) }
                 // In place: 提交 → 正在提交 → 已完成 in the same capsule (`CYResultButton`); 确认提交？ stays the dialog title.
@@ -2205,7 +2239,7 @@ struct PlayThemeMusicKey: Equatable {
                     prepare(.answer(answer), context: context)
                 }
                 .identifier("playx.answer.review")
-                .disabled(answerPhase == .idle && (cooldown.active || !model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                .disabled(answerPhase == .idle && (cooldown.active || cost?.triesExhausted == true || !model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }
     }
@@ -2218,9 +2252,17 @@ struct PlayThemeMusicKey: Equatable {
                     Label("playHelp.skipped", systemImage: "forward.end").foregroundStyle(CYColor.textSecondary)
                         .accessibilityIdentifier("playHelp.skipped")
                 } else {
+                    // r17 #10: hintReadyAfter only pulses the entry; nothing opens the panel by itself.
                     Button("playHelp.open") { showHelpPanel = true }
                         .disabled(!model.hasCurrentMediaSnapshot)
+                        .modifier(HintReadyPulse(active: help?.pulse == true && !helpReduceMotion))
+                        .accessibilityValue(help?.pulse == true ? Text("playHelp.ready") : Text(verbatim: ""))
                         .accessibilityIdentifier("playHelp.open")
+                        .task(id: help?.projection.ready) {
+                            guard let wait = help?.projection.ready?.secondsUntilIdleReady else { return }
+                            try? await Task.sleep(for: .seconds(wait))
+                            if !Task.isCancelled { help?.noteIdleReached() }
+                        }
                 }
             }
         }
@@ -2467,7 +2509,8 @@ struct PlayThemeMusicKey: Equatable {
             // MP index.wxml:1395; index.js:7153, 7627: 实在解不出，揭示答案 once every hint is used, or after two
             // server-judged wrong answers.
             if extra.puzzleScoring == true,
-               ((extra.hintCount ?? 0) > 0 && extra.usedHints.count >= (extra.hintCount ?? 0)) || wrongCount >= 2 {
+               ((extra.hintCount ?? 0) > 0 && extra.usedHints.count >= (extra.hintCount ?? 0)) || wrongCount >= 2
+                || model.answerCost(nodeID: nodeID)?.triesExhausted == true {
                 Button {
                     hintContext = context
                     showReveal = true
@@ -3272,12 +3315,26 @@ struct PlayLeadGatherAvatars: View {
     }
 }
 
+/// r17 #10 hint-ready pulse on the hint entry. Reduce Motion turns it off at the call site.
+private struct HintReadyPulse: ViewModifier {
+    let active: Bool
+    @State private var dimmed = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(active && dimmed ? 0.45 : 1)
+            .animation(active ? CYMotion.breathe : nil, value: dimmed)
+            .onChange(of: active, initial: true) { _, on in dimmed = on }
+    }
+}
+
 /// L19 live play (CheinUI play-session): one city-orientation station on the same coordinator as the L19 list, with
 /// every task this page runs (MP pages/play: advanced-game first, then the base task).
 @MainActor struct PlayLiveStationPage: View {
     @ObservedObject var session: AppSession
     let scope: PlaySessionScope
     let nodeID: Int
+    /// The L19 plain station's 提示: the ladder opens over the page once it has loaded.
+    var opensHelp = false
 
     var body: some View {
         Group {
@@ -3291,7 +3348,7 @@ struct PlayLeadGatherAvatars: View {
                     mediaScope: session.platformConsumers.scope,
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
-                    spatialApproval: session.playKitSpatialApproval)
+                    spatialApproval: session.playKitSpatialApproval, opensHelp: opensHelp)
                     // r17 #8: the station's D20 check (and its resend) runs here as on `SessionPlayRuntimeView`.
                     .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
             } else {

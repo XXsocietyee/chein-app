@@ -183,6 +183,29 @@ import QuestifyCore
                                                scope: session.platformConsumers.scope, makeModel: make))
     }
 
+    func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
+        guard let session, stationID > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
+        return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID, opensHelp: true))
+    }
+
+    func l19WalkLines(scope: L19PlayScope) -> AnyView? {
+        guard let session else { return nil }
+        return AnyView(PlayLiveWalkLines(session: session, scope: Self.core(scope)))
+    }
+
+    func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? {
+        guard stationID > 0, let runtime = session?.playExperience(for: Self.core(scope)) else { return nil }
+        return await runtime.characterLine(concept: "ARRIVE", nodeID: stationID).map(Self.spoken)
+    }
+
+    func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? {
+        await session?.playExperience(for: Self.core(scope))?.finaleLine().map(Self.spoken)
+    }
+
+    nonisolated private static func spoken(_ line: ReactiveLine) -> L19SpokenLine {
+        L19SpokenLine(speaker: line.speaker ?? "", text: line.text)
+    }
+
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
@@ -270,9 +293,13 @@ import QuestifyCore
             // MP utils/game-shell.js lead: the station's hook before its description.
             let story: String = Self.trimmed(node.storyText) ?? Self.trimmed(node.hookText) ?? Self.trimmed(node.description) ?? ""
             let task: PlayNodeTask = PlayNodeTask.resolve(mode: result.mode, node: node)
+            let cost: PlayAnswerCost? = task == .answer ? runtime?.answerCost(nodeID: node.id) : nil
             let options: [L19PlayOption] = node.validationMethod == 3
                 ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
                 : []
+            let cooldown: Date? = task == .answer ? runtime?.answerCooldowns[node.id] : nil
+            let hints: Bool = task == .answer && Self.hasHints(node, runtime: runtime)
+            let said: L19SpokenLine? = runtime.flatMap { Self.said($0, stationID: node.id) }
             return L19PlayStation(
                 id: node.id,
                 name: Self.trimmed(node.name) ?? "",
@@ -291,7 +318,12 @@ import QuestifyCore
                 closed: Self.closedReason(node) != nil,
                 closedReason: Self.closedReason(node) ?? "",
                 start: node.id == startID,
-                located: PlayFirstArrival.hasCoordinates(node)
+                located: PlayFirstArrival.hasCoordinates(node),
+                answerCost: cost?.line ?? "",
+                answerAfter: cooldown,
+                outOfTries: cost?.triesExhausted ?? false,
+                hints: hints,
+                said: said
             )
         }
         let mode: L19PlayMode
@@ -325,7 +357,9 @@ import QuestifyCore
             submission: runtime.flatMap(Self.submission),
             retryAllowed: runtime?.canRetryExactBranch ?? false,
             contentVersion: runtime?.contentVersion,
-            offline: runtime?.showsLastGoodRead ?? false
+            offline: runtime?.showsLastGoodRead ?? false,
+            playUntil: result.playUntilDate,
+            inGrace: result.playUntilInGrace == true
         )
     }
 
@@ -341,6 +375,18 @@ import QuestifyCore
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
         guard mode == 1 else { return false }
         return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
+    }
+
+    private static func said(_ runtime: PlayExperienceCoordinator, stationID: Int) -> L19SpokenLine? {
+        guard case .failed(let id, let refusal)? = runtime.submitRecovery, id == stationID else { return nil }
+        return refusal.reactiveLine.map(spoken)
+    }
+
+    /// The same two sources the station page draws hints from: the run's help ladder, else the station's own hint rows.
+    private static func hasHints(_ node: PlayNode, runtime: PlayExperienceCoordinator?) -> Bool {
+        guard let runtime else { return false }
+        let extra = runtime.extras[node.id]
+        return runtime.helpClient(nodeID: node.id) != nil || extra?.hintLocked == true || extra?.puzzleScoring == true
     }
 
     private static func task(_ task: PlayNodeTask) -> L19StationTask {

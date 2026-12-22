@@ -177,6 +177,54 @@ public struct PlayCompletionReview: Equatable {
     /// U05-03: recovery state of this run's last basic submission (checking the original receipt,
     /// still pending, confirmed, definitely failed, or a run conflict). Nil when there is none.
     public private(set) var submitRecovery: PlaySubmitRecoveryState?
+    /// r17 #9: the latest server cost facts per node from an answer reply (overrides the node read until reload).
+    public private(set) var answerCosts: [Int: PlayAnswerCost] = [:]
+    /// r17 #9: when the server cooldown for a node ends (from `retryAfterSec`). The submit stays disabled until then.
+    public private(set) var answerCooldowns: [Int: Date] = [:]
+    /// Seconds left of the server cooldown for a node; 0 when it may answer now.
+    public func answerCooldownLeft(nodeID: Int, now: Date = Date()) -> Int {
+        answerCooldowns[nodeID].map { max(0, Int($0.timeIntervalSince(now).rounded(.up))) } ?? 0
+    }
+    /// The cost line and tries for a node: the latest reply first, then the node read.
+    public func answerCost(nodeID: Int) -> PlayAnswerCost? {
+        answerCosts[nodeID] ?? extras[nodeID]?.answerCost
+    }
+    /// A node read carries what is left of a cooldown started on another device or before a relaunch.
+    private func adoptAnswerCooldowns() {
+        let now = Date()
+        answerCooldowns = extras.compactMapValues { extra in
+            (extra.answerCost?.retryAfterSec).flatMap { $0 > 0 ? now.addingTimeInterval(TimeInterval($0)) : nil }
+        }
+    }
+    /// r17 L10: finished stops, for the lines a stop says after it is done.
+    public var walkDoneNodeIDs: Set<Int> {
+        guard let snapshot else { return [] }
+        return Set(snapshot.visibleNodes.filter { snapshot.isDone($0) }.map(\.id))
+    }
+    /// r17 L13/L10: characters speak at most once a minute on one run, whichever page asks.
+    public static let characterLineGap: TimeInterval = 60
+    private var lastCharacterLineAt: Date?
+    /// A character's line for this moment (`ARRIVE` near a stop, `IDLE` after a long stay), or nil to stay quiet.
+    /// An older server, a failed read or a run that has moved on is quiet too.
+    public func characterLine(concept: String, nodeID: Int, now: Date = Date()) async -> ReactiveLine? {
+        if let last = lastCharacterLineAt, now.timeIntervalSince(last) < Self.characterLineGap { return nil }
+        guard hasCurrentMediaSnapshot else { return nil }
+        lastCharacterLineAt = now
+        return await quietLine { try await $0.reactiveLine(scope: $1, concept: concept, channel: "npc", nodeID: nodeID, token: $2) }
+    }
+    /// The closing line of a finished run.
+    public func finaleLine() async -> ReactiveLine? {
+        await quietLine { try await $0.reactiveLine(scope: $1, concept: "RUN_END", channel: "finale", token: $2) }
+    }
+    /// The companion's line on the way to a stop.
+    public func companionLine() async -> ReactiveLine? {
+        await quietLine { try await $0.companionLine(scope: $1, token: $2) }
+    }
+    private func quietLine(_ read: (PlayExperienceService, PlaySessionScope, String) async throws -> ReactiveLine?) async -> ReactiveLine? {
+        guard let session = loadedSession, session == currentSession() else { return nil }
+        let line = try? await read(service, scope, session.token)
+        return loadedSession == session && currentSession() == session ? line : nil
+    }
     /// U05-01/02: the last definite arrival refusal for this run, with server-approved replacements.
     public private(set) var arrivalFailure: PlayArrivalFailure?
     /// Read-only free-exploration chapters. Set for an offline or expired read; a live route keeps using `snapshot`.
@@ -405,7 +453,7 @@ public struct PlayCompletionReview: Equatable {
                 advancedReadyNodeIDs = []
             }
             authorityMode = mode
-            self.snapshot = snapshot; extras = document.extras; castPayload = document.castPayload; loadedSession = session
+            self.snapshot = snapshot; extras = document.extras; answerCosts = [:]; adoptAnswerCooldowns(); castPayload = document.castPayload; loadedSession = session
             if mode != .cityOrientation {
                 // Discard only in-memory orientation state. Free exploration does
                 // not read, clear or rewrite its durable pause records.
@@ -636,6 +684,10 @@ public struct PlayCompletionReview: Equatable {
         unresolved = !hintUnknownNodes.isEmpty || leaderOutcomeUnknown || !pendingThoughtKeys.isEmpty
         issue = .rejected(refusal.code, refusal.message)
         submitRecovery = .failed(nodeID: review.nodeID, refusal: refusal)
+        // r17 #9: keep the server's latest cost / cooldown / tries for this stop; the view only shows them.
+        if let cost = refusal.answerCost { answerCosts[review.nodeID] = cost }
+        if case .cooldown(let wait)? = refusal.answerRefusal { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
+        else if let wait = refusal.answerCost?.retryAfterSec, wait > 0 { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
         var arrival = refusal.arrivalReason != nil
         if case .location = review.evidence { arrival = true }
         if case .stationArrival = review.evidence { arrival = true }
@@ -837,7 +889,8 @@ public struct PlayCompletionReview: Equatable {
             onUnauthorized: { [weak self] in
                 guard let self, self.currentSession() == session else { return }
                 self.onUnauthorized(session)
-            })
+            },
+            useConfirmed: { level, requestID in await service.help(.useConfirmed(level: level, requestID: requestID), runID: runID, nodeID: nodeID, token: token) })
     }
     /// MP pages/play/index.js `loadMilestone` (finish 城市探索 rail): nil until read, and stays nil on any failure.
     public private(set) var milestone: PlayMilestone?

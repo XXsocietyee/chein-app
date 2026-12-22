@@ -60,6 +60,8 @@ public struct PostGameRunReport: Equatable, Sendable {
     public var finishMedalName: String? = nil
     /// `endingQuote || quote`, trimmed. The server sends it only after a pass.
     public var endingQuote: String? = nil
+    /// r17 L12: rating, result grid and ending gallery of a completed run.
+    public var finishLoop: PostGameFinishLoop? = nil
 
     /// MP share-card.js `cardLines`: medal name sliced to 16 characters.
     public var shareMedalName: String? { finishMedalName.map { String($0.prefix(16)) } }
@@ -150,7 +152,8 @@ public struct PostGameRunReport: Equatable, Sendable {
             startModeText: Self.label(forStartMode: object["runStartMode"]), backpackItems: items,
             finishMedalImg: (PostGameJSON.httpsURL(object["medalImg"]) ?? PostGameJSON.httpsURL(object["finishMedalImg"]))?.absoluteString,
             finishMedalName: PostGameJSON.string(object["medalName"]) ?? PostGameJSON.string(object["finishMedalName"]),
-            endingQuote: PostGameJSON.string(object["endingQuote"]) ?? PostGameJSON.string(object["quote"]))
+            endingQuote: PostGameJSON.string(object["endingQuote"]) ?? PostGameJSON.string(object["quote"]),
+            finishLoop: PostGameFinishLoop.decode(object))
     }
 }
 

@@ -302,6 +302,8 @@ final class L19Session: ObservableObject {
     /// r17 L06: the station 「你到了：X」 was last said for; each station says it once per open page.
     @Published private(set) var liveCue: Int?
     private var cuedStops: Set<Int> = []
+    /// r17 L13: the character line in the open station (arrival, or the last wrong answer).
+    @Published private(set) var liveLine: L19SpokenLine?
     /// O5: the account key and content version the live read was made for (memory only).
     private(set) var liveAccount: String?
     private(set) var liveVersion: String?
@@ -1036,6 +1038,7 @@ final class L19Session: ObservableObject {
 
     func openLiveStop(_ id: Int) {
         liveNotice = nil
+        liveLine = nil
         liveStop = L19LiveStopRef(id: id)
         pulse()
     }
@@ -1076,6 +1079,27 @@ final class L19Session: ObservableObject {
         return CheinData.resolve(L19GamesData.self)?.l19TeamEntry(scope: scope)
     }
 
+    func liveHintPage(_ id: Int) -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19HintPage(scope: scope, stationID: id)
+    }
+
+    func liveWalkLines() -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19WalkLines(scope: scope)
+    }
+
+    /// The hint page closed: read the run again under the open station, which closes once the server says it is done.
+    func hintPageClosed(_ stationID: Int) async {
+        guard liveBusy == nil, let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return }
+        liveBusy = stationID
+        let result = await data.l19Play(scope: scope)
+        liveBusy = nil
+        guard pageID == "play-session", livePlay?.scope == scope, !livePlayGated, case .loaded(let read) = result else { return }
+        accept(read)
+        if liveStop?.id == stationID, liveStation(stationID)?.done == true { liveStop = nil }
+    }
+
     func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19Scanner(onCode: onCode)
     }
@@ -1114,9 +1138,11 @@ final class L19Session: ObservableObject {
                 if fresh, !wasDone { report(L19LiveCopy.confirmedDone, haptic: .success) }
             } else {
                 report(L19LiveCopy.confirmedArrived, haptic: .success)
+                Task { await sayArrivalLine(stationID) }
             }
         case .rejected(let refusal, let read):
             if let read { accept(read) }
+            liveLine = liveStation(stationID)?.said
             notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected))
         case .pending(let read):
             if let read { accept(read) }
@@ -1139,6 +1165,14 @@ final class L19Session: ObservableObject {
                 notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
             }
         }
+    }
+
+    /// The line comes after the receipt and changes nothing; a closed station or another run drops it.
+    private func sayArrivalLine(_ stationID: Int) async {
+        guard let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope,
+              let line = await data.l19ArrivalLine(scope: scope, stationID: stationID) else { return }
+        guard livePlay?.scope == scope, liveStop?.id == stationID else { return }
+        liveLine = line
     }
 
     // MARK: O5 resilience

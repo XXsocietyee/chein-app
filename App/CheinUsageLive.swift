@@ -97,6 +97,16 @@ extension AppSession {
         return page
     }
 
+    func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { base.l19HintPage(scope: scope, stationID: stationID) }
+
+    func l19WalkLines(scope: L19PlayScope) -> AnyView? { base.l19WalkLines(scope: scope) }
+
+    func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? {
+        await base.l19ArrivalLine(scope: scope, stationID: stationID)
+    }
+
+    func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? { await base.l19FinaleLine(scope: scope) }
+
     private func runKey(_ scope: L19PlayScope) -> Key? { owner().map { Key(owner: $0, scope: scope) } }
 
     private func command(_ scope: L19PlayScope, _ station: Int, _ send: () async -> L19CommandOutcome) async -> L19CommandOutcome {
