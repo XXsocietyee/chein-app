@@ -37,6 +37,8 @@ enum U3MyProjectsTemplatesCapability {
 /// 个人审核 (`draftStatus` / `status` / `checkStatus`).
 enum U3MyProjectsTemplatesPersonal: Equatable {
     case draft, review, approved, rejected, unknown
+    /// Live `offline`: approved, then taken down (the old card's 已下架).
+    case offline
 
     /// `_statusShort` (owner 11-09: 「通过」两个字就好).
     var word: CheinCopy {
@@ -46,6 +48,7 @@ enum U3MyProjectsTemplatesPersonal: Equatable {
         case .approved: L17Copy("通过", "Approved")
         case .rejected: L17Copy("未通过", "Not approved")
         case .unknown: L17Copy("待确认", "Unconfirmed")
+        case .offline: L17Copy("已下架", "Taken down")
         }
     }
 }
@@ -68,7 +71,7 @@ enum U3MyProjectsTemplatesMarket: Equatable {
 
 /// The card's actions, in the mini-program's order.
 enum U3MyProjectsTemplatesOp: String, Identifiable, Equatable {
-    case submit, withdraw, takeOff, putOn, audit, delete
+    case submit, withdraw, takeOff, putOn, audit, edit, delete
 
     var id: String { rawValue }
 
@@ -79,6 +82,7 @@ enum U3MyProjectsTemplatesOp: String, Identifiable, Equatable {
         case .takeOff: L17Copy("从广场下架", "Take off square")
         case .putOn: L17Copy("上架广场", "Put on square")
         case .audit: L17Copy("审核记录", "Review history")
+        case .edit: L17Copy("编辑", "Edit")
         case .delete: L17Copy("删除", "Delete")
         }
     }
@@ -90,6 +94,7 @@ enum U3MyProjectsTemplatesOp: String, Identifiable, Equatable {
         case .takeOff: "arrow.down.circle"
         case .putOn: "arrow.up.circle"
         case .audit: "clock"
+        case .edit: "pencil"
         case .delete: "trash"
         }
     }
@@ -134,7 +139,7 @@ struct U3MyProjectsTemplatesRow: Identifiable, Equatable {
     /// `marketView` `_canSubmitMarket`.
     var canSubmit: Bool { personal == .approved && (market == .notSubmitted || market == .resubmit) }
     /// `_canToggleMarket`.
-    var canToggle: Bool { market == .pending || market == .online || (personal == .approved && market == .delisted) }
+    var canToggle: Bool { market == .pending || market == .online || ([.approved, .offline].contains(personal) && market == .delisted) }
     /// `auditTimeline.templateTarget`: personal rejection, or a market record sent back or taken down.
     var hasAudit: Bool { personal == .rejected || market == .resubmit || market == .delisted }
     var canAppeal: Bool { (personal == .rejected || market == .resubmit) && !appealed }
@@ -152,6 +157,8 @@ struct U3MyProjectsTemplatesRow: Identifiable, Equatable {
             }
         }
         if hasAudit, U3MyProjectsTemplatesCapability.auditTimeline || !live { list.append(.audit) }
+        // The creator's own template: 编辑 as on the old card (template-editor, scope my).
+        list.append(.edit)
         list.append(.delete)
         return list
     }
@@ -167,19 +174,24 @@ struct U3MyProjectsTemplatesRow: Identifiable, Equatable {
 }
 
 extension U3MyProjectsTemplatesRow {
-    /// A live `/api/project/my` template row. Market, uses, minutes and reasons are not in `L17LiveProject` yet
-    /// (listed in the PR), so they stay nil and are not shown.
+    /// A live `/api/project/my` template row. As the old card (`L17Live.project`): `running` is listed on the
+    /// square, `offline` was taken down (已下架), so 从广场下架 / 上架广场 stay available. Pending market review,
+    /// uses, minutes and reasons are not in `L17LiveProject` yet (listed in the PR), so they are not shown.
     static func live(_ project: L17LiveProject) -> U3MyProjectsTemplatesRow {
-        let personal: U3MyProjectsTemplatesPersonal = switch project.state {
-        case "draft": .draft
-        case "pending": .review
-        case "rejected": .rejected
-        case "running", "notStarted", "completed", "offline": .approved
-        default: .unknown
+        let personal: U3MyProjectsTemplatesPersonal
+        let market: U3MyProjectsTemplatesMarket?
+        switch project.state {
+        case "draft": personal = .draft; market = nil
+        case "pending": personal = .review; market = nil
+        case "rejected": personal = .rejected; market = nil
+        case "running": personal = .approved; market = .online
+        case "offline": personal = .offline; market = .delisted
+        case "notStarted", "completed": personal = .approved; market = nil
+        default: personal = .unknown; market = nil
         }
         return U3MyProjectsTemplatesRow(
             id: "live-template-\(project.id)", kind: .game, title: L17Live.copy(project.title),
-            cover: nil, personal: personal, serverID: project.id
+            cover: nil, personal: personal, market: market, serverID: project.id
         )
     }
 

@@ -323,7 +323,19 @@ struct U3MyProjectsTemplatesPane: View {
             warningTick += 1
             deleting = row
         case .audit: audit = U3MyProjectsTemplatesAuditItem(row: row)
+        case .edit: edit(row)
         case .submit, .withdraw, .putOn: Task { await run(op, on: row) }
+        }
+    }
+
+    /// 编辑: the live template opens in the editor by its lane id with `scope: my` (old `L17MyTemplates` menu).
+    private func edit(_ row: U3MyProjectsTemplatesRow) {
+        if let serverID = row.serverID {
+            let laneID = "live-template-\(serverID)"
+            L17LiveCache.projectRefs[laneID] = ("template", serverID)
+            session.go("template-editor", params: ["id": laneID, "scope": "my"])
+        } else {
+            session.go("template-editor", params: ["from": row.id])
         }
     }
 
@@ -388,7 +400,7 @@ struct U3MyProjectsTemplatesPane: View {
         case .takeOff: L17Copy("已从广场下架，可随时重新上架", "Taken off the square; you can put it back any time")
         case .putOn: L17Copy("已上架广场", "On the square")
         case .delete: L17Copy("节点玩法已删除", "Node game deleted")
-        case .audit: L17Copy("", "")
+        case .audit, .edit: L17Copy("", "")
         }
     }
 
