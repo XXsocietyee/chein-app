@@ -894,7 +894,7 @@ struct RevealPicture: View {
 
     @ViewBuilder private var remote: some View {
         if let url {
-            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CheinColor.raised }
+            CheinAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CheinColor.raised }
         } else if let sample {
             CheinPicture(sample)
         } else {

@@ -1,0 +1,53 @@
+# T1 journey (wave-1224). Mirrors Tests/AppUITests/JourneyUITests.swift on the DEBUG offline preview world
+# (`--cheinui-preview`, App/CheinPreviewLaunch.swift): no session, no network. Run: maestro test maestro/journeys
+appId: invalid.example.questify.ios
+name: "journey 10-merchant-entry"
+tags:
+  - journeys
+  - merchant-entry
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "settings"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.settings"
+    timeout: 20000
+- takeScreenshot: "j10-settings"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- scrollUntilVisible:
+    element:
+      id: "settings.(switchToMerchant|becomeMerchant)"
+    direction: DOWN
+    timeout: 10000
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "merchant-intro"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.merchant-intro"
+    timeout: 20000
+- takeScreenshot: "j10-merchant-intro"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"

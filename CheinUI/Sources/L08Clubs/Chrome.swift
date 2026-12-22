@@ -381,7 +381,8 @@ struct L08ShareSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
-            if CheinData.resolve(L08ClubsData.self) != nil {
+            // Release (and any live session) always gets the system share sheet; the toast-only targets stay in previews.
+            if CheinData.resolve(L08ClubsData.self) != nil || !CheinData.samplesAllowed {
                 ShareLink(item: (session.shareLine ?? CheinCopy(zh: "在城瘾发现城市俱乐部", en: "Find city clubs in Chein")).text(lang)) {
                     Label(CheinCopy(zh: "分享到…", en: "Share to…").text(lang), systemImage: "square.and.arrow.up")
                         .font(.chein(.body, weight: .semibold))

@@ -31,6 +31,19 @@ extension L06TeamInvite {
         sentText: "10 分钟前"
     )
 
+    /// The same sample in English for `--en` review shots (wave-1224 S1). Live invitations carry the server's text as is;
+    /// names stay as written (TRANSLATION.md › Never translate).
+    static let sampleEN: L06TeamInvite = {
+        let copy = sample
+        return L06TeamInvite(
+            id: copy.id, teamID: copy.teamID, teamName: "Team 3 · Suhe", inviterName: copy.inviterName,
+            inviterPicture: copy.inviterPicture, message: "Walking the Bund Saturday night — we need a photographer!",
+            topicName: "Bund Night Walk · Neon", sessionText: "Sat, Dec 20, 7:30 PM", dateBadge: copy.dateBadge,
+            chapterText: "Ch. 2 · Suhe by night", joined: copy.joined, capacity: copy.capacity,
+            memberPictures: copy.memberPictures, clubName: "Bund Night Walk Club", clubLogo: copy.clubLogo,
+            cover: copy.cover, seal: copy.seal, expiresText: "Expires in 23 h", sentText: "10 min ago", status: copy.status)
+    }()
+
     /// 外滩夜行 · 霓虹拾光 · 12月20日 周六 19:30
     var cardLine: String {
         [topicName, sessionText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -66,6 +79,7 @@ public struct L06TeamInviteMessage: View {
     @State private var joining = false
     @State private var stamps = 0
     @State private var didAutoOpen = false
+    @Environment(\.cheinLang) private var lang
 
     public init(
         invite: L06TeamInvite,
@@ -91,7 +105,7 @@ public struct L06TeamInviteMessage: View {
     }
 
     private var shown: L06TeamInvite {
-        var copy = invite
+        var copy = lang == .en && invite.id == L06TeamInvite.sample.id ? L06TeamInvite.sampleEN : invite
         copy.status = status
         return copy
     }

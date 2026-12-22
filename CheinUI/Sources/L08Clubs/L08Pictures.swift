@@ -60,7 +60,7 @@ struct L08Photo: View {
         } else if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
             // Live data (club covers, member avatars) carries remote URLs.
             Color.clear.overlay {
-                AsyncImage(url: url) { phase in
+                CheinAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().aspectRatio(contentMode: mode)
                     } else {

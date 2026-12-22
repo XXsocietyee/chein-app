@@ -17,69 +17,6 @@ enum EditorResultState: Sendable {
     }
 }
 
-/// One result sheet: icon, title (the object's state), one line of what happens next, one primary and one
-/// secondary. No ✕: it ends with buttons (CF-41, CF-52). Creation tone is restrained: the icon scales
-/// .8 → 1 once; haptic `.success` / `.error`.
-struct EditorResultContent: View {
-    let state: EditorResultState
-    let title: Text
-    var message: Text? = nil
-    let primaryTitle: Text
-    var secondaryTitle: Text? = nil
-    var primaryID: String? = nil
-    var secondaryID: String? = nil
-    let primary: () -> Void
-    var secondary: (() -> Void)? = nil
-
-    @Environment(\.cyPalette) private var palette
-    @QuestifyReduceMotion private var reduceMotion
-    @State private var appeared = false
-
-    var body: some View {
-        VStack(spacing: CYSpacing.md) {
-            Image(systemName: state.symbol)
-                .font(.largeTitle)
-                .foregroundStyle(iconColour)
-                .scaleEffect(appeared || reduceMotion ? 1 : 0.8)
-                .accessibilityHidden(true)
-            title.cyText(.sectionTitle).foregroundStyle(palette.textPrimary)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            if let message {
-                message.font(.subheadline).foregroundStyle(palette.textSecondary)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(spacing: CYSpacing.sm) {
-                Button(action: primary) { primaryTitle.frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .l))
-                    .modifier(EditorOptionalIdentifier(identifier: primaryID))
-                if let secondaryTitle, let secondary {
-                    Button(action: secondary) { secondaryTitle.frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.secondary, .l))
-                        .modifier(EditorOptionalIdentifier(identifier: secondaryID))
-                }
-            }
-            .padding(.top, CYSpacing.sm)
-        }
-        .padding(.horizontal, CYSpacing.lg)
-        .padding(.top, CYSpacing.xxl)
-        .padding(.bottom, CYSpacing.lg)
-        .frame(maxWidth: .infinity)
-        .onAppear { withAnimation(reduceMotion ? nil : CYMotion.enter) { appeared = true } }
-        .sensoryFeedback(state == .failed ? SensoryFeedback.error : SensoryFeedback.success, trigger: appeared && state != .unknown, condition: CYHapticTransition.turnedOn)
-        .interactiveDismissDisabled(false)
-    }
-
-    private var iconColour: Color {
-        switch state {
-        case .success: return palette.success
-        case .pending: return palette.textPrimary
-        case .failed: return palette.danger
-        case .unknown: return palette.textSecondary
-        }
-    }
-}
-
 /// `Editor/State` kind (CF-18).
 enum EditorStateKind: Sendable {
     case loading, empty, error, signedOut, noPermission
@@ -167,34 +104,6 @@ struct EditorStateView: View {
         case .noPermission: return EditorKitText.text("editorKit.state.noPermission.action")
         case .loading, .empty: return EditorKitText.text("editorKit.add")
         }
-    }
-}
-
-/// `Story/Seam`: a 44 pt-high insert row with a hairline and a 28 pt "＋" circle (CF-23). VoiceOver: `在这里插入`.
-struct EditorInsertSeam: View {
-    var isExpanded: Bool = false
-    var accessibilityID: String? = nil
-    let action: () -> Void
-    @Environment(\.cyPalette) private var palette
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Divider()
-                Image(systemName: isExpanded ? "xmark" : "plus")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(width: EditorKitMetric.seamCircle, height: EditorKitMetric.seamCircle)
-                    .background(Circle().fill(palette.bgElevated))
-                    .overlay(Circle().strokeBorder(palette.borderStrong, lineWidth: 1))
-            }
-            .frame(maxWidth: .infinity, minHeight: EditorKitMetric.hit)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(EditorKitText.text("editorKit.seam.insert"))
-        .modifier(EditorOptionalIdentifier(identifier: accessibilityID))
-        .sensoryFeedback(.selection, trigger: isExpanded)
     }
 }
 

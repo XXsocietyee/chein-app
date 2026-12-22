@@ -1,0 +1,217 @@
+{
+  "_note": "F11 fixture world — orders domain (L13Orders: 我的订单 / 票夹 / 优惠券). All data invented for testing; no real people, phones or addresses.",
+  "access": "allowed",
+  "orders": [
+    {
+      "id": "8101", "title": {"zh": "测试活动·外滩夜行（待支付）", "en": "Fixture: Bund Night Walk (unpaid)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.28 19:30 – 21:30", "en": "12.28 19:30 – 21:30"},
+      "address": {"zh": "外滩 · 观景平台集合", "en": "The Bund · meet at the viewing deck"},
+      "status": "pending_payment", "price": 68, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240001", "ticket": {"zh": "成人票", "en": "Adult ticket"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": false, "free": false,
+      "facts": {"registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-22 10:00", "refundDeadline": "可免费取消至 2026-12-27 19:30"}
+    },
+    {
+      "id": "8102", "title": {"zh": "测试活动·人民广场寻宝（多人席位）", "en": "Fixture: People's Square hunt (group seats)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.30 14:00 – 17:00", "en": "12.30 14:00 – 17:00"},
+      "address": {"zh": "人民广场 · 音乐喷泉旁", "en": "People's Square · by the fountain"},
+      "status": "not_started", "price": 58, "qty": 3, "points": 1000, "pointYuan": 10,
+      "number": "FX202612240002", "ticket": {"zh": "成人票 ×3", "en": "Adult ticket ×3"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": true, "free": false,
+      "transactionID": "FIXTURE-TX-0002", "canRefund": true, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-12-20 09:12", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-20 09:10", "validUntil": "2026-12-30 17:00", "refundDeadline": "可免费取消至 2026-12-29 14:00"}
+    },
+    {
+      "id": "8103", "title": {"zh": "测试活动·西湖断桥漫游（单人已支付）", "en": "Fixture: West Lake stroll (paid)"},
+      "mode": {"zh": "自由探索", "en": "Free Explore"}, "modeTone": "ok",
+      "when": {"zh": "12.26 10:00 – 01.05 23:59", "en": "12.26 10:00 – 01.05 23:59"},
+      "address": {"zh": "西湖 · 断桥残雪", "en": "West Lake · Broken Bridge"},
+      "status": "not_started", "price": 39, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240003", "ticket": {"zh": "单人通行证", "en": "Solo pass"},
+      "org": {"zh": "Fixture 官方", "en": "Fixture Official"}, "team": false, "free": false,
+      "transactionID": "FIXTURE-TX-0003", "canRefund": true, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-12-21 20:01", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-21 20:00", "validUntil": "2027-01-05 23:59"}
+    },
+    {
+      "id": "8104", "title": {"zh": "测试活动·故宫午门打卡（进行中）", "en": "Fixture: Meridian Gate check-in (in progress)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.22 09:00 – 12.24 18:00", "en": "12.22 09:00 – 12.24 18:00"},
+      "address": {"zh": "故宫 · 午门广场", "en": "Forbidden City · Meridian Gate"},
+      "status": "in_progress", "price": 49, "qty": 2, "points": 0, "pointYuan": 0,
+      "number": "FX202612240004", "ticket": {"zh": "亲子票（1 大 1 小）", "en": "Family ticket (1 adult, 1 child)"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": false, "free": false,
+      "transactionID": "FIXTURE-TX-0004", "canRefund": false, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-12-18 08:30", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-18 08:29", "redeemedAt": "2026-12-22 09:05", "validUntil": "2026-12-24 18:00"}
+    },
+    {
+      "id": "8105", "title": {"zh": "测试活动·外滩夜行（已完成）", "en": "Fixture: Bund Night Walk (completed)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.02 13:00 – 16:00", "en": "12.02 13:00 – 16:00"},
+      "address": {"zh": "外滩 · 观景平台集合", "en": "The Bund · meet at the viewing deck"},
+      "status": "completed", "price": 39, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240005", "ticket": {"zh": "成人票", "en": "Adult ticket"},
+      "org": {"zh": "Fixture 官方", "en": "Fixture Official"}, "team": false, "free": false,
+      "transactionID": "FIXTURE-TX-0005", "canRefund": false, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-11-30 12:00", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-11-30 11:58", "redeemedAt": "2026-12-02 13:02"}
+    },
+    {
+      "id": "8106", "title": {"zh": "测试活动·人民广场寻宝（退款申请中）", "en": "Fixture: People's Square hunt (refund requested)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.29 14:00 – 18:00", "en": "12.29 14:00 – 18:00"},
+      "address": {"zh": "人民广场 · 音乐喷泉旁", "en": "People's Square · by the fountain"},
+      "status": "refunding", "price": 59, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240006", "ticket": {"zh": "成人票", "en": "Adult ticket"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": false, "free": false,
+      "reason": {"zh": "行程有变", "en": "Change of plans"},
+      "transactionID": "FIXTURE-TX-0006", "canRefund": false, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-12-15 14:00", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-15 13:58"}
+    },
+    {
+      "id": "8107", "title": {"zh": "测试活动·西湖断桥漫游（已退款）", "en": "Fixture: West Lake stroll (refunded)"},
+      "mode": {"zh": "自由探索", "en": "Free Explore"}, "modeTone": "ok",
+      "when": {"zh": "11.18 10:00 – 11.30 23:59", "en": "11.18 10:00 – 11.30 23:59"},
+      "address": null,
+      "status": "refunded", "price": 29, "qty": 1, "points": 300, "pointYuan": 3,
+      "number": "FX202612240007", "ticket": {"zh": "单人通行证", "en": "Solo pass"},
+      "org": {"zh": "Fixture 官方", "en": "Fixture Official"}, "team": false, "free": false,
+      "reason": {"zh": "买错了", "en": "Bought by mistake"},
+      "transactionID": "FIXTURE-TX-0007", "canRefund": false, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-11-17 18:00", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-11-17 17:59"}
+    },
+    {
+      "id": "8108", "title": {"zh": "测试活动·故宫午门打卡（已取消）", "en": "Fixture: Meridian Gate check-in (cancelled)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.10 09:00 – 12.10 12:00", "en": "12.10 09:00 – 12.10 12:00"},
+      "address": {"zh": "故宫 · 午门广场", "en": "Forbidden City · Meridian Gate"},
+      "status": "cancelled", "price": 49, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240008", "ticket": {"zh": "成人票", "en": "Adult ticket"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": false, "free": false,
+      "facts": {"registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-08 10:00"}
+    },
+    {
+      "id": "8109", "title": {"zh": "测试活动·外滩夜行（不可退款）", "en": "Fixture: Bund Night Walk (non-refundable)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.23 19:30 – 21:30", "en": "12.23 19:30 – 21:30"},
+      "address": {"zh": "外滩 · 观景平台集合", "en": "The Bund · meet at the viewing deck"},
+      "status": "non_refundable", "price": 68, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240009", "ticket": {"zh": "成人票", "en": "Adult ticket"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": false, "free": false,
+      "transactionID": "FIXTURE-TX-0009", "canRefund": false, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-12-01 10:00", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-01 09:59", "validUntil": "2026-12-23 21:30"}
+    },
+    {
+      "id": "8110", "title": {"zh": "测试活动·人民广场寻宝（人工售后）", "en": "Fixture: People's Square hunt (manual refund)"},
+      "mode": {"zh": "城市定向", "en": "City Orienteering"}, "modeTone": "warn",
+      "when": {"zh": "12.05 14:00 – 17:00", "en": "12.05 14:00 – 17:00"},
+      "address": {"zh": "人民广场 · 音乐喷泉旁", "en": "People's Square · by the fountain"},
+      "status": "manual_refund", "price": 58, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240010", "ticket": {"zh": "成人票", "en": "Adult ticket"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": false, "free": false,
+      "reason": {"zh": "活动临时取消", "en": "Event called off"},
+      "transactionID": "FIXTURE-TX-0010", "canRefund": false, "paymentLabel": "测试支付",
+      "facts": {"paidAt": "2026-12-01 11:00", "registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-01 10:59"}
+    },
+    {
+      "id": "8111", "title": {"zh": "测试活动·西湖公益徒步（免费）", "en": "Fixture: West Lake charity walk (free)"},
+      "mode": {"zh": "活动", "en": "Events"}, "modeTone": "mute",
+      "when": {"zh": "01.03 08:00 – 11:00", "en": "01.03 08:00 – 11:00"},
+      "address": {"zh": "西湖 · 断桥残雪", "en": "West Lake · Broken Bridge"},
+      "status": "not_started", "price": 0, "qty": 1, "points": 0, "pointYuan": 0,
+      "number": "FX202612240011", "ticket": {"zh": "免费报名", "en": "Free sign-up"},
+      "org": {"zh": "示例俱乐部", "en": "Sample Club"}, "team": false, "free": true,
+      "canRefund": false,
+      "facts": {"registrant": "测试玩家A", "phone": "138****0000", "signupDate": "2026-12-22 08:00", "validUntil": "2027-01-03 11:00"}
+    }
+  ],
+  "tickets": [
+    {
+      "id": "8204", "orderID": "8104", "title": {"zh": "测试活动·故宫午门打卡", "en": "Fixture: Meridian Gate check-in"},
+      "subtitle": {"zh": "城市定向 · 故宫午门", "en": "City Orienteering · Meridian Gate"},
+      "tag": {"zh": "未通关", "en": "Not cleared"}, "expiry": {"zh": "12.24 18:00 前有效", "en": "Valid until 12.24 18:00"},
+      "tone": "warn", "locked": false, "completed": false, "noGame": false
+    },
+    {
+      "id": "8205", "orderID": "8105", "title": {"zh": "测试活动·外滩夜行", "en": "Fixture: Bund Night Walk"},
+      "subtitle": {"zh": "城市定向 · 外滩", "en": "City Orienteering · The Bund"},
+      "tag": {"zh": "已通关", "en": "Cleared"}, "expiry": {"zh": "12.02 16:00 前有效", "en": "Valid until 12.02 16:00"},
+      "tone": "warn", "locked": false, "completed": true, "noGame": false
+    },
+    {
+      "id": "8209", "orderID": "8109", "title": {"zh": "测试活动·外滩夜行（已过期）", "en": "Fixture: Bund Night Walk (expired)"},
+      "subtitle": {"zh": "城市定向 · 外滩", "en": "City Orienteering · The Bund"},
+      "tag": {"zh": "已过期", "en": "Expired"}, "expiry": {"zh": "12.20 21:30 前有效", "en": "Valid until 12.20 21:30"},
+      "tone": "err", "locked": true, "completed": false, "noGame": false
+    },
+    {
+      "id": "8206", "orderID": "8106", "title": {"zh": "测试活动·人民广场寻宝", "en": "Fixture: People's Square hunt"},
+      "subtitle": {"zh": "城市定向 · 人民广场", "en": "City Orienteering · People's Square"},
+      "tag": {"zh": "退款中", "en": "Refunding"}, "expiry": {"zh": "12.29 18:00 前有效", "en": "Valid until 12.29 18:00"},
+      "tone": "warn", "locked": true, "completed": false, "noGame": false
+    },
+    {
+      "id": "8202", "orderID": "8102", "title": {"zh": "测试活动·人民广场寻宝（3 席）", "en": "Fixture: People's Square hunt (3 seats)"},
+      "subtitle": {"zh": "城市定向 · 人民广场", "en": "City Orienteering · People's Square"},
+      "tag": {"zh": "12月30日开始", "en": "Starts 12/30"}, "expiry": {"zh": "12.30 17:00 前有效", "en": "Valid until 12.30 17:00"},
+      "tone": "warn", "team": {"title": {"zh": "测试小队", "en": "Fixture squad"}, "count": "3/3"},
+      "locked": true, "completed": false, "noGame": false
+    },
+    {
+      "id": "8203", "orderID": "8103", "title": {"zh": "测试活动·西湖断桥漫游", "en": "Fixture: West Lake stroll"},
+      "subtitle": {"zh": "自由探索 · 西湖", "en": "Free Explore · West Lake"},
+      "tag": {"zh": "即将开始", "en": "Starting soon"}, "expiry": {"zh": "01.05 23:59 前有效", "en": "Valid until 01.05 23:59"},
+      "tone": "ok", "locked": true, "completed": false, "noGame": false
+    },
+    {
+      "id": "8211", "orderID": "8111", "title": {"zh": "测试活动·西湖公益徒步", "en": "Fixture: West Lake charity walk"},
+      "subtitle": {"zh": "活动 · 西湖", "en": "Events · West Lake"},
+      "tag": {"zh": "1月3日开始", "en": "Starts 1/3"}, "expiry": {"zh": "01.03 11:00 前有效", "en": "Valid until 01.03 11:00"},
+      "tone": "info", "locked": true, "completed": false, "noGame": true
+    }
+  ],
+  "coupons": [
+    {
+      "id": "8301", "name": {"zh": "测试券·满 50 减 10", "en": "Fixture coupon: ¥10 off ¥50"}, "status": 0, "notStarted": false,
+      "detail": {"zh": "到店消费满 50 元可用（测试数据）", "en": "For spends of ¥50 or more (test data)"},
+      "shop": {"zh": "Fixture 咖啡 · 人民广场店", "en": "Fixture Cafe · People's Square"},
+      "date": {"zh": "有效期至 2027-01-31", "en": "Valid until 2027-01-31"},
+      "merchant": {"zh": "Fixture 咖啡", "en": "Fixture Cafe"}, "number": "FXC-0001"
+    },
+    {
+      "id": "8302", "name": {"zh": "测试券·饮品买一送一", "en": "Fixture coupon: buy one get one"}, "status": 0, "notStarted": true,
+      "detail": {"zh": "2027-01-01 起可用（测试数据）", "en": "Usable from 2027-01-01 (test data)"},
+      "shop": {"zh": "Fixture 茶饮 · 西湖店", "en": "Fixture Tea · West Lake"},
+      "date": {"zh": "有效期至 2027-02-28", "en": "Valid until 2027-02-28"},
+      "merchant": {"zh": "Fixture 茶饮", "en": "Fixture Tea"}, "number": "FXC-0002"
+    },
+    {
+      "id": "8303", "name": {"zh": "测试券·通关奖励 8 折", "en": "Fixture coupon: 20% off clear reward"}, "status": 1, "notStarted": false,
+      "detail": {"zh": "通关奖励券（测试数据）", "en": "Clear reward coupon (test data)"},
+      "shop": {"zh": "Fixture 书店 · 外滩店", "en": "Fixture Books · The Bund"},
+      "date": {"zh": "有效期至 2026-12-31", "en": "Valid until 2026-12-31"},
+      "merchant": {"zh": "Fixture 书店", "en": "Fixture Books"},
+      "used": {"zh": "2026-12-15 14:20 已核销", "en": "Redeemed 2026-12-15 14:20"}, "number": "FXC-0003"
+    },
+    {
+      "id": "8304", "name": {"zh": "测试券·周末专享", "en": "Fixture coupon: weekend only"}, "status": 2, "notStarted": false,
+      "detail": {"zh": "仅限周末使用（测试数据）", "en": "Weekends only (test data)"},
+      "shop": null,
+      "date": {"zh": "有效期至 2026-12-01", "en": "Valid until 2026-12-01"},
+      "merchant": {"zh": "Fixture 咖啡", "en": "Fixture Cafe"}
+    },
+    {
+      "id": "8305", "name": {"zh": "测试券·已作废", "en": "Fixture coupon: voided"}, "status": 3, "notStarted": false,
+      "detail": {"zh": "商家已停止该活动（测试数据）", "en": "The shop ended this offer (test data)"},
+      "shop": {"zh": "Fixture 茶饮 · 西湖店", "en": "Fixture Tea · West Lake"},
+      "date": {"zh": "有效期至 2027-01-15", "en": "Valid until 2027-01-15"},
+      "merchant": {"zh": "Fixture 茶饮", "en": "Fixture Tea"}
+    }
+  ],
+  "roles": {
+    "member": {"access": "allowed"},
+    "leader": {"access": "allowed"},
+    "director": {"access": "allowed"},
+    "merchant": {"access": "noPermission"}
+  }
+}

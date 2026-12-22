@@ -860,34 +860,6 @@ struct MerchantCountRow: View {
     List { MerchantCountRow("merchant.todo.verify", value: 12) }.preferredColorScheme(.dark)
 }
 
-@MainActor
-struct MerchantSectionState<Value, Content: View>: View {
-    @ObservedObject var model: MerchantLoadModel<Value>
-    let retry: () -> Void
-    let content: (Value) -> Content
-    /// MP section-specific inline error title (cy-inline-error title=…); nil keeps the server reason only.
-    var failureTitle: LocalizedStringKey? = nil
-    var retryTitle: LocalizedStringKey = "action.retry"
-    init(model: MerchantLoadModel<Value>, retry: @escaping () -> Void,
-         failureTitle: LocalizedStringKey? = nil, retryTitle: LocalizedStringKey = "action.retry",
-         @ViewBuilder content: @escaping (Value) -> Content) {
-        self.model = model; self.retry = retry; self.content = content
-        self.failureTitle = failureTitle; self.retryTitle = retryTitle
-    }
-    var body: some View {
-        if let value = model.value {
-            if model.isLoading { ProgressView("merchant.refreshing").cyText(.meta) }
-            if let error = model.errorKey {
-                Text("merchant.stale").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                MerchantInlineFailure(errorKey: error, retry: retry, title: failureTitle, retryTitle: retryTitle)
-            }
-            content(value)
-        } else if let error = model.errorKey {
-            MerchantInlineFailure(errorKey: error, retry: retry, title: failureTitle, retryTitle: retryTitle)
-        } else { CYSkeleton(variant: .merchantMetric) }
-    }
-}
-
 /// Source 4-up quick action: borderless circular fill, short label beneath (pages/merchant/index).
 private struct MerchantQuickCircleAction: View {
     let title: LocalizedStringKey

@@ -135,6 +135,33 @@ public enum CouponValidityTime {
         guard let raw, let date = parse(raw) else { return nil }
         return display(date)
     }
+    /// O8: a validity range to the minute (`2026.12.01 00:00 – 2026.12.31 23:59`); nil when either end is unreadable.
+    public static func rangeText(start: String?, end: String?) -> String? {
+        guard let from = display(start), let until = display(end) else { return nil }
+        return from + " – " + until
+    }
+    /// O8: the prototype's 有效期至 day (`12月31日` / `Dec 31`), China time, never a time of day. The year is
+    /// added only when it differs from `now`'s (`2027年1月1日` / `Jan 1, 2027`). Accepts `yyyy-MM-dd` or the wire
+    /// `yyyy-MM-dd HH:mm:ss`; nil for anything else.
+    public static func untilDay(_ raw: String?, now: Date = Date()) -> (zh: String, en: String)? {
+        guard let raw else { return nil }
+        let date: Date
+        if let full = parse(raw) {
+            date = full
+        } else if raw.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil,
+                  let day = formatter("yyyy-MM-dd").date(from: raw), formatter("yyyy-MM-dd").string(from: day) == raw {
+            date = day
+        } else {
+            return nil
+        }
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
+        let sameYear = calendar.component(.year, from: now) == year
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let zh = sameYear ? "\(month)月\(day)日" : "\(year)年\(month)月\(day)日"
+        let en = sameYear ? "\(months[month - 1]) \(day)" : "\(months[month - 1]) \(day), \(year)"
+        return (zh, en)
+    }
 }
 public struct CouponManagementDraft: Codable, Equatable {
     public var name = ""

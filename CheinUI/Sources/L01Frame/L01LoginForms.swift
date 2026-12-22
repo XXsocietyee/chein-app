@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// Prototype `zzzzz-forms-1219g` login states (`P.fk.wrap('login', …)`): sample input for the CheinHost / #Preview
@@ -7,6 +8,7 @@ import SwiftUI
 /// 输入验证码 step drawn as f-focused / f-filled / f-error / f-loading; consent is the 开始之前 page.
 enum L01LoginFixture {
     static func phone(for state: String) -> String {
+        #if DEBUG
         switch state {
         case "f-focused": return "138 0000"
         case "f-error", "error": return "138 0000 00"
@@ -14,6 +16,9 @@ enum L01LoginFixture {
         case _ where isCodeStep(state): return "138 0000 0000"
         default: return ""
         }
+        #else
+        return ""
+        #endif
     }
 
     static func code(for state: String) -> String {
@@ -53,7 +58,7 @@ struct L01LoginConsent: View {
                 CheinConsentItem(
                     id: "location", systemImage: "mappin", tint: CheinPaper.seal,
                     title: CheinCopy(zh: "位置", en: "Location").text(lang),
-                    body: CheinCopy(zh: "到站核验和附近活动。只在游戏中使用，可随时关闭。", en: "Checking in at stops and nearby events. Only used in play; turn it off any time.").text(lang)
+                    body: CheinCopy(zh: "首页城市、附近内容、到点打卡、现场玩法和漫游记录。只有你开启共享，其他玩家才能看到；可随时关闭。", en: "Home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing. Turn it off any time.").text(lang)
                 ),
                 CheinConsentItem(
                     id: "phone", systemImage: "iphone", tint: CheinPaper.tileGreen,
@@ -63,7 +68,7 @@ struct L01LoginConsent: View {
                 CheinConsentItem(
                     id: "minor", systemImage: "checkmark.shield.fill", tint: CheinPaper.tileOchre,
                     title: CheinCopy(zh: "未成年人保护", en: "Protecting minors").text(lang),
-                    body: CheinCopy(zh: "不满 18 周岁需要监护人授权后报名。", en: "Under 18s need a guardian's permission to sign up.").text(lang)
+                    body: L01AgeCopy.consentMinor(CheinAgeGate.current).text(lang)
                 )
             ],
             documents: [
@@ -86,5 +91,38 @@ struct L01LoginConsent: View {
             .padding(.horizontal, CheinRadius.xs)
         }
         .accessibilityIdentifier("auth.consent")
+    }
+}
+
+/// Age-gate copy driven by the per-market age policy (`CheinAgeGate`, from Core `AgePolicy`).
+/// Phase 1 (teen access off, minimum age 18) renders exactly the shipped strings; the consent row says the same as
+/// the gate and as LegalCopy §10. The phase-2 strings are drafts pending legal review
+/// (handoff/AGE-POLICY-PHASE2-LEGAL-DRAFT.md) and never show while teen access is off.
+enum L01AgeCopy {
+    static func question(_ gate: CheinAgeGate) -> CheinCopy {
+        CheinCopy(zh: "你已年满 \(gate.minimumAge) 周岁吗？", en: "Are you \(gate.minimumAge) or older?")
+    }
+
+    static func confirm(_ gate: CheinAgeGate) -> CheinCopy {
+        CheinCopy(zh: "已满 \(gate.minimumAge) 周岁", en: "I'm \(gate.minimumAge) or older")
+    }
+
+    static func decline(_ gate: CheinAgeGate) -> CheinCopy {
+        CheinCopy(zh: "未满 \(gate.minimumAge) 周岁", en: "I'm under \(gate.minimumAge)")
+    }
+
+    static func audience(_ gate: CheinAgeGate) -> CheinCopy {
+        CheinCopy(zh: "城瘾目前只面向 \(gate.minimumAge) 周岁及以上的用户。", en: "Chein is currently for people \(gate.minimumAge) and older.")
+    }
+
+    /// 开始之前 → 未成年人保护.
+    static func consentMinor(_ gate: CheinAgeGate) -> CheinCopy {
+        guard gate.teenAccessEnabled else { return audience(gate) }
+        if gate.market == "CN" {
+            return CheinCopy(zh: "未满 \(gate.minimumAge) 周岁暂不能注册；\(gate.minimumAge)–17 周岁需要监护人授权后报名。",
+                             en: "Under \(gate.minimumAge)s can't sign up; ages \(gate.minimumAge)–17 need a guardian's permission to sign up.")
+        }
+        return CheinCopy(zh: "未满 \(gate.minimumAge) 周岁暂不能注册；\(gate.minimumAge)–17 周岁需要家长同意。",
+                         en: "Under \(gate.minimumAge)s can't sign up; ages \(gate.minimumAge)–17 need a parent's permission.")
     }
 }

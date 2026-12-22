@@ -168,6 +168,8 @@ struct L01RoamIntroFogHead: View {
 
 /// `.xcx-letter`: 今天的信 — the cat, three riddles.
 struct L01RoamIntroLetter: View {
+    @Environment(\.cheinLang) private var lang
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -187,7 +189,7 @@ struct L01RoamIntroLetter: View {
             }
             ForEach(Array(L01Fixtures.introRiddles.enumerated()), id: \.offset) { index, riddle in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(verbatim: ["一", "二", "三"][index])
+                    Text(verbatim: lang == .en ? "\(index + 1)" : ["一", "二", "三"][index])
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: L01RoamIntroMetric.letterIndex, height: L01RoamIntroMetric.letterIndex)
@@ -793,6 +795,7 @@ private enum L01RoamIntroTone {
 // MARK: - tasks (官方活动任务)
 
 /// `intro('tasks')`: 官方活动任务 — search, 进行中 / 即将上线 / 已结束 / 我的, the count and the empty box.
+/// Reference roam@tasks: a pushed page (system back, tab bar kept), not a sheet.
 struct L01RoamIntroTasksSheet: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -818,7 +821,6 @@ struct L01RoamIntroTasksSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     // `.xcx-search2`: a capsule field (FORMS-REVOLUT), magnifier leading.
@@ -878,12 +880,5 @@ struct L01RoamIntroTasksSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif
-            .cheinSheetClose(CheinCopy(zh: "关闭", en: "Close").text(lang)) {
-                session.setState("roam", "passport")
-            }
-        }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(CheinColor.settingsGround)
     }
 }

@@ -424,29 +424,6 @@ private func memberScoreAppealZonedClock(_ raw: String) -> String? {
     return String(format: "%04d-%02d-%02d %02d:%02d", year, month, day, hour, minute)
 }
 
-struct MemberScoreStatusChip: View {
-    let status: MemberScoreAppealStatus
-    private var tone: CYStatusTone {
-        switch status {
-        case .open: return .warning
-        case .accepted: return .success
-        case .rejected: return .danger
-        }
-    }
-    private var symbol: String {
-        switch status {
-        case .open: return "clock"
-        case .accepted: return "checkmark"
-        case .rejected: return "xmark"
-        }
-    }
-    var body: some View {
-        MemberScoreChipChrome(tone: tone, symbol: symbol) {
-            memberScoreText("score.status.\(status.rawValue)")
-        }
-    }
-}
-
 struct MemberScoreChipChrome<Label: View>: View {
     let tone: CYStatusTone
     let symbol: String

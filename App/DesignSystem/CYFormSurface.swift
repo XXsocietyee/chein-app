@@ -20,13 +20,3 @@ public extension View {
     }
 }
 
-/// Mini-program `.sz-attribution`-style footer title helper kept token-only for reuse by settings screens.
-public struct CYDocumentHeading: View {
-    private let text: String
-    public init(verbatim text: String) { self.text = text }
-    public var body: some View {
-        Text(verbatim: text)
-            .font(.headline)
-            .accessibilityAddTraits(.isHeader)
-    }
-}

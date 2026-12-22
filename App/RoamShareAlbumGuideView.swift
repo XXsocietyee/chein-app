@@ -67,13 +67,12 @@ enum RoamShareAlbumGuideCopy {
     /// Current-session walks say 今天. An earlier day uses the China `M月D日` the history card stores.
     private static func dateWord(_ date: Date?, locale: Locale) -> String {
         guard let date else { return ChannelCopy.text("今天", "Today", locale: locale) }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .gmt
-        if calendar.isDateInToday(date) { return ChannelCopy.text("今天", "Today", locale: locale) }
+        // QA-261: one China-day rule for 今天 and the date, in both languages.
+        if RoamShanghaiCalendar.isToday(date) { return ChannelCopy.text("今天", "Today", locale: locale) }
         if ChannelCopy.isChinese(locale) {
-            return LocaleDisplay.monthDay(date, locale: locale, timeZone: calendar.timeZone)
+            return LocaleDisplay.monthDay(date, locale: locale, timeZone: RoamShanghaiCalendar.timeZone)
         }
-        return date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
+        return RoamShanghaiCalendar.formatted(date, .dateTime.month(.abbreviated).day().locale(locale))
     }
 
     /// `formatDistance` prints one decimal. A missing distance is the metric fallback 0, not `0.0`.

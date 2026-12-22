@@ -236,24 +236,6 @@ private enum SocialGuideCopy {
     }
 }
 
-/// Decorative generated art for information articles (no remote image in the contract): tonal gradient keyed by id.
-struct SocialInformationArt: View {
-    let id: Int
-    var large = false
-    var body: some View {
-        // A thumbnail placeholder in the system fill, like a document thumbnail in Files.
-        RoundedRectangle(cornerRadius: large ? 12 : 8, style: .continuous)
-            .fill(.quaternary)
-            .overlay(alignment: large ? .topTrailing : .center) {
-                Image(systemName: abs(id) % 2 == 0 ? "text.book.closed" : "doc.text")
-                    .font(large ? .largeTitle.weight(.thin) : .title3.weight(.light))
-                    .foregroundStyle(.secondary)
-                    .padding(large ? 16 : 0)
-            }
-            .accessibilityHidden(true)
-    }
-}
-
 /// Article header as in `infomationdetail`: title, create time, a hairline, the tutorial disclaimer, a hairline.
 struct SocialInformationCover: View {
     let id: Int

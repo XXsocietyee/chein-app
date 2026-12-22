@@ -19,23 +19,6 @@ import SwiftUI
     }
 }
 
-@MainActor struct NativeChannelNotificationConversationEntry: View {
-    @Environment(\.locale) private var locale
-    private func n(_ key: String) -> String { NativeChannelNotificationPresentation.localized("notification." + key, locale: locale) }
-    /// Supplied from the actual current 43 channel context, never a typed ID field.
-    let scope: NativeChannelNotificationScope
-    let permission: NativeNotificationPermissionState
-    let makeFlow: (NativeChannelNotificationScope) -> NativeChannelNotificationCoordinator?
-    var body: some View {
-        if NativeChannelNotificationEntry.preferencesLive {
-            NavigationLink {
-                NativeChannelNotificationDestination(scope: scope, permission: permission, makeFlow: makeFlow)
-            } label: { Label { Text("notification.channel.title", tableName: "NativeChannelNotification") } icon: { Image(systemName: "bell.badge") } }
-            .accessibilityIdentifier("notification.channel.entry")
-        }
-    }
-}
-
 @MainActor struct NativeChannelNotificationDestination: View {
     @Environment(\.locale) private var locale
     private func n(_ key: String) -> String { NativeChannelNotificationPresentation.localized("notification." + key, locale: locale) }

@@ -24,7 +24,7 @@ public enum L13Orders {
         CheinPageSpec(
             id: "order-detail",
             title: "订单详情",
-            states: ["normal", "pending", "in-progress", "done", "expired", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "failed", "denied", "signed-out", "missing-param", "stale"]
+            states: ["normal", "pending", "paying", "free", "in-progress", "done", "expired", "wallet-expired", "refunding", "refunded", "closed", "cancelling", "non-refundable", "manual", "invoice-ing", "invoice-blocked", "consent-failed", "loading", "error", "failed", "denied", "signed-out", "missing-param", "stale"]
         ),
         CheinPageSpec(
             id: "refund",
@@ -34,7 +34,7 @@ public enum L13Orders {
         CheinPageSpec(
             id: "ticket-wallet",
             title: "票夹",
-            states: ["normal", "loading", "empty", "error", "signed-out", "flipped", "qr-error", "locked", "focus-missing"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "flipped", "qr-error", "locked", "focus-loading", "focus-missing"]
         ),
         CheinPageSpec(
             id: "ticket-detail",
@@ -49,7 +49,7 @@ public enum L13Orders {
         CheinPageSpec(
             id: "coupon-detail",
             title: "出示核销码",
-            states: ["normal", "loading", "error", "poll-error", "used", "expired", "unavailable", "not-started", "not-mine", "missing-param", "landscape"]
+            states: ["normal", "loading", "error", "poll-error", "used", "expired", "unavailable", "not-started", "not-mine", "missing-param", "login-pending", "revoked", "disabled", "landscape"]
         ),
         CheinPageSpec(
             id: "published-coupons",

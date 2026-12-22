@@ -112,13 +112,3 @@ enum SquarePublicLinkCopy {
     }
 }
 
-struct CloudSquareStubModifier: ViewModifier {
-    let session: AppSession
-    func body(content: Content) -> some View {
-        content
-            .environment(\.squareShareLink, CloudSquareSessionBridge.share(for: session))
-            .environment(\.squareCompletedActivities, CloudSquareSessionBridge.activities(for: session))
-            .environment(\.squareAuthorFollowState, CloudSquareSessionBridge.follow(for: session))
-            .environment(\.squareViewerAvatar, session.account.map { SquareViewerAvatar(memberID: $0.id, avatar: $0.avatar) })
-    }
-}

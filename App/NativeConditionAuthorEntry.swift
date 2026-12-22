@@ -79,51 +79,6 @@ extension EnvironmentValues {
     }
 }
 
-@MainActor struct NativeConditionAuthorProjectEntrySection: View {
-    @ObservedObject var model: ProjectEditModel
-    @Environment(\.nativeConditionAuthorDependencies) private var dependencies
-    @Environment(\.nativeConditionAuthorProjectFactory) private var factory
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var visit: NativeAuthorProjectVisit?
-    var body: some View {
-        let original = visit
-        Group {
-            if model.draft.preserved["routeGraphJson"] != nil {
-                Section("nativeCondition.title") {
-                    if factory != nil || dependencies != nil {
-                        Button("nativeCondition.title") {
-                            guard scenePhase == .active, visit == nil else { return }
-                            visit = NativeAuthorProjectVisit(model: model)
-                        }.disabled(!model.fullEdit)
-                    } else { Text("nativeCondition.sourceDependenciesMissing") }
-                }
-            }
-        }
-        // Same presentation shape as the original ProjectEditStarterPresentation. This
-        // does not intercept or weaken ProjectEditView.onDisappear/model.leave().
-        .cySheet(item: Binding<NativeAuthorProjectVisit?>(get: {
-            guard scenePhase == .active, let visit, visit.isCurrent else { return nil }; return visit
-        }, set: { next in if next == nil, let original { close(original) } })) { original in Group {
-            NavigationStack {
-                NativeConditionAuthorProjectDestination(model: model, dependencies: dependencies, factory: factory,
-                    visit: original, close: { close(original) })
-            }.interactiveDismissDisabled()
-            }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-        }
-        .onChange(of: scenePhase) { _, phase in if phase != .active, let original = visit { close(original) } }
-        .onChange(of: visit?.isCurrent) { _, current in if current == false, let original = visit { close(original) } }
-        .onDisappear { if let original = visit { close(original) } }
-    }
-    private func close(_ original: NativeAuthorProjectVisit) {
-        guard visit?.id == original.id else { return }
-        original.retire(); visit = nil
-        // Local condition saves already updated the retained original model and its durable
-        // draft. Returning re-renders that source; no remote reload overwrites unsent edits.
-    }
-}
-
 @MainActor private struct NativeConditionAuthorProjectDestination: View {
     @ObservedObject var model: ProjectEditModel
     let dependencies: NativeConditionAuthorDependencies?

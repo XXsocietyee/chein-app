@@ -43,7 +43,7 @@ public struct IMUnreadTotalService {
             switch value {
             case .integer(let n)?: return n >= 0 && n <= Int64(Int.max) ? Int(n) : nil
             case .number(let n)?:
-                guard n.isFinite, n >= 0, n == n.rounded(), n <= Double(Int.max) else { return nil }
+                guard n.isFinite, n >= 0, n == n.rounded(), n < Double(Int.max) else { return nil }
                 return Int(n)
             case .string(let text)?:
                 guard text.range(of: #"^(0|[1-9][0-9]*)$"#, options: .regularExpression) != nil else { return nil }

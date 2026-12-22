@@ -31,3 +31,37 @@ public struct DirectMessageSendGate: Equatable, Sendable {
         return .allowed
     }
 }
+
+/// O8: the recipient's 谁可以私信我 choice (proto channel/zz-social.js `social-privacy`:
+/// 所有人 / 我关注的人 / 同俱乐部成员 / 不允许, default 同俱乐部成员) decides whether a stranger may open a
+/// brand-new conversation. An existing conversation keeps `DirectMessageSendGate`; a block always wins.
+/// Pure: the server must enforce the same rule, the client only hides an entry that would be refused.
+public enum DirectMessageAudience: Int, CaseIterable, Equatable, Sendable {
+    case everyone = 0
+    case following = 1
+    case clubMembers = 2
+    case nobody = 3
+
+    public static let `default`: DirectMessageAudience = .clubMembers
+
+    public struct Relation: Equatable, Sendable {
+        /// The recipient follows the sender ("我关注的人" is from the recipient's side).
+        public var recipientFollowsSender: Bool
+        public var sharesClub: Bool
+        /// Either direction of a block.
+        public var blocked: Bool
+        public init(recipientFollowsSender: Bool = false, sharesClub: Bool = false, blocked: Bool = false) {
+            self.recipientFollowsSender = recipientFollowsSender; self.sharesClub = sharesClub; self.blocked = blocked
+        }
+    }
+
+    public func permitsNewConversation(_ relation: Relation) -> Bool {
+        if relation.blocked { return false }
+        switch self {
+        case .everyone: return true
+        case .following: return relation.recipientFollowsSender
+        case .clubMembers: return relation.sharesClub || relation.recipientFollowsSender
+        case .nobody: return false
+        }
+    }
+}

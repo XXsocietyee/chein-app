@@ -26,7 +26,8 @@ release_excluded_names = release_test_fixture_names or 'AppStoreReviewDemoAccoun
 if design_fixture_names:
     release_excluded_names += ' '+design_fixture_names
 # Debug-only test fixtures (the gameplay fixture world behind DEBUG `--fixture-world`): bundled in Debug, never in Release.
-debug_fixture_resources = sorted(ROOT.glob('Resources/DebugFixtures/*.json'))
+# Plus the per-domain fixture world for the other domains (handoff/fixtures/fixture-<domain>-1224.json, same rule).
+debug_fixture_resources = sorted([*ROOT.glob('Resources/DebugFixtures/*.json'), *ROOT.glob('handoff/fixtures/fixture-*.json')])
 if debug_fixture_resources:
     release_excluded_names += ' '+' '.join(path.name for path in debug_fixture_resources)
 unit_source_paths = sorted([*ROOT.glob('Tests/AppUnitTests/**/*.swift'), *release_test_fixture_sources])

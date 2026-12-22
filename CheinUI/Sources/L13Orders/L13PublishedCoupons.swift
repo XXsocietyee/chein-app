@@ -36,6 +36,8 @@ private struct L13PublishedCoupon: Identifiable {
 }
 
 private enum L13PublishedSamples {
+    // Review host only: a live account gets the unavailable block (no published-coupon read yet).
+    #if DEBUG
     static let rows: [L13PublishedCoupon] = [
         L13PublishedCoupon(
             id: "c1",
@@ -77,6 +79,9 @@ private enum L13PublishedSamples {
             canStop: false
         )
     ]
+    #else
+    static let rows: [L13PublishedCoupon] = []
+    #endif
 }
 
 struct L13PublishedCouponsView: View {

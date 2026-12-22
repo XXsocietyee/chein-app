@@ -68,6 +68,8 @@ enum L13Consent {
     case idle
     case saving
     case saved
+    /// The save request came back refused or unknown (`order-detail` · consent-failed): on, with 重试.
+    case failed
 }
 
 @MainActor
@@ -326,21 +328,50 @@ final class L13Session: ObservableObject {
         action?()
     }
 
-    func toggleConsent() {
+    func toggleConsent(orderID: String? = nil) {
         if consent == .saving { return }
-        if consent == .saved {
+        if consent == .saved || consent == .failed {
+            let wasSaved = consent == .saved
+            consentTask?.cancel()
             consent = .idle
-            toast(L13Copy.unsubscribed, haptic: .selection)
+            if wasSaved {
+                if let data, let orderID {
+                    Task { _ = await data.setEventMessages(orderID: orderID, on: false) }
+                }
+                toast(L13Copy.unsubscribed, haptic: .selection)
+            }
             return
         }
+        saveConsent(orderID: orderID)
+    }
+
+    /// Saves 接收活动消息 = on. Live: the app's consent write; a refused or unknown result is `failed` (重试).
+    func saveConsent(orderID: String? = nil) {
+        if consent == .saving { return }
         consent = .saving
         pulse(.selection)
         consentTask?.cancel()
+        let data = self.data
         consentTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 800_000_000)
+            var result: L13WriteResult?
+            if let data, let orderID {
+                result = await data.setEventMessages(orderID: orderID, on: true)
+            }
+            if result == nil {
+                try? await Task.sleep(nanoseconds: 800_000_000)
+            }
             guard let self, !Task.isCancelled, self.consent == .saving else { return }
-            self.consent = .saved
-            self.pulse(.success)
+            switch result {
+            case .none, .some(.done):
+                self.consent = .saved
+                self.pulse(.success)
+            case .some(.needsSignIn):
+                self.consent = .failed
+                self.go("login")
+            default:
+                self.consent = .failed
+                self.pulse(.error)
+            }
         }
     }
 

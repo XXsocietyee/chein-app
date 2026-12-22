@@ -44,9 +44,13 @@ struct RecordPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            VStack(alignment: .leading, spacing: 0) {
                 L04Header(title: L04Copy.thisRoam, showsShare: showsRecord && mode != "server-fact", onShare: { showCard = true })
-                content
+                // Reference roam-record: the date / status line sits 16 pt under the large title (was 30).
+                VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                    content
+                }
+                .padding(.top, CheinSpace.side)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -119,7 +123,7 @@ struct RecordPage: View {
             }
         case "notfound":
             // roam.js `notfound`: ui.empty with the info glyph, 找不到这次漫游, 返回漫游历史 (back).
-            L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+            L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory, style: .halo) {
                 session.pop()
             }
         case "gone":

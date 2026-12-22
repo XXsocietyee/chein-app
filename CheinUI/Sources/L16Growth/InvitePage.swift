@@ -46,14 +46,15 @@ struct InvitePage: View {
     }
 
     private var rewardTotal: String {
-        guard liveInvitees != nil else { return "+360" }
+        guard liveInvitees != nil || L16Live.data != nil else { return "+360" }
         var sum = Decimal(0)
         for value in liveEarned { sum += Decimal(string: value) ?? 0 }
         return "+" + NSDecimalNumber(decimal: sum).stringValue
     }
 
     private var invitedLine: CheinCopy {
-        guard let liveInvitees else {
+        // Live before (or without) the read counts nothing, never the prototype's 4 / 3.
+        guard let liveInvitees = liveInvitees ?? (L16Live.data != nil ? [L16LiveInvitee]() : nil) else {
             return syncing
                 ? CheinCopy(zh: "已邀请 4 人", en: "4 invited")
                 : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · Received by 3")

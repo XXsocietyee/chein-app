@@ -106,17 +106,6 @@ struct MessagingRefreshKeptNotice: View {
     }
 }
 
-struct MessagingEmptyView: View {
-    let title: LocalizedStringKey
-    let hint: LocalizedStringKey
-    let identifier: String
-    var body: some View {
-        ContentUnavailableView {
-            Label { Text(title).accessibilityIdentifier(identifier) } icon: { Image(systemName: "bubble.left.and.bubble.right") }
-        }
-    }
-}
-
 struct MessagingReadScreenInput: Equatable {
     let readerID: ObjectIdentifier
     let identity: MessagingReadIdentity?
@@ -404,33 +393,10 @@ struct MessagingConversationName: View {
     }
 }
 
-struct MessagingConversationKindLabel: View {
-    let kind: MessagingConversationKind
-    var body: some View {
-        switch kind {
-        case .direct: Text("messaging.kind.direct")
-        case .system: Text("messaging.kind.system")
-        case .merchant: Text("messaging.kind.merchant")
-        case .group: Text("messaging.kind.group")
-        case .unknown: Text("messaging.kind.unknown")
-        }
-    }
-}
-
 struct MessagingPreview: View {
     let conversation: MessagingConversation
     var body: some View {
         Text("messaging.previewUnavailable").foregroundStyle(.secondary)
-    }
-}
-
-struct MessagingOptionalRow: View {
-    let title: LocalizedStringKey
-    let value: String?
-    var body: some View {
-        if let value, !value.isEmpty {
-            LabeledContent(title) { Text(verbatim: value).textSelection(.enabled) }
-        }
     }
 }
 
@@ -743,51 +709,6 @@ struct MessagingSenderName: View {
 
 // MARK: - Telegram iOS Dark Chat Components
 
-/// Pure OLED black base (`CYDS.Tone.bg`) with an ultra-subtle procedural ambient dot-grid and diagonal topographic contour
-/// pattern (`0.035` white opacity) so the chat feels spatial and alive like Telegram iOS Dark.
-struct CYTelegramChatWallpaper: View {
-    var body: some View {
-        ZStack {
-            CYDS.Tone.bg
-            Canvas { context, size in
-                let ink = CYDS.Tone.text.opacity(0.035)
-                let step: CGFloat = 28
-                let cols = Int(ceil(size.width / step)) + 1
-                let rows = Int(ceil(size.height / step)) + 1
-
-                // Staggered ambient dot-grid
-                for row in 0..<rows {
-                    let xOffset: CGFloat = (row % 2 == 0) ? 0 : step * 0.5
-                    let y = CGFloat(row) * step
-                    for col in 0..<cols {
-                        let x = CGFloat(col) * step + xOffset
-                        let dotRect = CGRect(x: x - 1, y: y - 1, width: 2, height: 2)
-                        context.fill(Path(ellipseIn: dotRect), with: .color(ink))
-                    }
-                }
-
-                // Subtle diagonal topographic arcs
-                let diagonalSpacing: CGFloat = 88
-                var linePath = Path()
-                var offset: CGFloat = -size.height
-                while offset < size.width + size.height {
-                    linePath.move(to: CGPoint(x: offset, y: 0))
-                    linePath.addCurve(
-                        to: CGPoint(x: offset + size.height * 0.6, y: size.height),
-                        control1: CGPoint(x: offset + size.height * 0.25, y: size.height * 0.35),
-                        control2: CGPoint(x: offset + size.height * 0.35, y: size.height * 0.65)
-                    )
-                    offset += diagonalSpacing
-                }
-                context.stroke(linePath, with: .color(ink), lineWidth: 0.75)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-        .ignoresSafeArea()
-    }
-}
-
 /// Extracts compact `HH:mm` clock text via `IMInboxTime` (China timezone).
 enum CYTelegramClock {
     static func hm(for raw: String?) -> String? {
@@ -893,21 +814,6 @@ struct CYTelegramMessageBubble<Sender: View, Content: View>: View {
             }
             .foregroundStyle(isOwn ? CYDS.Tone.onAccent.opacity(0.55) : CYDS.Tone.text2.opacity(0.85))
         }
-    }
-}
-
-/// Signature Telegram overlapping double-check read receipt icon.
-private struct CYTelegramDoubleCheck: View {
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Image(systemName: "checkmark")
-                .cyText(.caption)
-            Image(systemName: "checkmark")
-                .cyText(.caption)
-                .offset(x: 4)
-        }
-        .padding(.trailing, 4)
-        .accessibilityHidden(true)
     }
 }
 

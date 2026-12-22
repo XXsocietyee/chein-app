@@ -245,7 +245,7 @@ public struct PlayKitTimedChallengePage: Equatable {
                 guard number.isFinite else { return Self.unknownDisplay }
                 if number == 0 { return "0" }
                 let whole = number.rounded(.towardZero)
-                if whole == number, abs(number) <= Double(Int.max) { return String(Int(number)) }
+                if whole == number, abs(number) < Double(Int.max) { return String(Int(number)) }
                 return String(number)
             }
         }

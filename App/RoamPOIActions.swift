@@ -26,9 +26,9 @@ extension EnvironmentValues {
 }
 
 enum RoamDeviceFixGCJ {
-    /// Location already allowed (no prompt would appear); callers may locate on open.
+    /// Location already allowed (no agreement and no prompt would appear); callers may locate on open.
     @MainActor static var isAuthorized: Bool {
-        [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus)
+        UsageConsentLocationGate.allows && [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus)
     }
     /// One foreground fix through the standard iOS permission flow, converted to GCJ-02 exactly once (backend datum).
     @MainActor static func currentGCJ02Fix(provider: any RoamDeviceLocationProviding) async throws -> RoamDeviceFix {
@@ -36,6 +36,8 @@ enum RoamDeviceFixGCJ {
         do { raw = try await provider.currentFix() }
         catch is CancellationError { throw CancellationError() }
         catch {
+            // The person just refused the agreement: no error to show, the button is ready again.
+            guard UsageConsentLocationGate.allows else { throw CancellationError() }
             if let denied = error as? CLError, denied.code == .denied { throw RoamActionFailure.locationDenied }
             if CLLocationManager().authorizationStatus == .denied || CLLocationManager().authorizationStatus == .restricted { throw RoamActionFailure.locationDenied }
             throw RoamActionFailure.locationUnavailable

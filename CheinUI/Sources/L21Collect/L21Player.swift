@@ -77,6 +77,7 @@ struct L21CollectionPage: View {
         .navigationTitle(t("我的城市收藏", "My city collection"))
         .l21LargeTitle()
         .toolbar {
+            ToolbarItem(placement: .navigation) { L21RootBackButton() }
             ToolbarItem(placement: .primaryAction) {
                 Button { about = true } label: {
                     Image(systemName: "info.circle").foregroundStyle(palette.textPrimary)
@@ -369,6 +370,7 @@ struct L21ItemPage: View {
         .navigationTitle("")
         .l21LargeTitle(false)
         .toolbar {
+            ToolbarItem(placement: .navigation) { L21RootBackButton() }
             if samples {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -537,3 +539,16 @@ private struct L21PreviewStack<Content: View>: View {
 #Preview("sc-item locked") { L21PreviewStack { L21ItemPage(state: "locked", itemID: nil) } }
 #Preview("sc-item locked-hidden") { L21PreviewStack { L21ItemPage(state: "locked-hidden", itemID: nil) } }
 #endif
+
+/// The leading back at the lane's root (opened as a route from another lane or a link): a pushed page has the system
+/// back instead, so this draws nothing there.
+struct L21RootBackButton: View {
+    @Environment(\.cheinPushedPage) private var pushed
+    @EnvironmentObject private var nav: L21Nav
+
+    var body: some View {
+        if !pushed {
+            CheinBackButton { nav.back() }
+        }
+    }
+}

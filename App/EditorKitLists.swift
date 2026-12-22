@@ -71,32 +71,6 @@ struct EditorDragHandle: View {
     }
 }
 
-/// `Editor/List Item` header: title · meta · "⋯" · trailing handle.
-struct EditorListItemHeader: View {
-    let title: Text
-    var meta: Text? = nil
-    let index: Int
-    let count: Int
-    var actions: [EditorRowAction] = [.moveUp, .moveDown, .delete]
-    var showsHandle: Bool = true
-    let onAction: (EditorRowAction) -> Void
-
-    @Environment(\.cyPalette) private var palette
-
-    var body: some View {
-        HStack(spacing: CYSpacing.xs) {
-            title.cyText(.cardTitle).foregroundStyle(palette.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CYSpacing.sm)
-            if let meta { meta.cyText(.meta).foregroundStyle(palette.textTertiary) }
-            EditorRowActionsMenu(index: index, count: count, actions: actions, onAction: onAction)
-            if showsHandle { EditorDragHandle() }
-        }
-        .frame(minHeight: EditorKitMetric.hit)
-        .editorReorderAccessibility(index: index, count: count, onAction: onAction)
-    }
-}
-
 extension View {
     /// CF-60 / CF-68: VoiceOver reorder actions that mirror the "⋯" menu.
     func editorReorderAccessibility(index: Int, count: Int, onAction: @escaping (EditorRowAction) -> Void) -> some View {
@@ -155,66 +129,6 @@ struct EditorDropLine: View {
     @Environment(\.cyPalette) private var palette
     var body: some View {
         Capsule().fill(palette.textPrimary).frame(height: 2).accessibilityHidden(true)
-    }
-}
-
-/// Drag-to-reorder for list editors that are not `List` rows (story-flow blocks, option rows, steps).
-/// Rows lift on drag (system drag preview), a 2 pt line marks the landing slot, the drop settles with the
-/// CF-60 spring, and the "⋯" menu plus VoiceOver actions remain the non-drag alternative.
-/// Inside a `List` / `Form`, prefer `ForEach(...).onMove`, which gives the same lift and insertion.
-struct EditorReorderableStack<Item: Identifiable, Row: View>: View {
-    let items: [Item]
-    let key: (Item) -> String
-    let onMove: (IndexSet, Int) -> Void
-    var spacing: CGFloat = CYSpacing.sm
-    var isEnabled: Bool = true
-    @ViewBuilder let row: (Item, Int) -> Row
-
-    @State private var targetKey: String?
-    @State private var drops = 0
-    @QuestifyReduceMotion private var reduceMotion
-    private static var endKey: String { "editorKit.reorder.end" }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: spacing) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                let itemKey = key(item)
-                row(item, index)
-                    .overlay(alignment: .top) {
-                        if targetKey == itemKey { EditorDropLine().offset(y: -(spacing / 2) - 1) }
-                    }
-                    .modifier(EditorReorderDrag(
-                        isEnabled: isEnabled,
-                        payload: itemKey,
-                        onDrop: { dropped in move(dropped, before: index) },
-                        onTarget: { targeted in updateTarget(itemKey, targeted) }
-                    ))
-            }
-            Color.clear
-                .frame(height: CYSpacing.md)
-                .overlay(alignment: .top) { if targetKey == Self.endKey { EditorDropLine() } }
-                .modifier(EditorReorderDrag(
-                    isEnabled: isEnabled, payload: nil,
-                    onDrop: { dropped in move(dropped, before: items.count) },
-                    onTarget: { targeted in updateTarget(Self.endKey, targeted) }
-                ))
-        }
-        .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: items.map(key))
-        .sensoryFeedback(.selection, trigger: targetKey, condition: CYHapticTransition.isSet)
-        .sensoryFeedback(.impact(weight: .light), trigger: drops)
-    }
-
-    private func updateTarget(_ itemKey: String, _ targeted: Bool) {
-        if targeted { targetKey = itemKey } else if targetKey == itemKey { targetKey = nil }
-    }
-
-    private func move(_ dropped: [String], before destination: Int) -> Bool {
-        targetKey = nil
-        guard isEnabled, let source = dropped.first, let from = items.firstIndex(where: { key($0) == source }) else { return false }
-        guard destination != from, destination != from + 1 else { return false }
-        withAnimation(EditorKitMotion.drop(reduceMotion: reduceMotion)) { onMove(IndexSet(integer: from), destination) }
-        drops += 1
-        return true
     }
 }
 

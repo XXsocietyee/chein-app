@@ -107,4 +107,40 @@ final class SessionExpiryPresentationTests: XCTestCase {
         XCTAssertFalse(state.observe(context(4, nil, error: "auth.expired")))
         XCTAssertNil(state.active)
     }
+
+    // QA-273: the shared transport's expired-credential signal.
+    private func body(_ json: String) -> Data { Data(json.utf8) }
+
+    func testHTTP401AlwaysSignalsExpiry() {
+        XCTAssertTrue(SessionExpirySignal.indicatesExpiredCredential(status: 401, data: Data()))
+        XCTAssertTrue(SessionExpirySignal.indicatesExpiredCredential(status: 401, data: body(#"{"code":200}"#)))
+    }
+
+    func testAuthenticationEntryPointBodySignalsExpiry() {
+        XCTAssertTrue(SessionExpirySignal.indicatesExpiredCredential(status: 200,
+            data: body(#"{"msg":"请求访问：/api/registration/my，认证失败，无法访问系统资源","code":401}"#)))
+        XCTAssertTrue(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body(#"{"code":"401","msg":"请先登录"}"#)))
+        XCTAssertTrue(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body(#"{"code":2,"message":"登录状态已失效"}"#)))
+    }
+
+    func testMembershipOrBusinessRefusalsDoNotSignalExpiry() {
+        // merchant / club access/me answer a bare 401 for "not a member"; that must not end the session.
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body(#"{"code":401,"msg":"非商家成员"}"#)))
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body(#"{"code":401}"#)))
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body(#"{"code":500,"msg":"请先登录"}"#)))
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 403, data: body(#"{"code":401,"msg":"认证失败"}"#)))
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body(#"{"code":200,"data":[]}"#)))
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body("not json")))
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: body("[401]")))
+        XCTAssertFalse(SessionExpirySignal.indicatesExpiredCredential(status: 200, data: Data()))
+    }
+
+    func testBurstOfExpiryObservationsRaisesOnePrompt() throws {
+        var state = SessionExpiryPresentationState()
+        XCTAssertFalse(state.observe(context(1, 7)))
+        XCTAssertTrue(state.observe(context(2, nil, error: "auth.expired")))
+        let prompt = try XCTUnwrap(state.prompt)
+        for _ in 0..<5 { XCTAssertFalse(state.observe(context(2, nil, error: "auth.expired"))) }
+        XCTAssertEqual(state.prompt, prompt)
+    }
 }

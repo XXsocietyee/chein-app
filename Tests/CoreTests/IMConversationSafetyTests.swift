@@ -77,6 +77,10 @@ import FoundationNetworking
         let group = try JSONDecoder().decode(MessagingConversation.self, from: Data(#"{"conversationId":3,"type":4}"#.utf8))
         XCTAssertEqual(IMSafetyMenu(conversation: group, blockedByMe: nil).items, [.report])
         XCTAssertFalse(IMSafetyMenu.offersPeerReport(conversation: group))
+        // QA-244: before the conversation record resolves, no 1-to-1 rows (拉黑 / 隐藏会话 / 举报对方).
+        XCTAssertEqual(IMSafetyMenu(conversation: nil, blockedByMe: nil).items, [.report])
+        XCTAssertEqual(IMSafetyMenu(conversation: nil, blockedByMe: true).items, [.report])
+        XCTAssertFalse(IMSafetyMenu.offersPeerReport(conversation: nil))
         XCTAssertTrue(IMSafetyMenu.offersPeerReport(conversation: rows[1]))
         XCTAssertEqual(IMReplyBlock.from(conversation: rows[0], page: nil, blockedByMe: nil), .systemNotice)
         XCTAssertNil(IMReplyBlock.from(conversation: rows[1], page: false, blockedByMe: false))

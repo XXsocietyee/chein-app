@@ -562,7 +562,9 @@ public struct PayoutReceiverService {
     }
 
     static func payload(_ data: Data, status: Int) throws -> Any? {
-        guard status != 401, status != 403 else { throw PayoutReceiverIssue.unauthorized }
+        guard status != 401 else { throw PayoutReceiverIssue.unauthorized }
+        // 403 refuses this action; the session is still valid, so it must not sign the person out.
+        guard status != 403 else { throw PayoutReceiverIssue.rejected(code: nil, message: nil) }
         guard (200..<300).contains(status) else { throw PayoutReceiverIssue.network }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw PayoutReceiverIssue.malformed }
         let code = (object["code"] as? Int) ?? (object["code"] as? String).flatMap(Int.init)

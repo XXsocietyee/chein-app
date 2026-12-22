@@ -49,20 +49,25 @@ import UIKit
     /// album total, else the device count) and the growth-center level (AccountView hero), else the account level.
     func settingsPassport() async -> L15SettingsPassport? {
         guard let account = session.account, account.id > 0 else { return nil }
-        var level: Int? = account.level > 0 ? account.level : nil
-        let growth = session.growthCenterReader
-        if growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() {
-            level = overview.center.value?.level ?? overview.progress.value?.level ?? level
-        }
-        var stamps: Int?
-        let album = session.roamAlbumMetadataReader
-        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) {
-            stamps = page.total
-        } else if let records = try? session.roamExperienceReader.history() {
-            stamps = try? RoamPassportHome(records: records).stamps
-        }
+        async let growthLevel = passportLevel()
+        async let stampCount = passportStamps()
+        let level: Int? = await growthLevel ?? (account.level > 0 ? account.level : nil)
+        let stamps: Int? = await stampCount
         let avatar = account.avatar.trimmingCharacters(in: .whitespacesAndNewlines)
         return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar)
+    }
+
+    private func passportLevel() async -> Int? {
+        let growth = session.growthCenterReader
+        guard growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() else { return nil }
+        return overview.center.value?.level ?? overview.progress.value?.level
+    }
+
+    private func passportStamps() async -> Int? {
+        let album = session.roamAlbumMetadataReader
+        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) { return page.total }
+        guard let records = try? session.roamExperienceReader.history() else { return nil }
+        return try? RoamPassportHome(records: records).stamps
     }
 
     private func text(_ key: String) -> String {
@@ -252,8 +257,10 @@ import UIKit
     }
 
     /// MP disagreePrivacy: clears the stored choice; browsing stays available.
+    /// Withdrawing also ends the location sessions that are running.
     func privacyDecline() {
         UsageConsentEnvironment.policy.decline()
+        UsageConsentLocationGate.stopSessions()
     }
 
     func privacySettings() async -> L15SettingsPrivacy {
@@ -396,10 +403,9 @@ import UIKit
             let owner = club.isOwner || ownedIDs.contains(club.id)
             guard owner || adminIDs.contains(club.id) else { continue }
             let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let shown = name.isEmpty ? "俱乐部" : "俱乐部「\(name)」"
             reasons.append(owner
-                ? "你是\(shown)的主理人，请先转让俱乐部后再申请注销"
-                : "你是\(shown)的管理员，请先卸任管理员后再申请注销")
+                ? (name.isEmpty ? cheinLiveText("chein.live.deregister.host") : cheinLiveText("chein.live.deregister.hostNamed \(name)"))
+                : (name.isEmpty ? cheinLiveText("chein.live.deregister.admin") : cheinLiveText("chein.live.deregister.adminNamed \(name)")))
         }
         return reasons
     }
@@ -443,12 +449,18 @@ import UIKit
             return stage(coordinator)
         }
         if coordinator.state.status?.verifiesWithApple == true {
-            let credential: L15SettingsAppleCredential? = await L15SettingsAppleReauth().run()
+            // st-account-delete: a fresh one-time nonce for every Apple request (also after any DEREGISTER_APPLE_*
+            // refusal, since the proof is cleared then). No nonce → nothing is sent; the button stays for a retry.
+            guard let rawNonce = await appleDeleteNonce() else {
+                return .failed(message: text(AccountDeleteRefusal.nonceUnavailableKey))
+            }
+            let credential: L15SettingsAppleCredential? = await L15SettingsAppleReauth().run(rawNonce: rawNonce)
             guard let credential else {
                 coordinator.noteAppleReauthFailed(cancelled: true)
                 return .failed(message: text("compliance.apple.failedTitle"))
             }
-            coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code, intent: intent)
+            coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code,
+                                           rawNonce: rawNonce, intent: intent)
         } else {
             guard coordinator.state.smsSent else { return .failed(message: text("compliance.codeRequired")) }
             model.rememberContractCode(code)
@@ -463,6 +475,14 @@ import UIKit
             return .failed(message: text(error))
         }
         return stage(coordinator)
+    }
+
+    /// `POST /api/login/apple/nonce` on the app's own transport (route allowlist applies). Nil on any failure.
+    private func appleDeleteNonce() async -> String? {
+        guard let baseURL = session.regionalConfiguration?.apiConfiguration?.baseURL,
+              let request = try? AccountDeleteAppleNonce.request(baseURL: baseURL),
+              let (data, status) = try? await session.runtimeHTTPTransport.send(request) else { return nil }
+        return AccountDeleteAppleNonce.rawNonce(from: data, status: status)
     }
 
     func deregisterCancel() async -> L15SettingsDeregisterStage {
@@ -608,12 +628,14 @@ struct L15SettingsAppleCredential {
     private var continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>?
     private var retained: L15SettingsAppleReauth?
 
-    func run() async -> L15SettingsAppleCredential? {
+    /// `rawNonce` is hashed into `request.nonce` (SHA-256, lowercase hex); the raw value goes only to apply.
+    func run(rawNonce: String) async -> L15SettingsAppleCredential? {
         await withCheckedContinuation { (continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>) in
             self.continuation = continuation
             self.retained = self
             let request = ASAuthorizationAppleIDProvider().createRequest()
             request.requestedScopes = []
+            request.nonce = AccountDeleteAppleNonce.sha256Hex(rawNonce)
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self

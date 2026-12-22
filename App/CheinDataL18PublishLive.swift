@@ -101,7 +101,7 @@ final class L18PublishLive: L18PublishData {
         }
         // The native cover picker holds a local picture; the activity request needs an uploaded cover URL.
         guard let coverURL = draft.coverURL, !coverURL.isEmpty else {
-            return .failed(message: "封面还没有上传，活动未发布。")
+            return .failed(message: cheinLiveText("chein.live.publish.coverMissing"))
         }
         var wire = ActivityPublishDraft()
         wire.name = draft.name
@@ -132,7 +132,7 @@ final class L18PublishLive: L18PublishData {
             case .forbidden:
                 return .denied(reason: nil)
             case .invalidDraft:
-                return .failed(message: "活动信息还不完整，请检查后再发布。")
+                return .failed(message: cheinLiveText("chein.live.publish.incomplete"))
             case .rejected(let message):
                 return .failed(message: message)
             default:
@@ -161,7 +161,7 @@ extension L18PublishLive {
         guard let service = session.makeActivityCoverService(), let account = session.publishingSession,
               service.permitsPicker(account) else { return .unavailable }
         guard let selected: RetainedSelectedImage = Self.l18Cover16x9(image) else {
-            return .failed(message: "这张照片无法用作封面，请换一张。")
+            return .failed(message: cheinLiveText("chein.live.publish.coverRejected"))
         }
         let target: ActivityCoverTarget = .newDraft(l18CoverDraftID)
         let review: ActivityCoverReview
@@ -325,7 +325,7 @@ extension L18PublishLive {
 
 extension L18PublishLive {
     func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo> {
-        guard let session, session.isSignedIn else { return .failed(message: "登录后查看合作信息。") }
+        guard let session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInPartner")) }
         guard topicID > 0, partnerID > 0, type == "club" || type == "merchant" else { return .empty }
         guard let context = session.publisherLifecycleContext else { return .failed(message: "") }
         let inspection: PublisherPartnerInspection
@@ -436,7 +436,7 @@ extension L18PublishLive {
             // MP merchantapply `chooseImage` → `api/common/uploadOSS` (old MerchantContentEditor photo row).
             guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
             guard let jpeg = PlayerContentImageUploader.jpeg(from: image, aspect: (width: 5, height: 3)) else {
-                return .failed(message: "这张照片无法上传，请换一张。")
+                return .failed(message: cheinLiveText("chein.live.publish.photoRejected"))
             }
             do {
                 let url: String = try await uploader.upload(jpeg: jpeg, bizType: "image_free")
@@ -475,7 +475,7 @@ extension L18PublishLive {
         guard let selected: RetainedSelectedImage = Self.l18Crop(image, widthUnits: field.widthUnits, heightUnits: field.heightUnits,
                                                                 maxWidth: Int(min(limit.maximumWidth, 1920)),
                                                                 maxHeight: Int(min(limit.maximumHeight, 2560)), maxBytes: maxBytes) else {
-            return .failed(message: "这张照片无法用作封面，请换一张。")
+            return .failed(message: cheinLiveText("chein.live.publish.coverRejected"))
         }
         do {
             let receipt: ProjectTopicUploadedImage = try await source.upload(selected, attemptID: UUID(), context: context, field: field)
@@ -534,7 +534,7 @@ extension L18PublishLive {
 
 extension L18PublishLive {
     func l18MerchantTopic(topicID: Int) async -> CheinLoad<L18MerchantTopicInfo> {
-        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后查看主题。") }
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInTopics")) }
         guard topicID > 0 else { return .empty }
         let service: MerchantContentService = session.merchantContentService
         let snapshot: MerchantContentSnapshot
@@ -589,7 +589,7 @@ extension L18PublishLive {
     }
 
     func l18MerchantApplyTarget(topicID: Int, nodeID: Int) async -> CheinLoad<L18MerchantApplyTarget> {
-        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后填写报名。") }
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInRegister")) }
         guard topicID > 0, nodeID > 0 else { return .empty }
         let coordinator = MerchantContentCoordinator(service: session.merchantContentService, query: .chapters(topicID: topicID))
         l18ApplyCoordinators[topicID] = coordinator
@@ -652,7 +652,7 @@ extension L18PublishLive {
     func l18SubmitMerchantApply(_ draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard let coordinator = l18ApplyCoordinators[draft.topicID], let snapshot = coordinator.snapshot else {
-            return .failed(message: "报名信息已过期，请返回后重新打开。")
+            return .failed(message: cheinLiveText("chein.live.publish.registrationExpired"))
         }
         if coordinator.locked { return .unknown }
         // MP merchantapply `validateForm` (source order, first message).
@@ -689,7 +689,7 @@ extension L18PublishLive {
 
 extension L18PublishLive {
     func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> {
-        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后修改报名。") }
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: cheinLiveText("chein.live.publish.signInEditRegistration")) }
         guard registrationID > 0 else { return .empty }
         let coordinator = MerchantContentCoordinator(service: session.merchantContentService, query: .registration(id: registrationID))
         l18EditCoordinators[registrationID] = coordinator
@@ -758,7 +758,7 @@ extension L18PublishLive {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard let coordinator = l18EditCoordinators[registrationID], let snapshot = coordinator.snapshot,
               let topicID: Int = snapshot.value["topicId"].integer else {
-            return .failed(message: "报名信息已过期，请返回后重新打开。")
+            return .failed(message: cheinLiveText("chein.live.publish.registrationExpired"))
         }
         if coordinator.locked { return .unknown }
         // The registration's own values, with the edited fields on top (dates / availability are left as the server has them).
@@ -770,9 +770,9 @@ extension L18PublishLive {
         wire.activityDesc = draft.note
         wire.picUrl = draft.photoURLs.prefix(MerchantApplyXcx.maximumPhotos).joined(separator: ",")
         wire.limitNum = draft.limit
-        if wire.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: "请选择承接地点") }
-        if wire.activityDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: "请填写承接说明") }
-        if draft.photoURLs.isEmpty { return .invalid(message: "请上传至少 1 张现场照片") }
+        if wire.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.pickVenue")) }
+        if wire.activityDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.venueDetails")) }
+        if draft.photoURLs.isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.venuePhoto")) }
         let command: MerchantContentCommand = .updateRegistration(id: registrationID, topicID: topicID, draft: wire)
         coordinator.prepare(command)
         guard let review = coordinator.review, review.baseline == snapshot else {
@@ -793,5 +793,13 @@ extension L18PublishLive {
 enum L18PublishLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L18PublishData.self, L18PublishLive(session: session))
+        CheinData.register(Studio2Account.self, Studio2Account(
+            id: { [weak session] in
+                guard let session, session.isSignedIn, let account = session.account else { return nil }
+                return String(account.id)
+            },
+            locationAllowed: { UsageConsentLocationGate.allows },
+            askForLocation: { await UsageConsentLocationGate.ensure() }
+        ))
     }
 }

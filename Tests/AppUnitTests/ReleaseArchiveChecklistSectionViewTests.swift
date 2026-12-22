@@ -36,13 +36,16 @@ final class ReleaseArchiveChecklistSectionViewTests: XCTestCase {
     }
 
     func testForbiddenLegacyOriginIPBlocksArchiveEvenWhenSigned() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let snapshot = ReleaseArchiveChecklistSnapshot.evaluate(
             localXcconfigPresent: true,
             codeSigningAllowed: "YES",
             developmentTeam: "TEAM99ABCD",
             bundleIdentifier: "com.chengyin.questify",
             market: "CN",
-            apiBaseURL: "https://47.103.124.64/prod-api",
+            apiBaseURL: "https://203.0.113.77/prod-api",
             sessionRealm: "cn-prod-v1",
             cliChecksPassed: true
         )

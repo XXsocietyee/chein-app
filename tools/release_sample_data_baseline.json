@@ -1,0 +1,101 @@
+{
+  "_comment": "Hard-coded sample data in Release code when tools/check_release_sample_data.py landed. Counts may only go down. Move the data behind #if DEBUG, #Preview or CheinHost, or feed it from the service, then run the tool with --write.",
+  "files": {
+    "App/MerchantOpsWp03Panel.swift": {
+      "phone": 1
+    },
+    "CheinUI/Sources/L01Frame/Fixtures.swift": {
+      "container": 20
+    },
+    "CheinUI/Sources/L01Frame/L01LoginForms.swift": {
+      "phone": 2
+    },
+    "CheinUI/Sources/L01Frame/L01RoamIntroSheets.swift": {
+      "container": 3
+    },
+    "CheinUI/Sources/L01Frame/Session.swift": {
+      "phone": 1
+    },
+    "CheinUI/Sources/L02Discover/Fixtures.swift": {
+      "container": 24
+    },
+    "CheinUI/Sources/L02Discover/G1CMerchantIntro.swift": {
+      "container": 1
+    },
+    "CheinUI/Sources/L03RoamLive/OfficialViews.swift": {
+      "container": 1
+    },
+    "CheinUI/Sources/L05Journey/Fixtures.swift": {
+      "container": 9
+    },
+    "CheinUI/Sources/L08Clubs/ClubForms.swift": {
+      "phone": 1
+    },
+    "CheinUI/Sources/L08Clubs/Fixtures.swift": {
+      "container": 10
+    },
+    "CheinUI/Sources/L08Clubs/L08MeetupKit.swift": {
+      "container": 4
+    },
+    "CheinUI/Sources/L09ClubOffice/DirectorMerchants.swift": {
+      "phone": 2
+    },
+    "CheinUI/Sources/L09ClubOffice/DirectorParts.swift": {
+      "container": 3
+    },
+    "CheinUI/Sources/L09ClubOffice/L09LiveBoardData.swift": {
+      "container": 3
+    },
+    "CheinUI/Sources/L10Teams/L10PickupTeams.swift": {
+      "container": 2
+    },
+    "CheinUI/Sources/L11Checkout/Fixtures.swift": {
+      "container": 4,
+      "phone": 3
+    },
+    "CheinUI/Sources/L13Orders/Fixtures.swift": {
+      "container": 5
+    },
+    "CheinUI/Sources/L13Orders/L13PublishedCoupons.swift": {
+      "container": 1
+    },
+    "CheinUI/Sources/L14Wallet/L14Model.swift": {
+      "container": 6,
+      "email": 1
+    },
+    "CheinUI/Sources/L15Account/AccountSupport.swift": {
+      "container": 6,
+      "phone": 3
+    },
+    "CheinUI/Sources/L15Account/MinorScreens.swift": {
+      "phone": 1
+    },
+    "CheinUI/Sources/L17Topics/MyTemplates.swift": {
+      "container": 3
+    },
+    "CheinUI/Sources/L17Topics/Topics.swift": {
+      "container": 1
+    },
+    "CheinUI/Sources/L18Publish/ARModelImportScreen.swift": {
+      "container": 2
+    },
+    "CheinUI/Sources/L18Publish/GameImportScreen.swift": {
+      "container": 3
+    },
+    "CheinUI/Sources/L19Games/L19ThemeEditor.swift": {
+      "container": 1
+    },
+    "CheinUI/Sources/L21Collect/L21Data.swift": {
+      "container": 1
+    },
+    "Core/AppSessionCompositionAndFixtureShortCircuitAudit.swift": {
+      "container": 1
+    },
+    "Core/AppStoreReviewDemoAccountAndFixtureReadinessAudit.swift": {
+      "container": 2
+    },
+    "Core/RoamContracts.swift": {
+      "container": 1
+    }
+  }
+}

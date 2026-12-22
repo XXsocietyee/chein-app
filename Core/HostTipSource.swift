@@ -347,7 +347,7 @@ public struct HostTipSource {
 
     private static func whole(_ number: NSNumber) -> Int? {
         let value = number.doubleValue
-        guard value.isFinite, value.rounded() == value, value <= Double(Int.max), value >= Double(Int.min) else { return nil }
+        guard value.isFinite, value.rounded() == value, value < Double(Int.max), value >= Double(Int.min) else { return nil }
         return Int(value)
     }
 

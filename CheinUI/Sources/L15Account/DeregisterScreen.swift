@@ -741,7 +741,8 @@ extension DeregisterScreen {
         case .noPermission:
             next = "no-permission"
         case .verificationUnavailable:
-            liveError = hub.text(C("当前设备暂不支持该账号的身份验证方式，请稍后重试", "This device can’t complete this account’s verification method yet. Try again later"))
+            // st-account-delete: no offered method works on this phone. Say where the account can be deleted instead.
+            liveError = hub.text(C("这台手机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
             next = "error"
         case .failed(let message):
             liveError = message

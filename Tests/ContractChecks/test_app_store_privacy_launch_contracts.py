@@ -3,9 +3,12 @@ import pathlib
 import plistlib
 import re
 import subprocess
+import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import forbidden_hosts  # noqa: E402
 
 
 def xcconfig_keys(text):
@@ -80,7 +83,7 @@ class AppStorePrivacyLaunchContracts(unittest.TestCase):
         text = '\n'.join(lines)
         for key in ('DEVELOPMENT_TEAM', 'PRODUCT_BUNDLE_IDENTIFIER', 'QUESTIFY_API_BASE_URL', 'QUESTIFY_SESSION_REALM'):
             self.assertRegex(text, r'(?m)^// ' + key + r' = .*<[A-Z_]+')
-        self.assertNotIn('47.103.124.64', text)
+        self.assertFalse(forbidden_hosts.contains_forbidden_host(text))
         ignored = subprocess.run(['git', 'check-ignore', '-q', 'Config/Local.xcconfig'], cwd=ROOT)
         self.assertEqual(ignored.returncode, 0)
 

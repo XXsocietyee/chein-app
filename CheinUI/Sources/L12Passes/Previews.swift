@@ -150,17 +150,33 @@ import SwiftUI
 }
 
 #Preview("participation-detail") {
-    L12PassesRoot(pageID: "participation-detail", params: ["id": "r1"])
+    L12PassesRoot(pageID: "participation-detail", params: ["id": "c96"])
 }
 
 #Preview("participation-detail-completed") {
-    L12PassesRoot(pageID: "participation-detail", state: "completed", params: ["id": "r1"])
+    L12PassesRoot(pageID: "participation-detail", state: "completed", params: ["id": "c96"])
 }
 
 #Preview("participation-detail-cancel-confirm") {
-    L12PassesRoot(pageID: "participation-detail", state: "cancel-confirm", params: ["id": "r1"])
+    L12PassesRoot(pageID: "participation-detail", state: "cancel-confirm", params: ["id": "c96"])
 }
 
 #Preview("participation-detail-cancelled") {
-    L12PassesRoot(pageID: "participation-detail", state: "cancelled", params: ["id": "r1"])
+    L12PassesRoot(pageID: "participation-detail", state: "cancelled", params: ["id": "c96"])
+}
+
+#Preview("participation-list · detail") {
+    L12PassesRoot(pageID: "participation-list", state: "detail")
+}
+
+#Preview("participation-list · filter-empty") {
+    L12PassesRoot(pageID: "participation-list", state: "filter-empty")
+}
+
+#Preview("participation-list · refreshing") {
+    L12PassesRoot(pageID: "participation-list", state: "refreshing")
+}
+
+#Preview("participation-detail · cancel") {
+    L12PassesRoot(pageID: "participation-detail", state: "cancel", params: ["id": "c96"])
 }

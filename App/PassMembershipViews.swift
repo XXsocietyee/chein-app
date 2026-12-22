@@ -78,10 +78,31 @@ enum PassMembershipPhase: Equatable {
     @State private var route: MPParityRoute?
     @Environment(\.mpParity) private var bindings
     var body: some View {
-        PassMembershipView(phase: binding.phase, onRetry: { binding.load() }, onSelectPlan: { binding.selectPlan($0) },
-                           onOpenLibrary: bindings.passLibrary == nil ? nil : { route = .library(kind: .all) })
-            .task { binding.load() }
-            .mpParityRouteDestination($route)
+        if MPCommerceGate.passesSoldOnIOS {
+            PassMembershipView(phase: binding.phase, onRetry: { binding.load() }, onSelectPlan: { binding.selectPlan($0) },
+                               onOpenLibrary: bindings.passLibrary == nil ? nil : { route = .library(kind: .all) })
+                .task { binding.load() }
+                .mpParityRouteDestination($route)
+        } else {
+            // QA-218: never the plans, a price or 购买 on iOS; the platform-pass read is not sent.
+            PassesNotOpenView(title: "mp.member.title")
+        }
+    }
+}
+
+/// QA-218 OWNER RULE (`MPCommerceGate.passesSoldOnIOS`): the pass pages on iOS. The membership page's existing
+/// 通行证暂未开放 state (`PassMembershipView` `.notEnabled`), with the page's own title. No price, no buy button, no read.
+struct PassesNotOpenView: View {
+    let title: String.LocalizationValue
+
+    var body: some View {
+        ContentUnavailableView("mp.member.off", systemImage: "tray")
+            .accessibilityIdentifier("passes.notOpen")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyPushedChrome(domain: .player)
+            .cyPlainPlayer()
+            .cyPageTitle(title)
     }
 }
 

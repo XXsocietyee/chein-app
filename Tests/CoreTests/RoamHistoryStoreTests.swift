@@ -100,4 +100,21 @@ import XCTest
         XCTAssertThrowsError(try scope(market: "unknown"))
         XCTAssertThrowsError(try RoamHistoryScope(market: "cn", deployment: URL(string: "http://example.com")!, accountID: 1))
     }
+    /// QA-260: the record's 点亮地点 line reads the archived settlement counts when there is no place list.
+    func testRecordLitSummaryReadsArchivedSettlementCounts() throws {
+        func decode(_ json: String) throws -> RoamHistoryRecord { try JSONDecoder().decode(RoamHistoryRecord.self, from: Data(json.utf8)) }
+        let tiles = try decode(#"{"ts":1,"serverSessionID":1,"newTiles":1,"newPois":0}"#)
+        XCTAssertEqual(RoamRecordLitSummary(tiles), .counts(places: 0, tiles: 1))
+        XCTAssertEqual(RoamRecordLitSummary(tiles).countsLine(Locale(identifier: "zh-Hans")), "这次点亮了 1 个新地块")
+        XCTAssertEqual(RoamRecordLitSummary(tiles).countsLine(Locale(identifier: "en")), "Lit 1 new tile this time")
+        let both = try decode(#"{"ts":1,"newTiles":3,"newPois":2}"#)
+        XCTAssertEqual(RoamRecordLitSummary(both).countsLine(Locale(identifier: "zh-Hans")), "这次点亮了 2 个新地点、3 个新地块")
+        let listed = try decode(#"{"ts":1,"newTiles":3,"pois":[{"id":9,"name":"A","lat":1,"lng":1}]}"#)
+        XCTAssertEqual(RoamRecordLitSummary(listed), .places); XCTAssertNil(RoamRecordLitSummary(listed).countsLine(Locale(identifier: "en")))
+        let legacy = try decode(#"{"ts":1,"newTiles":-2}"#)
+        XCTAssertNil(legacy.newTiles); XCTAssertEqual(RoamRecordLitSummary(legacy), .nothing); XCTAssertEqual(RoamRecordLitSummary(nil), .nothing)
+        // Round-trips through the store's own encoding.
+        let again = try JSONDecoder().decode(RoamHistoryRecord.self, from: JSONEncoder().encode(tiles))
+        XCTAssertEqual(again.newTiles, 1); XCTAssertEqual(again.newPois, 0)
+    }
 }

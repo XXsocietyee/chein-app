@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import Combine
 import SwiftUI
 
@@ -1142,6 +1143,12 @@ struct ChannelRoot: View {
         let id = item.id
         withAnimation(reduce ? nil : CheinMotion.pop) { store.statuses[id] = .sending }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            // F10: local-only resend; outside previews don't claim delivery.
+            guard CheinData.samplesAllowed else {
+                withAnimation(CheinMotion.pop) { L01ChanStore.shared.statuses[id] = .failed }
+                session.toast(CheinCopy(zh: "暂时不能发送", en: "Can't send right now"))
+                return
+            }
             withAnimation(CheinMotion.pop) { L01ChanStore.shared.statuses[id] = .delivered }
             session.toast(CheinCopy(zh: "已发送", en: "Sent"))
         }

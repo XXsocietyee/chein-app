@@ -65,9 +65,9 @@ public struct RegionalEndpointGateRow: Identifiable, Equatable, Sendable {
 }
 
 /// Self-contained snapshot of regional endpoint allowlist posture (`CN` vs `US` isolation,
-/// `47.103.124.64` legacy host rejection, and fail-closed default blocking for sensitive routes).
+/// production DB host rejection (SHA-256 digest compare via `ForbiddenProductionHost`), and fail-closed default blocking for sensitive routes).
 public struct RegionalEndpointAllowlistSnapshot: Equatable, Sendable {
-    public static let forbiddenLegacyHost = "47.103.124.64"
+    public static let forbiddenLegacyHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
     public static let defaultBlockedSensitivePaths: [String] = [
         "/api/asset/withdraw",
         "/api/pay/create",
@@ -121,7 +121,7 @@ public struct RegionalEndpointAllowlistSnapshot: Equatable, Sendable {
 
     public var legacyHostRejectionNoticeText: String {
         rejectsForbiddenLegacyHost
-            ? "历史裸 IP 主机 \(Self.forbiddenLegacyHost) 已被硬编码拒绝，任何包含该地址的配置均直接抛错阻断。"
+            ? "历史裸 IP 主机 \(ForbiddenProductionHost.redactedLabel) 已被硬编码拒绝，任何包含该地址的配置均直接抛错阻断。"
             : "警告：历史主机阻断未生效。"
     }
 
@@ -217,7 +217,7 @@ public struct RegionalEndpointAllowlistSectionView: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "禁用旧主机拦截规则（\(RegionalEndpointAllowlistSnapshot.forbiddenLegacyHost)）")
+                Text(verbatim: "禁用旧主机拦截规则（\(ForbiddenProductionHost.redactedLabel)）")
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("regionalAllowlist.legacyHost.title")

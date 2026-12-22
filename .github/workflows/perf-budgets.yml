@@ -1,0 +1,148 @@
+name: Performance budgets
+# O6 (wave-1224): before/after numbers for the performance budgets on one macOS runner and one simulator.
+# "before" is the base branch (ui/preview-1220) with only the test file and this workflow copied in; "after" is this
+# commit. Each side builds the Questify app + its UI tests and the CheinHost review build (Debug: the host's fixture
+# world is Debug only), then runs Tests/AppUITests/PerformanceBudgetUITests. The Debug console lines ([perf] P95 per
+# action, [frames] per scene) are captured from the after run. Results go to the step summary and to the branch
+# perf-results/<branch> (cloud lanes cannot download artifacts).
+# Dispatch only (two full Debug builds per run: about 3 h of a macOS runner).
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Branch measured as "before"'
+        required: false
+        default: 'ui/preview-1220'
+permissions:
+  contents: write
+concurrency:
+  group: perf-budgets-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  MIN_XCODE_MAJOR: '26'
+jobs:
+  measure:
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Select Xcode and simulator
+        id: env
+        run: bash tools/ci/select_xcode_and_sim.sh
+      - name: Boot simulator
+        if: steps.env.outputs.ok == 'true'
+        run: |
+          xcrun simctl boot "${{ steps.env.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.env.outputs.udid }}" -b
+          xcrun simctl ui "${{ steps.env.outputs.udid }}" appearance dark
+      - name: Prepare the before tree
+        if: steps.env.outputs.ok == 'true'
+        env:
+          BASE: ${{ github.event.inputs.base || 'ui/preview-1220' }}
+        run: |
+          set -e
+          git fetch --no-tags origin "$BASE"
+          git worktree add ../before FETCH_HEAD
+          cp Tests/AppUITests/PerformanceBudgetUITests.swift ../before/Tests/AppUITests/
+          echo "before: $BASE @ $(git rev-parse --short FETCH_HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "after: ${GITHUB_REF_NAME} @ $(git rev-parse --short HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Measure before and after
+        if: steps.env.outputs.ok == 'true'
+        env:
+          UDID: ${{ steps.env.outputs.udid }}
+        run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/perf"
+          for side in before after; do
+            if [ "$side" = before ]; then tree=../before; else tree=.; fi
+            ( cd "$tree"
+              python3 tools/generate_project.py >/dev/null
+              xcodebuild -project CheinHost/CheinHost.xcodeproj -scheme CheinHost -configuration Debug \
+                -destination "id=$UDID" -derivedDataPath "$GITHUB_WORKSPACE/dd-host-$side" \
+                CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build > "$GITHUB_WORKSPACE/perf/host-$side.log" 2>&1 \
+                || { grep -E "error:" "$GITHUB_WORKSPACE/perf/host-$side.log" | head -40; exit 1; }
+              xcrun simctl install "$UDID" "$GITHUB_WORKSPACE"/dd-host-$side/Build/Products/Debug-iphonesimulator/CheinHost.app
+            )
+            if [ "$side" = after ]; then
+              xcrun simctl spawn "$UDID" log stream --style compact --level info \
+                --predicate 'subsystem == "Questify.CheinUI"' > "$GITHUB_WORKSPACE/perf/console-after.log" 2>&1 &
+              echo $! > "$GITHUB_WORKSPACE/perf/log.pid"
+            fi
+            baseline=0; [ "$side" = before ] && baseline=1
+            ( cd "$tree"
+              set +e
+              TEST_RUNNER_CHEIN_PERF_HOST=1 TEST_RUNNER_CHEIN_PERF_BASELINE=$baseline \
+              xcodebuild test -project Questify.xcodeproj -scheme QuestifyUITests -configuration Debug \
+                -destination "id=$UDID" -derivedDataPath "$GITHUB_WORKSPACE/dd-app-$side" \
+                -resultBundlePath "$GITHUB_WORKSPACE/perf/$side.xcresult" \
+                -only-testing:QuestifyUITests/PerformanceBudgetUITests \
+                CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+                > "$GITHUB_WORKSPACE/perf/test-$side.log" 2>&1
+              echo "$side tests exit $?"
+              grep -E "error:|Test Case .*(passed|failed|skipped)|measured \[" "$GITHUB_WORKSPACE/perf/test-$side.log" | head -80
+            )
+            [ -f "$GITHUB_WORKSPACE/perf/log.pid" ] && kill "$(cat "$GITHUB_WORKSPACE/perf/log.pid")" 2>/dev/null || true
+            rm -f "$GITHUB_WORKSPACE/perf/log.pid"
+            xcrun simctl uninstall "$UDID" invalid.example.chein.host || true
+          done
+      - name: Compare
+        if: always() && steps.env.outputs.ok == 'true'
+        run: |
+          python3 - <<'EOF' | tee perf/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          import re, os
+          def rows(side):
+              # xcodebuild prints: Test Case '-[QuestifyUITests.PerformanceBudgetUITests testX]' measured [Metric, unit] average: 1.234, relative standard deviation: 2%, values: [...]
+              out = {}
+              path = f'perf/test-{side}.log'
+              if not os.path.exists(path): return out
+              for line in open(path, errors='replace'):
+                  m = re.search(r"PerformanceBudgetUITests (test\w+)\]' measured \[(.+?)\] average: ([0-9.]+).*?values: \[([^\]]*)\]", line)
+                  if m:
+                      vals = [float(v) for v in m.group(4).split(',') if v.strip()]
+                      vals.sort()
+                      p95 = vals[min(len(vals) - 1, max(0, -(-95 * len(vals) // 100) - 1))] if vals else 0
+                      out[(m.group(1), m.group(2))] = (float(m.group(3)), p95, len(vals))
+              return out
+          before, after = rows('before'), rows('after')
+          print('### O6 performance budgets (Debug, simulator)\n')
+          print('| test | metric | before avg | before P95 | after avg | after P95 | n |')
+          print('|---|---|---|---|---|---|---|')
+          for key in sorted(set(before) | set(after)):
+              b = before.get(key); a = after.get(key)
+              f = lambda x, i: f'{x[i]:.3f}' if x else '—'
+              print(f'| {key[0]} | {key[1]} | {f(b,0)} | {f(b,1)} | {f(a,0)} | {f(a,1)} | {(a or b)[2]} |')
+          print('\n### Debug console (after): [perf] and [frames]\n')
+          print('```')
+          seen = 0
+          if os.path.exists('perf/console-after.log'):
+              for line in open('perf/console-after.log', errors='replace'):
+                  if '[perf]' in line or '[frames]' in line:
+                      print(line.rstrip()[-220:]); seen += 1
+                      if seen >= 120: break
+          print('```')
+          EOF
+      - name: Publish results to a git branch
+        if: always() && steps.env.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          dest="perf-results/${{ github.ref_name }}"
+          rm -rf /tmp/pr && mkdir -p /tmp/pr
+          cp perf/REPORT.md perf/test-*.log /tmp/pr/ 2>/dev/null || true
+          cp perf/console-after.log /tmp/pr/ 2>/dev/null || true
+          cd /tmp/pr
+          git init -q && git checkout -q -b results
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          printf 'Perf run %s on %s @ %s\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" > README.txt
+          git add -A && git commit -qm "perf results ${{ github.ref_name }} @ ${{ github.sha }} (run ${{ github.run_id }})"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" results:"refs/heads/$dest"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-results
+          path: |
+            perf/REPORT.md
+            perf/*.log
+          retention-days: 7

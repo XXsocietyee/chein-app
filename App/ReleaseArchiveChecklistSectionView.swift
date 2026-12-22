@@ -45,7 +45,7 @@ public struct ReleaseArchiveGateItem: Identifiable, Equatable, Sendable {
 
 /// Self-contained snapshot of TestFlight / App Store Connect archive readiness gates.
 public struct ReleaseArchiveChecklistSnapshot: Equatable, Sendable {
-    public static let forbiddenLegacyOriginHost = "47.103.124.64"
+    public static let forbiddenLegacyOriginHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
 
     public let localXcconfigPresent: Bool
     public let items: [ReleaseArchiveGateItem]
@@ -76,7 +76,7 @@ public struct ReleaseArchiveChecklistSnapshot: Equatable, Sendable {
         let trimmedMarket = market.trimmingCharacters(in: .whitespacesAndNewlines)
         let marketReady = trimmedMarket == "CN" || trimmedMarket == "GLOBAL"
         let trimmedURL = apiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        let usesForbiddenIP = trimmedURL.contains(forbiddenLegacyOriginHost)
+        let usesForbiddenIP = ForbiddenProductionHost.occurs(in: trimmedURL)
         let urlReady = trimmedURL.hasPrefix("https://") && !usesForbiddenIP
         let trimmedRealm = sessionRealm.trimmingCharacters(in: .whitespacesAndNewlines)
         let realmReady = !trimmedRealm.isEmpty
@@ -119,10 +119,10 @@ public struct ReleaseArchiveChecklistSnapshot: Equatable, Sendable {
             ),
             ReleaseArchiveGateItem(
                 id: "api-base-url",
-                settingKey: "QUESTIFY_API_BASE_URL != 47.103.124.64",
+                settingKey: "QUESTIFY_API_BASE_URL != 生产库主机",
                 currentValue: trimmedURL.isEmpty ? "未设置" : trimmedURL,
                 status: usesForbiddenIP ? .blocked : (urlReady ? .ready : .pendingOperator),
-                requirementNote: "必须为受审 HTTPS 域名且严禁指向历史 IP 47.103.124.64"
+                requirementNote: "必须为受审 HTTPS 域名且严禁指向生产库主机（历史裸 IP）"
             ),
             ReleaseArchiveGateItem(
                 id: "session-realm",

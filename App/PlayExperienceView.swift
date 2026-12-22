@@ -109,7 +109,7 @@ struct PlayThemeMusicKey: Equatable {
     @State private var showingCastRoster = false
     @State private var runTeamPool: TeamPoolHintModel?
     /// Native r2 city orientation (`NativeR2Flags.cityOrientation`): foreground position, the run sheet,
-    /// teams mirrored from `TeamTrailSection`, the punch sheet and the end dialog.
+    /// teammates mirrored from `TeamTrailSection`, the punch sheet and the end dialog.
     @StateObject private var cityLocation = CityOrientationLocationObserver()
     @State private var cityRunSheet = false
     @State private var cityTeams: [TeamTrailTeam] = []

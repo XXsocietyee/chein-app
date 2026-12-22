@@ -395,6 +395,8 @@ final class L10TeamsLive: L10TeamsData {
         await coordinator.confirm(review)
         switch coordinator.writeState {
         case .acknowledged:
+            // O5: leaving stops this phone's team location uploads right away (TeamTrailSection).
+            NotificationCenter.default.post(name: .cheinTeamLeft, object: nil)
             return .done
         case .unknown:
             return .unknown
@@ -415,4 +417,9 @@ enum L10TeamsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L10TeamsData.self, L10TeamsLive(session: session))
     }
+}
+
+extension Notification.Name {
+    /// O5: posted once the server acknowledged leaving a team; every team location uploader stops.
+    static let cheinTeamLeft = Notification.Name("chein.team.left")
 }

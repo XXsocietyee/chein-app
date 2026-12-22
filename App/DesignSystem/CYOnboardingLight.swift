@@ -236,47 +236,6 @@ extension View {
 
 // MARK: - Burst (Canvas particles)
 
-struct OBBurst: View {
-    private struct P { var a, v, size, hue, spin: Double }
-    var origin: UnitPoint = .center
-    var count = 25
-    var duration = 1.0
-    var radius: Double = 150
-    private let colors: [Color] = [CYNight.lantern, CYNight.lanternHot, .white]
-    @QuestifyReduceMotion private var reduceMotion
-    @State private var ps: [P] = []
-    @State private var t0 = Date()
-
-    var body: some View {
-        if reduceMotion || !CYLightBudget.particlesAllowed {
-            EmptyView()
-        } else {
-            TimelineView(.animation) { tl in
-                let t = tl.date.timeIntervalSince(t0) / duration
-                Canvas { ctx, size in
-                    guard t < 1 else { return }
-                    let o = CGPoint(x: size.width * origin.x, y: size.height * origin.y)
-                    for p in ps {
-                        let d = p.v * (1 - pow(1 - t, 3)) * radius
-                        let pt = CGPoint(x: o.x + cos(p.a) * d, y: o.y + sin(p.a) * d + 60 * t * t)
-                        var c = ctx
-                        c.opacity = 1 - t
-                        c.translateBy(x: pt.x, y: pt.y)
-                        c.rotate(by: .radians(p.spin * t))
-                        c.fill(Path(ellipseIn: CGRect(x: -p.size / 2, y: -p.size / 2, width: p.size, height: p.size * 0.6)),
-                               with: .color(colors[Int(p.hue * Double(colors.count)) % colors.count]))
-                    }
-                }
-            }
-            .allowsHitTesting(false)
-            .onAppear {
-                ps = (0..<count).map { _ in P(a: .random(in: 0..<2 * .pi), v: .random(in: 0.4...1), size: .random(in: 3...6), hue: .random(in: 0..<1), spin: .random(in: -6...6)) }
-                t0 = .now
-            }
-        }
-    }
-}
-
 // MARK: - Seal shape
 
 /// Serrated seal: 36 teeth.

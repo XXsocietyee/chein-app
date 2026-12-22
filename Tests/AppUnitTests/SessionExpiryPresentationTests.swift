@@ -162,4 +162,30 @@ private final class ExpiryPresentationWire: HTTPTransport {
         XCTAssertNil(state.active); XCTAssertEqual(SessionExpiryNoticeContext(session: h.session), context)
         XCTAssertEqual(h.wire.requests.count, count); XCTAssertEqual(try journal.pending(ownerKey: owner, targetKey: record.targetKey), record)
     }
+
+    // QA-273: a reader that maps a 401 locally still ends the whole session, once, through the shared transport hook.
+    func testTransportExpiryBurstSignsOutOnceWithOneNotice() async throws {
+        let h = try await harness()
+        var state = SessionExpiryPresentationState(); state.observe(.init(session: h.session))
+        let count = h.wire.requests.count
+        for _ in 0..<4 { h.session.compositionTransport.onExpiredCredential("synthetic-7") }
+        XCTAssertNil(h.session.account); XCTAssertNil(h.session.token)
+        XCTAssertEqual(h.session.errorKey, "auth.expired")
+        XCTAssertEqual(h.vault.clears, 1, "A burst of 401s for one token expires it once")
+        XCTAssertTrue(state.observe(.init(session: h.session))); let prompt = try XCTUnwrap(state.prompt)
+        XCTAssertFalse(state.observe(.init(session: h.session))); XCTAssertEqual(state.prompt, prompt)
+        XCTAssertEqual(h.wire.requests.count, count, "Expiry sends nothing")
+    }
+
+    func testTransportExpiryAcceptsBearerFormButNotAnOldOrForeignToken() async throws {
+        let h = try await harness()
+        h.session.compositionTransport.onExpiredCredential("synthetic-other")
+        XCTAssertEqual(h.session.account?.id, 7); XCTAssertEqual(h.vault.clears, 0)
+        h.session.compositionTransport.onExpiredCredential("Bearer synthetic-7")
+        XCTAssertNil(h.session.account); XCTAssertEqual(h.session.errorKey, "auth.expired")
+        await login(h, id: 8)
+        h.session.compositionTransport.onExpiredCredential("synthetic-7")
+        XCTAssertEqual(h.session.account?.id, 8, "A late 401 for the old token cannot sign out the next account")
+        XCTAssertEqual(h.vault.value, "synthetic-8")
+    }
 }

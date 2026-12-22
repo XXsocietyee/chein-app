@@ -115,6 +115,7 @@ enum L17MyTplFixtures {
         )
     }
 
+    #if DEBUG
     static let mine: [L17MyTplRow] = [
         mineRow("g2", .live, L17Copy("128 次采用", "Used 128 times")),
         mineRow("g4", .review, L17Copy("提交于今天 10:24", "Submitted today 10:24")),
@@ -138,6 +139,12 @@ enum L17MyTplFixtures {
             status: .rejected, note: L17Copy("答题 · 含外部付费入口", "Quiz · Has an outside payment link")
         )
     ]
+    #else
+    // Release: no sample rows; the live provider supplies 我发布的, and 收藏 / 导入的 are hidden.
+    static let mine: [L17MyTplRow] = []
+    static let fav: [L17MyTplRow] = []
+    static let imported: [L17MyTplRow] = []
+    #endif
 }
 
 /// Prototype CSS: `.mt-row img` 56 / r14, `.mt-more` 36, `.mt-row` padding 12 · 14 · 12 · 16.

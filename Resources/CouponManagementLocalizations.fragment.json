@@ -600,13 +600,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Valid from"
+          "value": "Starts"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "开始时间"
+          "value": "开始"
         }
       }
     }
@@ -617,13 +617,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Valid until"
+          "value": "Ends"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "结束时间"
+          "value": "结束"
         }
       }
     }

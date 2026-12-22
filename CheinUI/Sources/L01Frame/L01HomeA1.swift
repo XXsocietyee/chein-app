@@ -38,7 +38,8 @@ struct HomePage: View {
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                        largeGlyph: true
                     ) { retry() }
                 } else if phase == "loading" {
                     // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).
@@ -82,6 +83,12 @@ struct HomePage: View {
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
             Task { await model.load(city: L01HomeCity.short(key, lang), lang: lang) }
+        }
+        // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
+        // signs in, read them again instead of keeping the previous account's numbers.
+        .onChange(of: source.account?.id) { _, _ in
+            guard !isSample else { return }
+            Task { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) }
         }
     }
 
@@ -949,7 +956,7 @@ struct L01HomePrivacySheet: View {
                 .padding(.top, 24)
                 .padding(.bottom, 14)
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-                CheinPaperA1Row(lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置只用于城市和漫游", "Location is only for your city and roams"),
+                CheinPaperA1Row(lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置用于城市、附近、打卡、玩法和漫游", "Location is for your city, nearby, check-ins, play and roams"),
                                 dense: true, chevron: false)
                 CheinPaperA1Row(lead: .icon("lock.fill", tint: CheinSealTone.tileStone), title: t("只在用到时收集", "Collected only when used"),
                                 dense: true, chevron: false, divider: true)

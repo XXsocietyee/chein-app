@@ -233,9 +233,21 @@ final class L01Session: ObservableObject {
         return false
     }
 
+    /// QA-221 / NATIVE-RULES R2: plain browsing pages keep the tab bar when pushed. Only pages checked to have no
+    /// bottom button bar, no text or search field, no full-screen map, video or game are listed; every other
+    /// pushed page still hides the bar. The shell hides it again once a listed page goes deeper in its own stack.
+    static let pagesKeepingDock: Set<String> = [
+        "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
+        "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
+        "club-calendar", "my-teams", "participation-list", "order-list", "ticket-wallet", "coupon-wallet",
+        "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
+    ]
+
+    /// The bar shows on a pushed page only when every page in the stack keeps it: a flow further down
+    /// (sign-in, onboarding, checkout, account deletion) keeps it hidden on the pages it opens, like `legal`.
     var hidesDock: Bool {
-        if !stack.isEmpty { return true }
         if rootID.hasPrefix("onb-") { return true }
+        if !stack.isEmpty { return !stack.allSatisfy(Self.pagesKeepingDock.contains) }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
     }
@@ -277,8 +289,12 @@ final class L01Session: ObservableObject {
         switch page {
         case "login":
             // Reference login@error: ten digits typed, so the 11-digit hint shows and 获取验证码 stays disabled.
+            #if DEBUG
             if state == "error" { loginPhone = "138 0000 00" }
             if state == "submitting" { loginPhone = "138 0000 0000" }
+            #else
+            break
+            #endif
         case "widgets-gallery":
             switch state {
             case "dawn", "dusk", "night": widgetSky = state
@@ -348,7 +364,9 @@ final class L01Session: ObservableObject {
         }
         cardOrigin = fromCard
         self.params[dest] = params
+        // The collapsed dock is a root-page scroll state; a pushed page that shows the bar shows it in full.
         stack.append(dest)
+        if !hidesDock { dockCollapsed = false }
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
     }
@@ -666,12 +684,13 @@ final class L01Session: ObservableObject {
     func shareOutcome(_ index: Int) {
         let copies = [
             CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"),
-            CheinCopy(zh: "已分享到朋友圈", en: "已 Share to Moments"),
+            CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments"),
             CheinCopy(zh: "已复制链接", en: "Link copied"),
-            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster 已生成，长按可 Save"),
+            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Touch and hold to save"),
             CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
         ]
-        toast(copies[index])
+        // F10: the sheet has no real share target or link; outside previews say so instead of a fake success.
+        toast(CheinData.samplesAllowed ? copies[index] : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"))
         sheet = nil
     }
 
@@ -687,8 +706,12 @@ final class L01Session: ObservableObject {
 
     func postMoreMenu() -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "保存", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已保存", en: "Saved")) },
-            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "链接已复制", en: "Link copied")) },
+            L01MenuItem(title: CheinCopy(zh: "保存", en: "Save")) { [weak self] in
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存", en: "Saved") : CheinCopy(zh: "这条内容暂时不能保存", en: "This post can't be saved right now"))
+            },
+            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "这条内容暂时没有链接", en: "This post has no link right now"))
+            },
             L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
             // QA-166: a card with no server id cannot be blocked or reported; outside previews say so instead of a fake success.
             L01MenuItem(title: CheinCopy(zh: "屏蔽", en: "Block")) { [weak self] in
@@ -702,7 +725,9 @@ final class L01Session: ObservableObject {
 
     func threadRepostMenu() -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "转发", en: "Repost")) { [weak self] in self?.toast(CheinCopy(zh: "已转发", en: "Reposted")) },
+            L01MenuItem(title: CheinCopy(zh: "转发", en: "Repost")) { [weak self] in
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已转发", en: "Reposted") : CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
+            },
             L01MenuItem(title: CheinCopy(zh: "引用", en: "Quote")) { [weak self] in self?.open("post-compose") }
         ])
     }
@@ -716,7 +741,13 @@ final class L01Session: ObservableObject {
     }
 
     func postHoldMenu() -> L01Menu {
-        L01Menu(items: [
+        // F10: sample cards only (live posts use their own menu); outside previews only 举报 stays.
+        guard CheinData.samplesAllowed else {
+            return L01Menu(items: [
+                L01MenuItem(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.open("report") }
+            ])
+        }
+        return L01Menu(items: [
             L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
             L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
             L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
@@ -727,7 +758,13 @@ final class L01Session: ObservableObject {
 
     /// zz-ix.js: 预览 replays the card's own push, params included.
     func cardHoldMenu(page: String, params: [String: String] = [:]) -> L01Menu {
-        L01Menu(items: [
+        // F10: share / save / copy link / not interested have no backend here; outside previews only 预览 stays.
+        guard CheinData.samplesAllowed else {
+            return L01Menu(items: [
+                L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) }
+            ])
+        }
+        return L01Menu(items: [
             L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
             L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
             L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
@@ -1358,12 +1395,27 @@ struct L01OffsetKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// QA-259: the 漫游护照 官方活动 play opens `official-detail` with no event id. Hosted, that is the session's roam
+/// official-event entry (`api/official/active-for-roam`, MP onPassportPlayTap('event')), never the checkout lane's
+/// id-less 暂时无法查看此活动 page. An `official-detail` that carries its own id keeps the lane route.
+enum L01HostedPage {
+    static func sessionPath(for id: String, params: [String: String]) -> String? {
+        guard id == "official-detail", (params["id"] ?? "").isEmpty else { return nil }
+        return CheinSessionPage.roamOfficialEvent
+    }
+}
+
 struct L01LinkedPage: View {
     let id: String
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinSessionPage) private var sessionPage
 
     var body: some View {
-        CheinRoutedPage(id: id, state: session.states[id] ?? "normal", params: session.params[id] ?? [:]) { laneFallback }
+        if let sessionPage, let hosted = L01HostedPage.sessionPath(for: id, params: session.params[id] ?? [:]) {
+            sessionPage(hosted).id(hosted)
+        } else {
+            CheinRoutedPage(id: id, state: session.states[id] ?? "normal", params: session.params[id] ?? [:]) { laneFallback }
+        }
     }
 
     @ViewBuilder private var laneFallback: some View {

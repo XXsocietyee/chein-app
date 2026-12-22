@@ -86,10 +86,7 @@ struct MonthlyPage: View {
             switch result {
             case .loaded(let next):
                 guard liveMonth == key, kind == recapKind.rawValue else { return }
-                var merged = current
-                merged.rows = current.rows + next.rows.filter { row in current.rows.contains { $0.id == row.id } == false }
-                merged.nextBeforeID = next.nextBeforeID
-                liveRecap = merged
+                liveRecap = current.appending(next)
                 extra = next.nextBeforeID == nil
             case .empty:
                 extra = true
