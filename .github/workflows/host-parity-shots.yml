@@ -7,7 +7,8 @@ name: Host parity shots
 on:
   push:
     branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**', 'ui/st-**', 'ui/gp-**']
-    paths: ['CheinUI/**', 'CheinHost/**', '.github/workflows/host-parity-shots.yml']
+    # Negations come last: a push that only touches docs (*.md) or proto/** never starts a macOS runner.
+    paths: ['CheinUI/**', 'CheinHost/**', '.github/workflows/host-parity-shots.yml', '!**/*.md', '!proto/**']
   workflow_dispatch:
     inputs:
       pages:
@@ -25,15 +26,18 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: host-parity-shots-${{ github.ref }}
-  cancel-in-progress: true
+  # Lane branches: a newer push supersedes the running shoot. ui/preview-1220 (integration) is never cancelled:
+  # its runs queue (one running, the newest push pending), so every merge on it still gets a full set of pairs.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/ui/preview-1220' }}
 jobs:
   shots:
     runs-on: macos-26
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { persist-credentials: false, fetch-depth: 0 }
+        # Full history is needed for the merge-base diff in Pick pages; blob:none keeps that history treeless-cheap.
+        with: { persist-credentials: false, fetch-depth: 0, filter: 'blob:none' }
       - name: Pick pages
         id: pick
         env:
@@ -100,7 +104,7 @@ jobs:
           set -o pipefail
           xcodebuild -project CheinHost/CheinHost.xcodeproj -scheme CheinHost -configuration Debug \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData-Host \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
             | tee host.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" host.log
       - name: Errors (one per line)

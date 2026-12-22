@@ -1,0 +1,3 @@
+self-hosted-runner:
+  # ios-ci.yml runs on the self-hosted Xcode runner pool.
+  labels: [xcode-27]
