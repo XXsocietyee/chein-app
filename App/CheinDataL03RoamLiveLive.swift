@@ -141,14 +141,12 @@ import QuestifyCore
     }
 
     private static func past(_ record: RoamHistoryRecord) -> L03LivePast {
-        let title: String = record.meaningfulZone ?? "漫游"
+        let title: String = record.meaningfulZone ?? cheinLiveText("chein.live.roam.untitled")
         var when: String = record.date ?? record.dateLine ?? ""
         if when.isEmpty, let date = record.recordedAt {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "zh_CN")
-            formatter.timeZone = RoamShanghaiCalendar.timeZone
-            formatter.dateFormat = "M月d日"
-            when = formatter.string(from: date)
+            var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+            style.timeZone = RoamShanghaiCalendar.timeZone
+            when = date.formatted(style.locale(cheinLiveLocale))
         }
         let km: Double = (record.distance ?? 0).isFinite ? max(0, record.distance ?? 0) : 0
         return L03LivePast(id: String(record.ts), title: title, when: when, km: String(format: "%.1f", km))

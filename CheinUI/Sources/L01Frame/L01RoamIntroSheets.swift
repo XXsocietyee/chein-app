@@ -168,6 +168,8 @@ struct L01RoamIntroFogHead: View {
 
 /// `.xcx-letter`: 今天的信 — the cat, three riddles.
 struct L01RoamIntroLetter: View {
+    @Environment(\.cheinLang) private var lang
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -187,7 +189,7 @@ struct L01RoamIntroLetter: View {
             }
             ForEach(Array(L01Fixtures.introRiddles.enumerated()), id: \.offset) { index, riddle in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(verbatim: ["一", "二", "三"][index])
+                    Text(verbatim: lang == .en ? "\(index + 1)" : ["一", "二", "三"][index])
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: L01RoamIntroMetric.letterIndex, height: L01RoamIntroMetric.letterIndex)

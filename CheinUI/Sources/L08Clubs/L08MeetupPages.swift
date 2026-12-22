@@ -701,9 +701,9 @@ struct ClubCalendarPage: View {
 
     private var headLine: CheinCopy {
         if let cadence = club.cadence {
-            return CheinCopy(zh: "\(club.members) 名成员 · \(cadence.zh)", en: "\(club.members) members · \(cadence.en)")
+            return CheinCopy(zh: "\(club.members) 名成员 · \(cadence.zh)", en: (club.members == 1 ? "1 member" : "\(club.members) members") + " · \(cadence.en)")
         }
-        return CheinCopy(zh: "\(club.members) 名成员", en: "\(club.members) members")
+        return CheinCopy(zh: "\(club.members) 名成员", en: club.members == 1 ? "1 member" : "\(club.members) members")
     }
 
     private func rows(_ events: [L08MeetEvent]) -> some View {

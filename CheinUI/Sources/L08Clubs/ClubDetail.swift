@@ -1730,7 +1730,7 @@ struct ClubDetailPage: View {
             let name = row.name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: row.name, en: row.name)
             if let hidden = row.hidden {
                 return L08BoardRow(id: row.id, rank: 0, name: CheinCopy(zh: "", en: ""),
-                                   detail: CheinCopy(zh: "⋯ 中间 \(hidden) 人", en: "⋯ \(hidden) people in between"),
+                                   detail: CheinCopy(zh: "⋯ 中间 \(hidden) 人", en: hidden == 1 ? "⋯ 1 person in between" : "⋯ \(hidden) people in between"),
                                    points: "", me: false, gap: true, hidden: hidden)
             }
             // Live rows keep the member id, so a tap opens that member (`profile(of:)`).

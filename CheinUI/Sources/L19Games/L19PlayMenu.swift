@@ -83,7 +83,7 @@ enum L19PlayMenuCopy {
     static let ended = CheinCopy(zh: "已结束这一局", en: "Run ended")
 
     static func holding(_ left: Int) -> CheinCopy {
-        left > 0 ? CheinCopy(zh: "还有 \(left) 站未完成 · 松开取消", en: "\(left) stops not done · let go to cancel") : CheinCopy(zh: "松开取消", en: "Let go to cancel")
+        left > 0 ? CheinCopy(zh: "还有 \(left) 站未完成 · 松开取消", en: left == 1 ? "1 stop not done · let go to cancel" : "\(left) stops not done · let go to cancel") : CheinCopy(zh: "松开取消", en: "Let go to cancel")
     }
 
     static func broadcastRow(_ left: Int) -> CheinCopy {
@@ -416,7 +416,7 @@ struct L19BroadcastSheet: View {
             .padding(.top, 10)
             VStack(spacing: 0) {
                 fact(L19PlayMenuCopy.leftThisSession, lang == .en ? "\(model.broadcastLeft)" : "\(model.broadcastLeft) 条")
-                fact(L19PlayMenuCopy.willReach, lang == .en ? "\(teamCount) people" : "\(teamCount) 人")
+                fact(L19PlayMenuCopy.willReach, lang == .en ? (teamCount == 1 ? "1 person" : "\(teamCount) people") : "\(teamCount) 人")
             }
             .padding(.top, 16)
             L19MenuFoot(text: L19PlayMenuCopy.note.text(lang))
@@ -439,12 +439,12 @@ struct L19BroadcastSheet: View {
                     .padding(.bottom, 6)
                     .accessibilityHidden(true)
                 Text(L19PlayMenuCopy.sent.text(lang)).font(.chein(.title2, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-                Text(lang == .en ? "\(sent.count) people" : "\(sent.count) 人").font(.chein(.subhead)).foregroundStyle(CheinColor.textTertiary)
+                Text(lang == .en ? (sent.count == 1 ? "1 person" : "\(sent.count) people") : "\(sent.count) 人").font(.chein(.subhead)).foregroundStyle(CheinColor.textTertiary)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 18)
             VStack(spacing: 0) {
-                fact(L19PlayMenuCopy.willReach, lang == .en ? "\(sent.count) people" : "\(sent.count) 人")
+                fact(L19PlayMenuCopy.willReach, lang == .en ? (sent.count == 1 ? "1 person" : "\(sent.count) people") : "\(sent.count) 人")
                 fact(L19PlayMenuCopy.notSent, lang == .en ? "0 people" : "0 人")
                 fact(L19PlayMenuCopy.leftThisSession, lang == .en ? "\(model.broadcastLeft)" : "\(model.broadcastLeft) 条")
             }
