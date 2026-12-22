@@ -91,6 +91,8 @@ struct RoamSessionPage: View {
             sheetBody(item).l03Sheet(item: $cover, tall: { $0.tall }) { sheetBody($0) }
         }
         .onAppear(perform: prepare)
+        .onAppear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.session", "on": true]) }
+        .onDisappear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.session", "on": false]) }
         .onChange(of: shown) { _, value in syncHold(value) }
         .onChange(of: live.challengeAccepted) { _, _ in syncHold(shown) }
         .task { await loop() }

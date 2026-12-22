@@ -11,6 +11,7 @@ public struct LaunchFeatureFlags: Equatable {
     public static let knownKeys = ["drops", "roamDemoPois", "finishNearbyRoute", "clubMembership", "roamNpcEvent", "roamNpcChat",
                                    "shopNpcChat", "shopNpcVoice", "shopNpcVoiceAvailable", "merchantNpcChat", "communityPostRead", "communityPostWrite",
                                    "externalGames",
+                                   "personalDataCopy",
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
                                    "userInvoice", "freeExploreBundle", "merchantDeskProducts",
                                    // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, pick-up teams.

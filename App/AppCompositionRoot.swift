@@ -4003,6 +4003,7 @@ private enum AccountComplianceCompositionRoute {
               request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
               request.value(forHTTPHeaderField: "Accept") == "application/json",
               let url = request.url, url.query == nil, url.fragment == nil else { return false }
+        if let dataCopy = MyDataCopyTransportGlue.decide(request, url: url, baseURL: baseURL) { return dataCopy }
         if url == baseURL.appendingPathComponent("api/user/deregister/status") {
             return AccountComplianceContractGlue.acceptsStatus(request, baseURL: baseURL, token: token)
         }
