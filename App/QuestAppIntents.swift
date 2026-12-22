@@ -82,6 +82,9 @@ enum QuestAppIntentRoute {
 
     func post(_ page: QuestAppIntentPage) { pending = page.request }
 
+    /// A page asked for outside the intents (notification taps, `MPNotificationTapRouter`), already as a request.
+    func post(_ request: CheinOpenRequest) { pending = request }
+
     /// Moves a control's request (in the app, or parked by the widget extension) into the inbox.
     func collectControls() {
         if let route = QuestControlRouteIntent.takeRequest() {
