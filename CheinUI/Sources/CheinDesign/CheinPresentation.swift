@@ -54,12 +54,22 @@ private enum CheinSheetDepthKey: EnvironmentKey {
     static let defaultValue = 0
 }
 
+private enum CheinSheetHeightKey: EnvironmentKey {
+    static var defaultValue: Binding<CGFloat?>? { nil }
+}
+
 extension EnvironmentValues {
     /// How many kit sheets sit under this view: 0 on a page, 1 inside a sheet, 2 in a sheet opened from a sheet.
     /// Kit sheet surfaces and field fills read it.
     public var cheinSheetDepth: Int {
         get { self[CheinSheetDepthKey.self] }
         set { self[CheinSheetDepthKey.self] = newValue }
+    }
+
+    /// Where the body of a kit sheet reports how tall it is (`cheinSheetBody`). Every kit sheet owns one.
+    var cheinSheetHeight: Binding<CGFloat?>? {
+        get { self[CheinSheetHeightKey.self] }
+        set { self[CheinSheetHeightKey.self] = newValue }
     }
 }
 
@@ -68,21 +78,79 @@ extension View {
     /// `.medium` opens at half height and drags to large; `.tall` is large only. Other kinds leave the content as is.
     /// A medium sheet over a page keeps the system sheet background (Liquid Glass on iOS 26). Tall sheets and any
     /// sheet opened from a sheet are solid #1C1C1E; the native stack shrinks the covered sheet and lets it peek above.
-    /// `contentHeight` makes a medium sheet exactly that tall (bar and content, without the bottom safe area): a short
-    /// picker or a few switches do not open at half height with empty space around them. nil keeps half and large.
-    public func cheinPresentation(_ kind: CheinPresentationKind, contentHeight: CGFloat? = nil) -> some View {
-        modifier(CheinSheetContainer(kind: kind, contentHeight: contentHeight))
+    /// A medium sheet whose body is a `cheinSheetBody` is exactly as tall as its bar and content: a short picker or a
+    /// few switches do not open at half height with empty space around them.
+    public func cheinPresentation(_ kind: CheinPresentationKind) -> some View {
+        modifier(CheinSheetContainer(kind: kind))
+    }
+
+    /// The bar of a kit sheet: title in the middle, the system Close leading (UI-STANDARD §4.2). The sheet colour fills
+    /// the whole sheet, so no strip of glass stays around the content. Apply inside the sheet's navigation container
+    /// (`CheinSheetRoot`), on a body that scrolls by itself.
+    public func cheinSheetBar(_ title: String, close: @escaping () -> Void) -> some View {
+        modifier(CheinSheetBar(title: title, close: close))
+    }
+
+    /// A sheet body that is not a list: it starts under the bar, scrolls only when it outgrows the sheet and makes a
+    /// medium sheet as tall as its content.
+    public func cheinSheetBody() -> some View {
+        modifier(CheinSheetBody())
+    }
+}
+
+private struct CheinSheetBar: ViewModifier {
+    let title: String
+    let close: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        content
+            .background(CheinColor.sheet.ignoresSafeArea())
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { closeButton }
+            }
+    }
+
+    @ViewBuilder private var closeButton: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close, action: close)
+        } else {
+            Button(CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
+                .foregroundStyle(CheinColor.textPrimary)
+        }
+    }
+}
+
+private struct CheinSheetBody: ViewModifier {
+    @Environment(\.cheinSheetHeight) private var height
+    @State private var bar: CGFloat = 0
+    @State private var inner: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inner = $0; report() }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { bar = $0; report() }
+    }
+
+    private func report() {
+        if inner > 0 { height?.wrappedValue = bar + inner }
     }
 }
 
 private struct CheinSheetContainer: ViewModifier {
     let kind: CheinPresentationKind
-    let contentHeight: CGFloat?
     @Environment(\.cheinSheetDepth) private var depth
+    /// Bar and content of a `cheinSheetBody`, without the bottom safe area; nil keeps half and large.
+    @State private var height: CGFloat? = nil
 
     private var detents: Set<PresentationDetent> {
         if kind == .tall { return [.large] }
-        if let contentHeight { return [.height(contentHeight)] }
+        if let height { return [.height(height)] }
         return [.medium, .large]
     }
 
@@ -91,6 +159,7 @@ private struct CheinSheetContainer: ViewModifier {
         case .medium, .tall:
             let sheet = content
                 .environment(\.cheinSheetDepth, depth + 1)
+                .environment(\.cheinSheetHeight, $height)
                 .presentationDetents(detents)
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(CheinRadius.sheet)

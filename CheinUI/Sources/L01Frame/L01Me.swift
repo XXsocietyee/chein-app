@@ -461,6 +461,7 @@ struct L01MeChrome<Actions: View>: View {
         .overlay {
             Text(title.text(lang))
                 .font(.chein(.body, weight: .semibold))
+                .cheinBarText()
                 .foregroundStyle(CheinPaper.ink)
                 .accessibilityAddTraits(.isHeader)
                 .allowsHitTesting(false)
