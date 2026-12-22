@@ -63683,13 +63683,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting may sign you out on all devices. Sign in again to check or cancel a pending application. Eligibility and the deletion date are confirmed by Chein."
+            "value": "Submitting may sign you out on all devices. Sign in again to check or cancel a pending application. Eligibility and the deletion date are confirmed by Chein. Unpublished story drafts and photos on this phone are deleted right away, even if you withdraw later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交后可能会在所有设备上退出登录。请重新登录查询或撤销处理中的申请。注销资格和执行时间以城瘾确认为准。"
+            "value": "提交后可能会在所有设备上退出登录。请重新登录查询或撤销处理中的申请。注销资格和执行时间以城瘾确认为准。这台手机上没发布的故事草稿和照片会立即删除，撤销申请也找不回。"
           }
         }
       }

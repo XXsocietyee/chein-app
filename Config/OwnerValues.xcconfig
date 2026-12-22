@@ -18,7 +18,7 @@ QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID = 18018571626
 // number goes here.
 QUESTIFY_ICP_FILING =
 // st-update: the numeric App Store id (apps.apple.com/app/id<this>) that the update-needed cover opens. Empty opens the App Store app.
-QUESTIFY_APP_STORE_ID =
+QUESTIFY_APP_STORE_ID = 6832441069
 // https origin that 复制链接 builds share links from (messages, passes, games), read as Info.plist `QuestifyShareBaseURL`.
 // Write it as https:/$()/host/path. Empty hides every copy-link action.
 QUESTIFY_SHARE_BASE_URL =
