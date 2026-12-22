@@ -217,7 +217,7 @@ enum TopicSpotlightStore {
         }
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(state).write(to: url, options: .atomic)
+            try JSONEncoder().encode(state).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             // Not saved: the next list read writes the same change again.
         }
