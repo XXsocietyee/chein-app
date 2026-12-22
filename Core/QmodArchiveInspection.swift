@@ -922,16 +922,43 @@ private enum QmodZip {
 }
 
 #if !canImport(Darwin) && canImport(Glibc)
-// Linux test build only: the same POSIX calls under the names this file uses on Apple systems.
+// Linux test build only: the same POSIX calls and `stat` fields under the names and widths this
+// file uses on Apple systems (Darwin's st_size is Int64, its mtime field is st_mtimespec).
+private struct stat {
+    var st_mode: mode_t = 0
+    var st_size: Int64 = 0
+    var st_dev: UInt64 = 0
+    var st_ino: UInt64 = 0
+    var st_mtimespec = timespec()
+
+    init() {}
+
+    init(_ raw: Glibc.stat) {
+        st_mode = raw.st_mode
+        st_size = Int64(raw.st_size)
+        st_dev = UInt64(raw.st_dev)
+        st_ino = UInt64(raw.st_ino)
+        st_mtimespec = raw.st_mtim
+    }
+}
+
 private enum Darwin {
     static func open(_ path: UnsafePointer<CChar>, _ flags: Int32) -> Int32 { Glibc.open(path, flags) }
     static func close(_ fd: Int32) { _ = Glibc.close(fd) }
-    static func fstat(_ fd: Int32, _ info: UnsafeMutablePointer<stat>) -> Int32 { Glibc.fstat(fd, info) }
-    static func lstat(_ path: UnsafePointer<CChar>, _ info: UnsafeMutablePointer<stat>) -> Int32 { Glibc.lstat(path, info) }
     static func read(_ fd: Int32, _ buffer: UnsafeMutableRawPointer, _ count: Int) -> Int { Glibc.read(fd, buffer, count) }
-}
 
-private extension stat {
-    var st_mtimespec: timespec { st_mtim }
+    static func fstat(_ fd: Int32, _ info: inout stat) -> Int32 {
+        var raw = Glibc.stat()
+        let status = Glibc.fstat(fd, &raw)
+        if status == 0 { info = stat(raw) }
+        return status
+    }
+
+    static func lstat(_ path: UnsafePointer<CChar>, _ info: inout stat) -> Int32 {
+        var raw = Glibc.stat()
+        let status = Glibc.lstat(path, &raw)
+        if status == 0 { info = stat(raw) }
+        return status
+    }
 }
 #endif
