@@ -15,7 +15,8 @@ public struct UsageConsentEcho: Equatable {
 
 /// Mini-program usage-consent.js `syncPending`: sends the records the signed-in account still owes.
 /// Every call to `send()` is one occasion (sign-in, launch, return to the foreground, a new choice). It tries each owed
-/// record once and is silent: a record that fails, or that the server answers with another version, stays owed.
+/// record once and is silent. A record that fails stays owed under the same request ID. One that the server answers with
+/// another version stays owed under a new ID and waits for the next app start, so no occasion adds a record for nothing.
 @MainActor public final class UsageConsentRecorder {
     public typealias Sender = @MainActor (UsageConsentRecordRequest, ComplianceSession) async throws -> UsageConsentEcho
     private let policy: () -> UsageConsentPolicy
@@ -23,6 +24,8 @@ public struct UsageConsentEcho: Equatable {
     private let sender: Sender
     private var flight: (id: UInt64, session: ComplianceSession, task: Task<Void, Never>)?
     private var flights: UInt64 = 0
+    /// Account, document and event that the server answered with another version since the app started.
+    private var waiting: Set<String> = []
 
     public init(policy: @escaping () -> UsageConsentPolicy, current: @escaping () -> ComplianceSession?,
                 sender: @escaping Sender) {
@@ -47,12 +50,30 @@ public struct UsageConsentEcho: Equatable {
     private func run(_ session: ComplianceSession) async {
         var tried: Set<String> = []
         while current() == session,
-              let record = policy().pendingRecords(accountID: session.accountID).first(where: { !tried.contains($0.requestID) }) {
+              let record = policy().pendingRecords(accountID: session.accountID).first(where: {
+                  !tried.contains($0.requestID) && !waiting.contains(Self.key($0))
+              }) {
             tried.insert(record.requestID)
             guard let echo = try? await sender(record, session) else { continue }
             guard current() == session else { return }
+            if Self.storedOtherVersion(record, echo) {
+                policy().renew(record)
+                waiting.insert(Self.key(record))
+                continue
+            }
             _ = policy().confirm(record, echoedRequestID: echo.requestID, echoedDocType: echo.docType,
                                  echoedScene: echo.scene, echoedEventType: echo.eventType, echoedVersion: echo.docVersion)
         }
+    }
+
+    private static func key(_ record: UsageConsentRecordRequest) -> String {
+        "\(record.accountID)|\(record.document.rawValue)|\(record.eventType)"
+    }
+
+    /// Everything matches except the version. An answer without a version, or about another record, proves nothing.
+    private static func storedOtherVersion(_ record: UsageConsentRecordRequest, _ echo: UsageConsentEcho) -> Bool {
+        guard let version = echo.docVersion, !version.isEmpty, version != record.docVersion else { return false }
+        return echo.requestID == record.requestID && echo.docType == record.document.rawValue
+            && echo.scene == record.scene && echo.eventType == record.eventType
     }
 }

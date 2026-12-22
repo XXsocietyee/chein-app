@@ -146,6 +146,16 @@ public final class UsageConsentPolicy {
         return true
     }
 
+    /// The server stored this record under another document version, so its request ID is used up: sending it again
+    /// returns that old record and never confirms. The record stays owed under a new ID.
+    public func renew(_ request: UsageConsentRecordRequest) {
+        var ledger = loadLedger(accountID: request.accountID)
+        let key = (request.event == .revoke ? "revoke." : "") + request.document.rawValue
+        guard ledger[key] == request.requestID else { return }
+        ledger[key] = makeRequestID()
+        save(ledger, accountID: request.accountID)
+    }
+
     /// Brings the account's records in line with the choice on this device, and saves them when something changed.
     private func settledLedger(accountID: Int) -> [String: String] {
         let stored = loadLedger(accountID: accountID)

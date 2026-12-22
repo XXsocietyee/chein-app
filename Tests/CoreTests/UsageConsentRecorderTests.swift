@@ -30,7 +30,10 @@ private final class RecorderStorage: UsageConsentStorage {
     var policy: UsageConsentPolicy {
         UsageConsentPolicy(storage: storage, makeRequestID: { [unowned self] in self.ids += 1; return "id-\(self.ids)" })
     }
-    lazy var recorder = UsageConsentRecorder(policy: { [unowned self] in self.policy }, current: { [unowned self] in self.session },
+    lazy var recorder = makeRecorder()
+    /// A new app start: only what is stored survives.
+    func relaunch() { recorder = makeRecorder() }
+    private func makeRecorder() -> UsageConsentRecorder { UsageConsentRecorder(policy: { [unowned self] in self.policy }, current: { [unowned self] in self.session },
                                              sender: { [unowned self] record, session in
         XCTAssertEqual(record.accountID, session.accountID)
         self.sent.append(record)
@@ -38,7 +41,7 @@ private final class RecorderStorage: UsageConsentStorage {
             .map { String(decoding: $0, as: UTF8.self) } ?? ""
         self.savedAtSend.append(saved.contains("\"\(record.requestID)\""))
         return try await self.answer(record)
-    })
+    }) }
     func occasion() async { await recorder.send()?.value }
     var log: [String] { sent.map { "\($0.eventType) \($0.document.rawValue) \($0.requestID)" } }
 }
@@ -78,17 +81,61 @@ private final class RecorderStorage: UsageConsentStorage {
         XCTAssertTrue(f.policy.pendingRecords(accountID: 7).isEmpty)
     }
 
-    func testOtherVersionInTheAnswerKeepsTheRecordAndTheChoice() async throws {
+    func testOtherVersionInTheAnswerWaitsForTheNextStartWithANewID() async throws {
         let f = RecorderFixture(); try f.policy.agree(agreementChecked: true)
         f.answer = { RecorderFixture.echo($0, version: $0.document == .privacyPolicy ? "v9.9" : nil) }
         await f.occasion()
         XCTAssertEqual(f.sent.count, 2)
         XCTAssertTrue(f.policy.granted); XCTAssertFalse(f.policy.refused)
-        XCTAssertEqual(f.policy.pendingRecords(accountID: 7).map(\.requestID), ["id-1"])
+        XCTAssertEqual(f.policy.pendingRecords(accountID: 7).map(\.requestID), ["id-3"], "the other document is confirmed")
         f.answer = { RecorderFixture.echo($0) }
+        await f.occasion(); await f.occasion()
+        XCTAssertEqual(f.sent.map(\.requestID), ["id-1", "id-2"], "not again before the next app start")
+        f.relaunch()
         await f.occasion()
-        XCTAssertEqual(f.sent.map(\.requestID), ["id-1", "id-2", "id-1"])
+        XCTAssertEqual(f.sent.map(\.requestID), ["id-1", "id-2", "id-3"])
+        XCTAssertEqual(f.savedAtSend, [true, true, true])
         XCTAssertTrue(f.policy.pendingRecords(accountID: 7).isEmpty)
+    }
+
+    func testAServerThatKeepsAnotherVersionGetsOneRecordPerStart() async throws {
+        let f = RecorderFixture(); try f.policy.agree(agreementChecked: true)
+        f.answer = { RecorderFixture.echo($0, version: "v9.9") }
+        for _ in 1...3 { await f.occasion(); await f.occasion(); f.relaunch() }
+        XCTAssertEqual(f.sent.count, 6)
+        XCTAssertEqual(Set(f.sent.map(\.requestID)).count, 6)
+        XCTAssertTrue(f.policy.granted)
+    }
+
+    func testAWithdrawalIsSentWhileTheAgreementWaits() async throws {
+        let f = RecorderFixture(); try f.policy.agree(agreementChecked: true)
+        f.answer = { RecorderFixture.echo($0, version: "v9.9") }
+        await f.occasion()
+        f.policy.decline(accountID: 7)
+        await f.occasion(); await f.occasion()
+        XCTAssertEqual(f.sent.map(\.eventType), ["AGREE", "AGREE", "REVOKE", "REVOKE"])
+        f.relaunch(); f.answer = { RecorderFixture.echo($0) }
+        await f.occasion()
+        XCTAssertEqual(f.sent.map(\.eventType), ["AGREE", "AGREE", "REVOKE", "REVOKE", "REVOKE", "REVOKE"])
+        XCTAssertEqual(Set(f.sent.map(\.requestID)).count, 6)
+        XCTAssertTrue(f.policy.pendingRecords(accountID: 7).isEmpty)
+    }
+
+    func testARefusalKeepsTheID() async throws {
+        let f = RecorderFixture(); try f.policy.agree(agreementChecked: true)
+        f.answer = { _ in throw ComplianceFailure.rejected("DOC_VERSION_UNKNOWN") }
+        await f.occasion(); await f.occasion()
+        XCTAssertEqual(f.sent.map(\.requestID), ["id-1", "id-2", "id-1", "id-2"])
+    }
+
+    func testAnotherAccountDoesNotWait() async throws {
+        let f = RecorderFixture(); try f.policy.agree(agreementChecked: true)
+        f.answer = { RecorderFixture.echo($0, version: "v9.9") }
+        await f.occasion()
+        f.session = RecorderFixture.account(8, epoch: 2); f.answer = { RecorderFixture.echo($0) }
+        await f.occasion()
+        XCTAssertEqual(f.sent.suffix(2).map(\.accountID), [8, 8])
+        XCTAssertTrue(f.policy.pendingRecords(accountID: 8).isEmpty)
     }
 
     func testInexactAnswersDoNotConfirm() async throws {
