@@ -160,7 +160,7 @@ struct L19Stage: View {
             if model.state == L19Recovery.web.rawValue {
                 L19PlayRecoveryView(recovery: .web)
             } else if model.cityGameAllowed {
-                L19GameShell()
+                L19LanguageNoticeGate { L19GameShell() }
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
