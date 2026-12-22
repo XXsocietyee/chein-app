@@ -255,6 +255,8 @@ public protocol L19GamesData: AnyObject {
     func l19SaveAndExit(scope: L19PlayScope) async -> Bool
     /// O5: skip a closed / unsafe station where the server allows it (`L19PlayStation.skippable`).
     func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome
+    /// r17 L15: the 队伍 button for a team run (it opens the teammates' read-only progress). Nil outside a team run.
+    func l19TeamEntry(scope: L19PlayScope) -> AnyView?
 }
 
 extension L19GamesData {
@@ -263,4 +265,5 @@ extension L19GamesData {
     public func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { .unavailable(.notOpen) }
     public func l19SaveAndExit(scope: L19PlayScope) async -> Bool { true }
     public func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .unavailable(.notOpen) }
+    public func l19TeamEntry(scope: L19PlayScope) -> AnyView? { nil }
 }

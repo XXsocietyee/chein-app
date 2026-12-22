@@ -14,6 +14,13 @@ struct L19LivePlay: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
+                    if let team = model.liveTeamEntry() {
+                        HStack(spacing: CheinSpace.side) {
+                            Spacer(minLength: 0)
+                            team
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                    }
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
                             .accessibilityIdentifier("play.live.progress")

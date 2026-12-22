@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 
 // r17 L15 team social layer (mini-program cy-team-social + director takeover). Hidden unless the shipped
@@ -64,6 +65,43 @@ extension EnvironmentValues {
             .onChange(of: nodeID) { _, id in
                 if id != nil, model?.alone == true { round += 1 }
             }
+    }
+}
+
+/// r17 L15 on the launch line's play screen (CheinUI `L19LivePlay`, via `L19GamesData.l19TeamEntry`): the 队伍 button
+/// on that screen's tokens and the same read-only team sheet. Polls every 6 s while the scene is active; with the sheet
+/// open it asks for the teammates' progress. Draws nothing until the server says this player is in a team.
+@MainActor struct TeamSocialL19Entry: View {
+    let model: TeamSocialCoordinator
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var panel = false
+
+    var body: some View {
+        Group {
+            if model.state.available {
+                let voting = model.state.vote.map { !$0.closed } == true
+                Button { panel = true } label: {
+                    Label(LocalizedStringKey(TeamSocialHostModifier.chipKey(model.state)), systemImage: "person.3")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(voting ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(voting ? CheinColor.primaryFill : CheinColor.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("teamSocial.open")
+            }
+        }
+        .sheet(isPresented: $panel) { TeamSocialPanel(model: model) }
+        // A lone player stops polling; the play read asks again when a stop is opened (`L19GamesLive.l19Play`).
+        .task(id: "\(scenePhase == .active)|\(panel)|\(model.alone)") {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await model.refresh(progress: panel)
+                if model.alone { return }
+                try? await Task.sleep(nanoseconds: PlayerGapService.teamSocialPollSeconds * 1_000_000_000)
+            }
+        }
     }
 }
 
