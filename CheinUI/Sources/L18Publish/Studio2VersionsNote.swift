@@ -37,6 +37,9 @@ struct Studio2VersionsNoteView: View {
         }
         .background(.background)
         .environment(\.colorScheme, .light)
+        .cheinPageColorScheme(.light)
+        .cheinRoleBoundary(fixed: .light)
+        .preferredColorScheme(.light)
         .l18Push($route)
         .onAppear {
             guard opensAppeal, !opened else { return }
@@ -216,12 +219,8 @@ struct Studio2VersionsNoteView: View {
                     openEditor(layout: layout, version: version)
                 } label: {
                     Text(layout.notes.isEmpty ? t("去改", "Edit") : t("去改这一句", "Edit this sentence"))
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .tint(Color.primary)
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 if appeal == .sent {
                     secondary(t("申诉已提交", "Appeal sent")) { appealShown = true }
                 } else if Studio2VersionsLogic.canAppeal(version, in: store.list) {
@@ -311,6 +310,7 @@ struct Studio2VersionsAppealSheet: View {
             Text(t("撤回后，这一版不能再申诉。", "After withdrawing, this version can't be appealed again."))
         }
         .environment(\.colorScheme, .light)
+        .preferredColorScheme(.light)
     }
 
     private var form: some View {
@@ -342,6 +342,8 @@ struct Studio2VersionsAppealSheet: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(.background.secondary)
         .onAppear { focused = true }
     }
 

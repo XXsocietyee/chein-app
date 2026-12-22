@@ -40,8 +40,11 @@ struct Studio2VersionsScreen: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            // Author look: light ground, white sheets, black primary (AGENT-RULES · Look).
+            // Light page root (same as #670): the bars, status bar, menus, alerts and keyboard follow the page, not the dark app.
             .environment(\.colorScheme, .light)
+            .cheinPageColorScheme(.light)
+            .cheinRoleBoundary(fixed: .light)
+            .preferredColorScheme(.light)
             .task {
                 guard store.phase == .loading else { return }
                 await store.load()
@@ -194,12 +197,8 @@ struct Studio2VersionsScreen: View {
             perform(action, version)
         } label: {
             Text(title(action))
-                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .tint(Color.primary)
+        .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         .disabled(action == .waiting)
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -225,7 +224,8 @@ struct Studio2VersionsScreen: View {
     }
 
     private func openResults(_ version: Studio2VersionsVersion) {
-        route = L18Route("studio2-results", params: ["draftID": store.draftID, "versionID": version.id])
+        // studio2-results counts versions by number; versionID is kept for the server.
+        route = L18Route("studio2-results", params: ["draftID": store.draftID, "version": String(version.number), "versionID": version.id])
     }
 
     // MARK: other states
@@ -260,9 +260,7 @@ struct Studio2VersionsScreen: View {
             if let detail { Text(detail) }
         } actions: {
             Button(action, action: run)
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(Color.primary)
+                .buttonStyle(.cheinPrimary)
         }
         .background(.background.secondary)
     }
@@ -418,6 +416,8 @@ struct Studio2VersionsRestoreSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(.background.secondary)
             .navigationTitle(t("换回第 \(number) 版？", "Restore version \(number)?"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -439,6 +439,7 @@ struct Studio2VersionsRestoreSheet: View {
         .interactiveDismissDisabled(store.restoring)
         .sensoryFeedback(.error, trigger: store.restoreFailed) { _, failed in failed }
         .environment(\.colorScheme, .light)
+        .preferredColorScheme(.light)
     }
 
     private func confirm() {
