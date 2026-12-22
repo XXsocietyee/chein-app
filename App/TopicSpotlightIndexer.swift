@@ -31,6 +31,8 @@ import UniformTypeIdentifiers
     private var work: Task<Void, Never>?
     private var language: String
     private var observer: NSObjectProtocol?
+    /// The domain was cleared once in this launch while the switch is off (so it is not cleared on every read).
+    private var clearedWhileOff = false
 
     private init() {
         language = Self.currentLanguage()
@@ -56,7 +58,10 @@ import UniformTypeIdentifiers
     /// One page of the public theme list as the list just read it.
     func accept(page: Int, items: [HomeFeedItem], hasMore: Bool) {
         guard Self.runsInThisLaunch else { return }
-        guard Self.isEnabled else { removeAll(); return }
+        guard Self.isEnabled else {
+            if !clearedWhileOff || TopicSpotlightStore.hasState { removeAll() }
+            return
+        }
         let rows: [TopicSummary] = items.compactMap { item in
             if case .topic(let topic) = item { return topic }
             return nil
@@ -68,6 +73,7 @@ import UniformTypeIdentifiers
 
     /// Removes every theme from iPhone search (feature switched off).
     func removeAll() {
+        clearedWhileOff = !Self.isEnabled
         pass = TopicSpotlightPass()
         enqueue { old in TopicSpotlightPlan.removal(old) }
     }
@@ -75,7 +81,7 @@ import UniformTypeIdentifiers
     private func defaultsChanged() {
         guard Self.runsInThisLaunch else { return }
         if !Self.isEnabled {
-            if TopicSpotlightStore.hasState { removeAll() }
+            if !clearedWhileOff || TopicSpotlightStore.hasState { removeAll() }
             return
         }
         let next = Self.currentLanguage()
