@@ -95,41 +95,45 @@ struct PrivacyScreen: View {
             AccountNav(showsBack: !consent)
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
-                AccountLargeTitle(
-                    // st-privacy: the approved phone (ui1-settings A1) titles the page like its settings row.
-                    title: consent ? C("隐私保护", "Privacy protection") : C("隐私与定位", "Privacy & location"),
-                    subtitle: consent ? C("我们只在你使用相关功能时处理必要信息。", "We only process necessary information when you use the related features.") : nil
-                )
-                .padding(.bottom, -AccountMetrics.hair)
-                if consent {
-                    consentBody
-                    if phase == "agree-error" {
-                        AccountBanner(
-                            tone: .failure,
-                            text: C("同意记录失败，请检查网络后重试", "Couldn't record your consent, check your network and try again"),
-                            detail: C("保存失败，请重试", "Save failed. Please try again"),
-                            actionTitle: C("重试", "Retry"),
-                            glyph: "wifi.slash"
-                        ) {
-                            withAnimation(CheinMotion.glass) { phase = "submitting" }
+                VStack(spacing: 0) {
+                    AccountLargeTitle(
+                        // st-privacy: the approved phone (ui1-settings A1) titles the page like its settings row.
+                        title: consent ? C("隐私保护", "Privacy protection") : C("隐私与定位", "Privacy & location"),
+                        subtitle: consent ? C("我们只在你使用相关功能时处理必要信息。", "We only process necessary information when you use the related features.") : nil
+                    )
+                    if consent {
+                        consentBody
+                        if phase == "agree-error" {
+                            AccountBanner(
+                                tone: .failure,
+                                text: C("同意记录失败，请检查网络后重试", "Couldn't record your consent, check your network and try again"),
+                                detail: C("保存失败，请重试", "Save failed. Please try again"),
+                                actionTitle: C("重试", "Retry"),
+                                glyph: "wifi.slash"
+                            ) {
+                                withAnimation(CheinMotion.glass) { phase = "submitting" }
+                            }
+                            .padding(.top, CheinRadius.xs)
                         }
+                        consentBar
+                            .padding(.top, CheinRadius.xs)
+                    } else if phase == "signed-out" {
+                        AccountStatus(
+                            systemImage: "person",
+                            title: C("登录后查看", "Sign in to view"),
+                            detail: C("登录后管理定位与媒体授权", "Sign in to manage location and media permissions"),
+                            actionTitle: C("登录", "Sign in")
+                        ) { hub.go(CheinLink.to("login")) }
+                        // A guest can agree at first launch, so a guest can withdraw here too.
+                        if L15SettingsSource.data?.privacyConsentGranted == true {
+                            AccountGroup(rise: 1) { withdrawRow }
+                        }
+                        // st-privacy: a signed-out choice for 使用数据 is kept on the phone.
+                        // The group's title counts on the 16 pt gaps of `manageBody`.
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) { PrivacyYourDataGroup(state: phase) }
+                    } else if showsManage {
+                        manageBody
                     }
-                    consentBar
-                } else if phase == "signed-out" {
-                    AccountStatus(
-                        systemImage: "person",
-                        title: C("登录后查看", "Sign in to view"),
-                        detail: C("登录后管理定位与媒体授权", "Sign in to manage location and media permissions"),
-                        actionTitle: C("登录", "Sign in")
-                    ) { hub.go(CheinLink.to("login")) }
-                    // A guest can agree at first launch, so a guest can withdraw here too.
-                    if L15SettingsSource.data?.privacyConsentGranted == true {
-                        AccountGroup(rise: 1) { withdrawRow }
-                    }
-                    // st-privacy: a signed-out choice for 使用数据 is kept on the phone.
-                    PrivacyYourDataGroup(state: phase)
-                } else if showsManage {
-                    manageBody
                 }
             }
         }

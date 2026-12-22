@@ -128,7 +128,7 @@ public struct CheinPaperGlassStyle: ButtonStyle {
 /// labels scale with Dynamic Type and wrap to two lines at accessibility sizes.
 ///
 /// The three initialisers are thin adapters over one body and differ only in how the selection is passed.
-/// `index:` keeps its built-in 20 pt side margin (主页 / 漫游 place it without padding of their own).
+/// `index:` keeps its built-in page side margin (主页 / 漫游 place it without padding of their own).
 public struct CheinPaperSegmented: View {
     private let titles: [String]
     private let selected: Int
@@ -156,7 +156,7 @@ public struct CheinPaperSegmented: View {
         self.init(titles: titles, selected: selection.wrappedValue, sideMargin: 0) { selection.wrappedValue = $0 }
     }
 
-    /// Binding to the selected index, with the page's 20 pt side margin built in (主页 / 漫游).
+    /// Binding to the selected index, with the page's side margin built in (主页 / 漫游).
     public init(_ titles: [String], index: Binding<Int>) {
         self.init(titles: titles, selected: index.wrappedValue, sideMargin: CheinPaperMetric.side) { index.wrappedValue = $0 }
     }
@@ -394,7 +394,6 @@ public struct CheinPaperSection<Trailing: View>: View {
     private let side: CGFloat
     private let trailing: Trailing
 
-    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
     public init(_ title: String, top: CGFloat = 30, side: CGFloat = CheinPaperMetric.side, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.top = top
@@ -425,8 +424,9 @@ extension CheinPaperSection where Trailing == EmptyView {
 }
 
 public enum CheinPaperMetric {
-    /// Page side margin of the 朱印 skin (`margin: 0 20px`).
-    public static let side: CGFloat = 20
+    /// Page side margin of the 朱印 skin: 16 pt, as every page of the approved HTML renders it (its own CSS says 20, a
+    /// later rule wins), and the same as the page titles.
+    public static let side = CheinSpace.side
     /// Serif display tracking (`.onb-h1`, `.r5-moment`, `.bpr-h`: `letter-spacing:.5px`), for `.tracking(_:)`.
     public static let serifTracking: CGFloat = 0.5
     /// `.r2-list` corner.
@@ -435,13 +435,12 @@ public enum CheinPaperMetric {
     public static let a1Radius: CGFloat = 20
 }
 
-/// `.r2-list`: card fill, 22 pt corner, 20 pt side margin. Rows inside draw their own hairline.
+/// `.r2-list`: card fill, 22 pt corner, 16 pt side margin. Rows inside draw their own hairline.
 public struct CheinPaperList<Content: View>: View {
     private let radius: CGFloat
     private let side: CGFloat
     private let content: Content
 
-    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
     public init(radius: CGFloat = CheinPaperMetric.listRadius, side: CGFloat = CheinPaperMetric.side, @ViewBuilder content: () -> Content) {
         self.radius = radius
         self.side = side

@@ -74,7 +74,7 @@ struct PlayHubPage: View {
             }
             Color.clear.frame(height: 40).accessibilityHidden(true)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.push, value: run)
         .onAppear { shown = true }
     }
@@ -445,7 +445,7 @@ struct PlayRecapPage: View {
                     .padding(.top, 10)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")
         } bottom: {
             HStack(spacing: 12) {

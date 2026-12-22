@@ -768,8 +768,8 @@ extension L01LiveHomeCard {
 // MARK: - A1 metrics and copy helpers
 
 enum L01A1 {
-    /// `.a1-sec` side margin (20 pt in the prototype).
-    static let side: CGFloat = 20
+    /// `.a1-sec` side margin, the page margin of the kit.
+    static let side = CheinPaperMetric.side
     static let gap: CGFloat = 16
     /// Section rhythm: 32 pt between a block and the next `.a1-head`.
     static let section: CGFloat = 32

@@ -535,10 +535,10 @@ struct L11Skeleton: View {
                 .padding(.horizontal, 26)
                 .padding(.bottom, 22)
             bar(0.6, height: 30)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, 12)
             bar(0.4, height: 12)
-                .padding(.leading, 20)
+                .padding(.leading, CheinSpace.side)
             rows(3)
         }
     }
@@ -551,7 +551,7 @@ struct L11Skeleton: View {
                     .frame(height: 150)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func rows(_ count: Int) -> some View {

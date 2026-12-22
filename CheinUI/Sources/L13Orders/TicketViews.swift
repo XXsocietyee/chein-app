@@ -447,7 +447,7 @@ struct L13TicketWalletView: View {
                                 .padding(.top, 10)
                             if showStart {
                                 startButton
-                                    .padding(.horizontal, 20)
+                                    .padding(.horizontal, CheinSpace.side)
                                     .padding(.top, 14)
                             }
                         } else {
@@ -530,7 +530,7 @@ struct L13TicketWalletView: View {
                     if current.team != nil && !flipped { teamSlot }
                     deck(height: L13PresentMetrics.deckHeight)
                     if showStart {
-                        startButton.padding(.horizontal, 20)
+                        startButton.padding(.horizontal, CheinSpace.side)
                     }
                 } else {
                     status
@@ -621,7 +621,7 @@ struct L13TicketWalletView: View {
                 .buttonStyle(CheinPaperRowStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "打开我的队伍，\(team.title.zh)，\(team.count)", en: "Open my team, \(team.title.en), \(team.count)").text(lang)))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .transition(.opacity)
             .animation(CheinMotion.glass, value: current.id)
         }

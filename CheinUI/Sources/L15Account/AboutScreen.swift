@@ -35,133 +35,135 @@ struct AboutScreen: View {
         AccountScreen(ground: .settings) {
             AccountNav()
             ScrollView {
-                if phase == "normal" || phase == "update" {
-                AccountLargeTitle(title: C("关于", "About"))
-                // proto .member-about: 6 pt stack, 24 pt below (its 10 pt top margin collapses into the title's).
-                VStack(spacing: AccountMetrics.stackGap) {
-                    Button(action: logoTap) {
-                        AboutLogo()
-                            .padding(AccountMetrics.tight)
-                            .frame(width: AccountMetrics.aboutLogo, height: AccountMetrics.aboutLogo)
-                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
-                            .rotationEffect(.degrees(angle))
-                            .animation(CheinMotion.pop, value: angle)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    .accessibilityLabel(Text(hub.text(C("城瘾", "Chein"))))
-                    Text(hub.text(C("城瘾", "Chein")))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(versionLine))
-                        .font(.chein(.subhead))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.textSecondary)
-                    if let filingLine {
-                        Text(hub.text(filingLine))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, CheinSpace.side)
-                            .textSelection(.enabled)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                // The 10 pt top margin collapses into the large title's 24 pt bottom margin in the prototype.
-                .padding(.bottom, CheinSpace.titleToContent)
-                .accountRise(0)
-                if phase == "update" {
-                    AccountBanner(
-                        tone: .info,
-                        text: C("发现新版本 1.0.1", "New version 1.0.1 available"),
-                        actionTitle: C("更新", "Update"),
-                        busy: updating
-                    ) {
-                        guard !updating else { return }
-                        updating = true
-                        hub.pulse(.light)
-                    }
-                    .padding(.bottom, CheinSpace.side)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-                AccountGroup(rise: 1) {
-                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
-                    AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: privacy)
-                    AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", tint: CheinPaper.discGreen, action: contact)
-                    // The app has no update check of its own, so a real session never claims "up to date".
-                    if !isLive {
-                        ZStack(alignment: .trailing) {
-                            AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
-                                guard !checking else { return }
-                                checking = true
-                            })
-                            if checking {
-                                AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
-                                    .padding(.trailing, CheinSpace.side + CheinHit.minimum)
-                                    .allowsHitTesting(false)
-                            }
+                VStack(spacing: 0) {
+                    if phase == "normal" || phase == "update" {
+                    AccountLargeTitle(title: C("关于", "About"))
+                    // proto .member-about: 6 pt stack, 24 pt below (its 10 pt top margin collapses into the title's).
+                    VStack(spacing: AccountMetrics.stackGap) {
+                        Button(action: logoTap) {
+                            AboutLogo()
+                                .padding(AccountMetrics.tight)
+                                .frame(width: AccountMetrics.aboutLogo, height: AccountMetrics.aboutLogo)
+                                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                                .rotationEffect(.degrees(angle))
+                                .animation(CheinMotion.pop, value: angle)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(LanePressStyle())
+                        .accessibilityLabel(Text(hub.text(C("城瘾", "Chein"))))
+                        Text(hub.text(C("城瘾", "Chein")))
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(hub.text(versionLine))
+                            .font(.chein(.subhead))
+                            .monospacedDigit()
+                            .foregroundStyle(CheinColor.textSecondary)
+                        if let filingLine {
+                            Text(hub.text(filingLine))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, CheinSpace.side)
+                                .textSelection(.enabled)
                         }
                     }
-                    if !isLive || Self.storeReviewURL != nil {
-                        AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: rate)
+                    .frame(maxWidth: .infinity)
+                    // The 10 pt top margin collapses into the large title's 24 pt bottom margin in the prototype.
+                    .padding(.bottom, CheinSpace.titleToContent)
+                    .accountRise(0)
+                    if phase == "update" {
+                        AccountBanner(
+                            tone: .info,
+                            text: C("发现新版本 1.0.1", "New version 1.0.1 available"),
+                            actionTitle: C("更新", "Update"),
+                            busy: updating
+                        ) {
+                            guard !updating else { return }
+                            updating = true
+                            hub.pulse(.light)
+                        }
+                        .padding(.bottom, CheinRadius.s)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    if let icp = live?.icpFiling {
-                        AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: .gray, action: {
-                            copyText(icp)
-                        })
+                    AccountGroup(rise: 1) {
+                        AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
+                        AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: privacy)
+                        AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", tint: CheinPaper.discGreen, action: contact)
+                        // The app has no update check of its own, so a real session never claims "up to date".
+                        if !isLive {
+                            ZStack(alignment: .trailing) {
+                                AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
+                                    guard !checking else { return }
+                                    checking = true
+                                })
+                                if checking {
+                                    AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
+                                        .padding(.trailing, CheinSpace.side + CheinHit.minimum)
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                        }
+                        if !isLive || Self.storeReviewURL != nil {
+                            AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: rate)
+                        }
+                        if let icp = live?.icpFiling {
+                            AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: .gray, action: {
+                                copyText(icp)
+                            })
+                        }
                     }
-                }
-                if CheinCityGames.previewBuild { cityGames }
-                VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                    Text(hub.text(C("素材署名", "Asset credits")))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                    credit(
-                        C("game-icons.net 游戏图标 · Creative Commons BY 3.0（要求署名）", "game-icons.net game icons · Creative Commons BY 3.0 (attribution required)"),
-                        C("作者：Delapouite、Lorc、Skoll、Sbed、Quoting、Lord Berandas", "Authors: Delapouite, Lorc, Skoll, Sbed, Quoting, Lord Berandas"),
-                        C("复制来源地址 · game-icons.net", "Copy source URL · game-icons.net"),
-                        source: "https://game-icons.net/"
-                    )
-                    credit(
-                        C("像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0", "Pixel city scenes · Luis Zuno (ansimuz) · CC0 1.0"),
-                        C("底图：Synth Cities、Warped City、Warped Miami Synth", "Base map: Synth Cities, Warped City, Warped Miami Synth"),
-                        C("复制来源地址 · ansimuz.itch.io", "Copy source URL · ansimuz.itch.io"),
-                        source: "https://ansimuz.itch.io/"
-                    )
-                    Text(hub.text(C("Lucide 图标 · ISC License", "Lucide icons · ISC License")))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(hub.text(C("Lucide Contributors；部分图形源自 Feather · Cole Bemis · MIT License。完整版权与许可声明随图标文件保留。", "Lucide Contributors; some graphics derived from Feather · Cole Bemis · MIT License. Full copyright and license notices are kept with the icon files.")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(hub.text(C("来源：lucide.dev · 许可：lucide.dev/license", "Source: lucide.dev · License: lucide.dev/license")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(hub.text(C("龙藏体 Long Cang · SIL Open Font License 1.1", "Long Cang font · SIL Open Font License 1.1")))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(hub.text(C("Copyright 2018 The LongCang Project Authors · 设计：ZhongQi。故事正文所用字体。", "Copyright 2018 The LongCang Project Authors · Design: ZhongQi. The font used for story text.")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                // proto .member-attr: margin 22 16 8, 12 pt at 1.6 line height.
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.card)
-                .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
-                .lineSpacing(AccountMetrics.stackGap)
-                .accountRise(2)
+                    if CheinCityGames.previewBuild { cityGames }
+                    VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                        Text(hub.text(C("素材署名", "Asset credits")))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                        credit(
+                            C("game-icons.net 游戏图标 · Creative Commons BY 3.0（要求署名）", "game-icons.net game icons · Creative Commons BY 3.0 (attribution required)"),
+                            C("作者：Delapouite、Lorc、Skoll、Sbed、Quoting、Lord Berandas", "Authors: Delapouite, Lorc, Skoll, Sbed, Quoting, Lord Berandas"),
+                            C("复制来源地址 · game-icons.net", "Copy source URL · game-icons.net"),
+                            source: "https://game-icons.net/"
+                        )
+                        credit(
+                            C("像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0", "Pixel city scenes · Luis Zuno (ansimuz) · CC0 1.0"),
+                            C("底图：Synth Cities、Warped City、Warped Miami Synth", "Base map: Synth Cities, Warped City, Warped Miami Synth"),
+                            C("复制来源地址 · ansimuz.itch.io", "Copy source URL · ansimuz.itch.io"),
+                            source: "https://ansimuz.itch.io/"
+                        )
+                        Text(hub.text(C("Lucide 图标 · ISC License", "Lucide icons · ISC License")))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(hub.text(C("Lucide Contributors；部分图形源自 Feather · Cole Bemis · MIT License。完整版权与许可声明随图标文件保留。", "Lucide Contributors; some graphics derived from Feather · Cole Bemis · MIT License. Full copyright and license notices are kept with the icon files.")))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(hub.text(C("来源：lucide.dev · 许可：lucide.dev/license", "Source: lucide.dev · License: lucide.dev/license")))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(hub.text(C("龙藏体 Long Cang · SIL Open Font License 1.1", "Long Cang font · SIL Open Font License 1.1")))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(hub.text(C("Copyright 2018 The LongCang Project Authors · 设计：ZhongQi。故事正文所用字体。", "Copyright 2018 The LongCang Project Authors · Design: ZhongQi. The font used for story text.")))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    // proto .member-attr: margin 22 16 8, 12 pt at 1.6 line height.
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.card)
+                    .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
+                    .lineSpacing(AccountMetrics.stackGap)
+                    .accountRise(2)
+                    }
                 }
             }
         }
