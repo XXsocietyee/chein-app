@@ -298,6 +298,8 @@ struct L21ShopARScene: UIViewRepresentable {
     var onLight: (_ lowLight: Bool) -> Void
     var onDark: () -> Void
     var onFailed: () -> Void
+    /// A tap on the placed object opens it on the stand.
+    var onTapObject: () -> Void
 
     final class Coordinator: NSObject, ARSessionDelegate {
         var parent: L21ShopARScene
@@ -319,6 +321,18 @@ struct L21ShopARScene: UIViewRepresentable {
             if lowLight, !darkSent, Date().timeIntervalSince(started) > 20 {
                 darkSent = true
                 DispatchQueue.main.async { self.parent.onDark() }
+            }
+        }
+
+        @objc func tap(_ gesture: UITapGestureRecognizer) {
+            guard placed, let view = gesture.view as? ARView, let model else { return }
+            var hit = view.entity(at: gesture.location(in: view))
+            while let entity = hit {
+                if entity === model {
+                    parent.onTapObject()
+                    return
+                }
+                hit = entity.parent
             }
         }
 
@@ -356,12 +370,14 @@ struct L21ShopARScene: UIViewRepresentable {
             coordinator.parent.onPlaced()
         }
         view.addGestureRecognizer(UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.turn(_:))))
+        view.addGestureRecognizer(UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tap(_:))))
         Task { @MainActor in
             do {
                 let model = try Entity.loadModel(contentsOf: file)
                 let size = model.visualBounds(relativeTo: nil).extents
                 let longest = max(size.x, max(size.y, size.z))
                 if longest > 0 { model.scale = SIMD3(repeating: 0.25 / longest) }
+                model.generateCollisionShapes(recursive: true)
                 anchor.addChild(model)
                 coordinator.model = model
             } catch {

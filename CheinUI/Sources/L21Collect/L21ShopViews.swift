@@ -212,10 +212,12 @@ private struct L21ShopPage: View {
                            onPlaced: { flow.placedOnTable() },
                            onLight: { flow.tracking(lowLight: $0) },
                            onDark: { flow.lostInTheDark() },
-                           onFailed: { arFailed = true; flow.showNoAR() })
+                           onFailed: { arFailed = true; flow.showNoAR() },
+                           onTapObject: { flow.showStand() })
                 .ignoresSafeArea()
                 .accessibilityElement()
                 .accessibilityLabel(Text(t("镜头", "Camera")))
+                .accessibilityAction(named: Text(t("看看它", "Look at it"))) { flow.showStand() }
         } else {
             L21CameraGround(dim: flow.phase == .tooDark || flow.phase == .seeking(lowLight: true))
         }
@@ -478,7 +480,10 @@ private struct L21ShopPage: View {
             Spacer(minLength: 0)
             if flow.phase == .placed, !arActive, let item = flow.item {
                 // Without the real camera (review, simulator) the object stands over the picture.
-                L21ShopStand(item: item).frame(height: standHeight)
+                L21ShopStand(item: item)
+                    .frame(height: standHeight)
+                    .simultaneousGesture(TapGesture().onEnded { flow.showStand() })
+                    .accessibilityAction(named: Text(t("看看它", "Look at it"))) { flow.showStand() }
                 Spacer(minLength: 0)
             }
             VStack(spacing: 4) {
