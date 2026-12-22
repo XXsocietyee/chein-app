@@ -248,8 +248,11 @@ struct LeadGroupEveningView: View {
     }
 
     private var dock: some View {
+        // While 原地等我 is on, the left button says so and opens the stopped screen with 继续走.
         let stop = Button(action: onStop) {
-            Text(CheinCopy(zh: "先停下", en: "Stop first").text(lang))
+            Text(store.isStopped
+                 ? CheinCopy(zh: "大家在等", en: "Group is waiting").text(lang)
+                 : CheinCopy(zh: "先停下", en: "Stop first").text(lang))
         }
         .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
         let roll = Button(action: onRoll) {

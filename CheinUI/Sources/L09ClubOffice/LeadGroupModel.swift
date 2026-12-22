@@ -77,9 +77,12 @@ public struct LeadGroupEvening: Sendable, Equatable {
     /// The region of the event (ISO 3166 alpha-2), for the emergency numbers. Never the phone's own region setting:
     /// a phone set to the US in Shanghai must not show 911. Nil shows no number, only a plain line and the duty phone.
     public let region: String?
+    /// When 原地等我 went out and 继续走 has not ended it yet, so a stop survives closing the app. Nil: no stop is on.
+    public let stoppedAt: Date?
 
     public init(eventID: Int, people: [LeadGroupPerson], steps: [LeadGroupStep], stopNumber: Int,
-                here: [LeadGroupCount: Set<String>], done: Int, dutyName: String?, dutyPhone: String?, region: String?) {
+                here: [LeadGroupCount: Set<String>], done: Int, dutyName: String?, dutyPhone: String?, region: String?,
+                stoppedAt: Date? = nil) {
         self.eventID = eventID
         self.people = people
         self.steps = steps
@@ -89,6 +92,7 @@ public struct LeadGroupEvening: Sendable, Equatable {
         self.dutyName = dutyName
         self.dutyPhone = dutyPhone
         self.region = region
+        self.stoppedAt = stoppedAt
     }
 }
 

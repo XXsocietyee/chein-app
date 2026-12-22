@@ -124,6 +124,10 @@ import SwiftUI
             }
             roll = next
             done = checked
+            // A stop that is still on (also after the app was closed) is shown as stopped.
+            if let at = value.stoppedAt, case .ready = stop {
+                stop = .stopped(at: Self.clock(LeadGroupClock.minutes(of: at)), recipients: nil)
+            }
             phase = .ready
         case .failed(let message):
             // A failed reload keeps the evening the leader is working with.
@@ -246,6 +250,12 @@ import SwiftUI
             stop = .ready
             return true
         }
+        return false
+    }
+
+    /// 原地等我 is on: the group is waiting for the leader.
+    var isStopped: Bool {
+        if case .stopped = stop { return true }
         return false
     }
 

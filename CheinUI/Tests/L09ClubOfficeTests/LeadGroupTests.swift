@@ -212,12 +212,14 @@ private let people = [
     var sending = 0
     var gates: [CheckedContinuation<Void, Never>] = []
     var sentIDs: [String] = []
+    var stoppedAt: Date?
 
     func leadGroupEvening(eventID: Int) async -> CheinLoad<LeadGroupEvening> {
         reads += 1
         if sending > 0 { readsWhileSending += 1 }
         return .loaded(LeadGroupEvening(eventID: eventID, people: people, steps: [], stopNumber: 3,
-                                        here: [.gather: serverHere], done: 0, dutyName: nil, dutyPhone: nil, region: "CN"))
+                                        here: [.gather: serverHere], done: 0, dutyName: nil, dutyPhone: nil, region: "CN",
+                                        stoppedAt: stoppedAt))
     }
 
     func leadGroupSend(eventID: Int, _ item: LeadGroupEnvelope) async -> LeadGroupSendResult {
@@ -282,4 +284,17 @@ private let people = [
     #expect(!awake.isOn)
     awake.release()              // an extra release never goes below zero
     #expect(awake.holders == 0)
+}
+
+@Test @MainActor func leadGroupAStopThatIsOnSurvivesReopening() async {
+    let source = LeadGroupSlowSource()
+    source.stoppedAt = Date(timeIntervalSince1970: 0)
+    let store = LeadGroupStore(source: source, eventID: 7, fixedNow: 0)
+    await store.load()
+    #expect(store.isStopped)
+
+    let calm = LeadGroupSlowSource()
+    let other = LeadGroupStore(source: calm, eventID: 7, fixedNow: 0)
+    await other.load()
+    #expect(!other.isStopped)
 }
