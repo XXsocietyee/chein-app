@@ -137,8 +137,6 @@ struct ClubDetailPage: View {
         if !sheetPile.isEmpty { sheetPile.removeLast() }
     }
 
-    /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
-    /// state), every other lane's page through `CheinRoutedPage` with the prototype's params.
     /// A live 活动 row is a club theme (`api/club/topics`), not an event: `activity/info` answers 活动不存在 for its id
     /// (QA-372). MP detail `goTopic` sends a manager to the project page instead, but `club-topic-detail` has no live
     /// read yet, so everyone gets the theme page.
@@ -150,6 +148,18 @@ struct ClubDetailPage: View {
         }
     }
 
+    /// A manager's 项目 row. The project console (`club-topic-detail`) has no live page in 1.0 and shows 链接已失效, so a
+    /// live row opens the theme page. Samples keep the console.
+    private func openProject(_ id: String) {
+        if live == nil {
+            go("club-topic-detail", params: ["topicId": id, "clubId": club.id])
+        } else {
+            openTheme(id)
+        }
+    }
+
+    /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
+    /// state), every other lane's page through `CheinRoutedPage` with the prototype's params.
     private func go(_ page: String, state: String = "normal", params: [String: String] = [:]) {
         let id = CheinLink.to(page)
         if L08DtLane.pages.contains(id) {
@@ -2122,7 +2132,7 @@ struct ClubDetailPage: View {
                 }
                 VStack(spacing: 0) {
                     ForEach(eventRows) { event in
-                        Button { go("club-topic-detail", params: ["topicId": event.id]) } label: {
+                        Button { openProject(event.id) } label: {
                             HStack {
                                 L08Text(copy: event.name, style: .body, weight: .semibold)
                                 Spacer(minLength: CheinSpace.side)
@@ -2144,7 +2154,7 @@ struct ClubDetailPage: View {
             VStack(spacing: 0) {
                 ForEach(eventRows) { event in
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        Button { go("club-topic-detail", params: ["topicId": event.id, "clubId": club.id]) } label: {
+                        Button { openProject(event.id) } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
                                 L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
                                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -2281,7 +2291,7 @@ struct ClubDetailPage: View {
         case .run, .execution:
             go("club-event-ops", params: clubParams)
         case .accepted:
-            go("club-topic-detail", params: ["topicId": eventRows.first?.id ?? "a1", "clubId": club.id])
+            openProject(eventRows.first?.id ?? "a1")
         case .price:
             go("topic-pricing", params: ["id": eventRows.first?.id ?? "a1"])
         case .pending:
