@@ -19,7 +19,7 @@ class KeepGoingNativeShell(unittest.TestCase):
         section = shell.split('private var wrongReplySection: some View {', 1)[1].split('private var submitBar', 1)[0]
         keep, miss = section.split('} else if let wrongReply {', 1)
         self.assertIn('if let wrongReply, wrongReplyKeepGoing {', keep)
-        self.assertIn('circle.lefthalf.filled', keep)
+        self.assertIn('arrow.right', keep)
         self.assertIn('playkit.qa.keepGoing', keep)
         self.assertNotIn('.red', keep)
         self.assertNotIn('xmark', keep)

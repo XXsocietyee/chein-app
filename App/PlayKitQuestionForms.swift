@@ -64,8 +64,8 @@ extension PlayKitScreen {
     @ViewBuilder var wrongReply: some View {
         if let reply = PlayKitWrongReply.text(segment: raw) {
             if PlayKitWrongReply.isKeepGoing(segment: raw) {
-                // r17-L18: an intermediate answer, neutral half-circle instead of a miss
-                Label { Text(verbatim: reply) } icon: { Image(systemName: "circle.lefthalf.filled") }
+                // r17-L18: an intermediate answer, neutral "on the right track" arrow instead of a miss
+                Label { Text(verbatim: reply) } icon: { Image(systemName: "arrow.right") }
                     .font(.footnote).foregroundStyle(.secondary)
                     .accessibilityLabel(Text("playkit.qa.keepGoing") + Text(verbatim: " \(reply)"))
                     .accessibilityIdentifier("playkit.qa.keepGoing")
