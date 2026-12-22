@@ -177,9 +177,9 @@ enum InviteLogWord: Equatable {
         }
     }
 
-    /// The row's text: a waiting station adds 等回复.
+    /// The row's text: a waiting station reads 待回复.
     var rowCopy: CheinCopy {
-        self == .invited ? CheinCopy(zh: "已邀请 · 等回复", en: "Invited · waiting") : copy
+        self == .invited ? CheinCopy(zh: "待回复", en: "Pending") : copy
     }
 }
 
@@ -207,8 +207,8 @@ enum InviteLogGrouping {
 
     static func title(_ stations: [InviteLogStation]) -> CheinCopy {
         let open = openCount(stations)
-        if open == 0 { return CheinCopy(zh: "每站都有人接了", en: "Every stop is taken") }
-        return CheinCopy(zh: "\(open) 站还没人接", en: open == 1 ? "1 stop still open" : "\(open) stops still open")
+        if open == 0 { return CheinCopy(zh: "全部已承接", en: "All stops taken") }
+        return CheinCopy(zh: "\(open) 站待承接", en: open == 1 ? "1 stop open" : "\(open) stops open")
     }
 }
 
@@ -237,16 +237,16 @@ struct InviteLogEntry: Equatable, Identifiable {
     /// Sort key: the entry's time, or its invitation's time when unknown.
     var sortDate: Date { at ?? record.sentAt }
 
-    var what: CheinCopy {
-        let name = record.merchantName
+    /// The step as a status word; the shop's name is its own element next to it.
+    var word: CheinCopy {
         switch kind {
-        case .invite: return CheinCopy(zh: "邀请了\(name)", en: "Invited \(name)")
-        case .accept: return CheinCopy(zh: "\(name)接受了", en: "\(name) accepted")
-        case .decline: return CheinCopy(zh: "\(name)拒绝了", en: "\(name) declined")
-        case .withdraw: return CheinCopy(zh: "撤回了\(name)", en: "Withdrew \(name)")
-        case .supersede: return CheinCopy(zh: "\(name)的邀请失效了", en: "\(name)’s invitation lapsed")
-        case .expire: return CheinCopy(zh: "\(name)过期了", en: "\(name) expired")
-        case .remind: return CheinCopy(zh: "提醒了\(name)", en: "Reminded \(name)")
+        case .invite: CheinCopy(zh: "已邀请", en: "Invited")
+        case .accept: CheinCopy(zh: "已接受", en: "Accepted")
+        case .decline: CheinCopy(zh: "已拒绝", en: "Declined")
+        case .withdraw: CheinCopy(zh: "已撤回", en: "Withdrawn")
+        case .supersede: CheinCopy(zh: "已失效", en: "Lapsed")
+        case .expire: CheinCopy(zh: "已过期", en: "Expired")
+        case .remind: CheinCopy(zh: "已提醒", en: "Reminded")
         }
     }
 
