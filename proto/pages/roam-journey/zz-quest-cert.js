@@ -31,7 +31,7 @@
   const card = (id, title, cv, stages, partners, decisions, savedAt) => ({ id, title, cover: IMG(COVERS[cv % COVERS.length][0]), pos: COVERS[cv % COVERS.length][1],
     stages: clamp(stages, 1, 128), partners: Math.max(0, partners | 0), decisions: clamp(decisions, 0, 4), savedAt });
   const newestFirst = (a, b) => b.savedAt - a.savedAt || (a.id < b.id ? 1 : -1);
-  const dayLabel = (t, now) => { const d = new Date(t), n = new Date(now); if (d.toDateString() === n.toDateString()) return '今天收下'; return `${d.getMonth() + 1}月${d.getDate()}日`; };
+  const dayLabel = (t, now) => { const d = new Date(t), n = new Date(now); if (d.toDateString() === n.toDateString()) return '今天'; return `${d.getMonth() + 1}月${d.getDate()}日`; };
   const hoursLeft = (l, now) => Math.max(0, Math.ceil((l.expiresAt - now) / HOUR));
   const linkState = (l, now) => (!l ? 'none' : l.revoked ? 'revoked' : l.expiresAt <= now ? 'expired' : 'open');
   // what other people see: the three numbers and nothing else
@@ -69,62 +69,62 @@
   }
 
   /* ---------- views ---------- */
-  const N3 = (c) => `<div class="qc-n3"><div><b>${c.stages}</b><small>章走完</small></div><div><b>${c.partners}</b><small>题一起解开</small></div><div><b>${c.decisions}</b><small>个岔路口</small></div></div>`;
+  const N3 = (c) => `<div class="qc-n3"><div><b>${c.stages}</b><small>章</small></div><div><b>${c.partners}</b><small>题</small></div><div><b>${c.decisions}</b><small>个分支</small></div></div>`;
   const backBtn = (label, act) => `<button type="button" class="qc-xb qc-tl" ${act ? `data-qc="${act}"` : 'data-back'} aria-label="${label}">${ic(act === 'close' || label.includes('关闭') ? 'x' : 'back')}</button>`;
 
   function finish(s) {
     const f = s.fin, got = s.keep === 'kept' || s.keep === 'already', rm = RM();
-    const line = s.keep === 'kept' ? '收好了' : s.keep === 'already' ? '这一局已经收过了' : s.keep === 'saving' ? '正在收' : '收下以后，只有你看得到';
-    const btn = got ? `<button type="button" class="qc-hld done" data-qc="stubs"><span>看我的票根</span></button>`
-      : rm ? `<button type="button" class="qc-hld qc-tap" data-qc="confirm"${s.keep === 'saving' ? ' disabled' : ''}><span>收下</span></button>`
-      : `<button type="button" class="qc-hld" data-qc="hold" aria-label="按住收下。收下以后，只有你看得到" aria-describedby="qc-line"${s.keep === 'holding' ? ' style="--h:.5"' : ''}${s.keep === 'saving' ? ' disabled' : ''}><span>按住收下</span></button>`;
-    return `<div class="qc-fin${got ? ' got' : ''}">${got && s.keep !== 'already' ? backBtn('关闭') : backBtn('不收，关闭')}
-      <div class="qc-tk" role="img" aria-label="${esc(f.title)}，走完 ${f.stages} 章，一起解开 ${f.partners} 题，${f.decisions} 个岔路口">
+    const line = s.keep === 'kept' ? '已收藏' : s.keep === 'already' ? '已收藏' : s.keep === 'saving' ? '正在收藏' : '仅自己可见';
+    const btn = got ? `<button type="button" class="qc-hld done" data-qc="stubs"><span>我的凭证</span></button>`
+      : rm ? `<button type="button" class="qc-hld qc-tap" data-qc="confirm"${s.keep === 'saving' ? ' disabled' : ''}><span>收藏</span></button>`
+      : `<button type="button" class="qc-hld" data-qc="hold" aria-label="长按收藏。仅自己可见" aria-describedby="qc-line"${s.keep === 'holding' ? ' style="--h:.5"' : ''}${s.keep === 'saving' ? ' disabled' : ''}><span>长按收藏</span></button>`;
+    return `<div class="qc-fin${got ? ' got' : ''}">${got && s.keep !== 'already' ? backBtn('关闭') : backBtn('关闭')}
+      <div class="qc-tk" role="img" aria-label="${esc(f.title)}，${f.stages} 章 · ${f.partners} 题 · ${f.decisions} 个分支">
         <div class="qc-up" style="background-image:url(${f.cover});background-position:${f.pos}"><b>${esc(f.title)}</b></div>
         <div class="qc-dn">${N3(f)}</div></div>
       <div class="qc-bt"><p id="qc-line" aria-live="polite">${line}</p>${btn}</div>
 </div>
       <button type="button" class="qc-dim${s.ask === 'keep' ? ' on' : ''}" data-qc="shut" aria-label="关闭" tabindex="-1"></button>
-      <div class="qc-shx${s.ask === 'keep' ? ' on' : ''}" role="dialog" aria-modal="true" aria-labelledby="qc-shx-t">${s.ask === 'keep' ? `<div class="qc-hx"><b id="qc-shx-t">收下这张票根？</b><button type="button" class="qc-rb" data-qc="shut" aria-label="关闭">${ic('x')}</button></div>
-        <p>收下以后，只有你看得到</p><button type="button" class="qc-wb" data-qc="keep">收下</button>` : ''}</div>`;
+      <div class="qc-shx${s.ask === 'keep' ? ' on' : ''}" role="dialog" aria-modal="true" aria-labelledby="qc-shx-t">${s.ask === 'keep' ? `<div class="qc-hx"><b id="qc-shx-t">收藏这张凭证？</b><button type="button" class="qc-rb" data-qc="shut" aria-label="关闭">${ic('x')}</button></div>
+        <p>仅自己可见</p><button type="button" class="qc-wb" data-qc="keep">收藏</button>` : ''}</div>`;
   }
 
   function stubs(s) {
     const list = s.all.slice(0, s.shown), more = s.shown < s.all.length;
-    const head = s.all.length ? `${s.all.length} 张票根` : '还没有票根';
-    const sub = s.all.length ? '只有你看得到' : '走完一个故事，就能收一张';
+    const head = s.all.length ? `${s.all.length} 张凭证` : '暂无凭证';
+    const sub = s.all.length ? '仅自己可见' : '';
     const vis = (i) => i === s.cur || i === list.length - 1;
     const cards = list.map((c, i) => `<div class="qc-c" data-id="${c.id}"><button type="button" class="qc-hh" data-i="${i}" aria-expanded="${i === s.cur}" style="background-image:url(${c.cover});background-position:${c.pos}"><b>${esc(c.title)}</b><small>${dayLabel(c.savedAt, s.now)}</small></button>
-      <div class="qc-body"${vis(i) ? '' : ' aria-hidden="true"'}>${N3(c)}<div class="qc-ac"><button type="button" class="qc-wb" data-show="${c.id}"${vis(i) ? '' : ' tabindex="-1"'}>给人看</button><button type="button" class="qc-xb qc-bin" data-del="${c.id}" aria-label="删掉${esc(c.title)}"${vis(i) ? '' : ' tabindex="-1"'}>${ic('bin')}</button></div></div></div>`).join('');
+      <div class="qc-body"${vis(i) ? '' : ' aria-hidden="true"'}>${N3(c)}<div class="qc-ac"><button type="button" class="qc-wb" data-show="${c.id}"${vis(i) ? '' : ' tabindex="-1"'}>分享</button><button type="button" class="qc-xb qc-bin" data-del="${c.id}" aria-label="删除${esc(c.title)}"${vis(i) ? '' : ' tabindex="-1"'}>${ic('bin')}</button></div></div></div>`).join('');
     const ask = s.all.find((c) => c.id === s.ask);
     return `<div class="qc-scroll">${backBtn('返回')}<div class="qc-bh">${head}</div><div class="qc-bs">${sub}</div>
-      <div class="qc-stk">${cards}</div>${more ? `<div class="qc-more"><button type="button" class="qc-wb qc-g" data-qc="older">看更早的</button></div>` : ''}</div>
+      <div class="qc-stk">${cards}</div>${more ? `<div class="qc-more"><button type="button" class="qc-wb qc-g" data-qc="older">加载更多</button></div>` : ''}</div>
       <button type="button" class="qc-dim${ask ? ' on' : ''}" data-qc="shut" aria-label="关闭" tabindex="-1"></button>
-      <div class="qc-shx${ask ? ' on' : ''}" role="dialog" aria-modal="true" aria-labelledby="qc-shx-t">${ask ? `<div class="qc-hx"><b id="qc-shx-t">删掉「${esc(ask.title)}」？</b><button type="button" class="qc-rb" data-qc="shut" aria-label="关闭">${ic('x')}</button></div>
-        <p>删了就找不回来，也不能再收。</p><button type="button" class="qc-wb" data-qc="remove">删掉</button>` : ''}</div>`;
+      <div class="qc-shx${ask ? ' on' : ''}" role="dialog" aria-modal="true" aria-labelledby="qc-shx-t">${ask ? `<div class="qc-hx"><b id="qc-shx-t">删除「${esc(ask.title)}」？</b><button type="button" class="qc-rb" data-qc="shut" aria-label="关闭">${ic('x')}</button></div>
+        <p>删除后无法恢复</p><button type="button" class="qc-wb" data-qc="remove">删除</button>` : ''}</div>`;
   }
 
   function show(s) {
     const c = s.all.find((x) => x.id === s.showId) || s.all[0], l = s.links[c.id], st = linkState(l, s.now);
-    const h5 = st === 'open' ? '走完了一个故事' : st === 'revoked' ? '这条链接收回了' : st === 'expired' ? '这条链接过期了' : '还没有链接';
-    const lk = st === 'open' ? `${hoursLeft(l, s.now)} 小时后自动失效` : st === 'revoked' ? '以前发出去的也打不开了' : st === 'expired' ? '已经打不开了' : '';
+    const h5 = st === 'open' ? '已通关' : st === 'revoked' ? '链接已撤回' : st === 'expired' ? '链接已过期' : '暂无链接';
+    const lk = st === 'open' ? `${hoursLeft(l, s.now)} 小时后失效` : st === 'revoked' ? '已分享的链接将失效' : st === 'expired' ? '' : '';
     const open = st === 'open';
-    // 12-22 review: the button opens the system share sheet (Copy is in it), so it says 发给别人, not 拷贝链接
-    const btns = open ? (l.token ? `<button type="button" class="qc-wb" data-sheet="share" data-qc-send>${ic('share')}<span>发给别人</span></button>`
-      : `<button type="button" class="qc-wb" data-qc="new">${ic('link')}<span>开一条新的</span></button>`) + `<button type="button" class="qc-wb qc-g" data-qc="revoke">收回链接</button>`
-      : `<button type="button" class="qc-wb" data-qc="new">${ic('link')}<span>${st === 'none' ? '开一条链接' : '开一条新的'}</span></button>`;
+    // 12-22 review: the button opens the system share sheet (Copy is in it), so it says 发送链接 (12-22 copy rule), not 拷贝链接
+    const btns = open ? (l.token ? `<button type="button" class="qc-wb" data-sheet="share" data-qc-send>${ic('share')}<span>发送链接</span></button>`
+      : `<button type="button" class="qc-wb" data-qc="new">${ic('link')}<span>重新生成</span></button>`) + `<button type="button" class="qc-wb qc-g" data-qc="revoke">撤回链接</button>`
+      : `<button type="button" class="qc-wb" data-qc="new">${ic('link')}<span>${st === 'none' ? '创建链接' : '重新生成'}</span></button>`;
     const v = shared(c);
-    return `<div class="qc-scroll">${backBtn('返回', 'tostubs')}<div class="qc-bh">别人看到的</div>
-      <div class="qc-gst${open ? '' : ' off'}"><div class="qc-u">${ic('link')}<span>城瘾 · 一张通关凭证</span></div><h5>${h5}</h5>${N3(v)}</div>
+    return `<div class="qc-scroll">${backBtn('返回', 'tostubs')}<div class="qc-bh">分享预览</div>
+      <div class="qc-gst${open ? '' : ' off'}"><div class="qc-u">${ic('link')}<span>通关凭证</span></div><h5>${h5}</h5>${N3(v)}</div>
       <div class="qc-lk" aria-live="polite">${lk}</div></div><div class="qc-bt3">${btns}</div>`;
   }
 
   const plain = (inner) => `${backBtn('返回')}<div class="qc-plain">${inner}</div>`;
   function html(state, s) {
-    if (state === 'loading') return `<div class="qc-scroll" aria-busy="true" aria-label="正在加载票根">${backBtn('返回')}<div class="qc-bh"><span class="qc-sk qc-skt"></span></div><div class="qc-bs"><span class="qc-sk qc-sks"></span></div><div class="qc-stk qc-skl">${'<span class="qc-sk"></span>'.repeat(4)}</div></div>`;
-    if (state === 'error') return plain('<b>票根没加载出来</b><button type="button" class="qc-wb" data-qc="reload">重试</button>');
-    if (state === 'signed-out') return plain('<b>登录后才能收票根</b><button type="button" class="qc-wb" data-push="login">登录</button>');
-    if (state === 'not-open') return plain('<b>通关凭证还没开放</b><small>这个功能还在准备</small><button type="button" class="qc-wb" data-back>返回</button>');
+    if (state === 'loading') return `<div class="qc-scroll" aria-busy="true" aria-label="正在加载凭证">${backBtn('返回')}<div class="qc-bh"><span class="qc-sk qc-skt"></span></div><div class="qc-bs"><span class="qc-sk qc-sks"></span></div><div class="qc-stk qc-skl">${'<span class="qc-sk"></span>'.repeat(4)}</div></div>`;
+    if (state === 'error') return plain('<b>加载失败</b><button type="button" class="qc-wb" data-qc="reload">重试</button>');
+    if (state === 'signed-out') return plain('<b>请先登录</b><button type="button" class="qc-wb" data-push="login">登录</button>');
+    if (state === 'not-open') return plain('<b>暂未开放</b><button type="button" class="qc-wb" data-back>返回</button>');
     return s.view === 'show' ? show(s) : s.view === 'stubs' ? stubs(s) : finish(s);
   }
 
@@ -143,7 +143,7 @@
       const draw = (focus) => { root.innerHTML = html(ctx.state, s); if (s.view === 'stubs') lay(); if (s.view === 'finish') bindHold(); if (focus) { const f = $(focus); if (f) f.focus({ preventScroll: true }); } };
       const lay = () => { let y = 0, last = -1; root.querySelectorAll('.qc-c').forEach((c, i) => { c.style.top = y + 'px'; c.style.zIndex = i; last = y; y += i === s.cur ? 278 : 72; }); const k = $('.qc-stk'); if (k) k.style.height = (last < 0 ? 0 : last + 300 + 24) + 'px'; };
       const setCur = (i) => { s.cur = s.cur === i ? -1 : i; const cs = root.querySelectorAll('.qc-c'); cs.forEach((c, j) => { const on = j === s.cur || j === cs.length - 1; c.firstElementChild.setAttribute('aria-expanded', j === s.cur); const b = c.querySelector('.qc-body'); if (on) b.removeAttribute('aria-hidden'); else b.setAttribute('aria-hidden', 'true'); b.querySelectorAll('button').forEach((x) => (on ? x.removeAttribute('tabindex') : x.setAttribute('tabindex', '-1'))); }); lay(); };
-      // keep: save the three numbers and the time, then read the card again; only then show 收好了
+      // keep: save the three numbers and the time, then read the card again; only then show 已收藏
       const save = () => { s.keep = 'saving'; draw(); setTimeout(() => { if (!root.isConnected) return; const c = card('c5', s.fin.title, 0, s.fin.stages, s.fin.partners, s.fin.decisions, Date.now()); s.all.unshift(c); s.shown++; s.keep = 'kept'; draw('.qc-hld'); if (!RM()) root.querySelector('.qc-fin').classList.add('tear'); }, 550); };
       function bindHold() {
         const b = $('.qc-hld[data-qc="hold"]'); if (!b || s.keep === 'saving') return;
@@ -170,7 +170,7 @@
         if (act === 'stubs') { s.view = 'stubs'; s.cur = 0; draw('.qc-hh'); return; }
         if (act === 'tostubs') { s.view = 'stubs'; draw('.qc-hh'); return; }
         if (act === 'shut') { const id = s.ask; s.ask = null; draw(id === 'keep' ? '.qc-hld' : `[data-del="${id}"]`); return; }
-        if (act === 'remove') { const i = s.all.findIndex((c) => c.id === s.ask); if (i >= 0) { delete s.links[s.ask]; s.all.splice(i, 1); if (i < s.shown) s.shown--; } s.ask = null; s.cur = s.all.length ? 0 : -1; draw('.qc-tl'); P.toast && P.toast('删掉了'); return; }
+        if (act === 'remove') { const i = s.all.findIndex((c) => c.id === s.ask); if (i >= 0) { delete s.links[s.ask]; s.all.splice(i, 1); if (i < s.shown) s.shown--; } s.ask = null; s.cur = s.all.length ? 0 : -1; draw('.qc-tl'); P.toast && P.toast('已删除'); return; }
         if (act === 'older') { const last = s.all[s.shown - 1]; const rest = s.all.slice(s.shown).filter((c) => newestFirst(c, last) > 0); s.shown += Math.min(PAGE, rest.length); draw(); const cs = root.querySelectorAll('.qc-hh'); const f = cs[s.shown - Math.min(PAGE, rest.length)]; if (f) f.focus({ preventScroll: false }); return; }
         if (act === 'revoke') { const l = s.links[s.showId]; if (l) { l.revoked = true; l.token = null; } draw('[data-qc="new"]'); return; }
         if (act === 'new') { const old = s.links[s.showId]; s.now = Date.now(); s.links[s.showId] = { version: (old ? old.version : 0) + 1, expiresAt: s.now + LIFE, revoked: false, token: token() }; draw('[data-qc-send]'); return; }
