@@ -7,6 +7,9 @@ statement. It needs no Mac and no compiler.
 
 Reported: the last statement is neither `return`, `throw`, a call that never returns (fatalError, preconditionFailure),
 nor a statement that can itself end the function (if, switch, do, guard ... else, while true, repeat, #if).
+A closing `if` or `switch` is looked into: every branch has to end the function, and an `if` needs its `else`. Batch 21
+had `if live { return a }` followed by `switch id { case "me": b ... }`: such a switch gives a value only when it is the
+whole body or stands after `return`.
 Not looked at: bodies with one statement (implicit return); result builders (an attribute ending in Builder, `some View`
 and other `some` results, `[AppShortcut]`); closures; bodies whose end is inside `#if`.
 
@@ -72,9 +75,115 @@ def _missing(body):
     if "\n" not in body.strip():
         return None
     found = statements(body)
-    if len(found) < 2 or _ends(found[-1]) or any(s.startswith("#") for s in found):
+    if len(found) < 2 or any(s.startswith("#") for s in found):
         return None
-    return found[-1]
+    return _open_end(found[-1])
+
+
+def _open_end(statement):
+    """None when the statement ends the function in every branch, else the line where it runs on."""
+    statement = _after_last_semicolon(statement)
+    if not _ends(statement):
+        return statement
+    kind = re.match(r"(if|switch)\b", statement)
+    if not kind or "\n#" in statement or re.search(r"\n\s*#(?:if|else)", statement):
+        return None
+    if kind.group(1) == "switch":
+        brace = _block(statement, 0)
+        if brace < 0:
+            return None
+        inside = statement[brace + 1:_close(statement, brace, "{", "}") - 1]
+        for branch in _cases(inside):
+            last = _branch(branch)
+            if last:
+                return last
+        return None
+    i = 0
+    while True:
+        brace = _block(statement, i)
+        if brace < 0:
+            return None
+        end = _close(statement, brace, "{", "}")
+        last = _branch(statement[brace + 1:end - 1])
+        if last:
+            return last
+        rest = re.compile(r"\s*else\b\s*(if\b)?").match(statement, end)
+        if not rest:
+            return statement  # no else: the function runs on
+        i = rest.end()
+        if not rest.group(1):
+            brace = statement.find("{", i)
+            return _branch(statement[brace + 1:_close(statement, brace, "{", "}") - 1])
+
+
+def _after_last_semicolon(statement):
+    """`if a { return b }; c(); return d` on one line: only the last part ends the function."""
+    depth, start = 0, 0
+    for i, c in enumerate(statement):
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == ";" and depth == 0 and statement[i + 1:].strip():
+            start = i + 1
+    return statement[start:].strip()
+
+
+def _block(text, i):
+    """The brace that opens the branch: the first one outside brackets that closes at the end of a line or before `else`."""
+    while i < len(text):
+        c = text[i]
+        if c in "([":
+            i = _close(text, i, c, ")" if c == "(" else "]")
+            continue
+        if c == "{":
+            end = _close(text, i, "{", "}")
+            if re.match(r"[ \t]*(?:\n|$|else\b|;)|\s*else\b", text[end:]):
+                return i
+            i = end
+            continue
+        i += 1
+    return -1
+
+
+def _cases(inside):
+    """The bodies of the cases of one switch, also of cases written side by side on one line."""
+    inside = re.sub(r";[ \t]*(?=(?:@unknown\s+)?(?:case\b|default\s*:))", "\n", inside)
+    found, depth, starts = [], 0, []
+    offset = 0
+    for line in inside.split("\n"):
+        if depth == 0 and re.match(r"\s*(?:@unknown\s+)?(?:case\b|default\s*:)", line):
+            starts.append(offset)
+        depth += sum(c in "([{" for c in line) - sum(c in ")]}" for c in line)
+        offset += len(line) + 1
+    for n, start in enumerate(starts):
+        text = inside[start:starts[n + 1] if n + 1 < len(starts) else len(inside)]
+        i, colon, ternary = 0, -1, 0
+        while i < len(text):
+            c = text[i]
+            if c in "([{":
+                i = _close(text, i, c, {"(": ")", "[": "]", "{": "}"}[c])
+                continue
+            if c == "?" and i and text[i - 1] == " ":
+                ternary += 1
+            elif c == ":":
+                if not ternary:
+                    colon = i
+                    break
+                ternary -= 1
+            i += 1
+        if colon >= 0:
+            found.append(text[colon + 1:])
+    return found
+
+
+def _branch(body):
+    found = statements(body)
+    if not found or any(s.startswith("#") for s in found):
+        return None
+    if re.match(r"(?:fallthrough|break|continue)\b", found[-1]):
+        return None if found[-1].startswith("fallthrough") else found[-1]
+    return _open_end(found[-1])
 
 
 def _ends(statement):
