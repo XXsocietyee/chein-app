@@ -3623,6 +3623,7 @@ struct ClubDetailPage: View {
     }
 
     private func submitApply() {
+        guard CheinAgeGate.featureAllowed(.clubJoin) else { return } // AgePolicy: no-op for adults
         let trimmed = applyText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 60 else {
             applyTried = true

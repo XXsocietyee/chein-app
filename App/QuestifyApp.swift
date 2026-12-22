@@ -14,6 +14,7 @@ struct QuestifyApp: App {
         MetricKitReporter.shared.start()
         MPNotificationTapRouter.shared.attach()
         QuestWidgetBoardPublisher.installControlRoute()
+        CheinAgeGateLive.install() // per-market AgePolicy, teen access off (phase 1)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-language") {
             UserDefaults.standard.set(AppLanguage.system.rawValue,forKey:"preferences.language")

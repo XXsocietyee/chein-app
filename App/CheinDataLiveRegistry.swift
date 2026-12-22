@@ -10,6 +10,7 @@ import CheinRoute
         guard current !== session || !CheinData.isLive else { return }
         current = session
         CheinData.reset()
+        CheinAgeGateLive.install()
         L01FrameLiveRegistration.register(session)
         L02DiscoverLiveRegistration.register(session)
         L02DiscoverSocialLiveRegistration.register(session)
