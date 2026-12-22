@@ -6,7 +6,7 @@ import CheinRoute
 /// u3b · 消息 back to the mini-program layout (handoff/u3b/im-list.md, 12-22; prototype proto/pages/zzzzzz-u3/im-list.js).
 /// System back · inline title 消息 · write button (im-new). Under it the system segmented control 收件箱 / 发件箱 / 通知
 /// (unread number after 通知). 收件箱: 私信请求 row (only with requests) → received co-operation invitations →
-/// conversations by last message, swipe left 标已读 · 免打扰 / 恢复提醒 · 删除 (asks first). 发件箱: invitations I sent.
+/// conversations by last message, swipe left 标已读 · 免打扰 / 恢复提醒 · 移除 (asks first; the group and the other person keep the chat). 发件箱: invitations I sent.
 /// 通知: what the old notifications page showed, 今天 / 这周 / 更早. Tab content fades 8 pt up; Reduce Motion fades only.
 struct U3ImListView: View {
     let state: String
@@ -184,9 +184,9 @@ struct U3ImListView: View {
                         .u3ImListPlainRow()
                         .swipeActions(edge: .trailing, allowsFullSwipe: canAct) {
                             if canAct {
-                                // Trailing edge, outermost first: 删除 · 免打扰 · 标已读 read right to left.
-                                Button { askDelete(c) } label: {
-                                    Label(CheinCopy(zh: "删除", en: "Delete").text(lang), systemImage: "trash")
+                                // Trailing edge, outermost first: 移除 · 免打扰 · 标已读 read right to left.
+                                Button { askRemove(c) } label: {
+                                    Label(CheinCopy(zh: "移除", en: "Remove").text(lang), systemImage: "trash")
                                 }
                                 .tint(CheinColor.destructive)
                                 Button { toggleMute(c) } label: {
@@ -455,28 +455,55 @@ struct U3ImListView: View {
         session.go(c.route.page, state: c.route.state, context: c.route.context)
     }
 
+    /// The change is on screen already. The message waits for the server; if the server does not take the change, it is put back.
+    private func finish(_ done: CheinCopy, haptic: CheinHaptic = .light, server: (@MainActor () async -> Bool)?, undo: @escaping @MainActor () -> Void) {
+        guard let server else {
+            session.toast(done, haptic: haptic)
+            return
+        }
+        Task { @MainActor in
+            if await server() {
+                session.toast(done, haptic: haptic)
+            } else {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : CheinMotion.push) { undo() }
+                session.toast(CheinCopy(zh: "没有成功，请再试一次", en: "That didn’t work. Try again"), haptic: .warning)
+            }
+        }
+    }
+
     private func markRead(_ c: U3ImListConv) {
         guard let i = convs.firstIndex(where: { $0.id == c.id }) else { return }
+        let before = convs[i].unread
         withAnimation(CheinMotion.push) { convs[i].unread = 0 }
-        session.toast(CheinCopy(zh: "已标为已读", en: "Marked as read"), haptic: .light)
-        if let id = c.liveID, let api = liveActions { Task { _ = await api.markRead(conversationID: id) } }
+        let live = c.liveID.flatMap { id in liveActions.map { (id, $0) } }
+        finish(CheinCopy(zh: "已标为已读", en: "Marked as read"),
+               server: live.map { id, api in { @MainActor in await api.markRead(conversationID: id) } }) {
+            if let i = convs.firstIndex(where: { $0.id == c.id }) { convs[i].unread = before }
+        }
     }
 
     private func toggleMute(_ c: U3ImListConv) {
         guard let i = convs.firstIndex(where: { $0.id == c.id }) else { return }
         let now = !convs[i].muted
         withAnimation(CheinMotion.push) { convs[i].muted = now }
-        session.toast(now ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已恢复提醒", en: "Unmuted"), haptic: .light)
-        if let id = c.liveID, let api = liveActions { Task { _ = await api.setMuted(conversationID: id, muted: now) } }
+        let live = c.liveID.flatMap { id in liveActions.map { (id, $0) } }
+        finish(now ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已恢复提醒", en: "Unmuted"),
+               server: live.map { id, api in { @MainActor in await api.setMuted(conversationID: id, muted: now) } }) {
+            if let i = convs.firstIndex(where: { $0.id == c.id }) { convs[i].muted = !now }
+        }
     }
 
-    private func askDelete(_ c: U3ImListConv) {
-        session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this chat?"),
-                    message: CheinCopy(zh: "聊天记录会从这台设备上删除。", en: "The history is removed from this device."),
-                    confirm: CheinCopy(zh: "删除", en: "Delete")) {
+    /// Hides the chat from my own list. It is not leaving the group, and the server brings it back with the next message.
+    private func askRemove(_ c: U3ImListConv) {
+        session.ask(CheinCopy(zh: "从列表里移除？", en: "Remove from your list?"),
+                    message: CheinCopy(zh: "只从你的列表里移除，有新消息时会再出现。", en: "It leaves your list only and comes back with the next message."),
+                    confirm: CheinCopy(zh: "移除", en: "Remove")) {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : CheinMotion.push) { convs.removeAll { $0.id == c.id } }
-            session.toast(CheinCopy(zh: "已删除", en: "Deleted"))
-            if let id = c.liveID, let api = liveActions { Task { _ = await api.delete(conversationID: id) } }
+            let live = c.liveID.flatMap { id in liveActions.map { (id, $0) } }
+            finish(CheinCopy(zh: "已移除", en: "Removed"), haptic: .success,
+                   server: live.map { id, api in { @MainActor in await api.delete(conversationID: id) } }) {
+                if !convs.contains(where: { $0.id == c.id }) { convs.append(c) }
+            }
         }
     }
 
@@ -484,8 +511,10 @@ struct U3ImListView: View {
         if let i = received.firstIndex(where: { $0.id == invite.id }) {
             withAnimation(CheinMotion.push) { received[i].status = ok ? .accepted : .declined }
         }
-        session.toast(ok ? CheinCopy(zh: "已接受合作", en: "Accepted") : CheinCopy(zh: "已拒绝邀请", en: "Declined"), haptic: ok ? .success : .light)
-        if let api = inviteSource { Task { _ = await api.answer(inviteID: invite.id, accept: ok) } }
+        finish(ok ? CheinCopy(zh: "已接受合作", en: "Accepted") : CheinCopy(zh: "已拒绝邀请", en: "Declined"), haptic: ok ? .success : .light,
+               server: inviteSource.map { api in { @MainActor in await api.answer(inviteID: invite.id, accept: ok) } }) {
+            if let i = received.firstIndex(where: { $0.id == invite.id }) { received[i].status = invite.status }
+        }
     }
 
     private func openNote(_ n: U3ImListNote) {
@@ -500,8 +529,10 @@ struct U3ImListView: View {
             return
         }
         withAnimation(CheinMotion.pop) { _ = followed.insert(n.id) }
-        session.toast(CheinCopy(zh: "已回关", en: "Following"), haptic: .light)
-        if let api = noticeSource { Task { _ = await api.followBack(personID: n.id) } }
+        finish(CheinCopy(zh: "已回关", en: "Following"),
+               server: noticeSource.map { api in { @MainActor in await api.followBack(personID: n.id) } }) {
+            followed.remove(n.id)
+        }
     }
 
     private func markNoteRead(_ id: String) {
