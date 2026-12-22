@@ -161,7 +161,7 @@ struct L19Stage: View {
                 L19PlayRecoveryView(recovery: .web)
             } else if model.cityGameAllowed {
                 // A new gate per page: an answer for one game never counts for the next one in the same stage.
-                L19LanguageNoticeGate { L19GameShell() }
+                L19PausedGameGate { L19LanguageNoticeGate { L19GameShell() } }
                     .id(model.pageID)
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
