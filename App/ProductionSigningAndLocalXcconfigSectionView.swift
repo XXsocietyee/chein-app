@@ -106,7 +106,7 @@ public struct ProductionSigningValidatorSnapshot: Sendable, Equatable {
                 id: "questify-api-base-url",
                 settingKey: "QUESTIFY_API_BASE_URL",
                 baseFailClosedDefault: "<空值，未配置不发起请求>",
-                localReleaseRequirement: "正式 HTTPS 域名（严禁 47.103.124.64、裸 IP 或 HTTP）",
+                localReleaseRequirement: "正式 HTTPS 域名（严禁生产库主机、裸 IP 或 HTTP）",
                 isNonPlaceholderConfigured: true,
                 rejectsLegacyOrCrossMarketValues: true
             ),

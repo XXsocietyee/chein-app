@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 import unittest
 
+from tools import forbidden_hosts
 from tools import locale_formats as lf
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +74,7 @@ class CurrencyRuleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lf.api_host("EU")
         module = Path(lf.__file__).read_text()
-        self.assertNotIn("47.103.124.64", module)
+        self.assertFalse(forbidden_hosts.contains_forbidden_host(module))
         self.assertNotIn("us.chengyinhub", module)
         self.assertNotIn("https://us.", module)
 
@@ -172,7 +173,7 @@ class ReleaseLockTests(unittest.TestCase):
         profile = (ROOT / "Config/UnitedStates.Production.xcconfig").read_text()
         self.assertIn("QUESTIFY_API_BASE_URL =\n", profile)
         self.assertNotIn("https://", profile)
-        self.assertNotIn("47.103.124.64", profile)
+        self.assertFalse(forbidden_hosts.contains_forbidden_host(profile))
         regional = (ROOT / "Core/RegionalConfiguration.swift").read_text()
         self.assertIn('chinaProductionBaseURL = "https://www.chengyinhub.com/prod-api/"', regional)
         self.assertNotIn("https://us.", regional)

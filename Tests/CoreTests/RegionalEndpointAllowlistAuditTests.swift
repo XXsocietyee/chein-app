@@ -44,10 +44,13 @@ final class RegionalEndpointAllowlistAuditTests: XCTestCase {
     }
 
     func testLegacyMiniProgramHostIsAlwaysRejectedAcrossBaseAndCandidateURLs() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let legacyURLs = [
-            "http://47.103.124.64:8080/api/pay/create",
-            "https://47.103.124.64/api/user/sms/send",
-            "https://47.103.124.64:8443/api/asset/withdraw"
+            "http://203.0.113.77:8080/api/pay/create",
+            "https://203.0.113.77/api/user/sms/send",
+            "https://203.0.113.77:8443/api/asset/withdraw"
         ]
 
         for legacy in legacyURLs {
@@ -65,10 +68,10 @@ final class RegionalEndpointAllowlistAuditTests: XCTestCase {
 
         let reportWithLegacyBase = RegionalEndpointAllowlistAudit.audit(
             market: .china,
-            baseURL: "https://47.103.124.64/api",
-            approvedBaseURLs: [.china: ["https://47.103.124.64/api"]],
+            baseURL: "https://203.0.113.77/api",
+            approvedBaseURLs: [.china: ["https://203.0.113.77/api"]],
             allowlistedWriteRoutes: [.china: ["/api/user/sms/send"]],
-            additionalCandidateURLs: ["http://47.103.124.64:8080/api/topic/like"]
+            additionalCandidateURLs: ["http://203.0.113.77:8080/api/topic/like"]
         )
         XCTAssertFalse(reportWithLegacyBase.isBaseURLApproved)
         XCTAssertFalse(reportWithLegacyBase.passesReleasePreflight)
@@ -76,8 +79,8 @@ final class RegionalEndpointAllowlistAuditTests: XCTestCase {
         XCTAssertEqual(
             reportWithLegacyBase.rejectedLegacyMiniProgramURLs,
             [
-                "http://47.103.124.64:8080/api/topic/like",
-                "https://47.103.124.64/api"
+                "http://203.0.113.77:8080/api/topic/like",
+                "https://203.0.113.77/api"
             ]
         )
         XCTAssertTrue(reportWithLegacyBase.allowlistedHighRiskRoutes.isEmpty)

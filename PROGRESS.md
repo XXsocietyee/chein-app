@@ -429,7 +429,7 @@ Added 21 authored core methods, nine synthetic UI methods, eight aggregate Pytho
 - **99-Page Mini-Program vs. Native Superset Decision Ledger (68 Strict 1:1 + 31 Native Superset):** Audited and locked every single one of the 99 Mini-Program pages into an explicit per-page decision ledger (`68` strict `1:1` API/state-machine parity pages + `31` Native Superset pages where iOS retains superior native capabilities such as MapKit 3D + Personal Fog, `<key>:game` encrypted durable command journal, native `AVAudioSession` interruption recovery, StoreKit 2, OSSignposter 60fps, and Reform v9 Host Bridges without downgrading).
 - **Production Signing & `Local.xcconfig` Validator:** Enforced pre-archive validation of `CODE_SIGNING_ALLOWED`, `DEVELOPMENT_TEAM`, `PRODUCT_BUNDLE_IDENTIFIER`, `QUESTIFY_MARKET`, `QUESTIFY_API_BASE_URL` (HTTPS-only), and `QUESTIFY_SESSION_REALM` while keeping `Config/Base.xcconfig` fail-closed.
 - **Day-5 TestFlight Physical-Device Smoke Matrix:** Codified the Day-4/Day-5 TestFlight RC physical-device verification matrix covering Keychain persistence, VisionKit QR scanning, GPS arrival accuracy (`BK-GPS`), `AVAudioSession` route/interruption recovery (`I06`), App Store Review demo credentials & offline fallback fixtures, and In-App Account Deletion (`PIPL`/`GDPR`).
-- **Legacy Server (`47.103.124.64`) Isolation Guard:** Hard-blocked unapproved legacy mini-program server IP `47.103.124.64` across regional endpoint allowlist and release preflight validators.
+- **Legacy Server (production DB host) Isolation Guard:** Hard-blocked the production DB host (digest in `tools/forbidden_hosts.py`) (the unapproved legacy mini-program server IP) across regional endpoint allowlist and release preflight validators.
 - **Final Goal Completion Gate (`Lanes 254–266`):** Unified all Wave 1–3, Reform Plan v9 (`W02–W20`, `U01–U08`, `MV01–MV41`), 15-pillar release sign-off, 7-day launch critical path, and Batch 23 contract checks into the final goal completion gate.
 
 ## 2B. Wave 3 (`I00–I11` & `BK`) 合并状态与 Batch 1/2/3 收口状态（2026-10-20）
@@ -463,7 +463,7 @@ Added 21 authored core methods, nine synthetic UI methods, eight aggregate Pytho
 
 - The branch was force-pushed by the owner to 57af9d44, whose parent is 757baab9. It replaced 9e486893 and Z's docs commit 6e88d6ea. Review notes are on #18:
   - Core test compile errors remain in PlayGameSessionCompositionTests and RoamEntryNearbyTests.
-  - The legacy IP 47.103.124.64 is added as denylist constants.
+  - The legacy IP (the production DB host, digest in `tools/forbidden_hosts.py`) is added as denylist constants.
   - Production-looking hostnames are added as defaults and fixtures, with no transport use found.
   - The "100% parity" wording conflicts with the no-percentages rule.
 - Run 39430388099 (57af9d44): `secrets` failed on one gitleaks finding, the synthetic `scannedCredential` fixture at Tests/CoreTests/CommerceOrderLifecycleBridgeTests.swift:127, so the native jobs were skipped. d02d6c48 adds the exact fingerprint and refreshes the ledger (929 entries added in 57af9d44).

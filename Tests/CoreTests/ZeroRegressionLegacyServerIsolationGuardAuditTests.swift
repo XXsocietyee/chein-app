@@ -5,8 +5,8 @@ final class ZeroRegressionLegacyServerIsolationGuardAuditTests: XCTestCase {
     func testCanonicalFourLayersPassLegacyServerIsolationAudit() {
         let result = ZeroRegressionLegacyServerIsolationGuardAudit.evaluate()
         XCTAssertEqual(
-            ZeroRegressionLegacyServerIsolationGuardAudit.blockedLegacyOctets,
-            [47, 103, 124, 64]
+            ZeroRegressionLegacyServerIsolationGuardAudit.blockedLegacyHostSHA256,
+            ForbiddenProductionHost.productionDatabaseHostSHA256
         )
         XCTAssertEqual(ZeroRegressionLegacyServerIsolationGuardAudit.canonicalLayers.count, 4)
         XCTAssertEqual(result.totalLayers, 4)
