@@ -68,7 +68,8 @@ import QuestifyCore
             gridText: report.finishLoop?.grid?.text,
             endings: (report.finishLoop?.gallery?.items ?? []).map {
                 L19FinishEnding(id: $0.id, achieved: $0.achieved, title: $0.title, sharePercent: $0.sharePercent)
-            }
+            },
+            flawless: report.flawless
         )
     }
 

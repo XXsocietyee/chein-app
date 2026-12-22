@@ -770,6 +770,10 @@ struct L17TopicDetail: View {
                         Text(String(format: "%.1f", topic.rating))
                             .font(.chein(.subhead))
                             .monospacedDigit()
+                        if topic.reviews > 0 {
+                            Text(L17Copy("· \(topic.reviews) 条评价", "· \(topic.reviews) reviews").text(lang))
+                                .font(.chein(.subhead))
+                        }
                     }
                     .foregroundStyle(CheinPaper.ink2)
                     .accessibilityElement(children: .ignore)
@@ -848,6 +852,7 @@ struct L17TopicDetail: View {
             items.append((L17Live.kilometres(routeKm), L17Copy("公里", "km"), L17Copy("全程", "Distance")))
         }
         if topic.hours > 0 { items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time"))) }
+        if let level = topic.difficulty { items.append((level.text(lang), L17Copy("", ""), L17Copy("难度", "Difficulty"))) }
         let columns = max(items.count, 3)
         return Group {
             if !items.isEmpty {

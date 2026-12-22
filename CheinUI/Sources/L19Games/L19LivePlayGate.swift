@@ -99,7 +99,8 @@ enum L19LiveCopy {
     static let noCamera = CheinCopy(zh: "相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can type the on-site number")
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let judged = CheinCopy(zh: "到达和答案都由服务器判定", en: "The server judges every arrival and answer")
-    static let accuracyLow = CheinCopy(zh: "定位不准，到开阔处再试，或扫现场的码", en: "Location is imprecise. Try in the open, or scan the code")
+    static let accuracyLow = CheinCopy(zh: "定位不准，到空旷处再试，或扫现场的码；也看看设置里的「精确位置」有没有打开",
+                                       en: "Location is imprecise. Try in the open, scan the code, or check Precise Location in Settings")
     static let locationOff = CheinCopy(zh: "没拿到定位。可以打开定位权限，或扫现场的码", en: "No location. Allow location, or scan the code on site")
     static let scanRequired = CheinCopy(zh: "这一站要扫现场的码", en: "Scan the code at this stop")
     static let notOpen = CheinCopy(zh: "这一站现在还不能提交", en: "This stop can't take that yet")
@@ -128,7 +129,8 @@ enum L19LiveCopy {
             : CheinCopy(zh: "约 \(km) 公里 · 步行 \(minutes) 分钟", en: "About \(km) km · \(minutes) min walk")
     }
 
-    static func refusal(_ refusal: L19Refusal, fallback: CheinCopy) -> CheinCopy {
+    /// `codes: false`: a route without on-site codes; the words never send the player to scan one.
+    static func refusal(_ refusal: L19Refusal, fallback: CheinCopy, codes: Bool = true) -> CheinCopy {
         switch refusal {
         case .server(let message):
             return message.isEmpty ? fallback : CheinCopy(zh: message, en: message)
@@ -136,8 +138,8 @@ enum L19LiveCopy {
             return CheinCopy(zh: "离这一站还有约 \(meters) 米", en: "About \(meters) m from this stop")
         case .tooFar(nil):
             return CheinCopy(zh: "离这一站还有点远", en: "You're not at this stop yet")
-        case .accuracyLow: return accuracyLow
-        case .locationOff: return locationOff
+        case .accuracyLow: return codes ? accuracyLow : L19RunCopy.accuracyNoCode
+        case .locationOff: return codes ? locationOff : L19RunCopy.locationOffNoCode
         case .scanRequired: return scanRequired
         case .notOpen: return notOpen
         case .cameraOff: return noCamera

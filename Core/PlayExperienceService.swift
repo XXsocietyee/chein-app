@@ -85,14 +85,19 @@ public struct PlayExperienceService {
     @MainActor func checkReadLifetime() throws { try readLifetime?.check() }
     @MainActor private func checkReturnedMode(_ value: Int?) throws { try readLifetime?.checkReturnedMode(value) }
     public func nodes(scope: PlaySessionScope, token: String) async throws -> PlayExperienceDocument {
+        try await nodesWithRaw(scope: scope, token: token).document
+    }
+    /// Same single read as `nodes`, also returning the accepted payload so city orientation can keep an offline copy (r17-L16 §8).
+    public func nodesWithRaw(scope: PlaySessionScope, token: String) async throws -> (document: PlayExperienceDocument, raw: PlayWireValue) {
         var query = try scopeFields(scope)
         if enabled.contains(.capabilityDeclaration) {
             query.merge(PlayClientCapabilities.nodesQuery(clientVersion: PlayClientCapabilities.bundleVersion)) { current, _ in current }
         }
-        let document: PlayExperienceDocument = try await request("api/play/nodes", query: query, capability: .reads, token: token).decoded()
+        let raw = try await request("api/play/nodes", query: query, capability: .reads, token: token)
+        let document: PlayExperienceDocument = try raw.decoded()
         try await checkReturnedMode(document.base.mode)
         if case .topic(let id) = scope, let returnedID = document.base.topicID, returnedID != id { throw PlayExperienceError.malformed }
-        return document
+        return (document, raw)
     }
     /// Expired free-exploration ticket: read-only visited chapters. Same reads capability as nodes.
     public func freeExplorationHistory(topicID: Int, activityID: Int?, token: String) async throws -> FreeExplorationHistoryDocument {

@@ -13,10 +13,14 @@ import QuestifyCore
 /// one-shot fix. The page only shows what the receipt and the next read say. Without the coordinator (no reviewed
 /// read approval) the old read-only `PlaySessionReader` path is used and nothing can be submitted.
 @MainActor final class L19GamesLive: L19GamesData {
-    private weak var session: AppSession?
+    private(set) weak var session: AppSession?
     private var arrivals: [ObjectIdentifier: PlayArrivalService] = [:]
     /// r17 L15: one team coordinator per account and activity, shared by the 队伍 button and the station pages.
     private var teams: [String: TeamSocialCoordinator] = [:]
+    /// r17 lane C (`CheinDataL19RunLayerLive.swift`): one feedback source per session keeps its request ids, and the
+    /// draft whose answer is unknown is checked again under the same id.
+    var feedbackSource: JourneyLoopSource?
+    var pendingFeedback: [String: PostGameFeedbackDraft] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -61,6 +65,10 @@ import QuestifyCore
             if let snapshot = runtime.snapshot {
                 return .loaded(Self.read(snapshot, scope: scope, runtime: runtime))
             }
+            // r17-L21: no route copy (a branch route, or one too large), but its opened text was kept.
+            if let archive = runtime.storyArchive, runtime.storyArchiveSource == .offline, !archive.isEmpty {
+                return .loaded(Self.read(archive, scope: scope))
+            }
         }
         let reader: PlaySessionReader = session.playReader(for: core)
         do {
@@ -76,9 +84,11 @@ import QuestifyCore
             case .httpStatus(let code):
                 return code >= 500 ? .failed(message: "") : .empty
             default:
+                noteReadFailure(scope)
                 return .failed(message: "")
             }
         } catch {
+            noteReadFailure(scope)
             return .failed(message: "")
         }
     }
@@ -90,7 +100,10 @@ import QuestifyCore
         if let held = held(runtime, scope: scope) { return held }
         let arrival = arrivalService(for: runtime)
         guard arrival.offer(for: stationID) != nil else { return .unavailable(.scanRequired) }
-        await arrival.arrive(nodeID: stationID, context: runtime.interactionContext)
+        let context = runtime.interactionContext
+        await watchingVerdict("arrive", runtime: runtime, stationID: stationID) {
+            await arrival.arrive(nodeID: stationID, context: context)
+        }
         let read = Self.read(runtime, scope: scope)
         switch arrival.phase {
         case .succeeded:
@@ -217,7 +230,9 @@ import QuestifyCore
             let refusal = runtime.reviewRefusal(nodeID: stationID, evidence: evidence) ?? PlayReviewRefusal(error: error)
             return .unavailable(refusal == .arrivalRequired ? .scanRequired : .notOpen)
         }
-        await runtime.submit(review)
+        var kind = "answer"
+        if case .scan = evidence { kind = "checkin" }
+        await watchingVerdict(kind, runtime: runtime, stationID: stationID) { await runtime.submit(review) }
         if runtime.phase == .reviewing { runtime.cancelReview() }
         if let failed = Self.failure(runtime, stationID: stationID) {
             return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
@@ -231,10 +246,10 @@ import QuestifyCore
             if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
         }
         if case .rejected(_, let message)? = runtime.issue {
-            return .rejected(.server(message ?? ""), read: Self.read(runtime, scope: scope))
+            return .rejected(.server(PlayerSafeMessage.display(message) ?? ""), read: Self.read(runtime, scope: scope))
         }
-        // r17-L33: the readback could not reach the server; the kept snapshot is from before this command and proves nothing.
-        if runtime.showsLastGoodRead { return .pending(Self.read(runtime, scope: scope)) }
+        // r17-L33 / L16: the readback is a kept offline copy from before this command, so it proves nothing.
+        if runtime.showsLastGoodRead || runtime.offlineCached { return .pending(Self.read(runtime, scope: scope)) }
         guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
         let node = snapshot.result.nodes.first { $0.id == stationID }
         let landed = node.map { snapshot.isDone($0) || $0.arrived == true } ?? false
@@ -244,7 +259,7 @@ import QuestifyCore
     /// The scope's coordinator with a current read; nil without a reviewed write path.
     private func ready(_ scope: L19PlayScope) async -> PlayExperienceCoordinator? {
         guard let session, scope.id > 0, let runtime = session.playExperience(for: Self.core(scope)) else { return nil }
-        if runtime.snapshot == nil || runtime.phase != .ready { await runtime.load() }
+        if runtime.snapshot == nil || runtime.phase != .ready || runtime.offlineCached { await runtime.load() }
         // r17-L33: a snapshot kept through an offline reload is for reading only.
         guard runtime.snapshot != nil, !runtime.showsLastGoodRead, Self.writesGranted(runtime) else { return nil }
         return runtime
@@ -265,7 +280,7 @@ import QuestifyCore
 
     // MARK: Mapping
 
-    private static func core(_ scope: L19PlayScope) -> PlaySessionScope {
+    static func core(_ scope: L19PlayScope) -> PlaySessionScope {
         switch scope {
         case .activity(let id): return .activity(id)
         case .topic(let id): return .topic(id)
@@ -279,7 +294,8 @@ import QuestifyCore
 
     private static func failure(_ runtime: PlayExperienceCoordinator, stationID: Int) -> String? {
         guard case .failed(let id, let refusal)? = runtime.submitRecovery, id == stationID else { return nil }
-        return refusal.message ?? ""
+        // r17-L23: the server's words only when they are words for a player.
+        return PlayerSafeMessage.display(refusal.message) ?? ""
     }
 
     private static func read(_ runtime: PlayExperienceCoordinator, scope: L19PlayScope) -> L19PlayRead? {
@@ -353,13 +369,15 @@ import QuestifyCore
             stations: stations,
             doneCount: done,
             activityID: activityID,
-            canSubmit: runtime.map { Self.writesGranted($0) && !$0.showsLastGoodRead } ?? false,
+            canSubmit: runtime.map { Self.writesGranted($0) && !$0.showsLastGoodRead && !$0.offlineCached } ?? false,
             submission: runtime.flatMap(Self.submission),
             retryAllowed: runtime?.canRetryExactBranch ?? false,
             contentVersion: runtime?.contentVersion,
-            offline: runtime?.showsLastGoodRead ?? false,
+            offline: (runtime?.showsLastGoodRead ?? false) || (runtime?.offlineCached ?? false),
             playUntil: result.playUntilDate,
-            inGrace: result.playUntilInGrace == true
+            inGrace: result.playUntilInGrace == true,
+            remainingMeters: result.mode == 1 ? PlayRemainingRoute.meters(in: snapshot) : nil,
+            hasStationCodes: Self.hasStationCodes(snapshot)
         )
     }
 
@@ -403,7 +421,7 @@ import QuestifyCore
         case .checking(let id)?: return .checking(stationID: id)
         case .pending(let id)?: return .pending(stationID: id)
         case .confirmed(let id)?: return .confirmed(stationID: id)
-        case .failed(let id, let refusal)?: return .failed(stationID: id, message: refusal.message ?? "")
+        case .failed(let id, let refusal)?: return .failed(stationID: id, message: PlayerSafeMessage.display(refusal.message) ?? "")
         case .conflict?, nil: return runtime.unresolved ? .pending(stationID: 0) : nil
         }
     }
@@ -411,7 +429,7 @@ import QuestifyCore
     private static func refusal(_ rejection: PlayArrivalRejection) -> L19Refusal {
         // r17 L06: how far off beats a bare "too far" sentence.
         if rejection.reason == .tooFar, let meters = rejection.distanceMeters { return .tooFar(meters: meters) }
-        if let message = rejection.message, !message.isEmpty { return .server(message) }
+        if let message = PlayerSafeMessage.display(rejection.message) { return .server(message) }
         switch rejection.reason {
         case .tooFar: return .tooFar(meters: rejection.distanceMeters)
         case .accuracyLow: return .accuracyLow
@@ -421,7 +439,7 @@ import QuestifyCore
         }
     }
 
-    private static func trimmed(_ value: String?) -> String? {
+    static func trimmed(_ value: String?) -> String? {
         guard let value else { return nil }
         let trimmed: String = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed

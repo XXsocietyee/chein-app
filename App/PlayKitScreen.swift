@@ -465,29 +465,42 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
 @MainActor struct PlayKitArtwork: View {
     let source: String?; let approvedHosts: Set<String>
     var alt: String? = nil
+    /// r17-L21: a small tile decodes a bounded thumbnail instead of the full picture. Nil keeps the full one.
+    var maxPixel: Int? = nil
     @State private var attempt = 0
     var body: some View {
         if let url = QuestifyCardArtwork.safeURL(source), let host = url.host, approvedHosts.contains(host) {
+            if let maxPixel {
+                PlayerFeedRemoteImage(url: url, maxPixel: maxPixel, contentMode: .fit, alt: alt,
+                                      placeholder: { PlayGameImagePlaceholder(titleKey: "playkit.imageLoading", loading: true) },
+                                      failure: { unavailable })
+                    .id(attempt)
+            } else {
             AsyncImage(url: url) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit()
                         .accessibilityLabel(alt.map { Text(verbatim: $0) } ?? Text("playkit.image"))
                 }
                 else if phase.error != nil {
-                    ContentUnavailableView {
-                        Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
-                    } actions: { CYStateActions {
-                        Button("playkit.imageRetry") { attempt += 1 }
-                            .buttonStyle(.cy(.secondary))
-                            .accessibilityIdentifier("playkit.imageRetry")
-                    } }
+                    unavailable
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.imageLoading", loading: true) }
             }
             .id(attempt)
+            }
         } else if source?.isEmpty == false {
             PlayGameImagePlaceholder(titleKey: "playkit.imageGated", systemImage: "photo")
         }
+    }
+
+    private var unavailable: some View {
+        ContentUnavailableView {
+            Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
+        } actions: { CYStateActions {
+            Button("playkit.imageRetry") { attempt += 1 }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playkit.imageRetry")
+        } }
     }
 }
 

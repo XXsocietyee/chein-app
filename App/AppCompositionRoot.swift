@@ -3671,6 +3671,12 @@ extension KeychainTokenStore: AppTokenStorage {}
                   let grant = playerWriteGrant(context),
                   ReviewedProductionFormMutationRoute.acceptsPlayerWrite(request, baseURL: api.baseURL, token: captured.token, context: context, grant: grant) {
             guard captured.isSignedInContentViewer else { throw APIError.notConfigured }
+        } else if CityRetentionRoute.accepts(request, baseURL: api.baseURL) {
+            // r17-L16 festival / streak / daily question / author funnel. Not in the China production list until the owner
+            // adds them, so production refuses them here and their surfaces stay hidden.
+            guard deployment.regional.market == .china else { throw APIError.notConfigured }
+            try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request)
+            guard !CityRetentionRoute.needsAccount(request) || captured.isSignedInContentViewer else { throw APIError.notConfigured }
         } else if ReviewedSupportTicketRoute.accepts(request, baseURL: api.baseURL) {
             // G6: POST api/support/ticket (report a game problem); the server permits guests. Not money.
             guard deployment.regional.market == .china else { throw APIError.notConfigured }

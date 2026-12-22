@@ -321,6 +321,16 @@ final class L19Session: ObservableObject {
     private(set) var saveFailed = false
     /// O5: bumping it re-creates the embedded web game (recover-web → reload).
     @Published private(set) var webReloadTick = 0
+    /// r17 lane C (`L19RunLayer`): clocks and festival lines, the line on screen, the heads-up state, 遇到问题 in flight.
+    @Published var extras = L19PlayExtras()
+    @Published var festivalLine: String?
+    @Published var headsUp = L19HeadsUp(reminderShown: UserDefaults.standard.bool(forKey: L19HeadsUp.reminderKey))
+    @Published var issueSending = false
+    var narratedCount: Int?
+    var finishNarrated = false
+    var speedAt: Date?
+    /// When the live run last came on screen.
+    var runShownAt: Date?
     /// A live provider is registered (the signed-in app).
     var liveRegistered: Bool { CheinData.resolve(L19GamesData.self) != nil }
     /// A creator's 本地试玩 of a theme: no real play behind it, nothing reaches the server.
@@ -938,6 +948,7 @@ final class L19Session: ObservableObject {
         if L19ResumePolicy.accountChanged(from: liveAccount, to: account) {
             // Another account: forget the old run's view before reading for the new one.
             livePlay = nil; liveVersion = nil; offeredVersion = nil; ledger.reset(); liveStop = nil
+            forgetRunLayer()
         }
         liveAccount = account
         let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
@@ -969,6 +980,7 @@ final class L19Session: ObservableObject {
         }
         if liveVersion == nil { liveVersion = read.contentVersion }
         livePlay = read
+        narrate(read)
         ledger.adopt(read)
         doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
         // Online the dice follow the server's seed (the kit D20 rolls on the active run).
@@ -979,6 +991,7 @@ final class L19Session: ObservableObject {
         case .active:
             livePlayGated = false
             show("normal")
+            if runShownAt == nil { runShownAt = Date() }
         case .completed:
             liveStop = nil
             livePlayGated = true
@@ -1037,6 +1050,11 @@ final class L19Session: ObservableObject {
     var permissionStopIsStart: Bool { closedStationID.flatMap { liveStation($0) }?.start == true }
 
     func openLiveStop(_ id: Int) {
+        // r17-L16: a new arrival waits while the player may be driving; a stop already open or reached stays usable.
+        if let station = liveStation(id), !station.done, !station.arrived, arrivalPaused() {
+            report(L19RunCopy.paused, haptic: .warning)
+            return
+        }
         liveNotice = nil
         liveLine = nil
         liveStop = L19LiveStopRef(id: id)
@@ -1044,6 +1062,10 @@ final class L19Session: ObservableObject {
     }
 
     func liveArrive(_ stationID: Int) async {
+        guard !arrivalPaused() else {
+            notify(L19RunCopy.paused)
+            return
+        }
         await liveCommand(stationID) { data, scope in await data.l19Arrive(scope: scope, stationID: stationID) }
     }
 
@@ -1143,7 +1165,7 @@ final class L19Session: ObservableObject {
         case .rejected(let refusal, let read):
             if let read { accept(read) }
             liveLine = liveStation(stationID)?.said
-            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected))
+            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected, codes: livePlay?.hasStationCodes != false))
         case .pending(let read):
             if let read { accept(read) }
             notify(L19LiveCopy.pending)
@@ -1162,7 +1184,7 @@ final class L19Session: ObservableObject {
             case .placeClosed:
                 showClosed(stationID)
             default:
-                notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
+                notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable, codes: livePlay?.hasStationCodes != false))
             }
         }
     }
@@ -1202,6 +1224,7 @@ final class L19Session: ObservableObject {
     /// The app went to the background (scene phase). Local embedded games are paused by the system.
     func didEnterBackground(at now: Date = Date()) {
         guard pageID == "play-session" || L19Recovery.webPages.contains(pageID) else { return }
+        noteRunHidden(at: now)
         backgroundedAt = now
         clockHeld = true
     }
@@ -1210,6 +1233,7 @@ final class L19Session: ObservableObject {
     func didBecomeActive(at now: Date = Date()) async {
         guard let since = backgroundedAt else { return }
         backgroundedAt = nil
+        if liveRun { runShownAt = now }
         guard liveRegistered, L19PlayScope.from(params: routeParams) != nil else { clockHeld = false; return }
         await resumeLive(.foreground(seconds: now.timeIntervalSince(since)))
     }
@@ -1218,6 +1242,7 @@ final class L19Session: ObservableObject {
         cuedStops = []; liveCue = nil; liveDistance = nil
         livePlay = nil; liveStop = nil; liveNotice = nil; liveBusy = nil
         liveVersion = nil; offeredVersion = nil; ledger.reset(); clockHeld = true
+        forgetRunLayer()
         livePlayGated = true
         show(L19Recovery.account.rawValue)
         pulse(.warning)
@@ -1325,6 +1350,7 @@ final class L19Session: ObservableObject {
         liveBusy = 0
         let saved = await data.l19SaveAndExit(scope: scope)
         liveBusy = nil
+        if saved || saveFailed, let read = livePlay, read.availability == .active { data.l19Note(.left, scope: scope) }
         if saved {
             saveFailed = false
             report(L19RecoveryCopy.saved, haptic: .success)

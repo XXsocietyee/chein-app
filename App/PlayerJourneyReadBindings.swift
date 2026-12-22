@@ -1367,7 +1367,8 @@ enum PlayerJourneyProjection {
                                   finished: fact.finished, inProgress: fact.inProgress,
                                   assistedCount: fact.assistedCount, startModeText: fact.startModeText,
                                   medalImageURL: fact.finishMedalImg, medalName: fact.finishMedalName,
-                                  endingQuote: fact.endingQuote, finishLoop: fact.finishLoop)
+                                  endingQuote: fact.endingQuote, finishLoop: fact.finishLoop,
+                                  flawless: fact.flawless)
         return .ready(value)
     }
 

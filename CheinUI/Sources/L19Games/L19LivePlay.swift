@@ -37,6 +37,7 @@ struct L19LivePlay: View {
                             L19Text(text: read.summary, style: .footnote, color: CheinColor.textSecondary, lines: 3)
                         }
                         L19Text(text: L19LiveCopy.judged.text(lang), style: .caption, color: CheinColor.textSecondary)
+                        L19RunLayer(read: read)
                     }
                     .padding(.horizontal, CheinSpace.side)
                     if let submission = read.submission {
@@ -55,6 +56,8 @@ struct L19LivePlay: View {
                         stationCard(station, submission: read.submission)
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    L19IssueButton()
+                        .padding(.horizontal, CheinSpace.side)
                     Color.clear.frame(height: CheinSpace.rowHeight)
                 }
             }
@@ -70,6 +73,7 @@ struct L19LivePlay: View {
                 }
             }
             .overlay { model.liveWalkLines() }
+            .modifier(L19RunLayerTasks())
             .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
                 if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
                     L19LiveKitSheet(page: page)
@@ -198,6 +202,7 @@ struct L19LiveStopSheet: View {
                     CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { model.liveStop = nil }
                     Spacer()
                 }
+                L19PassengerCheck()
                 if let station = model.liveStation(stationID) {
                     L19Text(text: station.name, style: .title3, weight: .bold)
                     if !station.address.isEmpty {
@@ -260,7 +265,8 @@ struct L19LiveStopSheet: View {
             L19Banner(text: L19LiveCopy.offline.text(lang), icon: "wifi.slash")
                 .accessibilityIdentifier("play.live.offlineStop")
         } else if !canSubmit {
-            L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
+            L19Banner(text: (model.livePlay?.offline == true ? L19RunCopy.offline : L19LiveCopy.readOnly).text(lang), tone: CheinColor.textSecondary,
+                      icon: model.livePlay?.offline == true ? "wifi.slash" : "eye")
         } else if station.task == .arrive || (station.needsArrival && !station.arrived) {
             arrival(station)
         } else if station.task == .scan {
@@ -284,7 +290,7 @@ struct L19LiveStopSheet: View {
                 Task { await model.liveArrive(station.id) }
             }
             if station.start, let maps = model.liveDirections(station.id) { maps }
-            codeEntry(station)
+            if model.livePlay?.hasStationCodes != false { codeEntry(station) }
         }
     }
 

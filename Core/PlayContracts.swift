@@ -105,6 +105,10 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     public let photoURL: String?
     /// mp-journey r3: the node's shop coupon (`couponId`); > 0 drops a coupon into the wallet on completion (MP 券 toast).
     public let couponID: Int?
+    /// r17-L17: the shop at this stop (`merchantId`); only shop stops have a code on site. `merchantKnown` is false when
+    /// the server did not send the field at all.
+    public let merchantID: Int?
+    public let merchantKnown: Bool
 
     private enum CodingKeys: String, CodingKey {
         case nodeId, name, npc, address, latitude, longitude, sortId, done, arrived, selfReported, hasGame, gameDone, locked, validationMethod
@@ -113,7 +117,7 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         case players, photoRequireDesc, photoDesc, businessTime, openStatus, crowded, inStoreLoad, serviceCapacity, expectedWaitMinutes, quantityUnavailable, routeNodeState, lockReason, weatherLocked
         case unlockAfterNodeId, chapterId, xp, puzzleScore, completionMode, sensorType, advancedConfigJson, externalGame
         case imgUrl, imgHidden, storyImg, visited, visitTime, visitCheck, visitRadius, storyLocked, visitedByTeam
-        case fragmentText, medalName, medalImg, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId
+        case fragmentText, medalName, medalImg, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId, merchantId
     }
     private enum ServiceCapacityKeys: String, CodingKey { case perHour }
     public init(from decoder: Decoder) throws {
@@ -191,6 +195,8 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         feedbackText = (try? c.decodeIfPresent(String.self, forKey: .feedbackText)) ?? nil
         photoURL = (try? c.decodeIfPresent(String.self, forKey: .picUrl)) ?? nil
         couponID = (try? c.playInt(.couponId)) ?? nil
+        merchantID = (try? c.playInt(.merchantId)) ?? nil
+        merchantKnown = c.contains(.merchantId)
     }
     public var hasAdvancedPrerequisite: Bool {
         guard let advancedConfig else { return false }

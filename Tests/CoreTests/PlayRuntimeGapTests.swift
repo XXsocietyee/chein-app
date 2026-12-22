@@ -220,6 +220,27 @@ private final class PlayRuntimeStubHTTP: HTTPTransport {
         XCTAssertEqual(unknown, .unknown)
     }
 
+    // r17-L18 (cloud-2 IMPROVE-4): team-shared hint cooldown text, only while seconds remain
+    func testSharedHelpCooldownTextReadsOnlyTheServerCount() throws {
+        func wire(_ json: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)) }
+        XCTAssertEqual(PlayCoopHelp.cooldownText(try wire(#"{"helpCooldownSec":30,"helpCooldownLeftSec":12}"#)), "全队冷却 12 秒")
+        XCTAssertEqual(PlayCoopHelp.cooldownText(try wire(#"{"helpCooldownSec":30,"helpCooldownLeftSec":0}"#)), "")
+        XCTAssertEqual(PlayCoopHelp.cooldownText(try wire(#"{"gameSessionId":3}"#)), "")
+    }
+
+    // r17-L18 round-2: the snapshot counts down locally and disappears at zero
+    func testSharedHelpCooldownCountsDownToADeadline() throws {
+        func wire(_ json: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)) }
+        let now = Date(timeIntervalSince1970: 1_000)
+        let until = PlayCoopHelp.cooldownUntil(try wire(#"{"helpCooldownLeftSec":3}"#), now: now)
+        XCTAssertEqual(until, Date(timeIntervalSince1970: 1_003))
+        XCTAssertNil(PlayCoopHelp.cooldownUntil(try wire(#"{"helpCooldownLeftSec":0}"#), now: now))
+        XCTAssertEqual(PlayCoopHelp.cooldownLeftSec(until: until, now: now.addingTimeInterval(0.5)), 3)
+        XCTAssertEqual(PlayCoopHelp.cooldownLeftSec(until: until, now: now.addingTimeInterval(2)), 1)
+        XCTAssertEqual(PlayCoopHelp.cooldownLeftSec(until: until, now: now.addingTimeInterval(3)), 0)
+        XCTAssertEqual(PlayCoopHelp.cooldownText(seconds: 0), "")
+    }
+
     // MARK: history
 
     func testHistoryReadIsScopedAndAllOrNothing() async throws {
