@@ -198,6 +198,8 @@ struct U3InviteResumePage: View {
             case .alreadyJoined:
                 L01Button(title: CheinCopy(zh: "查看小队", en: "View team"), enabled: !isJoining) { accept() }
                 laterButton
+            case .full, .expired:
+                L01Button(title: CheinCopy(zh: "完成", en: "Done"), kind: .secondary, haptic: .light) { noInvitation() }
             default:
                 L01Button(title: CheinCopy(zh: "没有邀请", en: "No invitation"), kind: .secondary, haptic: .light) { noInvitation() }
             }
