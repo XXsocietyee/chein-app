@@ -82,6 +82,27 @@ extension EnvironmentValues {
         set { self[CheinTapsSendToFriendKey.self] = newValue }
     }
 }
+
+extension View {
+    /// CheinHost pictures only: opens something over the page by itself. Presentations are not animated, because the
+    /// picture is taken three seconds after launch.
+    public func cheinOpensForPicture(_ open: @escaping @MainActor () -> Void) -> some View {
+        task {
+            #if os(iOS)
+            UIView.setAnimationsEnabled(false)
+            #endif
+            try? await Task.sleep(for: .milliseconds(300))
+            open()
+        }
+    }
+}
+
+extension CheinSendToChatRequest {
+    /// The item of the picture states `share`, `menu` and `cover-share`; it is never sent.
+    public static func picture(_ kind: Kind, title: String, line: String) -> CheinSendToChatRequest {
+        CheinSendToChatRequest(kind: kind, id: "990101", title: title, line: line, link: "https://share.example/990101")
+    }
+}
 #endif
 
 private struct CheinChooseFriendKey: EnvironmentKey {
@@ -135,7 +156,7 @@ public struct CheinShareFriendTarget: View {
             #if DEBUG
             .task {
                 guard tapsItself else { return }
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: .milliseconds(300))
                 choose(request)
                 close()
             }
