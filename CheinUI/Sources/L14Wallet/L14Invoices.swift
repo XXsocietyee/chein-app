@@ -700,6 +700,7 @@ struct L14InvoiceTitleEdit: View {
                 if session.route.token == token { session.newTitleDraft?.company = value }
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(session.t(L14Copy.titleType)))
 
