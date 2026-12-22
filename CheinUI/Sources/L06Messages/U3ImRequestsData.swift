@@ -75,8 +75,10 @@ struct U3ImRequestsCard: Identifiable, Hashable {
     }
 }
 
+/// Sample requests: compiled in Debug alone, handed out only while `CheinData.samplesAllowed`. Release gets none.
 @MainActor
 enum U3ImRequestsSamples {
+    #if DEBUG
     private static let drawn: [U3ImRequestsCard] = [
         U3ImRequestsCard(id: "xu", name: CheinCopy(zh: "许言", en: "Xu Yan"), letter: "许", shared: CheinCopy(zh: "你们都在外滩夜行俱乐部", en: "You're both in Bund Night Walk Club"), text: CheinCopy(zh: "嗨，上次在老码头你帮我们拍的合照，可以发我一份吗？", en: "Hi, could you send me the group photo you took for us at Old Dock?"), time: "今天 20:41"),
         U3ImRequestsCard(id: "chen", name: CheinCopy(zh: "陈默", en: "Chen Mo"), letter: "陈", shared: CheinCopy(zh: "你们都在外滩夜行俱乐部", en: "You're both in Bund Night Walk Club"), text: CheinCopy(zh: "周五那场还有位置吗，我想带一个朋友。", en: "Is there still room on Friday? I'd like to bring a friend."), time: "今天 18:05"),
@@ -89,7 +91,7 @@ enum U3ImRequestsSamples {
     ]
 
     /// The inbox's own request rows (鹿鸣, Sam) as cards: same people, same one message.
-    static var inbox: [U3ImRequestsCard] {
+    private static var inbox: [U3ImRequestsCard] {
         L06IMListSeed.items().filter(\.request).map { item in
             let name = item.route?.context?["name"] ?? item.title.zh
             return U3ImRequestsCard(id: item.id, name: item.title, letter: String(name.prefix(1)).uppercased(),
@@ -97,13 +99,25 @@ enum U3ImRequestsSamples {
                                     time: item.route?.context?["time"] ?? "")
         }
     }
+    #endif
 
     static func cards(for state: String) -> [U3ImRequestsCard] {
+        #if DEBUG
+        guard CheinData.samplesAllowed else { return [] }
         switch state {
-        case "one": Array(drawn.prefix(1))
-        case "many", "list": drawn + inbox + extra
-        case "empty": []
-        default: drawn
+        case "one": return Array(drawn.prefix(1))
+        case "many", "list": return drawn + inbox + extra
+        case "empty": return []
+        default: return drawn
         }
+        #else
+        return []
+        #endif
     }
+}
+
+extension U3ImRequestsCard {
+    /// The loading card: neutral words under `.redacted(reason: .placeholder)`.
+    static let filler = U3ImRequestsCard(id: "filler", name: U3ImNewFiller.name, letter: "", shared: U3ImNewFiller.detail,
+                                         text: U3ImNewFiller.message, time: "")
 }

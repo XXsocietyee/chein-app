@@ -84,7 +84,8 @@ struct U3ImNewSheet: View {
     init(state: String = "normal", actions: U3ImNewActions) {
         self.state = state
         self.actions = actions
-        live = state == "normal" && L06Live.data != nil
+        // The other states are drawings: without samples (Release, a live session) every state reads the real list.
+        live = (state == "normal" || !CheinData.samplesAllowed) && L06Live.data != nil
         _query = State(initialValue: U3ImNewSamples.query(for: state))
         _composing = State(initialValue: ["compose-request", "sending", "sent"].contains(state) ? U3ImNewSamples.strangers.first : nil)
     }
@@ -104,6 +105,8 @@ struct U3ImNewSheet: View {
 
     private var phase: String {
         if live { return liveFailed ? "error" : liveContacts == nil ? "loading" : (liveContacts ?? []).isEmpty ? "empty" : "normal" }
+        // No live list and no samples: nobody to show, never a blank sheet.
+        if !CheinData.samplesAllowed { return "empty" }
         if retried { return "normal" }
         return ["loading", "error", "empty"].contains(state) ? state : "normal"
     }
@@ -449,15 +452,13 @@ private struct U3ImNewSkeleton: View {
 
     var body: some View {
         List {
-            U3ImNewOftenRail(people: Array(U3ImNewSamples.often.prefix(5)), pick: { _ in })
+            U3ImNewOftenRail(people: U3ImNewFiller.people(5), pick: { _ in })
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(CheinColor.sheet)
-            ForEach(U3ImNewSamples.groups.prefix(1)) { group in
-                ForEach(group.people) { person in
-                    U3ImNewRow(person: person) {}
-                        .listRowBackground(CheinColor.sheet)
-                }
+            ForEach(U3ImNewFiller.people(3)) { person in
+                U3ImNewRow(person: person) {}
+                    .listRowBackground(CheinColor.sheet)
             }
         }
         .listStyle(.plain)

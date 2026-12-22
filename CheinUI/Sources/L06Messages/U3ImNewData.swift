@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // u3 · im-new (新消息) and im-requests (私信请求), 12-22 redesign: shared data and rules.
 // Spec: handoff/u3/im-new.md, im-requests.md (branch proto/u3-spec-1222). Prototype: proto/pages/zzzzzz-u3/*.js.
@@ -34,9 +35,11 @@ struct U3ImNewGroup: Identifiable, Hashable {
     let people: [U3ImNewPerson]
 }
 
-/// Sample people: prototype data only, shown only while `CheinData.samplesAllowed` (previews, CheinHost, tests) (README rule 6).
+/// Sample people: prototype data only. The sets are compiled in Debug alone and handed out only while
+/// `CheinData.samplesAllowed` (previews, CheinHost, tests; never with a live session). Release gets empty lists.
 enum U3ImNewSamples {
-    static let often: [U3ImNewPerson] = [
+    #if DEBUG
+    private static let drawnOften: [U3ImNewPerson] = [
         U3ImNewPerson(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "昨天聊过", en: "Chatted yesterday"), letter: "柚", picture: "member/memoji-2.webp"),
         U3ImNewPerson(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), detail: CheinCopy(zh: "昨天聊过", en: "Chatted yesterday"), letter: "野", picture: "member/memoji-1.webp"),
         U3ImNewPerson(id: "host", name: CheinCopy(zh: "老周", en: "Lao Zhou"), detail: CheinCopy(zh: "周三聊过", en: "Chatted Wednesday"), letter: "周", picture: "member/memoji-3.webp"),
@@ -44,7 +47,7 @@ enum U3ImNewSamples {
         U3ImNewPerson(id: "xia", name: CheinCopy(zh: "林夏", en: "Lin Xia"), detail: CheinCopy(zh: "12月8日聊过", en: "Chatted Dec 8"), letter: "夏")
     ]
 
-    static let groups: [U3ImNewGroup] = [
+    private static let drawnGroups: [U3ImNewGroup] = [
         U3ImNewGroup(id: "c1", title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), people: [
             U3ImNewPerson(id: "chen", name: CheinCopy(zh: "陈默", en: "Chen Mo"), detail: CheinCopy(zh: "昨天聊过", en: "Chatted yesterday"), letter: "陈", kind: .member),
             U3ImNewPerson(id: "xu", name: CheinCopy(zh: "许言", en: "Xu Yan"), detail: CheinCopy(zh: "11月加入", en: "Joined in Nov"), letter: "许", kind: .member),
@@ -56,15 +59,41 @@ enum U3ImNewSamples {
         ])
     ]
 
-    static let strangers: [U3ImNewPerson] = [
+    private static let drawnStrangers: [U3ImNewPerson] = [
         U3ImNewPerson(id: "xi", name: CheinCopy(zh: "林夕", en: "Lin Xi"), detail: CheinCopy(zh: "上海", en: "Shanghai"), letter: "夕", kind: .stranger),
         U3ImNewPerson(id: "yifan", name: CheinCopy(zh: "林一凡", en: "Lin Yifan"), detail: CheinCopy(zh: "杭州", en: "Hangzhou"), letter: "一", kind: .stranger),
         U3ImNewPerson(id: "chenyu", name: CheinCopy(zh: "陈雨", en: "Chen Yu"), detail: CheinCopy(zh: "苏州", en: "Suzhou"), letter: "雨", kind: .stranger)
     ]
+    #endif
 
-    /// The query each sample state opens with (prototype STATE_Q).
+    static var often: [U3ImNewPerson] {
+        #if DEBUG
+        return CheinData.samplesAllowed ? drawnOften : []
+        #else
+        return []
+        #endif
+    }
+
+    static var groups: [U3ImNewGroup] {
+        #if DEBUG
+        return CheinData.samplesAllowed ? drawnGroups : []
+        #else
+        return []
+        #endif
+    }
+
+    static var strangers: [U3ImNewPerson] {
+        #if DEBUG
+        return CheinData.samplesAllowed ? drawnStrangers : []
+        #else
+        return []
+        #endif
+    }
+
+    /// The query each sample state opens with (prototype STATE_Q); nothing outside samples.
     static func query(for state: String) -> String {
-        switch state {
+        guard CheinData.samplesAllowed else { return "" }
+        return switch state {
         case "searching": "阿"
         case "no-result": "小王"
         case "stranger", "no-requests": "林"
@@ -72,5 +101,16 @@ enum U3ImNewSamples {
         }
     }
 
-    static let draft = "你好，我也常走武康路那条线，想约你周末一起"
+    static var draft: String { CheinData.samplesAllowed ? "你好，我也常走武康路那条线，想约你周末一起" : "" }
+}
+
+/// Neutral shapes for the loading states, always drawn with `.redacted(reason: .placeholder)`: no person, no picture.
+enum U3ImNewFiller {
+    static let name = CheinCopy(zh: "名字", en: "Name")
+    static let detail = CheinCopy(zh: "最近聊过", en: "Recent chat")
+    static let message = CheinCopy(zh: "正在加载这条请求的内容，请稍等", en: "Loading what this request says, one moment")
+
+    static func people(_ count: Int) -> [U3ImNewPerson] {
+        (0..<count).map { U3ImNewPerson(id: "filler-\($0)", name: name, detail: detail, letter: "") }
+    }
 }

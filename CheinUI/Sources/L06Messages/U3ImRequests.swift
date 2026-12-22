@@ -19,15 +19,16 @@ struct U3ImRequestsPage: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        if state == "waiting" || state == "declined-silent" {
-            // declined-silent looks exactly like waiting: the sender never learns the request was ignored.
-            U3ImRequestsWaiting(params: params)
-        } else if U3ImRequestsCapability.messageRequests {
-            U3ImRequestsInbox(state: state)
-        } else {
+        if !U3ImRequestsCapability.messageRequests {
+            // Covers `waiting` too: without the endpoint no request can have been sent, so a link must not draw one.
             L06Page(title: CheinCopy(zh: "私信请求", en: "Message requests"), large: false) {
                 ContentUnavailableView(CheinCopy(zh: "暂时无法查看私信请求", en: "Message requests aren't available yet").text(lang), systemImage: "tray")
             }
+        } else if state == "waiting" || state == "declined-silent" {
+            // declined-silent looks exactly like waiting: the sender never learns the request was ignored.
+            U3ImRequestsWaiting(params: params)
+        } else {
+            U3ImRequestsInbox(state: state)
         }
     }
 }
@@ -62,7 +63,7 @@ struct U3ImRequestsInbox: View {
                     if offline { offlineBar }
                     switch phase {
                     case "loading":
-                        U3ImRequestsCardView(card: U3ImRequestsSamples.cards(for: "one")[0], depth: 0, disabled: true, actions: .none)
+                        U3ImRequestsCardView(card: .filler, depth: 0, disabled: true, actions: .none)
                             .redacted(reason: .placeholder)
                             .padding(.horizontal, CheinSpace.side + 4)
                             .padding(.top, CheinSpace.side + 2)
