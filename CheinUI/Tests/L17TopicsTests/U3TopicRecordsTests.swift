@@ -209,3 +209,85 @@ private func server(_ all: [U3TopicRecordsRun], calls: U3TopicRecordsCalls, fail
     #expect(day.text(english: true, currentYear: 2026) == "Dec 12")
     #expect(day.text(english: true, currentYear: 2027) == "Dec 12, 2026")
 }
+
+// MARK: - Review 12-22: ended runs, row text, account change, cancelled reads
+
+@Test func runEndedWithoutSuccessReadsEndedNotFinished() {
+    let ended = run(6, .ended)
+    #expect(ended.endingTitle == nil)
+    #expect(ended.isUnfinished == false)
+    #expect(U3TopicRecordsCopy.title(ended.endingTitle, ended: true, lang: .zh) == "本局结束")
+    #expect(U3TopicRecordsCopy.title(ended.endingTitle, ended: true, lang: .en) == "Ended")
+    #expect(U3TopicRecordsCopy.title("站台上的伞", ended: true, lang: .zh) == "站台上的伞")
+}
+
+@Test func playedRowUsesTheSingularForOneRun() {
+    #expect(U3TopicRecordsCopy.playedRow(1, more: false, lang: .en) == "I've played it 1 time")
+    #expect(U3TopicRecordsCopy.playedRow(3, more: false, lang: .en) == "I've played it 3 times")
+    #expect(U3TopicRecordsCopy.playedRow(20, more: true, lang: .en) == "I've played it 20+ times")
+    #expect(U3TopicRecordsCopy.playedRow(3, more: false, lang: .zh) == "我走过 3 次")
+}
+
+@Test func cancelledReadsAreNotFailures() {
+    #expect(U3TopicRecordsSource.isCancellation(CancellationError()))
+    #expect(U3TopicRecordsSource.isCancellation(URLError(.cancelled)))
+    #expect(U3TopicRecordsSource.isCancellation(URLError(.notConnectedToInternet)) == false)
+}
+
+@MainActor @Test func storeIgnoresACancelledRead() async {
+    let store = U3TopicRecordsStore(topicID: 12, source: .script(U3TopicRecordsScript(
+        history: { _ in throw URLError(.cancelled) },
+        card: { _ in throw URLError(.cancelled) })))
+    await store.start()
+    #expect(store.phase == .loading)
+}
+
+/// A server whose answer depends on who is signed in.
+private actor U3TopicRecordsAccount {
+    var signedIn = false
+    func signIn() { signedIn = true }
+}
+
+@MainActor @Test func reloadAfterSignInReplacesTheSignedOutState() async {
+    let account = U3TopicRecordsAccount()
+    let all = runs(from: 30, count: 3)
+    let store = U3TopicRecordsStore(topicID: 12, source: .script(U3TopicRecordsScript(
+        history: { _ in
+            guard await account.signedIn else { throw U3TopicRecordsFailure.signedOut }
+            return U3TopicRecordsPage(runs: all, hasMore: false)
+        },
+        card: { _ in U3TopicRecordsCard(title: nil, summary: nil) })))
+    await store.start()
+    #expect(store.phase == .signedOut)
+    await account.signIn()
+    await store.reload()
+    #expect(store.phase == .loaded)
+    #expect(store.list.count == 3)
+}
+
+@MainActor @Test func reloadDropsTheRunsOfTheOldAccount() async {
+    let calls = U3TopicRecordsCalls()
+    let store = U3TopicRecordsStore(topicID: 12, source: .script(server(runs(from: 500, count: 30), calls: calls)))
+    await store.start()
+    await store.loadMore()
+    #expect(store.list.count == 30)
+    await store.reload()
+    #expect(store.list.count == 20)
+    #expect(await calls.cursors == [nil, 481, nil])
+}
+
+@MainActor @Test func refreshAfterTheGameShowsTheFinishedRun() async {
+    let account = U3TopicRecordsAccount() // reused as "the run was finished in the game"
+    let store = U3TopicRecordsStore(topicID: 12, source: .script(U3TopicRecordsScript(
+        history: { _ in
+            let done = await account.signedIn
+            return U3TopicRecordsPage(runs: [run(9, done ? .titled("末班车没有停") : .unfinished), run(8, .finished)], hasMore: false)
+        },
+        card: { _ in U3TopicRecordsCard(title: nil, summary: nil) })))
+    await store.start()
+    #expect(store.list.runs.first?.isUnfinished == true)
+    await account.signIn()
+    await store.refresh()
+    #expect(store.list.runs.allSatisfy { !$0.isUnfinished })
+    #expect(store.list.runs.first?.endingTitle == "末班车没有停")
+}

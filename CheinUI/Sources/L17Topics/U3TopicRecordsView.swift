@@ -51,6 +51,8 @@ struct U3TopicRecordsTheme: Equatable {
 struct U3TopicRecordsOpen: Hashable, Identifiable {
     let sessionID: Int
     let title: String?
+    /// The run ended without success (本局结束 when the card has no title).
+    var ended = false
     var id: Int { sessionID }
 }
 
@@ -92,6 +94,9 @@ struct U3TopicRecordsView: View {
     @State private var opened: U3TopicRecordsOpen?
     @State private var playing: U3TopicRecordsPlay?
     @State private var titleShown = false
+    /// A game was opened from here (接着走, or 再走一次 on a record): read the runs again on the way back.
+    @State private var needsRefresh = false
+    @Environment(\.cheinMe) private var me
     @Namespace private var zoom
     private let theme: U3TopicRecordsTheme
 
@@ -134,10 +139,17 @@ struct U3TopicRecordsView: View {
         .l17HidesTabBar()
         .task { await store.start() }
         .navigationDestination(item: $opened) { open in
-            U3TopicRecordsRecordView(theme: theme, sessionID: open.sessionID, titleHint: open.title, state: "normal", session: $session)
+            U3TopicRecordsRecordView(theme: theme, sessionID: open.sessionID, titleHint: open.title, ended: open.ended, state: "normal",
+                                     session: $session, onReplay: { needsRefresh = true })
                 .modifier(U3TopicRecordsZoomDestination(id: open.sessionID, namespace: zoom))
         }
         .navigationDestination(item: $playing) { play in play.page }
+        // Back from the game or from a record that started a replay: the open run may be finished, a new one may exist.
+        .onChange(of: playing == nil) { _, back in if back { refreshIfNeeded() } }
+        .onChange(of: opened == nil) { _, back in if back { refreshIfNeeded() } }
+        .onAppear { refreshIfNeeded() }
+        // Signed in on the login page, signed out, or another account: drop what is shown and read again.
+        .onChange(of: me) { _, _ in Task { await store.reload() } }
         .animation(CheinMotion.push, value: store.list)
         .animation(CheinMotion.glass, value: store.phase)
     }
@@ -199,13 +211,13 @@ struct U3TopicRecordsView: View {
             .accessibilityHint(text(L17Copy("回到游戏", "Back into the game")))
             .padding(.horizontal, CheinSpace.side)
         } else {
-            Button { opened = U3TopicRecordsOpen(sessionID: run.sessionID, title: run.endingTitle) } label: {
+            Button { opened = U3TopicRecordsOpen(sessionID: run.sessionID, title: run.endingTitle, ended: run.outcome == .ended) } label: {
                 U3TopicRecordsRunCard(run: run)
             }
             .buttonStyle(.cheinCard)
             .modifier(U3TopicRecordsZoomSource(id: run.sessionID, namespace: zoom))
             .contextMenu {
-                Button { opened = U3TopicRecordsOpen(sessionID: run.sessionID, title: run.endingTitle) } label: {
+                Button { opened = U3TopicRecordsOpen(sessionID: run.sessionID, title: run.endingTitle, ended: run.outcome == .ended) } label: {
                     Label(text(L17Copy("打开这一次", "Open this run")), systemImage: "doc.text")
                 }
             }
@@ -232,11 +244,18 @@ struct U3TopicRecordsView: View {
 
     /// 接着走: the app's game page for this theme when the provider has one, else the play route.
     private func play(_ run: U3TopicRecordsRun) {
+        needsRefresh = true
         if let page = store.source.playPage(topicID: theme.serverID) {
             playing = U3TopicRecordsPlay(page: page)
         } else {
             session.go(CheinLink.to("play-session"), params: ["topic": String(theme.serverID), "session": String(run.sessionID)])
         }
+    }
+
+    private func refreshIfNeeded() {
+        guard needsRefresh, playing == nil, opened == nil else { return }
+        needsRefresh = false
+        Task { await store.refresh() }
     }
 
     private func text(_ copy: CheinCopy) -> String { copy.text(lang) }
@@ -330,7 +349,7 @@ struct U3TopicRecordsRunCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             meta
-            Text(U3TopicRecordsCopy.title(run.endingTitle, lang: lang))
+            Text(U3TopicRecordsCopy.title(run.endingTitle, ended: run.outcome == .ended, lang: lang))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.leading)
@@ -371,9 +390,17 @@ struct U3TopicRecordsRunCard: View {
 }
 
 enum U3TopicRecordsCopy {
-    /// The ending's name; 走完了 when the server sent none.
-    static func title(_ ending: String?, lang: CheinLang) -> String {
-        ending ?? L17Copy("走完了", "Finished").text(lang)
+    /// The ending's name; when the server sent none, 走完了 for a success and 本局结束 for a run that ended without one.
+    static func title(_ ending: String?, ended: Bool = false, lang: CheinLang) -> String {
+        if let ending { return ending }
+        return (ended ? L17Copy("本局结束", "Ended") : L17Copy("走完了", "Finished")).text(lang)
+    }
+
+    /// 我走过 3 次 / I've played it 3 times (1 time; a plus while more pages may exist).
+    static func playedRow(_ count: Int, more: Bool, lang: CheinLang) -> String {
+        let plus = more ? "+" : ""
+        if lang == .en { return count == 1 && !more ? "I've played it 1 time" : "I've played it \(count)\(plus) times" }
+        return "我走过 \(count)\(plus) 次"
     }
 
     /// Neutral text that only gives the grey loading bars their length.
@@ -459,21 +486,30 @@ struct U3TopicRecordsEntryRow: View {
     let topicLaneID: String
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
-    @State private var count: String?
+    @Environment(\.cheinMe) private var me
+    /// The number of runs (and whether more pages may exist); the text follows the app language.
+    @State private var count: (value: Int, more: Bool)?
+
+    private struct Key: Equatable {
+        let topic: String
+        let me: CheinMe?
+    }
 
     var body: some View {
         // A stack, not a Group: a Group without children never starts its task, so the row would never load.
         VStack(spacing: 0) {
             if let count {
-                CheinPaperRow(count, separator: 70, action: {
+                let text = U3TopicRecordsCopy.playedRow(count.value, more: count.more, lang: lang)
+                CheinPaperRow(text, separator: 70, action: {
                     session.go(CheinLink.to("topic-records"), params: ["id": topicLaneID])
                 }) {
                     CheinPaperLeadIcon("clock.arrow.circlepath")
                 }
-                .accessibilityLabel(Text(count))
+                .accessibilityLabel(Text(text))
             }
         }
-        .task(id: topicLaneID) { await load() }
+        // Another account (or none) reads its own runs.
+        .task(id: Key(topic: topicLaneID, me: me)) { await load() }
     }
 
     private func load() async {
@@ -484,7 +520,6 @@ struct U3TopicRecordsEntryRow: View {
         guard let page = try? await source.history(topicID: theme.serverID, before: nil), !page.runs.isEmpty else { count = nil; return }
         var list = U3TopicRecordsList()
         list.apply(page)
-        let plus = list.hasMore ? "+" : ""
-        count = lang == .en ? "I've played it \(list.count)\(plus) times" : "我走过 \(list.count)\(plus) 次"
+        count = (list.count, list.hasMore)
     }
 }

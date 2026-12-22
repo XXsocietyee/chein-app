@@ -89,6 +89,11 @@ struct U3TopicRecordsScript: Sendable {
         return nil
     }
 
+    /// Leaving the page during a read cancels it: not a failure to show.
+    nonisolated static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
     static func failure(_ error: Error) -> U3TopicRecordsFailure {
         if let known = error as? U3TopicRecordsFailure { return known }
         if let code = (error as? URLError)?.code, [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed].contains(code) {
@@ -130,6 +135,17 @@ struct U3TopicRecordsScript: Sendable {
         await loadFirst()
     }
 
+    /// Another account (or none): drop the runs shown and read the first page again.
+    func reload() async {
+        guard topicID > 0, !frozen else { return }
+        if case .unavailable = source { return }
+        list = U3TopicRecordsList()
+        offline = false
+        moreFailed = false
+        phase = .loading
+        await loadFirst()
+    }
+
     func retry() async {
         phase = .loading
         await loadFirst()
@@ -145,7 +161,7 @@ struct U3TopicRecordsScript: Sendable {
             offline = false
             moreFailed = false
             phase = fresh.isEmpty ? .empty : .loaded
-        } catch is CancellationError {
+        } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
             take(U3TopicRecordsSource.failure(error), first: list.isEmpty)
@@ -165,7 +181,7 @@ struct U3TopicRecordsScript: Sendable {
         do {
             let page = try await source.history(topicID: topicID, before: list.cursor)
             list.apply(page)
-        } catch is CancellationError {
+        } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
             take(U3TopicRecordsSource.failure(error), first: false)
@@ -181,7 +197,7 @@ struct U3TopicRecordsScript: Sendable {
             list = fresh
             offline = false
             phase = fresh.isEmpty ? .empty : .loaded
-        } catch is CancellationError {
+        } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
             take(U3TopicRecordsSource.failure(error), first: true)
@@ -249,11 +265,15 @@ struct U3TopicRecordsScript: Sendable {
 
     func load() async {
         guard sessionID > 0 else { phase = .unavailable; return }
+        if case .unavailable = source { phase = .unavailable; return }
+        guard !frozen else { return }
         phase = .loading
+        card = nil
+        replay = .hidden
         do {
             card = try await source.card(sessionID: sessionID)
             phase = .loaded
-        } catch is CancellationError {
+        } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
             switch U3TopicRecordsSource.failure(error) {

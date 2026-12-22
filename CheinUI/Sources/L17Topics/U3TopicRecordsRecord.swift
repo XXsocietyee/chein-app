@@ -44,14 +44,22 @@ struct U3TopicRecordsRecordView: View {
     @State private var playing: U3TopicRecordsPlay?
     @State private var titleShown = false
     @State private var failTick = 0
+    @Environment(\.cheinMe) private var me
     private let theme: U3TopicRecordsTheme
     /// The ending's name from the list row, shown while the card loads.
     private let titleHint: String?
+    /// The run ended without success: 本局结束 when the card has no title.
+    private let ended: Bool
+    /// The server confirmed a replay (the list reads its runs again when it is back on screen).
+    private let onReplay: (() -> Void)?
 
-    init(theme: U3TopicRecordsTheme, sessionID: Int, titleHint: String?, state: String, session: Binding<L17Session>) {
+    init(theme: U3TopicRecordsTheme, sessionID: Int, titleHint: String?, ended: Bool = false, state: String,
+         session: Binding<L17Session>, onReplay: (() -> Void)? = nil) {
         _session = session
         self.theme = theme
         self.titleHint = titleHint
+        self.ended = ended
+        self.onReplay = onReplay
         _store = StateObject(wrappedValue: U3TopicRecordsCardStore.make(state: state, topicID: theme.serverID, sessionID: sessionID))
     }
 
@@ -64,11 +72,11 @@ struct U3TopicRecordsRecordView: View {
         #endif
         let title = params["title"].flatMap { $0.isEmpty ? nil : $0 }
         self.init(theme: U3TopicRecordsTheme(params: params), sessionID: sessionID, titleHint: title,
-                  state: session.wrappedValue.pageState, session: session)
+                  ended: params["ended"] == "1", state: session.wrappedValue.pageState, session: session)
     }
 
     private var endingTitle: String {
-        if store.phase == .loaded { return U3TopicRecordsCopy.title(store.card?.title, lang: lang) }
+        if store.phase == .loaded { return U3TopicRecordsCopy.title(store.card?.title, ended: ended, lang: lang) }
         return titleHint ?? ""
     }
 
@@ -113,6 +121,8 @@ struct U3TopicRecordsRecordView: View {
         }
         .l17BottomBar { replayBar }
         .task { await store.start() }
+        // Signed in on the login page, signed out, or another account: read this run again (or show 登录).
+        .onChange(of: me) { _, _ in Task { await store.load() } }
         .alert(text(L17Copy("再走一次？", "Play again?")), isPresented: $asksReplay) {
             Button(text(L17Copy("再走一次", "Play again"))) { Task { await replay() } }
             Button(text(L17Copy("取消", "Cancel")), role: .cancel) {}
@@ -287,6 +297,7 @@ struct U3TopicRecordsRecordView: View {
 
     private func replay() async {
         if await store.startReplay() {
+            onReplay?()
             if let page = store.source.playPage(topicID: theme.serverID) {
                 playing = U3TopicRecordsPlay(page: page)
             } else {

@@ -11,8 +11,10 @@ import Foundation
 public enum U3TopicRecordsOutcome: Sendable, Hashable {
     /// `result.title` from the server: the ending reached.
     case titled(String)
-    /// A result without a title (`success`, or a `reason` without a title): shown as 走完了.
+    /// A successful result without a title: shown as 走完了.
     case finished
+    /// A result without success and without a title (a `reason`): shown as 本局结束, as the old screen did.
+    case ended
     /// No result yet: the run is still open (还没走完, 接着走).
     case unfinished
 }

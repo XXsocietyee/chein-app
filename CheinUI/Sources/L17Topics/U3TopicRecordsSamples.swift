@@ -25,7 +25,7 @@ enum U3TopicRecordsSamples {
         let untitled = i % 7 == 3
         let day = Calendar(identifier: .gregorian).date(byAdding: .day, value: -3 * i, to: DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 11, day: 20).date ?? Date()) ?? Date()
         let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
-        return U3TopicRecordsRun(sessionID: 1030 - i, scene: scenes[i % 3], outcome: untitled ? .finished : .titled(endings[i % 3]),
+        return U3TopicRecordsRun(sessionID: 1030 - i, scene: scenes[i % 3], outcome: untitled ? (i == 10 ? .ended : .finished) : .titled(endings[i % 3]),
                                  summary: untitled ? nil : "雨停以前，没有人回来拿。",
                                  endedOn: U3TopicRecordsDay(year: parts.year ?? 2026, month: parts.month ?? 11, day: parts.day ?? 1))
     }
