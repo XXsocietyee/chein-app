@@ -26,6 +26,33 @@ import QuestifyCore
 
     var l19SignedIn: Bool { session?.isSignedIn ?? false }
 
+    /// O5: in memory only; a change drops the open run (L19Session.accountSwitched). Never logged or sent.
+    var l19AccountKey: String? {
+        guard let session, session.isSignedIn, let account = session.account else { return nil }
+        return "\(account.id):\(account.effectiveRole)"
+    }
+
+    /// O5: only the player's tap gets here, and only when the runtime verified the readback
+    /// (`canRetryExactBranch`): the same journaled action id is sent again, never a new one.
+    func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome {
+        guard let session, let runtime = session.playExperience(for: Self.core(scope)) else { return .unavailable(.notOpen) }
+        guard runtime.canRetryExactBranch else { return .pending(Self.read(runtime, scope: scope)) }
+        await runtime.retryExactBranchAfterReadback()
+        if let failed = Self.failure(runtime, stationID: runtime.submitRecovery?.nodeID ?? 0) {
+            return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
+        }
+        if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
+        return Self.read(runtime, scope: scope).map(L19CommandOutcome.confirmed) ?? .pending(nil)
+    }
+
+    /// O5: pause a running city-orientation clock (durable pause record); the completion journal stays as it is.
+    func l19SaveAndExit(scope: L19PlayScope) async -> Bool {
+        guard let session, let runtime = session.playExperience(for: Self.core(scope)) else { return true }
+        guard runtime.canManageRun, runtime.clock.phase == .running else { return true }
+        await runtime.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Int64(Date().timeIntervalSince1970 * 1000))
+        return !runtime.remoteRunSaveFailed
+    }
+
     func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> {
         guard let session, scope.id > 0 else { return .empty }
         let core = Self.core(scope)
@@ -309,6 +336,8 @@ import QuestifyCore
                 needsArrival: task == .answer && (node.needScan == true || node.needGPS == true),
                 arrived: node.arrived == true,
                 kit: Self.needsStationPage(node, task: task, mode: result.mode),
+                closed: Self.closedReason(node) != nil,
+                closedReason: Self.closedReason(node) ?? "",
                 fork: result.mode == 1 && Self.hasBranchKit(node),
                 chapterID: node.chapterID
             )
@@ -342,6 +371,8 @@ import QuestifyCore
             activityID: activityID,
             canSubmit: runtime.map(Self.writesGranted) ?? false,
             submission: runtime.flatMap(Self.submission),
+            retryAllowed: runtime?.canRetryExactBranch ?? false,
+            contentVersion: runtime?.contentVersion,
             narrations: result.chapters.compactMap { L19ChapterNarration(id: $0.id, title: Self.trimmed($0.name) ?? "", rawURL: $0.audioURL) },
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
@@ -358,6 +389,14 @@ import QuestifyCore
         }
         guard case .object(let fields) = value, case .object(let branch)? = fields["branch"], case .bool(true)? = branch["enabled"] else { return false }
         return true
+    }
+
+
+    /// O5: the server's 已打烊 / closed open state or a weather lock; nil when the place is open or unknown.
+    static func closedReason(_ node: PlayNode) -> String? {
+        if node.weatherLocked == true { return Self.trimmed(node.lockReason) ?? "" }
+        if case .off(let text)? = PlayOpenState.resolve(openStatus: node.openStatus, businessTime: node.businessTime) { return text }
+        return nil
     }
 
     /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and
@@ -412,6 +451,7 @@ import QuestifyCore
         L19LaunchLook.installFromArguments()
         if L19FixtureWorld.launchRequested, L19FixtureWorld.installFromBundle(.main) { return }
         #endif
-        CheinData.register(L19GamesData.self, L19GamesLive(session: session))
+        CheinData.register(L19GamesData.self, L19GamesUsage(L19GamesLive(session: session), owner: { [weak session] in session?.account?.id },
+                                                            record: { [weak session] in session?.recordUsage($0) }))
     }
 }

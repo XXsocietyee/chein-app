@@ -206,6 +206,14 @@ import QuestifyCore
         }
     }
 
+    /// Signed out, or another account: the ticket countdown, the run and the story card belong to the previous account.
+    func accountChanged() {
+        for kind in Array(running.keys) { end(kind: kind, key: nil, last: nil) }
+        let shown = recentlyEnded.values.map(\.activity) + Activity<QuestLiveActivityAttributes>.activities
+        recentlyEnded = [:]; playContext = nil; lastNextStop = nil
+        for activity in shown { Task { await activity.end(nil, dismissalPolicy: .immediate) } }
+    }
+
     /// An event countdown goes stale at the session start (the views then read 已开始); runs never go stale.
     private func staleDate(_ content: QuestLiveActivityContent, kind: QuestLiveActivityKind) -> Date? {
         kind == .event ? content.startsAt : nil

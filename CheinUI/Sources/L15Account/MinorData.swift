@@ -92,7 +92,8 @@ public struct L15GuardianInvite: Sendable, Hashable {
 /// The app registers this once the backend has the age / guardian routes (kit request in the PR).
 @MainActor public protocol L15MinorData: AnyObject {
     var isSignedIn: Bool { get }
-    /// #42: false until the legal text carries the 14–17 guardian band.
+    /// #42: false until the legal text carries the 14–17 guardian band. Defaults to the per-market age policy
+    /// (`CheinAgeGate.current.guardianFlowOpen`: CN and teen access on), so it stays false in phase 1.
     var guardianFlowOpen: Bool { get }
     func minorStatus() async -> CheinLoad<L15MinorStatus>
     func minorSaveBirthDate(_ birth: L15BirthDate) async -> Bool
@@ -101,6 +102,10 @@ public struct L15GuardianInvite: Sendable, Hashable {
     func guardianRevoke(id: String) async -> Bool
     func childReadCode(_ code: String) async -> CheinLoad<L15GuardianInvite>
     func childConfirm(code: String) async -> Bool
+}
+
+public extension L15MinorData {
+    var guardianFlowOpen: Bool { CheinAgeGate.current.guardianFlowOpen }
 }
 
 @MainActor enum L15MinorSource {

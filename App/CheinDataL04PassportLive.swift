@@ -34,16 +34,13 @@ import L04Passport
     func l04Summary() async -> CheinLoad<L04LiveSummary> {
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
         do {
+            async let growthRead = growthOverview(session)
             let value: RoamPassportServerSummary = try await session.roamPassportHistoryReader.summary()
             let kilometers: Double? = value.distanceM.map { Double($0) / 1000 }
             // 连续漫游 / Lv / EXP come from the growth center (成长中心); a failed read leaves them nil.
-            var center: GrowthCenterRecord?
-            var progress: GrowthPlayProgress?
-            let growth = session.growthCenterReader
-            if growth.isAuthenticated, let overview = try? await growth.overview() {
-                center = overview.center.value
-                progress = overview.progress.value
-            }
+            let overview: GrowthCenterOverview? = await growthRead
+            let center: GrowthCenterRecord? = overview?.center.value
+            let progress: GrowthPlayProgress? = overview?.progress.value
             return .loaded(L04LiveSummary(trips: Self.clamp(value.trips), shops: value.shops.map { Self.clamp($0) },
                                           days: value.days.map { Self.clamp($0) }, kilometers: kilometers,
                                           streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
@@ -52,6 +49,12 @@ import L04Passport
         } catch {
             return .failed(message: Self.describe(error))
         }
+    }
+
+    private func growthOverview(_ session: AppSession) async -> GrowthCenterOverview? {
+        let growth = session.growthCenterReader
+        guard growth.isAuthenticated else { return nil }
+        return try? await growth.overview()
     }
 
     // MARK: 漫游记录
@@ -92,11 +95,13 @@ import L04Passport
     private static func serverHistory(_ reader: RoamPassportHistoryReader) async -> Result<[RoamPassportHistoryFact], Error>? {
         guard reader.isConfigured else { return nil }
         var facts: [RoamPassportHistoryFact] = []
+        var seen = Set<String>()
         var before: String? = nil
         do {
             for _ in 0..<10 {
                 let page: RoamPassportHistoryPage = try await reader.page(before: before)
-                facts += page.items
+                // A walk repeated across a page boundary is one walk (one row, counted once).
+                facts += page.items.filter { seen.insert($0.sessionID).inserted }
                 guard page.hasMore, let next = page.nextBefore else { break }
                 before = next
             }
@@ -441,7 +446,7 @@ import L04Passport
     func l04CityStampExchange(stampID: Int) async -> L04LiveStampExchange {
         guard let session else { return .failed(message: Self.saveFailedText) }
         guard session.account != nil else { return .signedOut }
-        guard RoamExperienceCapabilities.stampExchange else { return .failed(message: "暂未开放 / Not available yet") }
+        guard RoamExperienceCapabilities.stampExchange else { return .failed(message: cheinLiveText("chein.live.notAvailable")) }
         do {
             let receipt: RoamStampExchangeReceipt = try await session.exchangeStamp(givenStampID: stampID)
             let slip = RoamStampSlip(receipt)
@@ -461,7 +466,7 @@ import L04Passport
         let writer = RoamSharePhotoLibraryWriter()
         var status: RoamSharePhotoSaveState.Authorization = writer.authorizationStatus()
         if case .notDetermined = status { status = await writer.requestAuthorization() }
-        guard case .authorized = status else { return .failed(message: "没有相册权限 / No Photos access") }
+        guard case .authorized = status else { return .failed(message: cheinLiveText("chein.live.photos.noAccess")) }
         do {
             let (data, response) = try await URLSession.shared.data(from: url)
             guard (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) else {
@@ -474,25 +479,25 @@ import L04Passport
         }
     }
 
-    private static let saveFailedText = "没存进去，请重试 / Couldn't save it. Please retry"
+    private static var saveFailedText: String { cheinLiveText("chein.live.save.failed") }
 
     private static func clamp(_ value: Int64) -> Int {
         value > Int64(Int.max) ? Int.max : Int(value)
     }
 
-    private static let signInText = "登录后查看 / Sign in to view"
+    private static var signInText: String { cheinLiveText("chein.live.signInToView") }
 
     private static func describe(_ issue: RoamPrivateToolIssue) -> String {
         switch issue {
         case .signInRequired: return signInText
-        case .notConfigured: return "暂未开放 / Not available yet"
-        case .changedContext: return "账号已切换 / Account changed"
-        case .writesDisabled: return "暂不能修改 / Changes are off"
-        case .outcomeUnknown, .pendingFirst: return "结果未确认 / Result not confirmed"
-        case .rejected(let message): return message ?? "未通过 / Not accepted"
-        case .invalidDraft: return "日期不可用 / Dates not valid"
-        case .expired: return "已过期 / Expired"
-        case .readFailed: return "读取失败 / Could not load"
+        case .notConfigured: return cheinLiveText("chein.live.notAvailable")
+        case .changedContext: return cheinLiveText("chein.live.accountChanged")
+        case .writesDisabled: return cheinLiveText("chein.live.changesOff")
+        case .outcomeUnknown, .pendingFirst: return cheinLiveText("chein.live.resultUnconfirmed")
+        case .rejected(let message): return message ?? cheinLiveText("chein.live.notAccepted")
+        case .invalidDraft: return cheinLiveText("chein.live.datesInvalid")
+        case .expired: return cheinLiveText("chein.live.expired")
+        case .readFailed: return cheinLiveText("chein.live.loadFailed")
         }
     }
 
@@ -506,11 +511,11 @@ import L04Passport
         if let api = error as? APIError {
             switch api {
             case .unauthorized: return signInText
-            case .notConfigured: return "暂未开放 / Not available yet"
-            default: return "读取失败 / Could not load"
+            case .notConfigured: return cheinLiveText("chein.live.notAvailable")
+            default: return cheinLiveText("chein.live.loadFailed")
             }
         }
-        return "读取失败 / Could not load"
+        return cheinLiveText("chein.live.loadFailed")
     }
 }
 

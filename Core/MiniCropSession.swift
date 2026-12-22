@@ -166,7 +166,7 @@ public enum CropPageModel {
     public static func dimensionText(_ value: Double?) -> String {
         guard let value, value.isFinite else { return unknownDisplay }
         if value == 0 { return "0" }
-        if value == value.rounded(), value >= Double(Int.min), value <= Double(Int.max) {
+        if value == value.rounded(), value >= Double(Int.min), value < Double(Int.max) {
             return String(Int(value))
         }
         return String(value)

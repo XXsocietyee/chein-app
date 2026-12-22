@@ -49,20 +49,25 @@ import UIKit
     /// album total, else the device count) and the growth-center level (AccountView hero), else the account level.
     func settingsPassport() async -> L15SettingsPassport? {
         guard let account = session.account, account.id > 0 else { return nil }
-        var level: Int? = account.level > 0 ? account.level : nil
-        let growth = session.growthCenterReader
-        if growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() {
-            level = overview.center.value?.level ?? overview.progress.value?.level ?? level
-        }
-        var stamps: Int?
-        let album = session.roamAlbumMetadataReader
-        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) {
-            stamps = page.total
-        } else if let records = try? session.roamExperienceReader.history() {
-            stamps = try? RoamPassportHome(records: records).stamps
-        }
+        async let growthLevel = passportLevel()
+        async let stampCount = passportStamps()
+        let level: Int? = await growthLevel ?? (account.level > 0 ? account.level : nil)
+        let stamps: Int? = await stampCount
         let avatar = account.avatar.trimmingCharacters(in: .whitespacesAndNewlines)
         return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar)
+    }
+
+    private func passportLevel() async -> Int? {
+        let growth = session.growthCenterReader
+        guard growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() else { return nil }
+        return overview.center.value?.level ?? overview.progress.value?.level
+    }
+
+    private func passportStamps() async -> Int? {
+        let album = session.roamAlbumMetadataReader
+        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) { return page.total }
+        guard let records = try? session.roamExperienceReader.history() else { return nil }
+        return try? RoamPassportHome(records: records).stamps
     }
 
     private func text(_ key: String) -> String {
@@ -252,8 +257,10 @@ import UIKit
     }
 
     /// MP disagreePrivacy: clears the stored choice; browsing stays available.
+    /// Withdrawing also ends the location sessions that are running.
     func privacyDecline() {
         UsageConsentEnvironment.policy.decline()
+        UsageConsentLocationGate.stopSessions()
     }
 
     func privacySettings() async -> L15SettingsPrivacy {
@@ -396,10 +403,9 @@ import UIKit
             let owner = club.isOwner || ownedIDs.contains(club.id)
             guard owner || adminIDs.contains(club.id) else { continue }
             let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let shown = name.isEmpty ? "俱乐部" : "俱乐部「\(name)」"
             reasons.append(owner
-                ? "你是\(shown)的主理人，请先转让俱乐部后再申请注销"
-                : "你是\(shown)的管理员，请先卸任管理员后再申请注销")
+                ? (name.isEmpty ? cheinLiveText("chein.live.deregister.host") : cheinLiveText("chein.live.deregister.hostNamed \(name)"))
+                : (name.isEmpty ? cheinLiveText("chein.live.deregister.admin") : cheinLiveText("chein.live.deregister.adminNamed \(name)")))
         }
         return reasons
     }

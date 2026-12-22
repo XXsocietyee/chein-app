@@ -15,6 +15,8 @@ struct L01OpenIntake: ViewModifier {
                 // 登录 page) used to replay the stale cold-launch 活动详情 over 登录 on every tap.
                 guard outerFrame == nil, let request, request.consume() else { return }
                 session.closeSheets()
+                // QA-290: a DEBUG `--open-page id?state=…` / `chein://page/id?state=…` opens the page in that state.
+                if let state = request.params["state"], !state.isEmpty { session.setState(request.page, state) }
                 session.open(request.page, params: request.params)
             }
             // The outermost shell owns frame pages for every lane inside it; a nested shell keeps the outer one.

@@ -76,7 +76,7 @@ let package = Package(
         .testTarget(name: "L18PublishTests", dependencies: ["L18Publish"], path: "Tests/L18PublishTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L19Games", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L19Games", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L19GamesTests", dependencies: ["L19Games"], path: "Tests/L19GamesTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L20Play", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets", "L19Games"], path: "Sources/L20Play", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L20Play", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets", "L19Games"], path: "Sources/L20Play", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L20PlayTests", dependencies: ["L20Play"], path: "Tests/L20PlayTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L21Collect", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L21Collect", exclude: ["pages.txt"], resources: [.copy("Stickers")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L21CollectTests", dependencies: ["L21Collect"], path: "Tests/L21CollectTests", swiftSettings: [.swiftLanguageMode(.v5)]),

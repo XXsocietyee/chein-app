@@ -34,8 +34,8 @@ struct L01RoamMapScreen: View {
             L01RoamMapArt()
                 .ignoresSafeArea()
                 .modifier(L01RoamCamCover(isPresented: camShown) { took in camDone(took) })
-            if shops {
-                // `.xcx-dim[data-state=map]`: tap the dimmed map to put the shop strip away.
+            if state == "shops" {
+                // Reference roam@shops-error keeps the map undimmed. `.xcx-dim[data-state=map]`: tap the dimmed map to put the shop strip away.
                 Button { go("map") } label: {
                     L01RoamWalkTone.dim
                         .ignoresSafeArea()
@@ -115,7 +115,8 @@ struct L01RoamMapScreen: View {
                     .foregroundStyle(L01RoamWalkTone.ink)
                 L01Text(CheinCopy(zh: "输入地址", en: "Enter an address"))
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.placeholder)
+                    // The pill is white, so the prompt takes the light side's placeholder ink.
+                    .foregroundStyle(CheinPalette.merchant.placeholder)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "line.3.horizontal.decrease")
@@ -438,7 +439,7 @@ struct L01RoamMapScreen: View {
         Button(action: action) {
             VStack(spacing: 7) {
                 Image(systemName: symbol)
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(L01RoamWalkTone.ink)
                     .frame(width: L01RoamWalkMetric.disc, height: L01RoamWalkMetric.disc)
                     .background(L01RoamWalkTone.paper, in: Circle())

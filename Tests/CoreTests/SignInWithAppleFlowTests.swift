@@ -125,13 +125,16 @@ final class SignInWithAppleFlowTests: XCTestCase {
     }
 
     func testMissingEntitlementOrAnotherMarketNeverSends() async {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let transport = SignInWithAppleFixtureTransport([(login, 200)])
         let missingEntitlement = flow(baseURL: example, entitlement: [])
         let unitedStates = flow(baseURL: example, market: .unitedStates)
         let denied = SignInWithAppleFlow(
             market: .china,
-            baseURL: "https://47.103.124.64/prod-api/",
-            approvedBaseURLs: [.china: ["https://47.103.124.64/prod-api/"]],
+            baseURL: "https://203.0.113.77/prod-api/",
+            approvedBaseURLs: [.china: ["https://203.0.113.77/prod-api/"]],
             verifiedCapabilities: [.signInWithApple],
             entitlementValues: SignInWithAppleEntitlement.requiredValues
         )
