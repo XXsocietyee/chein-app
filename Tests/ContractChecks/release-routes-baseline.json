@@ -1,3 +1,4 @@
 {
- "app_route_literals_not_on_master": 541
+ "app_route_literals_not_on_master": 544,
+ "reason": "+3 (541 -> 544): st-devices #718 names POST /api/session/devices/list, /revoke, /revoke-others, served by chengyin #470 (draft, not on master). Drop back by 3 once #470 is on master and server-routes-master.json is re-exported. #848 raises this count too: whichever lands later counts again."
 }
