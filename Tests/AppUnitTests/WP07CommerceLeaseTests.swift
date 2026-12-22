@@ -40,7 +40,7 @@ import XCTest
         XCTAssertEqual(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/product/activate"), .payment)
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/group-checkout/quote"))
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 345)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         ReleaseMoneyWriteSwitch.testDerivation = nil
         XCTAssertFalse(MPCommerceGate.purchasesEnabled)
         XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: "www.chengyinhub.com"), "owner 2026-12-01: v1 without IAP")

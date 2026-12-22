@@ -43,20 +43,23 @@ public struct ClubGapReply: Equatable, Sendable {
 
 public enum ClubGapPaths {
     public static let evidence = "api/club-compensation/quality/evidence"
-    public static let activityCancel = "api/club/activity/cancel"
-    public static let activityDetail = "api/club/activity/detail"
-    public static let activityJoin = "api/club/activity/join"
+    /// routes-remap-1219: waitlist, series, attendance and notice rows use the served event-ops and
+    /// event-notification routes (ApiClubEventOpsController, ApiClubEventNotificationController).
+    public static let activityCancel = "api/club/event-ops/waitlist/cancel"
+    public static let activityDetail = "api/club/event-ops/occurrence/status"
+    public static let activityJoin = "api/club/event-ops/waitlist/join"
     public static let channels = "api/club/channels"
-    public static let events = "api/club/events"
-    public static let checkin = "api/club/events/Checkin"
+    public static let events = "api/club/event-ops/series/list"
+    public static let checkin = "api/club/event-ops/attendance/correct"
     public static let proxyEnroll = "api/club/events/proxy-enroll"
-    public static let eventsSave = "api/club/events/save"
+    public static let eventsSave = "api/club/event-ops/series/create"
     public static let groupCode = "api/club/group-code"
     public static let groupCodeSave = "api/club/group-code/save"
-    public static let apply = "api/club/join-requests/apply"
+    /// routes-remap-1219: apply-to-join is `POST /api/club/join` `{id, joinMessage}` (ApiClubController.join).
+    public static let apply = "api/club/join"
     public static let lead = "api/club/lead"
-    public static let notices = "api/club/notices"
-    public static let noticesSend = "api/club/notices/send"
+    public static let notices = "api/club/event-notification/audience-counts"
+    public static let noticesSend = "api/club/event-notification/send"
     public static let post = "api/club/post"
     public static let postOperation = "api/club/post/operation"
     public static let postComment = "api/club/post/operation/comment"
@@ -185,9 +188,9 @@ public struct ClubGapSurface: Equatable, Sendable, Identifiable {
 
     public static let all: [ClubGapSurface] = [
         .init(path: ClubGapPaths.evidence, method: "POST", titleEN: "Quality evidence", titleZH: "质量证据", fields: ["clubId": .number(1), "topicId": .number(2), "dimension": .text("DELIVERY_SAFETY"), "evidenceHash": .text(String(repeating: "a", count: 64))]),
-        .init(path: ClubGapPaths.activityCancel, method: "POST", titleEN: "Cancel waitlist", titleZH: "取消候补", fields: ["activityId": .number(2)]),
+        .init(path: ClubGapPaths.activityCancel, method: "POST", titleEN: "Cancel waitlist", titleZH: "取消候补", fields: ["activityId": .number(2), "ticketId": .number(4)]),
         .init(path: ClubGapPaths.activityDetail, method: "POST", titleEN: "Activity status", titleZH: "场次状态", fields: ["clubId": .number(1), "activityId": .number(2)]),
-        .init(path: ClubGapPaths.activityJoin, method: "POST", titleEN: "Join waitlist", titleZH: "加入候补", fields: ["activityId": .number(2)]),
+        .init(path: ClubGapPaths.activityJoin, method: "POST", titleEN: "Join waitlist", titleZH: "加入候补", fields: ["activityId": .number(2), "ticketId": .number(4)]),
         .init(path: ClubGapPaths.channels, method: "POST", titleEN: "Club channels", titleZH: "俱乐部频道", fields: ["clubId": .number(1)]),
         .init(path: ClubGapPaths.events, method: "POST", titleEN: "Event series", titleZH: "活动系列", fields: ["clubId": .number(1)]),
         .init(path: ClubGapPaths.checkin, method: "POST", titleEN: "Correct attendance", titleZH: "更正出勤", fields: ["clubId": .number(1), "activityId": .number(2), "memberId": .number(3), "arrived": .flag(true), "expectedVersion": .number(0), "reason": .text("arrived"), "requestId": .text("req-1")]),

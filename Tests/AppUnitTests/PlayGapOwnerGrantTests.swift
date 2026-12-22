@@ -12,7 +12,7 @@ final class PlayGapOwnerGrantTests: XCTestCase {
     }
 
     func testGrantDoesNotRaiseTheContractBaseline() {
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 345)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home/return/restore"))  // B: 82eda3a66 marks the whole /api/native/ family backend-absent
