@@ -9,7 +9,7 @@ private final class Visit {}
     var visits = L19CityVisits()
     let visit = Visit()
     visits.opened(ObjectIdentifier(visit))
-    #expect(visits.closed(ObjectIdentifier(visit)))
+    #expect(visits.closed(ObjectIdentifier(visit)) == true)
     #expect(visits.closed(ObjectIdentifier(visit)) == false)
 }
 
