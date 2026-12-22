@@ -17,6 +17,14 @@ public enum L15Account {
         CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"])
+    ] + (CheinFeature.v4Review1219 ? v4ReviewPages : [])
+
+    /// v4 owner review 12-19 (proto/pages/member/zz-1219c-minor.js). Owned only while `CheinFeature.v4Review1219`
+    /// is on (Debug); a Release build does not list or route them.
+    public static let v4ReviewPages: [CheinPageSpec] = [
+        CheinPageSpec(id: "age-gate", title: "确认年龄", states: ["normal", "adult", "minor", "unknown", "submitting", "error"]),
+        CheinPageSpec(id: "minor-mode", title: "未成年模式", states: ["normal", "minor", "minor-none", "unknown", "loading"]),
+        CheinPageSpec(id: "guardian-auth", title: "监护授权", states: ["guardian", "guardian-code", "guardian-active", "child-enter", "code-invalid", "child-confirm", "child-active", "revoked", "loading", "signed-out"])
     ]
 }
 
@@ -149,6 +157,12 @@ struct AccountPageBody: View {
             LegalScreen(state: route.state, params: route.params)
         case "deregister":
             DeregisterScreen(state: route.state)
+        case "age-gate" where CheinFeature.v4Review1219:
+            AgeGateScreen(state: route.state)
+        case "minor-mode" where CheinFeature.v4Review1219:
+            MinorModeScreen(state: route.state)
+        case "guardian-auth" where CheinFeature.v4Review1219:
+            GuardianAuthScreen(state: route.state == "normal" ? "guardian" : route.state)
         default:
             ExternalPage(pageID: route.pageID, state: route.state, params: route.params)
         }
@@ -168,4 +182,9 @@ struct AccountPageBody: View {
 #Preview("privacy") { L15AccountScreen(pageID: "privacy") }
 #Preview("legal") { L15AccountScreen(pageID: "legal") }
 #Preview("deregister") { L15AccountScreen(pageID: "deregister") }
+#Preview("age-gate") { L15AccountScreen(pageID: "age-gate") }
+#Preview("age-gate · minor") { L15AccountScreen(pageID: "age-gate", state: "minor") }
+#Preview("minor-mode") { L15AccountScreen(pageID: "minor-mode") }
+#Preview("guardian-auth") { L15AccountScreen(pageID: "guardian-auth", state: "guardian") }
+#Preview("guardian-auth · child") { L15AccountScreen(pageID: "guardian-auth", state: "child-confirm", lang: .en) }
 #endif

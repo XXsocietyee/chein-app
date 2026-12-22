@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 
 public enum L13Orders {
     /// Page ids, titles, and states from the prototype registration in
@@ -25,6 +26,7 @@ public enum L13Orders {
             id: "order-detail",
             title: "订单详情",
             states: ["normal", "pending", "in-progress", "done", "expired", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "signed-out", "missing-param"]
+                + (CheinFeature.v4Review1219 ? ["invoice-ing", "invoice-blocked"] : [])
         ),
         CheinPageSpec(
             id: "refund",

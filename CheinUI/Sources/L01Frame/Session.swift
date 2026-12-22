@@ -536,6 +536,8 @@ final class L01Session: ObservableObject {
             return
         }
         open("me")
+        // v4 review 12-19 (proto core/roots.js login → age-gate): confirm the age right after signing in.
+        if CheinFeature.v4Review1219, CheinRoute.canOpen("age-gate") { open("age-gate") }
     }
 
     func deleteChannel(_ id: String) {
