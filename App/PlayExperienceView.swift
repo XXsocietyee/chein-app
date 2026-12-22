@@ -3463,6 +3463,8 @@ struct PlayLeadGatherAvatars: View {
                     opensHelp: opensHelp,
                     teamHelpGap: PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
+                // r17 #8: the station's D20 check (and its resend) runs here as on `SessionPlayRuntimeView`.
+                .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
             }
