@@ -544,6 +544,8 @@ struct AddressEditScreen: View {
         seeded = true
         let sample = L15ALive.data == nil && CheinData.showsSample("address-edit")
         if phase.hasPrefix("f-") {
+            // Prototype form samples: DEBUG only (`sample` is always false in Release; release sample-data gate).
+            #if DEBUG
             guard sample else { return }
             // proto st.v(filled, focused): f-focused types 林 into 姓名; f-filled / f-error / f-loading are filled.
             if phase == "f-focused" {
@@ -559,6 +561,7 @@ struct AddressEditScreen: View {
                 isDefault = true
                 phoneFlag = phase == "f-error"
             }
+            #endif
         } else if phase == "invalid" {
             name = ""
             phone = "1380000"
