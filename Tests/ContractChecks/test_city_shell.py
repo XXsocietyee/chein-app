@@ -92,11 +92,59 @@ class CityShell(unittest.TestCase):
         self.assertIn('gameClosed()', body(ios, 'static func dismantleUIView('))
         self.assertNotIn('gameClosed', body(code(BUTTON), 'struct L19CityChannelButton: View'))
 
-    def test_the_games_own_first_row_stays_below_the_bar(self):
-        inset = body(code(SHELL), 'private var barInset: CGFloat')
-        self.assertIn('CheinCityShellRules.hosts(model.pageID) ? CheinHit.minimum + CheinRadius.s : 0', inset)
-        self.assertIn('case "city-fog", "monopoly": return CheinHit.minimum + CheinRadius.s', inset)
-        self.assertEqual(code(SHELL).count('.padding(.top, barInset)'), 1)
+    def test_the_frame_is_the_approved_one(self):
+        # proto/pages/core/zz-games.js and dist/index.html `.gm-back`: the game fills the screen, one round back button over it
+        shell = code(SHELL)
+        inset = body(shell, 'private var barInset: CGFloat')
+        self.assertIn('model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0', inset)
+        self.assertEqual(shell.count('.padding(.top, barInset)'), 1)
+        self.assertIn('web.scrollView.topEdgeEffect.isHidden = true', shell)
+        frame = body(shell, 'private var frame: some View')
+        self.assertIn('floats: floatsBack, gameHasBack: orientGame && gameBack.now.ownBack && !gaveUp', frame)
+        # a bar over the game takes the taps of the game's own first row
+        self.assertIn('.toolbar(floatsBack ? .hidden : .automatic, for: .navigationBar)', frame)
+        close = body(code('CheinUI/Sources/L19Games/L19Chrome.swift'), 'struct L19RunClose: ViewModifier')
+        back = body(close, 'private var floatingBack: some View')
+        for word in ['if running, floats, !gameHasBack', 'CheinPaperGlassStyle()', '.padding(.leading, 12)', '.padding(.top, 56)']:
+            self.assertIn(word, back)
+        # the system's back swipe would close the game when a map is dragged
+        self.assertIn('.navigationBarBackButtonHidden(running)', close)
+
+    def test_one_back_arrow_at_a_time(self):
+        # the names the page script looks for exist in the owner's game; the script only reads the page
+        helper = code('CheinUI/Sources/L19Games/L19GameBack.swift')
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        self.assertIn("querySelectorAll('.tophd>.cb')", helper)
+        self.assertIn("class: 'cb ' + (cls || ''), onclick: on, 'aria-label': label", game)
+        arrows = re.findall(r"circleBtn\('back'", game)
+        rows = re.findall(r"h\('div', \{class: 'tophd(?: static)?'\}, circleBtn\('back'", game)
+        self.assertGreater(len(rows), 5)
+        self.assertEqual(len(arrows), len(rows), 'a back arrow of the game outside its first row')
+        self.assertIn("getElementById('side')", helper)
+        self.assertIn("side.classList.toggle('open')", game)
+        # the game hides its panel inside the app, so 'open' alone would hide the channel button for nothing
+        self.assertIn('html.embedded .side,', game)
+        self.assertIn('s.offsetHeight>0', helper)
+        self.assertRegex(game, r'\.sidebtn\{display:none;position:fixed;right:12px;bottom:calc\(96px \+ env\(safe-area-inset-bottom,0px\)\);width:46px;height:46px')
+        for word in ['.click(', 'innerHTML', 'style.', '.remove(', 'classList.add', 'classList.toggle', 'appendChild']:
+            self.assertNotIn(word, helper)
+        shell = code(SHELL)
+        self.assertEqual(shell.count('L19GameBackRelay.attach('), 2)
+        self.assertEqual(shell.count('L19GameBackRelay.detach('), 2)
+        self.assertEqual(shell.count('L19GameBackRelay.continued('), 2)
+
+    def test_the_channel_button_stands_over_the_games_own(self):
+        column = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'enum L19GameColumn')
+        for word in ['size: CGFloat = 46', 'trailing: CGFloat = 12', 'bottom: CGFloat = 96 + 46 + 10']:
+            self.assertIn(word, column)
+        # the 队伍 button stands in the same place in the same style: only one of the two is on screen
+        team = body(code('CheinUI/Sources/L19Games/L19TeamPanel.swift'), 'struct L19TeamPanelOverlay: View')
+        for place in [body(code(BUTTON), 'struct L19CityCorner: View'), team]:
+            for word in ['L19GameColumn.trailing', '.padding(.bottom, L19GameColumn.bottom)', 'alignment: .bottomTrailing', '.opacity(gameBack.now.panel ? 0 : 1)']:
+                self.assertIn(word, place)
+        for button in [body(code(BUTTON), 'struct L19CityChannelButton: View'), team]:
+            self.assertIn('.buttonStyle(CheinPaperGlassStyle())', button)
+            self.assertIn('.frame(width: L19GameColumn.size, height: L19GameColumn.size)', button)
 
     def test_the_close_rules_survive(self):
         shell = code(SHELL)
