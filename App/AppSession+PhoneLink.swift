@@ -18,7 +18,11 @@ extension AppSession {
                 guard let self, let old = expected.accountID else { return false }
                 let saved = try self.commitNewSession(result, expected: expected)
                 // The block list on this device belongs to the member who made it (same rule as signing out).
-                if saved, old != result.account.id { CheinBlocked.shared.replace([]) }
+                if saved, old != result.account.id {
+                    CheinBlocked.shared.replace([])
+                    // Story drafts, re-test plans and place checks that were never sent stay reachable.
+                    JoinedAccountLocalWork.move(from: old, to: result.account.id)
+                }
                 return saved
             },
             onSignInExpired: { [weak self] in self?.expireIfCurrentCredential($0) }
