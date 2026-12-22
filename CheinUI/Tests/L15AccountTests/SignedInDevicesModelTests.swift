@@ -96,3 +96,9 @@ private func device(_ id: String, _ name: String?, _ kind: SignedInDeviceKind, l
     #expect(outcome.stopped == nil)
     #expect(outcome.left == 0)
 }
+
+@Test func aListWithoutThisPhoneIsNotUsable() {
+    #expect(SignedInDevicesModel.isUsable([]) == false)
+    #expect(SignedInDevicesModel.isUsable([device("a", "iPhone 15", .app, last: nil)]) == false)
+    #expect(SignedInDevicesModel.isUsable([device("me", "iPhone 17", .app, last: nil, current: true)]))
+}

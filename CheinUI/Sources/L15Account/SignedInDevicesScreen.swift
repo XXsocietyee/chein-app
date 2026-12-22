@@ -409,9 +409,12 @@ struct SignedInDevicesScreen: View {
     private func apply(_ read: SignedInDevicesRead) {
         withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
             switch read {
-            case .loaded(let list):
+            case .loaded(let list) where SignedInDevicesModel.isUsable(list):
                 devices = list
                 phase = .loaded
+            case .loaded:
+                // No entry for this phone (an empty list included): couldn't load, with 重试.
+                if devices.isEmpty { phase = .failed } else { setLine(C("设备列表暂未更新", "Couldn't refresh your devices"), error: true) }
             case .signedOut:
                 phase = .signedOut
             case .unavailable:

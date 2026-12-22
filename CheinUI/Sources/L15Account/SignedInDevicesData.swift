@@ -107,6 +107,12 @@ public enum SignedInDevicesModel {
         return (current, rows)
     }
 
+    /// A list is usable only when it holds this phone: the session reading it is always signed in, so an empty list
+    /// or one without `current` is a bad answer and the page says it couldn't load (with 重试), never "no devices".
+    public static func isUsable(_ devices: [SignedInDevice]) -> Bool {
+        devices.contains(where: \.current)
+    }
+
     /// The number the settings row shows (this phone plus each row), as the design's 登录的设备 4.
     public static func rowCount(_ devices: [SignedInDevice]) -> Int {
         let parts = split(devices)
