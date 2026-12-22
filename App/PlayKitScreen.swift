@@ -550,13 +550,16 @@ private struct PlayKitScreenChrome: ViewModifier {
 /// to look around, think back to the story, or just answer from what they know.
 struct PlayKitAnswerSourceLabel: View {
     let source: PlayKitAnswerSource
-    let kind: PlayKitScreenKind
+    /// The accessibility id's last part: a screen kind, or a kit with its own page (`hangman`).
+    let identifier: String
+    init(source: PlayKitAnswerSource, kind: PlayKitScreenKind) { self.init(source: source, identifier: kind.rawValue) }
+    init(source: PlayKitAnswerSource, identifier: String) { self.source = source; self.identifier = identifier }
     var body: some View {
         Label(source.title, systemImage: source.systemImage)
             .font(.footnote)
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text(verbatim: source.accessibilityHint))
-            .accessibilityIdentifier("playkit.answerSource." + kind.rawValue)
+            .accessibilityIdentifier("playkit.answerSource." + identifier)
     }
 }
