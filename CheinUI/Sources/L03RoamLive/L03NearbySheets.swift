@@ -191,12 +191,6 @@ struct L03NearbyPlaceCard: View {
                 }
             }
         }
-        .confirmationDialog(navTitle, isPresented: $askNav, titleVisibility: .visible) {
-            Button(L03Text.apple.text(lang)) { onClose(); say(L03Text.openApple) }
-            Button(L03Text.amap.text(lang)) { onClose(); say(L03Text.openAmap) }
-            Button(L03Text.tencent.text(lang)) { onClose(); say(L03Text.openTencent) }
-            Button(L03Text.cancel.text(lang), role: .cancel) {}
-        }
     }
 
     private var navTitle: String {
@@ -336,6 +330,12 @@ struct L03NearbyPlaceCard: View {
             .padding(.top, L03Measure.tight)
             if showsGame {
                 CheinButton(L03Text.navigate.text(lang), kind: .secondary) { askNav = true }
+                    .confirmationDialog(navTitle, isPresented: $askNav, titleVisibility: .visible) {
+                        Button(L03Text.apple.text(lang)) { onClose(); say(L03Text.openApple) }
+                        Button(L03Text.amap.text(lang)) { onClose(); say(L03Text.openAmap) }
+                        Button(L03Text.tencent.text(lang)) { onClose(); say(L03Text.openTencent) }
+                        Button(L03Text.cancel.text(lang), role: .cancel) {}
+                    }
             }
         } else {
             footer

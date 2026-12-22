@@ -88,8 +88,17 @@ extension Font {
     }
 }
 
+extension View {
+    /// Text and symbols in a bar, in a segmented control or in an icon well of fixed size stop growing at xxxLarge, as
+    /// in the system's own bars. Buttons with such a label also show it large on a long press.
+    public func cheinBarText() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
 /// `.glass-btn` (44 pt circle) and `.a1-city` / `.a1-bellb` (capsule) on the A1 root bar: blur under a 55 % dark
 /// tint and a hairline. Functional toolbar layer only, never on cards.
+/// A glass button is part of a bar: its text stops growing at xxxLarge, like the system's own bars.
 public struct CheinPaperGlassStyle: ButtonStyle {
     public enum Shape { case circle, capsule }
     private let shape: Shape
@@ -100,6 +109,7 @@ public struct CheinPaperGlassStyle: ButtonStyle {
         let base = configuration.label
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(CheinPaper.ink)
+            .cheinBarText()
             .padding(.horizontal, shape == .capsule ? 14 : 0)
             .frame(minWidth: 44, minHeight: 44)
         return Group {
@@ -125,7 +135,8 @@ public struct CheinPaperGlassStyle: ButtonStyle {
 ///
 /// Behaviour is the system segmented control's: one selection; each segment is a button with `.isButton` and
 /// `.isSelected` for VoiceOver; `.selection` haptic on change; a spring thumb (a short fade under Reduce Motion);
-/// labels scale with Dynamic Type and wrap to two lines at accessibility sizes.
+/// labels scale up to xxxLarge, stay on one line and show large on a long press at accessibility sizes. From xLarge
+/// the segments are as wide as their labels need; a set that still does not fit scrolls sideways.
 ///
 /// The three initialisers are thin adapters over one body and differ only in how the selection is passed.
 /// `index:` keeps its built-in page side margin (主页 / 漫游 place it without padding of their own).
@@ -162,11 +173,23 @@ public struct CheinPaperSegmented: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { index in
-                segment(index)
+        Group {
+            if typeSize < .xLarge {
+                segments(whole: false)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    segments(whole: true)
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) { segments(whole: true) }
+                            .onAppear { proxy.scrollTo(selected, anchor: .center) }
+                            .onChange(of: selected) { _, index in
+                                withAnimation(CheinMotion.glass) { proxy.scrollTo(index, anchor: .center) }
+                            }
+                    }
+                }
             }
         }
+        .cheinBarText()
         .padding(2)
         .frame(minHeight: CheinPaperSegmentedMetric.track)
         .background(palette.systemFill, in: RoundedRectangle(cornerRadius: CheinPaperSegmentedMetric.trackRadius, style: .continuous))
@@ -176,7 +199,16 @@ public struct CheinPaperSegmented: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func segment(_ index: Int) -> some View {
+    /// `whole`: no label is shortened; the segments share what is left.
+    private func segments(whole: Bool) -> some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { index in
+                segment(index, whole: whole).id(index)
+            }
+        }
+    }
+
+    private func segment(_ index: Int, whole: Bool) -> some View {
         let on = index == selected
         return Button {
             guard index != selected else { return }
@@ -185,10 +217,10 @@ public struct CheinPaperSegmented: View {
             Text(titles[index])
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
-                .multilineTextAlignment(.center)
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 4)
+                .fixedSize(horizontal: whole, vertical: false)
+                .padding(.horizontal, whole ? 8 : 4)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: CheinPaperSegmentedMetric.segment)
                 .background {
@@ -203,6 +235,7 @@ public struct CheinPaperSegmented: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityShowsLargeContentViewer { Text(titles[index]) }
     }
 
     /// `.thumb` `#636366` on the player side, `#FFFFFF` (the light card) on the merchant side.
@@ -368,7 +401,7 @@ public struct CheinDockButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.chein(.body, weight: .semibold))
-            .lineLimit(1)
+            .modifier(CheinDockLines())
             .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.ink)
             .padding(.horizontal, kind == .primary ? 20 : 0)
             .frame(minWidth: 52, maxWidth: kind == .primary ? .infinity : nil, minHeight: 52)
@@ -382,6 +415,18 @@ public struct CheinDockButtonStyle: ButtonStyle {
             .contentShape(kind == .primary ? AnyShape(Capsule()) : AnyShape(Circle()))
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// One line; at accessibility sizes the label takes a second line before it is cut off.
+private struct CheinDockLines: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .multilineTextAlignment(.center)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
     }
 }
 
@@ -488,7 +533,7 @@ public struct CheinPaperLeadIcon: View {
     public var body: some View {
         Image(systemName: symbol)
             .font(.chein(solid ? .subhead : .body, weight: .semibold))
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .cheinBarText()
             .foregroundStyle(solid ? Color.white : tint)
             .frame(width: size, height: size)
             .background(solid ? tint : tint.opacity(0.16), in: RoundedRectangle(cornerRadius: radius, style: .continuous))

@@ -15,6 +15,7 @@ struct L01MeLive: View {
     let account: L01CurrentAccount
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var live: CheinLoad<L01LiveProfile> = .loading
     /// Set only while the pass is for sale to this member (US App Store).
     @State private var pass: CheinPassEntry?
@@ -228,7 +229,10 @@ struct L01MeLive: View {
                     Text(verbatim: "Lv.\(number(profile?.level))")
                 }
             }
-            HStack(alignment: .top, spacing: 10) {
+            let tiles = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+            tiles {
                 L01MeTile(
                     title: CheinCopy(zh: "积分", en: "Points"),
                     value: CheinCopy(zh: number(profile?.points), en: number(profile?.points)),

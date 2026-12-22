@@ -906,6 +906,7 @@ struct AccountRow: View {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
+                        .cheinBarText()
                         .foregroundStyle(Color.white)
                         .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                         .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))

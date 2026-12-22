@@ -819,7 +819,7 @@ struct LaneItem: Identifiable {
 
 struct LaneCard: Identifiable {
     enum Kind {
-        case sheet(AnyView)
+        case sheet(AnyView, CheinPresentationKind)
         case menu(CheinCopy?, [LaneItem])
         case dialog(CheinCopy, CheinCopy?, CheinCopy, CheinCopy?, Bool, () -> Void)
         case danger(LaneDanger)
@@ -853,8 +853,9 @@ final class LaneDeck: ObservableObject {
         layers.removeSubrange(index...)
     }
 
-    func sheet<V: View>(@ViewBuilder _ content: () -> V) {
-        layers.append(LaneCard(kind: .sheet(AnyView(content()))))
+    /// `.medium` for a short body (`cheinSheetBody`): the sheet is as tall as its content.
+    func sheet<V: View>(_ kind: CheinPresentationKind = .tall, @ViewBuilder _ content: () -> V) {
+        layers.append(LaneCard(kind: .sheet(AnyView(content()), kind)))
     }
 
     func menu(_ title: CheinCopy?, _ items: [LaneItem]) {
@@ -905,9 +906,9 @@ private struct LaneLevel: View {
             let card = deck.layers[depth]
             Group {
                 switch card.kind {
-                case .sheet(let view):
-                    CheinSheetHost(kind: .tall, onClose: { deck.close(from: card.id) }) {
-                        LaneCloser { view }
+                case .sheet(let view, let kind):
+                    CheinSheetHost(kind: kind, onClose: { deck.close(from: card.id) }) {
+                        LaneCloser { CheinSheetRoot { view } }
                             .overlay { next }
                             .environmentObject(deck)
                             .environmentObject(hub)
@@ -964,27 +965,6 @@ private struct LaneCloser<Content: View>: View {
 
     var body: some View {
         content().environment(\.laneDismiss, { dismiss() })
-    }
-}
-
-struct LaneSheetTitle: View {
-    @EnvironmentObject private var hub: AccountHub
-    @Environment(\.laneDismiss) private var dismiss
-    let title: CheinCopy
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(hub.text(title))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            CheinRoundButton(systemName: "xmark", label: hub.text(C("关闭", "Close")), action: dismiss)
-                .accessibilityIdentifier("sheet.close")
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 }
 
