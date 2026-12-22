@@ -1,16 +1,43 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 
-// MARK: - club-calendar: mapping prepared for `POST /api/club/calendar/sessions`
+// MARK: - club-calendar: `POST /api/club/calendar/sessions`
 //
-// Review on #792 / #794 (12-22): every row will get five optional fields — `coverUrl`, `placeName`, `myReply`
-// (`GOING` or null), `attended` (true / false / null) and `timeZone` (IANA). Not on a server yet, and the reader in
-// Core (`Core/ClubCalendarSessions.swift`) does not decode them yet, so this page does not read the route. This file
-// is only the pure mapping from such a row into `ClubDatesItem`, tested, for the day the reader exists.
+// Review on #792 / #794 (12-22): every row gets five optional fields — `coverUrl`, `placeName`, `myReply`
+// (`GOING` or null), `attended` (true / false / null) and `timeZone` (IANA). Not on a server yet; decoded as optional.
+// The route's decoder in Core (`Core/ClubCalendarSessions.swift`) is shared and does not decode them, so the page asks
+// the app (`ClubDatesSessionsData`) for each month's `data` object as bytes and reads the rows itself. Without a
+// registered provider the page keeps `L08ClubsData.clubEvents`.
 //
 // Missing or null always means: do not show it. No cover → the plain grey digits, never a stock picture.
 // `attended == false` shows nothing (no reproach). The dates are the event's wall-clock text: they are read and shown
 // in one zone per event — `timeZone` when the server sends it, else Asia/Shanghai — never in the phone's zone.
+
+/// The calendar month read. The app registers it with `CheinData.register(ClubDatesSessionsData.self, …)`.
+@MainActor
+public protocol ClubDatesSessionsData: AnyObject {
+    /// The `data` object of `POST /api/club/calendar/sessions` for `clubId` and `month` ("yyyy-MM"), as JSON bytes.
+    /// Fail with `ClubDatesSessionsFail.signedOut` / `.membersOnly` / `.gone` when the server says so.
+    func clubDatesSessions(clubID: String, month: String) async -> CheinLoad<Data>
+}
+
+/// Failure messages a `ClubDatesSessionsData` provider uses so the page can show the right state.
+public enum ClubDatesSessionsFail {
+    public static let signedOut = "club-dates.signed-out"
+    /// 这个俱乐部只对成员开放
+    public static let membersOnly = "club-dates.members-only"
+    /// 俱乐部不存在
+    public static let gone = "club-dates.gone"
+}
+
+/// What one month read gave.
+enum ClubDatesMonthRead: Equatable {
+    case rows([ClubDatesSession])
+    case empty
+    /// `ClubDatesSessionsFail` message, or nil for any other failure (also a response for another club or month).
+    case failed(String?)
+}
 
 /// One session row as the server sends it; every new field optional.
 struct ClubDatesSession: Equatable {
@@ -49,7 +76,66 @@ enum ClubDatesSessions {
             going: nil, cap: nil, ended: ended, reply: row.myReply == "GOING" ? .going : nil, start: start, end: end,
             topicState: ended ? "club-ended" : "club-session"
         )
-        return ClubDatesItem(event: event, cancelled: row.state == .cancelled, attended: ended ? row.attended : nil, timeZone: named)
+        return ClubDatesItem(event: event, cancelled: row.state == .cancelled, attended: ended ? row.attended : nil,
+                             timeZone: named, unpublished: row.state == .unpublished)
+    }
+
+    /// The rows of one month's `data` object. Nil when the response is not for this club and month or a required
+    /// field is broken (the page then shows no half list). Optional fields that are missing, null or of the wrong type
+    /// are simply not shown.
+    static func decode(_ data: Data, clubID: String, month: String) -> [ClubDatesSession]? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard text(object["clubId"]) == clubID, object["month"] as? String == month,
+              let rows = object["sessions"] as? [[String: Any]] else { return nil }
+        var out: [ClubDatesSession] = []
+        for row in rows {
+            guard let id = int(row["activityId"]), id > 0,
+                  let start = row["startDate"] as? String, start.hasPrefix(month),
+                  let state = ClubDatesSession.State(rawValue: (row["state"] as? String) ?? "PUBLISHED") else { return nil }
+            out.append(ClubDatesSession(
+                activityID: id, name: row["name"] as? String, startDate: start, endDate: row["endDate"] as? String,
+                state: state, coverURL: row["coverUrl"] as? String, placeName: row["placeName"] as? String,
+                myReply: row["myReply"] as? String, attended: row["attended"] as? Bool, timeZone: row["timeZone"] as? String
+            ))
+        }
+        return out
+    }
+
+    /// One provider answer for one month.
+    static func read(_ load: CheinLoad<Data>, clubID: String, month: String) -> ClubDatesMonthRead {
+        switch load {
+        case .loaded(let data):
+            guard let rows = decode(data, clubID: clubID, month: month) else { return .failed(nil) }
+            return .rows(rows)
+        case .empty: return .empty
+        case .failed(let message): return .failed(message)
+        case .loading: return .failed(nil)
+        }
+    }
+
+    /// The months the page asks for: two back, this one and three ahead ("yyyy-MM", in the phone's calendar).
+    static func months(around now: Date, calendar: Calendar = .current) -> [String] {
+        (-2...3).compactMap { offset in
+            guard let date = calendar.date(byAdding: .month, value: offset, to: now) else { return nil }
+            return monthKey(date, calendar: calendar)
+        }
+    }
+
+    /// The month key ("yyyy-MM") the page asked for when it read `date` (phone's calendar).
+    static func monthKey(_ date: Date, calendar: Calendar = .current) -> String? {
+        let parts = calendar.dateComponents([.year, .month], from: date)
+        guard let year = parts.year, let month = parts.month else { return nil }
+        return String(format: "%04d-%02d", year, month)
+    }
+
+    /// The page state for a failed read: a known failure's state, or the error page.
+    static func state(for message: String?) -> String {
+        switch message {
+        case ClubDatesSessionsFail.signedOut?: return "signed-out"
+        case ClubDatesSessionsFail.membersOnly?: return "members-only"
+        case ClubDatesSessionsFail.gone?: return "gone"
+        default: return "error"
+        }
     }
 
     /// Wall-clock text read in `zone`.
@@ -62,6 +148,17 @@ enum ClubDatesSessions {
             if let date = formatter.date(from: text) { return date }
         }
         return nil
+    }
+
+    private static func int(_ value: Any?) -> Int? {
+        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { return number.intValue }
+        if let text = value as? String { return Int(text) }
+        return nil
+    }
+
+    private static func text(_ value: Any?) -> String? {
+        if let number = int(value) { return String(number) }
+        return value as? String
     }
 
     private static func clean(_ text: String?) -> String? {

@@ -561,6 +561,15 @@ struct ClubCalendarPage: View {
     @State private var picks: Set<String> = []
     @State private var pendingAdd: [ClubDatesItem] = []
     @State private var preview: URL?
+    /// `POST /api/club/calendar/sessions` by month when the app registers `ClubDatesSessionsData`; empty: club-events.
+    @State private var sessionMonths: [String: [ClubDatesItem]] = [:]
+    @State private var monthOrder: [String] = []
+    /// The month of the event that was opened: coming back reads only that month again.
+    @State private var returningMonth: String?
+
+    private var sessionItems: [ClubDatesItem]? {
+        monthOrder.isEmpty ? nil : monthOrder.flatMap { sessionMonths[$0] ?? [] }
+    }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var current: String {
@@ -577,6 +586,7 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.upcoming }
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming.map { ClubDatesItem(event: $0) } }
+        if let sessionItems { return sessionItems.filter { !$0.event.ended } }
         return (board?.upcoming ?? []).map { ClubDatesItem(event: $0) }
     }
     private var past: [ClubDatesItem] {
@@ -584,6 +594,7 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.past }
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.past.map { ClubDatesItem(event: $0) } }
+        if let sessionItems { return sessionItems.filter { $0.event.ended } }
         // The club-events feed does not say whether I was there: `attended` stays nil (grey, no word).
         return (board?.past ?? []).map { ClubDatesItem(event: $0) }
     }
@@ -646,6 +657,10 @@ struct ClubCalendarPage: View {
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
+            if let calendar = CheinData.resolve(ClubDatesSessionsData.self) {
+                await loadSessions(calendar, clubID: value.club.id)
+                return
+            }
             shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : "normal"
         case .signedOut: shown = "signed-out"
         case .gone: shown = "gone"
@@ -653,6 +668,41 @@ struct ClubCalendarPage: View {
             // A failed refresh keeps the calendar on screen; the error page is only for the first read.
             if board == nil { shown = "error" }
         }
+    }
+
+    /// The calendar months, all at the same time and kept in month order. Coming back from an event reads only that
+    /// event's month. A failed refresh keeps the list on screen; with nothing on screen yet, no half list either.
+    private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String) async {
+        let now = Date()
+        let first = monthOrder.isEmpty
+        var months = ClubDatesSessions.months(around: now)
+        if let month = returningMonth, !first, monthOrder.contains(month) { months = [month] }
+        returningMonth = nil
+        let reads: [Int: ClubDatesMonthRead] = await withTaskGroup(of: (Int, ClubDatesMonthRead).self) { group in
+            for (index, month) in months.enumerated() {
+                group.addTask { @MainActor in
+                    let load = await calendar.clubDatesSessions(clubID: clubID, month: month)
+                    return (index, ClubDatesSessions.read(load, clubID: clubID, month: month))
+                }
+            }
+            var out: [Int: ClubDatesMonthRead] = [:]
+            for await (index, read) in group { out[index] = read }
+            return out
+        }
+        var next = sessionMonths
+        for (index, month) in months.enumerated() {
+            switch reads[index] ?? .failed(nil) {
+            case .rows(let rows): next[month] = rows.compactMap { ClubDatesSessions.item($0, now: now) }
+            case .empty: next[month] = []
+            case .failed(let message):
+                if first { shown = ClubDatesSessions.state(for: message) }
+                return
+            }
+        }
+        sessionMonths = next
+        if first { monthOrder = months }
+        let all = monthOrder.flatMap { next[$0] ?? [] }
+        shown = all.isEmpty ? "empty" : "normal"
     }
 
     @ViewBuilder private var page: some View {
@@ -701,6 +751,7 @@ struct ClubCalendarPage: View {
 
     /// One event page: the existing route to `club-event` with this event's id (review on #792).
     private func openEvent(_ item: ClubDatesItem) {
+        returningMonth = item.event.start.flatMap { ClubDatesSessions.monthKey($0) }
         session.open("club-event", state: ClubDatesRules.eventState(item), clubID: club.id,
                      params: ["eventId": item.event.id, "clubId": club.id])
     }

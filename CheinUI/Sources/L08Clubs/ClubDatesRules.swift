@@ -21,6 +21,8 @@ struct ClubDatesItem: Identifiable, Equatable {
     /// The event's own zone from the server (`timeZone`, not sent yet). Nil: Asia/Shanghai, as `L08MeetDate` reads
     /// the wall-clock text today. Month heading, day, weekday, time and the .ics all use this one zone, never the phone's.
     var timeZone: TimeZone?
+    /// The server says the session is not published yet (`UNPUBLISHED`, sent only to people who run the club).
+    var unpublished: Bool = false
 
     var id: String { event.id }
     var zone: TimeZone { timeZone ?? ClubDatesRules.legacyZone }
@@ -116,7 +118,7 @@ enum ClubDatesRules {
 
     /// Only something with a fixed time can go to the system calendar; a cancelled or ended event cannot.
     static func canAdd(_ item: ClubDatesItem) -> Bool {
-        item.event.start != nil && !item.cancelled && !item.event.ended
+        item.event.start != nil && !item.cancelled && !item.unpublished && !item.event.ended
     }
 
     /// The events the add sheet starts with: every coming event that can be added.
@@ -133,6 +135,7 @@ enum ClubDatesRules {
     /// The word beside a coming event. Nil when there is nothing to say.
     static func answerText(_ item: ClubDatesItem) -> CheinCopy? {
         if item.cancelled { return CheinCopy(zh: "取消了", en: "Cancelled") }
+        if item.unpublished { return CheinCopy(zh: "没发布", en: "Not published") }
         return item.answer == .going ? CheinCopy(zh: "我去", en: "Going") : nil
     }
 
@@ -145,7 +148,12 @@ enum ClubDatesRules {
 
     /// The coming event's photo has colour only when I am going and it still takes place.
     static func inColour(_ item: ClubDatesItem) -> Bool {
-        item.answer == .going && !item.cancelled
+        item.answer == .going && !isGrey(item)
+    }
+
+    /// Cancelled and not-published sessions are drawn grey, with the reason in words.
+    static func isGrey(_ item: ClubDatesItem) -> Bool {
+        item.cancelled || item.unpublished
     }
 
     /// The past event's word: 去过 only when the server says so. Unknown and not-there say nothing.

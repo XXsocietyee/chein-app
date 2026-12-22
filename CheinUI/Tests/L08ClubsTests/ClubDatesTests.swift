@@ -195,3 +195,54 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     let plain = try #require(ClubDatesSessions.item(row(32, "2026-12-27 21:00:00"), now: now))
     #expect(ClubDatesRules.day(plain) == "27" && ClubDatesRules.when(plain).zh == "周日 21:00")
 }
+
+// MARK: The month reader (review on #794, 15:46)
+
+private func sessionsJSON(_ rows: String, clubID: String = "7", month: String = "2026-12") -> Data {
+    Data("{\"clubId\":\(clubID),\"month\":\"\(month)\",\"scope\":\"PUBLIC\",\"truncated\":false,\"sessions\":[\(rows)]}".utf8)
+}
+
+@Test func clubDatesSessionsDecodeOptionalFields() throws {
+    let data = sessionsJSON("""
+    {"activityId":11,"topicId":3,"name":"外滩夜行","date":"2026-12-25","startDate":"2026-12-25 19:30:00","endDate":null,"state":"PUBLISHED",
+     "coverUrl":"https://img.example/a.jpg","placeName":"外白渡桥北堍","myReply":"GOING","attended":null,"timeZone":"Asia/Shanghai"},
+    {"activityId":12,"name":"霓虹拾光","startDate":"2026-12-18 19:30:00","state":"PUBLISHED","attended":"yes","coverUrl":7}
+    """)
+    let rows = try #require(ClubDatesSessions.decode(data, clubID: "7", month: "2026-12"))
+    #expect(rows.count == 2)
+    #expect(rows[0].coverURL == "https://img.example/a.jpg" && rows[0].placeName == "外白渡桥北堍")
+    #expect(rows[0].myReply == "GOING" && rows[0].timeZone == "Asia/Shanghai" && rows[0].endDate == nil)
+    #expect(rows[1].coverURL == nil && rows[1].attended == nil && rows[1].timeZone == nil)
+}
+
+@Test func clubDatesSessionsNoHalfList() {
+    #expect(ClubDatesSessions.decode(sessionsJSON("", month: "2026-11"), clubID: "7", month: "2026-12") == nil)
+    #expect(ClubDatesSessions.decode(sessionsJSON("", clubID: "8"), clubID: "7", month: "2026-12") == nil)
+    #expect(ClubDatesSessions.decode(sessionsJSON("{\"activityId\":0,\"startDate\":\"2026-12-01 10:00:00\"}"), clubID: "7", month: "2026-12") == nil)
+    #expect(ClubDatesSessions.decode(sessionsJSON(""), clubID: "7", month: "2026-12") == [])
+    #expect(ClubDatesSessions.read(.loaded(sessionsJSON("", month: "2026-11")), clubID: "7", month: "2026-12") == .failed(nil))
+    #expect(ClubDatesSessions.read(.empty, clubID: "7", month: "2026-12") == .empty)
+    #expect(ClubDatesSessions.state(for: ClubDatesSessionsFail.signedOut) == "signed-out")
+    #expect(ClubDatesSessions.state(for: ClubDatesSessionsFail.membersOnly) == "members-only")
+    #expect(ClubDatesSessions.state(for: ClubDatesSessionsFail.gone) == "gone")
+    #expect(ClubDatesSessions.state(for: "timeout") == "error")
+}
+
+@Test func clubDatesSessionsMonthsInOrder() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: cal.timeZone))
+    #expect(ClubDatesSessions.months(around: now, calendar: cal) == ["2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"])
+    #expect(ClubDatesSessions.monthKey(now, calendar: cal) == "2026-12")
+}
+
+@Test func clubDatesNotPublishedIsSaidAndCannotBeAdded() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
+    let draft = try #require(ClubDatesSessions.item(row(41, "2026-12-29 19:00:00", state: .unpublished, reply: "GOING"), now: now))
+    #expect(draft.unpublished && ClubDatesRules.isGrey(draft))
+    #expect(ClubDatesRules.answerText(draft)?.zh == "没发布")
+    #expect(ClubDatesRules.answerText(draft)?.en == "Not published")
+    #expect(!ClubDatesRules.inColour(draft))
+    #expect(!ClubDatesRules.canAdd(draft))
+    #expect(ClubDatesRules.initialPicks([draft]).isEmpty)
+}

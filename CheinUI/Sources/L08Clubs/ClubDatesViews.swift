@@ -72,7 +72,7 @@ struct ClubDatesDay: View {
                     ClubDatesFrame()
                 } else {
                     ClubDatesNumber(digits: digits, photo: item.event.cover, colour: ClubDatesRules.inColour(item),
-                                    dimmed: item.cancelled, height: 222, size: 318)
+                                    dimmed: ClubDatesRules.isGrey(item), height: 222, size: 318)
                         .padding(.horizontal, -4)
                 }
                 info
@@ -93,7 +93,7 @@ struct ClubDatesDay: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.event.title.text(lang))
                     .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(item.cancelled ? CheinPaper.ink3 : CheinPaper.ink)
+                    .foregroundStyle(ClubDatesRules.isGrey(item) ? CheinPaper.ink3 : CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(ClubDatesRules.line(item).text(lang))
                     .font(.chein(.subhead))
@@ -285,7 +285,7 @@ struct ClubDatesAddSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(items.filter { !$0.cancelled }) { item in
+                ForEach(items.filter { !$0.cancelled && !$0.unpublished }) { item in
                     row(item)
                         .listRowBackground(CheinPaper.card)
                 }
