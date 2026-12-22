@@ -527,7 +527,7 @@ struct ClubArrivalCodeView: View {
     let glyph: String
     var startsWrong = false
     /// Sends the code; the page decides what a yes does.
-    let submit: (String) async -> ClubArrivalAnswer
+    let submit: @MainActor (String) async -> ClubArrivalAnswer
 
     @State private var text = ""
     @State private var answer: ClubArrivalAnswer?
@@ -679,5 +679,99 @@ private struct ClubArrivalShake: GeometryEffect {
 
     func effectValue(size: CGSize) -> ProjectionTransform {
         ProjectionTransform(CGAffineTransform(translationX: 8 * sin(phase * .pi * 3), y: 0))
+    }
+}
+
+// MARK: the arrival form with its flow (both pages use this)
+
+enum ClubArrivalExit: Equatable { case tonight, nextEvent, invitation, login, meetingPoint, settings }
+
+/// Hold → one position → the server's answer; the code page is pushed with the system back.
+struct ClubArrivalPanel: View {
+    let eventID: String
+    let title: CheinCopy
+    let place: CheinCopy
+    let startLine: CheinCopy
+    let cover: String
+    let glyph: String
+    /// What the page already knows (a prototype state, or nil: ready).
+    var seed: ClubArrivalAnswer?
+    var startsWithCode = false
+    var startsWrong = false
+    let signedUp: Bool
+    let source: any ClubArrivalSource
+    let exit: (ClubArrivalExit) -> Void
+
+    @State private var answer: ClubArrivalAnswer?
+    @State private var seeded = false
+    @State private var checking = false
+    @State private var codeShown = false
+
+    private var shown: ClubArrivalAnswer? { seeded ? answer : seed }
+
+    var body: some View {
+        ClubArrivalStampView(
+            title: title, place: place, startLine: startLine, cover: cover, glyph: glyph,
+            answer: shown, waiting: checking,
+            codeOffered: ClubArrivalCode.offered(signedUp: signedUp, answer: shown),
+            onHold: hold,
+            onAction: act,
+            onAfterYes: { exit(.tonight) }
+        )
+        .navigationDestination(isPresented: $codeShown) {
+            ClubArrivalCodeView(glyph: glyph, startsWrong: startsWrong) { code in
+                let result = await source.checkIn(eventID: eventID, code: ClubArrivalCode.clean(code))
+                if result.isYes {
+                    seeded = true
+                    answer = result
+                    codeShown = false
+                }
+                return result
+            }
+        }
+        .onAppear { if startsWithCode { codeShown = true } }
+    }
+
+    private func hold() {
+        guard !checking else { return }
+        seeded = true
+        answer = nil
+        checking = true
+        Task { @MainActor in
+            let result = await ClubArrivalCheck.run(source: source, eventID: eventID)
+            checking = false
+            answer = result
+        }
+    }
+
+    private func act(_ action: ClubArrivalWords.Action) {
+        switch action {
+        case .code: codeShown = true
+        case .retry:
+            seeded = true
+            answer = nil
+        case .meetingPoint: exit(.meetingPoint)
+        case .nextEvent: exit(.nextEvent)
+        case .invitation: exit(.invitation)
+        case .login: exit(.login)
+        case .settings: exit(.settings)
+        }
+    }
+}
+
+/// The system close of the full-height invitation sheet (leading, `.cancellationAction`).
+struct ClubArrivalClose: ToolbarContent {
+    let lang: CheinLang
+    let action: () -> Void
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                Button(role: .close, action: action)
+            } else {
+                Button(CheinCopy(zh: "关闭", en: "Close").text(lang), action: action)
+                    .foregroundStyle(Color.white)
+            }
+        }
     }
 }

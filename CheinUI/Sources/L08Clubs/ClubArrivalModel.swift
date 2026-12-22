@@ -411,3 +411,49 @@ enum ClubArrivalCheck {
         #endif
     }
 }
+
+// MARK: prototype states (review host and previews)
+
+/// The page states of the prototype (`zzz-club-event.js`). The answers behind them exist only in Debug builds:
+/// a Release build never reaches the sample source.
+enum ClubArrivalStates {
+    /// club-event states that show the arrival form.
+    static let arrival: Set<String> = ["arrive", "stamped", "too-far", "code", "wrong-code", "not-signed-up", "offline"]
+
+    static func seed(_ state: String) -> ClubArrivalAnswer? {
+        #if DEBUG
+        switch state {
+        case "stamped", "checked":
+            return .stamped(ClubArrivalStamp(at: Date(timeIntervalSince1970: 1_798_197_120), visits: 7, remainingToNext: 3))
+        case "too-far": return .tooFar(metres: 1200)
+        case "early": return .tooEarly(opensAt: Date(timeIntervalSince1970: 1_798_196_400))
+        case "no-location": return .noPermission
+        case "not-signed-up": return .notSignedUp
+        case "offline": return .offline
+        case "ended": return .ended
+        case "signed-out": return .signedOut
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
+    }
+}
+
+#if DEBUG
+/// The sample answer to 我去, 不去了 and the waitlist: the server's numbers after the change.
+@MainActor
+enum ClubArrivalSampleRSVP {
+    static func answer(_ kind: ClubArrivalInviteAction, to rsvp: ClubArrivalRSVP) async -> ClubArrivalRSVP.Reply {
+        try? await Task.sleep(for: .milliseconds(700))
+        let going = rsvp.going ?? 0
+        switch kind {
+        case .going, .pay: return .accepted(going: going + 1, mine: true, queued: false)
+        case .undo: return .accepted(going: max(0, going - 1), mine: false, queued: false)
+        case .queue: return .accepted(going: going, mine: false, queued: true)
+        case .unqueue: return .accepted(going: going, mine: false, queued: false)
+        default: return .refused
+        }
+    }
+}
+#endif
