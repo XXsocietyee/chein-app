@@ -144,8 +144,51 @@ enum U3GameImportStates {
     static let all = ["normal", "link", "reading", "checking", "uploading", "upload-failed", "ready", "incomplete", "confirm", "failed", "done", "signed-out", "filled"]
 }
 
-// MARK: - Samples (DEBUG / previews / CheinHost only)
+extension U3GameImportDraft {
+    /// The draft a read produced (live or sample).
+    init(found: U3GameImportFound, link: String) {
+        self.init()
+        ref = found.ref
+        self.link = link
+        name = found.name
+        group = found.category?.group
+        item = found.category?.item
+        desc = found.desc
+        cover = found.cover
+        shots = found.shots
+    }
+}
 
+/// Where the page starts. Samples exist only in DEBUG builds and only while `CheinData.samplesAllowed`
+/// (previews, CheinHost, unit tests); Release starts empty, with grey tiles and no sample cover.
+enum U3GameImportStart {
+    static var samples: Bool {
+        #if DEBUG
+        return CheinData.samplesAllowed
+        #else
+        return false
+        #endif
+    }
+
+    static func draft(_ phase: U3GameImportPhase, _ lang: CheinLang) -> U3GameImportDraft {
+        #if DEBUG
+        if samples { return U3GameImportSample.seed(phase, lang) }
+        #endif
+        return U3GameImportDraft()
+    }
+
+    /// The two hero tiles (nil = a grey tile).
+    static var tiles: [String?] {
+        #if DEBUG
+        if samples { return [U3GameImportSample.tileA, U3GameImportSample.tileB] }
+        #endif
+        return [nil, nil]
+    }
+}
+
+// MARK: - Samples (DEBUG only; previews / CheinHost / tests while `CheinData.samplesAllowed`)
+
+#if DEBUG
 enum U3GameImportSample {
     static let link = "https://game.example.com/night-walk"
     static let broken = "https://game.example.com/broken"
@@ -167,16 +210,7 @@ enum U3GameImportSample {
     }
 
     static func draft(_ found: U3GameImportFound, link: String) -> U3GameImportDraft {
-        var d = U3GameImportDraft()
-        d.ref = found.ref
-        d.link = link
-        d.name = found.name
-        d.group = found.category?.group
-        d.item = found.category?.item
-        d.desc = found.desc
-        d.cover = found.cover
-        d.shots = found.shots
-        return d
+        U3GameImportDraft(found: found, link: link)
     }
 
     /// Each state's own starting point (review panel / deep link).
@@ -209,6 +243,7 @@ enum U3GameImportSample {
         }
     }
 }
+#endif
 
 // MARK: - Copy (zh-Hans as drawn, plus natural English)
 

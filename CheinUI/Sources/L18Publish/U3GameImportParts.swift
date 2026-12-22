@@ -62,10 +62,10 @@ struct U3GameImportFly: View {
         U3GameImportFlyLayout {
             U3GameImportArrow().stroke(CheinColor.textSecondary, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [5, 7]))
             U3GameImportArrow(head: true).stroke(CheinColor.textSecondary, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            tile(U3GameImportSample.tileA)
+            tile(U3GameImportStart.tiles[0])
                 .rotationEffect(.degrees(-9))
                 .offset(y: drift ? -6 : 0)
-            tile(U3GameImportSample.tileB)
+            tile(U3GameImportStart.tiles[1])
                 .rotationEffect(.degrees(7))
                 .offset(y: drift ? 0 : -6)
             Text(U3GameImportCopy.app.text(lang))
@@ -83,8 +83,8 @@ struct U3GameImportFly: View {
         }
     }
 
-    private func tile(_ path: String) -> some View {
-        U3GameImportPicture(path: path)
+    private func tile(_ path: String?) -> some View {
+        U3GameImportCoverOrGrey(path: path)
             .clipShape(CheinRadius.continuous(27))
             .shadow(color: CheinColor.ground.opacity(0.6), radius: 17, y: 16)
     }
@@ -382,6 +382,19 @@ struct U3GameImportSplit: Layout {
     }
 }
 
+/// A picture, or the grey tile when there is none (Release never substitutes a sample picture).
+struct U3GameImportCoverOrGrey: View {
+    var path: String?
+
+    var body: some View {
+        if let path {
+            U3GameImportPicture(path: path)
+        } else {
+            CheinColor.raised
+        }
+    }
+}
+
 /// An app asset path, or a URL the import store / uploader handed back.
 struct U3GameImportPicture: View {
     var path: String
@@ -671,13 +684,16 @@ struct U3GameImportShotsSheet: View {
         #endif
     }
 
-    private var sampleAdd: some View {
+    /// DEBUG samples only; Release without an uploader shows no add tile.
+    @ViewBuilder private var sampleAdd: some View {
+        #if DEBUG
         Button {
             let pool = U3GameImportSample.shots + U3GameImportSample.more
             withAnimation(reduceMotion ? nil : CheinMotion.glass) { shots.append(pool[shots.count % pool.count]) }
         } label: { addLabel }
         .buttonStyle(L18PressStyle())
         .accessibilityLabel(U3GameImportCopy.add.text(lang))
+        #endif
     }
 
     #if canImport(PhotosUI)
@@ -713,7 +729,9 @@ struct U3GameImportUnavailableSheet: View {
     }
 }
 
-// MARK: - Samples (DEBUG / previews / CheinHost only; Release has no sample path, see `available`)
+// MARK: - Samples (DEBUG only, while `CheinData.samplesAllowed`; Release has no sample path, see `available`)
+
+#if DEBUG
 
 /// Stand-in for the app's code scanner in previews.
 struct U3GameImportSampleScanSheet: View {
@@ -757,13 +775,13 @@ struct U3GameImportSampleScanSheet: View {
 
 /// Stand-in for the sandboxed runner in previews: shows the cover only, runs nothing.
 struct U3GameImportSampleTrial: View {
-    var cover: String
+    var cover: String?
     var onClose: () -> Void
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         CheinNavigationRoot {
-            U3GameImportPicture(path: cover)
+            U3GameImportCoverOrGrey(path: cover)
                 .ignoresSafeArea()
                 .overlay(alignment: .top) {
                     Text(U3GameImportCopy.trialOnlyYou.text(lang))
@@ -826,3 +844,4 @@ enum U3GameImportSampleReader {
         return .found(found)
     }
 }
+#endif

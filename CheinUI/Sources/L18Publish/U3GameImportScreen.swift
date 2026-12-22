@@ -59,14 +59,15 @@ struct U3GameImportScreen: View {
         self.state = state
         let p = U3GameImportPhase(state: state)
         _phase = State(initialValue: p)
-        _draft = State(initialValue: U3GameImportSample.seed(p, .zh))
+        _draft = State(initialValue: U3GameImportStart.draft(p, .zh))
         _finished = State(initialValue: p == .checking ? [.open, .cover] : p == .reading ? [.open] : [])
         _fromFile = State(initialValue: p == .uploading || p == .uploadFailed)
         _uploadPercent = State(initialValue: p == .uploadFailed ? 63 : 0)
     }
 
     private var data: U3GameImportData? { CheinData.resolve(U3GameImportData.self) }
-    private var available: Bool { data != nil || CheinData.showsSample("game-import") }
+    /// A live source, or samples (DEBUG while `CheinData.samplesAllowed`). Otherwise: import is not open yet.
+    private var available: Bool { data != nil || U3GameImportStart.samples }
     private var motion: Animation? { reduceMotion ? nil : CheinMotion.push }
     private var canTrial: Bool { data?.u3CanTrial ?? true }
     private var canScan: Bool { data?.u3CanScan ?? true }
@@ -353,7 +354,7 @@ struct U3GameImportScreen: View {
     private var donePage: some View {
         ScrollView {
             VStack(spacing: 0) {
-                U3GameImportPicture(path: draft.cover ?? U3GameImportSample.cover)
+                U3GameImportCoverOrGrey(path: draft.cover)
                     .frame(width: 150, height: 150)
                     .clipShape(CheinRadius.continuous(36))
                     .accessibilityLabel(draft.name)
@@ -410,10 +411,14 @@ struct U3GameImportScreen: View {
                     U3GameImportUnavailableSheet { sheet = nil }
                 }
             } else {
+                #if DEBUG
                 U3GameImportSampleScanSheet { code in
                     sheet = nil
                     startRead(.code(code))
                 }
+                #else
+                U3GameImportUnavailableSheet { sheet = nil }
+                #endif
             }
         case .name:
             U3GameImportTextSheet(title: U3GameImportCopy.name, prompt: U3GameImportCopy.namePrompt, initial: draft.name,
@@ -451,7 +456,11 @@ struct U3GameImportScreen: View {
                 U3GameImportUnavailableSheet { trialShown = false }
             }
         } else {
-            U3GameImportSampleTrial(cover: draft.cover ?? U3GameImportSample.cover) { trialShown = false }
+            #if DEBUG
+            U3GameImportSampleTrial(cover: draft.cover) { trialShown = false }
+            #else
+            U3GameImportUnavailableSheet { trialShown = false }
+            #endif
         }
     }
 
@@ -474,7 +483,7 @@ struct U3GameImportScreen: View {
         readTask?.cancel()
         readID = UUID()
         phase = next
-        draft = U3GameImportSample.seed(next, lang)
+        draft = U3GameImportStart.draft(next, lang)
         finished = next == .checking ? [.open, .cover] : next == .reading ? [.open] : []
         fromFile = next == .uploading || next == .uploadFailed
         uploadPercent = next == .uploadFailed ? 63 : 0
@@ -485,6 +494,8 @@ struct U3GameImportScreen: View {
 
     /// Review panel / previews: each state shows itself and, where it is a moment of the flow, carries on.
     private func resumeSample() {
+        #if DEBUG
+        guard U3GameImportStart.samples else { return }
         switch phase {
         case .link: sheet = .link
         case .confirm: confirmShown = true
@@ -501,6 +512,7 @@ struct U3GameImportScreen: View {
             }
         default: break
         }
+        #endif
     }
 
     private func startRead(_ source: U3GameImportSource) {
@@ -526,7 +538,11 @@ struct U3GameImportScreen: View {
             if let data {
                 result = await data.u3Read(source) { apply($0, id: id) }
             } else {
+                #if DEBUG
                 result = await U3GameImportSampleReader.read(source, from: [], reduceMotion: reduceMotion, lang: lang) { apply($0, id: id) }
+                #else
+                result = .unreadable // no live source: the page shows CheinUnavailable before any read can start
+                #endif
             }
             guard !Task.isCancelled else { return }
             finish(result, link: link, id: id)
@@ -554,7 +570,7 @@ struct U3GameImportScreen: View {
         guard isCurrent(id) else { return }
         switch result {
         case .found(let found):
-            var next = U3GameImportSample.draft(found, link: link)
+            var next = U3GameImportDraft(found: found, link: link)
             if next.name.isEmpty { next.name = draft.name }
             draft = next
             finished = Set(U3GameImportStep.allCases)
@@ -644,7 +660,9 @@ struct U3GameImportScreen: View {
                 }
                 draft.cover = url
             } else {
+                #if DEBUG
                 draft.cover = U3GameImportSample.more[0]
+                #endif
             }
             settle()
         }
