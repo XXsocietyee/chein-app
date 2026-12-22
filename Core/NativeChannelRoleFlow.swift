@@ -254,7 +254,7 @@ import FoundationNetworking
         // Role/grant mutations invalidate current effective role labels and filtered
         // membership. Retire the cursor AND in-flight generation before any await.
         clearMemberSelectionSource()
-        resultText=outcome+"\n原请求 \(original.requestID) 已记录；审计 \(Self.positive(value["audit_id"]) ?? "")。请刷新原角色列表查看当前状态。";state = .applied
+        resultText=outcome+"\n编号 \(original.requestID) 已记录；审计 \(Self.positive(value["audit_id"]) ?? "")。请刷新角色列表查看当前状态。";state = .applied
         // Only a previously opened independent member reader is refreshed. Its result
         // or failure is current projection, never proof of the original mutation.
         if rereadMembers { await readMembers(roleID:selectedFilter) }

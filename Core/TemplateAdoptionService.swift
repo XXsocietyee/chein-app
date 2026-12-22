@@ -111,7 +111,7 @@ public struct TemplateAdoptionService {
         do { result = .success(try await client.write(try adoptRequest(record))) }
         catch let failure as PlayerCapabilityFailure {
             if case .rejected(let code, _) = failure, [404, 405].contains(code) {
-                return .unconfirmed("当前服务尚未支持采用请求，请更新服务后重查原请求")
+                return .unconfirmed("暂不支持采用，请稍后查询结果")
             }
             result = .failure(failure)
         } catch { result = .failure(.outcomeUnknown) }
@@ -126,11 +126,11 @@ public struct TemplateAdoptionService {
         case .failure(.rejected(_, let message)):
             // P-39: an explicit refusal means the adoption did not happen; the journal is cleared.
             clear(); return .rejected(message ?? "原采用未通过内容、玩法能力或资产资格校验")
-        case .failure: return .unconfirmed("采用结果未确认；重试会查询原请求")
+        case .failure: return .unconfirmed("采用结果待确认，重试会先查询结果")
         }
         guard facts["requestId"].string == record.requestId, facts["sourceVersion"].string == record.sourceVersion,
               Self.exactID(facts["originalTemplateId"]) == record.originalTemplateId else {
-            return .unconfirmed("原采用结果未确认，请按原请求重试")
+            return .unconfirmed("采用结果待确认，请重新提交")
         }
         if facts["status"].string == "REJECTED" {
             clear()
@@ -151,7 +151,7 @@ public struct TemplateAdoptionService {
     private func loadDraft(_ record: Record, draftID: String, clear: () -> Void) async -> Outcome {
         guard let detail = try? await client.read(try client.getRequest(Self.detailPath,
                 query: [("requestId", record.requestId), ("scope", record.scope)])) else {
-            return .unconfirmed("原采用详情读取失败，请按原请求重试")
+            return .unconfirmed("采用详情加载失败，请重新提交")
         }
         guard Self.exactID(detail["id"]) == draftID, case .object(let fields) = detail, fields["advancedConfigJson"] != nil else {
             return .unconfirmed("原采用草稿详情或版本未确认，原稿保留")
