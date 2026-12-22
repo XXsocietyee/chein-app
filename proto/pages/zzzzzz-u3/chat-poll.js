@@ -1,7 +1,7 @@
 /* u3 · 群投票 (chat-poll), new section, 12-22. The approved pages have no poll, so this is a page of its own: the approved
    channel (channel-chat: header, rows, composer) drawn unchanged, with one poll message in it, and the form as a sheet.
    Parts used: the approved embed (.channel-card in a .dc-msg row: 4 px bar, small type line, title, footer action), the
-   approved sheet frame (h4 + ✕) and the approved form kit (P.fk.field / area / seg / btn). New here: one option row.
+   approved sheet frame (h4 + ✕) and the approved form kit (P.fk.field / area / btn). New here: one option row.
    Structure from real apps: Discord (rows that fill up, one tap votes), WhatsApp (circle in front of every option),
    GroupMe (votes and closing time under the question, 结束投票 for the person who asked), Instagram (card in a group chat).
    - One vote each; a tap on another option moves it. Counts show after voting or when the poll has ended.
@@ -51,12 +51,20 @@
 .dc-poll .ft{display:block;width:100%;min-height:44px;border:0;border-top:.5px solid var(--line);background:none;text-align:left;font-family:var(--sys);cursor:pointer}
 .u3-pf{--fk-fill:var(--raised);--fk-fill-f:var(--strong);--fk-dis:var(--raised);--fk-on-dis:var(--ink3);display:flex;flex-direction:column;gap:12px;padding:0 16px 8px}
 .u3-pf .fk-f.ta textarea{min-height:22px!important}
-.u3-pf .fk-gt{margin:8px 20px -4px}
 .u3-pf .u3-pr{position:relative}
 .u3-pf .u3-pr.rm .fk-f{padding-right:52px}
 .u3-pf .u3-rm{position:absolute;right:7px;top:7px;width:44px;height:44px;border:0;background:none;color:var(--ink3);display:grid;place-items:center;cursor:pointer}
 .u3-pf .u3-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;background:none;color:var(--ink);font:600 15px var(--sys);cursor:pointer}
-.u3-pf .fk-btn{margin-top:8px}
+.u3-pf .fk-btn{margin-top:12px}
+.u3-dl{position:relative;display:flex;align-items:center;min-height:58px;padding:0 20px;border-radius:29px;background:var(--fk-fill);font:400 17px var(--sys);color:var(--ink)}
+.u3-dl b{flex:1;font-weight:400}
+.u3-dl>button{display:flex;align-items:center;gap:6px;min-height:44px;border:0;background:none;color:var(--ink2);font:inherit;cursor:pointer;padding:0}
+.u3-dl>button svg{width:12px;height:12px;opacity:.7}
+.u3-dl .mn{position:absolute;right:8px;bottom:52px;z-index:3;width:210px;padding:6px 0;border-radius:22px;background:rgba(58,58,60,.96);box-shadow:0 12px 40px rgba(0,0,0,.5);transform-origin:100% 100%;transition:transform .3s var(--spring),opacity .15s}
+.u3-dl .mn:not(.on){transform:scale(.7);opacity:0;pointer-events:none}
+.u3-dl .mn button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 16px;border:0;background:none;color:var(--ink);font:400 17px var(--sys);text-align:left;cursor:pointer}
+.u3-dl .mn button svg{width:15px;height:15px;opacity:0}
+.u3-dl .mn button.sel svg{opacity:1}
 #phone.reduce-motion .dc-po,#phone.reduce-motion .dc-po .bar{transition:none}
 @media (prefers-reduced-motion:reduce){.dc-po,.dc-po .bar{transition:none}}
 `;
@@ -64,7 +72,7 @@
   }
 
   /* ---------------- sample (prototype only) ---------------- */
-  const POLL = { q: '走完去哪吃？', dl: '今晚 22:00', opts: [{ t: '生煎', n: 6 }, { t: '面馆', n: 3 }, { t: '江边咖啡馆', n: 2 }] };
+  const POLL = { q: '走完去哪吃？', dl: '今天 22:00', opts: [{ t: '生煎', n: 6 }, { t: '面馆', n: 3 }, { t: '江边咖啡馆', n: 2 }] };
   function poll(state) {
     const p = { q: POLL.q, dl: POLL.dl, opts: POLL.opts.map((o) => ({ ...o })), mine: null, closed: false, own: state === 'own' };
     if (state !== 'normal') { p.mine = 1; p.opts[1].n += 1; }
@@ -130,12 +138,13 @@
 
   /* ---------------- the form ---------------- */
   const DL = ['不限', '1 小时后', '今晚 22:00', '自选时间'];
-  const row = (n, v, rm) => `<div class="u3-pr${rm ? ' rm' : ''}">${FK.field({ k: 'o' + n, label: `选项 ${n}`, value: v || '', noTail: true })}${rm ? `<button type="button" class="u3-rm" data-keep ${CH.act('pollDrop', n)} aria-label="删除选项 ${n}">${I('xmark', 14)}</button>` : ''}</div>`;
+  const row = (n, v, rm) => `<div class="u3-pr${rm ? ' rm' : ''}">${FK.field({ k: 'o' + n, label: `选项 ${n}`, value: v || '', noTail: true })}${rm ? `<button type="button" class="u3-rm" data-keep ${CH.act('pollDrop', n)} aria-label="删除选项 ${n}">${I('trash', 16)}</button>` : ''}</div>`;
   const rows = (vals) => vals.map((v, i) => row(i + 1, v, vals.length > 2)).join('');
+  const closes = (n) => `<div class="u3-dl"><b>截止时间</b><button type="button" data-u3-dl="${n}" aria-haspopup="menu"><span>${DL[n]}</span>${I('down', 12)}</button><div class="mn" role="menu">${DL.map((t, i) => `<button type="button" role="menuitemradio" aria-checked="${i === n}" class="${i === n ? 'sel' : ''}" data-u3-pick="${i}">${I('check', 15)}${t}</button>`).join('')}</div></div>`;
   const vals = (box) => [...box.querySelectorAll('.u3-pr input')].map((i) => i.value);
   function form(state) {
     const full = state === 'filled';
-    return `<h4>投票</h4><div class="u3-pf">${FK.area({ k: 'q', label: '问题', rows: 1, value: full ? POLL.q : '', noTail: true })}<div class="u3-pf" style="padding:0" data-u3-opts>${rows(full ? POLL.opts.map((o) => o.t) : ['', ''])}</div><button type="button" class="u3-add" data-keep ${CH.act('pollAdd')}>${I('plus', 16)}添加选项</button>${FK.gt('截止时间')}${FK.seg(DL, full ? 2 : 0, 'dl')}<button type="button" class="fk-btn pri" data-keep ${CH.act('pollSend')}${full ? '' : ' aria-disabled="true"'}><span>发送</span></button></div>`;
+    return `<h4>投票</h4><div class="u3-pf">${FK.area({ k: 'q', label: '问题', rows: 1, value: full ? POLL.q : '', noTail: true })}<div class="u3-pf" style="padding:0" data-u3-opts>${rows(full ? POLL.opts.map((o) => o.t) : ['', ''])}</div><button type="button" class="u3-add" data-keep ${CH.act('pollAdd')}>${I('plus', 16)}添加选项</button>${closes(full ? 2 : 0)}<button type="button" class="fk-btn pri" data-keep ${CH.act('pollSend')}${full ? '' : ' aria-disabled="true"'}><span>发送</span></button></div>`;
   }
   const box = () => document.querySelector('#sheet .u3-pf');
   function ready(b) {
@@ -149,8 +158,13 @@
   });
   ['focusin', 'focusout'].forEach((n) => document.addEventListener(n, (e) => { const f = e.target.closest && e.target.closest('#sheet .u3-pf .fk-f'); if (f) f.classList.toggle('foc', n === 'focusin'); }));
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('#sheet .u3-pf .fk-seg button'); if (!t) return;
-    t.parentElement.querySelectorAll('button').forEach((b) => { b.classList.toggle('sel', b === t); b.setAttribute('aria-selected', String(b === t)); });
+    const d = document.querySelector('#sheet .u3-dl'); if (!d) return;
+    const pick = e.target.closest('[data-u3-pick]'); const mn = d.querySelector('.mn');
+    if (pick) {
+      const open = d.querySelector('[data-u3-dl]'); open.dataset.u3Dl = pick.dataset.u3Pick; open.querySelector('span').textContent = DL[+pick.dataset.u3Pick];
+      mn.querySelectorAll('button').forEach((x) => { x.classList.toggle('sel', x === pick); x.setAttribute('aria-checked', String(x === pick)); });
+    }
+    mn.classList.toggle('on', !!e.target.closest('[data-u3-dl]') && !mn.classList.contains('on'));
   });
   const redraw = (list, focus) => { const o = box().querySelector('[data-u3-opts]'); o.innerHTML = rows(list); box().querySelector('.u3-add').hidden = list.length >= MAX; if (focus) o.querySelector('.u3-pr:last-child input').focus(); sync(box()); };
   CH.acts.pollAdd = () => { const l = vals(box()); if (l.length < MAX) redraw(l.concat(''), true); };
@@ -158,8 +172,8 @@
   CH.acts.pollNew = () => setTimeout(() => P.openSheet('pollNew'), 280);
   CH.acts.pollSend = () => {
     const b = box(); if (!b || !ready(b)) return;
-    const i = [...b.querySelectorAll('.fk-seg button')].findIndex((x) => x.classList.contains('sel'));
-    const p = { q: b.querySelector('textarea').value.trim(), opts: vals(b).map((x) => x.trim()).filter(Boolean).map((t) => ({ t, n: 0 })), dl: ['', '19:20', '今晚 22:00', '明天 12:00'][i], mine: null, closed: false, own: true };
+    const i = +b.querySelector('[data-u3-dl]').dataset.u3Dl;
+    const p = { q: b.querySelector('textarea').value.trim(), opts: vals(b).map((x) => x.trim()).filter(Boolean).map((t) => ({ t, n: 0 })), dl: ['', '今天 19:20', '今天 22:00', '明天 12:00'][i], mine: null, closed: false, own: true };
     P.closeOverlays(); CH.send(CH.session, { type: 'poll', poll: p });
   };
   const plus = CH.acts.plus;
@@ -188,7 +202,7 @@
   if (window.__EN) Object.assign(window.__EN, {
     '群投票': 'Group poll', '投票': 'Poll', '结束投票': 'End poll', '结束投票？': 'End this poll?', '结束后不能再投票。': 'No one can vote after it ends.', '问题': 'Question', '添加选项': 'Add option',
     '截止时间': 'Closes', '不限': 'No limit', '1 小时后': 'In 1 hour', '今晚 22:00': 'Tonight 22:00', '自选时间': 'Pick a time', '走完去哪吃？': 'Where do we eat after?', '生煎': 'Pan-fried buns', '面馆': 'Noodle place',
-    '江边咖啡馆': 'Riverside café', '今晚 22:00 截止': 'Closes tonight 22:00', '已截止 · 12 人投票': 'Closed · 12 votes', '12 人投票 · 今晚 22:00 截止': '12 votes · Closes tonight 22:00',
+    '江边咖啡馆': 'Riverside café', '今天 22:00 截止': 'Closes today 22:00', '已截止 · 12 人投票': 'Closed · 12 votes', '12 人投票 · 今天 22:00 截止': '12 votes · Closes today 22:00',
     '已投票': 'Voted', '我发起的': 'Started by me', '新投票': 'New poll', '填好': 'Filled in',
   });
 })(window.Proto);
