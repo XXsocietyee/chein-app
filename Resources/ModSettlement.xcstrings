@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your server-side settlement records only, not total sales, wallet balance or activity-ticket revenue. No records does not mean zero income."
+            "value": "Your settlement records only, not total sales, wallet balance or activity-ticket revenue share. No records doesn’t mean zero income."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅展示本人服务端结算记录，不是全部销售收入、钱包余额或活动票款分润。未出现记录不代表收入为零。"
+            "value": "仅显示你的结算记录，不是全部销售收入、钱包余额或活动票款分成。没有记录不代表收入为零。"
           }
         }
       }
@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read-only. This page cannot request withdrawals, approve or send payments, and never shows bank or identity credentials."
+            "value": "View only. This page can’t request withdrawals or approve or send payments, and never shows bank or identity details."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本页只读。不会申请提现、批准或发起付款，也不会显示银行或身份凭据。"
+            "value": "本页仅供查看。不会申请提现、批准或发起付款，也不会显示银行或身份信息。"
           }
         }
       }
@@ -284,7 +284,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端记录的资格审核仍有效；不等于付款获批或已经到账。"
+            "value": "资格审核仍有效；不代表付款已获批或已到账。"
           }
         }
       }
@@ -294,13 +294,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This endpoint does not expose merchant-channel, tax-policy or payout-switch readiness. Eligibility is not proof that the channel is configured; operations must confirm formal approval and configuration."
+            "value": "Merchant channel, tax policy and payout switch status aren’t shown here. Eligibility doesn’t mean the channel is set up; operations must confirm approval and setup."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此接口不提供商户渠道、税务政策或付款开关的开放状态，不能把资格记录当成渠道已配置。正式批准与配置仍需运营确认。"
+            "value": "此处不显示商户渠道、税务政策或付款开关的状态，资格记录不代表渠道已配置。正式批准与配置需由运营确认。"
           }
         }
       }
@@ -374,13 +374,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provider-confirmed paid amount"
+            "value": "Amount confirmed paid"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方确认已付金额"
+            "value": "已确认支付金额"
           }
         }
       }
@@ -438,13 +438,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the reserve snapshot at draft time, not the current withdrawable balance. Release at maturity still requires a new draft and human approval."
+            "value": "This is the reserve amount when the draft was created, not your current withdrawable balance. Releasing it at maturity still needs a new draft and human approval."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是草稿时的保留款快照，不是当前可提余额。到期释放也须重新准备并人工批准。"
+            "value": "这是创建草稿时的保留款金额，不是当前可提现余额。到期释放也须重新创建草稿并经人工批准。"
           }
         }
       }
@@ -454,13 +454,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original record references"
+            "value": "Reference numbers"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原记录追溯"
+            "value": "记录编号"
           }
         }
       }
@@ -534,13 +534,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provider result ID"
+            "value": "Payment result number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方结果编号"
+            "value": "支付结果编号"
           }
         }
       }
@@ -566,13 +566,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server updated"
+            "value": "Updated"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端更新时间"
+            "value": "更新时间"
           }
         }
       }
@@ -582,13 +582,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original result"
+            "value": "Refresh result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读原结果"
+            "value": "刷新结果"
           }
         }
       }
@@ -598,13 +598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh reads the persisted result for this same settlement ID. It never resubmits payment or changes the intent key. Operations perform provider reconciliation separately."
+            "value": "Refreshing only shows the saved result for this settlement. It never pays again or changes the reference number. Reconciliation with the payment provider is handled separately by operations."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新只读取这个结算编号的已持久结果，不重新付款、不更换意图编号。服务方主动查单由运营接口执行。"
+            "value": "刷新只会查看这笔结算已保存的结果，不会重新付款，也不会更换编号。与支付机构的对账由运营另行处理。"
           }
         }
       }
@@ -614,13 +614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This shows only the review state persisted on the settlement. Pending workbench tasks, reviewer comments and estimates are not exposed by the creator API and are not invented."
+            "value": "This shows only the saved review status of this settlement. Pending tasks, reviewer comments and time estimates aren’t available here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里只展示结算记录已经持久化的审核状态。后台待审任务、审核意见与预计处理时间未由作者接口提供，不会编造进度。"
+            "value": "这里只显示这笔结算已保存的审核状态。暂不提供待审任务、审核意见和预计处理时间。"
           }
         }
       }
@@ -630,13 +630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read capability is not configured for the current region or service. No request was sent."
+            "value": "Viewing this isn’t available in your region yet. No request was sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前地区或服务地址尚未配置此只读能力，未发起请求。"
+            "value": "当前地区暂不支持查看此信息，未发起请求。"
           }
         }
       }
@@ -694,13 +694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The response does not match this creator or the MOD settlement contract. It was not displayed and no payment status was inferred."
+            "value": "The record doesn’t match this creator or the settlement format, so it isn’t shown. No payment status was assumed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回包与当前作者或 MOD 结算契约不一致，已拒绝显示，未作任何付款推断。"
+            "value": "返回的记录与当前创作者或结算格式不符，已停止显示，未推断任何付款状态。"
           }
         }
       }
@@ -710,13 +710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The record is unavailable, belongs to another creator, or the backend read route is not deployed. No other creator’s records are displayed."
+            "value": "This record doesn’t exist, isn’t yours, or can’t be viewed yet. Other creators’ records are never shown."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此记录不存在、不属于当前作者，或后端读取接口尚未开放。未显示其他人的记录。"
+            "value": "此记录不存在、不属于你，或暂不支持查看。不会显示其他人的记录。"
           }
         }
       }
@@ -774,13 +774,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provider result unknown"
+            "value": "Payment result not confirmed yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方结果未知"
+            "value": "付款结果待确认"
           }
         }
       }
@@ -790,13 +790,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provider processing, not confirmed paid"
+            "value": "Payment processing, not confirmed paid yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方处理中，尚未确认已付"
+            "value": "付款处理中，尚未确认已付"
           }
         }
       }
@@ -806,13 +806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provider confirmed payment success"
+            "value": "Payment succeeded"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方已确认付款成功"
+            "value": "付款成功"
           }
         }
       }
@@ -822,13 +822,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provider confirmed payment failure"
+            "value": "Payment failed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方已确认付款失败"
+            "value": "付款失败"
           }
         }
       }
@@ -870,13 +870,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The draft is approved. Separate dispatch approval, channel/policy and current eligibility checks still apply on the server."
+            "value": "The draft is approved. Sending the payment still needs separate approval and checks of the channel, policy and current eligibility."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "草稿已批准。独立付款发起审批、渠道/政策和最新资格检查仍由服务端执行。"
+            "value": "草稿已批准。发起付款仍需单独审批，并核对渠道、政策和最新资格。"
           }
         }
       }
@@ -886,13 +886,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original intent is durable. Submission may be in progress or interrupted; operations must reconcile that same key without resubmitting."
+            "value": "The payment request is saved. It may still be submitting or may have been interrupted. Operations check it by its reference number and never pay twice."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原意图已持久化。可能正在提交或提交后中断，运营须沿原编号核对，不重新付款。"
+            "value": "付款请求已保存，可能正在提交或提交中断。运营会按原编号核对，不会重复付款。"
           }
         }
       }
@@ -918,13 +918,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The provider has not returned a final result. Processing amounts are not confirmed paid."
+            "value": "The payment has no final result yet. Amounts in progress don’t count as paid."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方尚未给出最终付款结果，不能把处理中金额计为已付。"
+            "value": "付款尚未得到最终结果，处理中的金额不计为已付。"
           }
         }
       }
@@ -934,13 +934,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This state comes from an authoritative provider result. Later refunds, chargebacks or holds can still create outstanding obligations."
+            "value": "The payment is confirmed. Later refunds, chargebacks or holds can still create amounts owed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此状态来自服务方权威结果。后续退款、拒付或冻结仍可能产生待处理义务。"
+            "value": "付款已确认成功。之后的退款、拒付或冻结仍可能产生待处理款项。"
           }
         }
       }
@@ -950,13 +950,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The provider confirmed a terminal unpaid result. A new settlement requires a new draft and human approval; this page never retries payment."
+            "value": "The payment failed and nothing was paid. A new settlement needs a new draft and human approval; this page never retries the payment."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方确认终态未付款。任何新的结算均需重新准备并人工审批，本页不会重试付款。"
+            "value": "已确认付款失败，款项未支付。新的结算需重新创建并经人工审批，本页不会重试付款。"
           }
         }
       }
@@ -966,13 +966,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a local cancellation before submission, not a reversal of money already paid by the provider."
+            "value": "This was canceled before the payment was sent. It doesn’t reverse money already paid."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是发起付款前的本地取消，不是向服务方撤回已支付款项。"
+            "value": "付款发起前已取消，并非撤回已支付的款项。"
           }
         }
       }

@@ -148,7 +148,7 @@ import QuestifyCore
         var when: String = record.date ?? record.dateLine ?? ""
         if when.isEmpty, let date = record.recordedAt {
             var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
-            style.timeZone = RoamShanghaiCalendar.timeZone
+            style.timeZone = CheinZone.player // a past walk of the player (CheinZone rule 1)
             when = date.formatted(style.locale(cheinLiveLocale))
         }
         let km: Double = (record.distance ?? 0).isFinite ? max(0, record.distance ?? 0) : 0

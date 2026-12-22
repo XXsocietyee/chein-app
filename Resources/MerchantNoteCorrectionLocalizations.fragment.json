@@ -56,13 +56,13 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "这会清空正在输入的正文，并转为新增备注。原记录不受影响。"
+          "value": "这会清空正在输入的正文，并转为新增备注。已有记录不受影响。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This clears the text you are entering and switches to adding a new note. The original record is preserved."
+          "value": "This clears the text you are entering and switches to adding a new note. The existing record is kept."
         }
       }
     }

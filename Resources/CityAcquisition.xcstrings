@@ -7,7 +7,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "城市点位经营权与原回执"
+            "value": "城市点位经营权"
           }
         },
         "en": {
@@ -109,7 +109,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只查询原请求回执"
+            "value": "查询结果"
           }
         },
         "en": {
@@ -126,13 +126,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知时只读取原回执，不换新 key，不重复扣分或行动。"
+            "value": "结果待确认。可以查看进度，不会重新提交，也不会重复扣分或消耗行动。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We’re still waiting for the result. Check its status; don’t send it again, so you aren’t charged twice."
+            "value": "The result isn’t confirmed yet. You can check its status; it won’t be submitted again, so you won’t be charged points or actions twice."
           }
         }
       }
@@ -381,7 +381,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结发布版本"
+            "value": "本轮编号"
           }
         },
         "en": {
@@ -449,7 +449,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此报价已过期，不能确认；须重新读取权威条件"
+            "value": "报价已过期，请重新获取报价。"
           }
         },
         "en": {
@@ -534,7 +534,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成，可回读结果"
+            "value": "已取得经营权，可查看结果"
           }
         },
         "en": {
@@ -551,7 +551,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求明确拒绝，本次未取得经营权"
+            "value": "未通过，本次未取得经营权"
           }
         },
         "en": {
@@ -653,7 +653,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求扣除积分"
+            "value": "已扣积分"
           }
         },
         "en": {
@@ -670,7 +670,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求提交后本人积分"
+            "value": "付款后积分"
           }
         },
         "en": {
@@ -704,7 +704,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点位暂停，期限冻结，原归属保留"
+            "value": "点位已暂停，计时停止，归属保留"
           }
         },
         "en": {
@@ -823,7 +823,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取权威资格与归属"
+            "value": "已是最新"
           }
         },
         "en": {
@@ -840,7 +840,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果未知，请只查询原回执"
+            "value": "结果待确认，请查询结果"
           }
         },
         "en": {
@@ -857,7 +857,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "须先读取待确认的原请求"
+            "value": "请先查询上次请求的结果"
           }
         },
         "en": {
@@ -908,7 +908,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已拒绝，任务证明保留"
+            "value": "未通过，已完成的任务保留"
           }
         },
         "en": {
@@ -959,7 +959,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前条件读取失败，未新增扣分；历史原回执仍可查询"
+            "value": "当前条件加载失败，未扣分；过往记录仍可查看"
           }
         },
         "en": {
@@ -1112,7 +1112,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "必须先查明原意图结果，不能换 key 重试取得。请查询原请求回执。"
+            "value": "请先查询上次请求的结果，再重试。"
           }
         },
         "en": {
@@ -1129,13 +1129,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "成员、门店、权限、证据或冻结条件不再满足，本次未扣分。保留原任务，请重新读取当前状态或返回。"
+            "value": "队伍、门店、权限或本轮规则已变化，本次不再符合条件。未扣积分，任务保留。请刷新或返回。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your team, the store, your access or the round rules changed, so this claim no longer qualifies. You weren’t charged and your task is kept. Refresh or go back."
+            "value": "Your team, the store, your access or the round rules changed, so this claim no longer qualifies. No points were used and your task is kept. Refresh or go back."
           }
         }
       }
@@ -1146,7 +1146,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以下为原提交时的回执快照，当前可用性请看下方最新归属。"
+            "value": "以下为提交时的记录，当前状态请看下方最新归属。"
           }
         },
         "en": {
@@ -1163,13 +1163,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新取得只允许当前冻结发布。发布被替换后旧任务与资格保留，但不会跨发布扣分或映射到新地点。"
+            "value": "只能取得本轮的点位。本轮被替换后，任务和资格保留，但不会跨轮扣分，也不会转到新地点。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can only claim spots in the current round. If the round is replaced, your tasks are kept, but you’re never charged across rounds or moved to a new spot."
+            "value": "You can only claim spots in the current round. If the round is replaced, your tasks are kept, but points are never used across rounds and you’re never moved to a new spot."
           }
         }
       }
@@ -1185,7 +1185,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取原回执，但部分恢复或当前状态暂不可用。请重查原请求。"
+            "value": "结果已加载，部分详情暂不可用，请再次查询。"
           }
         }
       }
@@ -1201,7 +1201,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取原请求，不会重复报价或付款。"
+            "value": "再次查询上次请求，不会重复报价或扣款。"
           }
         }
       }

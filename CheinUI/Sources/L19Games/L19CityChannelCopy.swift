@@ -10,10 +10,10 @@ enum L19CityChannelCopy {
     static let more = CheinCopy(zh: "更多", en: "More")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let signIn = CheinCopy(zh: "登录", en: "Sign in")
-    static let loading = CheinCopy(zh: "正在看谁也在这局", en: "Looking for who else is in this game")
-    static let failed = CheinCopy(zh: "没读出来，稍后再试", en: "Couldn't load this. Try again in a moment")
-    static let signedOut = CheinCopy(zh: "登录后才能看谁也在这局、一起组队", en: "Sign in to see who else is in this game and team up")
-    static let offline = CheinCopy(zh: "网络未连接。上次看到的人可能已经走了", en: "No connection. The people you saw last may have left")
+    static let loading = CheinCopy(zh: "加载中", en: "Loading")
+    static let failed = L19CityLobbyCopy.failed
+    static let signedOut = CheinCopy(zh: "登录后可查看玩家并组队", en: "Sign in to see players and team up")
+    static let offline = L19CityLobbyCopy.offline
 
     // C1
     static let me = CheinCopy(zh: "我", en: "Me")
@@ -65,10 +65,9 @@ enum L19CityChannelCopy {
     static let accept = CheinCopy(zh: "接受", en: "Accept")
     static let decline = CheinCopy(zh: "不了", en: "Decline")
     static func inTeamOf(_ name: String) -> CheinCopy { CheinCopy(zh: "你在\(name)的队里了", en: "You're in \(name)'s team") }
-    static let storyKept = CheinCopy(zh: "故事停在刚才的地方", en: "Your story waits where you left it")
-    static let leaveForInvite = CheinCopy(zh: "先离开现在的队伍？", en: "Leave your current team first?")
-    static let leaveForInviteDetail = CheinCopy(zh: "接受这个邀请要先离开现在的队伍。你是队长的话，队伍会结束。",
-                                                en: "To accept, you leave your current team. If you lead it, the team ends.")
+    static let storyKept = CheinCopy(zh: "故事进度已保留", en: "Your place in the story is kept")
+    static let leaveForInvite = CheinCopy(zh: "离开当前队伍？", en: "Leave your current team?")
+    static let leaveForInviteDetail = CheinCopy(zh: "如果你是队长，队伍将解散", en: "If you lead the team, it will end")
     static let leaveAndJoin = CheinCopy(zh: "离开并加入", en: "Leave and join")
     static let invites = CheinCopy(zh: "邀请你的人", en: "Invites for you")
 
@@ -102,24 +101,8 @@ enum L19CityChannelCopy {
         (.other, CheinCopy(zh: "其他", en: "Something else"))
     ]
 
-    // Notices (one line after an action)
-    static func notice(_ notice: L19CityPlay.Notice) -> CheinCopy {
-        switch notice {
-        case .visibilityFailed: return CheinCopy(zh: "没改成，开关已经回到原来的样子", en: "That didn't change. The switch went back")
-        case .inviteGone: return CheinCopy(zh: "邀请已过期", en: "The invite has expired")
-        case .inviteLimit: return CheinCopy(zh: "邀请太多了，过一会儿再试", en: "Too many invites. Try again later")
-        case .personUnavailable: return CheinCopy(zh: "现在邀请不了这个人", en: "This person can't be invited right now")
-        case .teamFull: return CheinCopy(zh: "队伍已经满了", en: "The team is full")
-        case .codeWrong: return CheinCopy(zh: "这个邀请码用不了", en: "This code doesn't work")
-        case .teamGone: return CheinCopy(zh: "队伍已经结束", en: "The team has ended")
-        case .tryAgain: return CheinCopy(zh: "没成功，再试一次", en: "That didn't work. Try again")
-        case .unsure: return CheinCopy(zh: "还不确定成没成功，点重试会再发同一个请求", en: "Not sure it went through. Retry sends the same request")
-        case .blocked: return CheinCopy(zh: "已拉黑", en: "Blocked")
-        case .reported: return CheinCopy(zh: "已收到举报，我们会处理", en: "Report received. We'll look into it")
-        case .safetyFailed: return CheinCopy(zh: "没发出去，再试一次", en: "That didn't send. Try again")
-        case .offline: return CheinCopy(zh: "网络未连接，这是断网前看到的", en: "No connection. This is what you saw before it dropped")
-        }
-    }
+    /// One line after an action: the same words as the channel page (L19CityLobbyCopy).
+    static func notice(_ notice: L19CityPlay.Notice) -> CheinCopy { L19CityLobbyCopy.notice(notice) }
 
     static func relation(_ relation: L19CityRelation) -> CheinCopy {
         switch relation {

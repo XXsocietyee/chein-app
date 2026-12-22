@@ -189,6 +189,7 @@ public enum CheinApp {
         CheinPhoneLinkSample.form = L01PhoneLinkSampleHost.form
         #endif
         CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
+        U3GameChannelEntry.install()
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
@@ -214,6 +215,7 @@ public enum CheinApp {
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
 public typealias CheinLoginPhoneRegion = L01PhoneRegion
+public typealias CheinLoginPassword = L01PasswordOption
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {
@@ -283,6 +285,7 @@ public struct CheinAppRoot: View {
                 #endif
             }
             .environment(\.cheinLoginHost, login)
+            .modifier(U3SendToChatAppHost())
             .environment(\.cheinLang, lang)
             // U10d (QA-193 / QA-182): the window's scheme follows the role of the page on screen (player dark, merchant
             // light, never the system appearance); sheets and covers apply theirs at `cheinOwnsNavigation()`.

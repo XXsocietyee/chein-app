@@ -25,15 +25,14 @@ extension CheinPaper {
     public static let roamBlue = CheinPalette.player.textTertiary
     public static let roamOrange = CheinPalette.player.warning
     public static let roamTag = CheinPalette.player.textSecondary
-    /// The 20 pt page margin of the 朱印 pages (`.a1-list` / `.a1-head` margin).
-    public static let side: CGFloat = 20
+    /// The page margin of the 朱印 pages (`.a1-list` / `.a1-head`).
+    public static let side = CheinPaperMetric.side
 }
 
 extension Font {
     /// `font: 700–800 Npx var(--sysd)` display numbers (64 pt stamp-book count, 28 pt stats); scales with `style`.
-    /// The system face stands in whenever the display name is not installed.
     public static func cheinNumber(_ size: CGFloat, relativeTo style: Font.TextStyle, weight: Font.Weight = .bold) -> Font {
-        .custom("SFProDisplay-Bold", size: size, relativeTo: style).weight(weight)
+        .cheinFigure(size, weight: weight, relativeTo: style)
     }
 }
 
@@ -42,6 +41,7 @@ public struct CheinPaperHead: View {
     private let title: String
     private let more: String?
     private let action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, more: String? = nil, action: (() -> Void)? = nil) {
         self.title = title
@@ -50,12 +50,15 @@ public struct CheinPaperHead: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        layout {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let more, let action {
                 Button(action: action) {
                     HStack(spacing: 3) {
@@ -141,6 +144,7 @@ public struct CheinPaperA1Row<Value: View>: View {
     private let value: Value
     private let action: (() -> Void)?
     @State private var taps = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(
         lead: CheinPaperLead = .none,
@@ -215,12 +219,12 @@ public struct CheinPaperA1Row<Value: View>: View {
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
                 }
+                // Beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { trailingValue }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            value
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinPaper.ink2)
+            if !typeSize.isAccessibilitySize { trailingValue }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -233,6 +237,12 @@ public struct CheinPaperA1Row<Value: View>: View {
         .padding(.horizontal, 16)
         .frame(minHeight: dense ? 56 : 72)
         .contentShape(Rectangle())
+    }
+
+    private var trailingValue: some View {
+        value
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinPaper.ink2)
     }
 
     @ViewBuilder private var leadView: some View {
@@ -248,6 +258,7 @@ public struct CheinPaperA1Row<Value: View>: View {
         case .icon(let symbol, let tint):
             Image(systemName: symbol)
                 .font(.chein(.subhead, weight: .semibold))
+                .cheinBarText()
                 .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
                 .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -257,6 +268,7 @@ public struct CheinPaperA1Row<Value: View>: View {
         case .well(let symbol):
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .medium))
+                .cheinBarText()
                 .foregroundStyle(CheinPaper.ink)
                 .frame(width: 36, height: 36)
                 .background(CheinPaper.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -308,11 +320,13 @@ public struct CheinPaperStat: Identifiable {
     }
 }
 
-/// `A1.stats`: equal columns of value + label (NRC activity detail).
+/// `A1.stats`: equal columns of value + label (NRC activity detail). At accessibility sizes a column is narrower than
+/// one word, so each figure becomes a row: label leading, value trailing.
 public struct CheinPaperStats: View {
     private let items: [CheinPaperStat]
     private let size: CGFloat
     private let columns: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// `size` 28 is `.a1-stats`; R4 `.r4-stats` is 30, `.r4-stats.big` 40. `columns` wraps the cells into rows
     /// (R4 `--c`, 18 pt row gap, 12 pt column gap); nil keeps one row.
@@ -324,7 +338,11 @@ public struct CheinPaperStats: View {
 
     public var body: some View {
         Group {
-            if let columns {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 0) {
+                    ForEach(items) { item in cell(item) }
+                }
+            } else if let columns {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .leading), count: columns),
                           alignment: .leading, spacing: 18) {
                     ForEach(items) { item in cell(item) }
@@ -341,21 +359,32 @@ public struct CheinPaperStats: View {
     }
 
     @ViewBuilder private func cell(_ item: CheinPaperStat) -> some View {
-        let content = VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(item.value)
-                    .font(.cheinNumber(size, relativeTo: .title))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinPaper.ink)
-                if let unit = item.unit, !unit.isEmpty {
-                    Text(unit)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink2)
+        let figure = HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(item.value)
+                .font(.cheinNumber(size, relativeTo: .title))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink)
+            if let unit = item.unit, !unit.isEmpty {
+                Text(unit)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+            }
+        }
+        let label = Text(item.label)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinPaper.ink2)
+        let content = Group {
+            if typeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    label.frame(maxWidth: .infinity, alignment: .leading)
+                    figure
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    figure
+                    label
                 }
             }
-            Text(item.label)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinPaper.ink2)
         }
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

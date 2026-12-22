@@ -181,6 +181,27 @@ public struct CheinNavigationRoot<Content: View>: View {
     }
 }
 
+/// The navigation container of a sheet: its own stack with a transparent inline bar for `cheinSheetBar`.
+public struct CheinSheetRoot<Content: View>: View {
+    private let content: () -> Content
+
+    public init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    public var body: some View {
+        // A system sheet starts a new presentation, so it owns its stack (no raw NavigationStack: QA-015).
+        CheinNavigationRoot {
+            content()
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.hidden, for: .navigationBar)
+                #endif
+        }
+        .cheinOwnsNavigation()
+    }
+}
+
 private struct CheinChromeModifier<Chrome: View>: ViewModifier {
     let chrome: (AnyView) -> Chrome
     func body(content: Content) -> some View { chrome(AnyView(content)) }

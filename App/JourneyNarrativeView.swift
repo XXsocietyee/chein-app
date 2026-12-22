@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor struct JourneyNarrativeView: View {
@@ -379,10 +380,10 @@ import SwiftUI
         "\(name) \(delta > 0 ? "+" : "")\(delta)"
     }
     /// MP play-topbar.js hhmm: China clock, blank when `at` is missing.
+    /// The moment a step of the player's journey happened, on the phone's clock (`CheinZone` rule 1).
     private func chinaClock(_ at: Int64?) -> String {
         guard let at, at > 0 else { return "" }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let calendar = CheinZone.calendar(CheinZone.player)
         let parts = calendar.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: Double(at) / 1000))
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }

@@ -639,7 +639,7 @@ struct OfficialOrganizerConsoleView: View {
     /// Recovery card label: the action name, or 原操作 when the stored action is not one of the three.
     private var recoveryLabel: String {
         guard let raw = model.intent?.action, let action = OfficialOrganizerAction(rawValue: raw) else {
-            return locale.pick("原操作", "Original action")
+            return locale.pick("待确认操作", "Unconfirmed action")
         }
         return actionName(action)
     }

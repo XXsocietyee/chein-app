@@ -102,13 +102,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭此页不代表安装取消。请保留原请求编号，检查结果或按原确认重试，避免重复安装。"
+            "value": "关闭此页不代表安装已取消。请查询结果或重新提交，避免重复安装。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Closing this page does not cancel an installation. Check the original request or retry that exact confirmation to avoid duplicates."
+            "value": "Closing this page doesn't cancel the installation. Check the result or submit again to avoid installing twice."
           }
         }
       }
@@ -182,13 +182,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法安全保存或恢复原请求，已阻止提交。已有记录不会被覆盖。"
+            "value": "无法安全保存请求，已阻止提交。已有记录不会被覆盖。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request could not be safely saved or restored. Submission is blocked and existing records are preserved."
+            "value": "Couldn't save the request safely, so it wasn't submitted. Existing records are kept."
           }
         }
       }
@@ -198,13 +198,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法确认读取或安装结果。请刷新或检查原请求，不要当作安装失败。"
+            "value": "安装结果待确认。请刷新或查询结果，不要当作安装失败。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The read or installation outcome is not confirmed. Refresh or check the original request; do not assume it failed."
+            "value": "Installation not confirmed yet. Refresh or check the result; don't assume it failed."
           }
         }
       }
@@ -230,13 +230,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求编号"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }
@@ -246,13 +246,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查原请求结果"
+            "value": "查询结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request"
+            "value": "Check result"
           }
         }
       }
@@ -406,13 +406,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求与恢复记录"
+            "value": "请求记录"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original requests and recovery"
+            "value": "Request history"
           }
         }
       }
@@ -646,13 +646,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "目标内容校验值"
+            "value": "目标内容校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Target payload hash"
+            "value": "Target content checksum"
           }
         }
       }
@@ -678,13 +678,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所购冻结版本"
+            "value": "所购版本"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen purchased version"
+            "value": "Purchased version"
           }
         }
       }
@@ -694,13 +694,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "源版本校验值"
+            "value": "原版本校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source content hash"
+            "value": "Source version checksum"
           }
         }
       }
@@ -758,13 +758,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "商业用途：是，仍以冻结条款为准"
+            "value": "商业用途：是，以购买时的条款为准"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Commercial use: yes, subject to frozen terms"
+            "value": "Commercial use: yes, under the terms at purchase"
           }
         }
       }
@@ -806,13 +806,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未查到原请求，不能据此断言未提交。"
+            "value": "暂未查到这次请求，不代表未提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request isn't visible yet. This doesn't prove it was never submitted."
+            "value": "This request isn't visible yet. That doesn't mean it wasn't submitted."
           }
         }
       }
@@ -854,13 +854,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次安装预留已到期，不代表长期授权到期。"
+            "value": "本次安装预留已到期，长期授权不受影响。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This installation hold expired; it does not expire the durable license."
+            "value": "This installation hold expired; your license isn’t affected."
           }
         }
       }
@@ -918,13 +918,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款校验值"
+            "value": "条款校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms hash"
+            "value": "Terms checksum"
           }
         }
       }

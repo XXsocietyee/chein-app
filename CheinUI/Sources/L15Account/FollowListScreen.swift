@@ -56,17 +56,19 @@ struct FollowListScreen: View {
                 }
             } else {
                 ScrollView {
-                    AccountLargeTitle(title: who)
-                    AccountTabs(
-                        titles: tabTitles,
-                        selection: $tab
-                    )
-                    search
-                    list(fans: tab == 1)
-                        .id(tab)
-                        .transition(.opacity)
-                    if liveRows != nil, liveHasMore, phase == "normal", query.isEmpty {
-                        moreButton
+                    VStack(spacing: 0) {
+                        AccountLargeTitle(title: who)
+                        AccountTabs(
+                            titles: tabTitles,
+                            selection: $tab
+                        )
+                        search
+                        list(fans: tab == 1)
+                            .id(tab)
+                            .transition(.opacity)
+                        if liveRows != nil, liveHasMore, phase == "normal", query.isEmpty {
+                            moreButton
+                        }
                     }
                 }
                 .scrollDismissesKeyboard(.immediately)
@@ -156,7 +158,7 @@ struct FollowListScreen: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textTertiary)
             TextField(hub.text(C("搜索", "Search")), text: $query)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .submitLabel(.search)
                 .accessibilityLabel(Text(hub.text(C("搜索关注与粉丝", "Search following and followers"))))
@@ -259,7 +261,7 @@ struct FollowListScreen: View {
                     // `.r5a .member-urow img`: 48 pt.
                     AccountAvatar(path: person.avatar, size: AccountMetrics.rowPhoto + 2)
                         .background(CheinColor.surface, in: Circle())
-                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(hub.text(person.name))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -278,9 +280,9 @@ struct FollowListScreen: View {
             followButton(person, fans: fans)
                 .layoutPriority(1)
         }
-        // `.r5a .member-urow`: 70 pt rows, 20 pt sides.
+        // `.r5a .member-urow`: 70 pt rows; larger text brings its own room above and below.
+        .padding(.vertical, large ? AccountMetrics.hair : 0)
         .frame(minHeight: AccountMetrics.personRow)
-        .padding(.vertical, AccountMetrics.hair)
         .padding(.horizontal, CheinPaper.side)
         .overlay(alignment: .bottom) {
             // proto .member-urow .tx: .5 pt --line under the text column only.
@@ -310,7 +312,7 @@ struct FollowListScreen: View {
                 flip(person, to: true)
             }
         } label: {
-            // proto .member-fbtn: 32 pt pill, 600 13 pt, 14 pt sides; .on = 10 % white; .busy dims to 60 %.
+            // proto .member-fbtn: 32 pt pill, at least 76 wide, 600 13 pt, 14 pt sides; .on = 10 % white; .busy dims to 60 %.
             Text(hub.text(title))
                 .font(.chein(.footnote, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
@@ -319,6 +321,7 @@ struct FollowListScreen: View {
                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: CheinSpace.hit - CheinRadius.s)
                 .padding(.horizontal, CheinRadius.s + 2)
+                .frame(minWidth: 76)
                 .background(on ? CheinColor.textPrimary.opacity(0.1) : CheinColor.primaryFill, in: Capsule())
                 .opacity(busy ? 0.6 : 1)
                 .padding(.vertical, AccountMetrics.stackGap)

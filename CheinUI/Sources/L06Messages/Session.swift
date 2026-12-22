@@ -167,8 +167,15 @@ final class L06Session: ObservableObject {
     /// A page under this one: this lane's own stack, or the lane that pushed this one.
     var canGoBack: Bool { stack.count > 1 || CheinRoute.hasExit }
 
+    /// Pops this lane's first page where another stack shows it (the channel page over a game). `CheinRoute.exit` belongs
+    /// to the app's frame and would pop the page under the game.
+    var leave: (() -> Void)?
+
     func back() {
-        guard stack.count > 1 else { CheinRoute.exitRoute(); return }
+        guard stack.count > 1 else {
+            if let leave { leave() } else { CheinRoute.exitRoute() }
+            return
+        }
         stack.removeLast()
     }
 
@@ -258,18 +265,6 @@ struct L06Back: View {
 
     var body: some View {
         if !pushed { CheinBackButton(action: action) }
-    }
-}
-
-/// The app's live chat: pushed, it keeps the system bar and back; at the lane root it draws its own back.
-struct L06LiveChat: View {
-    let chat: AnyView
-    let back: () -> Void
-    @Environment(\.cheinPushedPage) private var pushed
-
-    var body: some View {
-        CheinNavigationRoot { chat }
-            .environment(\.cheinLocalBack, pushed ? nil : { @MainActor @Sendable in back() })
     }
 }
 

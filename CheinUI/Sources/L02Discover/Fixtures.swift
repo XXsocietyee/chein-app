@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 
 struct L02City: Identifiable, Equatable {
     var id: String { zh }
@@ -93,9 +94,16 @@ struct L02FeedCard: Identifiable {
     /// Live rows without a server price show — instead of 免费.
     var unknownPrice: Bool = false
 
-    func priceText(_ lang: CheinLang) -> String {
+    /// Nil: the card shows no price (`CheinRoutePrice`).
+    func priceText(_ lang: CheinLang) -> String? {
         if unknownPrice { return "—" }
+        guard CheinRoutePrice.shows(price, isEvent: page == "activity-detail") else { return nil }
         return price == 0 ? L02Copy.free.text(lang) : CheinCopy(zh: "¥\(price) 起", en: "from ¥\(price)").text(lang)
+    }
+
+    /// The card's VoiceOver label.
+    func spokenText(_ lang: CheinLang) -> String {
+        [eyebrow.text(lang), name.text(lang), priceText(lang), time.text(lang)].compactMap { $0 }.joined(separator: "，")
     }
 }
 

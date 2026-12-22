@@ -7,13 +7,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "成长配置包含原合同之外字段；请核对原配置，不会自动删除。"
+            "value": "成长配置包含不支持的字段，请检查配置；这些字段不会被自动删除。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Growth contains fields outside the original contract. Check the original configuration; no fields are deleted automatically."
+            "value": "Growth settings contain unsupported fields. Check the settings; these fields won’t be deleted automatically."
           }
         }
       }

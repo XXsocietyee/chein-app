@@ -687,10 +687,11 @@ struct CityStampPage: View {
         return caption.isEmpty ? L04Copy.noLineLeft.text(lang) : caption
     }
 
-    private static func format(_ date: Date, _ pattern: String) -> String {
+    /// Live only: the stamp is taken now, by the player, so it reads the phone's clock (`CheinZone` rule 1).
+    static func format(_ date: Date, _ pattern: String, zone: TimeZone = CheinZone.player) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        formatter.timeZone = zone
         formatter.dateFormat = pattern
         return formatter.string(from: date)
     }

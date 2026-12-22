@@ -374,11 +374,11 @@ private struct SupportRequestBody: View {
                     .textSelection(.enabled)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 16)
 
         SupportRequestSteps(steps: detail.shownSteps)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 30)
 
         // `.gl`: 类型 and 编号 (tap copies).

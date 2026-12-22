@@ -150,13 +150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Record or receipt number used by the buttons below."
+            "value": "Reference number used by the buttons below."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下方按钮使用的记录或回执编号。"
+            "value": "下方按钮使用的记录编号。"
           }
         }
       }

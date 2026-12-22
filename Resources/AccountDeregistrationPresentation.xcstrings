@@ -348,7 +348,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "逐季本人原最终排名与奖励回执"
+            "value": "我在各赛季的最终排名与奖励"
           }
         }
       }
@@ -412,7 +412,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分原赛季最终排名或奖励回执不可确认（不是零奖励）"
+            "value": "部分赛季的最终排名或奖励暂无法确认（不代表没有奖励）"
           }
         }
       }
@@ -614,13 +614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result of your request isn’t known yet. You can check its status; it won’t be sent again."
+            "value": "Your request isn’t confirmed yet. You can check its status; it won’t be submitted again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原申请结果仍 UNKNOWN；只读核对，不重发，也不把当前 PENDING 当成原回执。"
+            "value": "申请结果待确认。可以查看进度，不会重新提交。"
           }
         }
       }
@@ -630,13 +630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your original request needs checking. Sign in again to see it (read only). Nothing is submitted automatically."
+            "value": "Your request needs checking. Sign in again to see it. Nothing is submitted automatically."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求待核对；重新登录后可按同一 UUID 只读恢复，不自动提交。"
+            "value": "申请待确认。重新登录后可查看，不会自动提交。"
           }
         }
       }
@@ -684,7 +684,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求："
+            "value": "申请："
           }
         }
       }

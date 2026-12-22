@@ -47,7 +47,7 @@ class PlayTaskOutcomeJourneyChecks(unittest.TestCase):
             for lang in ['en', 'zh-Hans']:
                 row = strings[key]['localizations'][lang]['stringUnit']
                 self.assertEqual(row['state'], 'translated'); self.assertTrue(row['value'])
-        self.assertIn('does not resend', strings['detail.unknown']['localizations']['en']['stringUnit']['value'])
+        self.assertIn('doesn’t send it again', strings['detail.unknown']['localizations']['en']['stringUnit']['value'])
         self.assertIn('does not mean', strings['detail.failed']['localizations']['en']['stringUnit']['value'])
 
     def test_read_only_action_has_current_owner_visit_and_consumption(self):

@@ -13,31 +13,65 @@ public struct OwnMediaAsset: Equatable, Identifiable {
     public let reviewState: ReviewState
     public let reviewReason: String
     public let mediaType: MediaType
-    /// MP `uploadTimeText(row.createdAt)` (OR-042): `yyyy-MM-dd`, empty when the server sends nothing readable.
-    public var uploadDate: String = ""
+    /// When the player submitted the media, when the server sent a readable moment.
+    public var uploadedAt: Date? = nil
+    /// A `yyyy-MM-dd…` text the server sent that is not a readable moment (a day without a time): its first 10
+    /// characters, kept as sent (rule 3). Empty otherwise.
+    public var uploadDay: String = ""
+    /// MP `uploadTimeText(row.createdAt)` (OR-042): `yyyy-MM-dd` on the phone's clock, empty when the server sends
+    /// nothing readable.
+    public var uploadDate: String { uploadDate(in: .autoupdatingCurrent) }
 
-    /// MP `uploadTimeText`: a `yyyy-MM-dd…` string keeps its first 10 characters; epoch milliseconds or an
-    /// ISO 8601 string become a Beijing `yyyy-MM-dd`; anything else is empty.
-    static func uploadDateText(milliseconds: Double?, text: String?) -> String {
-        var instant: Date?
+    /// `uploadDate` in `zone`. A submission is something the player did (rule 1), so it is dated on the phone's clock.
+    public func uploadDate(in zone: TimeZone) -> String {
+        guard let uploadedAt else { return uploadDay }
+        return Self.day(uploadedAt, in: zone)
+    }
+
+    /// MP `uploadTimeText`: a Beijing wall-clock text (`yyyy-MM-dd HH:mm[:ss]`), epoch milliseconds or an ISO 8601
+    /// string become a `yyyy-MM-dd` in `zone` (by default the phone's); a day without a time and any other
+    /// `yyyy-MM-dd…` string keep their first 10 characters; anything else is empty. On a phone on Beijing time this is
+    /// the same text as before.
+    static func uploadDateText(milliseconds: Double?, text: String?, zone: TimeZone = .autoupdatingCurrent) -> String {
+        let moment = uploadMoment(milliseconds: milliseconds, text: text)
+        guard let instant = moment.at else { return moment.day }
+        return day(instant, in: zone)
+    }
+
+    /// The submitted moment (`at`, read in Beijing when the text carries no zone) or, failing that, the day as sent.
+    static func uploadMoment(milliseconds: Double?, text: String?) -> (at: Date?, day: String) {
         if let milliseconds, milliseconds.isFinite, milliseconds > 0 {
-            instant = Date(timeIntervalSince1970: milliseconds / 1000)
-        } else if let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty {
-            if text.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}( |$)", options: .regularExpression) != nil { return String(text.prefix(10)) }
-            let iso = ISO8601DateFormatter()
-            iso.formatOptions = [.withInternetDateTime]
-            instant = iso.date(from: text)
-            if instant == nil {
-                iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                instant = iso.date(from: text)
-            }
+            return (Date(timeIntervalSince1970: milliseconds / 1000), "")
         }
-        guard let instant, let zone = TimeZone(secondsFromGMT: 8 * 3600) else { return "" }
+        guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return (nil, "") }
+        if text.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}( |$)", options: .regularExpression) != nil {
+            let day = String(text.prefix(10))
+            guard text.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(:[0-9]{2})?$", options: .regularExpression) != nil,
+                  let beijing = TimeZone(secondsFromGMT: 8 * 3600) else { return (nil, day) }
+            let read = DateFormatter()
+            read.locale = Locale(identifier: "en_US_POSIX")
+            read.calendar = Calendar(identifier: .gregorian)
+            read.timeZone = beijing
+            read.dateFormat = text.count == 16 ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd HH:mm:ss"
+            read.isLenient = false
+            guard let date = read.date(from: text) else { return (nil, day) }
+            return (date, "")
+        }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        if let date = iso.date(from: text) { return (date, "") }
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return (iso.date(from: text), "")
+    }
+
+    /// Built per call: `zone` may be the phone's, which can change while the app runs.
+    private static func day(_ date: Date, in zone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = zone
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: instant)
+        return formatter.string(from: date)
     }
 }
 
@@ -69,7 +103,8 @@ public struct OwnMediaPage: Equatable {
             default: type = .other
             }
             let reason = item.reviewReason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            rows.append(.init(id: id, reviewState: state, reviewReason: String(reason.prefix(200)), mediaType: type, uploadDate: item.uploadDate))
+            rows.append(.init(id: id, reviewState: state, reviewReason: String(reason.prefix(200)), mediaType: type,
+                              uploadedAt: item.upload.at, uploadDay: item.upload.day))
         }
         return .init(rows: rows)
     }
@@ -80,13 +115,13 @@ public struct OwnMediaPage: Equatable {
         let reviewState: String
         let reviewReason: String?
         let mediaType: String?
-        let uploadDate: String
+        let upload: (at: Date?, day: String)
         enum CodingKeys: String, CodingKey { case assetId, reviewState, reviewReason, mediaType, createdAt }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let createdText: String? = try? c.decode(String.self, forKey: .createdAt)
             let createdMilliseconds: Double? = try? c.decode(Double.self, forKey: .createdAt)
-            uploadDate = OwnMediaAsset.uploadDateText(milliseconds: createdMilliseconds, text: createdText)
+            upload = OwnMediaAsset.uploadMoment(milliseconds: createdMilliseconds, text: createdText)
             if let number = try? c.decode(Int64.self, forKey: .assetId) {
                 assetId = number > 0 && number <= 9_007_199_254_740_991 ? number : nil
             } else {

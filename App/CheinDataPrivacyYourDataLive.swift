@@ -25,14 +25,19 @@ import SwiftUI
 
     // MARK: 使用数据
 
+    private var host: URL? { session.regionalConfiguration?.apiConfiguration?.baseURL }
+    private var offered: Bool { PlayerGapService.offersPrivacyAnalytics(baseURL: host) }
+
     func privacyUsage() async -> PrivacyUsageRead {
-        guard let account = accountID else { return .onPhone(on: gate.deviceChoice ?? true) }
+        guard offered else { return .hidden }
+        guard let account = accountID else { return .onPhone(on: gate.deviceChoice ?? false) }
+        await sendSignedOutChoice() // a choice from before sign-in goes first, so the row shows it
         guard let service = session.playerGapService else { return .hidden }
         switch await service.privacyAnalyticsState() {
         case .state(let state):
             guard accountID == account else { return .hidden }
             gate.recordServer(state, accountID: account)
-            return .ready(on: state.enabled)
+            return .ready(on: gate.mayTrack(accountID: account, baseURL: host)) // `DEFAULT` shows off: this person never chose
         case .notOffered, .loginRequired, .tryAgain:
             // A read that did not work never shows a guessed value or an error: the row is left out.
             return .hidden
@@ -46,6 +51,7 @@ import SwiftUI
         }
         guard let service = session.playerGapService else { return .failed }
         let previous = gate.memberChoice(account)
+        gate.forgetDevice()
         if !on {
             // Off stops at once: no new event is queued and the waiting ones are dropped, even before the server answers.
             gate.recordServer(PrivacyAnalyticsState(enabled: false, changedAt: nil, source: .member), accountID: account)
@@ -56,8 +62,10 @@ import SwiftUI
         switch reply {
         case .state(let state):
             gate.recordServer(state, accountID: account)
-            if !state.enabled { Self.dropQueue(account) }
-            return .saved(on: state.enabled)
+            let saved = gate.mayTrack(accountID: account, baseURL: host)
+            // Turned on: what waited from before this moment is not sent either.
+            if !saved || previous != true { Self.dropQueue(account) }
+            return .saved(on: saved)
         case .loginRequired:
             restore(previous, account: account); return .signInRequired
         case .notOffered, .tryAgain:
@@ -72,8 +80,28 @@ import SwiftUI
     }
 
     private func restore(_ previous: Bool?, account: Int) {
-        guard let previous else { return }
+        guard let previous else { gate.forgetMember(account); return }
         gate.recordServer(PrivacyAnalyticsState(enabled: previous, changedAt: nil, source: .member), accountID: account)
+    }
+
+    /// App start, sign-in and account switch. Drops what waited without the person's own "on", sends a choice made before
+    /// sign-in, and otherwise reads the member's choice, which may have been made on another phone.
+    func syncUsageChoice() async {
+        guard let account = accountID else { return }
+        guard offered else {
+            // No switch on this host, so no stored choice either (it may come from a TEST build on the same phone).
+            gate.forgetMember(account)
+            gate.forgetDevice()
+            Self.dropQueue(account)
+            return
+        }
+        if gate.memberChoice(account) != true { Self.dropQueue(account) }
+        if gate.deviceUnsent { await sendSignedOutChoice(); return }
+        let before = gate.memberChoice(account)
+        guard let service = session.playerGapService, case .state(let state) = await service.privacyAnalyticsState(),
+              accountID == account, gate.memberChoice(account) == before, !gate.deviceUnsent else { return }
+        gate.recordServer(state, accountID: account)
+        if !gate.mayTrack(accountID: account, baseURL: host) { Self.dropQueue(account) }
     }
 
     /// Right after sign-in: the signed-out choice goes out with `/set` before any waiting event (flush waits on the gate).
@@ -83,13 +111,15 @@ import SwiftUI
         if !choice { Self.dropQueue(account) }
         switch await service.privacyAnalyticsSet(enabled: choice) {
         case .state(let state):
-            guard accountID == account else { return }
+            // Changed again while this was on its way: the newer choice stands.
+            guard accountID == account, gate.deviceUnsent, gate.deviceChoice == choice else { return }
             gate.deviceChoiceSent(state, accountID: account)
             await session.analyticsEventClient?.flush()
         case .notOffered:
-            // The server has no switch: keep the person's choice on this phone for this member only.
-            gate.deviceChoiceSent(PrivacyAnalyticsState(enabled: choice, changedAt: nil, source: .member), accountID: account)
-            await session.analyticsEventClient?.flush()
+            // The server has no switch, so this member could not turn it off again: it stays off.
+            gate.forgetDevice()
+            gate.forgetMember(account)
+            Self.dropQueue(account)
         case .loginRequired, .tryAgain:
             return // stays unsent; flush keeps waiting and the next registration tries again
         }
@@ -104,7 +134,7 @@ import SwiftUI
         return flags.isOn("personalDataCopy")
     }
 
-    // MARK: 我同意过的
+    // MARK: 同意记录
 
     private func coordinator() -> (UsageConsentReadCoordinator, UsageConsentReadPresentation)? {
         if let records, let recordsLease, records.resume(recordsLease) { return (records, recordsLease) }
@@ -152,8 +182,8 @@ import SwiftUI
     }
 }
 
-/// Sends a signed-out 使用数据 choice whenever an account becomes active (review of #705): `CheinDataLiveRegistry`
-/// registers once per AppSession at app start, often before the saved sign-in is restored, so the send cannot live there.
+/// Brings the 使用数据 choice in line whenever an account becomes active (review of #705): `CheinDataLiveRegistry`
+/// registers once per AppSession at app start, often before the saved sign-in is restored, so this cannot live there.
 /// Attached in `NativeSessionRoot` with `.task(id: session.sessionRevision)`, which changes on sign-in, sign-out and an
 /// account switch.
 struct PrivacyAnalyticsSignInSync: ViewModifier {
@@ -161,8 +191,8 @@ struct PrivacyAnalyticsSignInSync: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task(id: session.sessionRevision) {
-            guard session.isSignedIn, PrivacyAnalyticsGate.shared.deviceUnsent else { return }
-            await PrivacyYourDataLive(session: session).sendSignedOutChoice()
+            guard session.isSignedIn else { return }
+            await PrivacyYourDataLive(session: session).syncUsageChoice()
         }
     }
 }

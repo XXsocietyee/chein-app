@@ -838,13 +838,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review submission receipt received; visibility follows the returned status"
+            "value": "Review submitted; whether it’s shown depends on its status"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已收到评价回执，展示情况以返回状态为准"
+            "value": "评价已提交，是否展示以审核状态为准"
           }
         }
       }

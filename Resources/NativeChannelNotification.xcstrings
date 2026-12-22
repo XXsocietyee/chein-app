@@ -86,7 +86,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在保存原请求"
+            "value": "正在保存…"
           }
         },
         "en": {
@@ -102,7 +102,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在核对原请求回执"
+            "value": "正在查询结果…"
           }
         },
         "en": {
@@ -118,7 +118,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果待确认。保留了原请求，请先核对回执。"
+            "value": "结果待确认，填写的内容已保留。请先查询结果。"
           }
         },
         "en": {
@@ -134,7 +134,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求仍在处理中，请稍后查询。"
+            "value": "仍在保存中，请稍后查询。"
           }
         },
         "en": {
@@ -150,7 +150,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已保存，已重新读取当前设置。"
+            "value": "已保存，设置已更新。"
           }
         },
         "en": {
@@ -166,7 +166,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成；当前权限已变化，历史结果已隐藏。"
+            "value": "已保存；你的权限已变化，详情已隐藏。"
           }
         },
         "en": {
@@ -182,7 +182,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成，但当前设置读取失败，请刷新。"
+            "value": "已保存，但最新设置加载失败，请刷新。"
           }
         },
         "en": {
@@ -198,7 +198,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求本地存储失败。结果尚未完成核对，请重试读取。"
+            "value": "此设备无法保存修改，结果待确认，请再次查询。"
           }
         },
         "en": {
@@ -262,7 +262,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置已被另一端更新，请读取当前设置并先核对原请求。"
+            "value": "设置已在其他设备上更新，请刷新后查询你的修改是否已保存。"
           }
         },
         "en": {
@@ -854,13 +854,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前服务端回落"
+            "value": "默认设置"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current server fallback"
+            "value": "Default setting"
           }
         }
       }
@@ -934,13 +934,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里只列服务端返回且当前仍有权访问的覆盖；不会把空列表解释为所有频道都已开启。"
+            "value": "这里只列出你仍可访问的频道的单独设置；列表为空不代表所有频道都已开启。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only overrides returned by the server and still accessible are listed. An empty list does not mean all channels are enabled."
+            "value": "Only channel-specific settings you can still access are listed. An empty list doesn’t mean every channel is on."
           }
         }
       }
@@ -1078,13 +1078,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待核对原请求"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request to check"
+            "value": "Reference number"
           }
         }
       }
@@ -1094,13 +1094,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对原请求回执"
+            "value": "查询结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request receipt"
+            "value": "Check result"
           }
         }
       }
@@ -1110,13 +1110,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原请求重试"
+            "value": "重新提交"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the original request"
+            "value": "Submit again"
           }
         }
       }
@@ -1142,13 +1142,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试前会先核对原回执；仅在结果未知且权限仍有效时发送原请求。"
+            "value": "重新提交前会先查询结果；仅在结果仍待确认且权限有效时提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original receipt is checked before retrying. The original request is sent only if the result remains unknown and permission is still valid."
+            "value": "Before submitting again, the app checks the result. It submits only if the result is still not confirmed and you still have access."
           }
         }
       }
@@ -1158,13 +1158,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对并重试原请求"
+            "value": "查询结果并重新提交"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check and retry the original request"
+            "value": "Check result and submit again"
           }
         }
       }
@@ -1590,13 +1590,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "静音不会退出频道或改变成员权限。部分必须送达的业务提醒遵循服务端规则。"
+            "value": "静音不会退出频道或改变成员权限。部分必要的业务提醒仍会送达。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muting does not leave a channel or change membership permissions. Some mandatory business alerts follow server rules."
+            "value": "Muting doesn’t leave the channel or change membership permissions. Some required business alerts are still delivered."
           }
         }
       }

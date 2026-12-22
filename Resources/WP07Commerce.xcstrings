@@ -60,8 +60,8 @@
     "wp07.coupon.readOnly" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read only. This does not reduce the registration total." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只读。这不会减少报名应付金额。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "View only. This doesn’t reduce the registration total." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅供查看。这不会减少报名应付金额。" } }
       }
     },
     "wp07.coupon.reason.available" : {
@@ -165,8 +165,8 @@
     "wp07.group.loading" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Loading the server quote" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在加载服务端报价" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Loading the quote" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在加载报价" } }
       }
     },
     "wp07.group.retry" : {
@@ -179,8 +179,8 @@
     "wp07.group.tier" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Server tier" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务端档位" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Price tier" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "价格档位" } }
       }
     },
     "wp07.group.title" : {
@@ -193,8 +193,8 @@
     "wp07.group.total" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Server total" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务端合计" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Total" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "合计" } }
       }
     }
   },

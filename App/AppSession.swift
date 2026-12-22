@@ -3444,6 +3444,7 @@ final class AppSession: ObservableObject {
         guard self.account == nil else { return false }; return try commitNewSession(result, expected: expected)
     }
     lazy var phoneLinkFlow: AccountPhoneLinkFlow = makePhoneLinkFlow(auth: authChannelService)
+    lazy var loginPasswordFlow: LoginPasswordFlow = makeLoginPasswordFlow()
     func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
         guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
         try self.vault.write(result.token); if let old = account?.id, old != result.account.id { forgetMember() }
@@ -7146,7 +7147,7 @@ final class AppSession: ObservableObject {
 #else
             service=nil
 #endif
-            authChannelService=regional.canUsePhoneSignIn ? AuthChannelService(configuration:configuration,transport:transport,allowLoginRoleFallback:composition.reviewed?.allowLoginRoleFallbackOnRolelessUserInfo ?? false) : nil
+            authChannelService=regional.canUsePhoneSignIn ? AuthChannelService(configuration:configuration,transport:transport,allowLoginRoleFallback:composition.reviewed?.allowLoginRoleFallbackOnRolelessUserInfo ?? false,deviceFields:SignInDeviceFields.current()) : nil
             searchMapService=composition.reviewed?.reads.isDisjoint(with: [.homeAndSearch, .manualMap, .publicMapLayers]) == false ? SearchMapService(configuration:configuration,transport:transport.scopedForManualMap(searchMapSelection)) : nil
             mapPublicLayerService=composition.reviewed?.reads.isDisjoint(with: [.manualMap, .publicMapLayers]) == false && regional.showsRoute("/api/map/public-layers") ? MapPublicLayerService(configuration:configuration,transport:transport.scopedForManualMap(searchMapSelection)) : nil
             activityService=ActivityService(configuration:configuration,transport:transport)

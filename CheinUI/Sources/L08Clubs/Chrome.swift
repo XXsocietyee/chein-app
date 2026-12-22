@@ -98,8 +98,12 @@ final class L08Session: ObservableObject {
     /// Live share text for the system share sheet (links stay hidden while the share base URL is unset).
     @Published var shareLine: CheinCopy?
 
-    func showShare(_ line: CheinCopy? = nil) {
+    /// The live club 发给朋友 sends; set again by every `showShare`, so another page's share never offers it.
+    @Published var shareFriend: CheinSendToChatRequest?
+
+    func showShare(_ line: CheinCopy? = nil, friend: CheinSendToChatRequest? = nil) {
         shareLine = line
+        shareFriend = friend
         sharePresented = true
     }
 
@@ -378,24 +382,28 @@ struct L08ShareSheet: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L08Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-            // Release (and any live session) always gets the system share sheet; the toast-only targets stay in previews.
-            if CheinData.resolve(L08ClubsData.self) != nil || !CheinData.samplesAllowed {
-                ShareLink(item: (session.shareLine ?? CheinCopy(zh: "在城瘾发现城市俱乐部", en: "Find city clubs in Chein")).text(lang)) {
-                    Label(CheinCopy(zh: "分享到…", en: "Share to…").text(lang), systemImage: "square.and.arrow.up")
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(.bordered)
-                .padding(.horizontal, CheinSpace.side)
-            } else {
+        // Release (and any live session) always gets the real share sheet; the toast-only targets stay in previews.
+        if CheinData.resolve(L08ClubsData.self) != nil || !CheinData.samplesAllowed || session.shareFriend != nil {
+            CheinShareSheet(
+                name: session.shareFriend?.title ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang),
+                text: (session.shareLine ?? CheinCopy(zh: "在城瘾发现城市俱乐部", en: "Find city clubs in Chein")).text(lang),
+                link: session.shareFriend?.link,
+                friend: session.shareFriend,
+                onCopied: {
+                    session.closeShare()
+                    session.say(CheinShareTargets.copied)
+                },
+                close: { session.closeShare() }
+            )
+        } else {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L08Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
                 prototypeTargets
             }
+            .padding(.vertical, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var prototypeTargets: some View {
@@ -490,11 +498,21 @@ public struct L08Screen: View {
         if let sessionPage, !L08Clubs.isLiveNative(pageID) {
             sessionPage(L08Clubs.sessionPath(for: pageID))
         } else {
-            preview
+            #if DEBUG
+            if pageID == "club-detail", state == "share" {
+                preview(state: "normal").cheinOpensForPicture {
+                    session.showShare(nil, friend: .picture(.club, title: "外滩夜行俱乐部", line: "上海"))
+                }
+            } else {
+                preview(state: state)
+            }
+            #else
+            preview(state: state)
+            #endif
         }
     }
 
-    private var preview: some View {
+    private func preview(state: String) -> some View {
         CheinLaneStack(path: $session.path) {
             L08PageBody(pageID: pageID, state: state, clubID: clubID)
                 .l08PushIn()
@@ -511,7 +529,7 @@ public struct L08Screen: View {
                 .overlay(alignment: .bottom) {
                     L08Banners()
                 }
-                .cheinSheet(isPresented: $session.sharePresented, kind: .medium) {
+                .cheinShareSheet(isPresented: $session.sharePresented) {
                     L08ShareSheet()
                         .environmentObject(session)
                 }

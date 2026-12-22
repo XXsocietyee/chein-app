@@ -62,7 +62,7 @@ enum L10TeamsContract {
 
 @Test func liveCopyNeverInventsCounts() {
     #expect(L10LiveCopy.teamed(joined: 2, max: 4).zh == "已组 2/4")
-    #expect(L10LiveCopy.teamed(joined: nil, max: 4).zh == "人数没读到")
+    #expect(L10LiveCopy.teamed(joined: nil, max: 4).zh == "人数加载失败")
     #expect(L10LiveCopy.distance(nil) == nil)
     #expect(L10LiveCopy.distance(1234) == "1.2 km")
     #expect(L10LiveCopy.distance(80) == "80 m")

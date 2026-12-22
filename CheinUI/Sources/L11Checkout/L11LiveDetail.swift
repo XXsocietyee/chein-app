@@ -103,6 +103,7 @@ struct L11LiveDetailPage: View {
     @State private var reloading = false
     /// Sign-in state of the last read; coming back signed in (or out) reads the event again for the new viewer.
     @State private var readAsSignedIn: Bool?
+    @State private var tool: L11LiveTool?
 
     private var isOfficial: Bool { pageID == "official-detail" }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
@@ -115,11 +116,21 @@ struct L11LiveDetailPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesTools { dock }
         }
-        .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) { EmptyView() }
+        .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) {
+            if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }
+        }
+        .modifier(L11LiveTools(request: shareRequest, tool: $tool))
         .task(id: loads) { await load() }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
         }
+    }
+
+    /// The loaded event as the share sheet hands it on; nil until the server answered.
+    private var shareRequest: CheinSendToChatRequest? {
+        if isOfficial, case .read(.loaded(let value)) = official { return L11SendToChat.request(value) }
+        if !isOfficial, case .read(.loaded(let value)) = activity { return L11SendToChat.request(value) }
+        return nil
     }
 
     private func back() {

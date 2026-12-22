@@ -76,9 +76,10 @@ struct DeregisterScreen: View {
             AccountNav()
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
-                AccountLargeTitle(title: C("账号注销", "Account deletion"))
-                    .padding(.bottom, -CheinRadius.xs)
-                content
+                VStack(spacing: 0) {
+                    AccountLargeTitle(title: C("账号注销", "Account deletion"))
+                    content
+                }
             }
             if showsConfirm {
                 // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
@@ -578,6 +579,7 @@ struct DeregisterScreen: View {
                 }
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
+                .padding(.top, -CheinSpace.side)
             if phase == "verify-unavailable" {
                 Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check is unavailable, please re-check the deletion conditions.")))
                     .font(.chein(.subhead))

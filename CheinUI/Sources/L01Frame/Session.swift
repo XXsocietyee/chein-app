@@ -319,6 +319,8 @@ final class L01Session: ObservableObject {
             case "muted":
                 channelServer = "c1"
                 mutedServers.insert("c1")
+            case "live": channelServer = "101"
+            case "live-dm": channelServer = "dm"
             case "empty", "offline", "normal", "loading", "signed-out":
                 channelServer = "c1"
                 mutedServers.remove("c1")
@@ -710,7 +712,7 @@ final class L01Session: ObservableObject {
                 self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存", en: "Saved") : CheinCopy(zh: "这条内容暂时不能保存", en: "This post can't be saved right now"))
             },
             L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in
-                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "这条内容暂时没有链接", en: "This post has no link right now"))
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "该内容暂无链接", en: "No link for this post yet"))
             },
             L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
             // QA-166: a card with no server id cannot be blocked or reported; outside previews say so instead of a fake success.
@@ -884,11 +886,13 @@ struct L01IconButton: View {
         } label: {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
+                .cheinBarText()
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L01PressStyle(scale: 0.9))
         .foregroundStyle(CheinColor.textPrimary)
+        .accessibilityShowsLargeContentViewer { Label(label.text(lang), systemImage: system) }
         .accessibilityLabel(Text(label.text(lang)))
         .modifier(L01OptionalIdentifier(id: identifier))
         .cheinHaptic(haptic, trigger: taps)
@@ -1400,6 +1404,7 @@ struct L01OffsetKey: PreferenceKey {
 /// id-less 暂时无法查看此活动 page. An `official-detail` that carries its own id keeps the lane route.
 enum L01HostedPage {
     static func sessionPath(for id: String, params: [String: String]) -> String? {
+        if id == "club-chat", let club = params["id"], CheinSendToChatRequest.isServerID(club) { return CheinSessionPage.clubChat(id: club) }
         guard id == "official-detail", (params["id"] ?? "").isEmpty else { return nil }
         return CheinSessionPage.roamOfficialEvent
     }
@@ -1421,7 +1426,7 @@ struct L01LinkedPage: View {
     @ViewBuilder private var laneFallback: some View {
         VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
             L01PushedHeader(title: L01Copy.title(id))
-            L01Text(CheinCopy(zh: "这个页面暂时打不开，请稍后再试", en: "This page can't be opened right now. Try again later."))
+            L01Text(CheinCopy(zh: "页面暂时无法打开，请稍后重试", en: "This page can't be opened right now. Try again later."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)

@@ -38,7 +38,7 @@ let package = Package(
         .testTarget(name: "CheinAppTests", dependencies: ["CheinApp"], path: "Tests/CheinAppTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "CheinDesign", path: "Sources/CheinDesign", resources: [.copy("Fonts")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CheinRouteTests", dependencies: ["CheinRoute"], path: "Tests/CheinRouteTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L01Frame", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L01Frame", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L01Frame", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L01Frame", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L01FrameTests", dependencies: ["L01Frame", "CheinAssets"], path: "Tests/L01FrameTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L02Discover", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L02Discover", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L02DiscoverTests", dependencies: ["L02Discover"], path: "Tests/L02DiscoverTests", swiftSettings: [.swiftLanguageMode(.v5)]),

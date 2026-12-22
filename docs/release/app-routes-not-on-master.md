@@ -38,13 +38,17 @@ The callers are often audit, allow-list or contract files rather than screens, a
 | `/api/user/deregister/result` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/DeregistrationStatusRules.swift` |
 | `/api/user/sms/send` |  | yes | refused before sending (marked missing): entry hidden or "not available" | `App/RegionalEndpointAllowlistSectionView.swift`, `Core/RegionalEndpointAllowlistAudit.swift` |
 
-## Account and sign-in (3)
+## Account and sign-in (7)
 
 | route | player | Release | user sees | callers |
 |---|---|---|---|---|
 | `/api/account/phone/link` | ★ | yes | **may be sent (in a production grant): master answers 404, page error state** | `Core/AccountPhoneLink.swift` |
 | `/api/account/phone/link/confirm` | ★ | yes | **may be sent (in a production grant): master answers 404, page error state** | `Core/AccountPhoneLink.swift` |
 | `/api/login/apple/nonce` | ★ | yes | **may be sent (in a production grant): master answers 404, page error state** | `Core/APIConfiguration.swift`, `Core/AccountComplianceContracts.swift` |
+| `/api/login/password` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/APIConfiguration.swift` |
+| `/api/user/login-password/status` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/PasswordSignIn.swift` |
+| `/api/user/login-password/send-code` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/PasswordSignIn.swift` |
+| `/api/user/login-password/set` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/PasswordSignIn.swift` |
 
 ## Account and sign-in (US) (3)
 
@@ -603,8 +607,8 @@ The callers are often audit, allow-list or contract files rather than screens, a
 
 | route | player | Release | user sees | callers |
 |---|---|---|---|---|
-| `/api/privacy/analytics/set` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/PrivacyAnalyticsPreference.swift` |
-| `/api/privacy/analytics/state` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/PrivacyAnalyticsPreference.swift` |
+| `/api/privacy/analytics/set` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
+| `/api/privacy/analytics/state` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
 | `/api/privacy/data-copy/download` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/request` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/status` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |

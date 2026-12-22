@@ -402,7 +402,7 @@ struct L02MyLikes: View {
                 session.say(CheinCopy(zh: "取消收藏待确认，请稍后刷新", en: "Unsave not confirmed. Refresh later."), lang)
             case .signInRequired, .failed:
                 withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(id) }
-                session.say(CheinCopy(zh: "取消收藏没有成功", en: "Couldn't unsave"), lang)
+                session.say(CheinCopy(zh: "取消收藏失败", en: "Couldn't unsave"), lang)
             }
         }
     }
@@ -481,7 +481,7 @@ struct L02MyLikes: View {
 
 /// Direction A 朱印 page metrics (prototype `.a1-*` side margin is 20 pt).
 enum L02A1 {
-    static let side: CGFloat = 20
+    static let side = CheinPaperMetric.side
 }
 
 fileprivate enum L02SNMetric {
@@ -830,7 +830,7 @@ struct L02Notifications: View {
         case .signInRequired:
             return CheinCopy(zh: "请先登录", en: "Please log in first")
         case .done, .failed:
-            return CheinCopy(zh: "没有成功，请稍后再试", en: "That didn't go through. Try again later.")
+            return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
     }
 

@@ -51,6 +51,9 @@ jobs:
       - name: Functions and getters that end without their result
         if: ${{ !cancelled() }}
         run: python3 -B Tests/ContractChecks/check_missing_return.py
+      - name: Names used after they were removed
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_missing_names.py
       - name: Types used without importing their module
         if: ${{ !cancelled() }}
         run: python3 -B Tests/ContractChecks/check_module_imports.py

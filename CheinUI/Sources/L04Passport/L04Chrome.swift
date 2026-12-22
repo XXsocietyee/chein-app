@@ -896,7 +896,6 @@ struct L04FogMap: View {
     var litCount: Int = 8
     var showsRoute: Bool = false
     var scene: L04MapScene? = nil
-    var historyOverview = false
     var walked: CGFloat = 1
     var onPin: ((String) -> Void)? = nil
     @Environment(\.cheinLang) private var lang
@@ -936,64 +935,72 @@ struct L04FogMap: View {
         .accessibilityLabel(Text(L04Copy.litAreas.text(lang)))
     }
 
+    /// `RJ.map` (approved HTML, measured in the browser): streets, blocks, river, the glow of lit districts, dotted fog
+    /// over the rest, names, the route and its pins. Everything is drawn in map units and fills the card (`slice`).
     private func city(_ scene: L04MapScene) -> some View {
         let box = box(scene)
-        let meet = meet(scene)
         let keys = routeKeys(scene)
         let lit = L04City.lit[litKey(scene)] ?? []
         return GeometryReader { geo in
             let size = geo.size
+            let scale = L04City.scale(box: box, size: size)
             ZStack {
-                Canvas { context, canvasSize in
-                    river(&context, box: box, size: canvasSize, meet: meet)
-                    for index in 0..<L04Copy.mapDistricts.count {
-                        let path = polygon(L04City.district(index), box: box, size: canvasSize, meet: meet)
-                        let fill = lit.contains(index) ? CheinColor.warning.opacity(0.2) : CheinColor.secondaryFill
-                        context.fill(path, with: .color(fill))
-                    }
-                    for (offset, key) in keys.enumerated() {
-                        let full = L04City.route(key)
-                        if historyOverview {
-                            let color = CheinColor.warning.opacity(offset == 0 ? 0.8 : 0.6)
-                            stroke(&context, full, box: box, size: canvasSize, meet: meet, color: color, width: CheinRadius.xs / 2)
-                            continue
-                        }
-                        stroke(&context, full, box: box, size: canvasSize, meet: meet, color: CheinColor.textPrimary.opacity(0.35), width: CheinRadius.xs / 2)
-                        let fraction: CGFloat = keys.count == 1 ? walked : 1
-                        let tone = offset == 0 ? CheinColor.warning : CheinColor.warning.opacity(0.6)
-                        stroke(&context, L04City.walked(full, fraction: fraction), box: box, size: canvasSize, meet: meet, color: tone, width: CheinRadius.xs / 2)
-                    }
-                }
+                L04CityGround(box: box, lit: lit).equatable()
                 if showsLabels(scene) {
                     ForEach(Array(L04Copy.mapDistricts.enumerated()), id: \.offset) { index, name in
-                        // The prototype's district names are ~9pt: lit ones near-white, fogged ones faint.
                         Text(name.text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(lit.contains(index) ? CheinColor.textPrimary.opacity(0.85) : CheinColor.textTertiary)
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(lit.contains(index) ? CheinRoamMap.litName : CheinRoamMap.fogName)
                             .fixedSize()
-                            .scaleEffect(0.72)
-                            .position(L04City.project(L04City.center(index), box: box, size: size, meet: meet))
+                            .position(L04City.project(L04City.center(index), box: box, size: size))
+                            .offset(y: -4.3 * scale) // SVG text stands on its baseline
+                    }
+                    // Names belong to the drawing: they keep the size of the map.
+                    .dynamicTypeSize(.large)
+                    .allowsHitTesting(false)
+                }
+                Canvas { context, canvasSize in
+                    L04City.fit(&context, box: box, size: canvasSize)
+                    for key in keys {
+                        let full = L04City.route(key)
+                        context.stroke(Self.line(full), with: .color(CheinRoamMap.routeBase), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 9]))
+                        let fraction: CGFloat = keys.count == 1 ? walked : 1
+                        guard fraction > 0 else { continue }
+                        context.drawLayer { layer in
+                            layer.addFilter(.shadow(color: CheinRoamMap.route.opacity(0.6), radius: 6))
+                            layer.stroke(Self.line(L04City.walked(full, fraction: fraction)), with: .color(CheinRoamMap.route),
+                                         style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                        }
                     }
                 }
+                .allowsHitTesting(false)
                 if showsPins(scene) {
                     ForEach(L04Data.places) { place in
                         L04Hit(haptic: .light) { onPin?(place.id) } label: {
                             ZStack {
-                                Circle().fill(place.tint).frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                                Circle().stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 4).frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                                Circle().fill(CheinColor.textPrimary).frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                                Circle().fill(CheinRoamMap.pinHalo).frame(width: 34 * scale, height: 34 * scale)
+                                Circle().fill(CheinRoamMap.pin(place.id)).frame(width: 22 * scale, height: 22 * scale)
+                                Circle().stroke(Color.white, lineWidth: 2.5 * scale).frame(width: 22 * scale, height: 22 * scale)
+                                Circle().fill(Color.white).frame(width: 6.8 * scale, height: 6.8 * scale)
                             }
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .contentShape(Rectangle())
                         }
-                        .position(L04City.project(place.at, box: box, size: size, meet: meet))
+                        .position(L04City.project(place.at, box: box, size: size))
                         .accessibilityLabel(Text(place.name.text(lang)))
                     }
                 }
             }
         }
-        .background(CheinColor.surface)
+        .background(CheinRoamMap.street)
         .clipped()
         .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
+    }
+
+    private static func line(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        path.addLines(points)
+        return path
     }
 
     private func box(_ scene: L04MapScene) -> CGRect {
@@ -1003,11 +1010,6 @@ struct L04FogMap: View {
         case .record: L04City.recordBox
         case .share: L04City.shareBox
         }
-    }
-
-    private func meet(_ scene: L04MapScene) -> Bool {
-        if case .record = scene { return true }
-        return false
     }
 
     private func routeKeys(_ scene: L04MapScene) -> [String] {
@@ -1035,46 +1037,65 @@ struct L04FogMap: View {
         if case .record = scene { return true }
         return false
     }
+}
 
-    private func polygon(_ points: [CGPoint], box: CGRect, size: CGSize, meet: Bool) -> Path {
-        var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: L04City.project(first, box: box, size: size, meet: meet))
-        for point in points.dropFirst() {
-            path.addLine(to: L04City.project(point, box: box, size: size, meet: meet))
+/// The still part of the city map. Equatable, so a running replay redraws the route only.
+private struct L04CityGround: View, Equatable {
+    let box: CGRect
+    let lit: Set<Int>
+
+    var body: some View {
+        Canvas { context, size in
+            L04City.fit(&context, box: box, size: size)
+            let districts = (0..<L04Copy.mapDistricts.count).map { Self.polygon(L04City.district($0)) }
+            for block in districts {
+                context.fill(block, with: .color(CheinRoamMap.block))
+                context.stroke(block, with: .color(CheinRoamMap.blockEdge), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+            }
+            context.stroke(Self.river, with: .color(CheinRoamMap.river), lineWidth: 24)
+            context.stroke(Self.river, with: .color(CheinRoamMap.riverLine), style: StrokeStyle(lineWidth: 2, dash: [6, 8]))
+            var fog = Path()
+            for (index, block) in districts.enumerated() {
+                if lit.contains(index) { context.fill(block, with: .color(CheinRoamMap.glow)) } else { fog.addPath(block) }
+            }
+            context.drawLayer { layer in
+                layer.opacity = 0.92
+                layer.fill(fog, with: .color(CheinRoamMap.fog))
+                layer.drawLayer { dots in
+                    dots.clip(to: fog)
+                    dots.fill(Self.dots(CGPoint(x: 3, y: 4), radius: 1.1), with: .color(CheinRoamMap.fogDot))
+                    dots.fill(Self.dots(CGPoint(x: 10, y: 10), radius: 1.4), with: .color(CheinRoamMap.fogDotFaint))
+                }
+                layer.stroke(fog, with: .color(CheinRoamMap.fogEdge), lineWidth: 5)
+            }
         }
+        .accessibilityHidden(true)
+    }
+
+    private static func polygon(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        path.addLines(points)
         path.closeSubpath()
         return path
     }
 
-    private func stroke(_ context: inout GraphicsContext, _ points: [CGPoint], box: CGRect, size: CGSize, meet: Bool, color: Color, width: CGFloat) {
-        guard let first = points.first else { return }
+    private static let river: Path = {
         var path = Path()
-        path.move(to: L04City.project(first, box: box, size: size, meet: meet))
-        for point in points.dropFirst() {
-            path.addLine(to: L04City.project(point, box: box, size: size, meet: meet))
-        }
-        context.stroke(path, with: .color(color), lineWidth: width)
-    }
+        path.move(to: CGPoint(x: -10, y: 318))
+        path.addCurve(to: CGPoint(x: 210, y: 352), control1: CGPoint(x: 80, y: 300), control2: CGPoint(x: 140, y: 360))
+        path.addCurve(to: CGPoint(x: 410, y: 330), control1: CGPoint(x: 280, y: 344), control2: CGPoint(x: 330, y: 300))
+        return path
+    }()
 
-    private func river(_ context: inout GraphicsContext, box: CGRect, size: CGSize, meet: Bool) {
-        let start = CGPoint(x: -10, y: 318)
-        let first = curve(start, CGPoint(x: 80, y: 300), CGPoint(x: 140, y: 360), CGPoint(x: 210, y: 352))
-        let second = curve(CGPoint(x: 210, y: 352), CGPoint(x: 280, y: 344), CGPoint(x: 330, y: 300), CGPoint(x: 410, y: 330))
-        var points = first
-        points.append(contentsOf: second.dropFirst())
-        stroke(&context, points, box: box, size: size, meet: meet, color: CheinColor.accent.opacity(0.45), width: CheinSpace.titleToContent)
-    }
-
-    private func curve(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) -> [CGPoint] {
-        (0...8).map { step in
-            let t = CGFloat(step) / 8
-            let u = 1 - t
-            return CGPoint(
-                x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
-                y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y
-            )
+    /// One dot per 14-unit tile over the whole 400 × 800 map.
+    private static func dots(_ offset: CGPoint, radius: CGFloat) -> Path {
+        var path = Path()
+        for y in stride(from: CGFloat(0), to: 800, by: 14) {
+            for x in stride(from: CGFloat(0), to: 400, by: 14) {
+                path.addEllipse(in: CGRect(x: x + offset.x - radius, y: y + offset.y - radius, width: radius * 2, height: radius * 2))
+            }
         }
+        return path
     }
 }
 

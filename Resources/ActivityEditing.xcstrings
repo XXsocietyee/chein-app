@@ -140,7 +140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已收到更新回执。再次编辑前请读取当前活动。"
+            "value": "更改已保存。再次编辑前请重新加载活动。"
           }
         }
       }
@@ -188,7 +188,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，原请求保持锁定。"
+            "value": "结果待确认，确认前暂不能编辑。"
           }
         }
       }

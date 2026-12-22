@@ -54,7 +54,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端护照统计"
+            "value": "护照统计"
           }
         },
         "en": {
@@ -230,7 +230,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅显示本机已有补充，不上传、不读取相册、不加入服务端统计。"
+            "value": "仅显示本机已有的补充内容，不会上传、读取相册或计入统计。"
           }
         },
         "en": {
@@ -246,7 +246,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轨迹仅作示意，不代表到场或结算凭据。服务端保留期到期后可无轨迹。"
+            "value": "轨迹仅作示意，不能作为到场或结算凭证。较早的轨迹可能已不再保存。"
           }
         },
         "en": {

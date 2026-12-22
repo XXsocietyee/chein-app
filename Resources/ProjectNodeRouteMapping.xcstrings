@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read-only: this graph or configuration is outside the supported existing-route format or size."
+            "value": "View only: this map or setting is beyond the supported route format or size."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只读：此图或配置超出支持的现有路线格式或大小。"
+            "value": "仅供查看：此图或设置超出支持的路线格式或大小。"
           }
         }
       }
@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read-only: declared outcomes cannot be verified from the current, matching gameplay template snapshot."
+            "value": "View only: the set outcomes can’t be checked against the current gameplay template."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只读：无法从当前匹配的玩法模板快照验证已声明的结果。"
+            "value": "仅供查看：无法按当前玩法模板核对已设定的结果。"
           }
         }
       }

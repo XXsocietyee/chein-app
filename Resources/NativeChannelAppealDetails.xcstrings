@@ -262,7 +262,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原记录时间"
+            "value": "时间"
           }
         },
         "en": {
@@ -313,7 +313,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原服务未提供"
+            "value": "未提供"
           }
         },
         "en": {
@@ -398,13 +398,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求编号"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }
@@ -432,7 +432,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先填写说明，再确认原操作。"
+            "value": "请先填写说明，再确认提交。"
           }
         },
         "en": {
@@ -551,13 +551,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机申诉定位暂未保存或读回。已确认的原请求结果不受影响；离开后可能需要从含申诉编号的原通知重新进入。"
+            "value": "此设备暂未保存申诉入口。已确认的结果不受影响；离开后可能需要从含申诉编号的通知重新进入。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local appeal locator could not be saved or read. Confirmed request results are unchanged; after leaving, you may need the original notice containing the appeal ID."
+            "value": "This appeal couldn't be saved on this device. Confirmed results are unchanged; after leaving, you may need the notice with the appeal ID to open it again."
           }
         }
       }
@@ -806,13 +806,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间按服务端原值展示，不据此推断权限或处置是否已结束。"
+            "value": "时间按平台记录显示，不代表权限或处置已结束。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Times are shown as returned by the server, not as proof of permissions or expiry."
+            "value": "Times are shown as recorded. They don’t prove permissions or that an action has ended."
           }
         }
       }
@@ -880,7 +880,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求记录暂不可用。请刷新重读；不会创建新的申诉或自动重发。"
+            "value": "申诉记录暂不可用。请刷新重试；不会创建新的申诉或重复发送。"
           }
         }
       }
@@ -891,7 +891,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果尚待原回执确认，不创建另一条申诉。"
+            "value": "结果待确认，不会创建另一条申诉。"
           }
         },
         "en": {
@@ -914,7 +914,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读原结果"
+            "value": "查询结果"
           }
         }
       }
@@ -931,7 +931,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对后重试原请求"
+            "value": "核对后重新提交"
           }
         }
       }
@@ -948,7 +948,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求恢复"
+            "value": "查询请求"
           }
         }
       }
@@ -999,7 +999,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认原操作"
+            "value": "发送前确认"
           }
         }
       }
@@ -1169,7 +1169,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先查看原结果；仅在原请求未被收到时，才以相同内容重试。"
+            "value": "请先查询结果；仅在请求未被收到时，才以相同内容重新提交。"
           }
         }
       }
@@ -1186,7 +1186,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对并重试原请求"
+            "value": "查询并重新提交"
           }
         }
       }
@@ -1197,7 +1197,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端原状态"
+            "value": "状态"
           }
         },
         "en": {
@@ -1248,7 +1248,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求执行结果已确认；当前申诉状态另行读取，不以历史回执开放新的追加或撤回。"
+            "value": "请求已完成；申诉当前状态另行加载，不会因此重新开放补充或撤回。"
           }
         },
         "en": {
@@ -1282,7 +1282,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交回执只表示申诉已受理，不代表撤销原处置。"
+            "value": "申诉已受理，正在审核，不代表已撤销原处置。"
           }
         },
         "en": {
@@ -1373,7 +1373,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原操作"
+            "value": "你的申请"
           }
         }
       }

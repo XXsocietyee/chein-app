@@ -13,7 +13,7 @@ enum L01LoginFixture {
         case "f-focused": return "138 0000"
         case "f-error", "error": return "138 0000 00"
         case "f-filled", "f-loading", "submitting": return "138 0000 0000"
-        case _ where isCodeStep(state): return "138 0000 0000"
+        case _ where isCodeStep(state) || isPassword(state): return "138 0000 0000"
         default: return ""
         }
         #else
@@ -27,6 +27,25 @@ enum L01LoginFixture {
         case "code-filled", "code-error", "code-loading": return "482913"
         default: return ""
         }
+    }
+
+    /// The phone step while the server offers a password: the code form with the switch, then the password filled in, wrong
+    /// and locked. Release has none.
+    static var passwordStates: [String] {
+        #if DEBUG
+        return ["password-offered", "password", "password-error", "password-locked"]
+        #else
+        return []
+        #endif
+    }
+    static func offersPassword(_ state: String) -> Bool { passwordStates.contains(state) }
+    static func isPassword(_ state: String) -> Bool { offersPassword(state) && state != "password-offered" }
+    static func password(for state: String) -> String {
+        #if DEBUG
+        return isPassword(state) && state != "password-error" ? "sample-text" : ""
+        #else
+        return ""
+        #endif
     }
 
     static func isCodeStep(_ state: String) -> Bool {

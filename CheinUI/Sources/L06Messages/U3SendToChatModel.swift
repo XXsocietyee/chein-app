@@ -82,10 +82,13 @@ public struct U3SendToChatChat: Sendable, Hashable, Identifiable {
 
 /// Server capability switch: which cards beyond `route` the send endpoint accepts. Off until the server says so.
 public struct U3SendToChatCards: Sendable, Equatable {
+    /// Off: a theme goes as a text line with the link too.
+    public var route: Bool
     public var event: Bool
     public var club: Bool
 
-    public init(event: Bool = false, club: Bool = false) {
+    public init(route: Bool = true, event: Bool = false, club: Bool = false) {
+        self.route = route
         self.event = event
         self.club = club
     }
@@ -105,7 +108,7 @@ public enum U3SendToChatPayload: Sendable, Equatable {
     public static func make(for item: U3SendToChatItem, cards: U3SendToChatCards) -> U3SendToChatPayload {
         switch item.kind {
         case .theme, .route:
-            return .route(topicID: item.id)
+            return cards.route ? .route(topicID: item.id) : .text(textLine(item))
         case .event:
             return cards.event ? .card(kind: .event, id: item.id) : .text(textLine(item))
         case .club:

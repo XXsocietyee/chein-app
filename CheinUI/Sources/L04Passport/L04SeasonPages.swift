@@ -137,7 +137,7 @@ struct L04PassportSetsPage: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .contentShape(Rectangle())
         }
         .buttonStyle(.cheinCard)
@@ -489,7 +489,7 @@ struct L04StampSetPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.cheinCard)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 

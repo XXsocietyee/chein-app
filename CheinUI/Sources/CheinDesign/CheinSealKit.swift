@@ -31,7 +31,7 @@ public enum CheinSealTone {
 
 public enum CheinSealMetric {
     /// `.a1-pad` / list side inset.
-    public static let side: CGFloat = 20
+    public static let side = CheinPaperMetric.side
     /// `.a1-sec` margin-top.
     public static let section: CGFloat = 32
     /// `.a1-list` / `.a1-fcard .im` corner.
@@ -58,7 +58,7 @@ extension Font {
 
     /// The big progress number (`.a1-pass-n b`, 800 64 pt display, tabular), scaled with Dynamic Type.
     public static func cheinSealNumber(size: CGFloat) -> Font {
-        .custom("SF Pro Display", size: size, relativeTo: .largeTitle).weight(.heavy).monospacedDigit()
+        .cheinFigure(size, weight: .heavy, relativeTo: .largeTitle).monospacedDigit()
     }
 }
 
