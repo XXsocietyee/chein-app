@@ -26,6 +26,16 @@ final class L18PublishLive: L18PublishData {
     /// 修改报名: the `.registration(id:)` coordinator per registration (same reason).
     var l18EditCoordinators: [Int: MerchantContentCoordinator] = [:]
 
+    /// 创建玩法: one `TemplateAuthoringCoordinator` per editor visit (`AppSession.templateAuthoringEditor()`).
+    lazy var l18TemplateSaver = L18TemplateSaver(
+        owner: { [weak self] in
+            guard let session = self?.session, session.isSignedIn else { return nil }
+            let identity: String = session.templateAuthoringViewIdentity
+            return identity == "signed-out" ? nil : identity
+        },
+        make: { [weak self] in self?.session?.templateAuthoringEditor() }
+    )
+
     init(session: AppSession) {
         self.session = session
     }
@@ -801,5 +811,353 @@ enum L18PublishLiveRegistration {
             locationAllowed: { UsageConsentLocationGate.allows },
             askForLocation: { await UsageConsentLocationGate.ensure() }
         ))
+    }
+}
+
+// MARK: - 创建玩法 (`template-editor`)
+
+/// The 创建玩法 form on the old template core: `TemplateAuthoringDraft` and its advanced sections. A form field the
+/// core has no place for is listed in `unsupported` (and nothing is sent), never dropped.
+enum L18TemplateWire {
+    struct Mapped: Equatable {
+        var draft: TemplateAuthoringDraft
+        var unsupported: [String]
+    }
+
+    /// Editor game key → the core's advanced section. A game missing here has no section in the core.
+    static let sections: [String: String] = [
+        "qaText": "qa", "qaPick": "qa", "qaShot": "qa", "pricePair": "pricePair", "blindTaste": "blindTaste",
+        "predict": "predict", "photoCheck": "photoCheck", "objectCard": "photoCheck", "coin": "coinFlip",
+        "dice": "diceRoll", "random": "random", "check": "check", "d20": "diceRoll", "sort": "sort", "match": "match",
+        "classify": "classify", "barter": "barter", "estimate": "estimate", "hidden": "hiddenObject",
+        "profile": "profile", "mixer": "mixer", "note": "note", "dailySign": "dailySign", "album": "album",
+        "steps": "steps", "react": "reaction", "shake": "ballShake", "quiet": "quietHold", "compass": "compass",
+        "shout": "shout", "countdown": "countdown", "stopwatch": "stopwatch", "typeIn": "typeIn"
+    ]
+
+    /// 作答规则 次数上限 has a place only in these sections.
+    private static let triesSections: Set<String> = ["qa", "pricePair", "hiddenObject"]
+
+    static func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// An uploaded picture / file. Bundled samples and local files are not.
+    static func remote(_ text: String) -> Bool {
+        let value = trim(text).lowercased()
+        return value.hasPrefix("https://") || value.hasPrefix("http://")
+    }
+
+    static func map(_ form: L18TemplateDraft, mode: L18TemplateSaveMode) -> Mapped {
+        var missing: [String] = []
+        func lost(_ key: String) { if !missing.contains(key) { missing.append(key) } }
+        var d = TemplateAuthoringDraft(title: trim(form.title))
+        d.description = trim(form.highlights)
+        // MP `from=fabu`: a story's template is a draft that is not synced to the library.
+        d.isSync = mode == .story ? 0 : 1
+        if !trim(form.cover).isEmpty {
+            if remote(form.cover) { d.imgUrl = trim(form.cover) } else { lost("cover") }
+        }
+        // The editor's categories are a fixed local list; the core takes server category ids.
+        if !form.categories.isEmpty { lost("categories") }
+        let materials = trim(form.materials)
+        if !materials.isEmpty { d.requiredMaterials = materials }
+        let rules = form.rules.map(trim).filter { !$0.isEmpty }
+        if !rules.isEmpty { d.ruleInstructions = rules.joined(separator: "\n") }
+
+        // 参与方式 is the core's completion method.
+        switch form.join {
+        case "direct": d.validationMethod = .manual
+        case "scan": d.validationMethod = .scan
+        default: d.validationMethod = .gps
+        }
+        if form.join == "scan" {
+            d.advanced.setScanReplyEnabled(form.scanReply)
+            if form.scanReply { d.advanced.set("scan", "reply", .string(trim(form.scanText))) }
+        }
+
+        let finish = form.modules.contains("finish") && !form.game.isEmpty
+        d.finishEnabled = finish
+        if finish {
+            if let section = sections[form.game] {
+                game(form, section: section, into: &d.advanced, lost: lost)
+                d.advanced.setPresentation(form.present == "fullscreen" ? "fullscreen" : "inline")
+                if form.tries != 0 {
+                    if triesSections.contains(section) { d.advanced.set(section, "maxTries", .number(Double(form.tries))) } else { lost("tries") }
+                }
+            } else {
+                lost(form.game)
+            }
+        }
+        if form.questionAudio { lost("questionAudio") }
+
+        // 提示: the core's two legacy hints, only on a location node.
+        if form.hints, [form.hint1, form.hint2, form.hint3].contains(where: { !trim($0).isEmpty }) {
+            if d.validationMethod == .gps {
+                d.legacyHintsEnabled = true
+                d.hint1 = trim(form.hint1)
+                d.hint2 = trim(form.hint2)
+                if !trim(form.hint3).isEmpty { lost("hint3") }
+            } else {
+                lost("hints")
+            }
+        }
+
+        // 成功反馈 / 失败反馈 → `outcomeRules` (`TemplateR5Authoring`).
+        for (key, on, text) in [("pass", form.feedbackPass, form.feedbackPassText), ("fail", form.feedbackFail, form.feedbackFailText)] where on && !trim(text).isEmpty {
+            if let next = try? TemplateR5Authoring.replacing(["reply": .string(trim(text))], at: .outcome(key), in: d.advanced) {
+                d.advanced = next
+            } else {
+                lost(key == "pass" ? "feedbackPass" : "feedbackFail")
+            }
+        }
+
+        // 游戏工具: 语音讲解 rides on the voice module; the rest have no place.
+        for tool in form.tools where tool != "voice" { lost(tool) }
+
+        // 完成奖励.
+        let reward = form.modules.contains("reward") && (form.rewardCoupon || form.rewardMedal)
+        d.rewardEnabled = reward
+        if reward {
+            // The coupon picker lists sample coupons, not the account's own.
+            if form.rewardCoupon { lost("coupon") }
+            if form.rewardMedal {
+                let name = trim(form.medalName)
+                if !name.isEmpty { d.medalName = name }
+                if !trim(form.medalImage).isEmpty {
+                    if remote(form.medalImage) { d.medalImg = trim(form.medalImage) } else { lost("medalImage") }
+                }
+                d.medalStyle = form.medalStyle == "enamel" ? "enamel" : "glow"
+            }
+        }
+
+        // 剧情故事.
+        if form.modules.contains("story") {
+            var beats: [TemplateStoryBeat] = []
+            for beat in form.beats {
+                let images = beat.images.filter { !trim($0).isEmpty }
+                if images.contains(where: { !remote($0) }) { lost("storyImages") }
+                beats.append(TemplateStoryBeat(text: beat.text, tag: trim(beat.tag), imgs: images.filter(remote)))
+            }
+            if beats.contains(where: { !trim($0.text).isEmpty || !$0.imgs.isEmpty }) {
+                d.storyEnabled = true
+                do { try d.setStory(beats) } catch { lost("story") }
+            }
+        }
+
+        // 语音讲解.
+        if form.modules.contains("voice"), !trim(form.voice).isEmpty {
+            if remote(form.voice) { d.voiceEnabled = true; d.audioUrl = trim(form.voice) } else { lost("voice") }
+        }
+
+        // 发布 checks everything: what the form has no field for (人数, 时长, server categories) is listed.
+        if mode == .publish {
+            for issue in d.publishIssues {
+                let key = String(issue.split(separator: ".").last ?? "")
+                switch key {
+                case "duration": lost("minutes")
+                case "category": lost("categories")
+                default: lost(key)
+                }
+            }
+        }
+        // What the core's own check refuses after the mapping (a section the form cannot fill) is not sent either.
+        if missing.isEmpty, finish, !d.advanced.issues.isEmpty { lost(form.game) }
+        return Mapped(draft: d, unsupported: missing)
+    }
+
+    private static func game(_ form: L18TemplateDraft, section: String, into a: inout TemplateAdvancedDraft, lost: (String) -> Void) {
+        func text(_ field: String, _ value: String) { a.set(section, field, .string(trim(value))) }
+        a.set(section, "enabled", .bool(true))
+        let options = form.options.filter { !trim($0.text).isEmpty }
+        let keys = ["A", "B", "C", "D", "E", "F"]
+        if !trim(form.questionImage).isEmpty {
+            if section == "qa", remote(form.questionImage) { text("imageUrl", form.questionImage) } else { lost("questionImage") }
+        }
+        switch form.game {
+        case "qaText":
+            text("mode", "TYPE"); text("title", form.question); text("answerText", form.answer)
+            a.set(section, "reveal", .bool(form.revealAnswer))
+        case "qaPick":
+            text("mode", "PICK"); text("title", form.question)
+            a.set(section, "reveal", .bool(form.revealAnswer))
+            a.set(section, "options", .array(options.enumerated().map { index, option in
+                .object(["id": .string("opt_\(index + 1)"), "label": .string(trim(option.text)), "fb": .string(""), "correct": .bool(option.correct)])
+            }))
+        case "qaShot":
+            text("mode", "SHOT"); text("title", form.question); text("answerText", form.answer); text("shotNote", form.photoPrompt)
+        case "blindTaste":
+            text("title", form.question)
+            let rows = Array(options.prefix(keys.count).enumerated())
+            a.set(section, "options", .array(rows.map { index, option in .object(["key": .string(keys[index]), "label": .string(trim(option.text))]) }))
+            text("answerKey", rows.first(where: { $0.element.correct }).map { keys[$0.offset] } ?? "")
+        case "predict":
+            text("question", form.question)
+            a.set(section, "options", .array(options.prefix(4).enumerated().map { index, option in
+                .object(["key": .string(keys[index]), "label": .string(trim(option.text))])
+            }))
+        case "photoCheck", "objectCard":
+            // The editor's only field is the photo requirement; the game's title is the template's title.
+            text("title", form.title); text("requirement", form.photoPrompt)
+            text("mode", form.game == "objectCard" ? "CARD" : "")
+        case "coin":
+            text("kicker", form.question)
+            a.setNested(section, "heads", "action", trim(form.heads))
+            a.setNested(section, "tails", "action", trim(form.tails))
+        case "dice":
+            text("kicker", form.question)
+            for (index, face) in form.faces.prefix(6).enumerated() { a.setFace(index, trim(face)) }
+        case "d20":
+            a.setDiceMode("d20")
+            text("kicker", form.question)
+            a.set(section, "dc", .number(Double(form.dc)))
+            a.set(section, "modifier", .number(Double(form.bonus)))
+            text("rollMode", ["advantage", "disadvantage"].contains(form.roll) ? form.roll : "normal")
+            text("successText", form.passText); text("failText", form.failText)
+        case "check":
+            text("tier", ["easy", "hard"].contains(form.tier) ? form.tier : "medium")
+            text("successText", form.passText); text("failText", form.failText)
+        case "random":
+            let cards = form.cards.map(trim).filter { !$0.isEmpty }
+            a.set(section, "items", .array(cards.enumerated().map { index, card in
+                .object(["id": .string("card_\(index + 1)"), "label": .string(card), "weight": .number(1), "content": .string(card)])
+            }))
+        case "estimate":
+            text("title", form.question)
+            if let value = Double(trim(form.guess)) { a.set(section, "answer", .number(value)) } else if !trim(form.guess).isEmpty { lost("guess") }
+        default:
+            // Games with no fields in the editor take the core's defaults; its own check decides.
+            break
+        }
+    }
+}
+
+/// One coordinator per editor visit (`TemplateAuthoringEntryOwner`'s rule), dropped on account change.
+@MainActor
+final class L18TemplateSaver {
+    struct Visit {
+        let owner: String
+        let coordinator: TemplateAuthoringCoordinator
+        var sent: TemplateAuthoringDraft?
+        var mode: L18TemplateSaveMode?
+        var saved: L18TemplateSaveResult?
+    }
+
+    private let owner: () -> String?
+    private let make: () -> TemplateAuthoringCoordinator?
+    private(set) var visits: [UUID: Visit] = [:]
+    /// Visits of an earlier account: never sent again.
+    private(set) var dropped: Set<UUID> = []
+
+    init(owner: @escaping () -> String?, make: @escaping () -> TemplateAuthoringCoordinator?) {
+        self.owner = owner
+        self.make = make
+    }
+
+    func end(_ visit: UUID) {
+        visits[visit]?.coordinator.leaveScreen()
+        visits[visit] = nil
+    }
+
+    private func drop(except owner: String?) {
+        for (id, visit) in visits where visit.owner != owner {
+            visit.coordinator.leaveScreen()
+            visits[id] = nil
+            dropped.insert(id)
+        }
+    }
+
+    func save(_ form: L18TemplateDraft, as mode: L18TemplateSaveMode, visit id: UUID) async -> L18TemplateSaveResult {
+        guard let current = owner() else {
+            drop(except: nil)
+            return .signedOut
+        }
+        drop(except: current)
+        guard !dropped.contains(id) else { return .notSent }
+        let visit: Visit
+        if let existing = visits[id] {
+            visit = existing
+        } else {
+            guard let made = make() else { return .notSent }
+            made.open()
+            // A template returned on an earlier visit stays saved; this visit starts a new one (as
+            // `ProjectNodeTemplateCreationController.open`).
+            if let previous = made.savedDraft, !made.beginNewDraft(after: previous) { return .notSent }
+            visit = Visit(owner: current, coordinator: made)
+            visits[id] = visit
+        }
+        let coordinator = visit.coordinator
+        // Sent without an answer: only the original write is asked for again.
+        if coordinator.state == .uncertain {
+            if coordinator.canReadOriginalRequest { await coordinator.readOriginalRequest() }
+            return settle(id, owner: current)
+        }
+        let mapped = L18TemplateWire.map(form, mode: mode)
+        guard mapped.unsupported.isEmpty else { return .unsupported(mapped.unsupported) }
+        if let saved = visit.saved {
+            // The same template again is the same answer; a changed one would need the template's id on the wire.
+            return visit.sent == mapped.draft && visit.mode == mode ? saved : .unsupported(["resave"])
+        }
+        if coordinator.state == .blocked { return settle(id, owner: current) }
+        guard !coordinator.locked else { return .unknown }
+        coordinator.change(mapped.draft)
+        coordinator.prepare(mode == .publish ? .publish : .saveDraft)
+        guard let review = coordinator.review else { return .notSent }
+        visits[id]?.sent = mapped.draft
+        visits[id]?.mode = mode
+        await coordinator.confirm(review)
+        return settle(id, owner: current)
+    }
+
+    private func settle(_ id: UUID, owner current: String) -> L18TemplateSaveResult {
+        guard owner() == current, let visit = visits[id] else {
+            drop(except: owner())
+            return owner() == nil ? .signedOut : .notSent
+        }
+        let coordinator = visit.coordinator
+        switch coordinator.state {
+        case .acknowledged:
+            let templateID: Int
+            let status: L18TemplateStatus
+            if let saved = coordinator.savedDraft {
+                templateID = saved.memberTemplateID.rawValue
+                status = .draft
+            } else if let published = coordinator.publishedReceipt {
+                templateID = published.memberTemplateID.rawValue
+                status = .review
+            } else {
+                return .unknown
+            }
+            let draft = coordinator.draft
+            let result = L18TemplateSaveResult.saved(id: templateID, title: draft.title, cover: draft.imgUrl ?? "",
+                                                     players: draft.players ?? "", minutes: draft.duration, status: status)
+            visits[id]?.saved = result
+            return result
+        case .uncertain, .submitting:
+            return .unknown
+        case .blocked:
+            if coordinator.messageKey == "templateAuthor.rejected" {
+                return .rejected(message: coordinator.rejectionReason)
+            }
+            return .notSent
+        case .editing, .reviewing, .idle, .simulated:
+            switch coordinator.messageKey {
+            case "templateAuthor.signIn":
+                return .signedOut
+            case "templateAuthor.rejected", "templateAuthor.duplicateName", "templateAuthor.contentRejected":
+                return .rejected(message: L18PublishLive.l18Text(coordinator.messageKey))
+            default:
+                return .notSent
+            }
+        }
+    }
+}
+
+extension L18PublishLive {
+    func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        return await l18TemplateSaver.save(draft, as: mode, visit: visit)
+    }
+
+    func l18EndTemplateVisit(_ visit: UUID) {
+        l18TemplateSaver.end(visit)
     }
 }
