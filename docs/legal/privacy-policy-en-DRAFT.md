@@ -13,6 +13,7 @@ All data below is linked to your account, used only to run the app ("App Functio
 | Phone number | Sign-in by phone | Account and sign-in |
 | Name, email, physical address | Only if you enter them (profile, tickets, deliveries) | Your profile and orders |
 | User ID, device ID | Always while signed in | Keep you signed in, prevent abuse |
+| Phone model and system version | Each time you sign in | Show your signed-in devices, keep your account safe |
 | Precise location | Only while you start a roam walk or a city round (When-In-Use permission; background updates only during a started walk, with the blue indicator shown) | Record your route, check-ins, nearby events |
 | Photos and videos | Only photos you take or choose (check-in proof, posts) | Check-ins and posts |
 | Audio | Only voice clips you record (voice messages, audio tasks) | Messages and game tasks |

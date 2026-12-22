@@ -15,10 +15,13 @@ public enum PasswordSignInContract {
     /// Longest wait the app shows; a larger number from the server is cut to it.
     static let longestLock = 86_400
 
-    public static func signInRequest(configuration: APIConfiguration, phone: String, password: String) throws -> URLRequest {
+    /// `device`: the phone's market name and system version, as the code sign-in sends them (`SignInDeviceFields`).
+    public static func signInRequest(configuration: APIConfiguration, phone: String, password: String,
+                                     device: SignInDeviceFields? = nil) throws -> URLRequest {
         let number = try AccountPhoneLinkService.mainlandPhone(phone)
         guard LoginPasswordRules.canSend(password) else { throw AuthChannelError.passwordIncorrect }
-        return try request(configuration.url(for: .phonePassword), fields: ["phone": number, "password": password], token: nil)
+        let fields = ["phone": number, "password": password]
+        return try request(configuration.url(for: .phonePassword), fields: device?.merged(into: fields) ?? fields, token: nil)
     }
     public static func statusRequest(configuration: APIConfiguration, token: String) throws -> URLRequest {
         try memberRequest(configuration, statusPath, fields: nil, token: token)
@@ -54,12 +57,15 @@ public enum PasswordSignInContract {
 
     // MARK: transport checks: a request passes only when it is exactly the one built above
 
-    /// `POST /api/login/password`: `phone` and `password`, no session.
+    /// `POST /api/login/password`: `phone` and `password`, and the two device fields in the shape the app sends; no session.
     public static func acceptsSignIn(_ request: URLRequest, configuration: APIConfiguration) -> Bool {
         guard request.url == configuration.url(for: .phonePassword),
-              let fields = decodedFields(request.httpBody), Set(fields.keys) == ["phone", "password"],
-              let phone = fields["phone"], let password = fields["password"],
-              let expected = try? signInRequest(configuration: configuration, phone: phone, password: password) else { return false }
+              let fields = decodedFields(request.httpBody),
+              Set(fields.keys).subtracting([SignInDeviceFields.nameKey, SignInDeviceFields.versionKey]) == ["phone", "password"],
+              let phone = fields["phone"], let password = fields["password"] else { return false }
+        // A bad name or version, or a version without a name, builds another body and is refused below.
+        let device = SignInDeviceFields(deviceName: fields[SignInDeviceFields.nameKey], systemVersion: fields[SignInDeviceFields.versionKey])
+        guard let expected = try? signInRequest(configuration: configuration, phone: phone, password: password, device: device) else { return false }
         return same(request, expected)
     }
     /// The three `/api/user/login-password/*` routes with the member's own token: `code` and `password` on `set`, no body on the others.

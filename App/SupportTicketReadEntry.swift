@@ -94,6 +94,29 @@ import SwiftUI
 
 @MainActor enum SupportRequestsLiveRegistration {
     static func register(_ session: AppSession) {
-        CheinData.register(SupportRequestsData.self, SupportRequestsLive(session: session))
+        let support = SupportRequestsLive(session: session)
+        CheinData.register(SupportRequestsData.self, support)
+        CheinData.register(L15SettingsEntriesData.self, SettingsEntriesLive(support: support))
+    }
+}
+
+/// The two optional rows of 设置. 客服记录 shows once the server answers the list; a denial, a closed switch or a
+/// failed read keeps it hidden. 登录的设备 (st-devices) shows with its count once the device list loads with this
+/// phone in it; signed out, denied, switched off, rate limited or a failed read hide it.
+@MainActor final class SettingsEntriesLive: L15SettingsEntriesData {
+    private let support: SupportRequestsLive
+
+    init(support: SupportRequestsLive) { self.support = support }
+
+    func settingsSignedInDevices() async -> L15SettingsEntryOffer {
+        // Resolved by its lane protocol so this file does not depend on the st-devices provider's file.
+        guard let devices = CheinData.resolve(SignedInDevicesData.self), devices.isSignedIn,
+              case .loaded(let list) = await devices.devicesList(), SignedInDevicesModel.isUsable(list) else { return .hidden }
+        return .offered(count: SignedInDevicesModel.rowCount(list))
+    }
+
+    func settingsSupportRequests() async -> L15SettingsEntryOffer {
+        guard case .loaded = await support.supportRequests(cursor: 0) else { return .hidden }
+        return .offered(count: nil)
     }
 }

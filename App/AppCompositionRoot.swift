@@ -4034,6 +4034,8 @@ extension CompositionHTTPTransport {
         let boundary = String(type.dropFirst(prefix.count))
         // Apple only: optional givenName / familyName / rawNonce / authorizationCode in the service's exact shape.
         if endpoint == .apple { return AuthChannelService.appleLoginFormFields(body, url: url, boundary: boundary) != nil }
+        // st-devices: WeChat `code` plus optional deviceName / systemVersion in SignInDeviceFields' exact shape.
+        if endpoint == .wechatApp { return WeChatAppLoginForm.accepts(body, url: url, boundary: boundary) }
         let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"\r\n\r\n"
         guard let range = text.range(of: marker),
               let end = text[range.upperBound...].range(of: "\r\n") else { return false }

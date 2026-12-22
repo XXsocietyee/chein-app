@@ -42,6 +42,23 @@ private func configuration() throws -> APIConfiguration { try APIConfiguration(b
         XCTAssertEqual(String(decoding: request.httpBody ?? Data(), as: UTF8.self), #"{"password":"\#(secret)","phone":"\#(number)"}"#)
     }
 
+    func testSignInSendsTheDeviceFieldsAndTheTransportCheckAdmitsOnlyThem() async throws {
+        let api = try configuration(), transport = PasswordTransport(signedIn)
+        let device = try XCTUnwrap(SignInDeviceFields(deviceName: "iPhone 17", systemVersion: "27.0"))
+        _ = try await AuthChannelService(configuration: api, transport: transport, deviceFields: device).loginWithPassword(phone: number, password: secret)
+        let request = try XCTUnwrap(transport.requests.first)
+        let sent = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody))
+        XCTAssertEqual(sent, ["phone": number, "password": secret, "deviceName": "iPhone 17", "systemVersion": "27.0"])
+        XCTAssertTrue(PasswordSignInContract.acceptsSignIn(request, configuration: api))
+        for extra in [["deviceName": "someone's phone"], ["systemVersion": "27.0"], ["deviceName": "iPhone", "systemVersion": "iOS 27"], ["deviceName": "iPhone", "role": "merchant"]] {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            var bad = request
+            bad.httpBody = try encoder.encode(["phone": number, "password": secret].merging(extra) { own, _ in own })
+            XCTAssertFalse(PasswordSignInContract.acceptsSignIn(bad, configuration: api), "\(extra)")
+        }
+    }
+
     func testThePasswordIsNotTrimmedOrNormalised() async throws {
         // "e" and a combining accent, spaces at both ends.
         let typed = " cafe\u{301} / 城市 "

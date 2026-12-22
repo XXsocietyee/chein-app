@@ -43,7 +43,8 @@ class PasswordSignInContract(unittest.TestCase):
         member = root.split('} else if PasswordSignInContract.acceptsMember(request, configuration: api, token: captured.token) {', 1)[1].split('} else if ', 1)[0]
         self.assertIn('captured.isSignedInContentViewer', member)
         contract = read('Core/PasswordSignIn.swift')
-        self.assertIn('Set(fields.keys) == ["phone", "password"]', contract)
+        self.assertIn('Set(fields.keys).subtracting([SignInDeviceFields.nameKey, SignInDeviceFields.versionKey]) == ["phone", "password"]', contract)
+        self.assertIn('phone: phone, password: password, device: deviceFields)', read('Core/AuthChannelService.swift'))
         self.assertIn('Set(fields.keys) == ["code", "password"]', contract)
 
     def test_flag_and_failure_codes(self):
