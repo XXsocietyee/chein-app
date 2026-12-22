@@ -336,7 +336,8 @@ struct L19TeamPanelOverlay: View {
             panel.receive(message, reduceMotion: reduceMotion)
             model.pulse(.light)
             #if os(iOS)
-            AccessibilityNotification.Announcement("\(message.from.text(lang))：\(message.text)").post()
+            let spoken: String = message.from.text(lang) + "：" + message.text
+            AccessibilityNotification.Announcement(spoken).post()
             #endif
             return
         }
