@@ -11,6 +11,7 @@ import L09ClubOffice
 import L12Passes
 import L13Orders
 import L14Wallet
+import L19Games
 
 /// DEBUG `--fixture-world` for every non-game domain (F11, wave-1224): after the live providers are registered for a
 /// session, the fixture providers replace them for the requested domains (`--fixture-domains`, default all), seen as
@@ -31,7 +32,10 @@ import L14Wallet
             CheinData.register(L12PassesData.self, L12PassesFixtureData(doc))
         }
         if let doc = docs[.orders] {
-            CheinData.register(L13OrdersData.self, L13OrdersFixtureData(doc))
+            // QA-290 (#618): with the gameplay fixture on, 票夹 keeps its k1–k3 tickets over the orders fixture.
+            let orders = L13OrdersFixtureData(doc)
+            let tickets: L13OrdersData = L19FixtureWorld.active ? L13FixtureOrders(base: orders) : orders
+            CheinData.register(L13OrdersData.self, tickets)
         }
         if let doc = docs[.merchant] {
             let office = L09ClubOfficeFixtureData(doc)
