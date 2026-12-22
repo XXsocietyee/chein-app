@@ -15,6 +15,7 @@
 
   const css = `
 .lb-row{color:var(--ink)}
+.dcav.lb-me{transform:scale(1.4);clip-path:circle(35.7%)}
 .lb-row .av0{width:24px;height:24px}
 .dc-ch.lb-mine{background:rgba(255,255,255,.1);color:var(--ink)}
 .lb-tm+.dc-vu{margin-bottom:10px}
@@ -55,8 +56,9 @@
 .lb-say button:active{transform:scale(.96)}
 .lb-say button.on{background:#F8F8F8;color:#0A0A0A}
 .lb-code{font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.06em;color:var(--ink)!important}
-.lb-game{position:absolute;inset:0;background:#0b0b0e url(assets/city-channel/story.jpg) top center/100% auto no-repeat}
-.lb-chan{position:absolute;z-index:3;width:42px;height:42px;border-radius:50%;border:0;background:rgba(44,44,48,.9);color:#fff;display:grid;place-items:center;cursor:pointer}
+.lb-game{position:absolute;inset:0;background:#0b0b0e url(assets/city-channel/story.jpg) center 54px/auto calc(100% - 54px) no-repeat}
+.lb-chan{position:absolute;z-index:3;left:14px;bottom:34px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(44,44,48,.92);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .25s var(--spring)}
+.lb-chan:active{transform:scale(.92)}
 .lb-chan em{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#000;font:700 12px/18px var(--sys);font-style:normal;padding:0 5px;text-align:center}
 @media (prefers-reduced-motion:reduce){.lb-seats .new{animation:none}}
 `;
@@ -88,7 +90,7 @@
   Object.assign(CH.convs, { city, [notice.id]: notice.conv, [photo.id]: photo.conv }, old);
   const COVER = 'assets/gameplay/xm-sh-rockbund.jpg';
   const ICON = 'assets/gameplay/ch-9914612.jpg';
-  const av = (k) => DC.dcav(k).replace(/ data-chanact="profile" data-chanarg='[^']*'/, '');
+  const av = (k) => { const h = DC.dcav(k).replace(/ data-chanact="profile" data-chanarg='[^']*'/, ''); return k === ME ? h.replace(/^<img class="dcav"/, '<img class="dcav lb-me"') : h; };
   const nm = (k) => (k === ME ? (P.lang() === 'en' ? 'You' : '我') : CH.person(k).name);
 
   /* ---------------- groups ---------------- */
@@ -114,7 +116,7 @@
   function activity() {
     const row = (k, text, time, extra) => `<div class="lb-act">${av(k)}<div class="tx"><b>${esc(nm(k))}</b> <span>${text}</span>${extra || ''}</div><time>${time}</time></div>`;
     const ph = `<div class="lb-ph">${PHOTOS.map((p) => `<span role="button" aria-label="照片" data-push="channel-chat" data-params='${J({ id: photo.id })}' style="background-image:url(${p})"></span>`).join('')}</div>`;
-    return cat('act', '动态', (LB.quiet ? '' : row('shu', '创建了队伍', '2 分钟') + row('nan', '加入了队伍', '1 分钟')) + row('kiki', '发布了照片', LB.quiet ? '昨天' : '16:20', ph));
+    return cat('act', '动态', (LB.quiet ? '' : row('nan', '加入了队伍', '1 分钟') + row('shu', '创建了队伍', '2 分钟')) + row('kiki', '发布了照片', LB.quiet ? '昨天' : '16:20', ph));
   }
   function invite() {
     const k = LB.invite; if (!k) return '';
@@ -194,11 +196,11 @@
       <div class="lb-say">${['准备好了', '等我一下', '我到了', '需要帮忙'].map((t, i) => `<button ${CH.act('lbSay', i)}>${t}</button>`).join('')}</div>
       <div class="dcx-q"><button data-sheet="lb-invite">${I('person-plus')}邀请</button><button data-push="channel-chat" data-params='${J({ id: 'city' })}'>${I('bubble')}队伍频道</button><button data-sheet="share">${I('share')}分享</button></div>
       ${LB.lead ? `<div class="dcx-list"><div class="r" data-toast="已复制" data-keep>${I('hash', 18)}<span class="lb-code">7K2M9QX4HB</span><span class="v">复制</span></div>
-      <div class="r">${I('people', 18)}<span>公开队伍</span><button class="toggle on" data-toggle="" aria-label="公开队伍"></button></div></div>` : ''}
+      <div class="r">${I('people', 18)}<span>${P.lang() === 'en' ? 'Open team' : '公开队伍'}</span><button class="toggle on" data-toggle="" aria-label="${P.lang() === 'en' ? 'Open team' : '公开队伍'}"></button></div></div>` : ''}
       <div class="dcx-list"><div class="r red" ${ui.attrs({ dialog: { title: '离开队伍？', msg: LB.lead ? '队伍将解散' : '', ok: '离开', danger: true, then: { chanact: 'lbLeave' } } })}>${I('door', 18)}<span>离开队伍</span></div></div>
     </div>` };
   };
-  P.sheets['lb-server'] = () => ({ html: `<div class="dcx-sh">
+  P.sheets['lb-server'] = () => ({ tall: true, html: `<div class="dcx-sh">
       <div class="hero" style="background-image:url(${COVER})"></div>
       <div class="logo" style="background-image:url(${ICON})"></div>
       <h3>城市定向</h3>
@@ -208,13 +210,17 @@
       <div class="r" data-push="dc-events" data-params='${J({ id: 'city' })}'>${I('calendar', 18)}<span>活动与日历</span>${I('chev', 13).replace('<svg', '<svg class="chev"')}</div></div></div>` });
   P.sheets['lb-invite'] = () => `<h4>邀请</h4><div class="pad gap12">${['you', 'lin', 'bei', 'mo'].map((k) => `<div class="row" style="gap:12px">${av(k).replace('class="dcav"', 'class="avatar" ').replace('style="', 'style="width:38px;height:38px;display:grid;place-items:center;font-weight:700;border-radius:50%;')}<b style="flex:1">${esc(nm(k))}</b><button class="btn secondary small" data-busy data-busy-then='{"toast":"已邀请"}' data-keep>邀请</button></div>`).join('')}
       <div class="dcx-list" style="margin:4px 0 0"><div class="r" data-sheet="share">${I('share', 18)}<span>分享</span></div></div></div>`;
-  P.sheets['lb-code'] = () => `<h4>输入队伍码</h4><div class="pad gap12"><div class="field"><input class="lb-code" maxlength="12" autocapitalize="characters" autocomplete="off" aria-label="队伍码" style="text-align:center;font-size:20px"></div><button class="btn primary" ${CH.act('lbJoin', 'kiki')}>加入</button></div>`;
+  P.sheets['lb-code'] = () => `<div class="ios-sh"><button class="ios-x" data-close aria-label="关闭">${I('xmark', 16)}</button><h4>输入队伍码</h4><button class="ios-ok" data-ios-ok data-ios-wired="1" data-lb-ok disabled aria-label="加入" ${CH.act('lbJoin', 'kiki')}>${I('check', 16)}</button></div><div class="pad gap12"><div class="field"><input class="lb-code" maxlength="12" autocapitalize="characters" autocomplete="off" aria-label="队伍码" style="text-align:center;font-size:20px"></div></div>`;
+  document.addEventListener('input', (e) => { const i = e.target; if (!i.matches || !i.matches('#sheet input.lb-code')) return; const ok = document.querySelector('#sheet [data-lb-ok]'); if (ok) ok.disabled = !i.value.trim(); });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('#sheet input.lb-code')) return; const ok = document.querySelector('#sheet [data-lb-ok]'); if (ok && !ok.disabled) ok.click(); });
+  const shEl = document.getElementById('sheet');
+  if (shEl) new MutationObserver(() => { if (shEl.dataset.sheetName !== 'lb-code' || !shEl.classList.contains('on')) return; const i = shEl.querySelector('input.lb-code'); if (i && document.activeElement !== i && !i.dataset.f) { i.dataset.f = '1'; setTimeout(() => i.focus({ preventScroll: true }), 60); } }).observe(shEl, { attributes: true, attributeFilter: ['class', 'data-sheet-name'], childList: true });
   P.sheets['lb-here'] = () => ({ tall: true, title: P.lang() === 'en' ? 'Playing' : '在玩', html: `<div style="margin:0 4px">${LB.here.map(personRow).join('')}</div>` });
 
   /* ---------------- the game, with its two buttons ---------------- */
   P.page({
     id: 'lb-game', title: '城市定向', area: AREA, route: null, large: false, nav: false, states: ['normal'],
-    render: () => `<div class="lb-game"><button class="lb-chan" style="left:140px;top:53px" data-push="game-channel" aria-label="频道">${I('bubble', 21)}<em>${LB.count}</em></button></div>`,
+    render: () => `<div class="lb-game"><button class="lb-chan" data-push="game-channel" aria-label="频道">${I('people', 22)}<em>${LB.count}</em></button></div>`,
   });
   P.parents['lb-game'] = 'roam';
 
