@@ -4,6 +4,8 @@ One file for the person who fills in App Store Connect. Checked on 2026-12-22 ag
 
 **Do not submit yet.** Part 8 lists what blocks it.
 
+**Updated 2026-12-22, evening, after the owner's decisions:** 1.0 goes out in mainland China and the United States together. The US sells a month pass and a year pass through Apple's In-App Purchase. China sells nothing in the app. The first US routes are published right after Apple's approval.
+
 How to read this file:
 
 - Text in a grey box is ready to copy.
@@ -25,7 +27,9 @@ How to read this file:
 | Version | `1.0.0` | same | `Config/Base.xcconfig:6` |
 | Build | `24` in the code now | same | `Config/Base.xcconfig:7` |
 | Device | iPhone only, iOS 17 or later | same | `Config/Base.xcconfig:3`, `:5` |
-| Price | 免费 | Free | No purchase in the app. See part 4, 3.1.1. |
+| Price | 免费 | Free, with In-App Purchases in the US | Two passes, US only. See part 5. |
+| Seller | 上海城瘾科技有限公司 | Shanghai Chengyin Technology Co., Ltd. | Business licence, 2026-12-22. App Store Connect shows the name of the developer account; both must match. |
+| Copyright | `2026 上海城瘾科技有限公司` | `2026 Shanghai Chengyin Technology Co., Ltd.` | Proposal |
 
 **Do not choose Games as a category without legal advice.** Apple says a game needs an approval number to be sold in mainland China. The app contains location play, so ask the lawyer whether this rule applies in any case.
 
@@ -33,7 +37,7 @@ How to read this file:
 
 ### Store text
 
-Proposal, checked against the code. It leaves out purchases, the three HTML games, push messages and voice messages, because the App Store build does not offer them.
+Proposal, checked against the code. It leaves out the three HTML games, push messages and voice messages, because the App Store build does not offer them. Only the English text names the passes. Both store pages can be read in every country, so the English text says where they are sold.
 
 Description, Chinese:
 
@@ -63,6 +67,8 @@ Join a club, see where others are walking in the Square, and chat with the peopl
 You can look around without an account. To keep a passport, sign in with Apple or a mainland China phone number.
 
 Your location is read only when you use a feature that needs it. A roam you started keeps recording when the screen is locked, and iOS shows the location indicator. It stops when you pause or finish. Nearby players see your rough location only if you turn on sharing.
+
+Chein Pass (United States): a one-time purchase for 30 or 365 days that opens self-play routes. It does not renew.
 
 Chein is currently for people 18 and older. Requires iOS 17.
 ```
@@ -133,7 +139,7 @@ Every row marked Yes is **linked to the person** and **not used for tracking**.
 | Other user content | Yes | App Functionality | Posts, comments, chat, club and topic texts | `Core/IMSendReceiptMerge.swift:10` | `api/im/send` and the community routes |
 | Customer support | Yes | App Functionality | Reports and play feedback | `App/CheinDataSafetyLive.swift:36`, `Core/JourneyLoopSource.swift:367` | `api/v1/community/reports`, `api/play/feedback/submit` |
 | User ID | Yes | App Functionality, Analytics | Account number, also on each usage event | `Core/AnalyticsEventClient.swift` (`actorScope`) | all signed-in routes |
-| Purchase history | Yes | App Functionality | Orders and tickets the account already has. Nothing is sold in the app. | `CheinUI/Sources/L13Orders/OrderDetailView.swift` | order and ticket routes |
+| Purchase history | Yes | App Functionality | Orders and tickets the account already has. In the US also passes bought through Apple: Apple's purchase number, price, currency and dates. | `CheinUI/Sources/L13Orders/OrderDetailView.swift` | order and ticket routes, `api/platform-pass/apple/transactions` (new) |
 | Search history | Yes, to be safe | App Functionality | The words you search for are sent. Whether they are kept is UNKNOWN. | `Core/MPGap/PlayerContent/PlayerContentRound2Service.swift:12` | `api/search/unified` |
 | Product interaction | Yes | **Analytics**, App Functionality | Usage events: page opened, search sent, play started and so on. Only after consent and sign-in. | `App/PlayerParityBViews.swift:23-45` | `api/analytics/events/batch` |
 | Other data types | Yes | App Functionality | Chinese ID card number, only when a host registers to publish | `Core/PublisherIdentityRegistration.swift:30` | `api/publisher/identity` |
@@ -199,8 +205,10 @@ On first launch the app shows a privacy notice. You can decline and still look a
 SIGN IN
 Use the review account in the App Review Information fields. Other people sign in with Apple, or with a mainland China (+86) phone number and an SMS code. There is no password sign-in and no WeChat sign-in in this version.
 
-WHAT NEEDS A PLACE
-Starting a roam works anywhere with location allowed: Roam tab, start a roam, then walk outside. Most places, events and check-ins are in Chinese cities. A check-in needs you to be near the place, so it cannot be completed from outside China.
+ROUTES AND PLACES
+Routes are made for real places. Today they are in Chinese cities. The first routes in the United States are published right after approval; they are content on our server and need no app update.
+You can open and read every route from your desk: Home, choose a route. Story, stops and map are shown without being there. Checking in at a stop needs you to be near it, so a route cannot be finished from outside the city. The attached video shows a complete run.
+Starting a roam works anywhere with location allowed: Roam tab, start a roam, then walk outside.
 
 PERMISSIONS
 Location (While Using): home city, nearby places, check-ins, on-site play and recording a roam. The app never asks for "Always".
@@ -216,8 +224,11 @@ Location is the only background mode. It runs only during a roam or city oriente
 SHARING LOCATION
 Off by default. During a roam, "Let people nearby see me" shows a rough position to nearby players after a separate consent. It can be turned off at any time.
 
-NO PURCHASES
-This version sells nothing and takes no payment. There is no In-App Purchase. Tickets that need payment cannot be bought in the app. Passes show "Not available yet". Tickets are for events at real places.
+IN-APP PURCHASES (UNITED STATES STOREFRONT ONLY)
+Two non-renewing passes: 30 days and 365 days. A pass opens the self-play routes on our server, in every city, for the account that bought it. It is valid for its whole time and does not renew.
+Where: Me > Pass. Choose a plan, tap Buy. "Restore Purchases" is on the same page. Please sign in with the review account first; the pass belongs to the account and is there again after signing in on another device.
+Please test with the sandbox. Our server accepts sandbox purchases for the review account.
+On other storefronts the app sells nothing. Tickets in the app are for events at real places and cannot be bought in this version.
 
 USER CONTENT (1.2)
 Report: use the "..." menu on a post, comment, club, topic or chat. Block: in the same menus. Blocked content is hidden at once. The list of blocked people is under Messages > "..." > Blocked. Texts and pictures are checked by the server, and reports go to our team.
@@ -231,12 +242,15 @@ Me > Settings > About > Contact us shows the support phone number.
 
 Sign-in fields: **the owner enters a review account in App Store Connect.** Never put it in this repo. An older note describes server settings for a fixed review code. That support was **not found** on the server's `master`. A reviewer cannot receive an SMS sent to your phone, so agree with the server team on a way in that works. This is a real blocker (part 8, B4).
 
-Give the review account some content before review: one club, one event ticket, one chat.
+Give the review account some content before review: one club, one event ticket, one chat, one finished route run. Do not give it a pass, or the reviewer cannot buy one.
+
+**Without GPS.** The App Store build has no demo mode that plays a route without being there. The three HTML games can be played without GPS, but they are closed in this build. So the reviewer can read routes and see a finished run in the review account, and the video shows play. Attach a video of 2 to 3 minutes from a real phone: open a route, walk to two stops, answer, finish, buy a pass in the sandbox, restore it.
 
 **Before pasting**, these sentences must become true:
 
 - "or with Apple" under account deletion. The server cannot do it yet (part 8, C1).
 - "Texts and pictures are checked by the server" for people who sign in with Apple or by phone (part 8, C2).
+- The whole purchase part: the pass page, the product names, the path "Me > Pass" and the sandbox for the review account (part 8, C11).
 - The first launch, guest pages, menus and paths above were read in the code, not on a phone. Walk through them once with the final build, outside China or with the phone region set to another country.
 
 Older review notes that are no longer right:
@@ -269,12 +283,12 @@ Checked against Apple's text at developer.apple.com on **2026-12-22**. That page
 | 2.3 Accurate metadata | OWNER | Use the text in part 1. Do not use the old descriptions. |
 | 2.5.1 Public APIs | UNKNOWN | No private API was looked for in a built app. Apple requires Xcode 26 or later with the iOS 26 SDK. |
 | 2.5.4 Background | PASS | Only `location` (`Config/Info.plist:41`), only while a run is held (`App/SessionBackgroundLocationTracker.swift:42-47`) |
-| 3.1.1 In-app purchase | PASS for buying, see next row | `Core/ReleaseCommerce.swift` (`v1NoPurchase = true`) closes payment, payout, withdrawal and virtual goods. Passes: `CheinUI/Sources/L12Passes/L12PassesData.swift:334`. No tips are offered. |
+| 3.1.1 In-app purchase | PASS in China, **not built yet** in the US | China: `Core/ReleaseCommerce.swift` (`v1NoPurchase = true`) closes payment, payout, withdrawal and virtual goods. US: passes through Apple, with "Restore Purchases". Part 8, C11. No tips are offered. |
 | 3.1.3 Other ways to pay | **FAIL** | An unpaid order says "Pay in the mini-program" (`CheinUI/Sources/L13Orders/OrderDetailView.swift:348`). Apple forbids pointing to another way to buy digital items outside the US store. Part 8, C3. |
-| 3.1.3(b) Bought elsewhere | OWNER | People can use play routes bought in the mini-program. Apple allows this only if the same digital items can also be bought in the app. Tickets for real events are a different case, 3.1.3(e). Decide and explain which one each item is. |
+| 3.1.3(b) Bought elsewhere | OWNER | People can use play routes bought in the mini-program. Apple allows this only if the same digital items can also be bought in the app. The passes cover this in the US, not in China. Tickets for real events are a different case, 3.1.3(e). Decide and explain which one each item is. |
 | 3.1.3(e) Real-world events | PASS for this build | Event tickets are used at a real place. None are sold in the app. |
 | 3.1.5 | Not relevant | In the current text this number is about cryptocurrency. None found. |
-| 4.2 Enough function | PASS for China, **risk in the US** | Native map, walks, camera, clubs, chat, widgets. On launch day the US has no routes, and most places and events are in China. A reviewer in the US can start a roam and read Chinese routes and events, but cannot play or check in. The review notes say so (part 3), and the review account needs content. OWNER: start in the US only when there is something to do there? |
+| 4.2 Enough function | PASS for China, **risk in the US** | Native map, walks, camera, clubs, chat, widgets. During the review there is no US route. The reviewer can start a roam, read Chinese routes, and buy a pass, but the pass opens nothing nearby. Apple may ask what the buyer gets (2.1, 3.1.1). The notes in part 3 say it openly. **One real US route published before the submission lowers this risk more than any note.** |
 | 4.7 HTML games | PASS for the App Store build | `Config/Release.xcconfig:15` sets NO, `scripts/release/archive.sh` checks the built app, `CheinUI/Sources/L19Games/L19Root.swift:162-168` shows "Not available yet". The game files are still inside the app. |
 | 4.8 Sign in with Apple | PASS in the code | Offered beside the phone number. WeChat sign-in is off (`Config/OwnerValues.xcconfig:8`). Whether the production server has its Apple setting: UNKNOWN. Without it, sign-in with Apple fails. |
 | 5.1.1 (i) Privacy policy | **FAIL** | No public web address. In the US market the app shows "This document isn't available yet" for the terms and the policy. The Chinese policy leaves out much of part 2. Part 8, C4 and L1. |
@@ -301,7 +315,31 @@ Checked against Apple's text at developer.apple.com on **2026-12-22**. That page
 | Phone sign-in | +86 works | +1 is **not** offered: the server accepts only mainland numbers. Use Sign in with Apple. | Server release later |
 | Data leaves the country | – | US users' data goes to the server in China. The notice needs a lawyer. | LAWYER |
 | US state age laws | – | Ask which states need an age signal from Apple | LAWYER |
-| Purchases | Off | Off. Owner, 2026-12-22: **US 1.0 sells nothing**, because no US routes open on launch day. A later version will sell a month and a year pass, and in the US only through Apple's In-App Purchase. Tickets to real events may not be sold that way (3.1.3(e)). | Nothing to do for 1.0 |
+| Purchases | Off | **On:** month pass and year pass, only through Apple's In-App Purchase. Tickets to real events may not be sold that way (3.1.3(e)); in 1.0 they are not sold in the app. | See "The two passes" |
+| Routes | Live | Published by the owner right after approval | OWNER |
+
+### Availability
+
+- Choose **mainland China and the United States**, nothing else for now. "All markets" means these two; every other country would need its own check of texts, age rules and content.
+- Release: choose **"Manually release this version"**. After approval, publish the US routes first, then release the app in both countries. Customers then never see an empty US.
+
+### The two passes
+
+Create them in App Store Connect as drafts and submit them **together with the version**. A product ID cannot be used again once it is deleted.
+
+| Field | Month | Year |
+|---|---|---|
+| Type | Non-Renewing Subscription | Non-Renewing Subscription |
+| Reference name | Chein Pass 30 days | Chein Pass 365 days |
+| Product ID | `com.chengyinhub.chengyinApp.pass.month` | `com.chengyinhub.chengyinApp.pass.year` |
+| Availability | United States only | United States only |
+| Price | USD 5.99 | USD 39.99 |
+| Display name (English, US) | `30-Day Pass` | `365-Day Pass` |
+| Description (English, US) | `Opens self-play routes for 30 days.` | `Opens self-play routes for 365 days.` |
+| Review screenshot | The pass page with this plan chosen | The same |
+| Review note | One-time purchase, no renewal. Sign in with the review account. | The same |
+
+Also needed: an In-App Purchase key (stays on the server, never in this repo), and one web address on our server for Apple's messages about purchases and refunds, for production and for sandbox.
 
 **European Union.** If you choose any EU country, declare your trader status first. Apple removes apps without it. If you do not need the EU now, leave those countries out.
 
@@ -333,7 +371,7 @@ Use 1 to 10 pictures for each size, without transparency. Do each set in Chinese
 
 **Must not show sample data as real:** Square, clubs, chat, event lists, numbers of people, ratings and leaderboards. The old plan uses built-in sample screens (`--design-fixture`) with invented people and events. They are fine for layout tests, not for the store.
 
-**Do not show:** prices, pay buttons, passes, the three HTML games, push messages, a person's face, name, number or home. Do not show map screens where an "unavailable" message is visible.
+**Do not show:** prices, pay buttons, the pass page, the three HTML games, push messages, a person's face, name, number or home. Do not show map screens where an "unavailable" message is visible.
 
 ---
 
@@ -343,8 +381,8 @@ Use 1 to 10 pictures for each size, without transparency. Do each set in Chinese
 |---|---|---|---|
 | `RELEASE_CHANNEL` | `app-store` | `testflight` | `app-store` if nothing is set (`scripts/release/archive.sh`). A TestFlight build made this way cannot be submitted. |
 | `QUESTIFY_CITY_GAMES_PREVIEW` (three HTML games) | NO | YES | NO, `Config/Release.xcconfig:15`; YES only through the channel above |
-| `v1NoPurchase` (no buying, payout, withdrawal) | true | true | true, `Core/ReleaseCommerce.swift` |
-| Passes sold on iOS | false | false | false, `CheinUI/Sources/L12Passes/L12PassesData.swift:334` |
+| `v1NoPurchase` (no buying, payout, withdrawal) | true | true | true, `Core/ReleaseCommerce.swift`. The US passes get their own list of countries and do not change this switch. |
+| Passes sold on iOS | US storefront only | US storefront only | false everywhere, `CheinUI/Sources/L12Passes/L12PassesData.swift:334`; changes with C11. The server switch for Apple passes decides as well: first the review account, after the US routes are live everyone. |
 | Password sign-in | Off | Off | Off outside Debug, `App/AppSession.swift:1094` |
 | Outside games | Off | Off | Off, `App/ReviewedAreaSwitch.swift` (`externalGames`) |
 | Teen access | Off | Off | Off, `App/CheinAgeGateLive.swift:10-15`, `Core/AgePolicy.swift` |
@@ -377,7 +415,7 @@ The deployed server accepts an SMS code or a mini-program WeChat check (`ApiAcco
 Fix: release server PRs #472 and #473, with their database step first. #472 also withdraws the Apple sign-in when the account is deleted. Both are open drafts. App PR #725 adds the WeChat case and is not needed while WeChat sign-in is off.
 
 **C2. Content from iPhone-only users is not checked properly (1.2).**
-Fix: release server PR #480 (open draft, off by default) **and turn its switch on**. PR #487 adds chat pictures.
+Fix: PR #480 is in the server's `master` since 2026-12-22, switched off. Still to do: the owner chooses the checking service, the server is released, **and the switch is turned on**. PR #487 adds chat pictures. The same check decides whether the owner can publish US routes from the iPhone.
 
 **C3. The app points to payment outside the app (3.1.3).**
 `CheinUI/Sources/L13Orders/OrderDetailView.swift:348` says "请在小程序内完成支付 / Pay in the mini-program". The order steps repeat it (`:811`, `:841`, text in `CheinUI/Sources/L13Orders/StateGapCopy.swift:22`).
@@ -428,20 +466,28 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 - The play emergency sheet uses the market of the build, which is always China (`App/PlayInPlayTools.swift:56`). In the US it offers 110 and 120, not 911. Fixed in PR #765 for mainland China and the US. In other places the numbers can still be wrong.
 - Remove Fitness, Device ID and the motion permission text together if steps stay off.
 
+**C11. The US passes are not built yet.**
+Nothing in the app or on the server sells a pass through Apple today. Two draft PRs are being written since 2026-12-22, on the branches `feature/apple-pass-1222` (server) and `ui/apple-pass-1222` (app). They are needed for the US. If they are late, China can go first, because the passes are sold in the US only.
+Test before the submission: buy, close the app while paying, restore on a second phone, Ask to Buy, refund, the same Apple account with two Chein accounts.
+
 ### B. Server releases
 
 1. #472, then #473 (C1).
-2. #480, then its switch (C2).
+2. #480: merged on 2026-12-22. Release the server, then its switch (C2).
 3. #469, so that people can turn usage data off in the app.
 4. A review account that works without an SMS to your phone. No such support was found on `master`, and password sign-in is off in the app.
-5. Not needed for 1.0: #466 team area, #474 push, #423 crash upload. If #423 goes live, change part 2 first.
+5. The Apple pass PR with its database step, and its switch for the review account (C11).
+6. A published user agreement and privacy policy. The live server has neither today.
+7. Not needed for 1.0: #466 team area, #474 push, #423 crash upload. If #423 goes live, change part 2 first.
 
 ### C. Lawyer
 
 - **L1.** Confirm the consent texts and the privacy policy, above all the part about **visited places**. The policy in the app (v2.1, `Core/SettingsSourceLegalCatalog.swift:16-28`) does not name photos, audio, chat, posts, search words, usage events, ID card number, visited places, background recording or outside AI. The published policy may also differ from the app; no web version could be read.
-- **L2.** The company is Shanghai Chengyin Technology Co., Ltd. (owner's decision, 2026-12-22). The Chinese terms and policy still name Xi'an Wuling Culture Media, and the checklists of August 2026 name it for the filing and the mini-program too. The app filing must match the seller. The filing, the mini-program account and the payment account have since moved to Shanghai Chengyin, as reported on 2026-12-22. The texts are changed in PR #779 (app) and XXsocietyee/chengyin#495 (mini-program), with blanks for the name and address. LAWYER: must the move of user data to the new company be announced, and must existing users agree again?
+- **L2.** The company is Shanghai Chengyin Technology Co., Ltd. (owner's decision, 2026-12-22). The Chinese terms and policy still name Xi'an Wuling Culture Media, and the checklists of August 2026 name it for the filing and the mini-program too. The app filing must match the seller. The filing, the mini-program account and the payment account have since moved to Shanghai Chengyin, as reported on 2026-12-22. The texts are changed in PR #779 (app) and XXsocietyee/chengyin#495 (mini-program), with the name, address and credit code from the business licence. LAWYER: must the move of user data to the new company be announced, and must existing users agree again?
 - **L3.** The terms say location is not collected in the background when related features are not used (`:39`). Confirm that this fits a roam with a locked screen.
-- **L4.** Game approval, AI filing, sending US data to China, US age laws.
+- **L4.** Game approval, AI filing, US age laws.
+- **L6. Before the US launch:** the data of US users, with precise location, is stored in China. US rules limit some transfers of US personal data to China. Is this set-up allowed, from how many users on do the rules apply, and what must the notice say? This can change where the data has to be stored, so ask it first.
+- **L7.** Terms for the US passes: length, refunds through Apple, what happens when a route ends, and state rules for prepaid passes.
 - **L5.** The deletion notice: how long deletion takes (server PR #467 waits for this and for #465).
 
 ### D. Owner
@@ -450,13 +496,15 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 2. Public pages for privacy policy, terms and support.
 3. Review account, entered only in App Store Connect.
 4. Check in the Apple developer account that Sign in with Apple is on, and that the production server has the matching setting.
-5. Decide on 3.1.3(b): may routes bought elsewhere be used in the app?
+5. Decide on 3.1.3(b) for China: may routes bought elsewhere be used in the app?
 6. Approve name, subtitle, categories, texts, rating 18+, countries, and content rights.
 7. Take the screenshots from the final build.
 8. Check the last used build number, then make the App Store build with the default channel.
 9. Done on 2026-12-22: the app's Apple ID is known. It goes into `QuestifyAppStoreID` for the rating row (PR #765) and the update page (PR #712).
-10. Give the registered Chinese name, address and phone of Shanghai Chengyin Technology for the legal texts (PR #779 waits for them).
-11. Nothing to do for 1.0: the Paid Apps Agreement is active, and 1.0 sells nothing.
+10. Done on 2026-12-22: the company details for the legal texts are in PR #779 and chengyin#495.
+11. Create the two passes as drafts (part 5), the In-App Purchase key and the address for Apple's messages. The Paid Apps Agreement is active.
+12. Record the video for the review notes (part 3).
+13. If possible, publish one US route before the submission (part 4, 4.2).
 
 ---
 
