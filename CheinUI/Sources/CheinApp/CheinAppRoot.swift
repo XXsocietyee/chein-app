@@ -95,7 +95,10 @@ public enum CheinLane: String, CaseIterable, Sendable {
             ))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
-        case .growth: AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"]))
+        case .growth:
+            // QA-256: a live profile's 举报 carries the server member id; the report page submits against it.
+            AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"],
+                              memberID: id == "report" ? params["memberID"].flatMap { Int($0) } : nil))
         case .topics:
             AnyView(L17TopicsScreen(
                 pageID: id,

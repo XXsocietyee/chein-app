@@ -568,9 +568,12 @@ fileprivate struct L16RepTextArea: View {
     let minHeight: CGFloat
     let fill: Color
     let radius: CGFloat
+    /// QA-256: false drops the required ` *` (a live report's note is optional).
+    var required: Bool = true
     @FocusState private var focused: Bool
 
-    init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat) {
+    init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat, required: Bool = true) {
+        self.required = required
         self.label = label
         self.placeholder = placeholder
         self._text = text
@@ -585,7 +588,7 @@ fileprivate struct L16RepTextArea: View {
         return ZStack(alignment: .topLeading) {
             if let label {
                 (Text(label.text(lang)).foregroundStyle(CheinColor.textTertiary)
-                    + Text(" *").foregroundStyle(CheinColor.destructive))
+                    + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
                     .font(.chein(.caption, weight: .medium))
                     .padding(.top, CheinRadius.s)
                     .padding(.leading, CheinSpace.side + CheinRadius.xs / 4)
@@ -877,9 +880,14 @@ struct ReportPage: View {
     @EnvironmentObject private var bus: L16Bus
     let state: String
     let target: String?
+    /// QA-256: the server member being reported (live profile). With it and a registered `CheinSafetyData`, 提交举报
+    /// sends the real report; without it the page is the prototype preview.
+    let memberID: Int?
     @State private var phase: String
     @State private var reason: String = ""
     @State private var detail = ""
+    /// The live write's own failure line (server message, or 请先登录).
+    @State private var liveFailure: CheinCopy?
     @State private var shots: [Int] = []
     @State private var nextShot = 1
     @State private var fieldError = false
@@ -890,10 +898,17 @@ struct ReportPage: View {
     @State private var restored = 0
     @State private var picks = 0
 
-    init(state: String, target: String?) {
+    init(state: String, target: String?, memberID: Int? = nil) {
         self.state = state
         self.target = target
+        self.memberID = memberID
         _phase = State(initialValue: state)
+    }
+
+    /// The live write, when this page reports a real member through the app's safety provider.
+    private var liveTarget: (any CheinSafetyData, Int)? {
+        guard let memberID, memberID > 0, let safety = CheinSafety.data else { return nil }
+        return (safety, memberID)
     }
 
     private var pageTitle: CheinCopy {
@@ -923,7 +938,9 @@ struct ReportPage: View {
     }
 
     private var formReady: Bool {
-        detail.trimmingCharacters(in: .whitespacesAndNewlines).count >= 5
+        // QA-256: a live report's note is optional (the reason is the report); the preview keeps the 5-character rule.
+        if liveTarget != nil { return true }
+        return detail.trimmingCharacters(in: .whitespacesAndNewlines).count >= 5
     }
 
     private var showsBar: Bool {
@@ -955,10 +972,28 @@ struct ReportPage: View {
                 guard !Task.isCancelled else { return }
                 go("normal")
             } else if phase == "submitting" {
+                if let live = liveTarget {
+                    await submitLive(live.0, member: live.1)
+                    return
+                }
                 try? await Task.sleep(nanoseconds: 1_100_000_000)
                 guard !Task.isCancelled else { return }
                 go("success")
             }
+        }
+    }
+
+    /// QA-256: one report write (community-trust `MEMBER`) with the chosen reason and the optional note.
+    private func submitLive(_ safety: any CheinSafetyData, member: Int) async {
+        let note = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        let result = await safety.report(.member(id: member), reason: reason, note: note)
+        if result == .done {
+            liveFailure = nil
+            go("success")
+        } else {
+            let text = CheinSafety.failureText(result)
+            liveFailure = CheinCopy(zh: text.zh, en: text.en)
+            go("failed")
         }
     }
 
@@ -979,14 +1014,19 @@ struct ReportPage: View {
         case "submitting":
             L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交举报", en: "Submitting report"), detail: CheinCopy(zh: "请勿离开本页", en: "Please don't leave this page"))
         case "success":
-            L16RepResult(kind: .ok, title: CheinCopy(zh: "举报已提交", en: "Report submitted"), detail: CheinCopy(zh: "受理编号 RP20261211-0231。处理进度会通过系统消息通知你。", en: "Case no. RP20261211-0231. You'll be notified of progress through system messages.")) {
+            // QA-256: a live report has no case number in the reply, so none is shown; 知道了 returns to the profile.
+            L16RepResult(kind: .ok, title: CheinCopy(zh: "举报已提交", en: "Report submitted"), detail: liveTarget != nil
+                ? CheinCopy(zh: "我们会尽快核实处理，处理进度会通过系统消息通知你。", en: "We'll review it soon. You'll be notified of progress through system messages.")
+                : CheinCopy(zh: "受理编号 RP20261211-0231。处理进度会通过系统消息通知你。", en: "Case no. RP20261211-0231. You'll be notified of progress through system messages.")) {
                 L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
-                L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary, haptic: .selection) {
-                    bus.push(CheinLink.to("report-list"), lang: lang)
+                if liveTarget == nil || CheinSessionPage.path(for: "report-list") != nil {
+                    L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary, haptic: .selection) {
+                        bus.push(CheinLink.to("report-list"), lang: lang)
+                    }
                 }
             }
         case "failed":
-            L16RepResult(kind: .bad, title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again")) {
+            L16RepResult(kind: .bad, title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: liveFailure ?? CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again")) {
                 L16RepPill(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), haptic: .selection) { go("form") }
                 L16RepPill(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
             }
@@ -1111,7 +1151,8 @@ struct ReportPage: View {
                     limit: 300,
                     minHeight: CheinSpace.fieldHeight * 2 + CheinRadius.xs,
                     fill: CheinColor.surface,
-                    radius: CheinRadius.card
+                    radius: CheinRadius.card,
+                    required: liveTarget == nil
                 )
                 .onChange(of: detail) { _, _ in
                     if fieldError { withAnimation(CheinMotion.glass) { fieldError = false } }
@@ -1132,13 +1173,16 @@ struct ReportPage: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
-                    ForEach(Array(shots.enumerated()), id: \.element) { pos, shot in
-                        L16RepShotTile(number: pos + 1) { removeShot(shot) }
-                            // `member-in`: rise 8 pt from 0.98 while fading in.
-                            .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)).combined(with: .scale(scale: 0.98)))
+                // QA-256: the live report write takes no attachments, so a live report shows no pretend screenshot tiles.
+                if liveTarget == nil {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
+                        ForEach(Array(shots.enumerated()), id: \.element) { pos, shot in
+                            L16RepShotTile(number: pos + 1) { removeShot(shot) }
+                                // `member-in`: rise 8 pt from 0.98 while fading in.
+                                .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)).combined(with: .scale(scale: 0.98)))
+                        }
+                        addTile
                     }
-                    addTile
                 }
                 Text(CheinCopy(zh: "被举报方看不到你的身份。", en: "The reported party can’t see your identity.").text(lang))
                     .font(.chein(.caption))
@@ -1215,6 +1259,9 @@ struct ReportPage: View {
     private var formHint: (String, Bool) {
         if fieldError {
             return (CheinCopy(zh: "请至少写 5 个字说明", en: "Write at least 5 characters").text(lang), true)
+        }
+        if liveTarget != nil {
+            return (CheinCopy(zh: "选填 · 描述清晰会更快处理", en: "Optional · A clear description gets handled faster").text(lang), false)
         }
         if formReady {
             return (CheinCopy(zh: "描述清晰会更快处理", en: "A clear description gets handled faster").text(lang), false)
