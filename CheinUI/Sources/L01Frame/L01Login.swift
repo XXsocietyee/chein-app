@@ -249,7 +249,7 @@ public struct L01SignInForm: View {
 
     private var password: L01PasswordOption? {
         if channel != nil { return hostPassword }
-        guard L01LoginFixture.isPassword(state) else { return nil }
+        guard L01LoginFixture.offersPassword(state) else { return nil }
         return L01PasswordOption(isActive: previewUsesPassword, text: $previewPassword, locked: state == "password-locked" && !errorCleared,
                                  toggle: { previewUsesPassword.toggle(); previewPassword = ""; errorCleared = true }, submit: {})
     }
@@ -716,6 +716,10 @@ fileprivate enum L01LoginAction: Hashable {
 
 #Preview("login · code-error") {
     L01FrameShell(page: "login", state: "code-error").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · password-offered") {
+    L01FrameShell(page: "login", state: "password-offered").environment(\.cheinLoginHost, .preview)
 }
 
 #Preview("login · password") {

@@ -29,15 +29,17 @@ enum L01LoginFixture {
         }
     }
 
-    /// The phone step with a password: filled in, a wrong password, too many tries. Release has none.
+    /// The phone step while the server offers a password: the code form with the switch, then the password filled in, wrong
+    /// and locked. Release has none.
     static var passwordStates: [String] {
         #if DEBUG
-        return ["password", "password-error", "password-locked"]
+        return ["password-offered", "password", "password-error", "password-locked"]
         #else
         return []
         #endif
     }
-    static func isPassword(_ state: String) -> Bool { passwordStates.contains(state) }
+    static func offersPassword(_ state: String) -> Bool { passwordStates.contains(state) }
+    static func isPassword(_ state: String) -> Bool { offersPassword(state) && state != "password-offered" }
     static func password(for state: String) -> String {
         #if DEBUG
         return isPassword(state) && state != "password-error" ? "sample-text" : ""

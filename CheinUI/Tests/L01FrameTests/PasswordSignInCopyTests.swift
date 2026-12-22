@@ -13,7 +13,9 @@ import Testing
 
 #if DEBUG
 @Test func passwordSampleStatesFillThePhoneStep() {
-    for state in L01LoginFixture.passwordStates {
+    #expect(L01LoginFixture.offersPassword("password-offered") && !L01LoginFixture.isPassword("password-offered"))
+    #expect(L01LoginFixture.phone(for: "password-offered").isEmpty && !L01LoginFixture.offersPassword("normal"))
+    for state in L01LoginFixture.passwordStates where state != "password-offered" {
         #expect(L01LoginFixture.isPassword(state) && !L01LoginFixture.isCodeStep(state))
         #expect(L01LoginFixture.phone(for: state) == "138 0000 0000")
     }
