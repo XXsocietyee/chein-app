@@ -94,15 +94,23 @@ struct TemplateScanModelCandidate {
 
     /// Centre on X/Z and stand on y = 0 before writing, so the pivot is where AR puts it down.
     static func convert(_ scene: SCNScene, to url: URL) throws -> URL {
-        let (low, high) = scene.rootNode.boundingBox
-        let holder = SCNNode()
-        for child in scene.rootNode.childNodes { holder.addChildNode(child) }
-        holder.position = SCNVector3(-(low.x + high.x) / 2, -low.y, -(low.z + high.z) / 2)
-        scene.rootNode.addChildNode(holder)
+        let output = exportScene(scene)
         try? FileManager.default.removeItem(at: url)
-        guard scene.write(to: url, options: nil, delegate: nil, progressHandler: nil),
+        guard output.write(to: url, options: nil, delegate: nil, progressHandler: nil),
               ((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) > 0 else { throw Failure.convert }
         return url
+    }
+
+    /// GLTFKit2 has already parented every root. Clone the static node hierarchy so
+    /// the exporter never attaches a live child twice. Geometry and materials stay read-only.
+    static func exportScene(_ scene: SCNScene) -> SCNScene {
+        let (low, high) = scene.rootNode.boundingBox
+        let output = SCNScene()
+        let holder = SCNNode()
+        for child in scene.rootNode.childNodes { holder.addChildNode(child.clone()) }
+        holder.position = SCNVector3(-(low.x + high.x) / 2, -low.y, -(low.z + high.z) / 2)
+        output.rootNode.addChildNode(holder)
+        return output
     }
 
     static func faceCount(_ file: URL) async throws -> Int {

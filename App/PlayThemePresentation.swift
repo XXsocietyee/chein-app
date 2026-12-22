@@ -6,6 +6,7 @@ import SwiftUI
 struct PlayThemePresentationFacts: Equatable {
     /// `look_json` → `CYThemeLook(style:palette:neon:)`; nil = legacy look.
     var look: CYThemeLook?
+    var contentVersion: String?
     /// `topicAiGenerated === true` (backend AigcLabel: publishMode == ai_simple).
     var aiGenerated = false
     /// `productType`; anything other than 2 (free exploration pack product) skips the card pack.
@@ -27,8 +28,8 @@ extension CYThemeLook {
 
 extension PlayThemePresentationFacts {
     /// Facts of one `/api/play/nodes` response.
-    init(server: PlayThemeServerFacts) {
-        self.init(look: server.look.flatMap { CYThemeLook(tokens: $0) }, aiGenerated: server.aiGenerated,
+    init(server: PlayThemeServerFacts, contentVersion: String? = nil) {
+        self.init(look: server.look.flatMap { CYThemeLook(tokens: $0) }, contentVersion: contentVersion, aiGenerated: server.aiGenerated,
                   productType: server.productType, coverURL: server.coverURL)
     }
 
@@ -37,8 +38,10 @@ extension PlayThemePresentationFacts {
     /// opened without the activity page having read the nodes first found no facts and drew the legacy look.
     @MainActor static func resolve(result: PlayNodesResult?, reader: (any PlayThemePresentationReading)?) -> PlayThemePresentationFacts? {
         guard let result else { return nil }
-        var facts = PlayThemePresentationFacts(server: result.themeFacts)
-        guard let topicID = result.topicID, let read = reader?.facts(topicID: topicID) else { return facts }
+        var facts = PlayThemePresentationFacts(server: result.themeFacts, contentVersion: result.contentVersion)
+        // Only legacy responses may inherit legacy facts. Never fill a frozen run from a live publication.
+        guard let topicID = result.topicID, let read = reader?.facts(topicID: topicID),
+              read.contentVersion == result.contentVersion else { return facts }
         if facts.look == nil { facts.look = read.look }
         if read.aiGenerated { facts.aiGenerated = true }
         if facts.productType == nil { facts.productType = read.productType }

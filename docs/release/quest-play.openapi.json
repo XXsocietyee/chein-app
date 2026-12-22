@@ -1,0 +1,145 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Quest Play · App 合同草案", "version": "W0",
+    "description": "依据 App 的 PlayExperienceService、PlayService、InGameChannelService 和 ExternalGameReviewClient，以及配套 TEST 控制器。只覆盖下列八个路由，尚未通过真实服务器回放。"
+  },
+  "security": [{"AppAuth": []}],
+  "paths": {
+    "/api/im/ingame/resolve": {"post": {"description": "只读已加入队伍的现有群。不会建群，已退队或关闭时拒绝。", "responses": {"2XX": {"description": "按业务码检查结果。", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope", "if": {"$ref": "#/components/schemas/Success"}, "then": {"required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/TeamChannel"}}}}}}}, "default": {"description": "未确认业务结果。"}}, "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"type": "object", "properties": {"scope": {"const": "team"}, "team_id": {"type": "integer", "minimum": 1}}, "required": ["scope", "team_id"]}}}}}},
+    "/api/im/ingame/summary": {"get": {"description": "队伍不可用时仅返回 exists=false。", "responses": {"2XX": {"description": "按业务码检查结果。", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope", "if": {"$ref": "#/components/schemas/Success"}, "then": {"required": ["data"], "properties": {"data": {"oneOf": [{"$ref": "#/components/schemas/TeamChannel"}, {"type": "object", "properties": {"exists": {"const": false}}, "required": ["exists"]}]}}}}}}}, "default": {"description": "未确认业务结果。"}}, "parameters": [{"in": "query", "name": "scope", "required": true, "schema": {"const": "team"}}, {"in": "query", "name": "team_id", "required": true, "schema": {"type": "integer", "minimum": 1}}]}},
+    "/api/external-game/sessions/start": {"post": {"description": "仅已发布免费目录包。带站点、主题或活动编号时拒绝。票据与安装包摘要必须匹配。", "responses": {"2XX": {"description": "按业务码检查结果。", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope", "if": {"$ref": "#/components/schemas/Success"}, "then": {"required": ["data"], "properties": {"data": {"type": "object", "properties": {"sessionId": {"type": "string", "pattern": "^EGS_[a-f0-9-]{36}$"}, "gameId": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "issuedAtMs": {"type": "integer", "minimum": 1}, "nonce": {"type": "string", "minLength": 1}, "sessionSignature": {"type": "string", "minLength": 1}}, "required": ["sessionId", "gameId", "sha256", "issuedAtMs", "nonce", "sessionSignature"]}}}}}}}, "default": {"description": "未确认业务结果。"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"gameId": {"type": "string", "minLength": 1}}, "required": ["gameId"], "additionalProperties": false}}}}}},
+    "/api/external-game/sessions/{sessionId}/result": {"post": {"description": "30 分钟内同玩家同一份结果可重读，变更结果返回 409。passed 是客户端声明，不构成通关证明。", "responses": {"2XX": {"description": "按业务码检查结果。", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope", "if": {"$ref": "#/components/schemas/Success"}, "then": {"required": ["data"], "properties": {"data": {"type": "object", "properties": {"sessionId": {"type": "string", "pattern": "^EGS_[a-f0-9-]{36}$"}, "gameId": {"type": "string", "minLength": 1}, "passed": {"type": "boolean"}, "replayed": {"type": "boolean"}, "xpAwarded": {"const": 0}, "nodeCompleted": {"const": false}, "trafficEligible": {"const": false}}, "required": ["sessionId", "gameId", "passed", "replayed", "xpAwarded", "nodeCompleted", "trafficEligible"]}}}}}}}, "default": {"description": "未确认业务结果。"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"nonce": {"type": "string", "minLength": 1}, "passed": {"type": "boolean"}, "score": {"type": "integer"}, "durationMs": {"type": "integer", "minimum": 0, "maximum": 1800000}, "resultDigest": {"type": "string", "minLength": 1, "maxLength": 128}, "resultSignature": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}, "required": ["nonce", "passed", "durationMs", "resultDigest", "resultSignature"]}}}}, "parameters": [{"in": "path", "name": "sessionId", "required": true, "schema": {"type": "string", "pattern": "^EGS_[a-f0-9-]{36}$"}}]}},
+
+    "/api/play/nodes": {
+      "get": {
+        "description": "activityId 与 topicId 必须二选一。启用能力声明时同时发送 clientPlatform 和 capabilities，版本合法才附 clientVersion。PlayerContentGapService 的 topicId 读取允许客户端省略鉴权头，服务端是否允许匿名未知。",
+        "security": [{"AppAuth": []}, {}],
+        "parameters": [
+          {"$ref": "#/components/parameters/Activity"}, {"$ref": "#/components/parameters/Topic"},
+          {"in": "query", "name": "clientPlatform", "schema": {"type": "string", "const": "ios-native"}},
+          {"in": "query", "name": "capabilities", "schema": {"type": "string", "description": "按键排序，以逗号连接 key@version"}},
+          {"in": "query", "name": "clientVersion", "schema": {"type": "string", "pattern": "^[0-9A-Za-z._-]{1,32}$"}}
+        ],
+        "responses": {"2XX": {
+            "description": "code 200 时 PlayNodesResult 要求 nodes 数组，节点 ID 不重复，按主题查询时返回的 topicId 须匹配。PlayStoreDayService 另兼容 data 直接为数组。PlayService 将业务码 402 识别为通行证缺失或过期。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope",
+              "if": {"$ref": "#/components/schemas/Success"}, "then": {"required": ["data"], "properties": {"data": {"oneOf": [{"$ref": "#/components/schemas/Nodes"}, {"$ref": "#/components/schemas/Rows"}]}}}
+          }}}},
+          "default": {"$ref": "#/components/responses/HttpError"}
+        }
+      }},
+    "/api/play/content-manifest": {
+      "get": {
+        "description": "activityId 与 topicId 必须二选一。仅在已有修订 ID 时发送 revisionId。",
+        "parameters": [
+          {"$ref": "#/components/parameters/Activity"}, {"$ref": "#/components/parameters/Topic"},
+          {"in": "query", "name": "revisionId", "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {"2XX": {
+            "description": "code 200 时按 PlayContentManifest 校验。按主题查询须匹配 topicId，按活动查询时如解出 activityId 也须匹配。范围不符或清单状态矛盾均为 malformed。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope",
+              "if": {"$ref": "#/components/schemas/Success"}, "then": {"required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/Manifest"}}}
+          }}}},
+          "default": {"$ref": "#/components/responses/HttpError"}
+        }
+      }},
+    "/api/play/action-receipt": {
+      "get": {
+        "description": "activityId 与 topicId 必须二选一。使用原写入的 nodeId 和 routeActionId 查询，不重新提交。",
+        "parameters": [
+          {"$ref": "#/components/parameters/Activity"}, {"$ref": "#/components/parameters/Topic"},
+          {"in": "query", "name": "nodeId", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"in": "query", "name": "routeActionId", "required": true, "schema": {"type": "string", "pattern": "^[!-~]{1,96}$"}}
+        ],
+        "responses": {"2XX": {
+            "description": "PlayActionReceipt 先检查 512 KiB 上限与信封，超限或解码失败为 unknownResult。业务码 401 为 unauthorized，520 为 pending，200 为 confirmed。其他拒绝仅在 intentTerminal 为真、receiptState 为空且不是 INTENT_ACTION_REUSED 时确认失败。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope",
+              "properties": {"data": {
+                "description": "原始载荷结构未确定，applied 和 routeVersion 取自 K60 契约测试样本。成功和终态拒绝中，信封、data、data.data 里每个回显的 routeActionId 和 actionId 都须与原值一致。恢复时协调器核对 nodeId 或内层 data.nodeId。",
+                "properties": {"applied": {"type": "boolean"}, "routeVersion": {"type": "integer"},
+                  "routeActionId": {"type": "string"}, "actionId": {"type": "string"}, "nodeId": {"type": "integer"}, "data": {"properties": {"nodeId": {"type": "integer"}}}}
+              }}
+          }}}},
+          "default": {"description": "PlayActionReceipt 将所有非 2xx（包括 HTTP 401）判为 unknownResult，响应体格式未知。"}
+        }
+      }},
+    "/api/play/answer": {
+      "post": {
+        "description": "表单各项以文本发送，activityId 与 topicId 必须二选一。PlayService 与绑定上下文的新提交携带 routeActionId、expectedRouteVersion、routeSessionId，读取上下文失败则不提交。未绑定的分支推进仅带前两项，旧记录重放保留原字段。定位可用时 PlayExperienceService 附 GCJ-02 经纬度和可用的精度（米）。",
+        "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {
+          "type": "object", "required": ["nodeId", "answer"],
+          "oneOf": [{"required": ["activityId"]}, {"required": ["topicId"]}],
+          "properties": {
+            "activityId": {"type": "integer", "minimum": 1}, "topicId": {"type": "integer", "minimum": 1},
+            "nodeId": {"type": "integer", "minimum": 1}, "answer": {"type": "string", "pattern": "\\S"},
+            "routeActionId": {"type": "string", "minLength": 1, "maxLength": 96},
+            "expectedRouteVersion": {"type": "integer", "minimum": 0}, "routeSessionId": {"type": "integer", "minimum": 0},
+            "runtimeInstance": {"type": "string", "minLength": 1, "maxLength": 96}, "authorityEpoch": {"type": "integer"},
+            "longitude": {"type": "number", "minimum": -180, "maximum": 180}, "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+            "accuracy": {"type": "number", "minimum": 0}
+          },
+          "dependentRequired": {
+            "routeActionId": ["expectedRouteVersion"], "expectedRouteVersion": ["routeActionId"], "routeSessionId": ["routeActionId"],
+            "runtimeInstance": ["authorityEpoch", "routeSessionId"], "authorityEpoch": ["runtimeInstance"],
+            "longitude": ["latitude"], "latitude": ["longitude"], "accuracy": ["longitude", "latitude"]
+          }
+        }}}},
+        "responses": {"2XX": {
+            "description": "code 200 时 PlayAnswerReceipt 要求 nodeId 与提交一致，xp 缺失时取 score，随后回读节点。结构化拒绝由 PlayCommandRefusal 解析，仅 data.answerWrong 为真才算答错。结构化拒绝中 code 为 520 或 receiptState 为 PENDING、UNKNOWN 时结果待定，INTENT_ACTION_REUSED 表示冲突，不能据此认定原写入失败。结果不明时可用原动作 ID 查回执，不自动重发。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope",
+              "if": {"$ref": "#/components/schemas/Success"}, "then": {"required": ["data"], "properties": {"data": {"type": "object", "required": ["nodeId"], "properties": {
+                "nodeId": {"type": "integer", "minimum": 1}, "firstTime": {"type": "boolean"}, "completed": {"type": "boolean"},
+                "done": {"type": "integer"}, "total": {"type": "integer"}, "xp": {"type": "integer"}, "score": {"type": "integer"}, "puzzleScore": {"type": "integer"}
+              }}}},
+              "else": {"properties": {"data": {"properties": {"answerWrong": {"type": "boolean"}}}}}
+          }}}},
+          "default": {"$ref": "#/components/responses/HttpError"}
+        }
+      }}
+  },
+  "components": {
+    "securitySchemes": {"AppAuth": {"type": "apiKey", "in": "header", "name": "Authorization", "description": "App 原样传入会话凭据，未推定前缀。请求 Accept 为 application/json。"}},
+    "parameters": {
+      "Activity": {"in": "query", "name": "activityId", "schema": {"type": "integer", "minimum": 1}},
+      "Topic": {"in": "query", "name": "topicId", "schema": {"type": "integer", "minimum": 1}}
+    },
+    "responses": {
+      "HttpError": {"description": "PlayExperienceService 遇 HTTP 401 或业务码 401 报 unauthorized，其余非 2xx 报 unknownResult。传输失败不证明写入被拒绝。服务端错误体未确认。"}
+    },
+    "schemas": {
+      "TeamChannel": {"type": "object", "properties": {"conversationId": {"type": "integer", "minimum": 1}, "type": {"const": 4}, "scope": {"const": "team"}, "teamId": {"type": "integer", "minimum": 1}, "bizKey": {"type": "string", "pattern": "^team_[1-9][0-9]*$"}, "title": {"type": "string"}, "unread": {"type": "integer", "minimum": 0}, "muted": {"enum": [0, 1]}, "memberCount": {"type": "integer", "minimum": 0}, "exists": {"const": true}}, "required": ["conversationId", "type", "scope", "teamId", "bizKey", "title", "unread", "muted", "memberCount", "exists"]},
+      "Success": {"properties": {"code": {"anyOf": [{"const": 200}, {"type": "string", "pattern": "^\\s*\\+?0*200\\s*$"}]}}},
+      "Envelope": {
+        "description": "HTTP 2xx 仍需检查业务码。PlayExperienceService.send 缺少可解析的 code 报 malformed，401 报 unauthorized，200 取 data，其余按结构化命令拒绝或 rejected(code, msg) 处理。回执查询单独判定。",
+        "type": "object", "required": ["code"], "properties": {
+          "code": {"type": ["integer", "string"], "pattern": "^\\s*[+-]?[0-9]+\\s*$"}, "msg": {"type": ["string", "null"]}, "data": {},
+          "errorCode": {"type": "string"}, "reasonCode": {"type": "string"}, "receiptState": {"type": "string"},
+          "intentTerminal": {"type": "boolean"}, "intentNotExecuted": {"type": "boolean"}, "newActionIdRequired": {"type": "boolean"},
+          "refreshRequired": {"type": "boolean"}, "retryable": {"type": "boolean"}, "canRetry": {"type": "boolean"}
+        }
+      },
+      "Rows": {"type": "array", "items": {"type": "object", "required": ["nodeId"], "properties": {
+        "nodeId": {"type": "integer", "minimum": 1}, "name": {"type": "string"}, "done": {"type": "boolean"}, "arrived": {"type": "boolean"}
+      }}},
+      "Nodes": {"type": "object", "required": ["nodes"], "properties": {
+        "topicId": {"type": "integer"}, "topicName": {"type": "string"}, "mode": {"type": "integer"}, "playable": {"type": "boolean"}, "registered": {"type": "boolean"},
+        "total": {"type": "integer", "minimum": 0}, "doneCount": {"type": "integer", "minimum": 0}, "nodes": {"$ref": "#/components/schemas/Rows"},
+        "chapters": {"type": "array"}, "routeState": {"type": "object"}, "compatibility": {"type": "object"}
+      }},
+      "Manifest": {
+        "description": "REVISION 要求正数 contentRevisionId、revisionNo 和 64 位小写十六进制 contentSha256。REVISION 与 RUN_SNAPSHOT 要求 onlineRequired 为假，ONLINE_LEGACY 要求为真且过滤后无有效资产。",
+        "if": {"properties": {"status": {"const": "REVISION"}}}, "then": {"required": ["contentRevisionId", "revisionNo", "contentSha256"], "properties": {
+          "contentRevisionId": {"minimum": 1}, "revisionNo": {"minimum": 1}, "contentSha256": {"pattern": "^[0-9a-f]{64}$"}
+        }},
+        "type": "object", "required": ["status", "topicId", "onlineRequired"], "properties": {
+          "status": {"enum": ["REVISION", "RUN_SNAPSHOT", "ONLINE_LEGACY"]}, "onlineRequired": {"type": "boolean"},
+          "topicId": {"type": "integer", "minimum": 1}, "activityId": {"type": "integer"}, "schemaVersion": {"type": "integer"},
+          "contentRevisionId": {"type": "integer"}, "revisionNo": {"type": "integer"}, "contentSha256": {"type": "string"},
+          "requiredCapabilities": {"type": "array", "items": {"properties": {"key": {"type": "string"}}}},
+          "stations": {"type": "array", "items": {"properties": {"nodeId": {"type": "integer"}, "scope": {"type": "string"}, "scanReady": {"type": "boolean"}}}},
+          "assets": {"type": "array", "items": {"properties": {"assetKey": {"type": "string"}, "priority": {"type": "integer"}, "scope": {"type": "string"}, "verified": {"type": "boolean"}}}}
+        }
+      }}
+  }
+}

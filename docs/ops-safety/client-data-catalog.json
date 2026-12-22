@@ -4,6 +4,40 @@
   "note": "Facts are from source comments and code at the time of writing. Purpose/retention/deletion marked pending are open items for privacy review, not decisions. No store is uploaded by this catalog.",
   "entries": [
     {
+      "file": "App/LocalStoryStudio.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Device-shared authored drafts, editions including solutions and rehearsal bookmarks. Excluded from backup.",
+      "retention": "Until deletion or app data removal.",
+      "deletion": "Delete the project. Exported copies are managed by their recipients."
+    },
+    {
+      "file": "App/PlayReviewEvent.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Optional local rehearsal counters per story version, round and scene. User can share a CSV of IDs, version, round and counts. No free text, location or account ID.",
+      "retention": "Most recent 512 scene records until withdrawal or erasure.",
+      "deletion": "Erase the notebook or withdraw consent. Shared copies are separate."
+    },
+    {
+      "file": "App/PlayReviewView.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Device-local opt-in switch for rehearsal counters, initially off. Round selection and explicit share sheet only.",
+      "retention": "Until withdrawal or erasure.",
+      "deletion": "Turn off recording or erase the notebook."
+    },
+    {
+      "file": "App/RadioEpisodeView.swift",
+      "kinds": ["userDefaults"],
+      "purpose": "One device-local public story bookmark. Scene, preset ambience, weather, duration, branch, pair flag and ending only. No message, name, coordinate, recording, transcript or pairing code.",
+      "retention": "Until player reset or app data removal. Shared by players on the device, independent of accounts.",
+      "deletion": "Choose 重来 and 清除并重来 inside the episode."
+    },
+    {
       "file": "App/AppCompositionRoot.swift",
       "kinds": [
         "userDefaults"
@@ -789,6 +823,15 @@
       "purpose": "Application Support file journal for pending participant operations",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "Core/PlayContentCompatibility.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Reads the nativeR2.games feature flag to declare supported game sections. A missing flag defaults to enabled.",
+      "retention": "Read only. This component does not persist the flag or player data.",
+      "deletion": "No local copy to clear. The feature flag is managed by its writer."
     },
     {
       "file": "Core/PlayCreatorTailFlows.swift",

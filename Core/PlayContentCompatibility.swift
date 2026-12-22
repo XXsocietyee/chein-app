@@ -106,13 +106,23 @@ public enum PlayClientCapabilities {
     static let features = ["hangman.pool", "qa.letterPool", "qa.table", "role.views"]
     static let base = ["chapter.blocks", "station.list", "media.image", "media.audio", "media.photo",
                        "location.gps", "route.branch", "theme.runtime"]
-    /// Advanced sections rendered by `PlayKitScreenKind` plus the Questo hangman in `PlayAdvancedView`.
-    /// The list is not `PlayKitScreenKind` alone: hangman is not a second screen kind.
-    static var gameSections: [String] {
-        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman"]).map { "game." + $0.lowercased() }
+    public static var nativeGamesEnabled: Bool {
+        let defaults = UserDefaults.standard
+        let key = "nativeR2.games"
+        return defaults.object(forKey: key) == nil || defaults.bool(forKey: key)
+    }
+
+    /// These sections have no legacy renderer. Keep authoring and both wire declarations in sync.
+    public static func supports(_ kind: PlayKitScreenKind, nativeGames: Bool) -> Bool {
+        nativeGames || (kind != .barter && kind != .mixer)
+    }
+
+    static func gameSections(nativeGames: Bool) -> [String] {
+        let kinds = PlayKitScreenKind.allCases.filter { supports($0, nativeGames: nativeGames) }
+        return (kinds.map(\.rawValue) + ["hangman"]).map { "game." + $0.lowercased() }
     }
     public static var keys: [String] {
-        Array(Set(base + storyBlocks.map { "chapter.blocks." + $0 } + answers + kitAnswers + sensors + features + gameSections)).sorted()
+        Array(Set(base + storyBlocks.map { "chapter.blocks." + $0 } + answers + kitAnswers + sensors + features + gameSections(nativeGames: nativeGamesEnabled))).sorted()
     }
     /// `key@version` rows for `supportedCapabilities`.
     public static var tokens: [String] { keys.map { "\($0)@\(version)" } }

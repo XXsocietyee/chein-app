@@ -65,17 +65,30 @@ class TicketWalletReadLifetimeContracts(unittest.TestCase):
                 reads = head + view.split('private struct TicketWalletOwnerProbe', 1)[1].split('\n}\n', 1)[1]
             self.assertNotIn('.task(id:', reads)
     def test_refresh_stays_inside_the_current_read_permit(self):
-        for view in self.screens:
-            refresh = view.split('.refreshable', 1)[1][:420]
+        wallet, detail = self.screens
+        # Both wallet presentations delegate to the same async function. Check every
+        # callback and the function body rather than text that follows its call site.
+        def delegated_refresh(source, name, count):
+            self.assertEqual(source.count('.refreshable'), count)
+            self.assertEqual(source.count('.refreshable { await ' + name + '() }'), count)
+            declaration = 'private func ' + name + '() async {'
+            self.assertEqual(source.count(declaration), 1)
+            return source.split(declaration, 1)[1].split('\n    }', 1)[0]
+
+        self.assertEqual(detail.count('.refreshable'), 1)
+        inline = detail.split('.refreshable {', 1)[1].split('\n        }', 1)[0]
+        for refresh in (delegated_refresh(wallet, 'refreshWallet', 2), inline):
             self.assertNotIn('beginPresentation', refresh)
             self.assertIn('let current = model.presentation', refresh)
-            self.assertIn('model.accepts(current, currentOwner: key)', refresh)
-            self.assertIn('model.refresh(presentation: current, currentOwner: key)', refresh)
+            guard = 'guard let current, model.accepts(current, currentOwner: key) else { return }'
+            read = 'await model.refresh(presentation: current, currentOwner: key) { await load(presentation: $0) }'
+            self.assertLess(refresh.index('let current = model.presentation'), refresh.index(guard))
+            self.assertLess(refresh.index(guard), refresh.index(read))
         team = (ROOT / 'App/TicketWalletTeamView.swift').read_text()
-        team_refresh = team.split('.refreshable', 1)[1][:280]
+        team_refresh = delegated_refresh(team, 'reloadList', 3)
         self.assertNotIn('appear()', team_refresh)
         self.assertIn('let current = model.presentation', team_refresh)
-        self.assertIn('model.refreshList(current)', team_refresh)
+        self.assertLess(team_refresh.index('guard let current else { return }'), team_refresh.index('await model.refreshList(current)'))
 
     def test_background_departure_and_key_replacement_retire_old_permits(self):
         for view in self.screens:

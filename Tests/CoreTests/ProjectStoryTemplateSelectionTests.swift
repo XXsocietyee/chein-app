@@ -51,6 +51,29 @@ import XCTest
     private func apply(_ selected: ProjectStoryTemplateDraft, to value: ProjectEditDraft, before: String? = nil) throws -> ProjectEditDraft {
         try target(value, before: before).applying(selected, to: value, identity: identity, session: session)
     }
+    func testNarrationSurroundsOnlyTheReviewedGame() throws {
+        let original = draft(), old = try XCTUnwrap(original.chapters[0].blocks)
+        let gap = try target(original, before: old[1].id)
+        let reviewed = try apply(selected(), to: original, before: old[1].id)
+        let next = try gap.narrating(reviewed, before: "  开始 ", after: "继续")
+        let blocks = try XCTUnwrap(next.chapters[0].blocks)
+        XCTAssertEqual(blocks.map(\.kind), [.text, .text, .node, .text, .node, .text])
+        XCTAssertEqual(blocks[1].content, "开始")
+        XCTAssertEqual(blocks[3].content, "继续")
+        XCTAssertEqual(Array(blocks.suffix(2)), Array(old.suffix(2)))
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(next), as: UTF8.self).contains("never copy this"))
+        XCTAssertEqual(try gap.narrating(reviewed, before: " ", after: ""), reviewed)
+        XCTAssertThrowsError(try gap.narrating(reviewed, before: String(repeating: "🥁", count: 2501), after: ""))
+        var moved = reviewed
+        moved.chapters[0].blocks?.swapAt(1, 2)
+        XCTAssertThrowsError(try gap.narrating(moved, before: "A", after: "B"))
+        var full = original
+        full.chapters[0].blocks = old + (0..<196).map { .init(kind: .text, content: String($0)) }
+        let last = try target(full)
+        let bound = try apply(selected(), to: full)
+        XCTAssertThrowsError(try last.narrating(bound, before: "A", after: ""))
+    }
+
     func testOrdinaryAndAlbumInsertAtFirstMiddleAndEndWithoutChangingExistingBytes() throws {
         for album in [false, true] {
             let selection = try selected(album ? albumFields() : fields())

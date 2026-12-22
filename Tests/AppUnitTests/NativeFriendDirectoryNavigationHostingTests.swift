@@ -16,8 +16,13 @@ import UIKit
     }
     private final class State: NativeFriendMetadataServing, NativeFriendRemovalServing {
         let viewerID: Int64 = 2
+        private let editsGroupAndStar: Bool
+        init(editsGroupAndStar: Bool = false) { self.editsGroupAndStar = editsGroupAndStar }
         var isCurrent = true
         var canWrite: Bool { isCurrent }
+        var canReadGroups: Bool { editsGroupAndStar && isCurrent }
+        var canAssignGroup: Bool { canReadGroups && canWrite }
+        var canStarWrite: Bool { editsGroupAndStar && canWrite }
         var canSettle: Bool { isCurrent }
         var friend = true
         var friendVersion: Int64 = 3
@@ -40,8 +45,16 @@ import UIKit
         }
         func groups() async throws -> NativeFriendMetadataGroups { groupPage }
         func write(_ command: NativeFriendMetadataCommand) async throws -> NativeFriendMetadataReceipt {
-            guard isCurrent, friend, command.targetID == 9 else { throw NativeFriendFailure.notSent }
-            writes.append(command); remark = command.remark; groupID = command.groupID; starred = command.starred ?? 0; metadataVersion += 1
+            guard canWrite, friend, command.action == .remark, command.targetID == 9,
+                  command.expectedFriendVersion == friendVersion, command.expectedVersion == metadataVersion,
+                  !command.updatesGroup || canAssignGroup, command.starred == nil || canStarWrite else {
+                throw NativeFriendFailure.notSent
+            }
+            writes.append(command)
+            if command.updatesRemark { remark = command.remark }
+            if command.updatesGroup { groupID = command.groupID }
+            if let value = command.starred { starred = value }
+            metadataVersion += 1
             return .init(viewerID: viewerID, requestID: command.requestID.uuidString, action: command.action,
                 targetID: command.targetID, outcome: "APPLIED", current: metadata, groups: nil, payloadHash: try command.fingerprint())
         }
@@ -93,15 +106,23 @@ import UIKit
             return .init(viewerID: viewerID, item: state.item, conversationID: conversationID)
         }
     }
-    private func wait(_ stage: String, file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) async throws {
-        // Navigation pushes are delivered on run-loop turns. Task.sleep alone never returns to that loop on the iOS 27 host.
+    private func wait(_ stage: @autoclosure () -> String, file: StaticString = #filePath, line: UInt = #line,
+                      _ condition: () -> Bool) async throws {
+        // The simulator can synchronously load accessibility bundles in a single run-loop
+        // turn. Count opportunities to deliver UIKit callbacks, not time spent blocked in one.
         for _ in 0..<150 {
             if condition() { return }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
-            try await Task.sleep(nanoseconds: 20_000_000)
+            pumpPresentation()
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(20))
         }
-        XCTAssertTrue(condition(), stage, file: file, line: line)
-        if !condition() { throw NativeFriendFailure.unavailable }
+        guard condition() else {
+            XCTFail(stage(), file: file, line: line)
+            throw NativeFriendFailure.unavailable
+        }
+    }
+    private func pumpPresentation() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.002))
     }
     private func host(_ state: State, _ navigation: NativeFriendDirectoryNavigation,
                       publicProfile: ((Int, @escaping () -> Bool) -> AnyView)? = nil,
@@ -109,32 +130,63 @@ import UIKit
         let scene = try HostedNavigationSceneWindow()
         let root = NativeFriendDirectoryView(flow: navigation.flow, navigation: navigation,
             metadataFactory: state.makeMetadata, removalFactory: state.makeRemoval, publicProfile: publicProfile, conversation: conversation)
-        let host = hostedMount(scene.window, root: NavigationStack { root })
+        // A standalone UIHostingController is not embedded in the app's SwiftUI WindowGroup.
+        // Mirror the verified foreground scene for the entire stack, including pushed destinations.
+        XCTAssertEqual(scene.window.windowScene?.activationState, .foregroundActive)
+        let host = hostedMount(scene.window, root: NavigationStack { root }.environment(\.scenePhase, .active))
         XCTAssertTrue(host.view.window === scene.window)
+        XCTAssertTrue(scene.window.isKeyWindow)
         return scene
     }
     func testHostedDirectoryDetailMetadataBackPreservesFilterAndRereadsMovedStarredRow() async throws {
         // Each hosting tree uses exactly one captured owner; never substitute the current row by index.
-        let state = State()
+        let state = State(editsGroupAndStar: true)
         let source = Directory(state)
         let directory = NativeFriendDirectoryFlow(service: source), navigation = NativeFriendDirectoryNavigation(directory)
         let scene = try host(state, navigation); defer { scene.retire() }
         try await wait("directory appeared") { directory.phase == .ready }
         let filter = NativeFriendDirectoryFilter(section: .recent, groupID: 4, starredOnly: true)
         await directory.select(filter)
+        XCTAssertEqual(directory.phase, .ready)
+        XCTAssertEqual(directory.filter, filter)
+        XCTAssertEqual(source.pages.last, filter)
+        XCTAssertEqual(directory.items.map(\.peerID), [9])
         navigation.open(try XCTUnwrap(directory.items.first))
         let detail = try XCTUnwrap(navigation.selection)
-        try await wait("detail stays pushed after list data was purged") { detail.flow.canOpen && directory.items.isEmpty && directory.phase == .closed }
+        try await wait("detail stays pushed after list data was purged"
+            + " selected=\(navigation.selection === detail) ready=\(detail.flow.canOpen)"
+            + " reads=\(source.details.count) phase=\(directory.phase) rows=\(directory.items.count)") {
+            navigation.selection === detail && detail.flow.canOpen && directory.items.isEmpty && directory.phase == .closed
+        }
+        XCTAssertEqual(source.details.last, 9)
         XCTAssertEqual(detail.flow.peerID, 9)
         detail.openMetadata(using: state.makeMetadata)
         guard case .metadata(let metadata, _)? = detail.child else { return XCTFail("metadata route missing") }
         try await wait("metadata stays pushed after detail data was purged") { metadata.phase == .ready && detail.flow.detail == nil }
-        try await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertTrue(navigation.selection === detail); XCTAssertNotNil(detail.child)
+        XCTAssertTrue(metadata.canEditStar && metadata.canAssignGroup)
         metadata.reviewMetadata(remark: "Moved rider", groupID: nil, starred: false)
+        XCTAssertTrue(metadata.canConfirm)
         metadata.cancelReview(); XCTAssertTrue(state.writes.isEmpty)
+        // The editor submits three separate, versioned commands. A remark cannot move or unstar a friend.
         metadata.reviewMetadata(remark: "Moved rider", groupID: nil, starred: false)
-        await metadata.confirm(); XCTAssertEqual(state.writes.count, 1); XCTAssertEqual(metadata.metadata?.starred, 0)
+        await metadata.confirm()
+        XCTAssertEqual(state.writes.count, 1)
+        XCTAssertEqual(metadata.metadata?.remark, "Moved rider")
+        XCTAssertEqual(metadata.metadata?.groupID, 4)
+        XCTAssertEqual(metadata.metadata?.starred, 1)
+        metadata.reviewAssignment(nil)
+        XCTAssertTrue(metadata.canConfirm)
+        await metadata.confirm()
+        XCTAssertEqual(state.writes.count, 2)
+        XCTAssertNil(metadata.metadata?.groupID)
+        XCTAssertEqual(metadata.metadata?.starred, 1)
+        metadata.reviewStar(false)
+        XCTAssertTrue(metadata.canConfirm)
+        await metadata.confirm()
+        XCTAssertEqual(state.writes.map(\.expectedVersion), [1, 2, 3])
+        XCTAssertEqual(metadata.metadata?.starred, 0)
+        XCTAssertTrue(navigation.selection === detail); XCTAssertNotNil(detail.child)
         let detailReads = source.details.count
         detail.child = nil // Actual navigation binding back, not manual lifecycle calls.
         try await wait("detail returned with authoritative changed metadata") { detail.flow.detail?.item.friendRemark == "Moved rider" && source.details.count > detailReads }
@@ -180,7 +232,7 @@ import UIKit
             let scene = try host(state, navigation); defer { scene.retire() }
             try await wait("list appeared") { directory.phase == .ready }
             navigation.open(try XCTUnwrap(directory.items.first)); let detail = try XCTUnwrap(navigation.selection)
-            try await wait("detail appeared") { detail.flow.canOpen }
+            try await wait("detail appeared") { navigation.selection === detail && detail.flow.canOpen && directory.phase == .closed }
             var metadata: NativeFriendMetadataFlow?, removal: NativeFriendRemovalFlow?
             if metadataRoute {
                 detail.openMetadata(using: state.makeMetadata)
@@ -220,6 +272,8 @@ import UIKit
             let state = State(), publicInfo = try PublicProfileHarness(enabled: enabled)
             publicInfo.session.authChannels.cancel()
             await publicInfo.session.authChannels.loginWithPhone(phone: "10000000000", code: "123456")
+            XCTAssertTrue(publicInfo.session.isSignedIn)
+            var appearedReader: ProfilePublicInfoReader?
             let service = Directory(state)
             let live = NativeFriendDirectoryFlow(service: service), navigation = NativeFriendDirectoryNavigation(live)
             let scene = try host(state, navigation, publicProfile: { memberID, isCurrent in
@@ -227,20 +281,24 @@ import UIKit
                 return AnyView(ProfilePublicInfoHost(reader: reader) { reader in
                     SocialPublicProfileView(memberID: memberID, reader: reader, squareReader: publicInfo.session.squareReader,
                         showsStartChat: false, isCurrent: { isCurrent() && reader.isCurrent })
+                        .onAppear { appearedReader = reader }
                 })
             }); defer { scene.retire() }
             try await wait("directory appeared") { live.phase == .ready }
             let filter = NativeFriendDirectoryFilter(section: .recent, groupID: 4, starredOnly: true)
             await live.select(filter); navigation.open(try XCTUnwrap(live.items.first))
             let detail = try XCTUnwrap(navigation.selection)
-            try await wait("detail appeared") { detail.flow.canOpen }
+            try await wait("detail appeared") { navigation.selection === detail && detail.flow.canOpen && live.phase == .closed }
             await detail.openProfile()
             guard case .profile(let selected)? = detail.child else { return XCTFail("public profile route missing") }
             XCTAssertEqual(selected.memberID, 9)
             try await wait("public profile owns route after private detail clears") { detail.flow.detail == nil && detail.owns(selected) }
+            try await wait("profile mounted in foreground") { appearedReader?.isVisible == true }
+            let reader = try XCTUnwrap(appearedReader)
+            XCTAssertEqual(reader.target.memberID, selected.memberID)
+            XCTAssertEqual(reader.isConfigured, enabled)
             if enabled { try await wait("real profile read") { publicInfo.wire.paths.contains("public-info") } }
             else {
-                try await Task.sleep(nanoseconds: 100_000_000)
                 XCTAssertFalse(publicInfo.wire.paths.contains("public-info"), "Directory authority cannot substitute for public-info approval")
             }
             let detailReads = service.details.count
@@ -250,6 +308,8 @@ import UIKit
             navigation.selection = nil
             try await wait("directory Back rereads same filter") { live.phase == .ready }
             XCTAssertEqual(live.filter, filter)
+            XCTAssertFalse(reader.isVisible)
+            XCTAssertEqual(publicInfo.wire.paths.contains("public-info"), enabled)
             XCTAssertTrue(publicInfo.wire.paths.allSatisfy { ["phone", "userInfo", "public-info"].contains($0) })
             XCTAssertTrue(state.writes.isEmpty); XCTAssertTrue(state.removals.isEmpty)
         }

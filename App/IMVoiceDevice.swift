@@ -11,7 +11,7 @@ import AVFoundation
     private var meterTask: Task<Void, Never>?
     private var points: [UInt8] = []
     private var generation = 0
-    private var active = false
+    private var voiceSession: NativeVoiceSession?
     private var finished: ((Result<IMVoiceClip, Error>) -> Void)?
     private var interrupted: (() -> Void)?
     init(enabled: @escaping () -> Bool = { false }) { self.enabled = enabled; super.init() }
@@ -32,8 +32,7 @@ import AVFoundation
         }
         guard allowed, enabled(), generation == stamp, !Task.isCancelled else { throw IMVoiceFailure.unavailable }
         do {
-            try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker])
-            try session.setActive(true); active = true
+            voiceSession = try NativeVoiceSession(session, recording: true)
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("im-voice-takes", isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
             // Only our stale transient files, not another producer's media or recovery data.
@@ -45,7 +44,7 @@ import AVFoundation
             let value = try AVAudioRecorder(url: target, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 48_000])
             recorder = value; value.delegate = self; value.isMeteringEnabled = true
             self.finished = finished; self.interrupted = interrupted; points = []
-            observe(category: .playAndRecord, stamp: stamp)
+            observe(stamp: stamp)
             guard value.record(forDuration: 60) else { throw IMVoiceFailure.invalid }
             try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: target.path)
             meterTask = Task { @MainActor [weak self] in
@@ -84,19 +83,18 @@ import AVFoundation
         guard enabled(), !bytes.isEmpty, bytes.count <= 2 * 1024 * 1024, recorder == nil else { throw IMVoiceFailure.unavailable }
         cancel(); let stamp = generation
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio); try session.setActive(true); active = true
+            voiceSession = try NativeVoiceSession(AVAudioSession.sharedInstance(), recording: false)
             let value = try AVAudioPlayer(data: bytes)
             guard value.duration > 0, value.duration <= 60 else { throw IMVoiceFailure.invalid }
             player = value; value.delegate = self; self.interrupted = interrupted
-            observe(category: .playback, stamp: stamp)
+            observe(stamp: stamp)
             guard value.play() else { throw IMVoiceFailure.invalid }
         } catch { cancel(); throw error }
     }
-    private func observe(category: AVAudioSession.Category, stamp: Int) {
+    private func observe(stamp: Int) {
         lifecycle.observe { [weak self] signal in
             guard let self, self.generation == stamp,
-                  PlatformAudioLifecyclePolicy.action(for: signal, ownsConfiguration: AVAudioSession.sharedInstance().category == category) == .stop else { return }
+                  PlatformAudioLifecyclePolicy.action(for: signal, ownsConfiguration: self.voiceSession?.ownsConfiguration == true) == .stop else { return }
             let callback = self.interrupted; self.cancel(); callback?()
         }
     }
@@ -106,7 +104,8 @@ import AVFoundation
         player?.delegate = nil; player?.stop(); player = nil
         if let url { try? FileManager.default.removeItem(at: url) }; url = nil
         points = []; finished = nil; interrupted = nil; lifecycle.invalidate()
-        if active { active = false; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        voiceSession?.release()
+        voiceSession = nil
     }
     nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
         Task { @MainActor [weak self] in

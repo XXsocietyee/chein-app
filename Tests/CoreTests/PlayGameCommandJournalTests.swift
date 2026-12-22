@@ -44,6 +44,37 @@ import FoundationNetworking
         try PlayDurableRecovery(owner: .init(session: session), key: key(session), anchors: a, ciphertexts: b, processID: UUID())
     }
 
+    func testRecoveredReceiptCannotFollowPlayerToAnotherTeam() async throws {
+        let journal = PlayMemoryGameCommandJournal()
+        let owner = Owner(try session())
+        let wire = JournalWire()
+        let original = try command()
+
+        wire.views = [.value(try projection())]
+        let first = try model(wire, owner, journal: journal)
+        await first.load()
+        XCTAssertEqual(first.projection?.teamID, 61)
+
+        await first.submit(original)
+        XCTAssertEqual(first.pending, original)
+
+        var next = try XCTUnwrap(try projection(revision: 5).object)
+        var player = try XCTUnwrap(next["player"]?.object)
+        player["teamId"] = .int(62)
+        next["player"] = .object(player)
+
+        let rebuilt = try model(wire, owner, journal: journal)
+        wire.receipts = [.value(receipt(original))]
+        wire.views = [.value(.object(next))]
+        await rebuilt.load()
+
+        XCTAssertFalse(
+            rebuilt.projection?.teamID == 62 && rebuilt.receipt != nil,
+            "Original team receipt must not accompany another team's projection"
+        )
+        XCTAssertEqual(wire.posts.count, 1)
+    }
+
     func testLockIsPersistedBeforeDispatchAndRestartReadsBackOriginalKeyWithoutPosting() async throws {
         let a = Anchors(), b = Blobs(), first = try session(), wire = JournalWire(), original = try command()
         wire.views = [.value(try projection())]

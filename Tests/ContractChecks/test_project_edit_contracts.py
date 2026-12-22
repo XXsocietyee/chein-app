@@ -63,6 +63,11 @@ class ProjectEditContracts(unittest.TestCase):
         for token in ['scope.service + ".project-editor"','kSecAttrAccessibleWhenUnlockedThisDeviceOnly','kSecAttrSynchronizable as String: false','guard let scope']:
             self.assertIn(token,text)
         self.assertNotIn('UserDefaults',text)
+        read=text.split('func read(',1)[1].split('func write(',1)[0]
+        self.assertIn('KeychainItemProtection.isDeviceOnlyUnlocked',read)
+        self.assertIn('throw ProjectEditError.persistenceUnavailable',read)
+        self.assertNotIn('SecItemDelete',read)
+        self.assertNotIn('remove(',read)
     def test_fixture_is_debug_only(self):
         for name in ['Core/ProjectEditSyntheticFixtures.swift','App/ProjectEditFixtureSupport.swift']:
             value=(ROOT/name).read_text().strip(); self.assertTrue(value.startswith('#if DEBUG')); self.assertTrue(value.endswith('#endif'))
@@ -71,11 +76,16 @@ class ProjectEditContracts(unittest.TestCase):
         catalog.update(json.loads((ROOT/'docs/project-edit-rich-localizations.json').read_text()))
         for key,value in catalog.items(): self.assertEqual(set(value),{'en','zh-Hans'},key); self.assertTrue(all(value.values()))
         # Keys added after the docs catalogs froze ship in Resources/Localizable.xcstrings; they must be bilingual there too.
-        for key,entry in json.loads((ROOT/'Resources/Localizable.xcstrings').read_text())['strings'].items():
+        strings=json.loads((ROOT/'Resources/Localizable.xcstrings').read_text())['strings']
+        # ProjectPlaceCaptureButton uses projectEdit.capturePlace as an accessibility ID.
+        for label in ['projectPlaceCapture.enter','projectPlaceCapture.continue']:
+            for lang in ['en','zh-Hans']:
+                self.assertTrue(strings[label]['localizations'][lang]['stringUnit']['value'].strip())
+        for key,entry in strings.items():
             if not key.startswith('projectEdit.') or key in catalog: continue
             units={lang:(loc.get('stringUnit') or {}).get('value','') for lang,loc in entry.get('localizations',{}).items()}
             if units.get('en') and units.get('zh-Hans'): catalog[key]={'en':units['en'],'zh-Hans':units['zh-Hans']}
-        identifiers={'projectEdit.nodeDescription','projectEdit.status','projectEdit.restoreStatus','projectEdit.cancelReview','projectEdit.openCity','projectEdit.openFreeExplore','projectEdit.openPublishingModes'}
+        identifiers={'projectEdit.capturePlace','projectEdit.nodeDescription','projectEdit.status','projectEdit.restoreStatus','projectEdit.cancelReview','projectEdit.openCity','projectEdit.openFreeExplore','projectEdit.openPublishingModes'}
         for folder in ['App','Core']:
             for path in (ROOT/folder).glob('ProjectEdit*.swift'):
                 # Accessibility identifiers are not user copy (the hand list above predates many new ids).

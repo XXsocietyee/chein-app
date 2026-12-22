@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "quest-package.schema.json",
+  "title": "QuestPackage v1 signed manifest",
+  "description": "Validate the .qpkg envelope with #/$defs/envelope. This root describes the decoded UTF-8 manifest (at most 262144 bytes). Both JSON objects reject duplicate keys, including escaped aliases. The Ed25519 signature covers the exact manifest bytes, preserving whitespace and key order. The host resolves signer in an external registry of trusted raw 32-byte public keys.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "semver", "schemaVersion", "minAppVersion", "locales", "ageRating", "capabilities", "assets", "previewPack", "offlineTier", "signer"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "semver": { "$ref": "#/$defs/version" },
+    "schemaVersion": { "const": 1 },
+    "minAppVersion": { "$ref": "#/$defs/version" },
+    "locales": {
+      "description": "Unique ignoring ASCII case.",
+      "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$" }
+    },
+    "ageRating": { "enum": ["4+", "9+", "12+", "17+"] },
+    "capabilities": {
+      "description": "One token per key, each an exact member of the current client capability set.",
+      "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true,
+      "contains": { "const": "theme.runtime@1" },
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}@[1-9][0-9]{0,8}$" }
+    },
+    "assets": {
+      "description": "Sum of declared bytes at most 268435456. Relative paths must be unique ignoring ASCII case. A file cannot be a directory. Require all mandatory files, reject extras, and verify size and SHA-256 of every supplied file, including optional files. Only authenticated bytes may be consumed.",
+      "type": "array", "minItems": 1, "maxItems": 512, "uniqueItems": true,
+      "items": { "$ref": "#/$defs/asset" },
+      "contains": {
+        "properties": { "path": { "const": "theme.json" }, "tier": { "const": "base" }, "required": { "const": true } }
+      },
+      "minContains": 1, "maxContains": 1
+    },
+    "previewPack": { "type": "boolean", "description": "Caller must check access to preview content, account and pinned release separately." },
+    "offlineTier": { "enum": ["base", "rich"] },
+    "signer": { "$ref": "#/$defs/id" }
+  },
+  "if": { "properties": { "offlineTier": { "const": "base" } } },
+  "then": {
+    "properties": {
+      "assets": { "items": { "not": { "properties": { "tier": { "const": "rich" }, "required": { "const": true } } } } }
+    }
+  },
+  "$defs": {
+    "envelope": {
+      "description": "At most 524288 UTF-8 bytes. Canonical padded standard Base64 only. Do not reserialize the decoded bytes before signature verification.",
+      "type": "object", "additionalProperties": false, "required": ["manifest", "signature"],
+      "properties": {
+        "manifest": {
+          "type": "string", "minLength": 4, "maxLength": 349528,
+          "contentEncoding": "base64", "contentMediaType": "application/json",
+          "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+        },
+        "signature": { "type": "string", "contentEncoding": "base64", "pattern": "^[A-Za-z0-9+/]{86}==$" }
+      }
+    },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}$" },
+    "asset": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256", "size", "tier", "required"],
+      "properties": {
+        "path": {
+          "type": "string", "maxLength": 240,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._-]{0,63}){0,7}$",
+          "not": { "pattern": "\\.(/|$)" },
+          "allOf": [
+            { "pattern": "\\.([Jj][Ss][Oo][Nn]|[Tt][Xx][Tt]|[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg]|[Ww][Ee][Bb][Pp]|[Hh][Ee][Ii][Cc]|[Mm][Pp]3|[Mm]4[Aa]|[Ww][Aa][Vv]|[Mm][Pp]4|[Mm][Oo][Vv]|[Uu][Ss][Dd][Zz])$" }
+          ]
+        },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 52428800 },
+        "tier": { "enum": ["base", "rich"] },
+        "required": { "type": "boolean" }
+      }
+    }
+  }
+}

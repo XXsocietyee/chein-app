@@ -4,6 +4,69 @@ import XCTest
 
 /// App-side items of `docs/channels/contract.md` §7 against hengyin `feature/im-channels` @ bb4ee788a.
 final class ChannelsContractAppSideTests: XCTestCase {
+    func testTeamChannelRequiresCanonicalGroupAndUniqueConversation() throws {
+        func row(_ team: String, _ key: String, _ type: Int = 4) throws -> MessagingConversation {
+            try JSONDecoder().decode(MessagingConversation.self, from: Data(
+                #"{"conversationId":91,"type":\#(type),"counterparty":{"teamId":\#(team),"bizKey":"\#(key)"}}"#.utf8))
+        }
+        let exact = try row("52", "team_52")
+        XCTAssertEqual(TeamChannelReference.lookup(91, in: [exact])?.teamID, 52)
+        XCTAssertNil(TeamChannelReference.lookup(52, in: [exact]))
+        XCTAssertNil(TeamChannelReference.lookup(91, in: [exact, exact]))
+        for other in try [row("52", "club_52"), row("52", "team_53"), row("52", "team_052"),
+                          row("null", "team_52"), row("52", "team_52", 1)] {
+            XCTAssertNil(TeamChannelReference(other))
+        }
+    }
+
+    func testTeamChannelRequiresOwnFreshMembershipAndActivityOwner() throws {
+        let row = InGameChannelRef(conversationId: 91, scope: "team", bizKey: "team_52", title: "Team", teamId: 52)
+        let source = try XCTUnwrap(TeamChannelReference(row.asConversation))
+        func team(_ id: Int = 52, joined: Bool = true, owner: Int = 2, status: Int = 2) throws -> TeamDetail {
+            try JSONDecoder().decode(TeamDetail.self, from: Data(
+                #"{"team":{"id":\#(id),"ownerType":\#(owner),"ownerId":74,"status":\#(status)},"members":[{"memberId":7}],"joined":\#(joined)}"#.utf8))
+        }
+        XCTAssertEqual(source.activity(detail: try team(), actorID: 7), 74)
+        XCTAssertNil(source.activity(detail: try team(), actorID: 8))
+        XCTAssertNil(source.activity(detail: try team(53), actorID: 7))
+        XCTAssertNil(source.activity(detail: try team(joined: false), actorID: 7))
+        XCTAssertNil(source.activity(detail: try team(owner: 1), actorID: 7))
+        XCTAssertNil(source.activity(detail: try team(status: 4), actorID: 7))
+    }
+
+    func testChannelPlayerSessionNeedsSamePlayerTeamAndLiveRoute() {
+        func read(_ operation: String = "RUNNING", perspective: String = "PLAYER",
+                  exits: PlayWireValue = .object([:]), activity: Int = 74, team: Int = 52) -> ChannelPlayerSession? {
+            let raw: PlayWireValue = .object(["sessionId": .integer(310), "activityId": .integer(74),
+                "revision": .integer(3), "perspective": .string(perspective), "status": .string("RUNNING"),
+                "player": .object(["teamId": .integer(52), "playMode": .string("ROUTE"),
+                    "run": .object(["operationStatus": .string(operation), "authorityMode": .string("ONLINE"),
+                                    "exitedTeams": exits])])])
+            return ChannelPlayerSession(raw, activity: activity, team: team)
+        }
+        XCTAssertEqual(read()?.sessionID, 310)
+        XCTAssertNotNil(read(exits: .object(["53": .integer(1)])))
+        XCTAssertNil(read("PAUSED"))
+        XCTAssertNil(read(perspective: "CLUB"))
+        XCTAssertNil(read(exits: .object(["52": .integer(1)])))
+        XCTAssertNil(read(exits: .array([])))
+        XCTAssertNil(read(activity: 91))
+        XCTAssertNil(read(team: 91))
+    }
+
+    func testVisibleClubBoardLinksOnlyToNormalDetails() {
+        func detail(visible: Bool, topic: Int64, activity: Int64) -> NativeChannelProgressBoard.Detail? {
+            NativeChannelProgressBoard(boardKey: "board", title: "Activity", metric: "done", period: "ALL",
+                scope: "ACTIVITY", subjectType: "MEMBER", teamRollup: nil, rowLimit: 10, visible: visible,
+                revision: 1, topicId: topic, activityId: activity, filterSchemaJson: [:]).linkedDetail
+        }
+        XCTAssertEqual(detail(visible: true, topic: 3, activity: 0), .topic(3))
+        XCTAssertEqual(detail(visible: true, topic: 3, activity: 8), .activity(8))
+        XCTAssertNil(detail(visible: false, topic: 3, activity: 8))
+        XCTAssertNil(detail(visible: true, topic: 0, activity: 8))
+        XCTAssertNil(detail(visible: true, topic: 3, activity: -1))
+    }
+
     private let hash64 = String(repeating: "a", count: 64)
     private let request = "00000000-0000-4000-8000-000000000001"
 

@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import SwiftUI
 import CheinDesign
 import CheinAssets
@@ -30,6 +31,7 @@ struct TopicEditorScreen: View {
     @State private var soldLocked: Bool
     @State private var seq = 40
     @State private var storyIndex = 0
+    @State private var audioChapter: String?
     @State private var toast: CheinCopy?
     @State private var opened: String?
     @State private var pushed: L18Route?
@@ -43,7 +45,14 @@ struct TopicEditorScreen: View {
     @State private var buzz = L18TopicEdBuzz()
     @State private var toastToken = 0
     @State private var busy: String?
-    @State private var draftTask: Task<Void, Never>?
+    @State private var notebook: L18TopicNotebook?
+    @State private var savedEntry: L18TopicNotebook.Entry?
+    @State private var recoverable: [L18TopicNotebook.Entry] = []
+    @State private var offerRestore = false
+    @State private var confirmExit = false
+    @State private var offerCopy = false
+    @State private var unconfirmed = false
+    @State private var expired = false
     @State private var menu: MenuKind?
     @State private var undo: CheinCopy?
     @State private var undoFloating = false
@@ -70,7 +79,10 @@ struct TopicEditorScreen: View {
     @State private var modePick = 1
     @State private var gameTab = 0
     @State private var gameQuery = ""
+    @State private var personalGames: [GameItem] = []
     @State private var locQuery = ""
+    @State private var placeSearch: UUID?
+    @State private var searchedPlaces: [Place] = []
     @State private var dateEdit = DateEdit()
     @State private var pickSrc = 0
     @State private var pickSel: Int?
@@ -116,6 +128,53 @@ struct TopicEditorScreen: View {
     }
 
     var body: some View {
+        if expired || notebook?.current() == false ||
+            (!CheinData.samplesAllowed && (mode != .publish || state != "normal" || !usesLiveMedia)) {
+            CheinUnavailable(actionTitle: L18Copy.back) { l18Leave(popAction, dismiss) }
+        } else {
+            editor
+                .onAppear { openNotebook() }
+                .onReceive(notebook?.changes ?? Empty<Void, Never>().eraseToAnyPublisher()) { _ in
+                    guard notebook?.current() == false else { return }
+                    expired = true
+                    form = Draft()
+                    savedEntry = nil
+                    recoverable = []
+                    pushed = nil
+                    notebook = nil
+                }
+                .confirmationDialog(c("继续本机草稿？", "Continue a local draft?").text(lang),
+                                    isPresented: $offerRestore, titleVisibility: .visible) {
+                    ForEach(Array(recoverable.enumerated()), id: \.element.id) { i, entry in
+                        Button("\(i + 1) · " + (entry.draft.name.isEmpty ? c("未命名主题", "Untitled").text(lang) : entry.draft.name)) {
+                            restore(entry)
+                        }
+                    }
+                    Button(c("新建，保留已有草稿", "Start new and keep drafts").text(lang), role: .cancel) {}
+                } message: {
+                    Text(localNotice.text(lang))
+                }
+                .confirmationDialog(c("有未保存的修改", "Unsaved changes").text(lang),
+                                    isPresented: $confirmExit, titleVisibility: .visible) {
+                    Button(c("保存到本机并退出", "Save locally and exit").text(lang)) {
+                        if saveDraft() { l18Leave(popAction, dismiss) }
+                    }
+                    Button(c("放弃本次修改", "Discard changes").text(lang), role: .destructive) {
+                        l18Leave(popAction, dismiss)
+                    }
+                    Button(L18Copy.cancel.text(lang), role: .cancel) {}
+                } message: {
+                    Text(localNotice.text(lang))
+                }
+                .confirmationDialog(c("原草稿已修改或删除", "The original draft changed or was deleted").text(lang),
+                                    isPresented: $offerCopy, titleVisibility: .visible) {
+                    Button(c("另存为新草稿", "Save a new copy").text(lang)) { saveDraft(asCopy: true) }
+                    Button(L18Copy.cancel.text(lang), role: .cancel) {}
+                }
+        }
+    }
+
+    private var editorContent: some View {
         ZStack {
             // r2 publish-topic / project-edit: the plain page ground (no ambient wash).
             CheinColor.ground.ignoresSafeArea()
@@ -153,6 +212,8 @@ struct TopicEditorScreen: View {
                                 }
                             }
                         }
+                    } else if live == "review" && usesLiveMedia {
+                        ScrollView { statusBanner }
                     } else if live == "step2" {
                         VStack(alignment: .leading, spacing: 0) {
                             if mode == .publish {
@@ -255,6 +316,10 @@ struct TopicEditorScreen: View {
         }
         .animation(CheinMotion.pop, value: toastToken)
         .l18TopicBuzz(buzz)
+    }
+
+    private var editor: some View {
+        editorContent
         .onChange(of: drag?.id) { old, new in
             if new != nil, old == nil {
                 holdAte = true
@@ -283,6 +348,7 @@ struct TopicEditorScreen: View {
             withAnimation(CheinMotion.glass) { toast = nil }
         }
         .onChange(of: sheet) { old, new in
+            audioChapter = nil
             guard let new, let old, new != old else {
                 if new == nil { sheetBehind = nil }
                 return
@@ -307,33 +373,10 @@ struct TopicEditorScreen: View {
             mediaItem = nil
             Task { @MainActor in await uploadLiveMedia(item) }
         }
-        .task(id: live) {
-            guard live == "submitting" else { return }
-            if let data = CheinData.resolve(L18PublishData.self) {
-                guard mode == .publish else {
-                    // 编辑主题 needs the topic's own edit-detail baseline (a topic id), which this entry
-                    // does not carry: never report 已提交审核 for changes that were not sent.
-                    liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
-                    buzz.play(.warning)
-                    live = "failed"
-                    return
-                }
-                let result: L18TopicSubmitResult = await data.l18SubmitTopic(liveTopicDraft())
-                guard live == "submitting" else { return }
-                applyTopicSubmit(result)
-                return
-            }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            guard live == "submitting" else { return }
-            form.saved = "saved"
-            live = "review"
-            buzz.play(.success)
-            report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
-        }
-        .onDisappear { cancelDraftSave() }
-        .onChange(of: state) { _, next in cancelDraftSave(); live = next }
+        .task(id: live) { await submitIfNeeded() }
+        .onChange(of: state) { _, next in live = next }
         .onChange(of: live) { _, next in
-            cancelDraftSave()
+            audioChapter = nil
             if next == "published" { soldLocked = true }
             if next == "off-shelf" || next == "draft" { soldLocked = false }
             if next == "step2", form.chapters.isEmpty {
@@ -351,15 +394,49 @@ struct TopicEditorScreen: View {
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
     }
 
-    /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.
+    private func submitIfNeeded() async {
+        guard live == "submitting" else { return }
+        if let data = CheinData.resolve(L18PublishData.self) {
+            guard mode == .publish else {
+                // 编辑主题 needs the topic's own edit-detail baseline (a topic id), which this entry
+                // does not carry: never report 已提交审核 for changes that were not sent.
+                liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
+                buzz.play(.warning)
+                live = "failed"
+                return
+            }
+            guard notebook?.current() == true, !form.requiresTemplateSelection else {
+                live = "failed"
+                liveFail = c("请确认账号并重新选择节点玩法。", "Check your account and reselect the games for your stops.")
+                return
+            }
+            let submitted = form
+            let result: L18TopicSubmitResult = await data.l18SubmitTopic(liveTopicDraft())
+            guard !Task.isCancelled, live == "submitting", notebook?.current() == true, form == submitted else { return }
+            applyTopicSubmit(result)
+            return
+        }
+        guard CheinData.samplesAllowed, notebook == nil else { live = "failed"; return }
+        try? await Task.sleep(nanoseconds: 1_600_000_000)
+        guard !Task.isCancelled, live == "submitting", notebook == nil, CheinData.samplesAllowed else { return }
+        form.saved = "saved"
+        live = "review"
+        buzz.play(.success)
+        report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
+    }
+
+    /// Discarding edits never removes an earlier saved revision.
     private func leave() {
-        cancelDraftSave()
+        if notebook?.current() == true, live != "review", live != "submitting",
+           (unconfirmed || form.localSnapshot != (savedEntry?.draft ?? Draft())) {
+            confirmExit = true
+            return
+        }
         l18Leave(popAction, dismiss)
     }
 
     /// Pushes another page the way the prototype's `data-push` / `P.nav.push` does.
     private func openPage(_ id: String, params: [String: String] = [:]) {
-        cancelDraftSave()
         opened = CheinLink.to(id)
         buzz.play(.light)
         pushed = L18Route(id, params: params)
@@ -387,7 +464,7 @@ struct TopicEditorScreen: View {
     private var edited: Bool { form != baseline && !["review", "published", "submitting"].contains(live) }
 
     private var showsTools: Bool {
-        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live) && !(live == "review" && usesLiveMedia)
     }
 
     @ToolbarContentBuilder
@@ -544,8 +621,14 @@ struct TopicEditorScreen: View {
         }
     }
 
-    /// r2 `saved`: ● 已存云端 (ok) or ● 已存本机 (idle).
+    /// r2 `saved`: ● 已存云端 (ok) or ● 已存本机 (idle). The live editor reports the device notebook state.
     private var saveState: (CheinCopy, Color) {
+        if usesLiveMedia {
+            if !unconfirmed, savedEntry?.draft == form.localSnapshot {
+                return (c("本机已保存", "Saved locally"), CheinColor.success)
+            }
+            return (c("未保存", "Unsaved"), CheinColor.textTertiary)
+        }
         if live == "draft" {
             return (c("草稿 · 已存云端", "Draft · saved to cloud"), CheinColor.success)
         }
@@ -1087,7 +1170,7 @@ struct TopicEditorScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(c("为什么会这样", "Why this happened").text(lang))
                 if failWhy {
-                    L18Label(copy: mode == .publish ? c("草稿仍在本机", "The draft is still on this device") : c("草稿已存本机，可稍后重试", "Draft saved on this device; try again later"), style: .footnote, color: CheinColor.textSecondary)
+                    L18Label(copy: saveState.0, style: .footnote, color: CheinColor.textSecondary)
                         .padding(.horizontal, CheinSpace.side)
                         .transition(.l18TopicInsert)
                 }
@@ -1153,7 +1236,7 @@ struct TopicEditorScreen: View {
             }
             .padding(.top, 4)
             .l18TopicRise(0)
-        } else if live == "draft" {
+        } else if live == "draft" && CheinData.samplesAllowed {
             L18TopicEdBanner(icon: "checkmark.circle", copy: c("草稿已保存到云端，不发布、不送审", "Draft saved to the cloud; not published or submitted for review"), tint: CheinColor.accent) {
                 L18TopicEdPill(title: c("我的项目", "My projects"), kind: .secondary, small: true) {
                     openPage("my-projects")
@@ -1186,8 +1269,10 @@ struct TopicEditorScreen: View {
             } else if live == "review" {
                 L18TopicEdTag(copy: c("审核中", "Under review"), icon: "clock", tone: .warn)
                 Spacer(minLength: CheinRadius.xs)
-                L18TopicEdPill(title: c("撤回", "Withdraw"), kind: .secondary) {
-                    if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
+                if CheinData.samplesAllowed {
+                    L18TopicEdPill(title: c("撤回", "Withdraw"), kind: .secondary) {
+                        if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
+                    }
                 }
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary) {
                     openPage("my-projects")
@@ -1314,7 +1399,7 @@ struct TopicEditorScreen: View {
                         go("normal")
                     } else {
                         closeSheet()
-                        report(c("故事流已保存", "Story flow saved"))
+                        report(c("已更新故事流", "Story flow updated"))
                     }
                 }
             }
@@ -1343,7 +1428,7 @@ struct TopicEditorScreen: View {
                 HStack(spacing: 0) {
                     Text(c("草稿", "Draft").text(lang))
                         .foregroundStyle(CheinColor.warning)
-                    Text(" · " + (form.saved == "saved" ? c("已存云端", "Saved to cloud") : c("已存本机", "Saved on this device")).text(lang))
+                    Text(" · " + (saveState.0).text(lang))
                         .foregroundStyle(CheinColor.textTertiary)
                 }
                 .font(.chein(.footnote))
@@ -1360,13 +1445,21 @@ struct TopicEditorScreen: View {
                     pickSrc = 0
                     openSheet(.image)
                 }
-                storyAdd(c("音频", "Audio"), "music.note") { addBlock(index, "audio") }
+                storyAdd(c("音频", "Audio"), "music.note") {
+                    focusBlock = nil
+                    audioChapter = audioChapter == chapter.id ? nil : chapter.id
+                }
                 storyAdd(c("玩法", "Games"), "sparkles") { addBlock(index, "game") }
                 storyAdd(c("分支", "Branch"), "arrow.triangle.branch") { addBlock(index, "branch") }
                 storyAdd(c("分割线", "Divider"), "minus") { addBlock(index, "divider") }
             }
             .padding(.horizontal, CheinRadius.xs * 2)
             .padding(.bottom, CheinSpace.side + 2)
+            if audioChapter == chapter.id {
+                chapterVoice(chapter, visible: sheet == .story || (sheet == nil && live == "step2"))
+                    .padding(.horizontal, CheinSpace.side + 4)
+                    .padding(.bottom, CheinRadius.s)
+            }
             Button { cycleCover(index) } label: {
                 ZStack(alignment: .topLeading) {
                     Group {
@@ -1455,7 +1548,7 @@ struct TopicEditorScreen: View {
             .padding(.top, CheinSpace.titleToContent + 2)
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle").font(.chein(.caption))
-                L18Label(copy: c("长按图片、音频、玩法、分支或分割线可拖动排序，拖到底部删除", "Long-press images, audio, games, branches or dividers to reorder; drag to bottom to delete"), style: .caption, color: CheinColor.textTertiary)
+                L18Label(copy: c("长按图片、玩法、分支或分割线可拖动排序，拖到底部删除", "Long-press images, games, branches or dividers to reorder; drag to bottom to delete"), style: .caption, color: CheinColor.textTertiary)
             }
             .foregroundStyle(CheinColor.textTertiary)
             .padding(.horizontal, CheinSpace.side + 4)
@@ -1526,29 +1619,8 @@ struct TopicEditorScreen: View {
                 .lineLimit(1...)
                 .accessibilityLabel(c("图片说明", "Image caption").text(lang))
         case "audio":
-            HStack(spacing: CheinRadius.xs + 2) {
-                Button {
-                    guard !holdAte else { return }
-                    form.chapters[ci].blocks[bi].playing.toggle()
-                    buzz.play(.light)
-                    report(form.chapters[ci].blocks[bi].playing ? c("正在预听", "Previewing") : c("已暂停", "Paused"))
-                } label: {
-                    Image(systemName: block.playing ? "pause.fill" : "play.fill")
-                        .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
-                        .background(CheinColor.primaryFill, in: Circle())
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                }
-                .buttonStyle(L18TopicEdPress(scale: 0.88))
-                .accessibilityLabel(c(block.playing ? "暂停" : "预听音频", block.playing ? "Pause" : "Preview audio").text(lang))
-                L18TopicEdWave(playing: block.playing)
-                Text("0:32")
-                    .font(.chein(.caption).monospacedDigit())
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            L18Label(copy: show(block.text.isEmpty ? "音频片段" : block.text), style: .caption, color: CheinColor.textTertiary)
+            // Older local drafts can contain a placeholder name, never an audio attachment.
+            L18Label(copy: c("此处没有音频文件。可在上方「音频」试录。", "No audio file attached. Use Audio above to try recording."), style: .caption, color: CheinColor.textTertiary)
         case "branch":
             L18Label(copy: show(block.text.isEmpty ? "写一个问题" : block.text), style: .subhead, weight: .semibold)
             VStack(spacing: CheinRadius.xs) {
@@ -1896,7 +1968,8 @@ struct TopicEditorScreen: View {
                     }
                 }
                 group {
-                    navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: show(form.audio.isEmpty ? "未上传" : form.audio), valueSet: !form.audio.isEmpty) { toggleAudio() }
+                    navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: c("暂未开放", "Not available yet"), valueSet: false) {}
+                        .disabled(true)
                     L18TopicEdSeparator()
                     navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: styleName(form.lookStyle), valueSet: true) { openSheet(.look) }
                     L18TopicEdSeparator()
@@ -1922,9 +1995,10 @@ struct TopicEditorScreen: View {
                     navRow(
                         icon: "gift",
                         title: c("线索与物品", "Clues and items"),
-                        sub: form.saved.isEmpty ? c("保存为主题后，才能在这里添加线索与物品。", "Save as a theme to add clues and items here.") : nil
+                        sub: usesLiveMedia ? c("暂未开放", "Not available yet") : nil
                     ) {
-                        if form.saved.isEmpty { saveDraft() } else { report(c("线索与物品：已有 2 条线索", "Clues and items: 2 clues so far")) }
+                        if usesLiveMedia { report(c("暂未开放", "Not available yet")) }
+                        else { report(c("线索与物品：已有 2 条线索", "Clues and items: 2 clues so far")) }
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
@@ -1938,7 +2012,7 @@ struct TopicEditorScreen: View {
     // MARK: live data (L18PublishData)
 
     private var catOrder: [String] {
-        guard let liveCats else { return Self.catOrder }
+        guard let liveCats else { return usesLiveMedia ? [] : Self.catOrder }
         return liveCats.map { String($0.id) }
     }
 
@@ -1960,11 +2034,12 @@ struct TopicEditorScreen: View {
             live = "signed-out"
             return
         }
+        if live == "signed-out" { live = "normal" }
         var rows: [L18PublishOption] = []
         if case .loaded(let loaded) = await data.l18Options(.topicCategories) { rows = loaded }
+        guard !Task.isCancelled, notebook?.current() == true else { return }
+        // A delayed or unavailable category list must not erase a restored selection.
         liveCats = rows
-        let keys: [String] = rows.map { String($0.id) }
-        form.cats = form.cats.filter { keys.contains($0) }
     }
 
     /// 发布主题 with live data: covers are real uploads (the sample cover sheet is the prototype only).
@@ -2039,7 +2114,8 @@ struct TopicEditorScreen: View {
             var stops: [L18TopicStop] = []
             for stop in chapter.nodes {
                 stops.append(L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
-                                          minutes: stop.visit > 0 ? stop.visit : 30))
+                                          minutes: stop.visit > 0 ? stop.visit : 30, selectedPlace: stop.selectedPlace,
+                                          selectedTemplate: stop.selectedTemplate))
             }
             chapters.append(L18TopicChapter(title: chapter.title, story: story, stops: stops,
                                             reward: chapter.opening || chapter.ending ? "" : chapter.reward.trimmingCharacters(in: .whitespacesAndNewlines)))
@@ -2067,9 +2143,19 @@ struct TopicEditorScreen: View {
     private func applyTopicSubmit(_ result: L18TopicSubmitResult) {
         switch result {
         case .review:
-            form.saved = "saved"
             live = "review"
+            form.realName = ""
+            form.idNo = ""
             buzz.play(.success)
+            if let savedEntry, let notebook {
+                do {
+                    try notebook.delete(savedEntry)
+                    self.savedEntry = nil
+                } catch {
+                    report(c("已提交审核，本机草稿清除未确认", "Submitted. Local removal unconfirmed."))
+                    return
+                }
+            }
             report(c("已提交审核", "Submitted for review"))
             return
         case .signedOut:
@@ -2357,10 +2443,9 @@ struct TopicEditorScreen: View {
                     areaField(c("主唱，三年前先走的人", "Lead singer, the one who left three years ago"), text: roleIdentityBinding, lines: 1)
                 }
                 labeled(c("声音", "Sound")) {
-                    HStack(spacing: CheinRadius.xs) {
-                        L18TopicEdPill(title: c("试听", "Preview audio"), kind: .secondary, small: true) { report(c("正在试听：温柔女声", "Previewing: Gentle female voice")) }
-                        L18TopicEdPill(title: c("用自己的声音录", "Record in your own voice"), kind: .secondary, small: true) { report(c("录音中，点一下停止", "Recording, tap to stop")) }
-                    }
+                    L18TopicVoiceControls(text: [role.name, role.identity, role.low, role.mid, role.high].joined(separator: "\n"),
+                                          notebook: notebook, visible: sheet == .role && roleEdit?.id == role.id)
+                        .id(role.id)
                 }
                 labeled(c("颜色", "Color")) {
                     HStack(spacing: CheinRadius.xs + 2) {
@@ -2503,6 +2588,13 @@ struct TopicEditorScreen: View {
 
     // MARK: chapter
 
+    private func chapterVoice(_ chapter: Chapter, visible: Bool) -> some View {
+        let text = chapter.story.trimmingCharacters(in: .whitespacesAndNewlines)
+        let script = text.isEmpty ? chapter.blocks.filter { $0.type == "text" }.map(\.text).joined(separator: "\n") : text
+        return L18TopicVoiceControls(text: chapter.title + "\n" + script, notebook: notebook, visible: visible)
+            .id(chapter.id)
+    }
+
     private var chapterSheet: some View {
         let chapter = chapterEdit ?? Chapter.fresh(id: "ch-new", title: "")
         return VStack(spacing: 0) {
@@ -2545,9 +2637,8 @@ struct TopicEditorScreen: View {
                     L18TopicEdSeparator()
                     toggleRow("flag", c("设为结局", "Set as ending"), isOn: editFlag(\.ending))
                     L18TopicEdSeparator()
-                    navRow(icon: "music.note", title: c("章节音频", "Chapter audio"), value: chapter.audio ? c("章节音频 · 48″", "Chapter audio · 48″") : c("添加音频", "Add audio"), valueSet: chapter.audio) {
-                        chapterEdit?.audio.toggle()
-                        report((chapterEdit?.audio ?? false) ? c("已添加章节音频", "Chapter audio added") : c("已移除", "Removed"))
+                    labeled(c("章节音频", "Chapter audio")) {
+                        chapterVoice(chapter, visible: sheet == .chapter && chapterEdit?.id == chapter.id)
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
@@ -2585,7 +2676,7 @@ struct TopicEditorScreen: View {
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
-                if let game = Self.games.first(where: { $0.title == node.game }) {
+                if let game = usesLiveMedia ? node.selectedTemplate.map(Self.personalGame) : Self.games.first(where: { $0.title == node.game }) {
                     Button { openSheet(.games) } label: {
                         gameLine(game, on: false, mark: nil)
                     }
@@ -2698,9 +2789,26 @@ struct TopicEditorScreen: View {
         .contentShape(Rectangle())
     }
 
+    private static func personalGame(_ template: L18TopicTemplate) -> GameItem {
+        GameItem(id: String(template.id), title: template.title, sub: template.detail, cat: "—",
+                 mins: template.minutes ?? 0, people: template.players, diff: "—", uses: 0,
+                 cover: gameCover(""), reference: template)
+    }
+
+    private func loadPersonalGames(_ query: String) async {
+        personalGames = []
+        guard usesLiveMedia, gameTab == 1, let data = CheinData.resolve(L18PublishData.self) else { return }
+        if !query.isEmpty { try? await Task.sleep(nanoseconds: 350_000_000) }
+        guard !Task.isCancelled else { return }
+        let result = await data.l18TopicTemplates(query)
+        guard !Task.isCancelled, gameTab == 1, query == gameQuery.trimmingCharacters(in: .whitespaces),
+              CheinData.resolve(L18PublishData.self) === data, case .loaded(let rows) = result else { return }
+        personalGames = rows.map(Self.personalGame)
+    }
+
     private var gamesSheet: some View {
         let query = gameQuery.trimmingCharacters(in: .whitespaces)
-        let list = Self.games.filter { game in
+        let list = usesLiveMedia ? (gameTab == 1 ? personalGames : []) : Self.games.filter { game in
             (gameTab == 0 || game.uses < 600) && (query.isEmpty || game.title.contains(query) || game.cat.contains(query) || (Self.english[game.title] ?? "").localizedCaseInsensitiveContains(query))
         }
         return VStack(spacing: 0) {
@@ -2715,18 +2823,22 @@ struct TopicEditorScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.xs + 2)
             searchField(c("搜索公共模板", "Search public templates"), text: $gameQuery)
+                .task(id: "\(gameTab):\(query)") { await loadPersonalGames(query) }
+                .onDisappear { personalGames = [] }
             sheetScroll {
                 if list.isEmpty {
                     L18TopicEdStateBox(icon: "magnifyingglass", title: c("暂无公共模板", "No public templates yet"), detail: c("换个关键词试试", "Try another keyword"))
                 } else {
                     ForEach(Array(list.enumerated()), id: \.element.id) { order, game in
                         Button {
+                            guard !usesLiveMedia || (gameTab == 1 && game.reference != nil) else { return }
                             nodeEdit?.game = game.title
+                            nodeEdit?.selectedTemplate = game.reference
                             buzz.play(.selection)
                             openSheet(.node)
                             report(c("已选用「\(game.title)」", "Using “\(Self.english[game.title] ?? game.title)”"))
                         } label: {
-                            gameLine(game, on: nodeEdit?.game == game.title, mark: gameTab == 0 ? c("公共", "Public") : c("我的", "Mine"))
+                            gameLine(game, on: usesLiveMedia ? nodeEdit?.selectedTemplate == game.reference : nodeEdit?.game == game.title, mark: gameTab == 0 ? c("公共", "Public") : c("我的", "Mine"))
                         }
                         .buttonStyle(L18TopicEdRowPress())
                         .accessibilityLabel(c("选用\(game.title)", "Use \(Self.english[game.title] ?? game.title)").text(lang))
@@ -2738,9 +2850,20 @@ struct TopicEditorScreen: View {
         }
     }
 
+    private func searchSubmittedPlace(_ request: UUID?) async {
+        let query = locQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let request, !query.isEmpty, usesLiveMedia, let data = CheinData.resolve(L18PublishData.self) else { return }
+        let result = await data.l18SearchPlaces(query)
+        guard !Task.isCancelled, request == placeSearch, query == locQuery.trimmingCharacters(in: .whitespacesAndNewlines),
+              CheinData.resolve(L18PublishData.self) === data, case .loaded(let rows) = result else { return }
+        var seen = Set<L18PublishPlace>()
+        searchedPlaces = rows.filter { $0.latitude != nil && $0.longitude != nil && seen.insert($0).inserted }
+            .map { Place(name: $0.name, addr: $0.address, result: $0) }
+    }
+
     private var locSheet: some View {
         let query = locQuery.trimmingCharacters(in: .whitespaces)
-        let list = Self.places.filter { query.isEmpty || $0.name.contains(query) || $0.addr.contains(query) || (Self.english[$0.name] ?? "").localizedCaseInsensitiveContains(query) }
+        let list = usesLiveMedia ? searchedPlaces : Self.places.filter { query.isEmpty || $0.name.contains(query) || $0.addr.contains(query) || (Self.english[$0.name] ?? "").localizedCaseInsensitiveContains(query) }
         return VStack(spacing: 0) {
             sheetHead(c("选择地点", "Choose a location"), back: true, onLeading: {
                 if nodeDirect { closeSheet() } else { openSheet(.node) }
@@ -2748,11 +2871,15 @@ struct TopicEditorScreen: View {
                 EmptyView()
             }
             searchField(c("搜索地点", "Search places"), text: $locQuery)
+                .onSubmit { if usesLiveMedia { searchedPlaces = []; placeSearch = UUID() } }
+                .onChange(of: locQuery) { _, _ in searchedPlaces = []; placeSearch = nil }
+                .task(id: placeSearch) { await searchSubmittedPlace(placeSearch) }
+                .onDisappear { searchedPlaces = []; placeSearch = nil }
             sheetScroll {
                 if list.isEmpty {
                     L18TopicEdStateBox(icon: "mappin.slash", title: c("没有找到这个地点", "Couldn't find this place"), detail: c("换个关键词试试", "Try another keyword"))
                 } else {
-                    ForEach(Array(list.enumerated()), id: \.element.addr) { order, place in
+                    ForEach(Array(list.enumerated()), id: \.element) { order, place in
                         Button { pickPlace(place) } label: {
                             HStack(spacing: CheinRadius.s) {
                                 Image(systemName: "mappin")
@@ -3335,7 +3462,7 @@ struct TopicEditorScreen: View {
                 ]
                 : [
                     L18MenuItem(id: "preview", title: c("预览", "Preview")),
-                    L18MenuItem(id: "draft", title: c("保存草稿", "Save draft")),
+                    L18MenuItem(id: "draft", title: c("保存到本机", "Save locally")),
                     L18MenuItem(id: "template", title: c("从模板开始", "Start from a template")),
                     L18MenuItem(id: "clear", title: c("清空本地草稿", "Clear local drafts"), destructive: true)
                 ]
@@ -3427,7 +3554,20 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(c("已取消发布", "Unpublished"))
         case .clearDraft:
-            cancelDraftSave()
+            if let savedEntry {
+                guard let notebook else { return }
+                do { try notebook.delete(savedEntry) }
+                catch {
+                    report(c("无法确认删除，请重新打开核对", "Deletion unconfirmed. Reopen to check."))
+                    return
+                }
+            }
+            savedEntry = nil
+            unconfirmed = false
+            undo = nil
+            undoSnap = []
+            undoRoles = nil
+            undoIdents = nil
             closeSheet()
             withAnimation(CheinMotion.push) { form = mode == .edit ? Draft.project() : Draft() }
             scrollTarget = "fabu-name"
@@ -3515,6 +3655,10 @@ struct TopicEditorScreen: View {
         for (index, chapter) in form.chapters.enumerated() where chapter.nodes.isEmpty {
             let title = chTitle(chapter, index)
             list.append(Issue(key: "chapters", label: c("\(title.zh) 还没有节点", "\(title.en) has no stops yet"), whereText: c("创作 · 章节", "Create · Chapter")))
+        }
+        if usesLiveMedia && form.requiresTemplateSelection {
+            list.append(Issue(key: "chapters", label: c("请重新选择节点玩法", "Reselect your stop games"),
+                              whereText: c("创作 · 章节", "Create · Chapters")))
         }
         if form.startDate.isEmpty { list.append(Issue(key: "dates", label: c("开始日期", "Start date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
         if form.endDate.isEmpty { list.append(Issue(key: "dates", label: c("结束日期", "End date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
@@ -3724,7 +3868,7 @@ struct TopicEditorScreen: View {
     private func askClear() {
         ask = L18Ask(
             title: c("清空本地草稿？", "Clear local drafts?"),
-            message: c("本机保存的内容会被清空，云端草稿不受影响。", "Content saved on this device will be cleared. Cloud drafts are not affected."),
+            message: c("只清除当前草稿和本次修改，其他本机及云端草稿不受影响。", "Clear only this draft and its edits. Other local and cloud drafts are unaffected."),
             confirm: c("清空", "Clear"),
             cancel: L18Copy.cancel,
             danger: true,
@@ -3743,32 +3887,61 @@ struct TopicEditorScreen: View {
         )
     }
 
-    private func cancelDraftSave() {
-        draftTask?.cancel()
-        draftTask = nil
-        if busy == "draft" { busy = nil }
+    private var localNotice: CheinCopy {
+        c("仅本机保存，不含实名和证件号。恢复后请重新选择节点玩法。", "Device only. ID details are excluded. Reselect stop games after restoring.")
     }
 
-    private func saveDraft(thenLeave: Bool = false) {
-        guard busy == nil else { return }
-        if sheet != nil || menu != nil {
+    private func openNotebook() {
+        guard !expired, notebook == nil, mode == .publish, state == "normal",
+              let data = CheinData.resolve(L18PublishData.self), data.l18SignedIn else { return }
+        guard let book = data.l18TopicNotebook() else {
+            report(c("本机保存不可用", "Local drafts unavailable"))
+            return
+        }
+        notebook = book
+        do {
+            recoverable = try book.entries()
+            offerRestore = !recoverable.isEmpty
+        } catch {
+            report(c("本机草稿暂时无法读取，原稿未改动", "Local drafts unavailable. No changes made."))
+        }
+    }
+
+    private func restore(_ entry: L18TopicNotebook.Entry) {
+        guard let notebook, let rows = try? notebook.entries(), rows.contains(entry) else {
+            report(c("草稿状态已变化，请重新打开核对", "Draft status changed. Reopen to check."))
+            return
+        }
+        form = entry.draft
+        seq = entry.sequence
+        savedEntry = entry
+        recoverable = []
+        report(localNotice)
+    }
+
+    @discardableResult private func saveDraft(asCopy: Bool = false, thenLeave: Bool = false) -> Bool {
+        guard let notebook, busy == nil, !mediaUploading, live != "submitting", live != "review" else {
+            report(c("暂时无法保存，请保留页面", "Cannot save now. Keep this editor open."))
+            return false
+        }
+        do {
+            savedEntry = try notebook.save(form, sequence: seq, replacing: asCopy ? nil : savedEntry)
+            unconfirmed = false
             closeSheet()
-        }
-        let snapshot = form
-        withAnimation(CheinMotion.glass) { busy = "draft" }
-        draftTask = Task { @MainActor [origin = live] in
-            try? await Task.sleep(nanoseconds: 900_000_000)
-            guard !Task.isCancelled else { return }
-            draftTask = nil
-            withAnimation(CheinMotion.glass) { busy = nil }
-            guard live == origin, form == snapshot else { return }
             buzz.play(.success)
-            form.saved = "saved"
             baseline = form
-            if thenLeave { return leave() }
-            go("draft")
-            report(c("已保存草稿", "Draft saved"))
+            report(c("已存本机，不含实名和证件号", "Saved locally without ID details"))
+            if thenLeave { leave() }
+            return true
+        } catch L18TopicNotebook.Failure.conflict {
+            offerCopy = true
+        } catch L18TopicNotebook.Failure.limit {
+            report(c("本机草稿最多八份，请清理旧稿或缩短内容", "Up to eight drafts. Delete an old draft or shorten this one."))
+        } catch {
+            report(c("本机保存未确认，请勿退出", "Save unconfirmed. Keep this editor open."))
         }
+        unconfirmed = true
+        return false
     }
 
     /// A button that shows a spinner for a moment (`data-busy`), then lands with a success haptic.
@@ -3977,7 +4150,7 @@ struct TopicEditorScreen: View {
             report(c("请填写节点名称", "Enter a node name"))
             return
         }
-        if node.game.isEmpty { node.game = Self.games[0].title }
+        if node.game.isEmpty && !usesLiveMedia { node.game = Self.games[0].title }
         guard form.chapters.indices.contains(nodeChapter) else { return }
         closeSheet()
         if nodeIndex < 0 {
@@ -4015,12 +4188,14 @@ struct TopicEditorScreen: View {
     }
 
     private func pickPlace(_ place: Place) {
+        guard !usesLiveMedia || (place.result != nil && searchedPlaces.contains(place)) else { return }
         buzz.play(.selection)
         if nodeDirect {
             guard form.chapters.indices.contains(nodeChapter), form.chapters[nodeChapter].nodes.indices.contains(nodeIndex) else { return }
             let old = form.chapters[nodeChapter].nodes[nodeIndex].name
             form.chapters[nodeChapter].nodes[nodeIndex].name = place.name
             form.chapters[nodeChapter].nodes[nodeIndex].addr = place.addr
+            form.chapters[nodeChapter].nodes[nodeIndex].selectedPlace = place.result
             for bi in form.chapters[nodeChapter].blocks.indices where form.chapters[nodeChapter].blocks[bi].type == "game" && form.chapters[nodeChapter].blocks[bi].node == old {
                 form.chapters[nodeChapter].blocks[bi].node = place.name
             }
@@ -4032,6 +4207,7 @@ struct TopicEditorScreen: View {
         }
         if nodeEdit?.name.isEmpty != false { nodeEdit?.name = place.name }
         nodeEdit?.addr = place.addr
+        nodeEdit?.selectedPlace = place.result
         openSheet(.node)
     }
 
@@ -4143,7 +4319,6 @@ struct TopicEditorScreen: View {
         }
         var block = Block(id: nid("b"), type: type, text: "", node: "", playing: false, img: 0)
         if type == "branch" { block.text = "往哪边走？" }
-        if type == "audio" { block.text = "钟声采样.m4a" }
         if type == "game" { block.node = form.chapters[index].nodes[0].name }
         if type == "image" { block.img = form.chapters[index].blocks.count }
         withAnimation(CheinMotion.pop) { form.chapters[index].blocks.append(block) }
@@ -4209,17 +4384,6 @@ struct TopicEditorScreen: View {
             form.cats.append(key)
         }
         buzz.play(.selection)
-        markDirty()
-    }
-
-    private func toggleAudio() {
-        if form.audio.isEmpty {
-            form.audio = "老城厢钟声.mp3"
-            report(c("已上传主题配乐", "Theme music uploaded"))
-        } else {
-            form.audio = ""
-            report(c("已移除", "Removed"))
-        }
         markDirty()
     }
 
@@ -4626,7 +4790,7 @@ struct TopicEditorScreen: View {
 }
 
 extension TopicEditorScreen {
-    struct Draft: Equatable {
+    struct Draft: Equatable, Codable {
         var name = ""
         var color = ""
         var desc = ""
@@ -4640,8 +4804,8 @@ extension TopicEditorScreen {
         var playMode = 1
         var castOn = false
         var castNamed = true
-        var idents: [Ident] = [Ident(id: "i1", name: "记者", note: "来调查钟楼停摆的真相")]
-        var cast: [Role] = Role.samples
+        var idents: [Ident] = []
+        var cast: [Role] = []
         var lookPreset = ""
         var lookStyle = 0
         var lookPalette = 0
@@ -4666,6 +4830,52 @@ extension TopicEditorScreen {
         var idNo = ""
         var saved = ""
 
+        // No identity fields, submission state, template reader scope or media playback state.
+        private enum CodingKeys: String, CodingKey {
+            case name, color, desc, plot, cats, coverV, coversH, audio, playMode, castOn, castNamed, idents, cast
+            case lookPreset, lookStyle, lookPalette, foreshadow, passRule, square, club, hours, nextStop, chapters
+            case mapSelection, tickets, startDate, endDate, recruitDate, merchantOpen, clubInvite, teamOn, teamWhen, teamMax
+        }
+
+        var localSnapshot: Draft {
+            var copy = self
+            copy.realName = ""
+            copy.idNo = ""
+            copy.saved = ""
+            for ci in chapters.indices {
+                for ni in chapters[ci].nodes.indices where chapters[ci].nodes[ni].selectedTemplate != nil {
+                    copy.chapters[ci].nodes[ni].selectedTemplate = nil
+                }
+                for bi in chapters[ci].blocks.indices where chapters[ci].blocks[bi].playing {
+                    copy.chapters[ci].blocks[bi].playing = false
+                }
+            }
+            return copy
+        }
+
+        var requiresTemplateSelection: Bool {
+            chapters.contains { $0.nodes.contains { !$0.game.isEmpty && $0.selectedTemplate == nil } }
+        }
+
+        @MainActor var canRestore: Bool {
+            guard TopicEditorScreen.hours.indices.contains(hours), TopicEditorScreen.nextStops.indices.contains(nextStop),
+                  TopicEditorScreen.paletteNames.indices.contains(lookPalette), lookStyle >= 0,
+                  cast.allSatisfy({ $0.color >= 0 }), (1...2).contains(playMode) else { return false }
+            for media in coversH + [coverV, audio] where media.contains("://") {
+                guard let url = URLComponents(string: media), url.user == nil, url.password == nil,
+                      url.query == nil, url.fragment == nil else { return false }
+            }
+            return chapters.allSatisfy { chapter in
+                chapter.nodes.allSatisfy { stop in
+                    guard (0...9).contains(stop.photos) else { return false }
+                    guard let place = stop.selectedPlace else { return true }
+                    guard let latitude = place.latitude, let longitude = place.longitude else { return false }
+                    return L18PublishPlace(name: place.name, address: place.address,
+                                           latitude: latitude, longitude: longitude) == place
+                }
+            }
+        }
+
         static func step2() -> Draft {
             var draft = Draft()
             draft.chapters = [Chapter.fresh(id: "ch-step", title: "第一章")]
@@ -4674,6 +4884,8 @@ extension TopicEditorScreen {
 
         static func project() -> Draft {
             var draft = Draft()
+            draft.idents = [Ident(id: "i1", name: "记者", note: "来调查钟楼停摆的真相")]
+            draft.cast = Role.samples
             draft.name = "城市线索路线"
             draft.desc = "沿着城市年轮，找到建筑细节与街区故事。4 小时 · 6 个节点，跟着线索走完整条路线。"
             draft.plot = "钟楼在 1937 年停摆，年份藏在老城厢的门牌里。"
@@ -4699,7 +4911,7 @@ extension TopicEditorScreen {
         }
     }
 
-    struct Chapter: Identifiable, Equatable {
+    struct Chapter: Identifiable, Equatable, Codable {
         var id: String
         var title: String
         var story: String
@@ -4743,7 +4955,10 @@ extension TopicEditorScreen {
         }
     }
 
-    struct Stop: Identifiable, Equatable {
+    struct Stop: Identifiable, Equatable, Codable {
+        private enum CodingKeys: String, CodingKey {
+            case id, name, addr, game, desc, visit, radius, photos, mapPoint, selectedPlace
+        }
         var id: String
         var name: String
         var addr: String
@@ -4753,18 +4968,21 @@ extension TopicEditorScreen {
         var radius: Int
         var photos: Int
         var mapPoint: CGPoint? = nil
+        var selectedPlace: L18PublishPlace? = nil
+        var selectedTemplate: L18TopicTemplate? = nil
     }
 
-    struct Block: Identifiable, Equatable {
+    struct Block: Identifiable, Equatable, Codable {
+        private enum CodingKeys: String, CodingKey { case id, type, text, node, img }
         var id: String
         var type: String
         var text: String
         var node: String
-        var playing: Bool
+        var playing: Bool = false
         var img: Int
     }
 
-    struct Ticket: Identifiable, Equatable {
+    struct Ticket: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var price: Int
@@ -4775,7 +4993,7 @@ extension TopicEditorScreen {
         var note: String
     }
 
-    struct Role: Identifiable, Equatable {
+    struct Role: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var identity: String
@@ -4790,14 +5008,14 @@ extension TopicEditorScreen {
         ]
     }
 
-    struct Ident: Identifiable, Equatable {
+    struct Ident: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var note: String
     }
 
-    struct Place: Equatable { var name: String; var addr: String }
-    struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int; var cover: String }
+    struct Place: Hashable { var name: String; var addr: String; var result: L18PublishPlace? = nil }
+    struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int; var cover: String; var reference: L18TopicTemplate? = nil }
     struct Issue: Identifiable { var id: String { key + label.zh }; var key: String; var label: CheinCopy; var whereText: CheinCopy }
     struct Preset { var id: String; var name: String; var en: String; var style: Int; var palette: Int }
 

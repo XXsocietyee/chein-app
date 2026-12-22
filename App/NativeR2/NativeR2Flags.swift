@@ -19,5 +19,5 @@ enum NativeR2Flags {
     /// Story route page, reader and in-place stage result.
     static var storyFlow: Bool { isEnabled("nativeR2.storyFlow") }
     /// Native game shell and the six kit templates (games A and B).
-    static var games: Bool { isEnabled("nativeR2.games") }
+    static var games: Bool { PlayClientCapabilities.nativeGamesEnabled }
 }

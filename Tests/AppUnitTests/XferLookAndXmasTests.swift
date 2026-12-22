@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 import SwiftUI
 import CoreLocation
@@ -229,6 +230,53 @@ import CoreLocation
         let wgs = XmasMapDatum.forDisplay(XmasHuntCatalog(datum: "wgs84", cities: catalog.cities))
         XCTAssertEqual(wgs.localized(for: en).cities[0].trees[0].name, "Plaza 66")
         XCTAssertEqual(wgs.localized(for: en).cities[0].routes[0].start.how, "Metro")
+    }
+
+    func testBundledShanghaiRouteAsSignedPreviewDoesNotAwardProgress() throws {
+        let catalog = try XmasHuntCatalog.decode(Data(contentsOf: XCTUnwrap(XmasHuntCatalogSource.bundledURL())))
+        XCTAssertEqual(catalog.datum, "gcj02")
+        let city = try XCTUnwrap(catalog.cities.first { $0.id == "sh" })
+        let route = try XCTUnwrap(city.routes.first { $0.id == "sh-a" })
+        let topic = try XCTUnwrap(route.topicId)
+        let stops = try route.stops.map { id in try XCTUnwrap(city.trees.first { $0.id == id }) }
+        XCTAssertEqual(stops.count, 7)
+        // Only the catalogue is real. Node numbers, radii, version and signing key are private to this test.
+        var stations = [[String: Any]](), nodes = [[String: Any]]()
+        for (index, tree) in stops.enumerated() {
+            let point = ["lat": tree.lat, "lng": tree.lng, "unlockRadiusM": 30.0, "accuracyMaxM": 15.0]
+            let trigger: [String: Any] = ["triggerMode": "gps", "nonSequential": false, "geo": point]
+            stations.append(["nodeId": index + 1, "task": "game.walk@1", "before": tree.name, "after": "", "trigger": trigger])
+            nodes.append(["nodeId": index + 1, "latitude": tree.lat, "longitude": tree.lng, "done": false])
+        }
+        let chapter: [String: Any] = ["id": 1, "stations": stations]
+        let theme = try JSONSerialization.data(withJSONObject: [
+            "topicId": topic, "contentVersion": "p1", "style": "STARDUST", "chapters": [chapter]
+        ] as [String: Any])
+        let asset: [String: Any] = ["path": "theme.json", "tier": "base", "required": true,
+            "size": theme.count, "sha256": SHA256.hash(data: theme).map { String(format: "%02x", $0) }.joined()]
+        let manifest = try JSONSerialization.data(withJSONObject: [
+            "id": route.id, "semver": "1.0.0", "schemaVersion": 1, "minAppVersion": "1.0.0",
+            "locales": ["zh-Hans"], "ageRating": "12+", "capabilities": ["theme.runtime@1", "game.walk@1"],
+            "previewPack": true, "offlineTier": "base", "signer": "preview", "assets": [asset]
+        ] as [String: Any])
+        let key = Curve25519.Signing.PrivateKey()
+        let envelope = try JSONSerialization.data(withJSONObject: [
+            "manifest": manifest.base64EncodedString(), "signature": key.signature(for: manifest).base64EncodedString()
+        ])
+        let package = try QuestPackage.verify(envelope, trustedKeys: ["preview": key.publicKey.rawRepresentation],
+            appVersion: "1.0", capabilities: Set(PlayClientCapabilities.tokens), assets: ["theme.json": theme])
+        let runtime = try QuestRuntime(package: package, id: route.id, version: "1.0.0", preview: true)
+        let response = try JSONSerialization.data(withJSONObject: ["topicId": topic, "publishedConfigVersion": 1,
+            "look": ["style": "STARDUST"], "playable": true, "nodes": nodes] as [String: Any])
+        let snapshot = try PlaySnapshot(scope: .topic(topic), result: JSONDecoder().decode(PlayNodesResult.self, from: response))
+        for (index, tree) in stops.enumerated() {
+            let step = try XCTUnwrap(runtime.step(nodeID: index + 1, in: snapshot))
+            XCTAssertEqual(step.text, tree.name)
+            XCTAssertEqual(step.task, "game.walk@1")
+            let hint = step.trigger?.hint(in: snapshot, method: .gps, attempts: 0, nextNodeID: 1)
+            XCTAssertEqual(hint, index == 0 ? .refused(.invalidLocation) : .refused(.outOfOrder))
+        }
+        XCTAssertFalse(snapshot.visibleNodes.contains(where: snapshot.isDone))
     }
 
     func testBundledCatalogHasEnglishForEveryObject() throws {

@@ -250,9 +250,13 @@ struct PlayThemeMusicKey: Equatable {
         guard let snapshot = model.snapshot, let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID else { return nil }
         return snapshot.visibleNodes.first(where: { $0.id == id })
     }
+    private var playVisitID: String {
+        let result = model.snapshot?.result
+        return "\(model.identity ?? "")|\(result?.topicID ?? 0)|\(result?.teamID ?? 0)|\(result?.routeState?.sessionID ?? 0)|\(result?.contentVersion ?? "")"
+    }
     private var guideContext: AIGuideContext {
         AIGuideContext(surface: .play, place: nil, stop: guideStop?.name, nodeKind: guideStop?.npc == nil ? nil : "shop",
-                       weather: AIGuideWeatherMapping.weather(nil))
+                       weather: nil)
     }
     private var presentationLayer: some View {
         navigationLayer
@@ -272,8 +276,8 @@ struct PlayThemeMusicKey: Equatable {
                         scope: scope,
                         titleKey: playChannelTitleKey,
                         accessibilityID: "ingame.channel.play.entry",
-                        reloadTrigger: model.snapshot?.result.teamID ?? 0
-                    )
+                        reloadTrigger: playVisitID
+                    ).id(playVisitID)
                 }
             }
         }
@@ -311,7 +315,7 @@ struct PlayThemeMusicKey: Equatable {
             if let playerModel { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel).cyPushedChrome(domain: screenDomain) }
         }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
-        .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
+        .modifier(PlayGuideJournalFeed(scope: playVisitID, journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
         .modifier(PlayContactReader(
             currentNodeID: model.snapshot.flatMap { PlayTaskSummaryPresentation(snapshot: $0).currentNodeID },
             active: model.hasCurrentMediaSnapshot && model.snapshot != nil,
@@ -372,7 +376,7 @@ struct PlayThemeMusicKey: Equatable {
         presentationLayer
         // fix/1128c-ai-weather: story weather (SURVIVAL look) or live weather + weather events over the play scene.
         .modifier(PlaySceneWeather(topicID: model.snapshot?.result.topicID, latitude: sceneWeatherPoint?.latitude,
-                                   longitude: sceneWeatherPoint?.longitude, look: themeFacts?.look))
+                                   longitude: sceneWeatherPoint?.longitude, look: themeFacts?.look, journal: guideJournal, scope: playVisitID))
         .modifier(PlayNightHintOverlay(receipt: model.reward))
         .modifier(PlayFlyScoreOverlay(receipt: model.reward))
         .modifier(PlayCouponToastOverlay(receipt: model.reward, snapshot: model.snapshot))
@@ -479,7 +483,8 @@ struct PlayThemeMusicKey: Equatable {
         if phase == .ended { cityLocation.stop() }
     }
     private var sceneWeatherPoint: (latitude: Double, longitude: Double)? {
-        PlaySceneWeather.point(model.snapshot?.result.nodes ?? [])
+        if let guideStop, let point = PlaySceneWeather.point([guideStop]) { return point }
+        return PlaySceneWeather.point(model.snapshot?.visibleNodes ?? [])
     }
     private var themeFacts: PlayThemePresentationFacts? {
         PlayThemePresentationFacts.resolve(result: model.snapshot?.result, reader: themeReader)
@@ -1118,7 +1123,7 @@ struct PlayThemeMusicKey: Equatable {
                 if let scope = playChannelScope, hudStop != nil {
                     InGameChannelToolbarButton(scope: scope, titleKey: playChannelTitleKey,
                                                accessibilityID: "ingame.channel.play.entry",
-                                               reloadTrigger: model.snapshot?.result.teamID ?? 0)
+                                               reloadTrigger: playVisitID).id(playVisitID)
                 }
             },
             panel: { cityRunPanel }, look: themeFacts?.look)
@@ -1372,7 +1377,7 @@ struct PlayThemeMusicKey: Equatable {
                             if let scope = playChannelScope {
                                 InGameChannelToolbarButton(scope: scope, titleKey: playChannelTitleKey,
                                                            accessibilityID: "ingame.channel.play.entry",
-                                                           reloadTrigger: model.snapshot?.result.teamID ?? 0)
+                                                           reloadTrigger: playVisitID).id(playVisitID)
                             }
                         })
         } else {
@@ -2296,7 +2301,7 @@ struct PlayThemeMusicKey: Equatable {
             if model.snapshot?.isStoryLocked(node) == true {
                 CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                     .accessibilityLabel(Text("playFree.story.locked.a11y"))
-            } else if let body = node.storyText ?? node.description {
+            } else if let snapshot = model.snapshot, let body = QuestRuntime.liveStation(nodeID: node.id, in: snapshot)?.story {
                 Text(verbatim: body)
                     .cyText(.body)
                     .foregroundStyle(palette.textSecondary)
@@ -3259,16 +3264,26 @@ struct PlayLeadGatherAvatars: View {
     @ObservedObject var session: AppSession
     let scope: PlaySessionScope
     let nodeID: Int
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
+    // UI line: the L19 kit sheet (L19LiveKitSheet) owns the navigation root and the leading close.
     var body: some View {
-        Group {
-            if let model = session.playExperience(for: scope) {
+        let provider = session.playNativeDeviceProvider
+        return Group {
+            if let model = session.playExperience(for: scope), let snapshot = model.snapshot,
+               let live = QuestRuntime.liveStation(nodeID: nodeID, in: snapshot), !live.locked {
+                let configuration = try? PlayStillnessConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null)
                 PlayExperienceNodeView(nodeID: nodeID, model: model,
                     device: session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
                     advanced: session.playAdvanced(scope: scope, nodeID: nodeID, topicID: model.snapshot?.result.topicID, lifetime: model.makeInteractionLifetime()),
-                    stillness: nil,
+                    stillness: configuration.flatMap {
+                        session.playStillness(scope: scope, nodeID: nodeID, configuration: $0, lifetime: model.makeInteractionLifetime())
+                    },
                     preference: session.playPreference(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
-                    journey: nil, narrative: nil, shopNPC: nil,
+                    journey: session.journeyCheck(scope: scope, topicID: snapshot.result.topicID, nodeID: nodeID),
+                    narrative: session.journeyNarrative(scope: scope, topicID: snapshot.result.topicID, query: .questions(nodeID: nodeID)),
+                    shopNPC: session.shopNPCNodeHost(scope: scope, nodeID: nodeID, runtime: model),
                     mediaScope: session.platformConsumers.scope,
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
@@ -3278,7 +3293,13 @@ struct PlayLeadGatherAvatars: View {
             }
         }
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
-        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))
-        .onDisappear { session.playNativeDeviceProvider.cancel() }
+        .modifier(PlayNativeDeviceSheets(provider: provider))
+        .id(session.sessionRevision)
+        .privacySensitive()
+        .onChange(of: session.sessionRevision) { _, _ in dismiss() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background || (phase != .active && !provider.authorizationInFlight) { provider.cancel() }
+        }
+        .onDisappear { provider.cancel() }
     }
 }

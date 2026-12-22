@@ -41,22 +41,22 @@ import UIKit
     func testManualMerchantRetryStillReadsOnlyMerchantAndRetainedButtonCannotActInBackground() async throws {
         let r = try PlaceReadLifetimeRig(), scene = try HostedNavigationSceneWindow(); defer { scene.retire() }
         r.wire.merchantStatus = 503; mount(r, window: scene.window); try await open(r, window: scene.window)
-        try await eventually { self.find("roam.merchant.retry", in: scene.window) != nil }
+        try await eventually(scrolling: scene.window) { self.find("roam.merchant.retry", in: scene.window) != nil }
         let oldButton = try XCTUnwrap(find("roam.merchant.retry", in: scene.window))
         r.phase = .background; try await settle(); activate(oldButton); try await settle()
         XCTAssertEqual(r.wire.nodeCount, 1); XCTAssertEqual(r.wire.merchantCount, 1)
         r.phase = .active
-        try await eventually { r.wire.merchantCount == 2 && self.find("roam.merchant.retry", in: scene.window) != nil }
+        try await eventually(scrolling: scene.window) { r.wire.merchantCount == 2 && self.find("roam.merchant.retry", in: scene.window) != nil }
         activate(oldButton); try await settle()
         XCTAssertEqual(r.wire.merchantCount, 2, "Old visit cannot retry after foreground ABA")
         r.wire.merchantStatus = 200; try await tap("roam.merchant.retry", in: scene.window)
-        try await eventually { self.find("roamFeaturedActivity.open", in: scene.window) != nil }
+        try await eventually(scrolling: scene.window) { self.find("roamFeaturedActivity.open", in: scene.window) != nil }
         XCTAssertEqual(r.wire.nodeCount, 2); XCTAssertEqual(r.wire.merchantCount, 3)
     }
     func testHeldExplicitMerchantRetryCannotPaintAfterBackground() async throws {
         let r = try PlaceReadLifetimeRig(), scene = try HostedNavigationSceneWindow(); defer { scene.retire() }
         r.wire.merchantStatus = 503; mount(r, window: scene.window); try await open(r, window: scene.window)
-        try await eventually { self.find("roam.merchant.retry", in: scene.window) != nil }
+        try await eventually(scrolling: scene.window) { self.find("roam.merchant.retry", in: scene.window) != nil }
         r.wire.merchantStatus = 200; r.wire.holdNext = .merchant
         try await tap("roam.merchant.retry", in: scene.window); try await eventually { r.wire.pending != nil }
         XCTAssertEqual(r.wire.nodeCount, 1); XCTAssertEqual(r.wire.merchantCount, 2)
@@ -64,7 +64,7 @@ import UIKit
         r.wire.finish(); try await settle()
         XCTAssertNil(find("roamFeaturedActivity.open", in: scene.window)); XCTAssertEqual(r.wire.requests.count, 3)
         r.phase = .active
-        try await eventually { r.wire.nodeCount == 2 && r.wire.merchantCount == 3 && self.find("roamFeaturedActivity.open", in: scene.window) != nil }
+        try await eventually(scrolling: scene.window) { r.wire.nodeCount == 2 && r.wire.merchantCount == 3 && self.find("roamFeaturedActivity.open", in: scene.window) != nil }
     }
     func testAcceptedFeaturedChildSurvivesCoverAndForegroundWithoutHiddenParentRead() async throws {
         let r = try PlaceReadLifetimeRig(), scene = try HostedNavigationSceneWindow(); defer { scene.retire() }
@@ -118,8 +118,12 @@ import UIKit
         try await eventually { hostedPresented(window.rootViewController) != nil }
     }
     private func settle() async throws { try await Task.sleep(for: .milliseconds(150)) }
-    private func eventually(_ ready: () -> Bool) async throws {
-        for _ in 0..<150 { if ready() { return }; try await Task.sleep(for: .milliseconds(20)) }
+    private func eventually(scrolling window: UIWindow? = nil, _ ready: () -> Bool) async throws {
+        for _ in 0..<150 {
+            if ready() { return }
+            if let window { scroll(window) }
+            try await Task.sleep(for: .milliseconds(20))
+        }
         XCTFail("Original place detail did not settle" + " " + hostedDiagnostics()); throw APIError.notConfigured
     }
     private func activate(_ target: NSObject) {

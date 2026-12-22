@@ -875,6 +875,11 @@ public enum ChinaReviewedRouteCapability {
            TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base) { return }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
            TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: base) { return }
+        #if DEBUG
+        if TestHostOnlyRouteAdmission.admitsStudioRequest(request) { return }
+        #endif
+        if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
+           TestHostOnlyRouteAdmission.admitsTeamChannelRead(request, baseURL: base) { return }
         guard admitsChinaProductionCall(url) else { throw APIError.notConfigured }
     }
 

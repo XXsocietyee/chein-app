@@ -28,6 +28,8 @@ public enum ProjectEditUnknownFields {
 
     public static func applyNode(_ row: inout [String: ProjectEditJSON], from node: ProjectEditNode, editing: Bool) {
         for (key, value) in node.localMetadata {
+            // The chosen template is referenced by ID. Its private editor snapshot is never a node field.
+            if key == "templateInfo" || key == "advancedConfigJson" { continue }
             if row[key] != nil || nodeWritten.contains(key) || key.hasPrefix("_") { continue }
             if key == "id" && !editing { continue }
             row[key] = value
