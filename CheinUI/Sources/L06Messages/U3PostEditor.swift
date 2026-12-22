@@ -405,7 +405,7 @@ struct U3PostFoot: View {
     let options: () -> Void
     let publish: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
+    @State var taps = 0
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -577,7 +577,7 @@ struct U3PostDraftsSheet: View {
 struct U3PostTopicSheet: View {
     let pick: (String) -> Void
     let close: () -> Void
-    @State private var custom = ""
+    @State var custom = ""
     @Environment(\.cheinLang) private var lang
 
     var body: some View {

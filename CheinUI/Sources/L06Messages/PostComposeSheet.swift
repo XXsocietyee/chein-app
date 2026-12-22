@@ -557,8 +557,7 @@ struct PostComposeView: View {
     private var title: CheinCopy {
         if phase == "review" { return CheinCopy(zh: "已提交", en: "Submitted") }
         if phase == "success" { return CheinCopy(zh: "已发布", en: "Published") }
-        if editing { return CheinCopy(zh: "编辑帖文", en: "Edit post") }
-        return CheinCopy(zh: "新建帖文", en: "New post")
+        return U3PostEditorLayout.title(editing: editing)
     }
 
     private var guidelineMessage: String {
