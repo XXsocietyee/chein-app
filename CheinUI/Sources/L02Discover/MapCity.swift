@@ -1077,7 +1077,11 @@ struct L02CityPicker: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .lineLimit(1)
                         Spacer(minLength: CheinSpace.side)
-                        // The group title already names the initial; the row keeps only the ink ✓ on the current city.
+                        // `.cell .val`: the city's initial in ink3, then the ink ✓ on the current city.
+                        Text(city.letter)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinPaper.ink3)
+                            .accessibilityHidden(true)
                         if city.zh == session.city.zh {
                             Image(systemName: "checkmark")
                                 .font(.chein(.body, weight: .semibold))

@@ -255,7 +255,12 @@ struct CheckoutSuccessView: View {
                     separator: true,
                     action: { store.go(CheinLink.to("order-list")) }
                 )
-                // 参与人 and 集合点 are on the ticket above: the order keeps its number and the amount.
+                L11KVRow(title: t("参与人", "Guest"), value: names, separator: true, action: {
+                    store.go(CheinLink.to("participant-pick"))
+                })
+                L11KVRow(title: t("集合点", "Meet at"), value: activity.meeting.text(lang), separator: true, action: {
+                    store.go(CheinLink.to("roam-map"))
+                })
             }
         }
     }
@@ -267,7 +272,9 @@ struct CheckoutSuccessView: View {
                 CheinPaperRow(t("和队友一起出发", "Go with teammates"), titleWeight: .semibold, action: {
                     store.go(CheinLink.to("team-create"))
                 }) { CheinPaperLeadIcon("person.2.fill") }
-                // 添加到日历 removed: the page knows no start date, and a toast alone added nothing.
+                CheinPaperRow(t("添加到日历", "Add to Calendar"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("已添加到日历", "Added to Calendar"))
+                }) { CheinPaperLeadIcon("calendar") }
                 CheinPaperRow(t("分享给朋友", "Share with friends"), separator: 70, titleWeight: .semibold, action: {
                     store.openShare()
                 }) { CheinPaperLeadIcon("square.and.arrow.up") }

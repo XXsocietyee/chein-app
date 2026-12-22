@@ -1638,17 +1638,6 @@ struct ClubTransferPage: View {
 
     static func canTransfer(selected: Int?) -> Bool { selected != nil }
 
-    /// The confirmation names the club, the person and what moves with it, and says withdrawing works until they accept.
-    static func confirmCopy(club: CheinCopy, person: CheinCopy) -> (title: CheinCopy, message: CheinCopy) {
-        (
-            CheinCopy(zh: "把「\(club.zh)」转让给\(person.zh)？", en: "Transfer “\(club.en)” to \(person.en)?"),
-            CheinCopy(
-                zh: "俱乐部的收入与结算账户一并转交。对方确认前可以撤回，确认后不能撤回。",
-                en: "The club's income and payout account move with it. You can withdraw it until they accept. After that it can't be undone."
-            )
-        )
-    }
-
     private var chosen: CheinCopy { people[selected ?? 0].0 }
     private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer club manager") }
 
@@ -1803,10 +1792,10 @@ struct ClubTransferPage: View {
 
     private func ask() {
         guard selected != nil else { return }
-        let copy = Self.confirmCopy(club: L08Data.bund.name, person: chosen)
+        let name = chosen
         pop = L08Dialog(
-            title: copy.title,
-            message: copy.message,
+            title: CheinCopy(zh: "把俱乐部转让给\(name.zh)？", en: "Transfer the club to \(name.en)?"),
+            message: CheinCopy(zh: "对方确认后立即生效，不能撤回。", en: "Takes effect once they confirm. Can't be undone."),
             confirmTitle: CheinCopy(zh: "确认转让", en: "Confirm transfer"),
             cancelTitle: L08Strings.cancel,
             destructive: true,
@@ -2021,19 +2010,22 @@ struct ClubAIPlanPage: View {
         #endif
     }
 
-    /// Results first (U3 12-22): the form collapses to one line (the idea and 换个想法), the plans follow, and one grey
-    /// line says they are AI-made.
+    /// 两份方案 first, one grey line that says they are AI-made, the plans, then 换个想法 at the end (approved HTML).
     private var result: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                collapsedForm
-                    .l08OpRise(0)
-                L08OpGroupTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"), top: CheinRadius.s)
+                L08OpGroupTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"), top: CheinSpace.side)
                 L08Foot(copy: Self.aiNote)
                 ForEach(Array(shownPlans.enumerated()), id: \.offset) { index, item in
                     planCard(item)
-                        .l08OpRise(index + 1)
+                        .l08OpRise(index)
                 }
+                L08OpPill(title: CheinCopy(zh: "换个想法", en: "Try another idea"), haptic: .light, outlined: true) {
+                    withAnimation(CheinMotion.push) { phase = "normal" }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs)
+                .l08OpRise(shownPlans.count)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -2043,30 +2035,6 @@ struct ClubAIPlanPage: View {
 
     /// 存草稿 only without live data (no plan-draft store exists); 用这份发布 opens the real publish flow everywhere.
     static func offersDraft(live: Bool) -> Bool { !live }
-
-    /// The idea that made these plans on one line, with 换个想法 back to the form (the idea is kept).
-    private var collapsedForm: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            Text(idea.trimmingCharacters(in: .whitespacesAndNewlines))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinPaper.ink2)
-                .truncationMode(.tail)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel(Text(CheinCopy(zh: "活动想法：\(idea)", en: "Event idea: \(idea)").text(lang)))
-            L08OpPill(title: CheinCopy(zh: "换个想法", en: "Try another idea"), compact: true, haptic: .light, outlined: true) {
-                withAnimation(CheinMotion.push) { phase = "normal" }
-            }
-            .fixedSize()
-        }
-        .padding(.leading, CheinSpace.side)
-        .padding(.trailing, CheinRadius.s)
-        .padding(.vertical, CheinRadius.xs)
-        .frame(minHeight: CheinHit.minimum)
-        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs)
-    }
 
     private func planCard(_ item: L08OpPlan) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
