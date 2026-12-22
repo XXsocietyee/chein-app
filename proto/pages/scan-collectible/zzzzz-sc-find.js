@@ -144,15 +144,15 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 .scf-top{position:absolute;left:16px;right:16px;top:58px;z-index:7;display:flex;justify-content:space-between}
 .scf-xb{width:44px;height:44px;border-radius:50%;background:rgba(30,30,32,.62);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .scf-xb svg{width:20px;height:20px}
-.scf-wb{height:56px;border-radius:28px;background:#fff;color:#000;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;width:100%;cursor:pointer}
-.scf-wb.off,.scf-wb:disabled{background:#2c2c2e;color:#a1a1a6;cursor:default}
-.scf-wb.g{background:rgba(60,60,64,.72);color:#fff}
+.scf .scf-wb{height:60px;border-radius:30px;background:#fff;color:#000;font-weight:600;font-size:18.5px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;width:100%;cursor:pointer}
+.scf .scf-wb.off,.scf .scf-wb:disabled{background:#2c2c2e;color:#a1a1a6;cursor:default}
+.scf .scf-wb.g{background:rgba(60,60,64,.72);color:#fff}
 .scf-wb.busy{color:transparent;position:relative;pointer-events:none}
 .scf-wb.busy:after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px;border-radius:50%;border:2.4px solid rgba(0,0,0,.2);border-top-color:#000;animation:scfspin .8s linear infinite}
 @keyframes scfspin{to{transform:rotate(360deg)}}
-.scf-tb{height:44px;border:0;background:none;color:#a1a1a6;font-size:15px;width:100%;cursor:pointer;margin-top:4px}
-.scf-bh{font-size:29px;font-weight:750;letter-spacing:-.015em;line-height:1.16}
-.scf-bs{color:#a1a1a6;font-size:15px;margin-top:6px;line-height:1.5;font-variant-numeric:tabular-nums}
+.scf .scf-tb{height:44px;border:0;background:none;color:#a1a1a6;font-size:16.5px;width:100%;cursor:pointer;margin-top:4px}
+.scf .scf-bh{font-size:33px;font-weight:750;letter-spacing:-.015em;line-height:1.16}
+.scf .scf-bs{color:#a1a1a6;font-size:17px;margin-top:6px;line-height:1.5;font-variant-numeric:tabular-nums}
 .scf-obj{position:absolute;left:0;right:0;touch-action:pan-y;cursor:grab;z-index:3;display:flex;align-items:center;justify-content:center}
 .scf-obj:active{cursor:grabbing}
 .scf-obj canvas{display:block;width:100%;height:100%}
@@ -160,7 +160,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 .scf-flat.sil{opacity:.55}
 /* camera and stand */
 .scf.fnd .scf-obj{top:300px;height:288px;transition:top .8s cubic-bezier(.2,.9,.25,1),opacity .5s}
-.scf-vw{position:absolute;inset:0;background:url(assets/midlife-day.jpg) 50% 100%/cover;filter:grayscale(.2) saturate(.75) brightness(.72);transition:opacity .8s}
+.scf-vw{position:absolute;inset:0;background:url(assets/city-camera.jpg) 50% 60%/cover;filter:grayscale(.2) saturate(.75) brightness(.72);transition:opacity .8s}
 .scf-vwf{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,0) 22%,rgba(0,0,0,0) 56%,rgba(0,0,0,.9) 84%,#000);transition:opacity .8s}
 .scf.dim .scf-vw{filter:grayscale(.4) brightness(.26)}
 .scf-shd{position:absolute;left:50%;top:512px;width:276px;height:46px;margin-left:-160px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.88) 30%,rgba(0,0,0,0));z-index:2;transition:opacity .5s}
@@ -172,11 +172,11 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 .scf-ped{position:absolute;left:50%;top:472px;width:298px;height:64px;margin-left:-154px;border-radius:50%;background:radial-gradient(ellipse at 50% 28%,#5c5c60,#2b2b2d 62%,#1b1b1d);box-shadow:0 17px 0 #121213,0 18px 0 #2c2c2e,0 54px 72px rgba(0,0,0,.8);opacity:0;transition:opacity .6s .2s;z-index:2}
 .scf-ped:after{content:"";position:absolute;left:48px;right:48px;top:11px;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.72),rgba(0,0,0,0))}
 .scf-stx{position:absolute;left:22px;right:22px;top:584px;text-align:center;opacity:0;transition:opacity .5s .5s;z-index:4}
-.scf-stx p{font-size:15.5px;line-height:1.55;color:#d6d6da;margin:10px 0 0}
+.scf-stx p{font-size:17.5px;line-height:1.55;color:#d6d6da;margin:10px 0 0}
 .scf-bt{position:absolute;left:22px;right:22px;bottom:34px;z-index:5}
-.scf-tip{font-size:25px;font-weight:750;letter-spacing:-.01em;text-align:center;min-height:30px}
-.scf-rec{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:44px;margin:4px 0 8px;border:0;background:none;color:#d6d6da;font-size:14.5px;cursor:pointer}
-.scf-rec i{width:22px;height:22px;border-radius:7px;border:1.8px solid #b9b9be;display:flex;align-items:center;justify-content:center;color:transparent}
+.scf-tip{font-size:29px;font-weight:750;letter-spacing:-.01em;text-align:center;min-height:30px}
+.scf .scf-rec{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px;margin:6px 0 10px;border:0;background:none;color:#d6d6da;font-size:16.5px;cursor:pointer}
+.scf-rec i{width:25px;height:25px;border-radius:7px;border:1.8px solid #b9b9be;display:flex;align-items:center;justify-content:center;color:transparent}
 .scf-rec i svg{width:15px;height:15px}
 .scf-rec[aria-checked=true] i{background:#fff;border-color:#fff;color:#000}
 .scf.got .scf-vw,.scf.got .scf-vwf,.scf.got .scf-shd,.scf.stand .scf-vw,.scf.stand .scf-vwf,.scf.stand .scf-shd{opacity:0}
@@ -188,7 +188,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 /* six characters */
 .scf.cod .scf-obj{top:88px;height:196px;left:64px;right:64px}
 .scf-tx{position:absolute;left:22px;right:22px;top:292px}
-.scf.cod .scf-bh{font-size:25px;text-align:center}
+.scf.cod .scf-bh{font-size:29px;text-align:center}
 .scf-six{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:18px}
 .scf-six span{height:60px;border-radius:15px;background:#1c1c1e;display:flex;align-items:center;justify-content:center;font:700 28px "SF Mono",Menlo,monospace}
 .scf-six .f{background:#fff;color:#000}.scf-six .c{box-shadow:inset 0 0 0 2px #fff}
@@ -205,7 +205,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 /* outline only: not in the shop, not at this time, ended, no camera, loading, offline, not open */
 .scf.out .scf-obj{top:132px;height:288px;cursor:default}
 .scf-otx{position:absolute;left:24px;right:24px;top:440px;text-align:center}
-.scf-otx .scf-bs{font-size:16px}
+.scf-otx .scf-bs{font-size:17px}
 .scf-ob{position:absolute;left:22px;right:22px;bottom:34px;z-index:5}
 .scf-spin{width:28px;height:28px;margin:0 auto 14px;border-radius:50%;border:2.6px solid #3a3a3c;border-top-color:#fff;animation:scfspin .9s linear infinite}
 .scf.nogo .scf-otx{top:360px}
@@ -339,7 +339,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const rec = el.querySelector('[data-scf-rec]');
     if (rec) rec.addEventListener('click', () => { const on = rec.getAttribute('aria-checked') !== 'true'; rec.setAttribute('aria-checked', String(on)); P.haptic && P.haptic('selection'); });
     // the table is found by the system's own coaching; the prototype stands in with a short wait
-    if (st === 'coaching') root._t = setTimeout(() => { if (root.isConnected) { P.haptic && P.haptic('selection'); P.nav.setState('placed'); } }, RM() ? 600 : 1500);
+    if (st === 'coaching') root._t = setTimeout(() => { if (root.isConnected) P.nav.setState('placed'); }, RM() ? 600 : 1500);
     if (st === 'loading') root._t = setTimeout(() => { if (root.isConnected) P.nav.setState('coaching'); }, 900);
     if (st === 'placed' && K && !RM()) { K.o.yaw = -2.2; K.to({ yaw: -0.45 }, 1100); }
   }
@@ -433,7 +433,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     },
     'scf-delete-ask': (b) => {
       P.closeOverlays();
-      setTimeout(() => P.openDialog({ title: '删除这条找到记录？', msg: '你的编号不会给别人', ok: '删除', danger: true, alert: true, then: { sc: 'scf-delete' } }), 320);
+      setTimeout(() => P.openDialog({ title: '删除这条找到记录？', msg: '这条记录和记下的地点都会删掉', ok: '删除', danger: true, alert: true, then: { sc: 'scf-delete' } }), 320);
     },
     'scf-delete': () => {
       const id = P.SC._where || 'c1'; P.closeOverlays();
