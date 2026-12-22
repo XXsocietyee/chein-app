@@ -70,3 +70,25 @@ private let c = JourneyReportPoint(31.2357, 121.4917)
     ruler.step(-1, reduceMotion: true)
     #expect(ruler.stop == 6)
 }
+
+@MainActor @Test func runReportRulerRecoversFromACancelledDrag() {
+    let ruler = JourneyReportRulerModel()
+    ruler.configure(count: 8)
+    ruler.dragChanged(translation: 66 * 1.4, spacing: 66) // 5.6
+    ruler.dragCancelled(reduceMotion: true)                // no onEnded: settle on the nearest stop
+    #expect(ruler.position == 6)
+    ruler.dragEnded(velocity: 900, spacing: 66, reduceMotion: true) // stale end after a cancel: ignored
+    #expect(ruler.position == 6)
+    ruler.dragChanged(translation: 66, spacing: 66)        // a new drag starts from where it is, no jump
+    #expect(abs(ruler.position - 5) < 0.0001)
+}
+
+@Test func runReportWalkedLineEndsAtTheMarker() {
+    let path = JourneyReportPath(source: .track, points: [a, b, c], stopPoints: [a, c])
+    let half = path.cumulative[1]
+    #expect(path.walked(to: 0).count == 2)
+    #expect(path.walked(to: half + 1).count == 3)
+    #expect(abs((path.point(at: path.length)?.latitude ?? 0) - c.latitude) < 1e-9)
+    #expect(path.coordinates.count == 3)
+}
+

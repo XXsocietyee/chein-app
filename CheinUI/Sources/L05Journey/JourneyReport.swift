@@ -180,7 +180,10 @@ struct JourneyReportPage: View {
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
     @State private var walkingLegs: [[JourneyReportPoint]]?
-    @StateObject private var ruler = JourneyReportRulerModel()
+    /// Held, not observed: only `JourneyReportHero` re-renders while the ruler moves, so a drag never rebuilds the page.
+    @State private var ruler = JourneyReportRulerModel()
+    /// Built only when the route, the shown stops or the walking legs change (never per ruler frame).
+    @State private var builtPath: JourneyReportPath?
 
     private func present(_ kind: String, full: Bool, title: CheinCopy?) {
         covers.append(L05Cover(kind: kind, full: full, title: title))
@@ -214,11 +217,22 @@ struct JourneyReportPage: View {
         Array((route?.stops ?? []).prefix(doneCount))
     }
 
-    /// Saved track → walking route between the stops → stops only; nil when no stop has a coordinate.
-    private var path: JourneyReportPath? {
-        guard !blocked, var shown = route else { return nil }
+    /// What the path depends on; the path is rebuilt only when this changes.
+    private struct PathInput: Equatable {
+        var route: JourneyReportRoute?
+        var legs: [[JourneyReportPoint]]?
+    }
+
+    private var pathInput: PathInput {
+        guard !blocked, var shown = route else { return PathInput(route: nil, legs: nil) }
         shown.stops = stops
-        return JourneyReportPath.build(shown, walkingLegs: walkingLegs)
+        return PathInput(route: shown, legs: walkingLegs)
+    }
+
+    /// Saved track → walking route between the stops → stops only; nil when no stop has a coordinate.
+    private func rebuildPath() {
+        let input = pathInput
+        builtPath = input.route.flatMap { JourneyReportPath.build($0, walkingLegs: input.legs) }
     }
 
     /// Located stops that need walking directions (no saved track).
@@ -228,7 +242,7 @@ struct JourneyReportPage: View {
     }
 
     var body: some View {
-        let hero = path
+        let hero = builtPath
         L05Screen(
             title: pageTitle,
             showsLargeTitle: blocked,
@@ -272,9 +286,11 @@ struct JourneyReportPage: View {
         }
         .l05Toast($toast)
         .onAppear {
+            rebuildPath()
             ruler.configure(count: stops.count)
             openMemorySheet()
         }
+        .onChange(of: pathInput) { _, _ in rebuildPath() }
         .onChange(of: state) { _, _ in
             ruler.configure(count: stops.count)
             openMemorySheet()

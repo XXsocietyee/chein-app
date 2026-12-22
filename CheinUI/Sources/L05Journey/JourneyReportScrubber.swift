@@ -57,13 +57,21 @@ final class JourneyReportRulerModel: ObservableObject {
         position = v
     }
 
-    /// `velocity` is the finger's horizontal speed in points per second.
+    /// `velocity` is the finger's horizontal speed in points per second. No-op unless a horizontal drag is live.
     func dragEnded(velocity: CGFloat, spacing: CGFloat, reduceMotion: Bool) {
+        guard dragStart != nil else { return }
         dragStart = nil
         guard spacing > 0 else { return }
         let stopsPerSecond = -Double(velocity / spacing)
         let target = Int(min(Double(lastIndex), max(0, (position + stopsPerSecond * Self.projection).rounded())))
         settle(to: target, velocity: stopsPerSecond, reduceMotion: reduceMotion)
+    }
+
+    /// The system cancelled the drag (no `onEnded`): forget where it started and settle on the nearest stop.
+    func dragCancelled(reduceMotion: Bool) {
+        guard dragStart != nil else { return }
+        dragStart = nil
+        settle(to: stop, velocity: 0, reduceMotion: reduceMotion)
     }
 
     func step(_ delta: Int, reduceMotion: Bool) {
@@ -297,7 +305,7 @@ struct JourneyReportMap: View {
         let distance = path.distance(atStop: position)
         Map(initialPosition: .rect(Self.frame(path.points)), interactionModes: []) {
             if path.drawsLine {
-                MapPolyline(coordinates: path.points.map(\.coordinate))
+                MapPolyline(coordinates: path.coordinates)
                     .stroke(JourneyReportPalette.routeLeft, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: path.walked(to: distance).map(\.coordinate))
                     .stroke(JourneyReportPalette.ink, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
@@ -361,7 +369,8 @@ struct JourneyReportRuler: View {
     @ScaledMetric(relativeTo: .caption) private var spacing: CGFloat = 66
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
-    @State private var axis: Axis?
+    /// Locked on the first movement; `@GestureState` resets it even when the system cancels the drag.
+    @GestureState private var axis: Axis?
 
     private static let tickArea: CGFloat = 40
 
@@ -397,19 +406,22 @@ struct JourneyReportRuler: View {
         // the first movement and only a horizontal drag moves the ruler.
         .simultaneousGesture(
             DragGesture(minimumDistance: 4)
-                .onChanged { value in
-                    if axis == nil {
-                        axis = abs(value.translation.width) >= abs(value.translation.height) ? .horizontal : .vertical
+                .updating($axis) { value, locked, _ in
+                    if locked == nil {
+                        locked = abs(value.translation.width) >= abs(value.translation.height) ? .horizontal : .vertical
                     }
-                    guard axis == .horizontal else { return }
+                    guard locked == .horizontal else { return }
                     model.dragChanged(translation: value.translation.width, spacing: spacing)
                 }
                 .onEnded { value in
-                    defer { axis = nil }
-                    guard axis == .horizontal else { return }
+                    // Only acts when a horizontal drag is live (the model keeps its start).
                     model.dragEnded(velocity: value.velocity.width, spacing: spacing, reduceMotion: reduceMotion)
                 }
         )
+        .onChange(of: axis) { _, locked in
+            // Gesture state went back to nil: after onEnded this is a no-op; after a system cancel it settles.
+            if locked == nil { model.dragCancelled(reduceMotion: reduceMotion) }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(JourneyReportScrubberCopy.rulerLabel.text(lang)))
         .accessibilityValue(Text(spokenValue))

@@ -79,6 +79,12 @@ struct JourneyReportPath: Equatable {
     let cumulative: [Double]
     /// Distance along `points` for each stop, never decreasing.
     let stopDistances: [Double]
+    /// `points` as MapKit coordinates, converted once (the grey line is drawn from this every frame of a drag).
+    let coordinates: [CLLocationCoordinate2D]
+
+    static func == (lhs: JourneyReportPath, rhs: JourneyReportPath) -> Bool {
+        lhs.source == rhs.source && lhs.points == rhs.points && lhs.stopDistances == rhs.stopDistances
+    }
 
     var length: Double { cumulative.last ?? 0 }
     /// Draw a line only for a real route; stops-only moves the marker between the dots without a line.
@@ -87,6 +93,7 @@ struct JourneyReportPath: Equatable {
     init(source: JourneyReportRouteSource, points: [JourneyReportPoint], stopPoints: [JourneyReportPoint?]) {
         self.source = source
         self.points = points
+        self.coordinates = points.map(\.coordinate)
         let flat = Self.flatten(points)
         var cumulative: [Double] = [0]
         for index in flat.indices.dropFirst() {
@@ -129,8 +136,7 @@ struct JourneyReportPath: Equatable {
         guard let first = points.first else { return nil }
         guard points.count >= 2 else { return first }
         let d = max(0, min(length, distance))
-        var index = 1
-        while index < cumulative.count - 1 && cumulative[index] < d { index += 1 }
+        let index = segmentEnd(d)
         let span = cumulative[index] - cumulative[index - 1]
         let t = span > 0 ? (d - cumulative[index - 1]) / span : 0
         let a = points[index - 1], b = points[index]
@@ -140,10 +146,19 @@ struct JourneyReportPath: Equatable {
     /// The line from the start to `distance` metres: the walked part.
     func walked(to distance: Double) -> [JourneyReportPoint] {
         guard points.count >= 2, let end = point(at: distance) else { return [] }
-        var out = [points[0]]
-        for index in 1..<points.count where cumulative[index] < distance { out.append(points[index]) }
+        var out = Array(points[0..<segmentEnd(max(0, min(length, distance)))])
         out.append(end)
         return out
+    }
+
+    /// First index ≥ 1 whose cumulative distance reaches `d` (binary search; at most the last index).
+    private func segmentEnd(_ d: Double) -> Int {
+        var lo = 1, hi = cumulative.count - 1
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if cumulative[mid] < d { lo = mid + 1 } else { hi = mid }
+        }
+        return lo
     }
 
     /// Distance along the line for a fractional stop position (2.5 = halfway between the 3rd and 4th stop).
