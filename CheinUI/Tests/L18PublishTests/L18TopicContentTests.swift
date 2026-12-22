@@ -293,6 +293,58 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     #expect(L18TopicAudio.refusal(fileName: "bell.mp3", byteCount: 0) == .size)
 }
 
+// MARK: minutes, 序章, 结局
+
+@Test func topicMinutesComeFromTheTemplateNotTheVisitMethod() {
+    var scan = stop("n1", "A", lat: 1, lng: 1, country: "US", template: 5)
+    scan.visit = 2
+    #expect(L18TopicWire.stops(chapter([scan], blocks: []))[0].minutes == 30)
+    scan.templateMinutes = 45
+    #expect(L18TopicWire.stops(chapter([scan], blocks: []))[0].minutes == 45)
+}
+
+@Test func topicOpeningChapterSendsStoryGamesWithoutPlaces() {
+    var prologue = Chapter.fresh(id: "ch-0", title: "序章", opening: true)
+    prologue.nodes = [stop("n1", "Letter", template: 9, game: "Cipher"), stop("n2", "Map", template: 10, game: "Puzzle")]
+    prologue.blocks = [block("b1", "text", text: "It begins."), block("b2", "game", node: "Letter")]
+    let wire = L18TopicWire.chapter(prologue, index: 0, freeExplore: false, chapterIDs: [prologue.id])
+    #expect(wire.opening)
+    #expect(!wire.ending)
+    #expect(wire.blocks.map { $0.kind.rawValue } == ["text", "node", "node"])
+    #expect(wire.blocks.map { $0.locationRequired } == [nil, false, false])
+    #expect(wire.blocks.map { $0.stopID } == ["", "n1", "n2"])
+    #expect(wire.stops.map { $0.latitudeText } == ["", ""])
+    let gaps = L18TopicWire.gaps(chapters: [prologue], tickets: [], freeExplore: false, templates: [9: .ready, 10: .ready])
+    #expect(gaps.isEmpty)
+
+    var placed = prologue
+    placed.nodes = [stop("n1", "Letter", lat: 1, lng: 1, country: "US"), stop("n2", "Map", template: 10)]
+    let wrong = L18TopicWire.gaps(chapters: [Chapter.fresh(id: "ch-1", title: "第一章"), placed], tickets: [], freeExplore: false, templates: [10: .ready])
+    #expect(wrong.contains(.openingFirst(chapter: 1)))
+    #expect(wrong.contains(.openingPlace(chapter: 1, stop: "Letter")))
+    #expect(wrong.contains(.openingTemplate(chapter: 1, stop: "Letter")))
+    #expect(!wrong.contains(.stopLocation(chapter: 1, stop: "Map")))
+}
+
+@Test func topicEndingChapterIsTheOneFallbackWithoutStops() {
+    var ending = Chapter.fresh(id: "ch-9", title: "结局")
+    ending.ending = true
+    let wire = L18TopicWire.chapter(ending, index: 1, freeExplore: false)
+    #expect(wire.ending)
+    #expect(!wire.opening)
+    #expect(L18TopicWire.gaps(chapters: [ending], tickets: [], freeExplore: false, templates: [:]).isEmpty)
+
+    var crowded = ending
+    crowded.nodes = [stop("n1", "A", lat: 1, lng: 1, country: "US")]
+    var second = ending
+    second.id = "ch-10"
+    let gaps = L18TopicWire.gaps(chapters: [crowded, second], tickets: [], freeExplore: false, templates: [:])
+    #expect(gaps.contains(.endingStops(chapter: 0)))
+    #expect(gaps.contains(.oneEnding))
+    let free = L18TopicWire.gaps(chapters: [ending], tickets: [], freeExplore: true, templates: [:])
+    #expect(free.contains(.freeExploreBookend(chapter: 0)))
+}
+
 // MARK: meeting point
 
 @Test func topicMeetingPointGoesOnCityTickets() {

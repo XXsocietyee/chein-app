@@ -1516,6 +1516,8 @@ struct TopicEditorScreen: View {
             .buttonStyle(L18TopicEdPress())
             .padding(.horizontal, CheinSpace.side + 4)
             .padding(.top, CheinSpace.titleToContent - 2)
+            // 结语 has no field in the topic contract (MP fabu sends none): a live build does not offer it.
+            if !livePublish {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L18Label(copy: c("章节结束", "Chapter end"), style: .caption, weight: .semibold, color: CheinColor.textTertiary)
                 TextField(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang), text: chapterOutroBinding(index), axis: .vertical)
@@ -1530,6 +1532,7 @@ struct TopicEditorScreen: View {
             }
             .padding(.horizontal, CheinSpace.side + 4)
             .padding(.top, CheinSpace.titleToContent + 2)
+            }
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle").font(.chein(.caption))
                 L18Label(copy: c("长按图片、音频、玩法、分支或分割线可拖动排序，拖到底部删除", "Long-press images, audio, games, branches or dividers to reorder; drag to bottom to delete"), style: .caption, color: CheinColor.textTertiary)

@@ -911,6 +911,9 @@ enum L18TopicEditWire {
             }
             chapter.blocks = blocks
         }
+        // 序章 / 结局 as the mini-program sends them (`opening: true`; the one ending is the fallback).
+        if product == .city, row.opening { chapter.preserved["opening"] = .bool(true) }
+        if product == .city, row.ending, !row.opening { chapter.preserved["ending"] = .object(["fallback": .bool(true)]) }
         // 章节奖励: the editor's own setter (clipped to 24, never on opening / ending chapters).
         ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter)
         return chapter
@@ -936,7 +939,10 @@ enum L18TopicEditWire {
             return ProjectEditBlock(kind: .text, content: item.content)
         case .node:
             guard let nodeID = nodeIDs[item.stopID] else { return nil }
-            return ProjectEditBlock(kind: .node, nodeID: nodeID)
+            var block = ProjectEditBlock(kind: .node, nodeID: nodeID)
+            // 序章 story game: played without reaching a place (template, no coordinates).
+            if let required = item.locationRequired { block.setField("locationRequired", .bool(required)) }
+            return block
         case .image:
             return ProjectEditBlock(kind: .image, url: item.url)
         case .audio:

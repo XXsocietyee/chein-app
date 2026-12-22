@@ -34,14 +34,18 @@ public struct L18TopicStoryBlock: Sendable, Equatable {
     public var speaker: String
     /// Branch options (2–3).
     public var options: [Option]
+    /// Node blocks: `false` for a 序章 story game (played without reaching a place); nil = the default (a place).
+    public var locationRequired: Bool?
 
-    public init(kind: Kind, content: String = "", stopID: String = "", url: String = "", speaker: String = "", options: [Option] = []) {
+    public init(kind: Kind, content: String = "", stopID: String = "", url: String = "", speaker: String = "", options: [Option] = [],
+                locationRequired: Bool? = nil) {
         self.kind = kind
         self.content = content
         self.stopID = stopID
         self.url = url
         self.speaker = speaker
         self.options = options
+        self.locationRequired = locationRequired
     }
 }
 
@@ -64,6 +68,16 @@ enum L18TopicGap: Equatable {
     case templateMissing(chapter: Int, stop: String)
     case templateUnconfirmed(chapter: Int, stop: String)
     case mixedCountries
+    /// 序章 must be the first chapter.
+    case openingFirst(chapter: Int)
+    /// A 序章 stop is a story game: a gameplay template and no place.
+    case openingTemplate(chapter: Int, stop: String)
+    case openingPlace(chapter: Int, stop: String)
+    /// A 结局 chapter has no stops; a route has at most one (no ending conditions on this page).
+    case endingStops(chapter: Int)
+    case oneEnding
+    /// 自由探索 has no 序章 or 结局.
+    case freeExploreBookend(chapter: Int)
     case meetingPoint(ticket: String)
 
     /// The page's issue key (where 去填写 goes).
@@ -107,6 +121,21 @@ enum L18TopicGap: Equatable {
             return CheinCopy(zh: "「\(stop)」的玩法模板不可用", en: "“\(stop)”: gameplay template unavailable")
         case .templateUnconfirmed(_, let stop):
             return CheinCopy(zh: "「\(stop)」的玩法模板未确认", en: "“\(stop)”: gameplay template not confirmed")
+        case .openingFirst(let ci):
+            let t = chapterTitle(ci)
+            return CheinCopy(zh: "\(t.zh) 须为第一章", en: "\(t.en) must be the first chapter")
+        case .openingTemplate(_, let stop):
+            return CheinCopy(zh: "「\(stop)」需要玩法模板", en: "“\(stop)”: gameplay template required")
+        case .openingPlace(_, let stop):
+            return CheinCopy(zh: "「\(stop)」在序章中不设地点", en: "“\(stop)”: no location in the prologue")
+        case .endingStops(let ci):
+            let t = chapterTitle(ci)
+            return CheinCopy(zh: "\(t.zh) 为结局，不设节点", en: "\(t.en) is an ending and has no stops")
+        case .oneEnding:
+            return CheinCopy(zh: "仅可设置一个结局", en: "Only one ending is allowed")
+        case .freeExploreBookend(let ci):
+            let t = chapterTitle(ci)
+            return CheinCopy(zh: "\(t.zh)：自由探索不设序章和结局", en: "\(t.en): free exploration has no prologue or ending")
         case .mixedCountries:
             return CheinCopy(zh: "地点须在同一国家或地区", en: "All locations must be in one country or region")
         case .meetingPoint(let ticket):
@@ -119,13 +148,21 @@ enum L18TopicWire {
     /// The stops of one chapter, page order. Coordinates and country only come from a picked place.
     static func stops(_ chapter: TopicEditorScreen.Chapter) -> [L18TopicStop] {
         chapter.nodes.map { stop in
-            let picked = L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude)
+            // A 序章 stop is played where the player is: it never carries a place.
+            let picked = !chapter.opening && L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude)
             return L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
-                                minutes: stop.visit > 0 ? stop.visit : 30, id: stop.id,
+                                minutes: minutes(stop), id: stop.id,
                                 latitude: picked ? stop.latitude : nil, longitude: picked ? stop.longitude : nil,
                                 countryCode: picked ? L18PublishPlace.normalizedCountry(stop.countryCode) : nil,
                                 templateID: (stop.templateID ?? 0) > 0 ? stop.templateID : nil)
         }
+    }
+
+    /// `nodeTime`: the chosen template's own length when the server has one, else 30 (the contract always sends the
+    /// field). `visit` is the visit method, never a duration.
+    static func minutes(_ stop: TopicEditorScreen.Stop) -> Int {
+        if let value = stop.templateMinutes, value > 0 { return value }
+        return 30
     }
 
     /// The chapter's 开场白 plus its blocks, in order, and what can not be sent yet.
@@ -158,7 +195,7 @@ enum L18TopicWire {
                     gap(.repeatedStop(chapter: index))
                     continue
                 }
-                blocks.append(L18TopicStoryBlock(kind: .node, stopID: stop.id))
+                blocks.append(L18TopicStoryBlock(kind: .node, stopID: stop.id, locationRequired: chapter.opening ? false : nil))
             case "image":
                 let url = block.url.trimmingCharacters(in: .whitespacesAndNewlines)
                 if url.isEmpty { gap(.imageNotUploaded(chapter: index)) }
@@ -187,6 +224,13 @@ enum L18TopicWire {
                 blocks.append(L18TopicStoryBlock(kind: .divider))
             default:
                 gap(.unsupportedBlock(chapter: index))
+            }
+        }
+        // 序章: every node block says it is a story game, so stops not in the flow are placed at the end here
+        // (the editor would add them without that flag).
+        if chapter.opening {
+            for stop in chapter.nodes where !placed.contains(stop.id) {
+                blocks.append(L18TopicStoryBlock(kind: .node, stopID: stop.id, locationRequired: false))
             }
         }
         return (blocks, gaps)
@@ -236,7 +280,8 @@ enum L18TopicWire {
         let opening = wire.blocks.prefix(while: { $0.kind != .node }).filter { $0.kind == .text }.map(\.content)
         return L18TopicChapter(title: chapter.title,
                                story: opening.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines),
-                               stops: stops(chapter), reward: reward, blocks: wire.blocks)
+                               stops: stops(chapter), reward: reward, blocks: wire.blocks,
+                               opening: chapter.opening && index == 0, ending: chapter.ending && !chapter.opening)
     }
 
     static func ticket(_ ticket: TopicEditorScreen.Ticket, freeExplore: Bool) -> L18TopicTicket {
@@ -255,8 +300,15 @@ enum L18TopicWire {
         for (ci, chapter) in chapters.enumerated() {
             let storyGaps = freeExplore ? freeExploreStory(chapter, index: ci).gaps : story(chapter, index: ci, chapterIDs: ids).gaps
             storyGaps.forEach(add)
+            if freeExplore, chapter.opening || chapter.ending { add(.freeExploreBookend(chapter: ci)) }
+            if chapter.opening, ci != 0 { add(.openingFirst(chapter: ci)) }
+            if chapter.ending, !chapter.opening, !chapter.nodes.isEmpty { add(.endingStops(chapter: ci)) }
             for stop in chapter.nodes {
-                if !L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude) {
+                let hasPlace = L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude)
+                if chapter.opening {
+                    if hasPlace { add(.openingPlace(chapter: ci, stop: stop.name)) }
+                    if (stop.templateID ?? 0) <= 0 { add(.openingTemplate(chapter: ci, stop: stop.name)) }
+                } else if !hasPlace {
                     add(.stopLocation(chapter: ci, stop: stop.name))
                 }
                 if let id = stop.templateID, id > 0 {
@@ -275,6 +327,7 @@ enum L18TopicWire {
         let draft = L18TopicDraft(name: "", about: "", categoryIDs: [], coverURL: nil, freeExplore: freeExplore,
                                   start: "", end: "", recruitDeadline: "", chapters: wireChapters, tickets: [])
         if draft.mixedCountries { add(.mixedCountries) }
+        if chapters.filter({ $0.ending && !$0.opening }).count > 1 { add(.oneEnding) }
         if !freeExplore {
             for ticket in tickets where ticket.meetingPoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 add(.meetingPoint(ticket: ticket.name))

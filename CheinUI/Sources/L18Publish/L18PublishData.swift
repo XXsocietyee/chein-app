@@ -537,13 +537,19 @@ public struct L18TopicChapter: Sendable, Equatable {
     public var reward: String
     /// 故事流 in page order (city routes). Empty for 自由探索, which sends `story` only.
     public var blocks: [L18TopicStoryBlock]
+    /// 序章 (city routes, first chapter only; its stops are story games without a place) and 结局 (no stops).
+    public var opening: Bool
+    public var ending: Bool
 
-    public init(title: String, story: String, stops: [L18TopicStop], reward: String = "", blocks: [L18TopicStoryBlock] = []) {
+    public init(title: String, story: String, stops: [L18TopicStop], reward: String = "", blocks: [L18TopicStoryBlock] = [],
+                opening: Bool = false, ending: Bool = false) {
         self.title = title
         self.story = story
         self.stops = stops
         self.reward = reward
         self.blocks = blocks
+        self.opening = opening
+        self.ending = ending
     }
 }
 
