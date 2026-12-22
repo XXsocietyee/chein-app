@@ -13,16 +13,22 @@ extension EnvironmentValues {
     }
 }
 
-/// Polls `GET /api/team/social/state` every 6 s while the scene is active, reports the leader's open stop,
+/// Polls `GET /api/team/social/state` every 6 s while the scene is active (once a minute while the server says
+/// there is no team, stopped after a 401 until the screen opens again), reports the leader's open stop,
 /// covers members while the leader pauses, offers "follow the leader" and opens the team panel.
+/// The pause cover lifts after `TeamSocialState.pauseCoverFailedReadLimit` failed reads in a row.
 @MainActor struct TeamSocialHostModifier: ViewModifier {
     let activityID: Int?
     let nodeID: Int?
     let onFollow: (Int) -> Void
+    /// The play screen's own way out (the same as its back button). Leaving never ends the run or the team.
+    let onLeave: () -> Void
     @Environment(\.playerGapService) private var service
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: TeamSocialCoordinator?
     @State private var panel = false
+    /// Set when the member chose 离开本局 so the cover goes before the play screen closes.
+    @State private var left = false
 
     private var live: TeamSocialCoordinator? { model?.state.available == true ? model : nil }
 
@@ -64,45 +70,81 @@ extension EnvironmentValues {
                 if let model {
                     // Self-check: a sheet blocks the pause cover below it, so a member with the panel open sees the pause here.
                     TeamSocialPanel(model: model, nodeID: nodeID, onFollow: { id in panel = false; onFollow(id) })
-                        .overlay { if model.state.blocksMember { TeamSocialPauseCover(state: model.state) } }
+                        .overlay {
+                            if model.coversMember && !left {
+                                TeamSocialPauseCover(state: model.state, onLeave: { panel = false; leave() })
+                            }
+                        }
                 }
             }
-            .fullScreenCover(isPresented: Binding(get: { model?.state.blocksMember == true }, set: { _ in })) {
-                if let model { TeamSocialPauseCover(state: model.state) }
+            .fullScreenCover(isPresented: Binding(get: { model?.coversMember == true && !left }, set: { _ in })) {
+                if let model { TeamSocialPauseCover(state: model.state, onLeave: leave) }
             }
             .task(id: "\(activityID ?? 0)|\(scenePhase == .active)") {
                 guard let activityID, activityID > 0, let service, scenePhase == .active else { return }
                 let coordinator = model?.activityID == activityID ? model! : TeamSocialCoordinator(service: service, activityID: activityID)
                 model = coordinator
-                while !Task.isCancelled {
+                // A 401 stops polling until the screen opens again (a new screen builds a new coordinator).
+                while !Task.isCancelled, !coordinator.unauthorized {
                     await coordinator.refresh()
                     await coordinator.reportLeaderNode(nodeID)
-                    try? await Task.sleep(nanoseconds: PlayerGapService.teamSocialPollSeconds * 1_000_000_000)
+                    guard let seconds = coordinator.nextPollSeconds else { break }
+                    try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
                 }
             }
             .onChange(of: nodeID) { _, id in Task { await model?.reportLeaderNode(id) } }
     }
+
+    /// The cover goes first, then the play screen closes the way its back button does. Nothing is sent to the server.
+    private func leave() {
+        left = true
+        onLeave()
+    }
 }
 
-/// Members wait here while the leader pauses; it closes by itself when the leader resumes.
+/// Members wait here while the leader pauses; it closes by itself when the leader resumes, or after
+/// `TeamSocialState.pauseCoverFailedReadLimit` failed state reads in a row. 离开本局 closes the play screen the way its
+/// back button does (the run and the team stay as they are); 求助 opens the play screen's emergency help sheet.
 @MainActor struct TeamSocialPauseCover: View {
     let state: TeamSocialState
+    let onLeave: () -> Void
+    @State private var help = false
     var body: some View {
         VStack(spacing: CYSpacing.lg) {
-            Image(systemName: "pause.circle").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
-            Group {
-                if let name = state.leaderName { Text("teamSocial.paused \(name)") } else { Text("teamSocial.pausedNoName") }
+            VStack(spacing: CYSpacing.lg) {
+                Image(systemName: "pause.circle").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
+                Group {
+                    if let name = state.leaderName { Text("teamSocial.paused \(name)") } else { Text("teamSocial.pausedNoName") }
+                }
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.title3.weight(.semibold))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
+            // Only the text is combined, so VoiceOver still reaches the two buttons below.
+            .accessibilityElement(children: .combine)
+            VStack(spacing: CYSpacing.sm) {
+                Button { help = true } label: {
+                    Text("teamSocial.pause.help").lineLimit(1).frame(minHeight: CYSpacing.minTouchTarget)
+                }
+                .buttonStyle(CYPillButtonStyle(style: .secondary))
+                .accessibilityIdentifier("teamSocial.pause.help")
+                Button(action: onLeave) {
+                    Text("teamSocial.pause.leave").lineLimit(1).frame(minHeight: CYSpacing.minTouchTarget)
+                }
+                .buttonStyle(CYPillButtonStyle(style: .tertiary))
+                .accessibilityIdentifier("teamSocial.pause.leave")
+            }
         }
         .padding(CYSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
         .interactiveDismissDisabled()
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("teamSocial.pausedCover")
+        .sheet(isPresented: $help) {
+            PlayEmergencyHelpSheet()
+                .cyPlayerSheetGlass()
+                .cyDomainSheet(detents: [.half, .full])
+        }
     }
 }
 

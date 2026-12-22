@@ -130,6 +130,13 @@ public struct TeamSocialState: Equatable {
     }
     /// The pause cover blocks members only; the leader keeps playing to resume.
     public var blocksMember: Bool { available && paused && !isLeader }
+    /// Failed state reads in a row after which the member pause cover lifts (the leader's phone may be gone).
+    public static let pauseCoverFailedReadLimit = 3
+    /// The member pause cover shows only while the last good read said paused and fewer than
+    /// `pauseCoverFailedReadLimit` reads in a row have failed since. A successful read resets the count.
+    public func coversMember(failedReads: Int) -> Bool {
+        blocksMember && failedReads < Self.pauseCoverFailedReadLimit
+    }
     public var canToggleImposter: Bool { available && isLeader && imposterEligible && !imposterManaged }
     public var canOpenImposterVote: Bool {
         available && isLeader && imposterOn && !imposterRevealed && !imposterManaged && !(vote.map { !$0.closed } ?? false)
@@ -229,6 +236,13 @@ extension PlayerGapService {
         "api/team/social/director"
     ]
     public static let teamSocialPollSeconds: UInt64 = 6
+    /// The server said this player has no team: look again once a minute instead of every 6 s.
+    public static let teamSocialNoTeamPollSeconds: UInt64 = 60
+    /// Seconds until the next state read, or nil to stop polling until the screen opens again (401).
+    public static func teamSocialNextPollSeconds(unauthorized: Bool, noTeam: Bool) -> UInt64? {
+        if unauthorized { return nil }
+        return noTeam ? teamSocialNoTeamPollSeconds : teamSocialPollSeconds
+    }
     public static let rendezvousRecheckSeconds: UInt64 = 8
 
     private func socialGet(_ path: String, query: [String: String]) async -> PlayerGapReply {
@@ -301,12 +315,32 @@ extension PlayerGapService {
     public private(set) var busy = false
     /// Server refusal text (or nil); the view shows it once.
     public private(set) var message: String?
+    /// State reads that failed in a row (no reply, refusal, malformed body or 401); a good read sets it to 0.
+    public private(set) var failedReads = 0
+    /// The last good read said this player is not in a team.
+    public private(set) var noTeam = false
+    /// The server answered 401: polling stops until the screen opens again.
+    public private(set) var unauthorized = false
     private let service: PlayerGapService
     private var lastLead: Int?
 
     public init(service: PlayerGapService, activityID: Int) { self.service = service; self.activityID = activityID }
 
-    public func refresh() async { apply(await service.teamSocialState(activityID: activityID), write: false) }
+    /// The member pause cover, lifted after `TeamSocialState.pauseCoverFailedReadLimit` failed reads in a row.
+    public var coversMember: Bool { state.coversMember(failedReads: failedReads) }
+    /// Seconds until the host polls again, or nil to stop.
+    public var nextPollSeconds: UInt64? { PlayerGapService.teamSocialNextPollSeconds(unauthorized: unauthorized, noTeam: noTeam) }
+
+    public func refresh() async {
+        let reply = await service.teamSocialState(activityID: activityID)
+        if case .ok(let data, _) = reply, let next = TeamSocialState(data) {
+            failedReads = 0
+            noTeam = !next.available
+        } else {
+            failedReads += 1
+        }
+        apply(reply, write: false)
+    }
 
     /// The leader reports the station they opened, so members can follow.
     public func reportLeaderNode(_ nodeID: Int?) async {
@@ -343,6 +377,7 @@ extension PlayerGapService {
             if write { message = text }
         case .unauthorized:
             state = .unavailable
+            unauthorized = true
         case .retryable(let text):
             // This line's PlayerGapReply: a server sentence that is not a proven refusal; show it, the player may retry.
             if write { message = text }

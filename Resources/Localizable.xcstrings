@@ -248183,6 +248183,40 @@
         }
       }
     },
+    "teamSocial.pause.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get help"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "求助"
+          }
+        }
+      }
+    },
+    "teamSocial.pause.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave the run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开本局"
+          }
+        }
+      }
+    },
     "teamSocial.pausedNoName": {
       "extractionState": "manual",
       "localizations": {

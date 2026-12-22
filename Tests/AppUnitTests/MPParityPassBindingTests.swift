@@ -6,6 +6,14 @@ import FoundationNetworking
 
 /// The App struct owns pass and market bindings. Purchase, quote, order, and claim stay unreachable.
 @MainActor final class MPParityPassBindingTests: XCTestCase {
+    /// The home value line names no price while purchases are off on iOS.
+    func testHomeValueLineHasNoPriceWhilePurchasesAreOff() {
+        let amounts: [Decimal?] = [Decimal(39), Decimal(29), nil]
+        XCTAssertEqual(HomeFeedMoney.valueLine(amounts), "城市剧情定向 · 边走边解谜")
+        XCTAssertFalse(HomeFeedMoney.valueLine(amounts).contains("¥"))
+        XCTAssertEqual(HomeFeedMoney.valueLine(amounts, purchasesEnabled: true), "城市剧情定向 · 边走边解谜 · ¥29 起")
+    }
+
     func testViewerMerchantAndMembershipStayReadOnly() {
         XCTAssertFalse(MPParityBindings.moneyEnabled)
         XCTAssertFalse(MPCommerceGate.purchasesEnabled)

@@ -72,7 +72,7 @@ public struct CorridorBeat: Equatable, Sendable {
         dwellSeconds = (dwell ?? 0) > 0 ? dwell! : 45
         landmarkDwellSeconds = trigger == .landmark && (dwell ?? 0) > 0 ? dwell! : 0
         progressMin = Self.number(row["progressMin"]) ?? 0.5
-        let node = Self.number(row["nodeId"]); nodeID = (node ?? 0) > 0 ? String(Int(node!)) : ""
+        let node = Self.number(row["nodeId"]); nodeID = node.flatMap { $0 > 0 && $0 < Double(Int.max) ? String(Int($0)) : nil } ?? ""   // a huge server number never traps
         phase = Phase(wire: Self.string(row["phase"]))
         let cooldown = Self.number(row["cooldownSec"]); cooldownSeconds = (cooldown ?? -1) >= 0 ? min(cooldown!, 3600) : Self.defaultCooldownSeconds
         let accuracy = Self.number(row["minAccuracyM"]); minAccuracyMeters = (accuracy ?? 0) > 0 ? accuracy! : Self.defaultMinAccuracyMeters

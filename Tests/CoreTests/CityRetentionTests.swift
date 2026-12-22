@@ -437,4 +437,43 @@ final class CityRetentionServiceTests: XCTestCase {
         XCTAssertNotEqual(PlayNodesFileCache.fileName(for: "a"), PlayNodesFileCache.fileName(for: "b"))
         XCTAssertEqual(PlayNodesFileCache.fileName(for: "a").count, 21)
     }
+
+    func testFileCacheRemoveAllDeletesOnlyItsFolderAndDropsQueuedWrites() throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent("PlayNodesOfflineCacheTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let directory = parent.appendingPathComponent("play-nodes-offline", isDirectory: true)
+        let sibling = parent.appendingPathComponent("other-cache", isDirectory: true)
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: sibling.appendingPathComponent("keep.json"))
+        let queue = DispatchQueue(label: "PlayNodesOfflineCacheTests")
+        let cache = PlayNodesFileCache(directory: directory, queue: queue)
+        let value = try PlayExperienceSyntheticFixtures.wire(PlayExperienceSyntheticFixtures.classic)
+
+        cache.write(value, key: "a")
+        cache.waitForQueuedWrites()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent(PlayNodesFileCache.fileName(for: "a")).path))
+        cache.removeAll()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+        XCTAssertNil(cache.read(key: "a"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sibling.appendingPathComponent("keep.json").path), "only this cache's folder goes")
+
+        // A write still queued when removeAll() runs never brings a file back.
+        queue.suspend()
+        cache.write(value, key: "b")
+        XCTAssertEqual(cache.read(key: "b"), value, "a queued write reads from memory")
+        let removal = Thread { cache.removeAll() }
+        removal.start()
+        Thread.sleep(forTimeInterval: 0.05)
+        queue.resume()
+        cache.waitForQueuedWrites()
+        while !removal.isFinished { Thread.sleep(forTimeInterval: 0.01) }
+        cache.waitForQueuedWrites()
+        XCTAssertNil(cache.read(key: "b"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent(PlayNodesFileCache.fileName(for: "b")).path))
+
+        // A write after removeAll() lands as usual.
+        cache.write(value, key: "c")
+        cache.waitForQueuedWrites()
+        XCTAssertEqual(cache.read(key: "c"), value)
+    }
 }

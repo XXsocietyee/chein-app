@@ -76,6 +76,54 @@ import XCTest
         XCTAssertFalse(managed.canToggleImposter); XCTAssertFalse(managed.canOpenImposterVote); XCTAssertFalse(managed.canCloseVote)
     }
 
+    func testPauseCoverRuleLiftsAfterFailedReadsAndNeverBlocksLeader() throws {
+        let member = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"sync":{"paused":true},"imposter":{}}"#)))
+        let leader = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"sync":{"paused":true},"imposter":{}}"#)))
+        let running = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"sync":{"paused":false},"imposter":{}}"#)))
+        XCTAssertEqual(TeamSocialState.pauseCoverFailedReadLimit, 3)
+        for failed in 0..<TeamSocialState.pauseCoverFailedReadLimit { XCTAssertTrue(member.coversMember(failedReads: failed), "\(failed)") }
+        XCTAssertFalse(member.coversMember(failedReads: 3))
+        XCTAssertFalse(member.coversMember(failedReads: 10))
+        for failed in 0...4 {
+            XCTAssertFalse(leader.coversMember(failedReads: failed), "the leader is never blocked")
+            XCTAssertFalse(running.coversMember(failedReads: failed))
+        }
+    }
+
+    func testCoordinatorCountsFailedReadsAndSlowsOrStopsPolling() async {
+        let stub = Stub()
+        let paused = #"{"code":200,"data":{"available":true,"isLeader":false,"sync":{"paused":true,"leaderName":"甲"},"imposter":{}}}"#
+        stub.replies = ["/state": (paused, 200)]
+        let model = TeamSocialCoordinator(service: make(stub), activityID: 9)
+        await model.refresh()
+        XCTAssertTrue(model.coversMember); XCTAssertEqual(model.failedReads, 0)
+        XCTAssertEqual(model.nextPollSeconds, PlayerGapService.teamSocialPollSeconds)
+        // The leader's phone is gone: no reply three times in a row lifts the cover.
+        stub.replies = [:]
+        await model.refresh(); await model.refresh()
+        XCTAssertTrue(model.coversMember, "two failed reads keep the cover")
+        await model.refresh()
+        XCTAssertEqual(model.failedReads, 3); XCTAssertFalse(model.coversMember)
+        // A malformed body counts as a failed read too.
+        stub.replies = ["/state": (#"{"code":200,"data":[]}"#, 200)]
+        await model.refresh()
+        XCTAssertFalse(model.coversMember); XCTAssertEqual(model.failedReads, 4)
+        // A good read that says paused brings the cover back.
+        stub.replies = ["/state": (paused, 200)]
+        await model.refresh()
+        XCTAssertEqual(model.failedReads, 0); XCTAssertTrue(model.coversMember)
+        // No team: once a minute.
+        stub.replies = ["/state": (#"{"code":200,"data":{"available":false}}"#, 200)]
+        await model.refresh()
+        XCTAssertFalse(model.coversMember)
+        XCTAssertEqual(model.nextPollSeconds, PlayerGapService.teamSocialNoTeamPollSeconds)
+        XCTAssertEqual(PlayerGapService.teamSocialNoTeamPollSeconds, 60)
+        // 401: stop until the screen opens again.
+        stub.replies = ["/state": (#"{"code":401}"#, 401)]
+        await model.refresh()
+        XCTAssertTrue(model.unauthorized); XCTAssertNil(model.nextPollSeconds); XCTAssertFalse(model.coversMember)
+    }
+
     func testVoteRevealAndTeamPick() throws {
         let open = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"sync":{},"imposter":{},"vote":{"id":"v1","kind":"ACCUSE","closed":false,"options":[{"id":"s1","label":"管家"},{"id":"s2","label":"厨师"}],"voted":2,"total":3,"myChoice":"s2"}}"#)))
         XCTAssertEqual(open.vote?.myChoice, "s2"); XCTAssertNil(open.vote?.result); XCTAssertTrue(open.canCloseVote)
