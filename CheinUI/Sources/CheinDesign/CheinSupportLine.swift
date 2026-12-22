@@ -3,7 +3,7 @@ import Foundation
 import UIKit
 #endif
 
-/// The operator's support line, as published in the privacy policy and terms (西安吾令文化传媒有限公司).
+/// The operator's support line, as published in the privacy policy and terms.
 public enum CheinSupportLine {
     public static let digits = "15229020419"
     public static let display = "152 2902 0419"
