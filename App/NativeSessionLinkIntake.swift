@@ -18,6 +18,11 @@ import SwiftUI
                 // QA-290: DEBUG `chein://page/<pageId>` (and fixture `chein://ticket/k1`) open a native page directly.
                 if let request = DebugPageEntry.request(url) { open = request; return }
                 #endif
+                // G8: chein://mp/games/<name> opens the game page alone; the page's own gate decides what it shows.
+                if let request = CheinGameLink.request(for: CheinDeepLink.canonicalURL(url)) {
+                    if session.nativeEntry != nil { session.dismissNativeEntry() }
+                    landing = nil; open = request; return
+                }
                 session.receiveNativeURL(url)
                 takeEntry()
             }
