@@ -66,11 +66,20 @@ struct L19LivePlay: View {
                 }
             }
             // ui-1 play-chapter: the chapter page, a full-screen cover with its own leading Close.
-            .cheinCover(item: $model.liveChapter, showsClose: false) { ref in
+.cheinCover(item: $model.liveChapter, showsClose: false, onDismiss: { model.openWaitingChapter() }) { ref in
                 if let chapter = model.liveChapterRead(ref.id) {
                     L19ChapterPage(chapter: chapter)
                         .environmentObject(model)
                 }
+            }
+            // A chapter the server unlocked opens only while this page is in front and free (owner review, #769).
+            .onAppear {
+                model.livePageInFront = true
+                model.openWaitingChapter()
+            }
+            .onDisappear { model.livePageInFront = false }
+            .onChange(of: model.chapterPageFree) { _, free in
+                if free { model.openWaitingChapter() }
             }
         }
     }
@@ -79,9 +88,9 @@ struct L19LivePlay: View {
         Task { await model.loadLivePlay() }
     }
 
-    /// A chapter unlocked while the station sheet was up opens now, then the page reads again.
+    /// A chapter unlocked while the station sheet was up opens now (if nothing else is open), then the page reads again.
     private func stopClosed() {
-        model.showPendingChapter()
+        model.openWaitingChapter()
         refresh()
     }
 

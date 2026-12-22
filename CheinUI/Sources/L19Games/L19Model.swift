@@ -297,8 +297,10 @@ final class L19Session: ObservableObject {
     @Published var liveBusy: Int?
     /// ui-1 play-chapter: the open chapter page (a cover over the live run).
     @Published var liveChapter: L19LiveChapterRef?
-    /// A chapter the server unlocked while a station sheet was up; it opens when that sheet closes (one at a time).
-    private(set) var pendingChapter: Int?
+    /// Chapters the server unlocked during the run, waiting for the play page to be in front and free.
+    private(set) var chapterUnlocks = L19ChapterUnlocks()
+    /// The live play page is on screen (set by `L19LivePlay`).
+    var livePageInFront = false
     /// Reading position per chapter (paragraph index), memory only, while this run is open.
     var chapterMarks: [Int: Int] = [:]
     /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
@@ -937,7 +939,7 @@ final class L19Session: ObservableObject {
         if L19ResumePolicy.accountChanged(from: liveAccount, to: account) {
             // Another account: forget the old run's view before reading for the new one.
             livePlay = nil; liveVersion = nil; offeredVersion = nil; ledger.reset(); liveStop = nil
-            liveChapter = nil; pendingChapter = nil; chapterMarks = [:]
+            liveChapter = nil; chapterUnlocks.reset(); chapterMarks = [:]
         }
         liveAccount = account
         let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
@@ -962,16 +964,16 @@ final class L19Session: ObservableObject {
             // Never mix versions: keep the old view until the player chooses.
             offeredVersion = read.contentVersion
             liveStop = nil
-            liveChapter = nil; pendingChapter = nil
+            liveChapter = nil; chapterUnlocks.reset()
             livePlayGated = true
             livePlay = read
             show(L19Recovery.version.rawValue)
             return
         }
         if liveVersion == nil { liveVersion = read.contentVersion }
-        // ui-1 play-chapter: a chapter the server unlocked since the last read of this run opens by itself.
-        let unlocked = read.availability == .active && livePlay?.scope == read.scope
-            ? L19PlayChapter.newlyOpened(before: livePlay?.chapters, after: read.chapters) : nil
+        // ui-1 play-chapter: a chapter the server unlocked since the last read of this run waits to open by itself.
+        if let previous = livePlay?.scope, previous != read.scope { chapterUnlocks.reset() }
+        if read.availability == .active { chapterUnlocks.read(read.chapters) }
         livePlay = read
         ledger.adopt(read)
         doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
@@ -983,7 +985,7 @@ final class L19Session: ObservableObject {
         case .active:
             livePlayGated = false
             show("normal")
-            if let unlocked { presentChapter(unlocked.id, haptic: .success) }
+            openWaitingChapter()
         case .completed:
             liveStop = nil
             livePlayGated = true
@@ -1009,9 +1011,11 @@ final class L19Session: ObservableObject {
         livePlay?.chapters.first { $0.id == id && $0.open }
     }
 
-    /// 章节 row: open that chapter.
+    /// 章节 row: the player opens that chapter.
     func openLiveChapter(_ id: Int) {
-        presentChapter(id, haptic: .selection)
+        guard liveChapterRead(id) != nil, liveStop == nil else { return }
+        liveChapter = L19LiveChapterRef(id: id)
+        pulse()
     }
 
     /// Close (leading) on the chapter page: back to the play page.
@@ -1019,22 +1023,19 @@ final class L19Session: ObservableObject {
         liveChapter = nil
     }
 
-    /// After a station sheet closed: the chapter unlocked meanwhile opens now.
-    func showPendingChapter() {
-        guard liveStop == nil, let id = pendingChapter else { return }
-        pendingChapter = nil
-        presentChapter(id, haptic: .success)
+    /// The play page is in front and nothing covers it or plays: no station sheet (camera and answer field live there),
+    /// no chapter page, no page sheet, dialog, seal or poster, no pushed page, no gate state, no running narration.
+    var chapterPageFree: Bool {
+        livePageInFront && liveStop == nil && liveChapter == nil && sheet == nil && dialog == nil && seal == nil
+            && !poster && pushes.isEmpty && !livePlayGated && !L19NarrationPlayer.anyPlaying
     }
 
-    private func presentChapter(_ id: Int, haptic: CheinHaptic) {
+    /// Opens the chapter the server unlocked, if the page is free now; otherwise it keeps waiting.
+    func openWaitingChapter() {
+        guard let id = chapterUnlocks.take(pageFree: chapterPageFree) else { return }
         guard liveChapterRead(id) != nil else { return }
-        guard liveStop == nil else {
-            // One sheet at a time (NATIVE-RULES R3): wait for the station sheet to close.
-            pendingChapter = id
-            return
-        }
         liveChapter = L19LiveChapterRef(id: id)
-        pulse(haptic)
+        pulse(.success)
     }
 
     func openLiveStop(_ id: Int) {

@@ -42,14 +42,6 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
         chapters.filter { !$0.open || $0.hasContent }
     }
 
-    /// The chapter the server unlocked between two reads of the same run, if any (the first in server order).
-    /// No earlier read (the page just opened, a resumed run) opens nothing: only a change seen during the run does.
-    public static func newlyOpened(before: [L19PlayChapter]?, after: [L19PlayChapter]) -> L19PlayChapter? {
-        guard let before else { return nil }
-        let wasLocked = Set(before.filter { !$0.open }.map(\.id))
-        return after.first { $0.open && $0.hasContent && wasLocked.contains($0.id) }
-    }
-
     /// The server's text as paragraphs: split on line breaks, trimmed, empty lines dropped.
     public static func paragraphs(_ text: String?) -> [String] {
         (text ?? "")
@@ -67,6 +59,49 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
         guard let raw = clean(raw), let url = URL(string: raw), url.scheme?.lowercased() == "https",
               url.host?.isEmpty == false else { return nil }
         return url
+    }
+}
+
+/// Chapters that open by themselves (owner review on #769, point 4). A chapter the server unlocks during the run waits
+/// here and opens only when the play page is in front and free: no sheet, camera, answer field, dialog, other chapter
+/// or running narration. If several unlock before it can open, only the newest (last in server order) waits; the
+/// others are in 章节. The first read of a run (launch, relaunch, resumed run) only learns what is already open, so a
+/// chapter that was open before never opens again.
+public struct L19ChapterUnlocks: Sendable, Equatable {
+    /// Open chapters already known in this run; nil before the first read.
+    public private(set) var known: Set<Int>?
+    /// The chapter that opens as soon as the page is free.
+    public private(set) var waiting: Int?
+
+    public init() {}
+
+    /// A read of the run (server order).
+    public mutating func read(_ chapters: [L19PlayChapter]) {
+        let open = chapters.filter(\.open)
+        let openIDs = Set(open.map(\.id))
+        guard let known else {
+            self.known = openIDs
+            return
+        }
+        if let newest = open.last(where: { !known.contains($0.id) && $0.hasContent }) {
+            waiting = newest.id
+        }
+        // A waiting chapter the server no longer lists as open does not open.
+        if let waiting, !openIDs.contains(waiting) { self.waiting = nil }
+        self.known = known.union(openIDs)
+    }
+
+    /// The chapter to open now, when the page is free; it then stops waiting. A busy page keeps it.
+    public mutating func take(pageFree: Bool) -> Int? {
+        guard pageFree, let id = waiting else { return nil }
+        waiting = nil
+        return id
+    }
+
+    /// Another account or content version: start again (the next read only learns).
+    public mutating func reset() {
+        known = nil
+        waiting = nil
     }
 }
 

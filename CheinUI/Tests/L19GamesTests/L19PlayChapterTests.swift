@@ -47,19 +47,59 @@ import Testing
         #expect(chapter(1, title: nil, text: nil, picture: nil, audio: "https://example.com/1.m4a").hasContent)
     }
 
-    @Test func opensOnlyWhenTheServerUnlocksDuringTheRun() {
-        let before = [chapter(1), chapter(2, open: false), chapter(3, open: false)]
-        let after = [chapter(1), chapter(2), chapter(3, open: false)]
-        #expect(L19PlayChapter.newlyOpened(before: before, after: after)?.id == 2)
-        // First read of the run (or a resumed run): nothing opens by itself.
-        #expect(L19PlayChapter.newlyOpened(before: nil, after: after) == nil)
-        // Nothing changed.
-        #expect(L19PlayChapter.newlyOpened(before: after, after: after) == nil)
-        // Unlocked but nothing to show: it is not opened.
-        let bare = [chapter(1), chapter(2, title: nil, text: nil, picture: nil), chapter(3, open: false)]
-        #expect(L19PlayChapter.newlyOpened(before: before, after: bare) == nil)
-        // A chapter unknown before is not "unlocked".
-        #expect(L19PlayChapter.newlyOpened(before: [chapter(1)], after: after) == nil)
+    // Owner review on #769, point 4.
+    @Test func unlockWaitsWhileThePageIsBusy() {
+        var unlocks = L19ChapterUnlocks()
+        unlocks.read([chapter(1), chapter(2, open: false)])
+        unlocks.read([chapter(1), chapter(2)])
+        #expect(unlocks.waiting == 2)
+        // A sheet, the camera, the answer field or narration: nothing opens, the chapter keeps waiting.
+        #expect(unlocks.take(pageFree: false) == nil)
+        #expect(unlocks.waiting == 2)
+        // Back on the free play page: it opens once.
+        #expect(unlocks.take(pageFree: true) == 2)
+        #expect(unlocks.take(pageFree: true) == nil)
+        // The next read with the same chapters opens nothing again.
+        unlocks.read([chapter(1), chapter(2)])
+        #expect(unlocks.waiting == nil)
+    }
+
+    @Test func twoUnlocksAtOnceOpenOnlyTheNewest() {
+        var unlocks = L19ChapterUnlocks()
+        unlocks.read([chapter(1), chapter(2, open: false), chapter(3, open: false)])
+        unlocks.read([chapter(1), chapter(2), chapter(3)])
+        #expect(unlocks.take(pageFree: true) == 3)
+        #expect(unlocks.take(pageFree: true) == nil)
+        // One after the other while the page is busy: still only the newest waits.
+        var busy = L19ChapterUnlocks()
+        busy.read([chapter(1), chapter(2, open: false), chapter(3, open: false)])
+        busy.read([chapter(1), chapter(2), chapter(3, open: false)])
+        busy.read([chapter(1), chapter(2), chapter(3)])
+        #expect(busy.take(pageFree: true) == 3)
+    }
+
+    @Test func resumedRunOpensNothingAlreadyOpen() {
+        // Launch, relaunch or a resumed run: the first read only learns what is open.
+        var unlocks = L19ChapterUnlocks()
+        unlocks.read([chapter(1), chapter(2), chapter(3, open: false)])
+        #expect(unlocks.waiting == nil)
+        #expect(unlocks.take(pageFree: true) == nil)
+        // After a reset (another account or version) the same holds.
+        unlocks.reset()
+        unlocks.read([chapter(1), chapter(2), chapter(3)])
+        #expect(unlocks.take(pageFree: true) == nil)
+    }
+
+    @Test func unlockSkipsChaptersWithNothingToShowAndRelocked() {
+        var unlocks = L19ChapterUnlocks()
+        unlocks.read([chapter(1), chapter(2, open: false)])
+        unlocks.read([chapter(1), chapter(2, title: nil, text: nil, picture: nil)])
+        #expect(unlocks.waiting == nil)
+        var relocked = L19ChapterUnlocks()
+        relocked.read([chapter(1), chapter(2, open: false)])
+        relocked.read([chapter(1), chapter(2)])
+        relocked.read([chapter(1), chapter(2, open: false)])
+        #expect(relocked.take(pageFree: true) == nil)
     }
 
     @Test func readCarriesChaptersAndDefaultsToNone() {
