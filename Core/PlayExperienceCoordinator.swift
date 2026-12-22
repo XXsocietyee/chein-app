@@ -1042,7 +1042,14 @@ public struct PlayCompletionReview: Equatable {
     /// Live mode-2 read: merge unlocked chapters into the encrypted archive. Never re-sends a visit.
     /// An unplayable ticket reads `/api/play/history` instead. Failures here do not fail the play load.
     private func refreshStoryArchive(snapshot: PlaySnapshot, session: PlayExperienceSession, generation request: UInt64) async {
-        guard snapshot.result.mode == PlayGameplayMode.freeExploration.rawValue else { return }
+        if snapshot.result.mode != PlayGameplayMode.freeExploration.rawValue {
+            // r17-L21 (cloud-5 P1-6): city orientation keeps a read-only copy of this read, replaced on every live read.
+            guard let store = storyArchiveStore,
+                  let built = FreeExplorationStoryArchive(orientationSnapshot: snapshot, chapterStories: chapterStories, owner: PlayRecoveryOwner(session: session)) else { return }
+            guard generation == request, currentSession() == session else { return }
+            try? await store.writeStoryArchive(built, key: PlayRunStorageKey.make(session: session, scope: scope))
+            return
+        }
         if snapshot.result.playable == false {
             await loadExpiredStory(session: session, topicID: snapshot.result.topicID, topicName: snapshot.result.topicName, generation: request)
             return

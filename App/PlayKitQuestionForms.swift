@@ -277,11 +277,8 @@ extension PlayKitScreen {
 
     @ViewBuilder private var picture: some View {
         if let url = QuestifyCardArtwork.safeURL(option.image), let host = url.host, approvedHosts.contains(host) {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() }
-                else if phase.error != nil { keyPlaceholder }
-                else { ZStack { CYColor.bgRaised; ProgressView() } }
-            }
+            // r17-L21 (cloud-5 P2-1): grid tiles decode a bounded thumbnail (half width at 3x) instead of the full original.
+            PlayerFeedRemoteImage(url: url, maxPixel: 540, placeholder: { ZStack { CYColor.bgRaised; ProgressView() } }, failure: { keyPlaceholder })
         } else { keyPlaceholder }
     }
 

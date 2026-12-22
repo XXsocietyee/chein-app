@@ -90,6 +90,35 @@ public struct FreeExplorationStoryArchive: Codable, Equatable {
                   chapters: chapters, places: places, lockedPlaces: locked)
     }
 
+    /// r17-L21 (cloud-5 P1-6, mini-program `route-offline-cache.js`): city orientation (mode 1) keeps the
+    /// same read-only copy so a reload without signal still shows the route instead of a load error.
+    /// Done or arrived stops carry their text; a chapter opens once one of its stops is done or arrived,
+    /// and the first chapter is always open (the mini program starts every run there). Every other stop
+    /// keeps only its name. Nothing here can arrive, answer or start a run; writes still need the network.
+    public init?(orientationSnapshot snapshot: PlaySnapshot, chapterStories: [Int: ChapterStoryDocument], owner: PlayRecoveryOwner) {
+        guard snapshot.result.mode != 2, snapshot.availability != .registrationRequired, !snapshot.visibleNodes.isEmpty else { return nil }
+        let reached = snapshot.visibleNodes.filter { snapshot.isDone($0) || $0.arrived == true }
+        let reachedChapters = Set(reached.compactMap(\.chapterID))
+        let places = reached.map { node in
+            Place(id: node.id, name: Self.clip(node.name), chapterID: node.chapterID,
+                  address: node.addressHidden == true ? nil : Self.clip(node.address),
+                  description: Self.clip(node.description), cardHookLong: Self.clip(node.cardHookLong),
+                  fragmentText: Self.clip(node.fragmentText), storyText: Self.clip(node.storyText),
+                  visitTimeMillis: nil, visitTimeText: nil, visitedByTeam: false)
+        }
+        var chapters: [Chapter] = []
+        for (index, chapter) in snapshot.result.chapters.enumerated()
+        where ChapterArrivalLock.opens(arrivedAtStop: index == 0 || reachedChapters.contains(chapter.id), chapterLocked: chapter.chapterLocked) {
+            let story = chapterStories[chapter.id]
+            let raw = [chapter.description, story?.description] + (story?.blocks ?? []).flatMap(Self.blockText)
+            chapters.append(.init(id: chapter.id, name: Self.clip(chapter.name ?? story?.title), sortID: index, paragraphs: Self.unique(raw)))
+        }
+        let placeIDs = Set(places.map(\.id))
+        let locked = snapshot.visibleNodes.filter { !placeIDs.contains($0.id) }.map { LockedPlace(id: $0.id, name: Self.clip($0.name)) }
+        self.init(owner: owner, topicID: snapshot.result.topicID, topicName: snapshot.result.topicName,
+                  storyUnlocked: nil, storyTotal: nil, chapters: chapters, places: places, lockedPlaces: locked)
+    }
+
     /// From the expired-ticket `/api/play/history` read, which lists only visited chapters.
     /// Places known from an earlier read but absent here stay locked.
     public init(history: FreeExplorationHistoryDocument, owner: PlayRecoveryOwner, topicID: Int?, topicName: String?, knownPlaces: [LockedPlace]) {
