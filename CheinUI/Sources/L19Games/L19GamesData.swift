@@ -104,10 +104,19 @@ public struct L19PlayStation: Sendable, Equatable {
     public let closedReason: String
     /// The server lets this closed station be skipped (archived, 0 points) instead of played.
     public let skippable: Bool
+    /// r17 #9: what answering scores and costs, the server's own sentence; empty when this run has no answer costs.
+    public let answerCost: String
+    /// r17 #9: the server's cooldown after a wrong answer ends then; nil when the station may be answered now.
+    public let answerAfter: Date?
+    /// r17 #9: every try is used; only the hint page's 看答案 goes on.
+    public let outOfTries: Bool
+    /// The station has a hint page (`L19GamesData.l19HintPage`).
+    public let hints: Bool
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
-                closed: Bool = false, closedReason: String = "", skippable: Bool = false) {
+                closed: Bool = false, closedReason: String = "", skippable: Bool = false,
+                answerCost: String = "", answerAfter: Date? = nil, outOfTries: Bool = false, hints: Bool = false) {
         self.id = id
         self.name = name
         self.address = address
@@ -125,6 +134,10 @@ public struct L19PlayStation: Sendable, Equatable {
         self.closed = closed
         self.closedReason = closedReason
         self.skippable = skippable
+        self.answerCost = answerCost
+        self.answerAfter = answerAfter
+        self.outOfTries = outOfTries
+        self.hints = hints
     }
 }
 
@@ -246,6 +259,8 @@ public protocol L19GamesData: AnyObject {
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView?
     /// The full station page for a `kit` station (playkit first, then its base task), on the same run as `l19Play`.
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// The station's hint levels and 看答案 for a plain question, on the same run; every price is confirmed there first.
+    func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView?
     /// O5: an opaque key of the signed-in account (memory only, never logged or sent). A change drops the open run.
     var l19AccountKey: String? { get }
     /// O5: send the unsettled command again with its journaled request id, only when `L19PlayRead.retryAllowed`.
@@ -259,6 +274,7 @@ public protocol L19GamesData: AnyObject {
 
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
     public var l19AccountKey: String? { nil }
     public func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { .unavailable(.notOpen) }
     public func l19SaveAndExit(scope: L19PlayScope) async -> Bool { true }

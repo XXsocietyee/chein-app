@@ -175,6 +175,25 @@ public struct PlayCompletionReview: Equatable {
     /// U05-03: recovery state of this run's last basic submission (checking the original receipt,
     /// still pending, confirmed, definitely failed, or a run conflict). Nil when there is none.
     public private(set) var submitRecovery: PlaySubmitRecoveryState?
+    /// r17 #9: the latest server cost facts per node from an answer reply (overrides the node read until reload).
+    public private(set) var answerCosts: [Int: PlayAnswerCost] = [:]
+    /// r17 #9: when the server cooldown for a node ends (from `retryAfterSec`). The submit stays disabled until then.
+    public private(set) var answerCooldowns: [Int: Date] = [:]
+    /// Seconds left of the server cooldown for a node; 0 when it may answer now.
+    public func answerCooldownLeft(nodeID: Int, now: Date = Date()) -> Int {
+        answerCooldowns[nodeID].map { max(0, Int($0.timeIntervalSince(now).rounded(.up))) } ?? 0
+    }
+    /// The cost line and tries for a node: the latest reply first, then the node read.
+    public func answerCost(nodeID: Int) -> PlayAnswerCost? {
+        answerCosts[nodeID] ?? extras[nodeID]?.answerCost
+    }
+    /// A node read carries what is left of a cooldown started on another device or before a relaunch.
+    private func adoptAnswerCooldowns() {
+        let now = Date()
+        answerCooldowns = extras.compactMapValues { extra in
+            (extra.answerCost?.retryAfterSec).flatMap { $0 > 0 ? now.addingTimeInterval(TimeInterval($0)) : nil }
+        }
+    }
     /// U05-01/02: the last definite arrival refusal for this run, with server-approved replacements.
     public private(set) var arrivalFailure: PlayArrivalFailure?
     /// Read-only free-exploration chapters. Set for an offline or expired read; a live route keeps using `snapshot`.
@@ -397,7 +416,7 @@ public struct PlayCompletionReview: Equatable {
                 advancedReadyNodeIDs = []
             }
             authorityMode = mode
-            self.snapshot = snapshot; extras = document.extras; castPayload = document.castPayload; loadedSession = session
+            self.snapshot = snapshot; extras = document.extras; answerCosts = [:]; adoptAnswerCooldowns(); castPayload = document.castPayload; loadedSession = session
             if mode != .cityOrientation {
                 // Discard only in-memory orientation state. Free exploration does
                 // not read, clear or rewrite its durable pause records.
@@ -622,6 +641,10 @@ public struct PlayCompletionReview: Equatable {
         unresolved = !hintUnknownNodes.isEmpty || leaderOutcomeUnknown || !pendingThoughtKeys.isEmpty
         issue = .rejected(refusal.code, refusal.message)
         submitRecovery = .failed(nodeID: review.nodeID, refusal: refusal)
+        // r17 #9: keep the server's latest cost / cooldown / tries for this stop; the view only shows them.
+        if let cost = refusal.answerCost { answerCosts[review.nodeID] = cost }
+        if case .cooldown(let wait)? = refusal.answerRefusal { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
+        else if let wait = refusal.answerCost?.retryAfterSec, wait > 0 { answerCooldowns[review.nodeID] = Date().addingTimeInterval(TimeInterval(wait)) }
         var arrival = refusal.arrivalReason != nil
         if case .location = review.evidence { arrival = true }
         if case .stationArrival = review.evidence { arrival = true }
@@ -823,7 +846,8 @@ public struct PlayCompletionReview: Equatable {
             onUnauthorized: { [weak self] in
                 guard let self, self.currentSession() == session else { return }
                 self.onUnauthorized(session)
-            })
+            },
+            useConfirmed: { level, requestID in await service.help(.useConfirmed(level: level, requestID: requestID), runID: runID, nodeID: nodeID, token: token) })
     }
     /// MP pages/play/index.js `loadMilestone` (finish 城市探索 rail): nil until read, and stays nil on any failure.
     public private(set) var milestone: PlayMilestone?

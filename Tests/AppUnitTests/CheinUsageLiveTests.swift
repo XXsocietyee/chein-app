@@ -19,6 +19,7 @@ import XCTest
         func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .confirmed(next()) }
         func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
         func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
     }
 
     private let scope = L19PlayScope.topic(12)
@@ -40,6 +41,13 @@ import XCTest
         live.postLinkCopied(id: 4021)
         XCTAssertEqual(seen, [.topicOpened(topicID: 12), .searchSubmitted(resultCount: 3, categoryID: nil),
                               .topicShared(topicID: 12, channel: "album", done: false), .postShared(postID: 4021)])
+    }
+
+    /// These have protocol defaults: a missing forward compiles and silently hides the live version.
+    func testTheWrapperForwardsPagesThatHaveDefaults() {
+        let usage = L19GamesUsage(Games(), owner: { 7 }, record: { _ in })
+        XCTAssertNotNil(usage.l19StationPage(scope: scope, stationID: 1))
+        XCTAssertNotNil(usage.l19HintPage(scope: scope, stationID: 1))
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {

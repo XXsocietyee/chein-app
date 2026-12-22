@@ -128,6 +128,11 @@ import QuestifyCore
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
     }
 
+    func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
+        guard let session, stationID > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
+        return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID, opensHelp: true))
+    }
+
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
@@ -211,6 +216,7 @@ import QuestifyCore
             // MP utils/game-shell.js lead: the station's hook before its description.
             let story: String = Self.trimmed(node.storyText) ?? Self.trimmed(node.hookText) ?? Self.trimmed(node.description) ?? ""
             let task: PlayNodeTask = PlayNodeTask.resolve(mode: result.mode, node: node)
+            let cost: PlayAnswerCost? = task == .answer ? runtime?.answerCost(nodeID: node.id) : nil
             let options: [L19PlayOption] = node.validationMethod == 3
                 ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
                 : []
@@ -230,7 +236,11 @@ import QuestifyCore
                 arrived: node.arrived == true,
                 kit: Self.needsStationPage(node, task: task, mode: result.mode),
                 closed: Self.closedReason(node) != nil,
-                closedReason: Self.closedReason(node) ?? ""
+                closedReason: Self.closedReason(node) ?? "",
+                answerCost: cost?.line ?? "",
+                answerAfter: task == .answer ? runtime?.answerCooldowns[node.id] : nil,
+                outOfTries: cost?.triesExhausted ?? false,
+                hints: task == .answer && Self.hasHints(node, runtime: runtime)
             )
         }
         let mode: L19PlayMode
@@ -279,6 +289,13 @@ import QuestifyCore
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
         guard mode == 1 else { return false }
         return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
+    }
+
+    /// The same two sources the station page draws hints from: the run's help ladder, else the station's own hint rows.
+    private static func hasHints(_ node: PlayNode, runtime: PlayExperienceCoordinator?) -> Bool {
+        guard let runtime else { return false }
+        let extra = runtime.extras[node.id]
+        return runtime.helpClient(nodeID: node.id) != nil || extra?.hintLocked == true || extra?.puzzleScoring == true
     }
 
     private static func task(_ task: PlayNodeTask) -> L19StationTask {

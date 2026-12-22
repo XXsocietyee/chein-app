@@ -83,6 +83,10 @@ enum L19LiveCopy {
     static let sendCode = CheinCopy(zh: "提交编号", en: "Send the number")
     static let yourAnswer = CheinCopy(zh: "你的答案", en: "Your answer")
     static let submit = CheinCopy(zh: "提交答案", en: "Submit the answer")
+    static let hint = CheinCopy(zh: "提示", en: "Hint")
+    static func answerIn(_ seconds: Int) -> CheinCopy {
+        CheinCopy(zh: "\(seconds) 秒后再试", en: "Try again in \(seconds) s")
+    }
     static let sending = CheinCopy(zh: "正在提交", en: "Sending")
     static let other = CheinCopy(zh: "这一站的玩法要在现场按提示完成", en: "Finish this stop on site, following its prompt")
     static let noCamera = CheinCopy(zh: "相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can type the on-site number")
