@@ -278,18 +278,24 @@ private func ready(_ data: FakeSendData, item: U3SendToChatItem = theme) async -
     #expect(toAyou[0].clientID != toAyou[1].clientID)
 }
 
-@MainActor @Test func offlineSendsNothing() async {
+@MainActor @Test func offlineKeepsTheButtonAndATapWithNetworkSendsOnce() async {
     let data = FakeSendData(chats: [ayou])
     data.isOffline = true
     let model = await ready(data)
     model.toggle(ayou)
     #expect(model.offline)
-    #expect(!model.canSend)
+    #expect(model.canSend) // the button stays active
     await model.send()
     #expect(data.sent.isEmpty)
+    #expect(model.picks.ids == ["ayou"])
+    data.isOffline = false
+    await model.send()
+    #expect(!model.offline)
+    #expect(data.sent.count == 1)
+    #expect(model.finished)
 }
 
-@MainActor @Test func goingOfflineMidSendFailsThatChat() async {
+@MainActor @Test func goingOfflineMidSendRetriesWithTheSameClientIDOnTheNextTap() async {
     let data = FakeSendData(chats: [ayou])
     data.outcomes["ayou"] = [.offline]
     let model = await ready(data)
@@ -298,6 +304,12 @@ private func ready(_ data: FakeSendData, item: U3SendToChatItem = theme) async -
     #expect(model.offline)
     #expect(model.deliveries["ayou"] == .failed)
     #expect(model.picks.ids == ["ayou"])
+    #expect(model.canSend)
+    await model.send() // network is back
+    #expect(!model.offline)
+    #expect(data.sent.count == 2)
+    #expect(data.sent[0].clientID == data.sent[1].clientID)
+    #expect(model.finished)
 }
 
 @MainActor @Test func noteIsAtMostTwoHundredCharactersAndEmptyIsLeftOut() async {

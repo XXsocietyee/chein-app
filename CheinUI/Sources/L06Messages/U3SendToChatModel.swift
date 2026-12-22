@@ -385,7 +385,8 @@ public final class U3SendToChatModel: ObservableObject {
 
     // MARK: Sending
 
-    public var canSend: Bool { data != nil && peopleShown && !picks.isEmpty && !isSending && !offline }
+    /// Offline does not turn the button off: a tap checks the network again and sends with the same client ids.
+    public var canSend: Bool { data != nil && peopleShown && !picks.isEmpty && !isSending }
 
     /// The picked chats whose last send did not go through (failed or not confirmed), in pick order.
     public var problems: [U3SendToChatChat] {
@@ -411,8 +412,12 @@ public final class U3SendToChatModel: ObservableObject {
 
     private func deliver(_ ids: [String]) async {
         guard let data, !ids.isEmpty, !isSending, peopleShown else { return }
+        // Checked again on every tap: still offline keeps the picks (and their client ids) for the next tap.
         offline = data.isOffline
-        guard !offline else { return }
+        guard !offline else {
+            problemTicks += 1
+            return
+        }
         isSending = true
         let payload = U3SendToChatPayload.make(for: item, cards: data.cards)
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -443,17 +448,24 @@ public final class U3SendToChatModel: ObservableObject {
     private func settle(_ outcome: U3SendToChatOutcome, _ message: U3SendToChatOutgoing, _ data: any U3SendToChatData) async -> U3SendToChatDelivery {
         switch outcome {
         case .sent:
+            offline = false
             return .sent
         case .failed:
+            offline = false
             return .failed
         case .offline:
             offline = true
             return .failed
         case .timedOut:
             switch await data.arrived(message) {
-            case .some(true): return .sent
-            case .some(false): return .failed
-            case .none: return .unconfirmed
+            case .some(true):
+                offline = false
+                return .sent
+            case .some(false):
+                offline = false
+                return .failed
+            case .none:
+                return .unconfirmed
             }
         }
     }
