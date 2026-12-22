@@ -38,6 +38,14 @@ class R17LaunchDocTests(unittest.TestCase):
         for shipped in ['"Start roaming"', '"Agree and start"', '"End Roam"', '"Recommended routes"', 'Delete account (账号注销)']:
             self.assertIn(shipped, self.notes, shipped)
 
+    def test_review_notes_describe_the_play_page_players_reach(self):
+        copy = (ROOT / 'CheinUI/Sources/L19Games/L19LivePlayGate.swift').read_text(encoding='utf-8')
+        for label in ["I've arrived", 'Scan the code on site']:
+            self.assertIn(f'en: "{label}"', copy)
+            self.assertIn(f'"{label}"', self.notes)
+        for old_screen_only in ['Start another way', 'Finish from home']:
+            self.assertNotIn(old_screen_only, self.notes)
+
     def test_account_deletion_notes_match_cooling_off_and_blockers(self):
         deletion = self.notes.split('ACCOUNT DELETION', 1)[1].split('\n\n', 1)[0]
         self.assertIn('7-day cooling-off', deletion)

@@ -64,6 +64,10 @@ This lane (L30) changes docs and one offline Python check only (`docs/release/r1
 
 Backend dependency (Sign in with Apple token revocation, B8). The launch-line app sends `authorizationCode` only in the APPLE path of account deletion. There it is posted with `identityToken`; Apple login sends only `identityToken`. Revocation therefore needs three things. (1) The chengyin backend with token capture and revocation: chengyin `feat/r17-L30`, which merges `feature/apple-auth-1222`. (2) The APPLE deletion proof on the backend: chengyin `feature/deregister-apple-proof-1222`. (3) The app's deletion form allowlist (`AccountComplianceContractGlue.acceptsApply`) opened for `identityToken` + `rawNonce` + `authorizationCode`, plus a nonce on the deletion re-auth (chengyin `docs/api/apple-auth.md` §3.3). (2) and (3) belong to the Apple-auth session and are not duplicated here.
 
+**r17 port (2026-12-22, later).** The r17 app lanes are being ported by four lanes (`ui/r17-port-A` … `-D`). Each is cut from `ui/batch-team-1222` @ `ef699b748`, which carries the launch line plus the r17 team-social work, and never from `main`. They reach `ui/preview-1220` through the integrator. `ui/preview-1220` has moved on since that base was cut, so the integrator must merge it in before an archive; the ancestor check above still decides.
+
+Where players really play (checked in code on `ef699b748`): a signed-in play opens the CheinUI page `L19LivePlay` (`App/CheinDataL19GamesLive.swift`), not the old `PlayExperienceView`. The old screen is still reachable from shared play links and door QR codes. The review notes in §7 describe the CheinUI page.
+
 L30 tried to cherry-pick `393f50f3c` onto `main`. It conflicts in 7 files (`App/ReviewedPlayerWriteLeases.swift`, three test plans, `ReviewedChinaLaunchCompositionTests.swift`, `ReleasePlayerServiceAuditTests.swift` deleted on `main`). L30 aborted it, because resolving that without a Swift compiler is not safe. A one-off Info.plist kill switch on `main` was written and then reverted. It would duplicate `ReleaseCommerce` and conflict with it at merge time.
 
 ---
@@ -300,7 +304,7 @@ You can look around without an account (tap "Look around first" / 先逛逛 wher
 TESTING WITHOUT WALKING A CITY
 The app uses standard Core Location. On a device, a simulated location (Xcode) or a short walk works; in the Simulator use Features > Location > City Run.
 1. City Fog: Roam tab (漫游) > "Start roaming" (开始漫游); the first time, tap "Agree and start" (同意并开始) and allow location. The fog lifts along the path. To finish, tap "End Roam" (结束漫游) > "End" (结束).
-2. City orienteering: Roam tab > "Recommended routes" (推荐线路) > open the route the demo account already owns > play. If you are not near the start, tap "Start another way" > "Finish from home". Stops can be completed with "I've arrived" / "I'm here", "Scan to arrive", or their quiz/photo task.
+2. City orienteering: Roam tab > "Recommended routes" (推荐线路) > open the route the demo account already owns > play. Open a stop from the list and tap "I've arrived", or "Scan the code on site", or type the on-site number. A stop with a question asks it after you arrive; a stop with a small game opens the game page. The server judges every arrival, so use a location at the stop.
 
 BACKGROUND MODE
 Location only, while a roam or orienteering run the player started is active, with the blue location indicator. It stops on pause, finish or sign-out. Authorization is When In Use; the app never asks for Always. No audio background mode.
@@ -330,7 +334,7 @@ Privacy policy: <OWNER: URL>   Support: <OWNER: URL>
 | Second account (deletion test) | `<OWNER: second APP_REVIEW phone/code>`: no tickets, orders, balance, or club/merchant role. Put it in the ASC notes field as "Deletion test account", **never in git** |
 | Contact first/last name, phone, email | `<OWNER>` |
 
-Do not submit build 23 (G-04). Add these lines to the notes **only after** the r17 lanes have landed on the launch line and the features are in the archived build: "While a route is played with the screen on, reaching a point can play a short character voice line (foreground only). Character messages and call cards are scripted in-game screens, not real calls or SMS. Synthetic voices are labelled AI 合成." Today the launch line (`afc0a425b`) has none of the r17 changes (§1).
+Do not submit build 23 (G-04). Add these lines to the notes **only after** the r17 lanes have landed on the launch line and the features are in the archived build: "While a route is played with the screen on, reaching a point can play a short character voice line (foreground only). Character messages and call cards are scripted in-game screens, not real calls or SMS. Synthetic voices are labelled AI 合成." Before you add them, check that lanes A, B and C are merged into the archived commit (§1.1).
 
 ---
 
@@ -393,7 +397,7 @@ Re-read the r17 `BRIEF.md` "Self-check standard" (chengyin `origin/r17-briefs`),
 | No secrets or real member data in metadata or screenshots | **PASS** | Launch-line `fastlane/metadata/review_information/*.txt` hold only `TODO(owner)` placeholders; no screenshots are committed; no phone number, email, code or key in this doc (enforced by the new test). Screenshot plan uses the synthetic CheinHost fixture world and forbids price, pay and withdraw frames |
 | Review notes accurate for the features in the app now | **FIXED** | The notes used retired Questify labels (`welcome.browse` "Browse as a guest", `roam.g1.consent.accept` "Agree and turn on", "Go", a 3 s hold on "End roam", "Official routes"). Shipped CheinUI: "Start roaming" → first time "Agree and start" (`L03RoamLive/RoamWalkLiveView.swift:16,363`), "End Roam" → "End" confirm with no hold (`:406-418`, `L03Model.swift:416-421`), "Recommended routes" (`L03Model.swift:485`), "Look around first" (`L01Frame/L01HomeA1.swift:261`). Deletion now states the 7-day cooling-off, the blockers, and a clean second demo account, because the main demo account's ticket blocks deletion (`DeregisterScreen.swift:110,463`). r17 features (arrival voice, scripted call cards) are **not** claimed: they are not on the launch line yet. Their lines are staged for after integration. en keyword `citywalk` is marked proposed (the fastlane file still says `walking`) |
 
-Still needs a device: "Start another way" → "Finish from home" lives in `App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift`. It looks reachable through `PlayExperienceView`, but no build confirms it. Confirm it in the §3.1 smoke pass, or drop that sentence from the notes.
+Resolved in the r17 port: "Start another way" → "Finish from home" (`App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift`) exists only on the old play screen, which a reviewer does not reach from the ticket or topic page. The sentence was removed from the notes; §7 now names the controls of `L19LivePlay`. Still confirm them on a device in the §3.1 smoke pass.
 
 ### BRIEF self-check standard 1–8
 | # | Item | Result | Evidence |
