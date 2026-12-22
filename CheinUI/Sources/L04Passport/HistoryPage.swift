@@ -387,12 +387,6 @@ enum L04HistoryCopy {
 enum L04HistoryLive {
     private static let routeKeys: [String] = ["a", "b", "c", "d"]
 
-    private static var calendar: Calendar {
-        var value = Calendar(identifier: .gregorian)
-        value.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
-        return value
-    }
-
     /// One row per walk, newest first. The first record of an id wins (the reader lists server walks before this
     /// device's syncing ones), so a walk read twice is neither listed twice nor counted twice in the totals, and the
     /// month groups below never split because of an out-of-order row. Equal times keep their read order.
@@ -405,14 +399,15 @@ enum L04HistoryLive {
         }.map(\.element)
     }
 
-    /// The month a walk is grouped under: its start in Asia/Shanghai wall-clock time (QA-260), never the phone's zone
-    /// and never UTC, so a walk at 00:10 on the 1st belongs to the new month.
-    static func monthKey(atMilliseconds ms: Int64) -> String {
-        let parts = calendar.dateComponents([.year, .month], from: Date(timeIntervalSince1970: Double(ms) / 1000))
+    /// The month a walk is grouped under: its start in the phone's zone (`CheinZone` rule 1: a walk happened to the
+    /// player), never UTC, so a walk at 00:10 on the 1st belongs to the new month. A phone in China is on Beijing time.
+    static func monthKey(atMilliseconds ms: Int64, zone: TimeZone = CheinZone.player) -> String {
+        let parts = CheinZone.calendar(zone).dateComponents([.year, .month], from: Date(timeIntervalSince1970: Double(ms) / 1000))
         return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 1)
     }
 
-    static func runs(_ live: [L04LiveRun]) -> [L04Run] {
+    static func runs(_ live: [L04LiveRun], zone: TimeZone = CheinZone.player) -> [L04Run] {
+        let calendar = CheinZone.calendar(zone)
         var result: [L04Run] = []
         var lastMonth = ""
         for (index, item) in unique(live).enumerated() {
@@ -422,7 +417,7 @@ enum L04HistoryLive {
             let year = parts.year ?? 0
             let month = parts.month ?? 1
             let day = parts.day ?? 1
-            let monthKey = Self.monthKey(atMilliseconds: item.recordedAtMs)
+            let monthKey = Self.monthKey(atMilliseconds: item.recordedAtMs, zone: zone)
             var header: CheinCopy? = nil
             if monthKey != lastMonth {
                 header = CheinCopy(zh: "\(year)年\(month)月", en: "\(englishMonth(month)) \(year)")

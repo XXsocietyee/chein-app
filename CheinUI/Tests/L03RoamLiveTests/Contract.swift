@@ -75,9 +75,18 @@ enum L03RoamLiveContract {
     #expect(L03WalkText.farHint(42, .en) == "42 m to go before you can check in")
 }
 
-/// QA-260: 开始漫游's 今天 line is the Shanghai day. 2026-12-20 20:00 UTC is Dec 20 in California but Dec 21 in China.
-@Test func roamStartTodayIsTheShanghaiDay() {
+/// CheinZone rule 1 (replaces QA-260): 开始漫游's 今天 line is the phone's day. 2026-12-20 20:00 UTC is the evening of
+/// Dec 20 in California and Dec 21 in China.
+@Test func roamStartTodayIsThePhonesDay() {
     let instant = Date(timeIntervalSince1970: 1_797_796_800)
-    #expect(L03StartLive.today(.zh, now: instant).contains("21"))
-    #expect(L03StartLive.today(.en, now: instant).contains("21"))
+    let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+    let california = TimeZone(identifier: "America/Los_Angeles")!
+    #expect(L03StartLive.today(.zh, now: instant, zone: shanghai).contains("21"))
+    #expect(L03StartLive.today(.en, now: instant, zone: shanghai).contains("21"))
+    #expect(L03StartLive.today(.zh, now: instant, zone: california).contains("20"))
+    #expect(L03StartLive.today(.en, now: instant, zone: california).contains("20"))
+    // 19:40 on Dec 20 in New York is 08:40 on Dec 21 in Shanghai.
+    let evening = Date(timeIntervalSince1970: 1_797_813_600)
+    #expect(L03StartLive.today(.zh, now: evening, zone: TimeZone(identifier: "America/New_York")!) == "今天 12月20日")
+    #expect(L03StartLive.today(.zh, now: evening, zone: shanghai) == "今天 12月21日")
 }

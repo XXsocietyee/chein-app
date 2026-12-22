@@ -1,3 +1,4 @@
+import CheinRoute
 import MapKit
 import SwiftUI
 
@@ -485,7 +486,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                                 if let date = record.recordedAt {
                                     // MP scene-roam-session wxml:14 `dateFull` (M月D日 周X, no year).
                                     Text(date, format: .dateTime.month().day().weekday(.abbreviated))
-                                        .environment(\.timeZone, RoamShanghaiCalendar.timeZone)
+                                        .environment(\.timeZone, CheinZone.player)
                                         .cyText(.caption)
                                         .foregroundStyle(CYDS.Tone.text2)
                                 }

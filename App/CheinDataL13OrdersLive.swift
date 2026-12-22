@@ -225,7 +225,7 @@ final class L13CouponCodeLive: L13CouponCodeSession {
             image: image,
             seconds: seconds,
             pollDelayed: shown && model.pollDelayed,
-            usedAt: model.useTime,
+            usedAt: L13LiveMap.playerTime(model.useTime),
             startsAt: startsAt)
     }
 
@@ -341,13 +341,15 @@ enum L13LiveMap {
         let cash = number(row.actualPaidAmount)
         let free = row.historyFacts.totalAmountIsZero && cash == 0 && pointYuan == 0
         let address = row.addressName ?? row.meetingPoint
+        // When the order was placed, paid and scanned happened to the player: the phone's clock (CheinZone rule 1).
+        // The validity day and the refund deadline are server days and stay as the server wrote them (rule 3).
         let facts = L13OrderFacts(
-            paidAt: row.paymentTime,
+            paidAt: playerTime(row.paymentTime),
             registrant: row.realName,
             // O8: contact is shown masked even to the order owner (proto 138****0000); the server masks, this guards.
             phone: ContactPhoneMask.display(row.phone),
-            signupDate: row.createTime,
-            redeemedAt: row.verificationTime,
+            signupDate: playerTime(row.createTime),
+            redeemedAt: playerTime(row.verificationTime),
             validUntil: row.expiresAt ?? row.endDate,
             refundDeadline: row.refundDeadlineDisplay)
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
@@ -438,7 +440,7 @@ enum L13LiveMap {
             ?? row.endTime.map { (zh: String($0.prefix(10)), en: String($0.prefix(10))) }
         let date = endDay.map { CheinCopy(zh: "有效期至 \($0.zh)", en: "Valid until \($0.en)") } ?? text(nil)
         // QA-255: the redeemed time to the minute (the source is `yyyy-MM-dd HH:mm:ss`), never seconds.
-        let used: CheinCopy? = row.usedTime.map { raw in
+        let used: CheinCopy? = playerTime(row.usedTime).map { raw in
             let minute = raw.count == 19 && raw.dropFirst(16).first == ":" ? String(raw.prefix(16)) : raw
             return CheinCopy(zh: "\(minute) 已核销", en: "Redeemed \(minute)")
         }
@@ -454,7 +456,13 @@ enum L13LiveMap {
             used: used)
     }
 
-    /// Source times are Beijing `yyyy-MM-dd HH:mm:ss`.
+    /// A Beijing wall-clock source time of something the player did, written in the same pattern on the phone's clock.
+    /// A day without a time and anything unreadable are kept as sent.
+    static func playerTime(_ value: String?, zone: TimeZone = CheinZone.player) -> String? {
+        CheinZone.wallText(value, in: zone)
+    }
+
+    /// Source times are Beijing `yyyy-MM-dd HH:mm:ss` (reading keeps Beijing, CheinZone rule 4).
     static func sourceDate(_ value: String?) -> Date? {
         guard let value, !value.isEmpty else { return nil }
         let formatter = DateFormatter()

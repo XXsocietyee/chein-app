@@ -18,7 +18,7 @@ public enum CheinCommunity {
 }
 
 /// Post and comment times as the system writes them: 刚刚, 3分钟前 / 3 minutes ago up to a week, then the date.
-/// Server times without a zone are Beijing time.
+/// Server times without a zone are read as Beijing time; the date is shown in the phone's zone (`CheinZone` rule 1).
 public enum CheinPostTime {
     public static func date(_ raw: String) -> Date? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -36,7 +36,7 @@ public enum CheinPostTime {
     }
 
     /// An unreadable time shows nothing rather than the raw server text.
-    public static func label(_ raw: String, now: Date = Date(), timeZone: TimeZone = .current) -> CheinCopy {
+    public static func label(_ raw: String, now: Date = Date(), timeZone: TimeZone = CheinZone.player) -> CheinCopy {
         guard let date = date(raw) else { return CheinCopy(zh: "", en: "") }
         let seconds = now.timeIntervalSince(date)
         if seconds < 60 { return CheinCopy(zh: "刚刚", en: "Just now") }
@@ -56,11 +56,13 @@ public enum CheinPostTime {
     }
 
     private static func day(_ date: Date, template: String, locale: String, timeZone: TimeZone) -> String {
-        let key = "\(locale)|\(template)|\(timeZone.identifier)" as NSString
+        // Cached by zone id with a fixed copy of the zone, so a cached formatter never follows a later zone change.
+        let zone = CheinZone.fixed(timeZone)
+        let key = "\(locale)|\(template)|\(zone.identifier)" as NSString
         if let formatter = Formatters.days.object(forKey: key) { return formatter.string(from: date) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: locale)
-        formatter.timeZone = timeZone
+        formatter.timeZone = zone
         formatter.setLocalizedDateFormatFromTemplate(template)
         Formatters.days.setObject(formatter, forKey: key)
         return formatter.string(from: date)

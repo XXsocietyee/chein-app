@@ -54,12 +54,11 @@ struct L17RunRow: Identifiable, Equatable {
 }
 
 enum L17RunText {
-    /// 12月6日 19:40 in the phone's time zone; the year is added when it is not this year. A run the server dates by the
-    /// day only stays on that Beijing day.
-    static func when(_ run: L17LiveRun, now: Date = Date(), phone: TimeZone = .current) -> CheinCopy? {
+    /// 12月6日 19:40 in the phone's time zone (`CheinZone` rule 1, the same day `PlayThemeRecordsView` shows); the year is
+    /// added when it is not this year. A run the server dates by the day only stays on that Beijing day (rule 3).
+    static func when(_ run: L17LiveRun, now: Date = Date(), phone: TimeZone = CheinZone.player) -> CheinCopy? {
         guard let date = run.endedAt else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = run.hasTime ? phone : TimeZone(identifier: "Asia/Shanghai") ?? phone
+        let calendar = CheinZone.calendar(run.hasTime ? phone : CheinZone.beijing)
         let part = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         guard let year = part.year, let month = part.month, let day = part.day, (1...12).contains(month) else { return nil }
         let other = year != calendar.component(.year, from: now)
@@ -78,7 +77,7 @@ enum L17RunText {
         }
     }
 
-    static func row(_ run: L17LiveRun, topicID: Int, now: Date = Date(), phone: TimeZone = .current) -> L17RunRow {
+    static func row(_ run: L17LiveRun, topicID: Int, now: Date = Date(), phone: TimeZone = CheinZone.player) -> L17RunRow {
         let result = result(run.result)
         let rest = [run.scene, run.summary].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         let line = CheinCopy(zh: ([result.zh] + rest).joined(separator: " · "), en: ([result.en] + rest).joined(separator: " · "))
@@ -90,7 +89,7 @@ enum L17RunText {
     }
 
     /// 2 次 · 最近通关. `more`: the server has older runs that are not read yet.
-    static func subtitle(count: Int, more: Bool, last: L17LiveRun, now: Date = Date(), phone: TimeZone = .current) -> CheinCopy {
+    static func subtitle(count: Int, more: Bool, last: L17LiveRun, now: Date = Date(), phone: TimeZone = CheinZone.player) -> CheinCopy {
         let number = more ? "\(count)+" : "\(count)"
         let runs = CheinCopy(zh: "\(number) 次", en: count == 1 && !more ? "1 run" : "\(number) runs")
         let tail: CheinCopy? = switch last.result {
