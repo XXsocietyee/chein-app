@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor struct AccountView: View {
@@ -1263,17 +1264,23 @@ enum AccountMineTab: String, CaseIterable, Hashable {
                     .cyPushedChrome(domain: .topicEditor)
             } label: { Label("creatorContent.projects", systemImage: "square.stack") }
             .accessibilityIdentifier("account.creatorProjects")
-            WorkshopOwnedAccountLink(browser: session.workshopOwnedBrowser)
+            // 1.0: owned packages, the module store and licences are not served (`api/workshop/owned/*`,
+            // `api/mod-commerce/*`, `api/mod-installation/*`, CheinUnservedFeature.creatorWork). 已购 stays (served v2 routes).
+            if CheinUnservedFeature.creatorWork.isShown {
+                WorkshopOwnedAccountLink(browser: session.workshopOwnedBrowser)
+            }
             WorkshopPurchasedAccountLink(browser: session.workshopPurchasedBrowser, makeInstall: { session.makeWorkshopPaidInstallController(item: $0) }, makeText: { session.makeWorkshopPaidInstalledTextController(reference: $0) }, makeProfessional: { session.makeWorkshopPaidProfessionalController(reference: $0) })
                 .environment(\.workshopGeneratedTemplateReaderFactory, { session.makeOwnedMemberTemplateReader() })
-            WorkshopCommerceAccountLink(makeController: { session.makeWorkshopCommerceController() },
-                makeInstallationPair: { reference in
-                    guard let pair = session.makeModInstallationWithOriginalReader(reference: reference) else { return nil }
-                    return (pair.controller, pair.originalReader)
-                })
-            NavigationLink { WorkshopLicenseLibraryView().cyPushedChrome(domain: .topicEditor) } label: {
-                Label { Text("workshopCommerce.library.title", tableName: "WorkshopCommerce") } icon: { Image(systemName: "checkmark.seal") }
-            }.accessibilityIdentifier("account.workshopLicenses")
+            if CheinUnservedFeature.creatorWork.isShown {
+                WorkshopCommerceAccountLink(makeController: { session.makeWorkshopCommerceController() },
+                    makeInstallationPair: { reference in
+                        guard let pair = session.makeModInstallationWithOriginalReader(reference: reference) else { return nil }
+                        return (pair.controller, pair.originalReader)
+                    })
+                NavigationLink { WorkshopLicenseLibraryView().cyPushedChrome(domain: .topicEditor) } label: {
+                    Label { Text("workshopCommerce.library.title", tableName: "WorkshopCommerce") } icon: { Image(systemName: "checkmark.seal") }
+                }.accessibilityIdentifier("account.workshopLicenses")
+            }
             OwnerDraftAccountLink(browser: session.ownerDraftBrowser)
             NavigationLink { ProjectEditLaunchView().id(session.sessionRevision).cyPushedChrome(domain: .topicEditor)                     } label: {
                 Label("projectEdit.title", systemImage: "square.and.pencil")
