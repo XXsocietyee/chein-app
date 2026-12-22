@@ -17,7 +17,9 @@ import FoundationNetworking
             return response
         }
         func wait() async {
-            for _ in 0..<1000 { if pending != nil { return }; await Task.yield() }
+            // Up to 10 seconds: a busy machine can need more than a fixed number of turns.
+            let end = Date().addingTimeInterval(10)
+            while Date() < end { if pending != nil { return }; try? await Task.sleep(nanoseconds: 1_000_000) }
             XCTFail("Expected synthetic suspended read")
         }
         func release401() { let old = pending; pending = nil; old?.resume(returning: (Data(), 401)) }
