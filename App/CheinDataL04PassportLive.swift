@@ -453,7 +453,9 @@ import L04Passport
             let slip = RoamStampSlip(receipt)
             guard slip.got else { return .noTicket }
             let picture: String = RoamStampSlipPhotoPort.displayURL(slip.pictureURL)?.absoluteString ?? ""
-            return .ticket(L04LiveTicket(serial: slip.serial, picture: picture, caption: slip.caption, leftAt: slip.leftAt))
+            // `leftAt` is Beijing wall text; the stamp was left by a player, so it is shown on the phone's clock.
+            return .ticket(L04LiveTicket(serial: slip.serial, picture: picture, caption: slip.caption,
+                                         leftAt: CheinZone.wallText(slip.leftAt, in: CheinZone.player)))
         } catch let api as APIError {
             if case .unauthorized = api { return .signedOut }
             return .failed(message: Self.describe(api))

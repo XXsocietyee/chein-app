@@ -36,6 +36,13 @@ public enum CheinZone {
         return calendar
     }
 
+    /// `date` written with `style` (its fields and locale kept) in `zone`, by default the phone's.
+    public static func formatted(_ date: Date, _ style: Date.FormatStyle, zone: TimeZone = player) -> String {
+        var style = style
+        style.timeZone = fixed(zone)
+        return date.formatted(style)
+    }
+
     /// A fixed copy of `zone` (an `autoupdatingCurrent` value is resolved to the phone's zone right now), for a
     /// formatter that is kept or cached under the zone's id.
     public static func fixed(_ zone: TimeZone) -> TimeZone {
