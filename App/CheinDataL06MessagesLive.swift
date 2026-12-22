@@ -478,8 +478,13 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
 
     func retry(clientID: String, text: String, refused: Bool, conversationID id: Int) async -> U3ChatLiveSend {
         sync()
-        guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else {
-            return U3ChatLiveSend(clientID: nil, result: .failed)
+        guard let session, let sender = session.messageSender(for: id) else {
+            return U3ChatLiveSend(clientID: nil, result: refused ? .failed : .notConfirmed)
+        }
+        // A signed-in account whose reader has no identity is between two hourly read approvals: try again later.
+        // A not confirmed message stays not confirmed; it is never turned into a failure without a check.
+        guard let identity = session.messagingReader.identity else {
+            return U3ChatLiveSend(clientID: nil, result: refused ? .failed : .notConfirmed)
         }
         if sender.pendingClientMessageID != clientID {
             // The engine no longer holds this id. Only a refused message (never stored) may go out as a new one; a not
@@ -837,13 +842,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
 
     func held(conversationID id: Int) -> [U3ChatLiveHeld] {
         sync()
-        guard let session, session.account != nil, let identity = session.messagingReader.identity else { return [] }
+        // Keyed on the account, not on the hourly read approval: what the engines hold does not wait for a new one.
+        guard let session, let account = session.account else { return [] }
         var out: [U3ChatLiveHeld] = []
         // Text: MessageActionCoordinator keeps its one intent in memory for the app run (not across a restart).
         if let sender = session.messageSender(for: id), let clientID = sender.pendingClientMessageID, let text = sender.pendingText {
             switch sender.visibleState {
             case .sending, .outcomeUnknown:
-                _ = ledger.begin(owner: String(identity.accountID), conversation: String(id), id: clientID)
+                _ = ledger.begin(owner: String(account.id), conversation: String(id), id: clientID)
                 out.append(U3ChatLiveHeld(clientID: clientID, kind: .text(text), refused: false))
             default:
                 break
