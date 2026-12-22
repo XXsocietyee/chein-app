@@ -245,7 +245,7 @@
     if (S.searching) {
       return `<div class="u3-srch"><label class="u3-sf">${ic('search', 18)}<input type="search" data-stc-q data-no-dirty value="${esc(S.q)}" placeholder="搜索朋友和群聊" aria-label="搜索朋友和群聊" enterkeyhint="search"></label><button class="u3-cancel" data-stc="search-off">取消</button></div>`;
     }
-    return `<div class="u3-sh"><button class="u3-hit" data-close aria-label="关闭"><span class="u3-c" style="width:36px;height:36px">${ic('x', 18)}</span></button><b>发给朋友</b>${S.signedIn ? `<button class="u3-hit" data-stc="search" aria-label="搜索"><span class="u3-c" style="width:44px;height:44px">${ic('search', 22)}</span></button>` : '<span></span>'}</div>`;
+    return `<div class="u3-sh"><button class="u3-hit" data-close aria-label="关闭"><span class="u3-c" style="width:36px;height:36px">${ic('x', 18)}</span></button><b>发给朋友</b>${S.signedIn ? `<button class="u3-hit" data-stc="search" aria-label="搜索"><span class="u3-c" style="width:36px;height:36px">${ic('search', 22)}</span></button>` : '<span></span>'}</div>`;
   }
   function label() {
     const n = S.picked.length;
