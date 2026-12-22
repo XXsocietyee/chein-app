@@ -1776,6 +1776,10 @@ struct PlayThemeMusicKey: Equatable {
     var opensHelp = false
     /// MP p03 「线索册」 (index.wxml:1261; index.js:4050-4058): the theme backpack; nil hides the entry.
     var openClues: (() -> Void)? = nil
+    /// r17-L18: team run hints with the shared cooldown (`PlayStationTeamHelp`). Nil on the play page, whose team backpack has them.
+    var teamHelpGap: PlayRuntimeGapProduction? = nil
+    @State private var teamHelpSnapshot: PlayTeamBackpackSnapshot?
+    @State private var teamHelpFlow: PlayCoopHelpFlow?
     @State private var helpOpenedOnce = false
     /// MP index.js:4139-4151, 7616-7625: the wrong-answer cooldown and the count of server-judged wrong answers.
     @State private var cooldown = PlayKitCooldownTicker()
@@ -1891,6 +1895,7 @@ struct PlayThemeMusicKey: Equatable {
 
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
+            .modifier(PlayStationTeamHelp(gap: teamHelpGap, snapshot: $teamHelpSnapshot, flow: $teamHelpFlow))
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
             .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
     }
@@ -2207,6 +2212,14 @@ struct PlayThemeMusicKey: Equatable {
                         .disabled(!model.hasCurrentMediaSnapshot)
                         .accessibilityIdentifier("playHelp.open")
                 }
+            }
+        }
+        if let teamHelpSnapshot, let teamHelpGap {
+            PlayTeamHelpQuestSection(quests: teamHelpSnapshot.helpQuests, busy: teamHelpFlow != nil) { questKey in
+                let flow = PlayCoopHelpFlow(activityID: teamHelpSnapshot.activityID, cooperation: teamHelpSnapshot.cooperation, questKey: questKey,
+                                            client: { teamHelpGap.client() })
+                teamHelpFlow = flow
+                Task { await flow.open() }
             }
         }
         if !helpEnabled, !skippedHere, let extra = model.extras[nodeID], extra.hintLocked == true || extra.puzzleScoring == true {
@@ -2576,7 +2589,10 @@ struct PlayExperienceIssueView: View {
         VStack(alignment: .leading) {
             if case .rejected(let code, let message) = issue {
                 Label("playx.rejected", systemImage: "exclamationmark.circle").cyText(.cardTitle)
-                Text(verbatim: message ?? String(code)).fixedSize(horizontal: false, vertical: true)
+                // r17 L23 / c7-P2-2: raw server text only when it is a player-facing sentence.
+                if let safe = PlayerSafeMessage.display(message) {
+                    Text(verbatim: safe).fixedSize(horizontal: false, vertical: true)
+                } else { Text("playx.error").fixedSize(horizontal: false, vertical: true) }
             } else if issue == .unauthorized {
                 // k60-states F19: an expired session is not a refresh problem; it needs the 登录 action, not a dead end.
                 Text("playx.signInRequired").fixedSize(horizontal: false, vertical: true)
@@ -3276,7 +3292,8 @@ struct PlayLeadGatherAvatars: View {
                     mediaScope: session.platformConsumers.scope,
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
-                    spatialApproval: session.playKitSpatialApproval)
+                    spatialApproval: session.playKitSpatialApproval,
+                    teamHelpGap: PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
             }

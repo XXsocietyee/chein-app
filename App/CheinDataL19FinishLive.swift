@@ -61,7 +61,8 @@ import QuestifyCore
             medalName: text(report.medalName),
             endingQuote: text(report.endingQuote),
             stamps: stamps,
-            topicID: report.topicID.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+            topicID: report.topicID.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil },
+            flawless: report.flawless
         )
     }
 
