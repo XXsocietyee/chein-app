@@ -307,7 +307,12 @@ final class QuestCertSample: QuestCertSource {
         let kept = card(5, 4, 2, 1, ms - 3 * hour, expires: keptExpiry)
         switch state {
         case "empty", "normal", "holding", "kept", "loading": break
-        case "many": all = (0..<26).map { card(100 + $0, 3 + ($0 * 5) % 14, $0 % 3, min(4, $0 % 5), ms - Int64($0 + 1) * day - Int64($0) * hour) }
+        case "many":
+            // partners + decisions never exceed the stages (QuestCertCard.valid), or the whole page is refused
+            all = (0..<26).map { n -> QuestCertCard in
+                let p = n % 3, d = min(4, n % 5)
+                return card(100 + n, max(3 + (n * 5) % 14, p + d), p, d, ms - Int64(n + 1) * day - Int64(n) * hour)
+            }
         default: all.insert(kept, at: 0)
         }
         if state == "empty" { all = [] }
