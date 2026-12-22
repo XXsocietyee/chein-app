@@ -166,8 +166,8 @@ public struct L15AppUpdateCover: View {
 
 enum L15AppUpdateCopy {
     static let title = CheinCopy(zh: "更新后\n继续玩", en: "Update to\nkeep playing")
-    static let detail = CheinCopy(zh: "这个版本不能用了", en: "This version no longer works")
-    static let action = CheinCopy(zh: "去 App Store 更新", en: "Update on the App Store")
+    static let detail = CheinCopy(zh: "当前版本已停止支持", en: "This version is no longer supported")
+    static let action = CheinCopy(zh: "前往 App Store 更新", en: "Update on the App Store")
 }
 
 /// D1 measurements (ui1-settings/index.html `.ut`, `.foot`).
