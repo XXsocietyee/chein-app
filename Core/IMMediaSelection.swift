@@ -248,6 +248,18 @@ public enum IMUploadState: Equatable { case idle, selecting, selected(IMMediaSel
             consumptionClosed = true; generation &+= 1; picker.cancel(); readback = .closed
         }
     }
+    /// An upload that failed or never answered leaves its attempt `pending` in the upload journal, and that blocks every
+    /// new choice in the chat, also after a restart. No chat message was made from it (that happens only after
+    /// `applyLocally`; at most the file reached the server), so the attempt is recorded `rejected` and a new choice is
+    /// possible. Only while nothing runs and no original send reservation is held. Never uploads or sends.
+    @discardableResult public func abandonFailedUpload() -> Bool {
+        guard isCurrent, !reading, pending == nil, let target else { return false }
+        switch state { case .selecting, .selected, .uploading, .uploaded: return false; default: break }
+        guard let entry = try? journal.entry(for: target), entry.phase == .pending else { return false }
+        do { try journal.record(target: target, attemptID: entry.attemptID, phase: .rejected) } catch { return false }
+        generation &+= 1; acknowledgedAttempt = nil; visibleMessage = nil; readback = .unchecked; state = .idle; onChange?()
+        return true
+    }
     /// The upload side of `IMExpandedCoordinator.discardRefusedSend`: the send owner lets go of the refused (or not
     /// found) picture first, then this owner settles its own reservation for the same client id. Never uploads or sends.
     @discardableResult public func discardRefused(clientMessageID: String) -> Bool {
