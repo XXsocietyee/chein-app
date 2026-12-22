@@ -9,7 +9,6 @@ import SwiftUI
 
 extension L19Copy {
     static let languageNoticeTitle = CheinCopy(zh: "这个游戏是中文的", en: "This game is in Chinese")
-    static let languageNoticeMessage = CheinCopy(zh: "游戏本身还没有英文版。", en: "The game itself has no English version yet.")
     static let languageNoticePlay = CheinCopy(zh: "开始玩", en: "Play")
     static let languageNoticeNotNow = CheinCopy(zh: "以后再说", en: "Not now")
 }
@@ -88,8 +87,6 @@ struct L19LanguageNoticeGate<Game: View>: View {
                     Button(L19Copy.languageNoticeNotNow.text(lang), role: .cancel) {
                         model.back()
                     }
-                } message: {
-                    Text(L19Copy.languageNoticeMessage.text(lang))
                 }
         } else {
             // Once the game is on screen it stays: a later language switch never swaps it for the notice.

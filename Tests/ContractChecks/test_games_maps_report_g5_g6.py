@@ -72,7 +72,7 @@ class G6Report(unittest.TestCase):
 
     def test_asks_only_for_contact_data_the_app_declares(self):
         report = read(REPORT)
-        self.assertIn('CheinCopy(zh: "手机号或邮箱", en: "Phone or email")', report)
+        self.assertIn('CheinCopy(zh: "手机号或邮箱（必填）", en: "Phone or email (required)")', report)
         self.assertNotIn('微信号', report)
         declared = read('Resources/PrivacyInfo.xcprivacy')
         for kind in ('PhoneNumber', 'EmailAddress', 'CustomerSupport'):
@@ -80,8 +80,8 @@ class G6Report(unittest.TestCase):
 
     def test_reasons_and_note_rule(self):
         report = read(REPORT)
-        for zh, en in (('打不开', "Won't open"), ('卡住了', 'Got stuck'), ('画面不对', 'Looks wrong'),
-                       ('声音不对', 'Sound is wrong'), ('其他', 'Something else')):
+        for zh, en in (('无法打开', "Won't open"), ('无响应', 'Not responding'), ('画面异常', 'Display problem'),
+                       ('声音异常', 'Sound problem'), ('其他', 'Other')):
             self.assertIn(f'CheinCopy(zh: "{zh}", en: "{en}")', report)
         self.assertIn('public static func noteRequired(_ reason: L19ReportReason?) -> Bool { reason == .other }', report)
 
