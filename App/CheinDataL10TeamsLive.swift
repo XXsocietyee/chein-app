@@ -377,7 +377,10 @@ final class L10TeamsLive: L10TeamsData {
             canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail),
             cover: Self.httpsImage(detail.topic?.cover),
             status: Self.status(detail.team.status),
-            timeText: detail.team.expireTime.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            timeText: detail.team.expireTime.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 },
+            canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
+            removableMemberIDs: Set(members.map(\.id).filter { TeamAction.remove(teamID: id, memberID: $0).isAllowed(detail: detail) }),
+            activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { $0 > 0 ? $0 : nil } : nil
         ))
     }
 
@@ -404,10 +407,37 @@ final class L10TeamsLive: L10TeamsData {
     }
 
     func leaveTeam(id: Int) async -> L10TeamWriteResult {
+        let result = await write(.leave(teamID: id), teamID: id)
+        // O5: leaving stops this phone's team location uploads right away (TeamTrailSection).
+        if result == .done { NotificationCenter.default.post(name: .cheinTeamLeft, object: nil) }
+        return result
+    }
+
+    func removeMember(teamID: Int, memberID: Int) async -> L10TeamWriteResult {
+        await write(.remove(teamID: teamID, memberID: memberID), teamID: teamID)
+    }
+
+    func disbandTeam(id: Int) async -> L10TeamWriteResult {
+        let result = await write(.disband(teamID: id), teamID: id)
+        if result == .done { NotificationCenter.default.post(name: .cheinTeamLeft, object: nil) }
+        return result
+    }
+
+    func teamInviteQR(id: Int) async -> L10TeamInviteQR {
+        guard let service = session?.playerGapService, id > 0 else { return .failed(message: nil) }
+        switch await service.teamInviteQRCode(teamID: id) {
+        case .ready(let qr, let code): return .ready(qr: qr, code: code)
+        case .code(let code): return .code(code)
+        case .error(let message): return .failed(message: message)
+        }
+    }
+
+    /// One reviewed, journaled team write on the coordinator that read this team (same path as the old screen).
+    private func write(_ action: TeamAction, teamID id: Int) async -> L10TeamWriteResult {
         guard let held = detailCoordinator, held.teamID == id else { return .rejected(message: nil) }
         let coordinator: TeamCoordinator = held.coordinator
         guard coordinator.authenticated else { return .signedOut }
-        coordinator.prepare(.leave(teamID: id))
+        coordinator.prepare(action)
         guard let review = coordinator.review else {
             if coordinator.messageKey == "team.signIn" { return .signedOut }
             if coordinator.pending != nil { return .unknown }
@@ -420,8 +450,6 @@ final class L10TeamsLive: L10TeamsData {
         await coordinator.confirm(review)
         switch coordinator.writeState {
         case .acknowledged:
-            // O5: leaving stops this phone's team location uploads right away (TeamTrailSection).
-            NotificationCenter.default.post(name: .cheinTeamLeft, object: nil)
             return .done
         case .unknown:
             return .unknown

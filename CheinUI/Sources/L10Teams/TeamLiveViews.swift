@@ -2,6 +2,9 @@ import SwiftUI
 import CheinDesign
 import CheinRoute
 import CheinAssets
+#if canImport(Photos)
+import Photos
+#endif
 
 /// Hosted live 发起组队: the viewer's own team-open registrations, sizes from the server (at most
 /// `L10TeamLimits.maxMembers`), then /api/team/create. Same form-kit layout as the `team-create` preview.
@@ -273,11 +276,15 @@ struct TeamDetailLiveView: View {
     @State private var leaving = false
     @State private var message: String?
     @State private var inviteOpen = false
+    @State private var confirmDisband = false
+    @State private var kickTarget: L10TeamMemberData?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         // Team page phase 1: back only (no title), the route cover behind the page when the server sent one.
+        // Reduce Transparency: no photo, the plain ground.
         L10Scaffold(title: isLoaded ? nil : title, collapsesTitle: true, teamPage: true,
-                    backdrop: loadedTeam?.cover.map { AnyView(L10TeamCoverBackdrop(url: $0)) }) {
+                    backdrop: reduceTransparency ? nil : loadedTeam?.cover.map { AnyView(L10TeamCoverBackdrop(url: $0)) }) {
             VStack(alignment: .leading, spacing: 0) {
                 if isLoaded {
                     content
@@ -290,13 +297,31 @@ struct TeamDetailLiveView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Prototype team.js:133 and brief §5: 进行中 keeps 回到游戏, into this team's activity run.
+            if let team = loadedTeam, team.status == .inProgress, let activityID = team.activityID {
+                CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
+                    router.to(CheinLink.to("play-session"), params: ["activityId": String(activityID)])
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinRadius.xs)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("l10.team-detail.backToGame")
+            }
+        }
         .overlay {
-            if confirmLeave {
+            // Copy from the mini program's danger actions (utils/danger-actions.js team.quit / quit-leader / disband / kick).
+            if confirmLeave, let team = loadedTeam {
                 L10Dialog(
-                    title: CheinCopy(zh: "退出这支队伍？", en: "Leave this team?"),
-                    message: CheinCopy(zh: "退出后需要队长重新邀请才能加入。", en: "You'll need a new invite to rejoin."),
-                    confirm: CheinCopy(zh: "退出", en: "Leave"),
-                    cancel: CheinCopy(zh: "不退出", en: "Stay"),
+                    title: team.leader ? CheinCopy(zh: "退出并移交队长？", en: "Leave and hand over the lead?")
+                                       : CheinCopy(zh: "退出这支队伍？", en: "Leave this team?"),
+                    message: team.leader
+                        ? CheinCopy(zh: "退队不会同步退票，你的票仍然有效。\n你会失去队伍群聊入口\n队长会移交给最早加入的队员；只剩你一人时队伍直接解散\n此操作不可撤销",
+                                    en: "Leaving doesn't refund your ticket; it stays valid.\nYou lose the team chat\nThe lead passes to the earliest member; if you're alone, the team is disbanded\nThis can't be undone")
+                        : CheinCopy(zh: "退队不会同步退票，你的票仍然有效。\n你会失去队伍群聊入口",
+                                    en: "Leaving doesn't refund your ticket; it stays valid.\nYou lose the team chat"),
+                    confirm: CheinCopy(zh: "退出队伍", en: "Leave team"),
                     danger: true,
                     onConfirm: {
                         confirmLeave = false
@@ -305,9 +330,43 @@ struct TeamDetailLiveView: View {
                     onCancel: { confirmLeave = false }
                 )
             }
+            if confirmDisband {
+                CheinAlertHost(
+                    CheinCopy(zh: "解散这支队伍？", en: "Disband this team?").text(lang),
+                    message: CheinCopy(zh: "全部队员会被移出队伍，队伍群聊同时关闭\n不会触发任何退款；队员各自的票仍然有效，需要自己去核销\n此操作不可撤销，队伍与聊天记录无法恢复\n改为退出队伍：队长会移交给最早加入的队员，队伍留着",
+                                       en: "Every member is removed and the team chat closes\nNo refund happens; each member's ticket stays valid\nThis can't be undone\nLeave instead: the lead passes to the earliest member and the team stays").text(lang),
+                    actions: [
+                        CheinPopupAction(CheinCopy(zh: "解散队伍", en: "Disband").text(lang), role: .destructive) {
+                            confirmDisband = false
+                            Task { @MainActor in await disband() }
+                        },
+                        CheinPopupAction(CheinCopy(zh: "改为退出队伍", en: "Leave instead").text(lang), role: .standard) {
+                            confirmDisband = false
+                            confirmLeave = true
+                        }
+                    ],
+                    cancel: L10Word.cancel.text(lang),
+                    onClose: { confirmDisband = false }
+                )
+            }
+            if let member = kickTarget {
+                let name = member.name.isEmpty ? CheinCopy(zh: "这名队员", en: "this member").text(lang) : member.name
+                L10Dialog(
+                    title: CheinCopy(zh: "把「\(name)」移出队伍？", en: "Remove \(name) from the team?"),
+                    message: CheinCopy(zh: "对方会收到站内通知，并失去队伍群聊入口\n移出不同步退票，对方的票仍然有效\n此操作不可撤销；被移出的人不能用邀请码回来，也不能再次申请加入",
+                                       en: "They get a notice and lose the team chat\nRemoving doesn't refund their ticket\nThis can't be undone; they can't rejoin with the code or apply again"),
+                    confirm: CheinCopy(zh: "移出队员", en: "Remove member"),
+                    danger: true,
+                    onConfirm: {
+                        kickTarget = nil
+                        Task { @MainActor in await remove(member) }
+                    },
+                    onCancel: { kickTarget = nil }
+                )
+            }
             if inviteOpen, let team = loadedTeam, let code = team.inviteCode {
                 L10SheetChrome(onDismiss: { inviteOpen = false }) {
-                    L10TeamInviteSheet(title: team.title, code: code)
+                    L10TeamInviteSheet(teamID: team.id, title: team.title, code: code, live: live)
                 }
             }
         }
@@ -386,11 +445,30 @@ struct TeamDetailLiveView: View {
         team.status == .recruiting || (team.status == .unknown && statusCopy(team).zh == "招募中")
     }
 
+    /// An older server without a status: the count decides recruiting / full, as the label does.
+    private func effectiveStatus(_ team: L10TeamDetailData) -> L10TeamStatus {
+        guard team.status == .unknown else { return team.status }
+        return recruiting(team) ? .recruiting : .full
+    }
+
+    /// Brief §3.2 for this viewer (the live page is members only), kept to what the server allows right now.
+    private func buttons(_ team: L10TeamDetailData) -> [L10TeamButton] {
+        L10TeamButtons.of(status: effectiveStatus(team), role: team.leader ? .leader : .member).filter { button in
+            switch button {
+            case .invite: return team.inviteCode != nil
+            case .leave: return team.canLeave
+            case .disband: return team.canDisband
+            case .join: return false
+            }
+        }
+    }
+
     /// Team page phase 1 (brief §3.1): name, status and time; 队伍详情 with the invite entry; 已加入 N/M; one plain row per
     /// member; then the two actions side by side. No seat card, no code chip, no stat columns.
     @ViewBuilder
     private func detail(_ team: L10TeamDetailData) -> some View {
         let joined = team.joinedCount ?? team.members.count
+        let actions = buttons(team)
         let canInvite = recruiting(team) && team.inviteCode != nil
         L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team), live: team.status == .recruiting || team.status == .full,
                           policy: team.timeText.map { CheinCopy(zh: $0, en: $0) })
@@ -420,7 +498,10 @@ struct TeamDetailLiveView: View {
                     .padding(.vertical, 12)
             }
             ForEach(team.members) { member in
-                L10TeamMemberLine(member: member)
+                // 队长看别人时，右边保留「移出」(brief §3.1 item 6); never on the leader's own row.
+                L10TeamMemberLine(member: member,
+                                  onRemove: team.leader && !member.captain && team.removableMemberIDs.contains(member.id)
+                                      ? { kickTarget = member } : nil)
                 if member.id != team.members.last?.id { L10TeamDivider() }
             }
         }
@@ -431,15 +512,22 @@ struct TeamDetailLiveView: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.cardGap)
         }
-        if canInvite || team.canLeave {
+        if !actions.isEmpty {
             HStack(spacing: 10) {
-                if canInvite {
-                    L10TeamActionButton(title: CheinCopy(zh: "邀请队友", en: "Invite teammates")) { inviteOpen = true }
-                        .accessibilityIdentifier("l10.team-detail.inviteButton")
-                }
-                if team.canLeave {
-                    L10TeamActionButton(title: CheinCopy(zh: "退出队伍", en: "Leave team"), busy: leaving) { confirmLeave = true }
-                        .accessibilityIdentifier("l10.team-detail.leave")
+                ForEach(actions, id: \.self) { action in
+                    switch action {
+                    case .invite:
+                        L10TeamActionButton(title: CheinCopy(zh: "邀请队友", en: "Invite teammates")) { inviteOpen = true }
+                            .accessibilityIdentifier("l10.team-detail.inviteButton")
+                    case .leave:
+                        L10TeamActionButton(title: CheinCopy(zh: "退出队伍", en: "Leave team"), busy: leaving) { confirmLeave = true }
+                            .accessibilityIdentifier("l10.team-detail.leave")
+                    case .disband:
+                        L10TeamActionButton(title: CheinCopy(zh: "解散队伍", en: "Disband team"), busy: leaving, danger: true) { confirmDisband = true }
+                            .accessibilityIdentifier("l10.team-detail.disband")
+                    case .join:
+                        EmptyView()
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -450,6 +538,40 @@ struct TeamDetailLiveView: View {
     private func reload() async {
         load = .loading
         load = await live.team(id: teamID)
+    }
+
+    private func disband() async {
+        guard !leaving else { return }
+        leaving = true
+        message = nil
+        let result: L10TeamWriteResult = await live.disbandTeam(id: teamID)
+        leaving = false
+        if result == .done {
+            session.feel(.success)
+            session.say(CheinCopy(zh: "队伍已解散", en: "Team disbanded"), lang)
+            router.back()
+            return
+        }
+        if result == .signedOut { router.to(CheinLink.to("login")); return }
+        message = L10LiveCopy.writeFailure(result).text(lang)
+        session.feel(result == .unknown ? .warning : .error)
+    }
+
+    private func remove(_ member: L10TeamMemberData) async {
+        guard !leaving else { return }
+        leaving = true
+        message = nil
+        let result: L10TeamWriteResult = await live.removeMember(teamID: teamID, memberID: member.id)
+        leaving = false
+        if result == .done {
+            session.feel(.success)
+            session.say(CheinCopy(zh: "队员已移出", en: "Member removed"), lang)
+            await reload()
+            return
+        }
+        if result == .signedOut { router.to(CheinLink.to("login")); return }
+        message = L10LiveCopy.writeFailure(result).text(lang)
+        session.feel(result == .unknown ? .warning : .error)
     }
 
     private func leave() async {
@@ -512,6 +634,7 @@ struct L10TeamCoverBackdrop: View {
 /// One member row (brief §3.1 item 6): avatar, name, 队长 tag; no card behind it.
 struct L10TeamMemberLine: View {
     let member: L10TeamMemberData
+    var onRemove: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -536,9 +659,20 @@ struct L10TeamMemberLine: View {
                 L10TeamTag(title: CheinCopy(zh: "队长", en: "Captain"))
             }
             Spacer(minLength: 0)
+            if let onRemove {
+                Button(action: onRemove) {
+                    Text(CheinCopy(zh: "移出", en: "Remove").text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinPaper.alert)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L10Press())
+                .accessibilityLabel(Text(CheinCopy(zh: "移出队员 \(member.name)", en: "Remove \(member.name)").text(lang)))
+                .accessibilityIdentifier("l10.team-detail.remove.\(member.id)")
+            }
         }
         .padding(.vertical, 10)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -546,6 +680,7 @@ struct L10TeamMemberLine: View {
 struct L10TeamActionButton: View {
     let title: CheinCopy
     var busy = false
+    var danger = false
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -555,11 +690,11 @@ struct L10TeamActionButton: View {
                 if busy { ProgressView().tint(CheinPaper.ink) } else { Text(title.text(lang)) }
             }
             .font(.chein(.body, weight: .semibold))
-            .foregroundStyle(CheinPaper.ink)
+            .foregroundStyle(danger ? CheinPaper.alert : CheinPaper.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinPaper.ink.opacity(0.08), in: Capsule())
+            .background(danger ? CheinColor.swipeDelete.opacity(0.16) : CheinPaper.ink.opacity(0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(CheinPaper.line, lineWidth: 0.5))
         }
         .buttonStyle(L10Press())
@@ -567,23 +702,45 @@ struct L10TeamActionButton: View {
     }
 }
 
-/// 邀请队友 / the QR icon: the join code (tap to copy) and the system share sheet. The server QR image and 下载 come
-/// with the invite-qrcode read in the next step.
+/// 邀请队友 / the QR icon (brief §3.3): the server QR (`/api/team/invite-qrcode`) and the join code (tap to copy), then
+/// 下载 (only when the QR is ready) and 分享. Without a QR image only the code and 分享 show.
 struct L10TeamInviteSheet: View {
+    let teamID: Int
     let title: String
     let code: String
+    let live: L10TeamsData
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L10Session
+    @State private var qr: L10TeamInviteQR?
+    @State private var saving = false
+
+    private var shownCode: String {
+        switch qr {
+        case .ready(_, let c), .code(let c): return c
+        default: return code
+        }
+    }
 
     var body: some View {
         VStack(spacing: CheinSpace.cardGap) {
             L10SheetTitle(title: CheinCopy(zh: "邀请队友", en: "Invite teammates"))
+            if case .ready(let url, _) = qr {
+                CheinAsyncImage(url: url) { phase in
+                    if case .success(let image) = phase { image.resizable().interpolation(.none).scaledToFit() }
+                    else { ProgressView().tint(CheinPaper.ink) }
+                }
+                .frame(width: 200, height: 200)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
+                .accessibilityLabel(Text(CheinCopy(zh: "队伍二维码", en: "Team QR code").text(lang)))
+            } else if qr == nil {
+                ProgressView().tint(CheinPaper.ink).frame(height: 44)
+            }
             Button {
-                L10Pasteboard.copy(code)
+                L10Pasteboard.copy(shownCode)
                 session.say(L10Word.codeCopied, lang)
             } label: {
                 VStack(spacing: 6) {
-                    Text(code)
+                    Text(shownCode)
                         .font(.chein(.title2, weight: .bold))
                         .monospaced()
                         .foregroundStyle(CheinPaper.ink)
@@ -594,16 +751,56 @@ struct L10TeamInviteSheet: View {
             }
             .buttonStyle(L10Press())
             .accessibilityIdentifier("l10.team-invite.code")
-            ShareLink(item: CheinCopy(zh: "加入我的队伍「\(title)」，加入码 \(code)", en: "Join my team \(title) — code \(code)").text(lang)) {
-                Text(CheinCopy(zh: "分享", en: "Share").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinPaper.ink.opacity(0.08), in: Capsule())
+            HStack(spacing: 10) {
+                if case .ready(let url, _) = qr {
+                    L10TeamActionButton(title: CheinCopy(zh: "下载", en: "Download"), busy: saving) {
+                        Task { @MainActor in await save(url) }
+                    }
+                    .accessibilityIdentifier("l10.team-invite.download")
+                }
+                ShareLink(item: CheinCopy(zh: "加入我的队伍「\(title)」，加入码 \(shownCode)", en: "Join my team \(title) — code \(shownCode)").text(lang)) {
+                    Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinPaper.ink.opacity(0.08), in: Capsule())
+                        .overlay(Capsule().strokeBorder(CheinPaper.line, lineWidth: 0.5))
+                }
+                .accessibilityIdentifier("l10.team-invite.share")
             }
-            .accessibilityIdentifier("l10.team-invite.share")
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.sectionTop)
+        .task(id: teamID) { qr = await live.teamInviteQR(id: teamID) }
+    }
+
+    /// Downloads the server QR and adds it to Photos (add-only access, asked on this tap).
+    private func save(_ url: URL) async {
+        guard !saving else { return }
+        saving = true
+        defer { saving = false }
+        let ok = await Self.saveToPhotos(url)
+        session.say(ok ? CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
+                       : CheinCopy(zh: "没有保存，请在设置里允许添加到相册", en: "Not saved. Allow adding to Photos in Settings"), lang)
+        session.feel(ok ? .success : .error)
+    }
+
+    private static func saveToPhotos(_ url: URL) async -> Bool {
+        #if canImport(Photos)
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty else { return false }
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else { return false }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+            }
+            return true
+        } catch {
+            return false
+        }
+        #else
+        return false
+        #endif
     }
 }

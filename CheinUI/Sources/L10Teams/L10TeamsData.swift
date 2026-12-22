@@ -220,8 +220,34 @@ public struct L10TeamMemberData: Sendable, Equatable, Identifiable {
 }
 
 /// `team.status` (0 招募中, 1 已满员, 2 进行中, 3 已结束, 4 已解散); `unknown` for anything else.
-public enum L10TeamStatus: Sendable, Equatable {
+public enum L10TeamStatus: Sendable, Equatable, CaseIterable {
     case recruiting, full, inProgress, ended, disbanded, unknown
+}
+
+/// Who is looking at the team page.
+public enum L10TeamRole: Sendable, Equatable, CaseIterable { case leader, member, visitor }
+public enum L10TeamButton: Sendable, Equatable { case invite, leave, disband, join }
+
+/// Team page phase 1, brief §3.2: the buttons per status and role. 进行中 / 已结束 / 已解散 have none; a leader leaves
+/// through 解散队伍 → 改为退出队伍.
+public enum L10TeamButtons {
+    public static func of(status: L10TeamStatus, role: L10TeamRole) -> [L10TeamButton] {
+        switch (status, role) {
+        case (.recruiting, .leader): return [.invite, .disband]
+        case (.recruiting, .member): return [.invite, .leave]
+        case (.recruiting, .visitor): return [.invite, .join]
+        case (.full, .leader): return [.disband]
+        case (.full, .member): return [.leave]
+        default: return []
+        }
+    }
+}
+
+/// `/api/team/invite-qrcode` for the invite sheet: the image only when the server has one, else the join code alone.
+public enum L10TeamInviteQR: Sendable, Equatable {
+    case ready(qr: URL, code: String)
+    case code(String)
+    case failed(message: String?)
 }
 
 /// /api/team/info for one of the viewer's teams.
@@ -241,10 +267,20 @@ public struct L10TeamDetailData: Sendable, Equatable {
     public let status: L10TeamStatus
     /// The server's own time line for the team (`expireTime`), shown as sent; nil when absent.
     public let timeText: String?
+    /// The leader may disband now (recruiting or full).
+    public let canDisband: Bool
+    /// Members the leader may remove now (never the leader); empty for everyone else.
+    public let removableMemberIDs: Set<Int>
+    /// The activity this team plays, for 回到游戏 while it runs; nil when unknown.
+    public let activityID: Int?
 
     public init(id: Int, title: String, joinedCount: Int?, maxMembers: Int?, inviteCode: String?,
                 members: [L10TeamMemberData], leader: Bool, canLeave: Bool,
-                cover: URL? = nil, status: L10TeamStatus = .unknown, timeText: String? = nil) {
+                cover: URL? = nil, status: L10TeamStatus = .unknown, timeText: String? = nil,
+                canDisband: Bool = false, removableMemberIDs: Set<Int> = [], activityID: Int? = nil) {
+        self.canDisband = canDisband
+        self.removableMemberIDs = removableMemberIDs
+        self.activityID = activityID
         self.cover = cover
         self.status = status
         self.timeText = timeText
@@ -289,4 +325,16 @@ public protocol L10TeamsData: AnyObject {
     func team(id: Int) async -> CheinLoad<L10TeamDetailData>
     /// /api/team/quit.
     func leaveTeam(id: Int) async -> L10TeamWriteResult
+    /// /api/team/kick (leader only).
+    func removeMember(teamID: Int, memberID: Int) async -> L10TeamWriteResult
+    /// /api/team/disband (leader only).
+    func disbandTeam(id: Int) async -> L10TeamWriteResult
+    /// /api/team/invite-qrcode.
+    func teamInviteQR(id: Int) async -> L10TeamInviteQR
+}
+
+public extension L10TeamsData {
+    func removeMember(teamID: Int, memberID: Int) async -> L10TeamWriteResult { .rejected(message: nil) }
+    func disbandTeam(id: Int) async -> L10TeamWriteResult { .rejected(message: nil) }
+    func teamInviteQR(id: Int) async -> L10TeamInviteQR { .failed(message: nil) }
 }
