@@ -39,6 +39,9 @@ later lists every place.
 | C2 | Creator content center: maintenance workbench and post-game outcome rows, and their probes on opening | `App/CreatorStudioMount.swift` (`AppSession.creatorStudioService`) | creatorWork | on open: GET `api/creator/maintenance/tickets?limit=1`, GET `api/creator/analytics/post-game-outcome`; on tap `api/creator/feedback`, `api/creator/maintenance/*` | no | yes (no service, no probe) | old 我的 |
 | C3 | "声明素材包使用许可" on each own template row | `App/TemplateAuthoringMineView.swift` | creatorWork | POST `api/workshop/creator/pending-packages/*`, `api/workshop/creator/public-theme-use/*` | no | yes | **yes** (my templates from publishing) |
 | C4 | "升级" / "恢复升级" links on a licence | `App/ModUpgradeView.swift` (`ModUpgradeLicenseLink`, `ModUpgradeOriginalRecoveryLink`) | creatorWork | `api/mod-upgrade/*` | no | yes | old 我的 › 许可 |
+| C5 | Old 我的 › creator section: 已拥有 (owned packages) | `App/AccountView.swift` (`WorkshopOwnedAccountLink`) | creatorWork | POST `api/workshop/owned/{list,detail,package}` | no | yes (已购 stays, served `api/workshop/v2/purchased/*`) | old 我的 |
+| C6 | Old 我的 › creator section: module store and 许可 (licences, with their install links) | `App/AccountView.swift` (`WorkshopCommerceAccountLink`, `account.workshopLicenses`) | creatorWork | `api/mod-commerce/*` (GET licences on opening), `api/mod-installation/*` | no | yes | old 我的 |
+| C7 | Upgrade page › 继续原安装 link | `App/ModUpgradeView.swift` | creatorWork | `api/mod-installation/*` | no | yes | only inside the hidden upgrade page |
 
 ## Checked and left visible
 
@@ -54,7 +57,7 @@ later lists every place.
 | Workshop purchased list, detail, install, installed text | `App/WorkshopPurchased*`, `App/WorkshopPaidInstallView.swift` | `api/workshop/v2/purchased/*` | yes | served |
 | HTML games Monopoly, Mist, Orienteering and their channel/lobby (`api/play/crew`, `presence`, `invites`, `people`) | `CheinUI/Sources/L19Games`, `App/CheinDataL19CityPlayLive.swift` | — | partly no | own App Store switch, not touched |
 | Team area sharing | `Core/PlayerGapRoutes.swift` | `api/team/area/*` | no | team location has its own server switch, not touched |
-| Mod store, licences, owned packages, mod installation | `App/AccountView.swift`, `App/WorkshopLicenseLibraryView.swift` | `api/mod-commerce/*`, `api/mod-installation/*`, POST `api/workshop/owned/*` | **no** | buying and installing creator goods are listed as served; question in the PR |
+| Template author requests | template authoring editor (`TemplateAuthoringCoordinator` with `TemplateAuthoringRequestHTTPService`, built in `App/AppCompositionRoot.swift`; opened from 模板创作 `TemplateAuthoringLaunchView` and my templates) | POST `api/template/author-requests/submit`, `read` | **no** | owner 12-22: templates stay as they are; named here so it is not forgotten |
 
 ## Not gated (cannot be reached and has no single entry to gate)
 

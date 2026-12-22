@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Production entry from either original purchased metadata or commerce-owned license identity.
@@ -121,20 +122,23 @@ private struct ModUpgradeUnavailable: View {
                         CYPillButton(verbatim: upgradeString("discardRejected", locale: locale), style: .tertiary) { controller.discardRejected() }
                             .e1ActionRow()
                     }
-                    NavigationLink {
-                        VStack(spacing: 0) {
-                            if let reason = controller.rejectionReason {
-                                Text(verbatim: cyShownValue(reason))
-                                    .cyText(.bodyCompact)
-                                    .foregroundStyle(CYColor.dangerText)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .padding(CYSpacing.pageHorizontal)
+                    // 1.0: mod installation is not served (`api/mod-installation/*`, CheinUnservedFeature.creatorWork).
+                    if CheinUnservedFeature.creatorWork.isShown {
+                        NavigationLink {
+                            VStack(spacing: 0) {
+                                if let reason = controller.rejectionReason {
+                                    Text(verbatim: cyShownValue(reason))
+                                        .cyText(.bodyCompact)
+                                        .foregroundStyle(CYColor.dangerText)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding(CYSpacing.pageHorizontal)
+                                }
+                                ModInstallationEntry(reference: target, makeController: { _ in controller.makeInstallationController() })
                             }
-                            ModInstallationEntry(reference: target, makeController: { _ in controller.makeInstallationController() })
-                        }
-                    } label: { upgradeText("continueOriginal") }
-                    .buttonStyle(CYPillButtonStyle())
-                    .e1ActionRow()
+                        } label: { upgradeText("continueOriginal") }
+                        .buttonStyle(CYPillButtonStyle())
+                        .e1ActionRow()
+                    }
                 } header: { upgradeHeader("savedSelection") }
             } else {
                 Section {
