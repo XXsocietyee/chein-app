@@ -192,15 +192,26 @@ jobs:
           echo "shots: $(ls native | wc -l)"
       - name: Compose pairs (reference | native)
         if: env.ALL_STATES == ''
+        env:
+          REF_BRANCHES: shots/ui1-refs-1222 shots/ui1-channel-lobby-1222
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
-          git fetch --no-tags --depth=1 origin native/launch-1217
+          # native/launch-1217 first; pages approved after it have their reference on the branches in REF_BRANCHES (same folders).
+          srcs=""
+          for b in native/launch-1217 $REF_BRANCHES; do
+            git fetch --no-tags --depth=1 origin "$b" 2>/dev/null && srcs="$srcs $(git rev-parse FETCH_HEAD)" || echo "::warning::no reference branch $b"
+          done
           mkdir -p refs pairs
           for f in native/*.png; do
             id=$(basename "$f" .png)
-            if git cat-file -e "FETCH_HEAD:handoff/parity-ref-1220/gameplay/$id.jpg" 2>/dev/null; then rp="handoff/parity-ref-1220/gameplay/$id.jpg"
-            elif [[ "$id" == *@* ]]; then rp="handoff/parity-ref-1220/states/$id.jpg"; else rp="handoff/parity-ref-1220/all/$id.jpg"; fi
-            git show "FETCH_HEAD:$rp" > "refs/$id.jpg" 2>/dev/null || rm -f "refs/$id.jpg"
+            [[ "$id" == *@* ]] && kind=states || kind=all
+            for src in $srcs; do
+              for dir in gameplay $kind; do
+                git cat-file -e "$src:handoff/parity-ref-1220/$dir/$id.jpg" 2>/dev/null || continue
+                git show "$src:handoff/parity-ref-1220/$dir/$id.jpg" > "refs/$id.jpg"; break 2
+              done
+            done
+            [ -f "refs/$id.jpg" ] || echo "no reference for $id"
           done
           python3 - <<'EOF'
           import os
