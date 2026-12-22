@@ -1,5 +1,6 @@
 import XCTest
 @testable import Questify
+import CheinRoute
 
 /// Contract pins for the server blocked list (chengyin PR #385, `feature/native-im-blacklist-1215`,
 /// `ApiAuthorWriteReceiptController` + `ApiNativeBlacklistControllerTest`). Every JSON body below is the shape the
