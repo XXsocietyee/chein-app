@@ -3,9 +3,9 @@
    1 layout: the page is the sheet of paper. 一页四张 / 一张一页 / 小贴纸; when the size changes every code moves from its old
      place to the new one. Tapping a code leaves it out (it stays dimmed in place so it can be tapped back). The title counts
      codes and sheets. 打印 opens the browser's print panel with real A4 pages; ↓ saves the same pages as a PDF file.
-   2 check: tap a station, scan the code on its door. Right = 贴对了. Wrong = 贴错门了 with the station whose code was found and the
+   2 check: tap a station, scan the code on its door. Right = 正确. Wrong = 位置错误 with the station whose code was found and the
      two to swap. A code of another session, an old set, or not ours has its own message. Camera refused → type the letters under
-     the code. 贴完了 lights up only when every station is right.
+     the code. 完成 lights up only when every station is right.
    3 ⋯ → 换一套码 with a confirmation: the printed codes stop working at once (the mini-program calls this 更换签到码).
    Codes: CHEIN- + 3–24 capital letters or digits (studio engine scan game format). A code holds nothing else: no answer, link or name.
    The QR codes below are real (alphanumeric, correction level Q, quiet zone of 4 modules) and scan with any reader.
@@ -140,7 +140,7 @@
 
   /* ---------- 1 layout ---------- */
   const on = (s) => s.st.map((_, i) => i).filter((i) => !s.off.has(i));
-  const title1 = (s) => { const n = on(s).length; return n ? `${n} 个码，${sheets(n, s.mode)} 张纸` : '一个码也没选'; };
+  const title1 = (s) => { const n = on(s).length; return n ? `${n} 个码，${sheets(n, s.mode)} 张纸` : '未选择'; };
   const cellOf = (i, mode) => { const per = PER[mode], c = COLS[mode], r = per / c, k = i % per; return { pg: Math.floor(i / per), x: (k % c) * (100 / c), y: Math.floor(k / c) * (100 / r), w: 100 / c, h: 100 / r }; };
   const pages = (s) => Math.ceil(s.st.length / PER[s.mode]);
   const keyHtml = (s, i) => {
@@ -156,61 +156,61 @@
       <div class="sc-segw">${seg(s)}</div>
       <div class="sc-desk"><div class="sc-pap sc-b2"></div><div class="sc-pap sc-b1"></div><div class="sc-pap sc-top" aria-label="纸">${s.st.map((_, i) => keyHtml(s, i)).join('')}</div></div>
       <div class="sc-pgr"><button type="button" class="sc-rb" data-sc="prev" aria-label="上一张">${ic('chevl')}</button><span class="sc-pn"></span><button type="button" class="sc-rb" data-sc="next" aria-label="下一张">${ic('chev')}</button></div>
-      <p class="sc-note">${s.renewed ? '新码，旧的已失效' : ''}</p>
+      <p class="sc-note"></p>
       <div class="sc-foot"><button type="button" class="sc-wb" data-sc="print">${ic('print')}<span>打印</span></button><button type="button" class="sc-xb sc-sv" data-sc="pdf" aria-label="存成 PDF">${ic('down')}</button></div>
     </div>`;
 
   /* ---------- 2 check ---------- */
   const okCount = (s) => s.res.filter((r) => r && r.k === 'ok').length;
-  const LINE = { ok: '贴对了', foreign: '别的场次的码', old: '换掉的旧码', alien: '不是城瘾的码' };
+  const LINE = { ok: '正确', foreign: '场次不符', old: '已失效', alien: '非站点码' };
   const MARK = { ok: 'check', bad: 'swap', foreign: 'x', old: 'x', alien: 'x' };
   const head2 = (s) => {
     const r = s.last >= 0 ? s.res[s.last] : null; const n = okCount(s), t = s.st.length;
-    if (r && r.k === 'bad') return ['贴错门了', `把第 ${r.swap[0]} 站和第 ${r.swap[1]} 站的换过来，再扫一次`];
-    if (r && r.k === 'foreign') return ['不是这一场的码', `第 ${s.last + 1} 站贴的是别的场次的码，换成这一场的`];
-    if (r && r.k === 'old') return ['这是旧码', `第 ${s.last + 1} 站贴的码已经换掉了，贴新打印的`];
-    if (r && r.k === 'alien') return ['不是城瘾的码', `第 ${s.last + 1} 站扫到的不是站点码，贴这一站的码`];
-    return [n === t ? `${t} 张都贴对了` : `还差 ${t - n} 张`, '站到门口，点这一站，扫墙上的码'];
+    if (r && r.k === 'bad') return ['位置错误', `应为第 ${r.j + 1} 站`];
+    if (r && r.k === 'foreign') return ['场次不符', '请重新打印'];
+    if (r && r.k === 'old') return ['已失效', '请重新打印'];
+    if (r && r.k === 'alien') return ['非站点码', ''];
+    return [n === t ? '全部正确' : `剩余 ${t - n} 张`, ''];
   };
   const card = (s, i) => {
     const r = s.res[i], k = r ? r.k : '';
-    const line = !r ? '点一下，开始扫' : k === 'bad' ? `扫到第 ${r.j + 1} 站的码` : LINE[k];
+    const line = !r ? '' : k === 'bad' ? `应为第 ${r.j + 1} 站` : LINE[k];
     const cls = k === 'ok' ? 'ok' : k ? 'bad' : '';
-    return `<button type="button" data-s="${i}" class="${cls}" aria-label="第 ${i + 1} 站 ${esc(s.st[i].name)}，${line}"><em>${i + 1}</em><span class="sc-m">${ic(MARK[k] || 'qr')}</span><b>${esc(s.st[i].name)}</b><small>${line}</small></button>`;
+    return `<button type="button" data-s="${i}" class="${cls}" aria-label="第 ${i + 1} 站 ${esc(s.st[i].name)}，${line || '未检查'}"><em>${i + 1}</em><span class="sc-m">${ic(MARK[k] || 'qr')}</span><b>${esc(s.st[i].name)}</b><small>${line}</small></button>`;
   };
   const check = (s) => { const [h, sub] = head2(s); const all = okCount(s) === s.st.length; return `
     <div class="sc-chk">
       <div class="sc-scroll">
         <div class="sc-top2"><button type="button" class="sc-xb" data-sc="lay" aria-label="返回">${ic('back')}</button></div>
-        <h1 class="sc-bh" aria-live="polite">${h}</h1><p class="sc-bs">${sub}</p>
+        <h1 class="sc-bh" aria-live="polite">${h}</h1>${sub ? `<p class="sc-bs">${sub}</p>` : ''}
         <div class="sc-g22">${s.st.map((_, i) => card(s, i)).join('')}</div>
       </div>
-      <div class="sc-foot sc-f2"><button type="button" class="sc-wb${all ? '' : ' off'}" data-sc="done"${all ? '' : ' disabled'}>贴完了</button></div>
+      <div class="sc-foot sc-f2"><button type="button" class="sc-wb${all ? '' : ' off'}" data-sc="done"${all ? '' : ' disabled'}>完成</button></div>
     </div>`; };
 
   /* ---------- overlays: menu, alerts, scanner, typing ---------- */
-  const menu = () => `<div class="sc-menu" role="menu"><button type="button" role="menuitem" data-sc="go-chk">${ic('qr')}<span>挨个扫一遍</span></button><button type="button" role="menuitem" class="red" data-sc="ask-renew">${ic('renew')}<span>换一套码</span></button></div>`;
+  const menu = () => `<div class="sc-menu" role="menu"><button type="button" role="menuitem" data-sc="go-chk">${ic('qr')}<span>逐个检查</span></button><button type="button" role="menuitem" class="red" data-sc="ask-renew">${ic('renew')}<span>换一套码</span></button></div>`;
   const alert = (t, msg, okT, okA, danger, noT, noA) => `<div class="sc-al" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="sc-al-t"><b id="sc-al-t">${t}</b>${msg ? `<p>${msg}</p>` : ''}<div class="sc-alb"><button type="button" data-sc="${noA || 'shut'}">${noT || '取消'}</button><button type="button" class="${danger ? 'red' : 'pri'}" data-sc="${okA}">${okT}</button></div></div>`;
   const scanner = (s) => { const i = Math.max(0, s.at); const x = s.st[i]; return `
     <div class="sc-cam" role="dialog" aria-modal="true" aria-label="扫第 ${i + 1} 站的码">
       <div class="sc-door"><div class="sc-wall">${QR.svg(s.wall[i], 'sc-q')}</div></div>
       <div class="sc-vf" aria-hidden="true"><i></i><i></i><i></i><i></i><u></u></div>
-      <div class="sc-camh"><button type="button" class="sc-xb" data-sc="shut" aria-label="关闭">${ic('x')}</button><span><b>第 ${i + 1} 站 · ${esc(x.name)}</b><small>对准门上的码</small></span></div>
-      <button type="button" class="sc-tx" data-sc="type">${ic('kb')}<span>扫不出来，输入码下面的字母</span></button>
+      <div class="sc-camh"><button type="button" class="sc-xb" data-sc="shut" aria-label="关闭">${ic('x')}</button><span><b>第 ${i + 1} 站 · ${esc(x.name)}</b></span></div>
+      <button type="button" class="sc-tx" data-sc="type">${ic('kb')}<span>手动输入</span></button>
     </div>`; };
   const typer = (s) => { const i = Math.max(0, s.at); return `
     <div class="sc-shx" role="dialog" aria-modal="true" aria-labelledby="sc-ty-t">
       <div class="sc-hx"><b id="sc-ty-t">第 ${i + 1} 站 · ${esc(s.st[i].name)}</b><button type="button" class="sc-rb" data-sc="shut" aria-label="关闭">${ic('x')}</button></div>
-      ${s.cam === 'no' ? '<p class="sc-hint">相机没打开。输入码下面的字母</p>' : '<p class="sc-hint">输入码下面的字母</p>'}
-      <label class="sc-fld"><span>CHEIN-</span><input type="text" inputmode="latin" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="30" aria-label="码下面的字母" enterkeyhint="done"></label>
+      ${s.cam === 'no' ? '<p class="sc-hint">相机未开启</p>' : ''}
+      <label class="sc-fld"><span>CHEIN-</span><input type="text" inputmode="latin" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="30" aria-label="编码" placeholder="编码" enterkeyhint="done"></label>
       <p class="sc-err" aria-live="polite"></p>
       <button type="button" class="sc-wb off" data-sc="typed" disabled>核对</button>
-      ${s.cam === 'no' ? '<button type="button" class="sc-ln" data-sc="settings">去设置打开相机</button>' : ''}
+      ${s.cam === 'no' ? '<button type="button" class="sc-ln" data-sc="settings">打开设置</button>' : ''}
     </div>`; };
   const overlay = (s) => {
     switch (s.ov) {
       case 'menu': return menu();
-      case 'renew': return alert('换一套码？', '打印出来的码马上失效，要重新打印、重新贴。', '换一套', 'renew', true);
+      case 'renew': return alert('换一套码？', '更换后，已打印的码立即失效。', '更换', 'renew', true);
       case 'cam-ask': return alert('“城瘾”想访问你的相机', '扫贴在门口的站点码', '好', 'cam-yes', false, '不允许', 'cam-no');
       case 'scan': return scanner(s);
       case 'type': return typer(s);
@@ -222,9 +222,9 @@
   const plain = (inner) => `<div class="sc-plain"><button type="button" class="sc-xb sc-tl" data-back aria-label="返回">${ic('back')}</button><div class="sc-pl">${inner}</div></div>`;
   function html(state) {
     if (state === 'loading') return `<div class="sc-lay" aria-busy="true"><button type="button" class="sc-xb sc-tl" data-back aria-label="关闭">${ic('x')}</button><span class="sc-sk sc-skt"></span><span class="sc-sk sc-sks"></span><div class="sc-desk"><div class="sc-pap sc-top sc-skp"></div></div><div class="sc-foot"><span class="sc-sk sc-skb"></span><span class="sc-sk sc-skc"></span></div></div>`;
-    if (state === 'error') return plain('<b>站点码没加载出来</b><button type="button" class="sc-wb" data-sc="reload">重试</button>');
-    if (state === 'not-open') return plain('<b>站点码还没开放</b><small>这个功能还在准备</small><button type="button" class="sc-wb" data-back>返回</button>');
-    if (state === 'no-permission') return plain(`<span class="sc-lk">${ic('lock')}</span><b>只有主办和管理员能打印站点码</b><button type="button" class="sc-wb" data-back>返回</button>`);
+    if (state === 'error') return plain('<b>加载失败</b><button type="button" class="sc-wb" data-sc="reload">重试</button>');
+    if (state === 'not-open') return plain('<b>暂未开放</b><button type="button" class="sc-wb" data-back>返回</button>');
+    if (state === 'no-permission') return plain(`<span class="sc-lk">${ic('lock')}</span><b>无权限</b><button type="button" class="sc-wb" data-back>返回</button>`);
     return '<div class="sc-body"></div><button type="button" class="sc-dim" data-sc="shut" aria-label="关闭" tabindex="-1"></button><div class="sc-ov"></div>';
   }
 
@@ -363,7 +363,7 @@
         const inp = e.target, v = inp.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (v !== inp.value) inp.value = v;
         const c = normal(v), ok = FORMAT.test(c), b = $('.sc-ov [data-sc="typed"]');
         b.disabled = !ok; b.classList.toggle('off', !ok);
-        $('.sc-ov .sc-err').textContent = v && !ok && v.replace(/^CHEIN-/, '').length >= 3 ? '码是 CHEIN- 后面 3 到 24 位字母或数字' : '';
+        $('.sc-ov .sc-err').textContent = v && !ok && v.replace(/^CHEIN-/, '').length >= 3 ? '编码格式不正确' : '';
       };
       const openStation = (i) => {
         s.at = i;
@@ -399,7 +399,7 @@
           case 'prev': s.pg = Math.max(0, s.pg - 1); placeKeys(); break;
           case 'next': s.pg = Math.min(pages(s) - 1, s.pg + 1); placeKeys(); break;
           case 'print': doPrint(s); break;
-          case 'pdf': a.disabled = true; doPdf(s).then(() => { P.toast('已存成 PDF'); }, () => { P.toast('PDF 没生成，再试一次'); }).then(() => { a.disabled = false; }); break;
+          case 'pdf': a.disabled = true; doPdf(s).then(() => { P.toast('已存成 PDF'); }, () => { P.toast('无法打印'); }).then(() => { a.disabled = false; }); break;
           case 'go-chk': s.ov = null; s.view = 'chk'; paint(); break;
           case 'lay': s.view = 'lay'; paint(); break;
           case 'ask-renew': s.ov = 'renew'; paintOv(); break;
@@ -409,7 +409,7 @@
           case 'type': s.ov = 'type'; paintOv(); break;
           case 'typed': { const inp = $('.sc-ov input'); result(s.at, normal(inp.value)); break; }
           case 'settings': P.toast('打开「设置」'); break;
-          case 'done': P.toast(`已贴完 ${s.st.length} 张`); P.nav.pop(); break;
+          case 'done': P.toast('已完成'); P.nav.pop(); break;
           default: break;
         }
       });
