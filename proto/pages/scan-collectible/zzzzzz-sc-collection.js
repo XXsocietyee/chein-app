@@ -289,7 +289,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       sh.querySelectorAll('button[data-i]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
       const run = () => {
         put(x);
-        if (!K) return;
+        if (!K) { el.classList.remove('sw1'); return; }
         if (go && !RM()) { el.classList.remove('sw1'); el.classList.add('sw2'); void el.offsetWidth; el.classList.remove('sw2'); K.o.yaw = x.k === 3 ? -1.9 : -2.0; K.to({ yaw: yaw0(x) }, 950); }
         else { K.o.yaw = yaw0(x); K.draw(); }
       };
