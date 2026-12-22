@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import SwiftUI
 import UniformTypeIdentifiers
 #if canImport(QuestifyApp)
 @testable import QuestifyApp
@@ -81,5 +82,35 @@ final class AccessibilityHardeningWaveTests: XCTestCase {
         XCTAssertGreaterThan(RoamLiveTick.interval(reduceMotion: true), RoamLiveTick.interval(reduceMotion: false))
         XCTAssertEqual(PlayStopwatchTick.interval(reduceMotion: false), 0.05)
         XCTAssertGreaterThan(PlayStopwatchTick.interval(reduceMotion: true), PlayStopwatchTick.interval(reduceMotion: false))
+    }
+
+    // r17-L32: playing outdoors. Every in-theme look palette meets WCAG AA in sunlight, the same rules as the
+    // mini program's gen-look-palettes.js (tools/check_look_contrast.py checks the same table in CI without Xcode).
+    func testThemeLookPalettesMeetWCAGAAOutdoors() {
+        for style in CYThemeLook.Style.allCases {
+            for palette in CYThemeLook.Palette.allCases {
+                let c = CYThemeLook(style: style, palette: palette).colors
+                let id = "\(style.rawValue).\(palette.rawValue)"
+                for (name, text) in [("ink", c.ink), ("mute", c.mute), ("dim", c.dim)] {
+                    for (ground, g) in [("bg", c.bg), ("card", c.card), ("pop", c.pop), ("ctl", c.ctl)] {
+                        XCTAssertGreaterThanOrEqual(text.contrastRatio(against: g), 4.5, "\(id) \(name)/\(ground)")
+                    }
+                }
+                for (name, accent) in [("a", c.a), ("b", c.b)] {
+                    for (ground, g) in [("bg", c.bg), ("card", c.card), ("pop", c.pop)] {
+                        // Kraft paper accent stops at ~3.9:1 on its ground: it also tints the ending medal on player black.
+                        let minimum = style == .paper && palette == .blue && name == "a" && ground == "bg" ? 3.8 : 4.5
+                        XCTAssertGreaterThanOrEqual(accent.contrastRatio(against: g), minimum, "\(id) \(name)/\(ground)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testThemeLookColorSchemeFollowsInkNotFixedLuminance() {
+        // Kraft paper (#B08C62) is darker than 0.5 luminance but carries dark ink: system controls must go light.
+        XCTAssertEqual(CYThemeLook(style: .paper, palette: .blue).colorScheme, .light)
+        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .black).colorScheme, .dark)
+        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .white).colorScheme, .light)
     }
 }
