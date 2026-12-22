@@ -191,3 +191,66 @@ enum Studio2PlaceAddress {
 private extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
+
+/// What to do when the map comes to rest.
+///
+/// A fly (page open, a search pick, 回到这一章的地点) records which camera centre it asked for and which place it
+/// carries. When the camera settles within a few metres of that centre, the place is kept exactly: its coordinate, name
+/// and address. Any other landing (a drag, a drag during the fly, a zoom that moved the point) is looked up.
+enum Studio2PlaceLanding: Equatable {
+    /// Metres between the camera centre we asked for and the one MapKit reports.
+    static let tolerance: Double = 3
+
+    struct Pending: Equatable {
+        var requestedLatitude: Double
+        var requestedLongitude: Double
+        var target: Studio2Place
+        /// The camera was already moved once so the target sits under the pin rather than at the map's centre.
+        var corrected = false
+
+        init(requested: CLLocationCoordinate2D, target: Studio2Place, corrected: Bool = false) {
+            requestedLatitude = requested.latitude
+            requestedLongitude = requested.longitude
+            self.target = target
+            self.corrected = corrected
+        }
+
+        var requested: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: requestedLatitude, longitude: requestedLongitude) }
+        var targetCoordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: target.latitude, longitude: target.longitude) }
+    }
+
+    /// Keep the pending place as it is.
+    case keep
+    /// Keep it, but move the camera once more so the place sits under the pin.
+    case correct
+    /// Look up the point under the pin.
+    case lookUp
+
+    static func decide(cameraCentre: CLLocationCoordinate2D, underPin: CLLocationCoordinate2D?, pending: Pending?) -> Studio2PlaceLanding {
+        guard let pending, Studio2PlaceGeo.distance(cameraCentre, pending.requested) <= tolerance else { return .lookUp }
+        guard let underPin, !pending.corrected else { return .keep }
+        return Studio2PlaceGeo.distance(underPin, pending.targetCoordinate) <= tolerance ? .keep : .correct
+    }
+
+    /// The camera centre that puts `target` under the pin, given how far the pin sits from the camera centre now.
+    static func cameraCentre(for target: CLLocationCoordinate2D, cameraCentre: CLLocationCoordinate2D?, underPin: CLLocationCoordinate2D?) -> CLLocationCoordinate2D {
+        guard let cameraCentre, let underPin else { return target }
+        return CLLocationCoordinate2D(latitude: target.latitude + (cameraCentre.latitude - underPin.latitude),
+                                      longitude: target.longitude + (cameraCentre.longitude - underPin.longitude))
+    }
+}
+
+/// The card's name after a lookup: what the author typed stays until the map is moved again.
+enum Studio2PlaceNaming {
+    static func afterLookup(found: String?, current: String, typed: Bool) -> String {
+        typed ? current : (found ?? "")
+    }
+}
+
+/// 放在这里 is off while the map moves (the point under the pin is not final). A lookup still running is waited for
+/// by `save()`, so the saved name always belongs to the saved point.
+enum Studio2PlaceSaveGate {
+    static func canSave(ready: Bool, hasCentre: Bool, mapMoving: Bool, saving: Bool) -> Bool {
+        ready && hasCentre && !mapMoving && !saving
+    }
+}

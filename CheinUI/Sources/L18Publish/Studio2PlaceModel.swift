@@ -4,28 +4,42 @@ import CoreLocation
 import Foundation
 import MapKit
 
-/// Who is signed in, for `Studio2DraftStore` (drafts live in one folder per account).
-/// The app registers it at launch (see the PR's shared entries); nil means signed out.
+/// Who is signed in, for `Studio2DraftStore` (drafts live in one folder per account), and the app's location
+/// agreement gate. The app registers it at launch (see the PR's shared entries).
 @MainActor
 public final class Studio2PlaceAccount {
     let accountID: @MainActor () -> String?
+    let locationAllowed: @MainActor () -> Bool
+    let ensureLocation: @MainActor () async -> Bool
 
-    public init(accountID: @escaping @MainActor () -> String?) {
+    /// - Parameters:
+    ///   - accountID: nil when signed out.
+    ///   - locationAllowed: true when the user agreement already allows location reads. Checked silently at page open.
+    ///   - ensureLocation: asks for the agreement if needed (the locate button); true when location may be read.
+    public init(
+        accountID: @escaping @MainActor () -> String?,
+        locationAllowed: @escaping @MainActor () -> Bool,
+        ensureLocation: @escaping @MainActor () async -> Bool
+    ) {
         self.accountID = accountID
+        self.locationAllowed = locationAllowed
+        self.ensureLocation = ensureLocation
     }
 }
 
-/// A request to move the map: the view animates its camera to `coordinate`.
+/// A request to move the map's camera.
 struct Studio2PlaceFly: Equatable {
     var latitude: Double
     var longitude: Double
+    var animated: Bool
     var token = UUID()
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 
-    init(_ c: CLLocationCoordinate2D) {
+    init(_ c: CLLocationCoordinate2D, animated: Bool) {
         latitude = c.latitude
         longitude = c.longitude
+        self.animated = animated
     }
 }
 
@@ -82,23 +96,27 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
 
     @Published private(set) var phase: Phase = .loading
     @Published private(set) var lookup: Lookup = .known
-    @Published var name = ""
+    @Published private(set) var name = ""
     @Published private(set) var address = ""
     @Published var radius = 50
     @Published private(set) var chapterNumber = 1
     @Published private(set) var chapterTitle = ""
     @Published private(set) var others: [Other] = []
-    /// The point under the pin, in the map's system (GCJ-02 in mainland China). Nil until the map has a camera.
+    /// The point the card describes, in the map's system (GCJ-02 in mainland China). Nil until known.
     @Published private(set) var centre: CLLocationCoordinate2D?
-    /// Where the chapter's place was when the page opened (for 回到这一章的地点).
-    @Published private(set) var saved: CLLocationCoordinate2D?
+    /// The chapter's place as it was when the page opened (回到这一章的地点 puts it back exactly).
+    @Published private(set) var saved: Studio2Place?
+    /// Where the map opens. Set once, before the map is shown, so no first camera event can replace the saved place.
+    private(set) var initialCamera: CLLocationCoordinate2D?
     @Published private(set) var fly: Studio2PlaceFly?
+    /// Counts landings of the author's own moves (the light haptic); flies and page open do not count.
+    @Published private(set) var landings = 0
     @Published var query = "" {
         didSet { if query != oldValue { search() } }
     }
     @Published private(set) var rows: [Row] = []
     @Published private(set) var searchStatus: SearchStatus = .idle
-    /// The distance column: only when location permission already exists or the author tapped locate.
+    /// The distance column: only when location may already be read or the author tapped locate.
     @Published private(set) var showsDistance = false
     @Published private(set) var locationDenied = false
     @Published private(set) var saving = false
@@ -107,8 +125,14 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
     private(set) var isSample = false
 
     private var store: Studio2DraftStore?
+    private var gate: Studio2PlaceAccount?
     private var english = false
-    private var skipNextLookup = false
+    /// The place a fly carries, kept when the map settles where the fly asked (`Studio2PlaceLanding`).
+    private var pending: Studio2PlaceLanding.Pending?
+    /// The author typed the name since the map last moved.
+    private var nameTyped = false
+    private var lastCameraCentre: CLLocationCoordinate2D?
+    private var lastUnderPin: CLLocationCoordinate2D?
     private var lookupTask: Task<Void, Never>?
     private var distanceTask: Task<Void, Never>?
     private let geocoder = CLGeocoder()
@@ -141,14 +165,15 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         guard let source = CheinData.resolve(Studio2PlaceAccount.self) else {
             #if DEBUG
             if CheinData.samplesAllowed {
-                show(Self.sample, chapterID: Self.sample.chapters[1].id)
                 isSample = true
+                show(Self.sample, chapterID: Self.sample.chapters[1].id)
                 return
             }
             #endif
             phase = .unreadable
             return
         }
+        gate = source
         guard let account = source.accountID() else {
             phase = .signedOut
             return
@@ -182,29 +207,30 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         }
         if let place = chapter.place {
             let c = CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
+            saved = place
             name = place.name
             address = place.address
             radius = Studio2PlaceRadius.clamped(place.radius)
             lookup = place.name.isEmpty ? .unnamed : .known
-            saved = c
             centre = c
-            skipNextLookup = true
-            fly = Studio2PlaceFly(c)
+            // The map opens on the saved point; landing there keeps the place exactly as it was.
+            initialCamera = c
+            pending = Studio2PlaceLanding.Pending(requested: c, target: place)
         } else if let near = others.last {
             // A new place starts next to the chapter before it; the lookup names it when the map settles.
             lookup = .looking
-            fly = Studio2PlaceFly(near.coordinate)
+            initialCamera = near.coordinate
         } else {
             lookup = .unnamed
             #if os(iOS)
-            if hasLocationPermission {
+            if mayReadLocationSilently {
                 flyToMe = true
                 locator.requestLocation()
             }
             #endif
         }
         #if os(iOS)
-        if hasLocationPermission {
+        if mayReadLocationSilently {
             showsDistance = true
             locator.requestLocation()
         }
@@ -214,70 +240,111 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
 
     // MARK: the map under the pin
 
-    /// The map started moving (a drag, a fly, a zoom): cancel the lookup in flight; one request per landing.
-    func cameraMoving() {
-        guard lookup != .moving else { return }
+    /// The map is moving (a drag, a fly, a zoom). Only the author's own moves count as moving: a fly keeps its place.
+    func cameraMoving(cameraCentre: CLLocationCoordinate2D, underPin: CLLocationCoordinate2D?) {
+        lastCameraCentre = cameraCentre
+        lastUnderPin = underPin
+        guard pending == nil, lookup != .moving else { return }
         lookupTask?.cancel()
         geocoder.cancelGeocode()
-        if !skipNextLookup { lookup = .moving }
+        lookup = .moving
     }
 
-    /// The map came to rest with `c` under the pin. After a short pause the card is looked up once.
-    func cameraSettled(at c: CLLocationCoordinate2D) {
-        guard Studio2PlaceGeo.isValid(c) else { return }
-        centre = c
-        completer.region = MKCoordinateRegion(center: c, latitudinalMeters: 4000, longitudinalMeters: 4000)
-        if skipNextLookup {
-            skipNextLookup = false
-            if lookup == .moving { lookup = name.isEmpty ? .unnamed : .known }
-            return
-        }
-        lookup = .looking
-        lookupTask?.cancel()
-        lookupTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            guard !Task.isCancelled, let self else { return }
-            await self.reverseLookup(c)
-        }
-    }
-
-    private func reverseLookup(_ c: CLLocationCoordinate2D) async {
-        geocoder.cancelGeocode()
-        let locale = Locale(identifier: english ? "en" : "zh-Hans")
-        do {
-            let marks = try await geocoder.reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude), preferredLocale: locale)
-            guard !Task.isCancelled else { return }
-            guard let mark = marks.first else { return markUnnamed() }
-            let found = Studio2PlaceAddress.name(areaOfInterest: mark.areasOfInterest?.first, name: mark.name,
-                                                 thoroughfare: mark.thoroughfare, subThoroughfare: mark.subThoroughfare)
-            name = found
-            address = Studio2PlaceAddress.address(thoroughfare: mark.thoroughfare, subThoroughfare: mark.subThoroughfare,
-                                                  subLocality: mark.subLocality, locality: mark.locality)
-            lookup = found.isEmpty ? .unnamed : .known
-        } catch {
-            guard !Task.isCancelled else { return }
-            let code = (error as? CLError)?.code
-            if code == .geocodeCanceled { return }
-            if code == .network || (error as NSError).domain == NSURLErrorDomain {
-                // Keep the coordinate; the author types the name.
-                address = ""
-                lookup = .offline
-            } else {
-                markUnnamed()
+    /// The map came to rest. Keep a fly's place when it landed where it asked; otherwise look the point up once.
+    func cameraSettled(cameraCentre: CLLocationCoordinate2D, underPin: CLLocationCoordinate2D?) {
+        lastCameraCentre = cameraCentre
+        lastUnderPin = underPin
+        switch Studio2PlaceLanding.decide(cameraCentre: cameraCentre, underPin: underPin, pending: pending) {
+        case .keep:
+            guard let kept = pending?.target else { return }
+            pending = nil
+            centre = CLLocationCoordinate2D(latitude: kept.latitude, longitude: kept.longitude)
+            if !nameTyped { name = kept.name }
+            address = kept.address
+            lookup = name.isEmpty ? .unnamed : .known
+        case .correct:
+            guard var next = pending else { return }
+            let target = next.targetCoordinate
+            let camera = Studio2PlaceLanding.cameraCentre(for: target, cameraCentre: cameraCentre, underPin: underPin)
+            next = Studio2PlaceLanding.Pending(requested: camera, target: next.target, corrected: true)
+            pending = next
+            fly = Studio2PlaceFly(camera, animated: false)
+        case .lookUp:
+            let point = underPin ?? cameraCentre
+            guard Studio2PlaceGeo.isValid(point) else { return }
+            pending = nil
+            nameTyped = false
+            centre = point
+            landings += 1
+            completer.region = MKCoordinateRegion(center: point, latitudinalMeters: 4000, longitudinalMeters: 4000)
+            lookup = .looking
+            lookupTask?.cancel()
+            geocoder.cancelGeocode()
+            lookupTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                guard !Task.isCancelled, let self else { return }
+                await self.reverseLookup(point)
             }
         }
     }
 
-    private func markUnnamed() {
-        name = ""
-        address = ""
-        lookup = .unnamed
+    /// The name field: what the author types stays until the map is moved again.
+    func typeName(_ text: String) {
+        guard text != name else { return }
+        name = text
+        nameTyped = true
+        if lookup == .unnamed, !text.isEmpty { lookup = .known }
     }
 
-    /// 回到这一章的地点.
+    private func reverseLookup(_ c: CLLocationCoordinate2D) async {
+        let locale = Locale(identifier: english ? "en" : "zh-Hans")
+        do {
+            let marks = try await geocoder.reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude), preferredLocale: locale)
+            guard !Task.isCancelled else { return }
+            let mark = marks.first
+            let found = mark.map {
+                Studio2PlaceAddress.name(areaOfInterest: $0.areasOfInterest?.first, name: $0.name,
+                                         thoroughfare: $0.thoroughfare, subThoroughfare: $0.subThoroughfare)
+            }
+            name = Studio2PlaceNaming.afterLookup(found: found, current: name, typed: nameTyped)
+            address = mark.map {
+                Studio2PlaceAddress.address(thoroughfare: $0.thoroughfare, subThoroughfare: $0.subThoroughfare,
+                                            subLocality: $0.subLocality, locality: $0.locality)
+            } ?? ""
+            lookup = name.isEmpty ? .unnamed : .known
+        } catch {
+            guard !Task.isCancelled else { return }
+            let code = (error as? CLError)?.code
+            if code == .geocodeCanceled { return }
+            name = Studio2PlaceNaming.afterLookup(found: nil, current: name, typed: nameTyped)
+            address = ""
+            if code == .network || (error as NSError).domain == NSURLErrorDomain {
+                // Keep the coordinate; the author types the name.
+                lookup = .offline
+            } else {
+                lookup = name.isEmpty ? .unnamed : .known
+            }
+        }
+    }
+
+    /// 回到这一章的地点: the saved point, name and address come back exactly (no lookup).
     func returnToSaved() {
         guard let saved else { return }
-        fly = Studio2PlaceFly(saved)
+        nameTyped = false
+        flyTo(saved)
+    }
+
+    private func flyTo(_ place: Studio2Place) {
+        let target = CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
+        lookupTask?.cancel()
+        geocoder.cancelGeocode()
+        centre = target
+        if !nameTyped { name = place.name }
+        address = place.address
+        lookup = name.isEmpty ? .unnamed : .known
+        let camera = Studio2PlaceLanding.cameraCentre(for: target, cameraCentre: lastCameraCentre, underPin: lastUnderPin)
+        pending = Studio2PlaceLanding.Pending(requested: camera, target: place)
+        fly = Studio2PlaceFly(camera, animated: true)
     }
 
     // MARK: search
@@ -371,37 +438,48 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         }
         let c = item.placemark.coordinate
         guard Studio2PlaceGeo.isValid(c) else { return false }
-        lookupTask?.cancel()
-        name = item.name ?? row.title
-        address = row.subtitle
-        lookup = .known
-        centre = c
-        skipNextLookup = true
-        fly = Studio2PlaceFly(c)
+        nameTyped = false
+        flyTo(Studio2Place(name: item.name ?? row.title, address: row.subtitle, latitude: c.latitude, longitude: c.longitude, radius: radius))
         return true
     }
 
-    // MARK: location (never asked when the page opens)
+    // MARK: location (never asked when the page opens; every read waits for the user agreement)
 
     #if os(iOS)
     private var hasLocationPermission: Bool {
         let s = locator.authorizationStatus
         return s == .authorizedWhenInUse || s == .authorizedAlways
     }
+
+    /// Page open: read only when the agreement allows it and permission already exists. Never asks.
+    private var mayReadLocationSilently: Bool {
+        hasLocationPermission && (gate?.locationAllowed() ?? isSample)
+    }
     #endif
 
-    /// The locate button: asks for permission only here, then shows distances and flies to the author.
-    func locate() {
+    /// The locate button: asks for the agreement first, then for permission, then shows distances and flies to the author.
+    func locate() async {
         #if os(iOS)
+        if let gate {
+            guard await gate.ensureLocation() else { return }
+        } else if !isSample {
+            return
+        }
         switch locator.authorizationStatus {
         case .notDetermined:
             flyToMe = true
             locator.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways:
             showsDistance = true
-            flyToMe = true
-            if let me { flyToMe = false; fly = Studio2PlaceFly(me) }
+            if let me {
+                nameTyped = false
+                pending = nil
+                fly = Studio2PlaceFly(Studio2PlaceLanding.cameraCentre(for: me, cameraCentre: lastCameraCentre, underPin: lastUnderPin), animated: true)
+            } else {
+                flyToMe = true
+            }
             locator.requestLocation()
+            resolveDistances()
         default:
             locationDenied = true
         }
@@ -410,18 +488,20 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
 
     // MARK: save
 
-    /// Writes only this chapter's place. Re-reads the draft first so edits made elsewhere are kept.
+    /// Writes only this chapter's place. Waits for a lookup still running, so the name belongs to the point, and
+    /// re-reads the draft first so edits made elsewhere are kept.
     func save() async -> Bool {
-        guard let centre else { return false }
         saveFailed = false
+        saving = true
+        defer { saving = false }
+        if let running = lookupTask { await running.value }
+        guard let centre, lookup != .moving else { return false }
         let place = Studio2PlaceDraftEdit.place(name: name, address: lookup == .offline ? "" : address, at: centre, radius: radius)
         if isSample { return true }
         guard let store else {
             saveFailed = true
             return false
         }
-        saving = true
-        defer { saving = false }
         let id = draftID, chapter = chapterID
         do {
             try await Task.detached {
@@ -460,7 +540,9 @@ extension Studio2PlaceModel: MKLocalSearchCompleterDelegate {
 extension Studio2PlaceModel: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         MainActor.assumeIsolated {
-            if self.hasLocationPermission {
+            // Only a read the author asked for (flyToMe) or one the agreement already allows.
+            let allowed = self.flyToMe || self.mayReadLocationSilently
+            if self.hasLocationPermission, allowed {
                 self.locationDenied = false
                 self.showsDistance = true
                 self.locator.requestLocation()
@@ -482,7 +564,9 @@ extension Studio2PlaceModel: CLLocationManagerDelegate {
             self.resolveDistances()
             if self.flyToMe {
                 self.flyToMe = false
-                self.fly = Studio2PlaceFly(here)
+                self.nameTyped = false
+                self.pending = nil
+                self.fly = Studio2PlaceFly(Studio2PlaceLanding.cameraCentre(for: here, cameraCentre: self.lastCameraCentre, underPin: self.lastUnderPin), animated: true)
             }
         }
     }

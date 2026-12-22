@@ -43,8 +43,10 @@ struct Studio2PlaceScreen: View {
     @ViewBuilder
     private var content: some View {
         switch model.phase {
-        case .ready, .loading:
+        case .ready:
             Studio2PlaceMapPage(model: model, forced: state, leave: leave)
+        case .loading:
+            Studio2PlaceLoading()
         case .signedOut:
             unavailable(title: t("请先登录", "Sign in first"), symbol: "person.crop.circle", detail: nil,
                         action: t("返回", "Back")) { leave() }
@@ -82,25 +84,38 @@ private struct Studio2PlaceMapPage: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var position: MapCameraPosition = .automatic
+    @State private var position: MapCameraPosition
+    @State private var cameraDistance: CLLocationDistance = 900
     @State private var searching = false
     @State private var moving = false
     @State private var pinGround: CGPoint?
     @State private var circleCentre: CLLocationCoordinate2D?
-    @State private var landTick = 0
     @State private var saveTick = 0
     @State private var failTick = 0
     @State private var picking = false
     @FocusState private var nameFocused: Bool
 
     private static let space = "studio2-place.map"
+
+    /// Built only once the chapter is loaded, so the map opens on the saved point and no first camera event can
+    /// replace it (see `Studio2PlaceLanding`).
+    init(model: Studio2PlaceModel, forced: String, leave: @escaping () -> Void) {
+        _model = ObservedObject(wrappedValue: model)
+        self.forced = forced
+        self.leave = leave
+        if let c = model.initialCamera {
+            _position = State(initialValue: .camera(MapCamera(centerCoordinate: c, distance: 900)))
+        } else {
+            _position = State(initialValue: .automatic)
+        }
+    }
     private var en: Bool { lang == .en }
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
 
     var body: some View {
         MapReader { proxy in
             Map(position: $position, interactionModes: [.pan, .zoom]) {
-                if let c = circleCentre ?? model.centre {
+                if let c = moving ? (circleCentre ?? model.centre) : model.centre {
                     MapCircle(center: c, radius: CLLocationDistance(model.radius))
                         .foregroundStyle(Color.primary.opacity(moving ? 0.03 : 0.09))
                         .stroke(Color.primary.opacity(moving ? 0.25 : 0.6), lineWidth: 1.5)
@@ -117,15 +132,14 @@ private struct Studio2PlaceMapPage: View {
             .mapControls { MapCompass() }
             .onMapCameraChange(frequency: .continuous) { context in
                 if !moving { moving = true }
-                model.cameraMoving()
-                circleCentre = under(proxy) ?? context.region.center
+                let pin = under(proxy)
+                model.cameraMoving(cameraCentre: context.camera.centerCoordinate, underPin: pin)
+                circleCentre = pin ?? context.camera.centerCoordinate
             }
             .onMapCameraChange(frequency: .onEnd) { context in
-                let c = under(proxy) ?? context.region.center
-                circleCentre = c
-                if moving { landTick += 1 }
                 moving = false
-                model.cameraSettled(at: c)
+                cameraDistance = context.camera.distance
+                model.cameraSettled(cameraCentre: context.camera.centerCoordinate, underPin: under(proxy))
             }
             .overlay {
                 Studio2PlacePin(number: model.chapterNumber, lifted: moving && !reduceMotion)
@@ -155,11 +169,12 @@ private struct Studio2PlaceMapPage: View {
         #endif
         .onChange(of: model.fly) { _, target in
             guard let target else { return }
-            let camera = MapCameraPosition.camera(MapCamera(centerCoordinate: target.coordinate, distance: 900))
-            if reduceMotion { position = camera } else { withAnimation(.smooth(duration: 0.6)) { position = camera } }
+            let camera = MapCameraPosition.camera(MapCamera(centerCoordinate: target.coordinate, distance: cameraDistance))
+            if reduceMotion || !target.animated { position = camera } else { withAnimation(.smooth(duration: 0.6)) { position = camera } }
         }
         .onAppear { applyForcedState() }
-        .cheinHaptic(.light, trigger: landTick)
+        // Only the author's own landings, not the page opening or a fly.
+        .cheinHaptic(.light, trigger: model.landings)
         .cheinHaptic(.success, trigger: saveTick)
         .cheinHaptic(.error, trigger: failTick)
     }
@@ -178,7 +193,7 @@ private struct Studio2PlaceMapPage: View {
             if searching {
                 if model.searchStatus != .idle { results }
             } else {
-                Studio2PlaceRoundButton(symbol: "location", label: t("定位到我", "Show my location")) { model.locate() }
+                Studio2PlaceRoundButton(symbol: "location", label: t("定位到我", "Show my location")) { Task { await model.locate() } }
                 card
             }
         }
@@ -192,12 +207,11 @@ private struct Studio2PlaceMapPage: View {
             Text(t("第 \(model.chapterNumber) 章 · \(model.chapterTitle)", "Chapter \(model.chapterNumber) · \(model.chapterTitle)"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            TextField(t("地点名称", "Place name"), text: $model.name, prompt: Text(t("未命名地点", "Unnamed place")).foregroundStyle(Color.primary))
+            TextField(t("地点名称", "Place name"), text: Binding(get: { model.name }, set: { model.typeName($0) }), prompt: Text(t("未命名地点", "Unnamed place")).foregroundStyle(Color.primary))
                 .font(.title2.bold())
                 .focused($nameFocused)
                 .submitLabel(.done)
                 .opacity(model.lookup == .moving || model.lookup == .looking ? 0.35 : 1)
-                .redacted(reason: model.phase == .loading ? .placeholder : [])
             addressLine
             Studio2PlaceSlider(value: $model.radius, label: t("到达范围", "Reach"), unit: t("米", "m"))
                 .padding(.top, 14)
@@ -226,7 +240,8 @@ private struct Studio2PlaceMapPage: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .tint(Color.primary)
-            .disabled(model.centre == nil || model.saving || model.phase != .ready)
+            .disabled(!Studio2PlaceSaveGate.canSave(ready: model.phase == .ready, hasCentre: model.centre != nil,
+                                                    mapMoving: moving || model.lookup == .moving, saving: model.saving))
         }
         .padding(16)
         .background(.background, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
@@ -463,5 +478,28 @@ private struct Studio2PlaceResultRow: View {
             out.append(part)
         }
         return out
+    }
+}
+
+/// Loading: the card's shape on the author ground, before the map opens on the chapter's place.
+private struct Studio2PlaceLoading: View {
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: "第 1 章 · 外滩源").font(.footnote)
+            Text(verbatim: "外滩源 33 号").font(.title2.bold())
+            Text(verbatim: "中山东一路 33 号").font(.subheadline)
+            Capsule().fill(Color.primary.opacity(0.07)).frame(height: CheinHit.minimum).padding(.vertical, 10)
+            Capsule().fill(Color.primary.opacity(0.2)).frame(height: CheinHit.minimum)
+        }
+        .redacted(reason: .placeholder)
+        .padding(16)
+        .background(.background, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .background(.background.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(lang == .en ? "Loading place" : "正在载入地点")
     }
 }

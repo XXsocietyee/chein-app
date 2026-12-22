@@ -131,3 +131,67 @@ private func studio2PlaceDraft() -> Studio2Draft {
     #expect(Studio2PlaceAddress.address(thoroughfare: "中山东一路", subThoroughfare: "33号", subLocality: "黄浦区", locality: "上海市") == "中山东一路 33号")
     #expect(Studio2PlaceAddress.address(thoroughfare: nil, subThoroughfare: nil, subLocality: "黄浦区", locality: "上海市") == "上海市 黄浦区")
 }
+
+// Review #662: a fly keeps only its own landing; 放在这里 waits; a typed name stays; 回到这一章的地点 restores exactly.
+
+private let studio2PlaceSaved = Studio2Place(name: "海关大楼", address: "中山东一路 13 号", latitude: 31.2386, longitude: 121.4907, radius: 50)
+private func studio2PlaceAt(_ lat: Double, _ lng: Double) -> CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
+
+@Test func studio2PlaceOpeningAndLandingOnTheSavedPointKeepsIt() {
+    let target = studio2PlaceAt(31.2386, 121.4907)
+    let pending = Studio2PlaceLanding.Pending(requested: target, target: studio2PlaceSaved)
+    // MapKit reports the camera a hair off and the pin exactly on the point: keep, no lookup.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: studio2PlaceAt(31.23860001, 121.4907), underPin: target, pending: pending) == .keep)
+    // No pin measurement yet: still keep.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: target, underPin: nil, pending: pending) == .keep)
+}
+
+@Test func studio2PlaceAnyOtherLandingIsLookedUp() {
+    let target = studio2PlaceAt(31.2386, 121.4907)
+    let pending = Studio2PlaceLanding.Pending(requested: target, target: studio2PlaceSaved)
+    // A pick where the map already was leaves the pending place; the author's next drag lands 200 m away.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: studio2PlaceAt(31.2404, 121.4907), underPin: studio2PlaceAt(31.2404, 121.4907), pending: pending) == .lookUp)
+    // A drag during the fly ends 20 m short of the target.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: studio2PlaceAt(31.23878, 121.4907), underPin: nil, pending: pending) == .lookUp)
+    // The first camera event of an automatic camera (far away) never keeps the place.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: studio2PlaceAt(0.1, 0.1), underPin: nil, pending: pending) == .lookUp)
+    // No fly at all.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: target, underPin: target, pending: nil) == .lookUp)
+}
+
+@Test func studio2PlaceMovesTheCameraOnceSoThePlaceSitsUnderThePin() {
+    let target = studio2PlaceAt(31.2386, 121.4907)
+    let pending = Studio2PlaceLanding.Pending(requested: target, target: studio2PlaceSaved)
+    // The pin sits 60 m south of the camera centre: correct once…
+    let pin = studio2PlaceAt(31.23806, 121.4907)
+    #expect(Studio2PlaceLanding.decide(cameraCentre: target, underPin: pin, pending: pending) == .correct)
+    let camera = Studio2PlaceLanding.cameraCentre(for: target, cameraCentre: target, underPin: pin)
+    #expect(abs(camera.latitude - 31.23914) < 1e-9)
+    // …then the target is under the pin and the place is kept, even if a few centimetres remain.
+    let corrected = Studio2PlaceLanding.Pending(requested: camera, target: studio2PlaceSaved, corrected: true)
+    #expect(Studio2PlaceLanding.decide(cameraCentre: camera, underPin: studio2PlaceAt(31.2386000001, 121.4907), pending: corrected) == .keep)
+    #expect(Studio2PlaceLanding.decide(cameraCentre: camera, underPin: pin, pending: corrected) == .keep)
+}
+
+@Test func studio2PlaceReturningToTheSavedPlaceCarriesItsNameAndAddress() {
+    // 回到这一章的地点 flies with the saved place as the pending target; landing keeps it, no lookup.
+    let pending = Studio2PlaceLanding.Pending(requested: studio2PlaceAt(31.2386, 121.4907), target: studio2PlaceSaved)
+    #expect(pending.target.name == "海关大楼")
+    #expect(pending.target.address == "中山东一路 13 号")
+    #expect(Studio2PlaceLanding.decide(cameraCentre: pending.requested, underPin: pending.targetCoordinate, pending: pending) == .keep)
+}
+
+@Test func studio2PlaceSaveIsOffWhileTheMapMoves() {
+    #expect(Studio2PlaceSaveGate.canSave(ready: true, hasCentre: true, mapMoving: false, saving: false))
+    #expect(!Studio2PlaceSaveGate.canSave(ready: true, hasCentre: true, mapMoving: true, saving: false))
+    #expect(!Studio2PlaceSaveGate.canSave(ready: true, hasCentre: false, mapMoving: false, saving: false))
+    #expect(!Studio2PlaceSaveGate.canSave(ready: true, hasCentre: true, mapMoving: false, saving: true))
+    #expect(!Studio2PlaceSaveGate.canSave(ready: false, hasCentre: true, mapMoving: false, saving: false))
+}
+
+@Test func studio2PlaceKeepsATypedNameWhenTheLookupAnswers() {
+    #expect(Studio2PlaceNaming.afterLookup(found: "海关大楼", current: "钟楼下的门", typed: true) == "钟楼下的门")
+    #expect(Studio2PlaceNaming.afterLookup(found: nil, current: "钟楼下的门", typed: true) == "钟楼下的门")
+    #expect(Studio2PlaceNaming.afterLookup(found: "海关大楼", current: "外滩源 33 号", typed: false) == "海关大楼")
+    #expect(Studio2PlaceNaming.afterLookup(found: nil, current: "外滩源 33 号", typed: false) == "")
+}
