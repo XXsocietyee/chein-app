@@ -230,6 +230,7 @@ enum NotificationTapPage {
     static let notificationSettings = "notify-settings"
     /// mp-nav r3: a City notice lands on the 漫游 tab (`CityNotifications.tapPage`).
     static let roam = "roam"
+    static let playPage = "pages/play/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -277,6 +278,14 @@ enum NotificationTapPage {
         "pages/activity/baoming/baoming": Row(page: "activity-detail", params: ["id": "activityId"], fallback: "ticket-wallet"),
         "subpackageMember/signup/index": Row(page: "ticket-wallet"),
         "pages/shezhi/shezhi": Row(page: "settings"),
+        // The island's and the inbox strip's team invitation: 消息, where the invitation row opens its sheet. No new
+        // page reads the invitation id, so it is not passed on. (Keyed by `IslandRoutes`, the path the app itself sends.)
+        IslandRoutes.coopInvitePage: Row(page: "im-list"),
+        // Server paths (review of #791). 我的项目 (L17) and the club workbench (L09, hosted) read no params.
+        "subpackageA/pages/myproject/index": Row(page: "my-projects"),
+        "pages/club/workbench/index": Row(page: "club-workbench"),
+        // An official event: L11 official-detail reads `id` like activity-detail.
+        "pages/activity/official-detail/index": Row(page: "official-detail", params: ["id": "id"]),
     ]
 
     static func request(pagePath raw: String) -> CheinOpenRequest {
@@ -297,6 +306,12 @@ enum NotificationTapPage {
             return request
         }
         if let row = rows[path] { return request(row, query: query) }
+        // A play (MP pages/play/index): play-session reads only its vetted `activityId` or `topicId` (`L19RootParams`).
+        if path == playPage {
+            if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
+            if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+            return CheinOpenRequest(page: home)
+        }
         // mp-nav r3 (26), MP onPageNotFound: a retired collection detail opens its topic; anything else opens 首页.
         if case .content(let topic)? = PushTapRouter.pageNotFoundIntent(page: trimmed),
            let request = NativeSessionLinkPage.request(topic) {
