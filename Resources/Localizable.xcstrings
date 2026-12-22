@@ -252314,13 +252314,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on location for Chein to share your route with other teams."
+            "value": "Turn on location to share your approximate area with teams in this session."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启定位后才会与其他队伍同步你的路线"
+            "value": "开启定位后才会与同场队伍共享你的大致位置"
           }
         }
       }
@@ -252331,13 +252331,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Let teams in this session see my route"
+            "value": "Let teams in this session see my approximate area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让同场队伍看到我的路线"
+            "value": "让同场队伍看到我的大致位置"
           }
         }
       }
@@ -252348,13 +252348,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share my route"
+            "value": "Share my area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "共享我的路线"
+            "value": "共享大致位置"
+          }
+        }
+      }
+    },
+    "playerGap.trail.sharingArea %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing your area · ends in %lld min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在共享大致位置 · %lld 分钟后结束"
           }
         }
       }
@@ -252382,13 +252399,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shared routes"
+            "value": "Team areas"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同场路线"
+            "value": "同场位置"
           }
         }
       }

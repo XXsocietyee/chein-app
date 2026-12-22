@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CheinRoute
 import CheinDesign
 import L03RoamLive
@@ -27,8 +28,23 @@ import QuestifyCore
 
     var locationAllowed: Bool { RoamDeviceFixGCJ.isAuthorized }
 
+    /// O9: one gate per launch, so a denied player is never sent round a primer → prompt → primer loop.
+    private static var promptGate = LocationPromptGate()
+
     func requestLocation() async -> Bool {
         guard let session else { return false }
+        // O9: the system prompt cannot show once denied; the same "Allow" action opens this app's Settings page
+        // instead of failing silently. Restricted (parental controls) has no fix the player can make.
+        let access = TeamTrailForegroundRecorder.access
+        if !access.isGranted {
+            switch Self.promptGate.decide(.roam, access: access, userInitiated: true) {
+            case .systemPrompt: break
+            case .openSettings:
+                if let url = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(url) }
+                return false
+            case .temporaryFullAccuracy, .useFallback: return false
+            }
+        }
         do {
             _ = try await session.locateRoamArea()
             return true
