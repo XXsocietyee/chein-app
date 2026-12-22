@@ -554,15 +554,7 @@ final class U3SendToChatLive: U3SendToChatData {
     private var rows: [Int: MessagingConversation] = [:]
     private var ledger = IMSendRecoveryLedger()
     /// Per page client id: which parts the server acknowledged, and the text sender's id once the text started.
-    private struct Progress {
-        var cardDone: Bool
-        /// The card's send was confirmed once: from then on it is only retried as that same message, never reviewed anew.
-        var cardStarted = false
-        var textDone: Bool
-        var text: String
-        var textWireID: String?
-    }
-    private var progress: [String: Progress] = [:]
+    private var progress: [String: U3SendToChatProgress] = [:]
     /// Page ids from an earlier session key: their outcome can no longer be read, so they are never sent again.
     private var retired: Set<String> = []
     private var inFlight: Set<Int> = []
@@ -688,30 +680,31 @@ final class U3SendToChatLive: U3SendToChatData {
             // No Core call sends an event / club card, or a picture the page holds (bundled or an earlier URL).
             return .failed
         }
-        var state = progress[message.clientID] ?? Progress(cardDone: topic == nil, textDone: text.isEmpty, text: text, textWireID: nil)
-        guard !state.cardDone || !state.textDone else { return .sent }
+        var state = progress[message.clientID] ?? U3SendToChatProgress(hasCard: topic != nil, text: text)
+        guard !state.finished else { return .sent }
+        // Every stop below sends nothing new: `failed` while nothing of this send left the phone, else `timedOut`.
 
         if rows[id] == nil, let list = try? await session.messagingReader.messagingConversations() {
-            guard still(captured) else { return .failed }
+            guard still(captured) else { return state.stopOutcome }
             rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         }
         let row = rows[id]
-        guard let row, IMConversationReplyPolicy(conversationID: id, conversation: row).permitsReply, row.kind != .system else { return .failed }
+        guard let row, IMConversationReplyPolicy(conversationID: id, conversation: row).permitsReply, row.kind != .system else { return state.stopOutcome }
         // A route card from inside a game never goes into a team chat; a theme shared by hand from its page may.
-        if topic != nil, message.kind != .theme, Self.isTeam(row) { return .failed }
+        if topic != nil, message.kind != .theme, Self.isTeam(row) { return state.stopOutcome }
 
         // A fresh newest page: the text sender may only send after a current-account history read, and it re-checks
-        // the block flags. Nothing has been sent if this fails.
+        // the block flags.
         guard let page = try? await session.messagingReader.messagingMessages(conversationID: id, cursor: 0), still(captured) else {
-            return state.textWireID == nil && !state.cardDone ? .failed : .timedOut
+            return state.stopOutcome
         }
-        if page.blocked == true || page.blockedByMe == true { return .failed }
+        if page.blocked == true || page.blockedByMe == true { return state.stopOutcome }
 
         // The text sender keeps one open message per chat; if it is busy the card does not go out alone either.
         if !state.textDone, state.textWireID == nil {
-            guard let sender = session.messageSender(for: id) else { return .failed }
+            guard let sender = session.messageSender(for: id) else { return state.stopOutcome }
             switch sender.visibleState {
-            case .sending, .outcomeUnknown, .closed: return .failed
+            case .sending, .outcomeUnknown, .closed: return state.stopOutcome
             default: break
             }
         }
@@ -816,7 +809,7 @@ final class U3SendToChatLive: U3SendToChatData {
     /// `MessageActionCoordinator.sendNew` makes the text's client id itself. Once the text started, that id is kept with
     /// the page id: a retry uses `retry` (send-receipt first, then the same id), and when the engine no longer holds it the
     /// receipt is only read. The text is never started a second time for the same page id.
-    private func sendText(_ state: inout Progress, pageID: String, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
+    private func sendText(_ state: inout U3SendToChatProgress, pageID: String, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
         guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else { return .failed }
         if let wire = state.textWireID {
             if sender.pendingClientMessageID == wire {

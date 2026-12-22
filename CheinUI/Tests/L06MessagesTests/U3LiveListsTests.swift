@@ -203,3 +203,33 @@ private actor Asked {
     var cursors: [String?] = []
     func add(_ cursor: String?) { cursors.append(cursor) }
 }
+
+// MARK: - Send progress: what a stop before anything new leaves the phone reports
+
+@Test func textOnlySendThatStopsBeforeAnythingLeftIsFailed() {
+    // Event / club go as text only: no card, so nothing has left the phone yet.
+    let state = U3SendToChatProgress(hasCard: false, text: "外滩夜行\nhttps://share.example/e/1")
+    #expect(state.cardDone)
+    #expect(!state.somethingWentOut)
+    #expect(state.stopOutcome == .failed)
+}
+
+@Test func cardThatWentOutWithoutAnAnswerIsNotConfirmed() {
+    var state = U3SendToChatProgress(hasCard: true, text: "周六走这条？")
+    #expect(state.stopOutcome == .failed)
+    state.cardStarted = true
+    #expect(!state.cardDone)
+    #expect(state.somethingWentOut)
+    #expect(state.stopOutcome == .timedOut)
+}
+
+@Test func sentCardOrStartedTextIsNotConfirmed() {
+    var card = U3SendToChatProgress(hasCard: true, text: "")
+    card.cardDone = true
+    #expect(card.finished)
+    #expect(card.stopOutcome == .timedOut)
+    var text = U3SendToChatProgress(hasCard: false, text: "hi")
+    text.textWireID = "0123456789abcdef0123456789abcdef"
+    #expect(!text.finished)
+    #expect(text.stopOutcome == .timedOut)
+}

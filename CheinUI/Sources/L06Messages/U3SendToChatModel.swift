@@ -154,6 +154,39 @@ public enum U3SendToChatOutcome: Sendable, Equatable {
     case offline
 }
 
+/// Where one page send stands across its retries; the app keeps one per page client id. A route card goes first,
+/// then the line as a text message. Nothing here is a read or delivered mark: only the server's send answer.
+public struct U3SendToChatProgress: Sendable, Equatable {
+    public let hasCard: Bool
+    /// The card was acknowledged (or there is none).
+    public var cardDone: Bool
+    /// The card left the phone and was not refused (sent, or no answer): from now on only that same message.
+    public var cardStarted: Bool
+    /// The text was acknowledged (or there is none).
+    public var textDone: Bool
+    public let text: String
+    /// The text sender's client id, once the text left the phone.
+    public var textWireID: String?
+
+    public init(hasCard: Bool, text: String) {
+        self.hasCard = hasCard
+        cardDone = !hasCard
+        cardStarted = false
+        textDone = text.isEmpty
+        self.text = text
+        textWireID = nil
+    }
+
+    public var finished: Bool { cardDone && textDone }
+
+    /// True when any part of this send may already be on the server.
+    public var somethingWentOut: Bool { cardStarted || (hasCard && cardDone) || textWireID != nil }
+
+    /// The outcome when a send stops before anything new leaves the phone in this call: nothing out yet is `failed`
+    /// (safe to send); anything out is `timedOut` (not confirmed, never "not sent").
+    public var stopOutcome: U3SendToChatOutcome { somethingWentOut ? .timedOut : .failed }
+}
+
 /// Where one chat's message stands. No read or delivered marks: the server's send answer is all we know.
 public enum U3SendToChatDelivery: Sendable, Equatable {
     case sending
