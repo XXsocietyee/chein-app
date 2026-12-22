@@ -2662,7 +2662,10 @@ struct PlayExperienceIssueView: View {
         VStack(alignment: .leading) {
             if case .rejected(let code, let message) = issue {
                 Label("playx.rejected", systemImage: "exclamationmark.circle").cyText(.cardTitle)
-                Text(verbatim: message ?? String(code)).fixedSize(horizontal: false, vertical: true)
+                // r17 L23 / c7-P2-2: raw server text only when it is a player-facing sentence.
+                if let safe = PlayerSafeMessage.display(message) {
+                    Text(verbatim: safe).fixedSize(horizontal: false, vertical: true)
+                } else { Text("playx.error").fixedSize(horizontal: false, vertical: true) }
             } else if issue == .unauthorized {
                 // k60-states F19: an expired session is not a refresh problem; it needs the 登录 action, not a dead end.
                 Text("playx.signInRequired").fixedSize(horizontal: false, vertical: true)

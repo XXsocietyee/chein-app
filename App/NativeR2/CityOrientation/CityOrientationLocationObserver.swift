@@ -24,6 +24,8 @@ import UIKit
         let latitude: Double
         let longitude: Double
         let accuracyMeters: Double
+        /// r17 L23 / c7-P2-3: device time of the reading, for the 60 s staleness rule.
+        var measuredAt: Date = Date()
     }
     enum Access: Equatable { case notDetermined, denied, granted }
 
@@ -106,10 +108,12 @@ import UIKit
         listenerID = tracker.addFixListener { [weak self] locations in self?.receive(locations) }
         stopObservingRevocation = tracker.ledger.observeRevocation(holdKey) { [weak self] in
             self?.revoked = true
+            self?.fix = nil   // r17 L23 / c7-P2-3: revoked mid-route clears the old reading
             self?.detach()
         }
         let acquired = tracker.ledger.acquire(holdKey, foregroundOnly: !mayRunInBackground, onFailure: { [weak self] _ in
             self?.access = .denied
+            self?.fix = nil   // r17 L23 / c7-P2-3: a lost authorization clears the old reading
             self?.detach()
         })
         if !acquired { detach() }
@@ -154,7 +158,7 @@ import UIKit
             guard let raw = RoamCoordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
                   let center = try? RuntimeLocationProjection.gcj02MapCenter(.init(coordinate: raw, datum: .wgs84)) else { continue }
             let next = Fix(latitude: center.coordinate.latitude, longitude: center.coordinate.longitude,
-                           accuracyMeters: location.horizontalAccuracy)
+                           accuracyMeters: location.horizontalAccuracy, measuredAt: location.timestamp)
             fix = next
             speed = location.speed >= 0 ? location.speed : nil
             // Walked distance follows the team-trail rule: coarse fixes and standing jitter are not steps.
@@ -171,9 +175,16 @@ import UIKit
         }
     }
 
+    /// r17 L23 / c7-P2-3: nil once the last reading is older than `PlayLocationFreshness.staleAfter`,
+    /// so a lost location shows no distance instead of a frozen one.
+    var freshFix: Fix? {
+        guard let fix, !PlayLocationFreshness.isStale(measuredAt: fix.measuredAt, now: Date()) else { return nil }
+        return fix
+    }
+
     /// Distance in metres from the last fix to a GCJ-02 point; nil without a fix or coordinate.
     func distance(toLatitude latitude: Double?, longitude: Double?) -> Double? {
-        guard let fix, let latitude, let longitude else { return nil }
+        guard let fix = freshFix, let latitude, let longitude else { return nil }
         return PlayArrivalPolicy.distanceMeters(latitude: fix.latitude, longitude: fix.longitude,
                                                 toLatitude: latitude, toLongitude: longitude)
     }
