@@ -61,8 +61,8 @@ public enum PlayerGapReply: Equatable, Sendable {
     /// Every route this service may build, relative to the API base.
     public static let paths: Set<String> = [
         "api/official/active-for-roam", "api/official/signup-command", "api/official/signup-command/query",
-        "api/official/signup-command/cancel", "api/team/invite-qrcode", "api/team/trail/state",
-        "api/team/trail/consent", "api/team/trail/sync", "api/registration/join_info", "api/city/nodes/favorites",
+        "api/official/signup-command/cancel", "api/team/invite-qrcode", "api/team/area/state",
+        "api/team/area/consent", "api/team/area/sync", "api/registration/join_info", "api/city/nodes/favorites",
         "api/city/nodes/merchant/{}", "api/activity/publish_precheck", "api/media/asset/attribution",
         "api/object-card/rename", "api/user/player-code", "api/club/event-ops/host/request",
         "api/club/lead/arrive", "api/club/lead/broadcast", "api/club/post/like-state"
@@ -186,10 +186,10 @@ public enum PlayerGapReply: Equatable, Sendable {
     }
 
     public func teamTrailState(activityID: Int) async -> PlayerGapReply {
-        await get("api/team/trail/state", query: ["activityId": String(activityID)])
+        await get("api/team/area/state", query: ["activityId": String(activityID)])
     }
     public func teamTrailConsent(activityID: Int, share: Bool) async -> PlayerGapReply {
-        await post("api/team/trail/consent", json: ["activityId": .string(String(activityID)), "share": .bool(share)])
+        await post("api/team/area/consent", json: ["activityId": .string(String(activityID)), "share": .bool(share)])
     }
     public func teamTrailSync(activityID: Int, points: [TeamTrailPoint], done: Int, finished: Bool = false) async -> PlayerGapReply {
         var body: [String: PlayWireValue] = [
@@ -198,7 +198,7 @@ public enum PlayerGapReply: Equatable, Sendable {
             "done": .int(done)
         ]
         if finished { body["finished"] = .bool(true) }
-        return await post("api/team/trail/sync", json: body)
+        return await post("api/team/area/sync", json: body)
     }
 
     // MARK: registration / club ops
@@ -497,16 +497,19 @@ public struct TeamTrailState: Equatable {
     public var available = false, share = false, decided = false
 }
 
-/// Port of `pages/play/utils/team-trail.js`. Only on an activity run, only while the player shares.
+/// Team area sharing on an activity run: teammates only (`api/team/area/*`; the old `api/team/trail/*` routes
+/// also showed the player to other teams in the session). Only while the player shares.
 /// About 12 s per sync, backing off to 60 s.
 ///
 /// O9 (wave-1224) location privacy, on top of the MP port:
 /// - What leaves the phone is one coarse area (`CoarseArea`, 500 m cell centre), never fixes or a route.
 /// - Sharing is two-sided: the server's `mutual` flag must say a teammate also consented before my area uploads
 ///   (a missing flag is no); teammates' areas show only while I share too.
-/// - Sharing expires (`TeamAreaShareSession.defaultTTL`); renewing is an explicit tap.
+/// - Sharing expires (`TeamAreaShareSession.defaultTTL`, or the server's `expiresAt` when that is sooner);
+///   renewing is an explicit tap on the row that comes back.
 /// - Stop means stop: player stop, run end, leaving, permission revoke, account change and expiry all end local
-///   recording and sharing synchronously, purge local data, and revoke on the server (retried until confirmed).
+///   recording and sharing synchronously, purge local data, and revoke on the server (retried until confirmed;
+///   after the page is gone `TeamAreaStopRetry` keeps trying a few times).
 @MainActor @Observable public final class TeamTrailModel {
     public static let interval: TimeInterval = 12, maxInterval: TimeInterval = 60, maxUpload = 40
     public private(set) var state = TeamTrailState()
@@ -517,17 +520,24 @@ public struct TeamTrailState: Equatable {
     private let now: () -> Date
     private let access: () -> LocationAccess
     private var colorByKey: [String: Int] = [:]
+    private let stopRetryWaits: [TimeInterval]
     private var stopped = false
     /// Set by `purgeLocal`; the host clears its sampler buffer when it sees a new value.
     public private(set) var purgeGeneration = 0
+    /// The player has made a choice at least once on this entry. After that the consent sheet never opens by
+    /// itself again (mid-run the row asks; the player taps it).
+    public private(set) var decidedThisEntry = false
 
     public init(service: PlayerGapService, activityID: Int, ttl: TimeInterval = TeamAreaShareSession.defaultTTL,
-                now: @escaping () -> Date = Date.init, access: @escaping () -> LocationAccess = { .precise }) {
+                now: @escaping () -> Date = Date.init, access: @escaping () -> LocationAccess = { .precise },
+                stopRetryWaits: [TimeInterval] = TeamAreaStopRetry.waits) {
         self.service = service; self.activityID = activityID
         self.session = TeamAreaShareSession(ttl: ttl); self.now = now; self.access = access
+        self.stopRetryWaits = stopRetryWaits
     }
 
     public func load() async {
+        defer { noteDecided() }
         let reply = await service.teamTrailState(activityID: activityID)
         guard let data = reply.data, data.object != nil, data["available"].bool == true else { state = .init(); return }
         let serverShares = data["share"].bool == true
@@ -539,23 +549,45 @@ public struct TeamTrailState: Equatable {
         // arrived, or a server default — L01-039: a default is not consent). Show it off, ask again, and tell the
         // server to stop so the two sides agree.
         state = .init(available: true, share: false, decided: false)
-        _ = await serverStop()
+        // A stop still retrying from an earlier visit already covers this. Otherwise one try, as before, but
+        // through `TeamAreaStopRetry` so a yes tapped meanwhile waits for it instead of being undone by it.
+        guard !TeamAreaStopRetry.isRunning(service: service, activityID: activityID) else { return }
+        await TeamAreaStopRetry.run(service: service, activityID: activityID, waits: [0]) { [self] in await serverStop() }
     }
 
     /// When the server does not confirm, the player's own choice wins locally: off stays off.
     @discardableResult public func consent(_ share: Bool) async -> Bool {
         guard share else { return await stopSharing(.playerStopped) }
+        defer { noteDecided() }
         // Without location permission nothing could be shared: never tell the server sharing is on.
         guard access().isGranted else { return false }
+        // A stop from an earlier visit may still be retrying: end it (and let a request in flight land) first,
+        // so it can never arrive after this yes and undo it.
+        let hadPendingStop = TeamAreaStopRetry.isRunning(service: service, activityID: activityID)
+        await TeamAreaStopRetry.cancel(service: service, activityID: activityID)
         let reply = await service.teamTrailConsent(activityID: activityID, share: true)
         guard let data = reply.data, data.object != nil else {
             state = .init(available: state.available, share: false, decided: false)
             teams = []
+            if hadPendingStop {
+                // The yes did not land, so the earlier stop is still owed: send it again in the background.
+                let service = service, activityID = activityID, waits = stopRetryWaits
+                Task { @MainActor in
+                    await TeamAreaStopRetry.run(service: service, activityID: activityID, waits: waits) {
+                        await Self.serverStop(service: service, activityID: activityID)
+                    }
+                }
+            }
             return false
         }
-        state = .init(available: data["available"].bool == true, share: data["share"].bool == true, decided: true)
+        let shares = data["share"].bool == true
+        // A confirmed yes is a decision; a refused one keeps what the server says (missing: decided).
+        state = .init(available: data["available"].bool == true, share: shares,
+                      decided: shares ? true : (data["decided"].bool ?? true))
         if state.share {
+            // Saying yes again starts a new 30 minutes (`optIn`); the server's `expiresAt` may only shorten it.
             apply(session.optIn(now: now(), access: access(), peerConsented: Self.mutual(data)))
+            applyEnding(session.serverExpiry(Self.expiresAt(data), now: now()))
             if !session.isRecording {
                 // Permission went away while the request was in flight: turn it off on the server too.
                 state.share = false
@@ -571,6 +603,7 @@ public struct TeamTrailState: Equatable {
     /// Ends sharing now. Local effects (sampler off, buffer purged, peers hidden) happen before any await;
     /// the server revoke follows and is retried by `tick` until it is confirmed.
     @discardableResult public func stopSharing(_ reason: TeamShareStopReason) async -> Bool {
+        defer { noteDecided() }
         let wasShared = session.isRecording
         apply(session.stop(reason))
         state = .init(available: state.available, share: false, decided: reason == .playerStopped ? true : state.decided)
@@ -579,7 +612,7 @@ public struct TeamTrailState: Equatable {
         // Never shared this entry: still send the player's own off choice.
         let reply = await service.teamTrailConsent(activityID: activityID, share: false)
         guard let data = reply.data, data.object != nil else { state.decided = false; return false }
-        state = .init(available: data["available"].bool == true, share: false, decided: true)
+        state = .init(available: data["available"].bool == true, share: false, decided: data["decided"].bool ?? true)
         return true
     }
 
@@ -594,13 +627,16 @@ public struct TeamTrailState: Equatable {
     /// One sync. Returns false on failure so the caller backs off. `points` are the sampler's fixes (GCJ-02);
     /// only the coarse area of the newest one is ever sent.
     @discardableResult public func tick(points all: [TeamTrailPoint], done: Int) async -> Bool {
-        apply(session.tick(now: now(), access: access()))
+        defer { noteDecided() }
+        applyEnding(session.tick(now: now(), access: access()))
         if session.revokePending { return await revoke() }
         guard !stopped, canRun else { return true }
         var area: [TeamTrailPoint] = []
+        var others: [TeamShareEffect] = []
         for effect in session.sample(all, now: now(), access: access()) {
-            if case .upload(let cell) = effect { area = [cell.centre] } else { apply([effect]) }
+            if case .upload(let cell) = effect { area = [cell.centre] } else { others.append(effect) }
         }
+        applyEnding(others)
         if session.revokePending { return await revoke() }
         guard session.isRecording else { return true }
         let sent = session.lastUploaded
@@ -611,26 +647,44 @@ public struct TeamTrailState: Equatable {
             if !area.isEmpty, session.lastUploaded == sent { session.forgetLastUpload() }
             return false
         }
+        let decided = data["decided"].bool
         if data["available"].bool != true || data["share"].bool != true {
-            state = .init(available: data["available"].bool == true, share: false, decided: state.decided)
+            // `decided` false (the server's 30 minutes ran out, or a finished run) brings the row back.
+            state = .init(available: data["available"].bool == true, share: false, decided: decided ?? state.decided)
             apply(session.stop(.serverEnded))
             teams = []
             return true
         }
-        apply(session.peerConsent(Self.mutual(data), now: now()))
+        if decided == false {
+            // The server no longer holds a yes: end here as an expiry, ask again with the row, and make the
+            // server agree.
+            apply(session.stop(.expired))
+            state = .init(available: true, share: false, decided: false)
+            teams = []
+            return await revoke()
+        }
+        applyEnding(session.serverExpiry(Self.expiresAt(data), now: now()))
+        applyEnding(session.peerConsent(Self.mutual(data), now: now()))
+        if session.revokePending { return await revoke() }
         teams = session.showsPeers ? Self.shapeTeams(data["teams"].array, colors: &colorByKey) : []
         return true
     }
 
     /// The player ended the run or left: sharing stops and the server drops their area; polling stops.
+    /// Local effects happen at once; the stop then goes to the server through `TeamAreaStopRetry`, which keeps
+    /// trying a few times after the page is gone. Returns when the stop is confirmed, given up, or replaced by a
+    /// new yes.
     public func finish(_ reason: TeamShareStopReason = .runEnded) async {
         guard !stopped else { return }
+        stopped = true
         let shared = session.isRecording || session.revokePending
         apply(session.stop(reason))
         state.share = false
         teams = []
-        if shared { _ = await revoke() }
-        stopped = true
+        guard shared else { return }
+        await TeamAreaStopRetry.run(service: service, activityID: activityID, waits: stopRetryWaits) { [self] in
+            await revoke()
+        }
     }
 
     private func revoke() async -> Bool {
@@ -641,13 +695,26 @@ public struct TeamTrailState: Equatable {
 
     /// Consent off and my area dropped. True only when the server confirmed both: a failed consent call with a
     /// successful sync would leave sharing on server-side, so it is not a confirmed stop.
-    private func serverStop() async -> Bool {
+    private func serverStop() async -> Bool { await Self.serverStop(service: service, activityID: activityID) }
+
+    /// Only a data object whose `share` is not true confirms the consent-off; an error reply never does.
+    private static func serverStop(service: PlayerGapService, activityID: Int) async -> Bool {
         let consent = await service.teamTrailConsent(activityID: activityID, share: false)
         let consentOff = consent.data?.object != nil && consent.data?["share"].bool != true
         let sync = await service.teamTrailSync(activityID: activityID, points: [], done: 0, finished: true)
         let dropped = sync.data?.object != nil
         return consentOff && dropped
     }
+
+    /// `apply`, and when these effects just ended sharing because time ran out, show the row to share again.
+    private func applyEnding(_ effects: [TeamShareEffect]) {
+        apply(effects)
+        if effects.contains(.stopSampling), case .ended(.expired) = session.phase {
+            state = .init(available: state.available, share: false, decided: false)
+        }
+    }
+
+    private func noteDecided() { if state.decided { decidedThisEntry = true } }
 
     private func apply(_ effects: [TeamShareEffect]) {
         for effect in effects {
@@ -665,6 +732,12 @@ public struct TeamTrailState: Equatable {
         data["mutual"].bool ?? false
     }
 
+    /// `expiresAt`: epoch milliseconds, or null when not sharing. Anything else is treated as missing.
+    static func expiresAt(_ data: PlayWireValue) -> Date? {
+        guard let ms = data["expiresAt"].double, ms.isFinite, ms > 0 else { return nil }
+        return Date(timeIntervalSince1970: ms / 1000)
+    }
+
     static func shapeTeams(_ rows: [PlayWireValue]?, colors: inout [String: Int]) -> [TeamTrailTeam] {
         var teams: [TeamTrailTeam] = []
         for row in rows ?? [] {
@@ -680,6 +753,54 @@ public struct TeamTrailState: Equatable {
                                colorIndex: colors[key]!, done: max(0, row["done"].tolerantInteger ?? 0), points: points))
         }
         return teams
+    }
+}
+
+/// A team area stop that must reach the server even after the page is gone (leaving the run page or the team).
+/// One per service and activity. It sends nothing but the stop (consent off and the finished drop), with short
+/// growing waits, and gives up after `waits.count` tries. A new yes cancels it and waits for it to end before
+/// sending, so an old retry never undoes a new yes.
+@MainActor public enum TeamAreaStopRetry {
+    /// Wait before each try: 5 tries within about a minute.
+    public static let waits: [TimeInterval] = [0, 3, 7, 15, 30]
+
+    private struct Key: Hashable { let service: ObjectIdentifier; let activityID: Int }
+    private struct Entry { let token: UUID; let task: Task<Bool, Never> }
+    private static var running: [Key: Entry] = [:]
+
+    /// Starts the retry (replacing an earlier one for the same activity) and waits for it. True when confirmed.
+    @discardableResult
+    static func run(service: PlayerGapService, activityID: Int, waits: [TimeInterval],
+                    attempt: @escaping @MainActor @Sendable () async -> Bool) async -> Bool {
+        let key = Key(service: ObjectIdentifier(service), activityID: activityID)
+        let previous = running[key]?.task
+        previous?.cancel()
+        let token = UUID()
+        let task = Task { @MainActor () -> Bool in
+            _ = await previous?.value
+            for wait in waits.isEmpty ? [0] : waits {
+                if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+                if Task.isCancelled { return false }
+                if await attempt() { return true }
+            }
+            return false
+        }
+        running[key] = Entry(token: token, task: task)
+        let confirmed = await task.value
+        if running[key]?.token == token { running[key] = nil }
+        return confirmed
+    }
+
+    /// Cancels a pending stop for this activity and waits until it has ended (a request in flight lands first).
+    static func cancel(service: PlayerGapService, activityID: Int) async {
+        let key = Key(service: ObjectIdentifier(service), activityID: activityID)
+        guard let entry = running.removeValue(forKey: key) else { return }
+        entry.task.cancel()
+        _ = await entry.task.value
+    }
+
+    static func isRunning(service: PlayerGapService, activityID: Int) -> Bool {
+        running[Key(service: ObjectIdentifier(service), activityID: activityID)] != nil
     }
 }
 

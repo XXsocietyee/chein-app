@@ -365,9 +365,9 @@ struct TeamInviteQRSection: View {
     }
 }
 
-/// Round 9 m2 #2: teams on the same activity. Consent first; polling only while the player shares,
-/// the app is foreground, and location is already granted (the mini-program starts the poller from its
-/// location watch). Each sync uploads only the points walked since the last success (≤40).
+/// Round 9 m2 #2, narrowed: teammates only (never other teams on the activity). Consent first; polling only
+/// while the player shares, the app is foreground, and location is already granted. Each sync uploads at most
+/// one coarse 500 m area, and only while a teammate also shares.
 struct TeamTrailSection: View {
     @Environment(\.playerGapService) private var service
     @Environment(\.scenePhase) private var scenePhase
@@ -381,7 +381,8 @@ struct TeamTrailSection: View {
     /// Native r2 city run map: mirrors this section's last team read onto the map (no extra request).
     @Environment(\.cityOrientationTeamsSink) private var teamsSink
 
-    /// mp-journey r3: MP 同场路线 sheet (`teamConsent`), asked once per entry before the run uploads anything.
+    /// mp-journey r3: the consent sheet (`teamConsent`), opened by itself at most once per entry and only before the
+    /// player has decided; later (time ran out) only the row asks.
     @State private var consentShown = false
     @State private var consentAsked = false
     /// G8 tools_popups #25 (MP index.js:5875-5889): closing the sheet without 开始 decides nothing, so it asks again.
@@ -397,7 +398,7 @@ struct TeamTrailSection: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if model.needsConsent {
                         // mp-journey r3: MP m-consent is a popup; the row only reopens it.
-                        Button { consentShown = true } label: {
+                        Button { share = false; consentShown = true } label: {
                             Label("playerGap.trail.title", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         }
                         .accessibilityIdentifier("gap.trail.open")
@@ -417,7 +418,7 @@ struct TeamTrailSection: View {
                         }
                         ForEach(model.teams) { team in
                             HStack {
-                                Text(verbatim: team.initial.isEmpty ? team.name : team.initial).cyText(.label)
+                                Text(verbatim: Self.initial(team)).cyText(.label)
                                 Text(verbatim: team.name).cyText(.meta)
                                 Spacer()
                                 if team.done > 0 { Text("playerGap.trail.done \(team.done)").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
@@ -443,23 +444,27 @@ struct TeamTrailSection: View {
                 // O9: no isAuthorized guard here — a revoked permission or an expiry must reach `tick`, which ends
                 // sharing and revokes on the server; `wantsTick` also keeps a pending revoke retrying.
                 // O5: nothing more after leaving the team (leaving calls `finish()`).
-                guard !Task.isCancelled, !left, trail.wantsTick, !trail.needsConsent, scenePhase == .active else { continue }
+                // A revoke still owed (for example after the time ran out and the row asks again) keeps retrying.
+                guard !Task.isCancelled, !left, scenePhase == .active,
+                      trail.session.revokePending || (trail.wantsTick && !trail.needsConsent) else { continue }
                 let ok = await trail.tick(points: recorder.points, done: done())
                 wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
             }
         }
         .onChange(of: model?.needsConsent == true, initial: true) { _, needs in
-            guard needs, !consentAsked else { return }
+            // Mid-run (the player already chose on this entry) the row asks; the sheet never opens by itself.
+            guard needs, !consentAsked, model?.decidedThisEntry != true else { return }
             consentAsked = true
             consentShown = true
         }
         .onAppear {
             // Back on the page with the choice still open: ask again (MP resets `_teamConsentAsked` on close).
-            if !consentAsked, model?.needsConsent == true { consentAsked = true; consentShown = true }
+            if !consentAsked, model?.needsConsent == true, model?.decidedThisEntry != true { consentAsked = true; consentShown = true }
         }
         .sheet(isPresented: $consentShown, onDismiss: {
             if !consentDecided { consentAsked = false }
             consentDecided = false
+            share = false // the switch starts off every time the sheet opens
         }) {
             if let model { consentSheet(model) }
         }
@@ -484,7 +489,14 @@ struct TeamTrailSection: View {
         }
     }
 
-    /// MP `team-consent`: title 同场路线 · 让同场队伍看到我的路线 switch · 开始. Dragging it away decides nothing.
+    /// The teammate's avatar initial: the first character of the nickname (the row has no avatar image).
+    static func initial(_ team: TeamTrailTeam) -> String {
+        if !team.initial.isEmpty { return team.initial }
+        return team.name.trimmingCharacters(in: .whitespaces).first.map(String.init) ?? "·"
+    }
+
+    /// MP `team-consent`, teammates only: title 队友位置 · 让队友看到我的大致位置 switch (off) · 开始.
+    /// Dragging it away decides nothing.
     private func consentSheet(_ model: TeamTrailModel) -> some View {
         NavigationStack {
             ScrollView {
@@ -502,7 +514,8 @@ struct TeamTrailSection: View {
                 Button {
                     consentDecided = true
                     consentShown = false
-                    Task { await model.consent(share) }
+                    let choice = share
+                    Task { await model.consent(choice) }
                 } label: {
                     Text("playerGap.trail.confirm")
                 }

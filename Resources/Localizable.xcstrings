@@ -104675,13 +104675,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld team on the route"
+                  "value": "%lld teammate on the route"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld teams on the route"
+                  "value": "%lld teammates on the route"
                 }
               }
             }
@@ -104690,7 +104690,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 队在路上"
+            "value": "%lld 位队友在路上"
           }
         }
       }
@@ -212706,7 +212706,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teams"
+            "value": "Teammates"
           }
         },
         "zh-Hans": {
@@ -252314,13 +252314,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on location to share your approximate area with teams in this session."
+            "value": "Turn on location so your teammates can see your approximate area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启定位后才会与同场队伍共享你的大致位置"
+            "value": "开启定位后，队友才能看到你的大致位置"
           }
         }
       }
@@ -252331,13 +252331,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Let teams in this session see my approximate area"
+            "value": "Let my teammates see my approximate area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让同场队伍看到我的大致位置"
+            "value": "让队友看到我的大致位置"
           }
         }
       }
@@ -252399,13 +252399,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team areas"
+            "value": "Teammates' areas"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同场位置"
+            "value": "队友位置"
           }
         }
       }

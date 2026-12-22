@@ -234,19 +234,236 @@ final class LocationPrivacyControlTests: XCTestCase {
         XCTAssertEqual(transport.lastSyncBody?.contains("\"finished\":true"), true)
     }
 
+    // MARK: teammates-only team area routes (api/team/area/*)
+
+    private func ms(_ date: Date) -> String { String(Int64(date.timeIntervalSince1970 * 1000)) }
+    @MainActor private func scriptedModel(_ transport: Scripted, clock: @escaping () -> Date, waits: [TimeInterval] = [0, 0, 0, 0, 0],
+                               service: PlayerGapService? = nil, activityID: Int = 9) -> (TeamTrailModel, PlayerGapService) {
+        let service = service ?? PlayerGapService(baseURL: URL(string: "https://api.example.com")!, accountID: 7,
+                                                  token: { "fixture-token" }, transport: transport)
+        return (TeamTrailModel(service: service, activityID: activityID, now: clock, access: { .precise }, stopRetryWaits: waits), service)
+    }
+
+    func testServerExpiryOnlyShortensTheLocalLimit() {
+        var s = TeamAreaShareSession()
+        _ = s.optIn(now: t0, access: .precise, peerConsented: true)
+        XCTAssertEqual(s.serverExpiry(nil, now: t0), [], "missing: the local timer stays")
+        XCTAssertEqual(s.remaining(now: t0), 30 * 60)
+        XCTAssertEqual(s.serverExpiry(t0.addingTimeInterval(2 * 3600), now: t0), [])
+        XCTAssertEqual(s.remaining(now: t0), 30 * 60, "a longer server time never extends the player's yes")
+        XCTAssertEqual(s.serverExpiry(t0.addingTimeInterval(10 * 60), now: t0), [])
+        XCTAssertEqual(s.remaining(now: t0), 10 * 60, "a shorter server time wins")
+        XCTAssertEqual(s.serverExpiry(t0.addingTimeInterval(20 * 60), now: t0), [])
+        XCTAssertEqual(s.remaining(now: t0), 10 * 60, "a later reply never extends it again")
+        let ended = s.serverExpiry(t0.addingTimeInterval(-1), now: t0)
+        XCTAssertTrue(ended.contains(.stopSampling) && ended.contains(.revokeOnServer))
+        XCTAssertEqual(s.phase, .ended(.expired))
+        var off = TeamAreaShareSession()
+        XCTAssertEqual(off.serverExpiry(t0, now: t0), [], "not sharing: nothing to shorten")
+    }
+
+    @MainActor func testShorterServerExpiresAtEndsSharingAndTheRowComesBack() async {
+        let transport = Scripted()
+        var clock = t0
+        let (model, _) = scriptedModel(transport, clock: { clock })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true,"expiresAt":\#(ms(t0.addingTimeInterval(10 * 60)))}}"#
+        _ = await model.consent(true)
+        XCTAssertTrue(model.canRun)
+        XCTAssertEqual(model.remaining(), 10 * 60, "minutes left follow the server's sooner end")
+        // A sync with a later expiresAt never extends it.
+        transport.sync = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true,"expiresAt":\#(ms(t0.addingTimeInterval(40 * 60))),"teams":[]}}"#
+        clock = t0.addingTimeInterval(60)
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertEqual(model.remaining(), 9 * 60)
+        transport.consent = #"{"code":200,"data":{"available":true,"share":false,"decided":false,"mutual":false,"expiresAt":null}}"#
+        clock = t0.addingTimeInterval(10 * 60)
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertFalse(model.canRun)
+        XCTAssertFalse(model.showsSharingIndicator)
+        XCTAssertFalse(model.state.share)
+        XCTAssertTrue(model.needsConsent, "the row to share again comes back")
+        XCTAssertTrue(model.decidedThisEntry, "mid-run: only the row asks, the sheet does not open by itself")
+        XCTAssertFalse(model.session.revokePending, "the server was told to stop")
+        XCTAssertEqual(transport.lastSyncBody?.contains("\"finished\":true"), true)
+    }
+
+    @MainActor func testLongerServerExpiresAtIsCappedAtThirtyMinutesFromTheYes() async {
+        let transport = Scripted()
+        var clock = t0
+        let (model, _) = scriptedModel(transport, clock: { clock })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true,"expiresAt":\#(ms(t0.addingTimeInterval(3 * 3600)))}}"#
+        _ = await model.consent(true)
+        XCTAssertEqual(model.remaining(), 30 * 60)
+        transport.sync = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true,"expiresAt":\#(ms(t0.addingTimeInterval(3 * 3600))),"teams":[]}}"#
+        clock = t0.addingTimeInterval(29 * 60)
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertTrue(model.canRun)
+        transport.consent = #"{"code":200,"data":{"available":true,"share":false,"decided":false}}"#
+        clock = t0.addingTimeInterval(30 * 60)
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertFalse(model.canRun, "the local limit ends it even though the server says later")
+        XCTAssertTrue(model.needsConsent)
+    }
+
+    @MainActor func testMissingExpiresAtKeepsTheLocalTimerAndANewYesStartsANewThirtyMinutes() async {
+        let transport = Scripted()
+        var clock = t0
+        let (model, _) = scriptedModel(transport, clock: { clock })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+        _ = await model.consent(true)
+        XCTAssertEqual(model.remaining(), 30 * 60)
+        clock = t0.addingTimeInterval(20 * 60)
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertEqual(model.remaining(), 10 * 60, "a sync never extends it")
+        _ = await model.consent(true)
+        XCTAssertEqual(model.remaining(), 30 * 60, "saying yes again starts a new 30 minutes")
+    }
+
+    @MainActor func testDecidedFalseFromSyncEndsSharingAndAsksAgainWithTheRow() async {
+        let transport = Scripted()
+        let (model, _) = scriptedModel(transport, clock: { self.t0 })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+        _ = await model.consent(true)
+        XCTAssertFalse(model.needsConsent)
+        transport.sync = #"{"code":200,"data":{"available":true,"share":false,"decided":false,"mutual":false,"expiresAt":null,"teams":[]}}"#
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertFalse(model.canRun)
+        XCTAssertTrue(model.needsConsent)
+        XCTAssertTrue(model.teams.isEmpty)
+        XCTAssertTrue(model.decidedThisEntry)
+    }
+
+    @MainActor func testAvailableFalseAloneShowsNothing() async {
+        let transport = Scripted()
+        let (model, _) = scriptedModel(transport, clock: { self.t0 })
+        transport.state = #"{"code":200,"data":{"available":false}}"#
+        await model.load()
+        XCTAssertEqual(model.state, TeamTrailState())
+        XCTAssertFalse(model.needsConsent, "the server switch is off: no row, no sheet")
+        XCTAssertFalse(model.canRun)
+        XCTAssertEqual(transport.log.count, 1, "nothing else is sent")
+        // Mid-share, a switch turned off ends sharing.
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+        _ = await model.consent(true)
+        transport.sync = #"{"code":200,"data":{"available":false}}"#
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertFalse(model.state.available)
+        XCTAssertFalse(model.canRun)
+        XCTAssertTrue(model.teams.isEmpty)
+    }
+
+    @MainActor func testOlderServerAnswering404IsNotAvailable() async {
+        let transport = Scripted()
+        transport.status = 404
+        transport.state = #"{"timestamp":"x","status":404,"error":"Not Found"}"#
+        let (model, _) = scriptedModel(transport, clock: { self.t0 })
+        await model.load()
+        XCTAssertEqual(model.state, TeamTrailState())
+        XCTAssertFalse(model.needsConsent)
+        XCTAssertFalse(model.canRun)
+    }
+
+    @MainActor func testMutualFalseUploadsNothingAndShowsNoTeammates() async {
+        let transport = Scripted()
+        let (model, _) = scriptedModel(transport, clock: { self.t0 })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":false}}"#
+        transport.sync = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":false,"teams":[{"key":"m1","name":"小狐","avatar":"","done":1,"pts":[[30.25,120.15]],"ago":5}]}}"#
+        _ = await model.consent(true)
+        XCTAssertTrue(model.showsSharingIndicator, "waiting for a teammate is still visible")
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertEqual(transport.lastSyncBody?.contains("\"pts\":[]"), true, "no area while no teammate shares")
+        XCTAssertFalse(model.session.isUploading)
+        XCTAssertTrue(model.teams.isEmpty)
+    }
+
+    @MainActor func testFailedStopIsRetriedUntilShareIsNotTrue() async {
+        let transport = Scripted()
+        let (model, _) = scriptedModel(transport, clock: { self.t0 })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+        transport.sync = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true,"teams":[{"key":"m1","name":"小狐","avatar":"","done":1,"pts":[[30.25,120.15]],"ago":5}]}}"#
+        _ = await model.consent(true)
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertEqual(model.teams.count, 1)
+        let purged = model.purgeGeneration
+        transport.log = []
+        // An error reply, then a reply that still says share=true, then the confirmed off.
+        transport.consentQueue = [nil, #"{"code":200,"data":{"available":true,"share":true}}"#,
+                                  #"{"code":200,"data":{"available":true,"share":false,"decided":false,"expiresAt":null}}"#]
+        transport.sync = #"{"code":200,"data":{"available":true,"share":false,"decided":false}}"#
+        await model.finish(.leftTeam)
+        XCTAssertGreaterThan(model.purgeGeneration, purged, "local buffer purged")
+        XCTAssertTrue(model.teams.isEmpty, "teammates hidden")
+        XCTAssertFalse(model.showsSharingIndicator)
+        XCTAssertFalse(model.session.revokePending, "confirmed on the third try")
+        let consentOffs = transport.log.filter { $0.hasPrefix("consent") }
+        XCTAssertEqual(consentOffs.count, 3)
+        XCTAssertTrue(consentOffs.allSatisfy { $0.contains("\"share\":false") }, "nothing but the stop")
+        XCTAssertTrue(transport.log.filter { $0.hasPrefix("sync") }.allSatisfy { $0.contains("\"finished\":true") && $0.contains("\"pts\":[]") })
+        XCTAssertFalse(transport.log.contains { $0.hasPrefix("state") })
+    }
+
+    @MainActor func testFailedStopGivesUpAfterAFixedNumberOfTries() async {
+        let transport = Scripted()
+        let (model, service) = scriptedModel(transport, clock: { self.t0 })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+        _ = await model.consent(true)
+        transport.consent = nil
+        transport.consentBodies = []
+        await model.finish()
+        XCTAssertEqual(transport.consentBodies.count, TeamAreaStopRetry.waits.count)
+        XCTAssertLessThanOrEqual(TeamAreaStopRetry.waits.reduce(0, +), 90, "about a minute, not forever")
+        XCTAssertFalse(TeamAreaStopRetry.isRunning(service: service, activityID: 9))
+        XCTAssertFalse(model.canRun)
+    }
+
+    @MainActor func testANewYesIsNotUndoneByAnOldRetry() async {
+        let transport = Scripted()
+        // The old page's model: its stop keeps failing and waits long between tries.
+        let (old, service) = scriptedModel(transport, clock: { self.t0 }, waits: [0, 30, 30, 30, 30])
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+        _ = await old.consent(true)
+        transport.consent = nil
+        let oldStop = Task { await old.finish() }
+        for _ in 0..<400 where transport.consentBodies.last?.contains("\"share\":false") != true {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertTrue(TeamAreaStopRetry.isRunning(service: service, activityID: 9))
+        // The player opens the page again and says yes.
+        let (fresh, _) = scriptedModel(transport, clock: { self.t0 }, service: service)
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"decided":true,"mutual":true}}"#
+        let yes = await fresh.consent(true)
+        XCTAssertTrue(yes)
+        await oldStop.value
+        XCTAssertFalse(TeamAreaStopRetry.isRunning(service: service, activityID: 9), "the old retry ended")
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(transport.consentBodies.last?.contains("\"share\":true"), true, "no stop after the new yes")
+        XCTAssertTrue(fresh.canRun)
+    }
+
     private final class Scripted: HTTPTransport, @unchecked Sendable {
         var state: String?, consent: String?, sync: String? = #"{"code":200,"data":{"available":true,"share":true,"mutual":true,"teams":[]}}"#
+        /// One reply per consent call, used before `consent` (nil: the request fails).
+        var consentQueue: [String?] = []
+        /// HTTP status for every reply (404: an older server without the team area routes).
+        var status = 200
         var consentBodies: [String] = []
         var lastSyncBody: String?
+        /// Every request in order: "<last path segment> <body>".
+        var log: [String] = []
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
             let path = request.url?.path ?? ""
+            XCTAssertTrue(path.contains("/api/team/area/"), "only the teammates-only routes: \(path)")
+            log.append("\(path.split(separator: "/").last ?? "") \(body)")
             let reply: String?
-            if path.hasSuffix("trail/state") { reply = state }
-            else if path.hasSuffix("trail/consent") { consentBodies.append(body); reply = consent }
+            if path.hasSuffix("area/state") { reply = state }
+            else if path.hasSuffix("area/consent") {
+                consentBodies.append(body)
+                reply = consentQueue.isEmpty ? consent : consentQueue.removeFirst()
+            }
             else { lastSyncBody = body; reply = sync }
             guard let reply else { throw URLError(.notConnectedToInternet) }
-            return (Data(reply.utf8), 200)
+            return (Data(reply.utf8), status)
         }
     }
 
