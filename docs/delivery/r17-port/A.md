@@ -1,4 +1,4 @@
-STATUS: ready to compile f675663f8
+STATUS: ready to compile df2c47eaf (round 1 took 8e38f4391, which lacks 3d8699c86; without it the core tests do not compile)
 
 # r17 port, lane A (L02 L06 L08 L04 L05 L01 L03 L07)
 
@@ -11,6 +11,7 @@ Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **Nothin
 | Run | Result |
 |---|---|
 | [51105997212](https://github.com/XXsocietyee/chein-app/actions/runs/51105997212) on this branch, before the note | refused by `gate / gate`; every other job skipped, nothing built |
+| [51107733509](https://github.com/XXsocietyee/chein-app/actions/runs/51107733509) round 1 on `ui/batch-r17-1222` | cancelled from outside, no result |
 
 ## How a player reaches each screen
 
