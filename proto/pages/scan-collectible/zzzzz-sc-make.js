@@ -296,8 +296,8 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     intro: () => cam('', `${camClose('招牌收藏品')}${obj('要扫的东西')}<div class="mk-bt4"><div class="mk-bh">放置物体</div><button class="mk-wb" data-mk="ready">开始</button><button class="mk-wt" data-mk="import">导入模型文件</button></div>`),
     ready: () => cam('', `${camClose('招牌收藏品')}<div class="mk-box" aria-hidden="true"></div>${obj('框住的东西')}<div class="mk-bt4"><div class="mk-bh">框选物体</div><button class="mk-wb" data-mk="go">开始扫描</button></div>`),
     capturing: (low) => cam(low ? 'low' : '', `${camClose(S.pass === 2 ? '底下' : '')}<svg class="mk-dial" viewBox="0 0 300 300" aria-hidden="true"><g></g></svg><div class="mk-obj" role="slider" aria-label="绕着它走，左右拖" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
-      <div class="mk-bt4"><div class="mk-bh" aria-live="polite">${low ? '光线不足' : S.pass === 2 ? '扫描底部' : '绕着它走一圈'}</div><div class="mk-bs">${low ? '' : '0 张照片'}</div><button class="mk-wb mk-off" data-mk="${S.pass === 2 ? 'build' : 'flip'}" disabled>${S.pass === 2 ? '生成模型' : '扫描底部'}</button></div>`),
-    flip: () => cam('flip', `${camClose('')}${obj('翻过来的东西')}<div class="mk-bt4"><div class="mk-bh">翻过来</div><div class="mk-bs">${S.shots || 62} 张照片</div><button class="mk-wb" data-mk="pass2">继续</button><button class="mk-wt" data-mk="build">跳过底部</button></div>`),
+      <div class="mk-bt4"><div class="mk-bh" aria-live="polite">${low ? '光线不足' : S.pass === 2 ? '扫描底部' : '环绕物体一圈'}</div><div class="mk-bs">${low ? '' : '0 张照片'}</div><button class="mk-wb mk-off" data-mk="${S.pass === 2 ? 'build' : 'flip'}" disabled>${S.pass === 2 ? '生成模型' : '扫描底部'}</button></div>`),
+    flip: () => cam('flip', `${camClose('')}${obj('翻过来的东西')}<div class="mk-bt4"><div class="mk-bh">翻转物体</div><div class="mk-bs">${S.shots || 62} 张照片</div><button class="mk-wb" data-mk="pass2">继续</button><button class="mk-wt" data-mk="build">跳过底部</button></div>`),
     processing: () => cam('proc', `${camClose('')}<svg class="mk-dial" viewBox="0 0 300 300" aria-hidden="true"><g></g></svg>${obj('正在做的模型')}<div class="mk-bt4"><div class="mk-bh" aria-live="polite">正在生成模型</div><div class="mk-bs"><span data-pct>0</span>%</div><button class="mk-wb" data-mk="leave">离开</button></div>`),
     'process-error': () => cam('proc', `${camClose('')}${obj('没做成的模型')}<div class="mk-bt4"><div class="mk-bh">未成功</div><div class="mk-bs">照片不够清晰</div><button class="mk-wb" data-mk="rescan">重新扫描</button><button class="mk-wt" data-mk="import">导入模型文件</button></div>`),
   };
@@ -501,7 +501,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       const c = ((Math.round((y + 0.45) / 6.2832 * N) % N) + N) % N; for (let k = -1; k < 2; k += 1) A.add((c + k + N) % N);
       T.forEach((l, i) => { l.classList.toggle('mk-on', A.has(i)); l.classList.toggle('mk-me', i === c); });
       const n = A.size; const was = full; full = n >= N; S.shots = Math.round(n / N * 62);
-      bh.textContent = full ? '本圈完成' : S.pass === 2 ? '扫描底部' : '绕着它走一圈'; bs.textContent = `${S.shots} 张照片`;
+      bh.textContent = full ? '本圈完成' : S.pass === 2 ? '扫描底部' : '环绕物体一圈'; bs.textContent = `${S.shots} 张照片`;
       b.disabled = !full; b.classList.toggle('mk-off', !full);
       o.setAttribute('aria-valuenow', Math.round(n / N * 100)); o.setAttribute('aria-valuetext', `${S.shots} 张照片`);
       if (full && !was) hap('success');
