@@ -385,15 +385,29 @@ final class ClubArrivalLocator: NSObject, CLLocationManagerDelegate {
         case unavailable
     }
 
+    /// Without a fix by then the answer is `.unavailable`, which leads to the leader's code.
+    static let limit: Duration = .seconds(12)
+
     private let manager = CLLocationManager()
     private var waiting: CheckedContinuation<Result, Never>?
+    private var timer: Task<Void, Never>?
+    /// One read at a time: a second call never replaces the waiting one (which would then never be answered).
+    private var busy = false
 
     func readOnce() async -> Result {
+        guard !busy else { return .unavailable }
+        busy = true
+        defer { busy = false }
         if let account = CheinData.resolve(Studio2Account.self) {
             guard await account.askForLocation() else { return .denied }
         }
         return await withCheckedContinuation { (continuation: CheckedContinuation<Result, Never>) in
             waiting = continuation
+            timer = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: ClubArrivalLocator.limit)
+                guard !Task.isCancelled else { return }
+                self?.finish(.unavailable)
+            }
             manager.delegate = self
             manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
             switch manager.authorizationStatus {
@@ -407,6 +421,8 @@ final class ClubArrivalLocator: NSObject, CLLocationManagerDelegate {
     private func finish(_ result: Result) {
         guard let continuation = waiting else { return }
         waiting = nil
+        timer?.cancel()
+        timer = nil
         manager.delegate = nil
         continuation.resume(returning: result)
     }
