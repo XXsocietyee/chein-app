@@ -330,6 +330,12 @@ enum InviteLogRules {
         return !reminders.contains { $0.inviteID == record.id && calendar.isDate($0.at, inSameDayAs: now) }
     }
 
+    /// What a shown log belongs to: one session, read by one account (nil account = signed out). A different key
+    /// means the page must drop what it shows and read again.
+    static func readKey(topicID: Int?, account: String?) -> String {
+        "\(topicID ?? 0)|\(account.map { "a:" + $0 } ?? "signed-out")"
+    }
+
     /// The director's merchant picker for one station of one session. Without a session (CheinHost samples) the
     /// link carries only the station.
     static func pickerLink(topicID: Int?, stationID: Int) -> String {

@@ -29,6 +29,9 @@ public enum InviteLogWriteResult: Sendable, Equatable {
 
 @MainActor public protocol InviteLogSource: AnyObject {
     var inviteLogSignedIn: Bool { get }
+    /// An opaque id of the signed-in account ("" while signed out). When it changes (sign-in, sign-out, another
+    /// account) the page drops what it shows and reads again.
+    var inviteLogAccountKey: String { get }
     /// One session's invitations. `.failed(L09LoadMessage.noPermission)` for anyone who may not direct it.
     func inviteLog(topicID: Int) async -> CheinLoad<InviteLogSnapshot>
     /// `POST api/coop/handle {id, status: 3}`.

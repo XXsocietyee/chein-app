@@ -39,6 +39,11 @@ struct InviteLogScreen: View {
     @Environment(\.office) private var office
     @Environment(\.cheinPushedPage) private var pushed
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// The host's signed-in account: it changes on sign-in, sign-out and account switch, which re-renders the page so
+    /// `readKey` (and the read) follows the source's account.
+    @Environment(\.cheinMe) private var me
+    /// The session and account the shown log belongs to.
+    @State private var shownKey: String?
 
     private var source: InviteLogSource? { InviteLogLive.source }
     private var now: Date { sampleNow ?? Date() }
@@ -102,7 +107,7 @@ struct InviteLogScreen: View {
         .cheinHaptic(.success, trigger: doneTick)
         .cheinHaptic(.error, trigger: failTick)
         .onAppear { if let armed { scheduleDisarm(armed) } }
-        .task(id: topicID) {
+        .task(id: taskKey) {
             guard source != nil else { return }
             await reload()
         }
@@ -114,8 +119,24 @@ struct InviteLogScreen: View {
 
     // MARK: Live
 
+    /// Which session, for which account. Another account never sees the log read for the previous one.
+    private var readKey: String {
+        InviteLogRules.readKey(topicID: topicID, account: source?.inviteLogSignedIn == true ? source?.inviteLogAccountKey : nil)
+    }
+    private var taskKey: String { "\(readKey)|\(me?.nickname ?? "")" }
+
     private func reload() async {
         guard let source else { return }
+        let key = readKey
+        if shownKey != key {
+            // Signed in, signed out or switched account (or another session): drop everything shown for the old one.
+            snapshot = nil
+            sheet = nil
+            armed = nil
+            sheetNotice = nil
+            shownKey = nil
+            phase = "loading"
+        }
         guard source.inviteLogSignedIn else {
             phase = "signed-out"
             return
@@ -125,9 +146,12 @@ struct InviteLogScreen: View {
             return
         }
         let result = await source.inviteLog(topicID: topicID)
+        // The account or session changed while this read was out: its answer belongs to the old one.
+        guard key == readKey else { return }
         switch result {
         case .loaded(let value):
             snapshot = value
+            shownKey = key
             phase = value.canDirect ? "normal" : "no-permission"
         case .empty:
             phase = "not-open"
@@ -337,7 +361,8 @@ struct InviteLogScreen: View {
             await reload()
         case .refused(let message):
             failTick += 1
-            sheetNotice = CheinCopy(zh: message, en: message)
+            // The server's sentence is Chinese: the English app shows its own line.
+            sheetNotice = CheinCopy(zh: message.isEmpty ? failed.zh : message, en: failed.en)
             await reload()
         case .failed:
             failTick += 1
