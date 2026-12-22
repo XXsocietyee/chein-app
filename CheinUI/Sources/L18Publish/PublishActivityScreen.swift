@@ -885,7 +885,12 @@ struct PublishActivityScreen: View {
                 .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
                 Button {
                     lightTick += 1
-                    pushPage("activity-detail", params: ["id": "a1"])
+                    // Live: the submit result carries no activity id, so open the activity list instead of a demo id.
+                    if liveData != nil {
+                        pushPage("my-projects", params: ["tab": "activity"])
+                    } else {
+                        pushPage("activity-detail", params: ["id": "a1"])
+                    }
                 } label: {
                     HStack(spacing: CheinRadius.s) {
                         L18PACoverPicture(path: cover ?? L18PAData.fallbackCover, previewURL: coverPreviewURL, previewData: coverPreviewData)
@@ -1742,7 +1747,7 @@ struct PublishActivityScreen: View {
         guard let liveGames else { return liveData != nil ? [] : L18PAData.games }
         return liveGames.map { option in
             L18PAData.Game(id: String(option.id), title: CheinCopy(zh: option.name, en: option.name),
-                           peopleZH: option.detail, peopleEN: option.detail, mins: 0, review: false, cover: L18PAData.fallbackCover)
+                           peopleZH: option.detail, peopleEN: option.detail, mins: 0, review: false, cover: "")
         }
     }
 

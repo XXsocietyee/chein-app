@@ -8,6 +8,7 @@ import SwiftUI
 /// 输入验证码 step drawn as f-focused / f-filled / f-error / f-loading; consent is the 开始之前 page.
 enum L01LoginFixture {
     static func phone(for state: String) -> String {
+        #if DEBUG
         switch state {
         case "f-focused": return "138 0000"
         case "f-error", "error": return "138 0000 00"
@@ -15,6 +16,9 @@ enum L01LoginFixture {
         case _ where isCodeStep(state): return "138 0000 0000"
         default: return ""
         }
+        #else
+        return ""
+        #endif
     }
 
     static func code(for state: String) -> String {

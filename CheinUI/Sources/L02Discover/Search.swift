@@ -826,29 +826,34 @@ struct L02SearchResults: View {
     private func clubEntry(_ item: L02Result) -> some View {
         tapCard(item, label: CheinCopy(zh: "查看俱乐部：\(item.title.zh)", en: "View club: \(item.title.en)")) { clubCard(item) }
             .contextMenu {
-                Button { shareOpen = true } label: {
-                    Label(L02Copy.share.l02(lang), systemImage: "square.and.arrow.up")
-                }
-                Button {
-                    done += 1
-                    session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"), lang)
-                } label: {
-                    Label(CheinCopy(zh: "收藏", en: "Save").l02(lang), systemImage: "star")
-                }
-                Button {
-                    menuTaps += 1
-                    session.say(L02Copy.linkCopied, lang)
-                } label: {
-                    Label(L02Copy.copyLink.l02(lang), systemImage: "doc.on.doc")
+                // F10: share / save / copy link / not interested are prototype-only; live keeps 预览.
+                if !isLive {
+                    Button { shareOpen = true } label: {
+                        Label(L02Copy.share.l02(lang), systemImage: "square.and.arrow.up")
+                    }
+                    Button {
+                        done += 1
+                        session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"), lang)
+                    } label: {
+                        Label(CheinCopy(zh: "收藏", en: "Save").l02(lang), systemImage: "star")
+                    }
+                    Button {
+                        menuTaps += 1
+                        session.say(L02Copy.linkCopied, lang)
+                    } label: {
+                        Label(L02Copy.copyLink.l02(lang), systemImage: "doc.on.doc")
+                    }
                 }
                 Button { open(item) } label: {
                     Label(CheinCopy(zh: "预览", en: "Preview").l02(lang), systemImage: "eye")
                 }
-                Button {
-                    menuTaps += 1
-                    session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
-                } label: {
-                    Label(CheinCopy(zh: "不感兴趣", en: "Not interested").l02(lang), systemImage: "xmark")
+                if !isLive {
+                    Button {
+                        menuTaps += 1
+                        session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
+                    } label: {
+                        Label(CheinCopy(zh: "不感兴趣", en: "Not interested").l02(lang), systemImage: "xmark")
+                    }
                 }
             } preview: {
                 clubCard(item)

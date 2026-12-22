@@ -562,7 +562,11 @@ struct ClubCalendarPage: View {
     @AppStorage("l08.calendar.subscribed") private var subscribedClubs: String = ""
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
-    private var current: String { shown.isEmpty ? state : shown }
+    private var current: String {
+        // Live, before the first read lands: the skeleton, never the head with the fixture club.
+        if case .live = source, board == nil, shown.isEmpty { return "loading" }
+        return shown.isEmpty ? state : shown
+    }
 
     private var club: L08MeetClub { board?.club ?? L08MeetFixture.club }
     private var upcoming: [L08MeetEvent] {

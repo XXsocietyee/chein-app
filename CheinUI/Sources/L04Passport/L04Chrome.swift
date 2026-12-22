@@ -817,7 +817,8 @@ struct L04ShareSheet: View {
     private func share(_ title: CheinCopy, _ symbol: String, _ outcome: CheinCopy) -> some View {
         L04Hit(haptic: .light) {
             session.dismissOverlays()
-            session.say(outcome)
+            // F10: no real share target behind these rows; outside previews say so instead of a fake success.
+            session.say(CheinData.samplesAllowed ? outcome : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"))
         } label: {
             VStack(spacing: CheinRadius.xs) {
                 Image(systemName: symbol)

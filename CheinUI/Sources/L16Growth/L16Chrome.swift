@@ -1054,10 +1054,19 @@ struct L16ShareSheet: View {
 
     var body: some View {
         L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(items.indices, id: \.self) { i in
-                        shareButton(items[i])
+            if L16Live.data != nil {
+                // Live: the system share sheet and a real copy, not the prototype targets' banner-only success.
+                let text = CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang)
+                CheinShareTargets(title: text, text: text, link: CheinShareLink.link()) {
+                    bus.showShare = false
+                    bus.say(CheinShareTargets.copied, lang: lang)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        ForEach(items.indices, id: \.self) { i in
+                            shareButton(items[i])
+                        }
                     }
                 }
             }
