@@ -62,6 +62,7 @@ struct PoiChallengePage: View {
                     StateBox(system: "exclamationmark.triangle", title: "这个地点还没有配置挑战", action: "返回地图") {
                         session.back()
                     }
+                    .padding(.top, PlayMeasure.tile - CheinRadius.s)
                 case "done", "repeat":
                     medal
                 case "quiz":
@@ -77,17 +78,19 @@ struct PoiChallengePage: View {
                         quizStep
                     } else {
                         photo
+                        // parity-ref poi-challenge@too-far: the 还差 230 米 · 开始导航 pill sits right under the photo step.
+                        if session.state == "too-far" {
+                            tooFar
+                                .padding(.top, CheinSpace.cardGap)
+                                .fidARise()
+                        }
                     }
                 }
             }
             .id(session.state)
             .transition(.opacity)
         } bottom: {
-            if session.state == "too-far" {
-                tooFar
-                    .padding(.bottom, CheinSpace.sectionTop - CheinSpace.side)
-                    .fidARise()
-            }
+            EmptyView()
         }
         .animation(CheinMotion.glass, value: session.state)
         .cheinHaptic(.success, trigger: finished)
@@ -370,7 +373,7 @@ struct PoiChallengePage: View {
         }
     }
 
-    /// Sticky pill 30 pt above the bottom: 还差 230 米 + 开始导航.
+    /// The 还差 230 米 + 开始导航 pill under the photo step.
     private var tooFar: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
             if data != nil {

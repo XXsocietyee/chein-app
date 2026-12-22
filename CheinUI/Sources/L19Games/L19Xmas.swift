@@ -696,7 +696,8 @@ struct L19XmasHunt: View {
                 .padding(.vertical, 5)
             }
             actionLayout {
-                L19XmasButton(L19Copy.back.text(lang), kind: .secondary) {
+                // xmas.js detail: 取消 (back to the map), then 选择这条路线.
+                L19XmasButton(L19Copy.cancel.text(lang), kind: .secondary) {
                     model.show("normal")
                 }
                 .frame(width: typeSize >= .xLarge ? nil : 96)
