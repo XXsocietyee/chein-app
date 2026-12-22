@@ -188,6 +188,8 @@ final class L19GameGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // G3: a paused game whose process ended is dropped (L19GameKeeper), not reloaded off screen.
+        if L19GameKeeper.shared.processEnded(webView) { return }
         guard !reloaded else {
             next?.webViewWebContentProcessDidTerminate?(webView)
             fail()

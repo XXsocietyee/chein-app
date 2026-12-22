@@ -748,7 +748,7 @@ extension PassDetailBinding {
         if MPCommerceGate.passesSoldOnIOS {
             detail
         } else {
-            // QA-218: iOS v1 sells no passes — no price, no 购买 / 登录后购买, and no product read.
+            // QA-218: a link to one pass shows 通行证暂未开放 too: no price, no 购买 or sign-in-to-buy, and no read.
             PassesNotOpenView(title: "mp.pass.title")
         }
     }

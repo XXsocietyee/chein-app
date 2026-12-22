@@ -43,6 +43,14 @@ import SwiftUI
     @State private var showsDiscardModal = false
     @Environment(\.locale) private var locale
     private let discardPrompt = DeepLinkSceneDiscardPrompt()
+    /// QA-312: sign-in from a linked page opens the player sign-in sheet over this entry; a signed-in player is not asked.
+    private var entrySignIn: RootSignIn {
+        let session = session
+        return RootSignIn(presentsOverEntry: true) { resume in
+            guard session.account == nil else { resume?(); return }
+            showsLogin = true
+        }
+    }
     var body: some View {
         Group {
             NavigationStack {
@@ -67,6 +75,9 @@ import SwiftUI
                         AuditedContentEntry(target: target, session: session, goHome: goHome)
                     case .miniProgramPage(let link):
                         MPParityPageEntry(link: link, session: session, goHome: goHome)
+                            // QA-312: the pages' shared sign-in gate (CYSignInRequiredState, 消息 登录后查看消息) offers 登录:
+                            // the normal sign-in sheet over this entry; once signed in the page rebuilds for the account.
+                            .environment(\.rootSignIn, entrySignIn)
                     case .merchantInvitation(let route):
                         MerchantOperatorInvitationLandingView(invitation: route.invitation,
                             reader: session.merchantEngagementReader, journal: session.merchantBusinessJournal,
@@ -107,6 +118,8 @@ import SwiftUI
                 .cySheet(isPresented: $showsLogin) {
                     if case .teamInvitation = entry.intent { LoginView(intent: .player) }
                     else if case .door = entry.intent { LoginView(intent: .player) }
+                    // QA-312: a linked page's 登录 is the player sign-in.
+                    else if case .miniProgramPage = entry.intent { LoginView(intent: .player) }
                     else { LoginView(intent: .merchant) }
                 }
             }
