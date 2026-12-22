@@ -53,6 +53,26 @@ public struct PlayAdvancedState: Equatable {
     }
 }
 
+/// r17 L23 self-check P1: the server keeps a 5 s receipt grace after a timed station's deadline, so one read at
+/// zero can still say RUNNING. The client reads once at the deadline, then again every 2 s (at most 3 more) while the
+/// same deadline is still RUNNING; it stops as soon as the server returns the end state. Mirrors the mini program.
+public enum PlayAdvancedDeadlineCheck {
+    public static let retryIntervalMilliseconds: Int64 = 2_000
+    public static let maxRetries = 3
+    /// Milliseconds until the deadline (server clock when the view carries `serverNow`), 0 when already past;
+    /// nil when there is nothing to watch.
+    public static func firstDelayMilliseconds(_ state: PlayAdvancedState, nowMilliseconds: Int64) -> Int64? {
+        guard state.status.uppercased() == "RUNNING", let deadlineAt = state.deadlineAt else { return nil }
+        let serverNow = state.serverNow.map { $0 + max(0, nowMilliseconds - state.receivedAt.milliseconds) } ?? nowMilliseconds
+        return max(0, deadlineAt - serverNow)
+    }
+    /// True while the latest view is still the same session and deadline, and still RUNNING.
+    public static func needsRead(watched: PlayAdvancedState, latest: PlayAdvancedState?) -> Bool {
+        guard let latest else { return false }
+        return latest.sessionID == watched.sessionID && latest.deadlineAt == watched.deadlineAt && latest.status.uppercased() == "RUNNING"
+    }
+}
+
 /// Decode-time device clock; always equal so it never affects state comparisons.
 struct PlayAdvancedReceivedAt: Equatable {
     let milliseconds: Int64
@@ -487,6 +507,20 @@ extension PlayExperienceService {
         } catch { failure(error, session: session, generation: generation, preservePending: true) }
     }
     public func retryExact() async { guard phase == "retryable" else { return }; await sendPending() }
+    /// Test seam for `settleDeadline`; production sleeps for real and stops when the task is cancelled.
+    var deadlineSleep: (Int64) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64(max(0, $0)) * 1_000_000) }
+    /// r17 L23 self-check P1: when a timed station's deadline passes, read the server until it reports the end
+    /// state (see `PlayAdvancedDeadlineCheck`). Without this the view stayed RUNNING until the player tapped refresh.
+    public func settleDeadline() async {
+        guard let watched = state,
+              var delay = PlayAdvancedDeadlineCheck.firstDelayMilliseconds(watched, nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000)) else { return }
+        for _ in 0...PlayAdvancedDeadlineCheck.maxRetries {
+            if delay > 0 { do { try await deadlineSleep(delay) } catch { return } }
+            guard !Task.isCancelled, PlayAdvancedDeadlineCheck.needsRead(watched: watched, latest: state) else { return }
+            await refreshAuthoritative()
+            delay = PlayAdvancedDeadlineCheck.retryIntervalMilliseconds
+        }
+    }
     public func refreshAuthoritative() async {
         if pending != nil || modInstallationRecoveryRequired { if phase == "unknown" { await recover() }; return }
         guard phase != "submitting", let state, let session = owner, session == currentSession() else { return }
