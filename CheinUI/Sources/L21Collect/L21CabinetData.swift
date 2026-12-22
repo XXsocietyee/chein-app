@@ -1,0 +1,298 @@
+import CheinDesign
+import CheinRoute
+import Foundation
+
+// sc-collection drawn again as a cabinet (handoff/ui2-1222/r5-phones.html #co; HTML
+// proto/pages/scan-collectible/zzzzzz-sc-collection.js). What the page needs from the server: chengyin
+// `docs/api/collectibles.md` (branch feature/collectible-items, PR 425, switch `collectibles`, off by default):
+// - `GET /api/collectible/collection?city=` → `cityName`, `districts[{districtName,total,found}]`, `total`, `found`,
+//   `items[Item]`. The list sends found items first (newest first), then the rest.
+// - `GET /api/collectible/cities` → `cities[{cityName,liveCount,foundCount}]`.
+// - The object under the lamp: `GET /api/collectible/item/{id}` through `L21ShopSource` (sc-find, PR 778). Only that
+//   view carries the model; the list carries `thumbnailUrl` only.
+//
+// Rules the page keeps:
+// - Counts are shown exactly as sent; the page never counts them itself.
+// - A hidden item not found (`locked`) has only its hint: no name, no picture, no shop, no time.
+// - Only what is certain has colour: not found is the dark outline, and the words say it too.
+
+/// One object on a shelf (the player Item of the list).
+struct L21CabinetEntry: Identifiable, Equatable, Sendable {
+    enum Look: Equatable, Sendable {
+        /// Found: its own picture and colours.
+        case found
+        /// Not found yet: the picture drawn as a dark outline.
+        case outline
+        /// Hidden and not found: the cloth and the hint, nothing else.
+        case covered
+    }
+
+    let id: String
+    let districtName: String
+    /// Hidden and not found (`locked`).
+    let locked: Bool
+    let name: String?
+    let hint: String?
+    let shopName: String?
+    /// `place.merchantId`, for 在<shop>.
+    let merchantID: String?
+    /// `thumbnailUrl`: drawn as a silhouette while not found.
+    let thumbnailURL: URL?
+    let found: L21ShopFound?
+    /// The shop's time zone (`place.timeZone`), for the day shown.
+    let timeZone: TimeZone
+    /// Debug samples only: the flat sticker that stands in for the thumbnail.
+    let sampleArt: String?
+
+    /// A locked entry keeps only its hint, whatever else arrives.
+    init(id: String, districtName: String, locked: Bool, name: String?, hint: String?, shopName: String?, merchantID: String? = nil,
+         thumbnailURL: URL? = nil, found: L21ShopFound? = nil,
+         timeZone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current, sampleArt: String? = nil) {
+        let covered = locked && found == nil
+        self.id = id
+        self.districtName = districtName
+        self.locked = covered
+        self.name = covered ? nil : name
+        self.hint = covered ? hint : nil
+        self.shopName = covered ? nil : shopName
+        self.merchantID = covered ? nil : merchantID
+        self.thumbnailURL = covered ? nil : thumbnailURL
+        self.found = found
+        self.timeZone = timeZone
+        self.sampleArt = covered ? nil : sampleArt
+    }
+
+    var isFound: Bool { found != nil }
+
+    var look: Look {
+        if found != nil { return .found }
+        return locked ? .covered : .outline
+    }
+}
+
+/// One district as the server sends it.
+struct L21CabinetDistrict: Equatable, Sendable {
+    let name: String
+    let total: Int
+    let found: Int
+}
+
+/// One city of the picker (`liveCount` / `foundCount`).
+struct L21CabinetCity: Identifiable, Equatable, Sendable {
+    let name: String
+    let total: Int
+    let found: Int
+    var id: String { name }
+}
+
+/// The answer of `collection`.
+struct L21CabinetCollection: Equatable, Sendable {
+    let cityName: String
+    let districts: [L21CabinetDistrict]
+    let total: Int
+    let found: Int
+    let items: [L21CabinetEntry]
+}
+
+/// One shelf: a district with its counts as sent and its objects in the list's order.
+struct L21CabinetShelf: Identifiable, Equatable, Sendable {
+    let name: String
+    /// nil when the server sent objects for a district it did not count: then no numbers are shown.
+    let found: Int?
+    let total: Int?
+    let entries: [L21CabinetEntry]
+    var id: String { name }
+
+    /// Five on a row, more rows for more objects.
+    var rows: [[L21CabinetEntry]] { L21Cabinet.rows(entries) }
+}
+
+/// The data the page needs. The live implementation lives in the app; nothing registered means "not open yet".
+protocol L21CabinetSource: Sendable {
+    /// `GET /api/collectible/collection`; nil asks for the server's default city.
+    func collection(city: String?) async throws -> L21CabinetCollection
+    /// `GET /api/collectible/cities`.
+    func cities() async throws -> [L21CabinetCity]
+}
+
+/// The source with the switch off: every call says "not open yet".
+struct L21CabinetClosedSource: L21CabinetSource {
+    func collection(city: String?) async throws -> L21CabinetCollection { throw L21ShopFailure.notOpen }
+    func cities() async throws -> [L21CabinetCity] { throw L21ShopFailure.notOpen }
+}
+
+/// The page's rules, kept apart from the views so they can be tested.
+enum L21Cabinet {
+    static let perRow = 5
+
+    /// One shelf per district in the server's order; the objects of each in the list's order. Objects of a district the
+    /// server did not list get a shelf of their own at the end, without numbers.
+    static func shelves(_ collection: L21CabinetCollection) -> [L21CabinetShelf] {
+        var shelves = collection.districts.map { district in
+            L21CabinetShelf(name: district.name, found: district.found, total: district.total,
+                            entries: collection.items.filter { $0.districtName == district.name })
+        }
+        let named = Set(collection.districts.map(\.name))
+        var extra: [String] = []
+        for item in collection.items where !named.contains(item.districtName) && !extra.contains(item.districtName) {
+            extra.append(item.districtName)
+        }
+        shelves += extra.map { name in
+            L21CabinetShelf(name: name, found: nil, total: nil, entries: collection.items.filter { $0.districtName == name })
+        }
+        return shelves
+    }
+
+    static func rows(_ entries: [L21CabinetEntry]) -> [[L21CabinetEntry]] {
+        stride(from: 0, to: entries.count, by: perRow).map { Array(entries[$0..<min($0 + perRow, entries.count)]) }
+    }
+
+    /// The page opens with the newest found object: the first found one in the list (the server sends them newest
+    /// first). Nothing found: nil, the empty stand.
+    static func firstPick(_ items: [L21CabinetEntry]) -> String? {
+        items.first(where: \.isFound)?.id
+    }
+
+    /// The city has no collectibles at all.
+    static func hasNoShops(_ collection: L21CabinetCollection) -> Bool {
+        collection.total == 0 && collection.items.isEmpty
+    }
+
+    /// 1 … 0 lamp: full for a found object and the empty stand, down for the rest.
+    static func lampUp(_ entry: L21CabinetEntry?) -> Bool {
+        entry?.isFound ?? true
+    }
+
+    static func day(_ date: Date, timeZone: TimeZone, english: Bool) -> String {
+        let format = DateFormatter()
+        format.timeZone = timeZone
+        format.locale = Locale(identifier: english ? "en_US" : "zh_CN")
+        format.setLocalizedDateFormatFromTemplate(english ? "MMMd" : "Md")
+        return format.string(from: date)
+    }
+
+    /// The line under the name: shop · 第 N 个 · day. Only for a found object, only from its find.
+    static func foundLine(_ entry: L21CabinetEntry, english: Bool) -> String? {
+        guard let found = entry.found else { return nil }
+        let day = day(found.foundAt, timeZone: entry.timeZone, english: english)
+        let number = english ? "No. \(found.collectorNo)" : "第 \(found.collectorNo) 个"
+        return [entry.shopName, number, day].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The full sentence VoiceOver reads for an object on a shelf.
+    static func label(_ entry: L21CabinetEntry, english: Bool) -> String {
+        switch entry.look {
+        case .found:
+            return [entry.name, foundLine(entry, english: english)].compactMap { $0 }.joined(separator: english ? ", " : "，")
+        case .outline:
+            guard let shop = entry.shopName else { return english ? "Not found yet" : "还没找到" }
+            return english ? "Not found yet, at \(shop)" : "还没找到，在\(shop)"
+        case .covered:
+            let head = english ? "Covered" : "盖着的一件"
+            guard let hint = entry.hint, !hint.isEmpty else { return head }
+            return head + (english ? ", " : "，") + hint
+        }
+    }
+
+    /// found / total as sent.
+    static func count(found: Int?, total: Int?) -> String? {
+        guard let found, let total else { return nil }
+        return "\(found) / \(total)"
+    }
+}
+
+/// What the page shows while it loads, after an answer, or when it cannot.
+enum L21CabinetPhase: Equatable, Sendable {
+    case loading
+    case loaded(L21CabinetCollection)
+    case notOpen
+    case signedOut
+    case failed
+
+    static func phase(for error: Error) -> L21CabinetPhase {
+        switch error as? L21ShopFailure {
+        case .notOpen?: .notOpen
+        case .signedOut?: .signedOut
+        default: .failed
+        }
+    }
+}
+
+enum L21CabinetSources {
+    /// The source and whether it is the Debug sample one (then the route's state opens directly).
+    @MainActor static func resolve() -> (source: any L21CabinetSource, isSample: Bool) {
+        switch CheinData.source((any L21CabinetSource).self, page: "sc-collection") {
+        case let .live(source): return (source, false)
+        case .sample:
+            #if DEBUG
+            return (L21CabinetSampleSource(), true)
+            #else
+            return (L21CabinetClosedSource(), false)
+            #endif
+        case .unavailable: return (L21CabinetClosedSource(), false)
+        }
+    }
+}
+
+#if DEBUG
+/// Previews, CheinHost and unit tests only: the drawing's ten objects of Shanghai, and Hangzhou with no shops yet.
+struct L21CabinetSampleSource: L21CabinetSource {
+    var nothingFound = false
+    var delay: UInt64 = 400_000_000
+
+    /// The list order as the server sends it: found (newest first), then the rest.
+    static let order = ["c1", "c2", "c3", "c5", "c6", "c7", "c9", "c8", "c12", "c10"]
+    static let shanghai = "上海"
+    static let hangzhou = "杭州"
+
+    static func entry(_ sample: L21Item, found: Bool) -> L21CabinetEntry {
+        let hidden = sample.rarity == .hidden
+        return L21CabinetEntry(
+            id: sample.id,
+            districtName: sample.district.zh,
+            locked: hidden && !found,
+            name: sample.name.zh,
+            hint: sample.hint?.zh,
+            shopName: sample.shop.zh,
+            merchantID: "m-" + sample.id,
+            found: found ? L21ShopFound(findID: "f-" + sample.id, collectorNo: sample.number ?? 4,
+                                        foundAt: foundAt[sample.id] ?? Date(timeIntervalSince1970: 1_766_043_720), locationRecorded: false) : nil,
+            sampleArt: sample.art
+        )
+    }
+
+    /// The drawing's days (12月18日, 12月10日, …) as instants in Shanghai.
+    private static let foundAt: [String: Date] = [
+        "c1": Date(timeIntervalSince1970: 1_766_043_720), "c2": Date(timeIntervalSince1970: 1_765_364_700),
+        "c3": Date(timeIntervalSince1970: 1_765_358_400), "c5": Date(timeIntervalSince1970: 1_764_397_800),
+        "c6": Date(timeIntervalSince1970: 1_763_594_100), "c7": Date(timeIntervalSince1970: 1_759_480_800)
+    ]
+
+    static func collection(nothingFound: Bool) -> L21CabinetCollection {
+        let items = order.compactMap { id in L21Sample.items.first { $0.id == id } }
+            .map { entry($0, found: !nothingFound && $0.isFound) }
+        // The sample sends its districts the way the server would; the page shows them as they come.
+        var names: [String] = []
+        for item in items where !names.contains(item.districtName) { names.append(item.districtName) }
+        let districts = names.map { name in
+            L21CabinetDistrict(name: name, total: items.filter { $0.districtName == name }.count,
+                               found: items.filter { $0.districtName == name && $0.isFound }.count)
+        }
+        return L21CabinetCollection(cityName: shanghai, districts: districts, total: items.count,
+                                    found: items.filter(\.isFound).count, items: items)
+    }
+
+    static let noShops = L21CabinetCollection(cityName: hangzhou, districts: [], total: 0, found: 0, items: [])
+
+    func collection(city: String?) async throws -> L21CabinetCollection {
+        try await Task.sleep(nanoseconds: delay)
+        return city == Self.hangzhou ? Self.noShops : Self.collection(nothingFound: nothingFound)
+    }
+
+    func cities() async throws -> [L21CabinetCity] {
+        let shanghai = Self.collection(nothingFound: nothingFound)
+        return [L21CabinetCity(name: Self.shanghai, total: shanghai.total, found: shanghai.found),
+                L21CabinetCity(name: Self.hangzhou, total: 0, found: 0)]
+    }
+}
+#endif
