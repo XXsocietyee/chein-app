@@ -341,6 +341,8 @@ extension PlayerGapService {
             if let next = TeamSocialState(data) { state = next }
         case .refused(_, let text):
             if write { message = text }
+        case .retryable(let text):
+            if write { message = text }
         case .unauthorized:
             state = .unavailable
         case .unknown:
