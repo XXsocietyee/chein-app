@@ -36,25 +36,27 @@ struct Studio2GamesWritePage: View {
             if trying { tryRows } else { writeRows }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .environment(\.editMode, .constant(reorderable ? .active : .inactive))
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(game.name.text(lang))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker(s2g("模式", "Mode").text(lang), selection: $model.mode) {
-                    Text(s2g("写内容", "Write").text(lang)).tag(Studio2GamesMode.write)
-                    Text(s2g("试一下", "Try").text(lang)).tag(Studio2GamesMode.tryIt)
-                }
-                .pickerStyle(.segmented)
+                CheinSegmentedChoice(
+                    s2g("模式", "Mode").text(lang),
+                    selection: $model.mode,
+                    options: [(Studio2GamesMode.write, s2g("写内容", "Write").text(lang)), (Studio2GamesMode.tryIt, s2g("试一下", "Try").text(lang))]
+                )
                 .fixedSize()
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(action: finish) {
-                    Label(s2g("完成", "Done").text(lang), systemImage: "checkmark")
+                    Image(systemName: "checkmark")
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.circle)
+                .buttonStyle(.cheinPrimary)
+                .accessibilityLabel(s2g("完成", "Done").text(lang))
             }
         }
         .onChange(of: model.mode) { _, mode in
@@ -266,13 +268,11 @@ struct Studio2GamesWritePage: View {
                         }
                     }
                     if let levels = row.levels {
-                        Picker(
+                        CheinSegmentedChoice(
                             s2g("位置", "Level").text(lang),
-                            selection: Binding(get: { pair(i).level }, set: { v in model.update(gameID) { if $0.pairs.indices.contains(i) { $0.pairs[i].level = v } } })
-                        ) {
-                            ForEach(Array(levels), id: \.self) { Text("\($0)").tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                            selection: Binding(get: { pair(i).level }, set: { v in model.update(gameID) { if $0.pairs.indices.contains(i) { $0.pairs[i].level = v } } }),
+                            options: levels.map { ($0, "\($0)") }
+                        )
                     }
                 }
                 .deleteDisabled(c.pairs.count <= row.range.lowerBound)
@@ -486,8 +486,7 @@ struct Studio2GamesWritePage: View {
                     .onSubmit { check(number) }
                     .accessibilityLabel(s2g("答案", "Answer").text(lang))
                 Button(s2g("试试", "Check").text(lang)) { check(number) }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(.cheinPrimary)
             }
         } footer: {
             if let ok = guessResult {

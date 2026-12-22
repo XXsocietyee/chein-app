@@ -262,7 +262,7 @@ private struct Studio2GamesScratch: View {
             if !revealed {
                 Button(s2g("刮开", "Scratch").text(lang)) { reveal() }
                     .font(.chein(.footnote, weight: .semibold))
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.bordered) // default-ok: white on the dark stage
                     .buttonBorderShape(.capsule)
                     .tint(.white)
             }

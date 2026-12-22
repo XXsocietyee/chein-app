@@ -143,7 +143,7 @@ struct Studio2GamesPickPage: View {
                 Spacer(minLength: 0)
                 Button(s2g("加入", "Add").text(lang)) { model.add() }
                     .font(.chein(.subhead, weight: .semibold))
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent) // default-ok: white on the dark stage
                     .buttonBorderShape(.capsule)
                     .tint(.white)
                     .foregroundStyle(.black)
@@ -212,7 +212,7 @@ struct Studio2GamesPickPage: View {
             Text(s2g("章节没有改动", "The chapter is unchanged").text(lang))
         } actions: {
             Button(s2g("重试", "Try again").text(lang)) { Task { await model.retry() } }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
         }
     }
 }
