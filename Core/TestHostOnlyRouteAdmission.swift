@@ -57,7 +57,12 @@ public enum TestHostOnlyRouteAdmission {
     /// `METHOD /normalized/path` (numeric segments are `{}`), admitted only on the TEST host with the signed-in viewer's
     /// own token. All of them are served by chengyin master, so they moved to `ReleaseReviewedRouteAdmission`; a new
     /// entry belongs here only while master does not serve it. No path here may move money.
-    public static let signedInRawRoutes: [String] = []
+    ///
+    /// The 使用数据 switch (chengyin #469, open draft): the member reads and changes only their own row.
+    public static let signedInRawRoutes: [String] = [
+        "POST /api/privacy/analytics/state",
+        "POST /api/privacy/analytics/set"
+    ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
