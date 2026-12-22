@@ -183,7 +183,8 @@ struct U3ChannelChatView: View {
             }
             .fullScreenCover(isPresented: Binding(get: { livePhotoID != nil }, set: { if !$0 { livePhotoID = nil } })) {
                 if let start = livePhotoID {
-                    U3ChatLiveViewer(paths: live.picturePaths, current: start, close: { livePhotoID = nil })
+                    U3ChatLiveViewer(paths: live.picturePaths, current: start, follow: { live.pictureID(following: $0) },
+                                     close: { livePhotoID = nil })
                 }
             }
             .sensoryFeedback(.success, trigger: voteTick)

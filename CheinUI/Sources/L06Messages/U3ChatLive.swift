@@ -638,6 +638,8 @@ struct U3ChatLiveViewer: View {
     @Environment(\.cheinLang) private var lang
     let paths: [U3ChatLivePictureRef]
     @State var current: String
+    /// A picture that got its server id while open (local id → `live-40`): where `current` moves to.
+    var follow: (String) -> String = { $0 }
     let close: () -> Void
 
     var body: some View {
@@ -650,6 +652,11 @@ struct U3ChatLiveViewer: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: paths.count > 1 ? .automatic : .never))
+            .onChange(of: paths) { _, now in
+                guard !now.contains(where: { $0.id == current }) else { return }
+                let moved = follow(current)
+                if now.contains(where: { $0.id == moved }) { current = moved }
+            }
             .background(CheinColor.ground.ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -972,6 +979,7 @@ final class U3ChatLiveStore: ObservableObject {
         phase = .signedOut
         messages = []
         pending = []
+        renamed = [:]
         polls = [:]
         pollReads = []
         pollRefreshes = []
@@ -1082,6 +1090,12 @@ final class U3ChatLiveStore: ObservableObject {
         return row.attachment == nil || row.clientID == nil
     }
 
+    /// The server bubble id a local picture became once sent (for the open viewer).
+    private(set) var renamed: [String: String] = [:]
+
+    /// Where an open viewer's picture is now: a sent local picture has its server id.
+    func pictureID(following id: String) -> String { renamed[id] ?? id }
+
     /// A failed picture that never became a request (the upload failed): it can only be chosen again or deleted.
     func needsChoosingAgain(_ localID: String) -> Bool {
         guard let row = pending.first(where: { $0.localID == localID }), row.state == .failed, row.clientID == nil,
@@ -1121,6 +1135,7 @@ final class U3ChatLiveStore: ObservableObject {
         if let clientID { pending[index].clientID = clientID }
         switch result {
         case .sent(let message):
+            if case .picture? = pending[index].attachment { renamed[localID] = U3ChatLive.bubbleID(message.id) }
             pending.remove(at: index)
             U3ChatLiveNames.localPictures[localID] = nil
             insertSent(message)

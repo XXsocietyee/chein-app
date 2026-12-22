@@ -783,3 +783,19 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 4, title: "y"))) == .busy)
     #expect(store.pending.map(\.localID) == [refused])
 }
+
+@MainActor
+@Test func theViewerFollowsAPictureToItsServerID() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "p3", result: .notConfirmed),
+                              U3ChatLiveSend(clientID: nil, result: .sent(U3ChatLiveMessage(id: 40, sender: me, body: .picture, sentAt: nil)))]
+    let (store, _) = await openStore(data)
+    _ = await store.sendPicture()
+    let local = store.pending[0].localID
+    #expect(store.picturePaths.map(\.id) == [local])
+    await store.retry(local)
+    #expect(store.picturePaths.map(\.id) == ["live-40"])
+    #expect(store.pictureID(following: local) == "live-40")
+    #expect(store.pictureID(following: "live-7") == "live-7")
+}
