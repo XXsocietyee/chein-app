@@ -63,6 +63,25 @@ import Testing
     #expect(PlaceCardText.meeting(date, .en, timeZone: shanghai) == "Dec 27, 14:00")
 }
 
+/// CheinZone rule 2: 集合 is an event time, shown in the zone of its place (Beijing when the server sent none).
+/// A phone in New York shows the same 14:00 as a phone in Shanghai, not the phone's 01:00.
+@Test func placeCardMeetingKeepsThePlaceZoneOnAPhoneInNewYork() throws {
+    let newYork = try #require(TimeZone(identifier: "America/New_York"))
+    let date = try #require(PlaceCardPlace.date("2026-12-27T06:00:00Z"))
+    let place = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "meet": "2026-12-27T06:00:00Z"]))
+    #expect(place.zoneID == nil)
+    #expect(place.meetingZone.identifier == "Asia/Shanghai")
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: place.meetingZone) == "12 月 27 日 14:00")
+    // What the card showed before on that phone: the phone's zone.
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: newYork) == "12 月 27 日 01:00")
+    // The default is Beijing too, whatever the phone's zone is.
+    #expect(PlaceCardText.meeting(date, .zh) == "12 月 27 日 14:00")
+    // A place the server puts in New York shows New York time.
+    let away = try #require(PlaceCardPlace(params: ["name": "A", "lat": "40.7", "lng": "-74", "tz": "America/New_York"]))
+    #expect(PlaceCardText.meeting(date, .en, timeZone: away.meetingZone) == "Dec 27, 01:00")
+    #expect(away.params["tz"] == "America/New_York")
+}
+
 @Test func placeCardAmapIsWalkingToTheGivenCoordinate() throws {
     let place = PlaceCardPlace(name: "A", latitude: 31.2, longitude: 121.4)
     let url = try #require(place.amapURL)

@@ -40,6 +40,8 @@ public struct PlaceCardSheet: View {
     @State private var routeMenu = false
     @State private var amapInstalled = false
     @State private var camera: MapCameraPosition
+    /// Bumped on every camera tick so the pin and the line drawn over the map follow it.
+    @State private var cameraTick = 0
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -268,22 +270,21 @@ public struct PlaceCardSheet: View {
         return false
     }
 
+    /// The walking line and the pin are drawn over the map from its projection, not as MapKit annotations: MapKit
+    /// leaves annotations and overlays out while no tile has loaded (the 12-22 picture run showed an empty grid), and
+    /// the place must show even then. Only the live position dot stays a MapKit `UserAnnotation`.
     private var map: some View {
-        Map(position: $camera, interactionModes: [.pan, .zoom]) {
-            if let line = route.polyline, showsYou {
-                MapPolyline(line)
-                    .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
+        MapReader { proxy in
+            Map(position: $camera, interactionModes: [.pan, .zoom]) {
+                if showsYou && fixture == nil {
+                    UserAnnotation()
+                }
             }
-            if showsYou && fixture == nil {
-                UserAnnotation()
-            }
-            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) {
-                PlaceCardPin(photo: place.photo)
-            }
-            .annotationTitles(.hidden)
+            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+            .mapControlVisibility(.hidden)
+            .onMapCameraChange(frequency: .continuous) { _ in cameraTick &+= 1 }
+            .overlay { marks(proxy) }
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
-        .mapControlVisibility(.hidden)
         .environment(\.colorScheme, .dark)
         .background(PlaceCardInk.mapWell)
         .frame(height: PlaceCardMetric.mapHeight)
@@ -292,6 +293,31 @@ public struct PlaceCardSheet: View {
         .padding(.top, PlaceCardMetric.mapTop)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((showsYou ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
+    }
+
+    /// `.plc-m svg`: the dotted walking line, the sample's 你 dot at its start, and the pin, at their map positions.
+    /// Before the map can project (first layout) the pin stands in the middle, where the camera starts.
+    private func marks(_ proxy: MapProxy) -> some View {
+        let _ = cameraTick
+        let line = showsYou ? route.lineCoordinates.compactMap { proxy.convert($0, to: .local) } : []
+        return GeometryReader { geo in
+            let pin = proxy.convert(place.coordinate, to: .local) ?? CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            ZStack(alignment: .topLeading) {
+                if line.count > 1 {
+                    Path { $0.addLines(line) }
+                        .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
+                }
+                if fixture != nil, let me = line.first {
+                    PlaceCardMe().position(me)
+                }
+                PlaceCardPin(photo: place.photo)
+                    .fixedSize()
+                    .position(x: pin.x, y: pin.y - PlaceCardMetric.pinHeight / 2)
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func frame(_ phase: PlaceCardRouteModel.Phase) {
@@ -311,7 +337,7 @@ public struct PlaceCardSheet: View {
     @ViewBuilder private var rows: some View {
         let items: [(CheinCopy, String)] = [
             place.address.map { (PlaceCardText.address, $0) },
-            place.meeting.map { (PlaceCardText.meet, PlaceCardText.meeting($0, lang)) }
+            place.meeting.map { (PlaceCardText.meet, PlaceCardText.meeting($0, lang, timeZone: place.meetingZone)) }
         ].compactMap { $0 }
         if !items.isEmpty {
             VStack(spacing: 0) {
@@ -342,7 +368,7 @@ public struct PlaceCardSheet: View {
         #endif
         #if DEBUG
         if let fixture {
-            route.fixture(fixture.phase)
+            route.fixture(fixture.phase, line: fixture.line)
             return
         }
         #endif
@@ -449,6 +475,19 @@ private struct PlaceCardRow: View {
     }
 }
 
+/// `.me` in the sample: your position at the start of the line (halo, white ring, black ring, white core).
+private struct PlaceCardMe: View {
+    var body: some View {
+        ZStack {
+            Circle().fill(PlaceCardInk.halo).frame(width: 40, height: 40)
+            Circle().fill(PlaceCardInk.ink).frame(width: 17, height: 17)
+            Circle().fill(PlaceCardInk.onPrimary).frame(width: 13.5, height: 13.5)
+            Circle().fill(PlaceCardInk.ink).frame(width: 7.5, height: 7.5)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// `.pin2`: the place photo in a white ring with a tail; a grey disc with a pin symbol when there is no photo.
 private struct PlaceCardPin: View {
     let photo: URL?
@@ -505,6 +544,8 @@ extension PlaceCardSheet {
         var amap: Bool
         /// 谁来过 (CheinHost / previews only): the faces the sample shows; nil reads nothing.
         var visitors: PlaceCardVisitors? = nil
+        /// The walking line the sample draws (MapKit is not asked in a fixture); empty for none.
+        var line: [CLLocationCoordinate2D] = []
     }
 }
 
@@ -569,18 +610,23 @@ enum PlaceCardSamples {
         meeting: PlaceCardPlace.date("2026-12-27T06:00:00Z"), poiID: 3, favourited: false
     )
 
+    /// The A3 walking line: from you, west-south-west of the corner, along the street to the pin (about 290 m).
+    static let line: [CLLocationCoordinate2D] = [
+        (31.20830, 121.45265), (31.20857, 121.45330), (31.20880, 121.45385), (31.20912, 121.45468), (31.20950, 121.45530)
+    ].map { CLLocationCoordinate2D(latitude: $0.0, longitude: $0.1) }
+
     static func state(_ state: String) -> (place: PlaceCardPlace, fixture: PlaceCardSheet.Fixture)? {
         let route = PlaceCardRouteModel.Phase.route(seconds: 240, meters: 290)
         switch state {
         case "normal":
-            return (place, .init(phase: route, favourite: true, favourited: false, amap: true, visitors: PlaceCardVisitorsSamples.twelve))
-        case "no-visitors": return (place, .init(phase: route, favourite: true, favourited: false, amap: true))
+            return (place, .init(phase: route, favourite: true, favourited: false, amap: true, visitors: PlaceCardVisitorsSamples.twelve, line: line))
+        case "no-visitors": return (place, .init(phase: route, favourite: true, favourited: false, amap: true, line: line))
         case "loading": return (place, .init(phase: .loading, favourite: true, favourited: false, amap: true))
         case "no-location", "offline", "error":
             return (place, .init(phase: .pinOnly, favourite: true, favourited: false, amap: true))
-        case "no-amap": return (place, .init(phase: route, favourite: true, favourited: false, amap: false))
-        case "favourited": return (place, .init(phase: route, favourite: true, favourited: true, amap: true))
-        case "signed-out": return (place, .init(phase: route, favourite: false, favourited: false, amap: true))
+        case "no-amap": return (place, .init(phase: route, favourite: true, favourited: false, amap: false, line: line))
+        case "favourited": return (place, .init(phase: route, favourite: true, favourited: true, amap: true, line: line))
+        case "signed-out": return (place, .init(phase: route, favourite: false, favourited: false, amap: true, line: line))
         case "minimal":
             let bare = PlaceCardPlace(name: place.name, latitude: place.latitude, longitude: place.longitude, address: place.address)
             return (bare, .init(phase: .pinOnly, favourite: false, favourited: false, amap: true))
