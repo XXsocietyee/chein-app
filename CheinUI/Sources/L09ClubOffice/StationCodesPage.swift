@@ -40,10 +40,28 @@ import UIKit
     /// Sheets in the preview: every code keeps its place, left-out ones stay dimmed so they can be tapped back.
     var previewSheets: Int { max(1, size.sheets(for: stations.count)) }
 
+    /// Bumped by `reset()`; a reply for an older account or session is dropped.
+    private var generation = 0
+
     func load(sessionID: Int?) async {
         guard let sessionID else { phase = .missingParam; return }
         phase = codes == nil ? .loading : phase
-        apply(await source.stationCodes(sessionID: sessionID))
+        let asked = generation
+        let result = await source.stationCodes(sessionID: sessionID)
+        guard asked == generation else { return }
+        apply(result)
+    }
+
+    /// The account or the session changed: nothing of the old one stays on screen.
+    func reset() {
+        generation += 1
+        codes = nil
+        leftOut = []
+        sheet = 0
+        check = StationCodesCheck()
+        replaced = []
+        renewed = false
+        phase = .loading
     }
 
     private func apply(_ result: CheinLoad<StationCodesSet>) {
@@ -70,8 +88,9 @@ import UIKit
         guard let current = codes, !renewing else { return false }
         renewing = true
         defer { renewing = false }
+        let asked = generation
         let result = await source.replaceStationCodes(sessionID: current.sessionID)
-        guard case .loaded(let fresh) = result, fresh.role.mayManage else { return false }
+        guard asked == generation, case .loaded(let fresh) = result, fresh.role.mayManage else { return false }
         replaced.formUnion(current.stations.map(\.code))
         codes = fresh
         check = StationCodesCheck()
@@ -141,8 +160,10 @@ struct StationCodesPage: View {
     @State private var printFailed = false
     @State private var sizeTick = 0
     @State private var toggleTick = 0
-    /// `.task` runs again when the check page pops; load and seed only the first time.
-    @State private var started = false
+    /// The session and account the codes on screen belong to. `.task(id:)` also runs again when the check page
+    /// pops; the same key then reads and seeds nothing.
+    @State private var loadedKey: String?
+    @Environment(\.cheinMe) private var me
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
     @Environment(\.cheinPushedPage) private var pushed
@@ -175,7 +196,7 @@ struct StationCodesPage: View {
             .officeTitleMode(large: true)
             .toolbar { toolbar }
             .alert(t("换一套码？", "Replace every code?"), isPresented: $confirmRenew) {
-                Button(t("换一套", "Replace")) {
+                Button(t("换一套", "Replace"), role: .destructive) {
                     Task { @MainActor in
                         let ok = await store.renew()
                         office.report(ok ? CheinCopy(zh: "已换成新码", en: "New codes are ready") : CheinCopy(zh: "没换成，旧码还能用", en: "Not replaced. The old codes still work"),
@@ -194,9 +215,17 @@ struct StationCodesPage: View {
             }
             .cheinHaptic(.selection, trigger: sizeTick)
             .cheinHaptic(.selection, trigger: toggleTick)
-            .task {
-                guard !started else { return }
-                started = true
+            .task(id: readKey) {
+                guard loadedKey != readKey else { return }
+                let first = loadedKey == nil
+                loadedKey = readKey
+                if !first {
+                    // signed in, out or as someone else: drop the codes and read again
+                    checking = false
+                    store.reset()
+                    await store.load(sessionID: StationCodesSources.sessionID(params) ?? (isSample ? 1222 : nil))
+                    return
+                }
                 if isSample, state == "loading" { return }
                 if isSample, state == "error" { store.phase = .error; return }
                 if isSample, state == "not-open" { store.phase = .notOpen; return }
@@ -214,6 +243,10 @@ struct StationCodesPage: View {
             .cheinPageColorScheme(.dark)
             .cheinRoleBoundary(fixed: .dark)
             .preferredColorScheme(.dark)
+    }
+
+    private var readKey: String {
+        StationCodesRules.readKey(sessionID: StationCodesSources.sessionID(params), account: store.source.stationCodesAccountKey, me: me?.nickname)
     }
 
     private var title: String {
@@ -340,10 +373,11 @@ struct StationCodesPage: View {
         .shadow(color: .black.opacity(0.6), radius: 25, y: 18)
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.large) // the paper is a picture of the print; the controls around it scale
-        .gesture(DragGesture(minimumDistance: 30).onEnded { value in
-            let step = value.translation.width < 0 ? 1 : -1
-            guard abs(value.translation.width) > 50 else { return }
-            turn(step)
+        // Alongside the scroll view's own pan: only a mostly horizontal drag turns the sheet.
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
+            let dx = value.translation.width, dy = value.translation.height
+            guard abs(dx) > 50, abs(dx) > abs(dy) * 1.5 else { return }
+            turn(dx < 0 ? 1 : -1)
         })
     }
 

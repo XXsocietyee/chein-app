@@ -26,6 +26,13 @@ public enum StationCodesFormat {
     }
 }
 
+public enum StationCodesRules {
+    /// The read follows the session and the signed-in account (`me`: the host's profile, so a switch re-renders).
+    public static func readKey(sessionID: Int?, account: String, me: String?) -> String {
+        "\(sessionID.map(String.init) ?? "-")|\(account)|\(me ?? "")"
+    }
+}
+
 /// The title in English: "1 code, 1 sheet", "4 codes, 2 sheets".
 public enum StationCodesCount {
     public static func english(codes: Int, sheets: Int) -> String {

@@ -14,6 +14,8 @@ import Foundation
 // the stations in route order with one `CHEIN-` code each, the viewer's role, and a replace-all call.
 
 @MainActor public protocol StationCodesSource: AnyObject {
+    /// Who is signed in ("" while signed out). A change reads the page again and drops the codes on screen.
+    var stationCodesAccountKey: String { get }
     /// The session's stations with their current codes and the viewer's role in the club.
     func stationCodes(sessionID: Int) async -> CheinLoad<StationCodesSet>
     /// 换一套码: replaces every code of the session at once; the old ones stop working. Returns the new set.
@@ -28,6 +30,7 @@ public enum StationCodesMessage {
 /// The live source until the routes exist: always "not open yet".
 @MainActor public final class StationCodesNotOpen: StationCodesSource {
     public init() {}
+    public var stationCodesAccountKey: String { "" }
     public func stationCodes(sessionID: Int) async -> CheinLoad<StationCodesSet> { .failed(message: StationCodesMessage.notOpen) }
     public func replaceStationCodes(sessionID: Int) async -> CheinLoad<StationCodesSet> { .failed(message: StationCodesMessage.notOpen) }
 }
@@ -54,6 +57,7 @@ enum StationCodesSources {
     static let shared = StationCodesSample()
     static let names = ["外滩源", "钟楼下", "靠窗的位子", "外白渡桥", "老商会", "新天地", "老公寓", "邮政大楼", "圆明园路", "乍浦路桥", "黄浦公园", "虎丘路", "北京东路", "滇池路"]
     private var round = 0
+    var stationCodesAccountKey: String { "sample" }
     var count = 4
 
     static func codes(seed: Int, count: Int) -> [String] {
