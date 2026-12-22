@@ -160,8 +160,9 @@ enum ClubArrivalClock {
     static let lead: TimeInterval = 30 * 60
     /// Without an end time the server closes 4 hours after the start.
     static let fallbackLength: TimeInterval = 4 * 3600
-    /// The event's own clock for the time on the stamp (the city of the club).
-    static let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+    /// The clock for the time on the stamp and 几点起可以盖章: the event's own zone; without one the phone's,
+    /// because the person is standing at the place.
+    static func zone(event: TimeZone?) -> TimeZone { event ?? .current }
 
     static func closes(start: Date, end: Date?) -> Date {
         if let end, end > start { return end }
@@ -186,7 +187,7 @@ enum ClubArrivalClock {
         return now < closes ? closes : nil
     }
 
-    static func time(_ date: Date, zone: TimeZone = ClubArrivalClock.zone) -> String {
+    static func time(_ date: Date, zone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = zone
@@ -195,7 +196,7 @@ enum ClubArrivalClock {
     }
 
     /// `12.25` on the metal stamp.
-    static func day(_ date: Date, zone: TimeZone = ClubArrivalClock.zone) -> String {
+    static func day(_ date: Date, zone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = zone
@@ -313,7 +314,7 @@ struct ClubArrivalWords: Equatable {
     let action: Action?
 
     /// `place` and `startLine` come from the event; the time on a yes comes from the answer.
-    static func of(_ answer: ClubArrivalAnswer?, place: CheinCopy, startLine: CheinCopy, zone: TimeZone = ClubArrivalClock.zone) -> ClubArrivalWords {
+    static func of(_ answer: ClubArrivalAnswer?, place: CheinCopy, startLine: CheinCopy, zone: TimeZone) -> ClubArrivalWords {
         switch answer {
         case .none:
             return ClubArrivalWords(title: CheinCopy(zh: "到了就按住", en: "Hold when you're here"),
@@ -451,6 +452,15 @@ enum ClubArrivalCheck {
 enum ClubArrivalStates {
     /// club-event states that show the arrival form.
     static let arrival: Set<String> = ["arrive", "stamped", "too-far", "code", "wrong-code", "not-signed-up", "offline"]
+
+    /// The sample event is in Shanghai; live events carry no zone yet (nil: the phone's).
+    static var sampleZone: TimeZone? {
+        #if DEBUG
+        return TimeZone(identifier: "Asia/Shanghai")
+        #else
+        return nil
+        #endif
+    }
 
     static func seed(_ state: String) -> ClubArrivalAnswer? {
         #if DEBUG

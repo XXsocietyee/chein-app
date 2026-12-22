@@ -306,6 +306,8 @@ struct ClubEventPage: View {
             startLine: whenLine(event),
             cover: event.cover,
             glyph: sealGlyph(event),
+            // The data layer has no event zone yet: the sample's Shanghai, else the phone's.
+            zone: ClubArrivalClock.zone(event: isSample ? ClubArrivalStates.sampleZone : nil),
             seed: isSample ? ClubArrivalStates.seed(state) : nil,
             startsWithCode: isSample && (state == "code" || state == "wrong-code"),
             startsWrong: isSample && state == "wrong-code",
@@ -857,6 +859,7 @@ struct MeetupCheckinPage: View {
             startLine: CheinCopy(zh: "\(event.dateLine.zh) 19:30", en: "\(event.dateLine.en) 19:30"),
             cover: event.cover,
             glyph: "夜",
+            zone: ClubArrivalClock.zone(event: ClubArrivalStates.sampleZone),
             seed: ClubArrivalStates.seed(current),
             startsWithCode: current == "code" || current == "wrong-code",
             startsWrong: current == "wrong-code",

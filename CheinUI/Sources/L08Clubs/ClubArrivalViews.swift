@@ -230,7 +230,6 @@ struct ClubArrivalInvitationView: View {
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 10)
-                    .accessibilityAddTraits(.updatesFrequently)
             }
             if invite.over != nil {
                 primary(CheinCopy(zh: "看下一场", en: "See the next one"), .next)
@@ -313,6 +312,8 @@ struct ClubArrivalStampView: View {
     let startLine: CheinCopy
     let cover: String
     let glyph: String
+    /// The event's zone (else the phone's) for every time shown.
+    let zone: TimeZone
     /// nil: ready to hold.
     let answer: ClubArrivalAnswer?
     let waiting: Bool
@@ -340,7 +341,7 @@ struct ClubArrivalStampView: View {
         if waiting {
             return ClubArrivalWords(title: CheinCopy(zh: "正在确认", en: "Checking"), detail: CheinCopy(zh: "", en: ""), action: nil)
         }
-        return ClubArrivalWords.of(answer, place: place, startLine: startLine)
+        return ClubArrivalWords.of(answer, place: place, startLine: startLine, zone: zone)
     }
 
     var body: some View {
@@ -425,7 +426,7 @@ struct ClubArrivalStampView: View {
                 .scaleEffect(1 - progress * 0.05)
                 .opacity(stamp == nil ? 1 : 0)
             if let stamp {
-                ClubArrivalMedal(glyph: glyph, line: "\(ClubArrivalClock.day(stamp.at)) \(CheinCopy(zh: "到场", en: "here").text(lang))", metal: true)
+                ClubArrivalMedal(glyph: glyph, line: "\(ClubArrivalClock.day(stamp.at, zone: zone)) \(CheinCopy(zh: "到场", en: "here").text(lang))", metal: true)
                     .padding(14)
                     .rotationEffect(.degrees(-8))
                     .scaleEffect(landed || reduceMotion ? 1 : 1.55)
@@ -555,6 +556,7 @@ struct ClubArrivalCodeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let glyph: String
+    let zone: TimeZone
     var startsWrong = false
     /// Sends the code; the page decides what a yes does.
     let submit: @MainActor (String) async -> ClubArrivalAnswer
@@ -576,7 +578,7 @@ struct ClubArrivalCodeView: View {
             VStack(spacing: 0) {
                 ring
                     .padding(.top, 24)
-                Text(wrong ? ClubArrivalWords.of(.wrongCode, place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: "")).title.text(lang)
+                Text(wrong ? ClubArrivalWords.of(.wrongCode, place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: ""), zone: zone).title.text(lang)
                      : CheinCopy(zh: "领队手机上的码", en: "The code on the leader's phone").text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(Color.white)
@@ -584,7 +586,7 @@ struct ClubArrivalCodeView: View {
                     .padding(.top, 18)
                     .accessibilityAddTraits(.isHeader)
                 if let answer, !answer.isYes {
-                    Text(ClubArrivalWords.of(answer, place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: "")).detail.text(lang))
+                    Text(ClubArrivalWords.of(answer, place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: ""), zone: zone).detail.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(Color.white.opacity(0.64))
                         .multilineTextAlignment(.center)
@@ -724,6 +726,7 @@ struct ClubArrivalPanel: View {
     let startLine: CheinCopy
     let cover: String
     let glyph: String
+    let zone: TimeZone
     /// What the page already knows (a prototype state, or nil: ready).
     var seed: ClubArrivalAnswer?
     var startsWithCode = false
@@ -741,7 +744,7 @@ struct ClubArrivalPanel: View {
 
     var body: some View {
         ClubArrivalStampView(
-            title: title, place: place, startLine: startLine, cover: cover, glyph: glyph,
+            title: title, place: place, startLine: startLine, cover: cover, glyph: glyph, zone: zone,
             answer: shown, waiting: checking,
             codeOffered: ClubArrivalCode.offered(signedUp: signedUp, answer: shown),
             onHold: hold,
@@ -749,7 +752,7 @@ struct ClubArrivalPanel: View {
             onAfterYes: { exit(.tonight) }
         )
         .navigationDestination(isPresented: $codeShown) {
-            ClubArrivalCodeView(glyph: glyph, startsWrong: startsWrong) { code in
+            ClubArrivalCodeView(glyph: glyph, zone: zone, startsWrong: startsWrong) { code in
                 let result = await source.checkIn(eventID: eventID, code: ClubArrivalCode.clean(code))
                 if result.isYes {
                     seeded = true

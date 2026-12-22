@@ -56,16 +56,17 @@ private func sh(_ text: String) -> Date {
 }
 
 @Test func anotherTimeZoneOnThePhone() {
-    // The form compares instants only; the stamp's time uses the event's zone, never the phone's (`TimeZone.current`).
-    #expect(ClubArrivalClock.zone.identifier == "Asia/Shanghai")
+    // The form compares instants only; the time shown uses the event's zone, else the phone's.
+    #expect(ClubArrivalClock.zone(event: shanghai) == shanghai)
+    #expect(ClubArrivalClock.zone(event: nil) == TimeZone.current)
     let start = sh("2026-12-25 19:30")
     // 03:05 in Los Angeles is 19:05 in Shanghai: the same instant, the same form.
     #expect(ClubArrivalClock.time(sh("2026-12-25 19:05"), zone: TimeZone(identifier: "America/Los_Angeles")!) == "03:05")
     let now = sh("2026-12-25 19:05")
     #expect(ClubArrivalClock.form(now: now, start: start, end: nil, switchOn: true) == .arrival)
     // The time on the stamp is the event's clock, not the phone's.
-    #expect(ClubArrivalClock.time(sh("2026-12-25 19:12")) == "19:12")
-    #expect(ClubArrivalClock.day(sh("2026-12-25 19:12")) == "12.25")
+    #expect(ClubArrivalClock.time(sh("2026-12-25 19:12"), zone: shanghai) == "19:12")
+    #expect(ClubArrivalClock.day(sh("2026-12-25 19:12"), zone: shanghai) == "12.25")
     #expect(ClubArrivalClock.time(sh("2026-12-25 19:12"), zone: TimeZone(identifier: "UTC")!) == "11:12")
 }
 
@@ -96,7 +97,7 @@ private func sh(_ text: String) -> Date {
 @Test func eachAnswerHasItsWords() {
     let place = CheinCopy(zh: "外白渡桥北堍", en: "Garden Bridge")
     let start = CheinCopy(zh: "周五 19:30", en: "Fri 19:30")
-    func words(_ answer: ClubArrivalAnswer?) -> ClubArrivalWords { ClubArrivalWords.of(answer, place: place, startLine: start) }
+    func words(_ answer: ClubArrivalAnswer?) -> ClubArrivalWords { ClubArrivalWords.of(answer, place: place, startLine: start, zone: shanghai) }
 
     #expect(words(nil).title.zh == "到了就按住")
     #expect(words(nil).action == nil)
@@ -233,4 +234,21 @@ private func sh(_ text: String) -> Date {
     #expect(rsvp.refused == false)
     rsvp.apply(.accepted(going: 13, mine: true, queued: false))
     #expect(rsvp.refused == false)
+}
+
+@Test func aNewYorkClubReadsItsOwnHour() {
+    let newYork = TimeZone(identifier: "America/New_York")!
+    // 19:00 in New York is 08:00 the next morning in Shanghai.
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = newYork
+    formatter.dateFormat = "yyyy-MM-dd HH:mm"
+    let opens = formatter.date(from: "2026-12-25 19:00")!
+    let words = ClubArrivalWords.of(.tooEarly(opensAt: opens), place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: ""),
+                                    zone: ClubArrivalClock.zone(event: newYork))
+    #expect(words.title.zh == "19:00 起可以盖章")
+    #expect(ClubArrivalClock.time(opens, zone: shanghai) == "08:00")
+    let stamp = ClubArrivalWords.of(.stamped(ClubArrivalStamp(at: opens, visits: 2)), place: CheinCopy(zh: "", en: ""),
+                                    startLine: CheinCopy(zh: "", en: ""), zone: newYork)
+    #expect(stamp.detail.zh == "19:00 · 第 2 次亲临现场")
 }
