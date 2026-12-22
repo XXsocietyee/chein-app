@@ -115,3 +115,20 @@ private func story(theme: String = "9914601", done: Int = 6, total: Int = 8, nex
     #expect(letters.count == 2)
     #expect(letters.first { $0.day == "2026-12-22" }?.stopsDone == 5)
 }
+
+@MainActor @Test func theFinishedStopIsKeptWithTheAnswer() {
+    // Stop A (永嘉路) was next; the story moved on to 慎成里: the question is chosen now and its place is A.
+    let before = story(done: 1, next: "永嘉路")
+    let after = story(done: 2, next: "慎成里")
+    let place = L19CityPetRules.finishedStop(previousNext: before.nextStop, nextNow: after.nextStop)
+    #expect(place == "永嘉路")
+    let question = L19CityPetRules.question(stopsDone: after.stopsDone, askedAt: 1, done: [])!
+    let store = freshStore()
+    store.answer(question, question.answers[0], place: place, stop: after.stopsDone, account: "a")
+    #expect(L19CityPetRules.said(store.box("a").memories[0]).zh == "永嘉路那次你说的")
+    // Not moved, or first seen after the stop: the stop number instead.
+    #expect(L19CityPetRules.finishedStop(previousNext: "慎成里", nextNow: "慎成里") == nil)
+    #expect(L19CityPetRules.finishedStop(previousNext: nil, nextNow: "慎成里") == nil)
+    let unknown = L19CityPetMemory(questionID: "quiet", answerID: "quiet", place: nil, stop: 2)
+    #expect(L19CityPetRules.said(unknown).zh == "第 2 站那次你说的")
+}

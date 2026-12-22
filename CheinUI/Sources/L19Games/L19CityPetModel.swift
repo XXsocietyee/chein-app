@@ -139,6 +139,13 @@ public enum L19CityPetRules {
         return questions.first { !done.contains($0.id) }
     }
 
+    /// The stop just finished: the one that was next before the story moved on. nil when it is not known (the screen
+    /// first saw the story after that stop) or the story has not moved.
+    public static func finishedStop(previousNext: String?, nextNow: String?) -> String? {
+        guard let previousNext, !previousNext.isEmpty, previousNext != nextNow else { return nil }
+        return previousNext
+    }
+
     public static func kept(_ memory: L19CityPetMemory) -> CheinCopy? {
         questions.first { $0.id == memory.questionID }?.answers.first { $0.id == memory.answerID }?.kept
     }

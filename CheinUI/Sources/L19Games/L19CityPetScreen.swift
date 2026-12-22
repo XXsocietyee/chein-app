@@ -30,6 +30,8 @@ public struct L19CityPetScreen: View {
     @State private var kept = 0
     /// The next stop as last seen, so a question after it can say where it was answered.
     @State private var lastNextStop: String?
+    /// The stop that was just finished when the question was chosen: kept with the answer (「永嘉路那次你说的」).
+    @State private var askedPlace: String?
     @State private var shelfWidth: CGFloat = 0
 
     public init(visit: CheinCityShell.Visit) {
@@ -55,7 +57,8 @@ public struct L19CityPetScreen: View {
         ZStack {
             L19CityPetGround()
             if let letter {
-                L19CityPetLetterView(letter: letter, figure: figure, lang: lang, reduceMotion: reduceMotion) { keep(letter) }
+                L19CityPetLetterView(letter: letter, figure: figure, lang: lang, reduceMotion: reduceMotion,
+                                     keepTitle: account == nil ? L19CityPetCopy.done : L19CityPetCopy.keep) { keep(letter) }
                     .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
             } else {
                 cabinet
@@ -64,7 +67,7 @@ public struct L19CityPetScreen: View {
         .environment(\.colorScheme, .dark)
         .cheinHaptic(.light, trigger: poke)
         .cheinHaptic(.success, trigger: kept)
-        .task(id: account) { await loadShelf() }
+        .task(id: L19CityPetShelfKey(account: account, stopsDone: story?.stopsDone)) { await loadShelf() }
         .task(id: story) { storyChanged() }
         .onChange(of: line) { _, new in
             AccessibilityNotification.Announcement(new).post()
@@ -151,12 +154,12 @@ public struct L19CityPetScreen: View {
             .buttonStyle(.plain)
             .padding(.top, 14)
             .accessibilityLabel(CheinCopy(zh: "\(character)，戳一下", en: "\(character), poke").text(lang))
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) { breathing = true }
-            }
+            // Breathes only while the pet screen is on screen (the figure leaves it when the letter opens or Story is
+            // shown): the game next to it needs the power.
+            .onAppear { startBreathing() }
+            .onDisappear { stopBreathing() }
             .onChange(of: reduceMotion) { _, reduce in
-                if reduce { breathing = false }
+                if reduce { stopBreathing() } else { startBreathing() }
             }
         } else {
             // A theme without a drawn character: its name and its lines, no figure.
@@ -199,9 +202,13 @@ public struct L19CityPetScreen: View {
                     }
                     .buttonStyle(CheinPressStyle(.card))
                 } else {
-                    L19CityPetEmptyPlace()
-                        .accessibilityLabel(finds.isEmpty ? L19CityPetCopy.empty.text(lang) : "")
-                        .accessibilityHidden(!finds.isEmpty)
+                    if finds.isEmpty {
+                        L19CityPetEmptyPlace()
+                            .accessibilityElement()
+                            .accessibilityLabel(L19CityPetCopy.empty.text(lang))
+                    } else {
+                        L19CityPetEmptyPlace().accessibilityHidden(true)
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -318,6 +325,16 @@ public struct L19CityPetScreen: View {
         }
     }
 
+    private func startBreathing() {
+        guard !reduceMotion, letter == nil, !breathing else { return }
+        withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) { breathing = true }
+    }
+
+    /// A non-repeating transaction replaces the repeating one, so the loop really ends.
+    private func stopBreathing() {
+        withTransaction(Transaction(animation: nil)) { breathing = false }
+    }
+
     private func tapFigure() {
         guard question == nil else { return }
         if story != nil { said += 1 }
@@ -335,8 +352,12 @@ public struct L19CityPetScreen: View {
             shelf = data == nil ? .empty : .failed(message: L19CityPetSignedOut)
             return
         }
-        shelf = .loading
-        shelf = await data.l19CityPetShelf()
+        // Only the first read shows loading tiles; a reload after a stop keeps the present pictures until it answers.
+        if case .loaded = shelf {} else { shelf = .loading }
+        let fresh = await data.l19CityPetShelf()
+        if Task.isCancelled { return }
+        if case .failed(let message) = fresh, message != L19CityPetSignedOut, case .loaded = shelf { return }
+        shelf = fresh
         storyChanged()
     }
 
@@ -351,21 +372,22 @@ public struct L19CityPetScreen: View {
               let next = L19CityPetRules.question(stopsDone: story.stopsDone, askedAt: box.askedAt[story.themeID], done: Set(box.done))
         else { return }
         question = next
+        askedPlace = L19CityPetRules.finishedStop(previousNext: lastNextStop, nextNow: story.nextStop)
         L19CityPetStore.shared.asked(theme: story.themeID, at: story.stopsDone, account: account)
         box = L19CityPetStore.shared.box(account)
     }
 
     private func answerQuestion(_ question: L19CityPetRules.Question, _ answer: L19CityPetRules.Answer) {
         guard let account, let story else { return }
-        // The stop just finished is the one that was next before this visit.
-        L19CityPetStore.shared.answer(question, answer, place: lastNextStop == story.nextStop ? nil : lastNextStop,
-                                      stop: story.stopsDone, account: account)
+        L19CityPetStore.shared.answer(question, answer, place: askedPlace, stop: story.stopsDone, account: account)
+        askedPlace = nil
         box = L19CityPetStore.shared.box(account)
         self.question = nil
         poke += 1
     }
 
     private func skip(_ question: L19CityPetRules.Question) {
+        askedPlace = nil
         if let account {
             L19CityPetStore.shared.skip(question, account: account)
             box = L19CityPetStore.shared.box(account)
@@ -423,6 +445,12 @@ public struct L19CityPetScreen: View {
 
 // MARK: - Pieces
 
+/// The shelf is read again when the account or the stops done change.
+private struct L19CityPetShelfKey: Equatable {
+    let account: String?
+    let stopsDone: Int?
+}
+
 enum L19CityPetSheet: String, Identifiable {
     case remember, letters, shelf
     var id: String { rawValue }
@@ -455,6 +483,7 @@ enum L19CityPetCopy {
     static let noLetters = CheinCopy(zh: "还没有信。走完一段，点「收工」。", en: "No letters yet. Tap “Call it a day” after a walk.")
     static let today = CheinCopy(zh: "今天的你", en: "You today")
     static let keep = CheinCopy(zh: "收进柜子", en: "Keep in the cabinet")
+    static let done = CheinCopy(zh: "完成", en: "Done")
     static let letter = CheinCopy(zh: "收工信", en: "Day's letter")
     static let stopsOf = { (done: Int, total: Int, lang: CheinLang) -> String in
         lang == .en ? "\(done) of \(total) stops" : "\(total) 站去了 \(done) 站"
@@ -539,6 +568,8 @@ private struct L19CityPetLetterView: View {
     let figure: L19CityPetRules.Figure?
     let lang: CheinLang
     let reduceMotion: Bool
+    /// 收进柜子, or 完成 for a guest, who has nowhere to keep it.
+    var keepTitle: CheinCopy = L19CityPetCopy.keep
     /// nil when a kept letter is read again (信).
     var keep: (() -> Void)?
 
@@ -594,11 +625,11 @@ private struct L19CityPetLetterView: View {
                 .shadow(color: L19CityPetPalette.paperShadow, radius: 30, y: 30)
                 .padding(.horizontal, 20)
                 .padding(.top, figure == nil ? 24 : -40)
+                // One element that reads the letter's own text (no label replacing it).
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(L19CityPetCopy.letter.text(lang))
 
                 if let keep {
-                    Button(L19CityPetCopy.keep.text(lang), action: keep)
+                    Button(keepTitle.text(lang), action: keep)
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, 22)
