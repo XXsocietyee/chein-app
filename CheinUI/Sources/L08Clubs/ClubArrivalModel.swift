@@ -205,6 +205,17 @@ enum ClubArrivalClock {
     }
 }
 
+// MARK: the hold ring
+
+enum ClubArrivalHold {
+    /// Where the ring goes when the finger goes down (1, only while holding may start) or up (always 0).
+    /// nil: leave it. Guarding the release too would leave a full ring after a lift during the request.
+    static func target(pressing: Bool, canHold: Bool) -> Double? {
+        if pressing { return canHold ? 1 : nil }
+        return 0
+    }
+}
+
 // MARK: the leader's six characters
 
 enum ClubArrivalCode {

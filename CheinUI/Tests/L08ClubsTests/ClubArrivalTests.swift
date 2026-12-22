@@ -252,3 +252,12 @@ private func sh(_ text: String) -> Date {
                                     startLine: CheinCopy(zh: "", en: ""), zone: newYork)
     #expect(stamp.detail.zh == "19:00 · 第 2 次亲临现场")
 }
+
+@Test func releaseAlwaysEmptiesTheRing() {
+    #expect(ClubArrivalHold.target(pressing: true, canHold: true) == 1)
+    // A press while the request runs (or after a yes) does not fill the ring…
+    #expect(ClubArrivalHold.target(pressing: true, canHold: false) == nil)
+    // …but a release always empties it, so the next hold fills from 0.
+    #expect(ClubArrivalHold.target(pressing: false, canHold: false) == 0)
+    #expect(ClubArrivalHold.target(pressing: false, canHold: true) == 0)
+}

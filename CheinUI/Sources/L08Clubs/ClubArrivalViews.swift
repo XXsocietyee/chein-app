@@ -440,12 +440,8 @@ struct ClubArrivalStampView: View {
             guard canHold else { return }
             onHold()
         }, onPressingChanged: { pressing in
-            guard canHold else { return }
-            if pressing {
-                withAnimation(.linear(duration: 0.8)) { progress = 1 }
-            } else {
-                withAnimation(.easeOut(duration: 0.2)) { progress = 0 }
-            }
+            guard let target = ClubArrivalHold.target(pressing: pressing, canHold: canHold) else { return }
+            withAnimation(pressing ? .linear(duration: 0.8) : .easeOut(duration: 0.2)) { progress = CGFloat(target) }
         })
         .accessibilityElement()
         .accessibilityLabel(Text(stamp != nil ? CheinCopy(zh: "已盖章", en: "Stamped").text(lang) : CheinCopy(zh: "按住盖章，表示到了", en: "Hold to stamp: you're here").text(lang)))
