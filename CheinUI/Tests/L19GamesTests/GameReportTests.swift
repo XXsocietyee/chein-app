@@ -20,8 +20,8 @@ private func complete(_ reason: L19ReportReason = .stuck, note: String = "", con
 }
 
 @Test func reportReasonsAndTheirWords() {
-    #expect(L19ReportReason.allCases.map(\.title.zh) == ["打不开", "卡住了", "画面不对", "声音不对", "其他"])
-    #expect(L19ReportReason.allCases.map(\.title.en) == ["Won't open", "Got stuck", "Looks wrong", "Sound is wrong", "Something else"])
+    #expect(L19ReportReason.allCases.map(\.title.zh) == ["无法打开", "无响应", "画面异常", "声音异常", "其他"])
+    #expect(L19ReportReason.allCases.map(\.title.en) == ["Won't open", "Not responding", "Display problem", "Sound problem", "Other"])
     #expect(L19ReportGame.allCases.map(\.title.zh) == ["城市大富翁", "城市迷雾", "城市定向"])
 }
 

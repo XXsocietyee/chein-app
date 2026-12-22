@@ -47,11 +47,11 @@ public enum L19ReportReason: String, CaseIterable, Sendable {
 
     public var title: CheinCopy {
         switch self {
-        case .wontOpen: return CheinCopy(zh: "打不开", en: "Won't open")
-        case .stuck: return CheinCopy(zh: "卡住了", en: "Got stuck")
-        case .looksWrong: return CheinCopy(zh: "画面不对", en: "Looks wrong")
-        case .soundWrong: return CheinCopy(zh: "声音不对", en: "Sound is wrong")
-        case .other: return CheinCopy(zh: "其他", en: "Something else")
+        case .wontOpen: return CheinCopy(zh: "无法打开", en: "Won't open")
+        case .stuck: return CheinCopy(zh: "无响应", en: "Not responding")
+        case .looksWrong: return CheinCopy(zh: "画面异常", en: "Display problem")
+        case .soundWrong: return CheinCopy(zh: "声音异常", en: "Sound problem")
+        case .other: return CheinCopy(zh: "其他", en: "Other")
         }
     }
 }
@@ -296,23 +296,21 @@ public struct L19ReportFlow: Sendable, Equatable {
 enum L19ReportCopy {
     static let title = CheinCopy(zh: "报告游戏问题", en: "Report a game problem")
     static let close = CheinCopy(zh: "关闭", en: "Close")
-    static let whichGame = CheinCopy(zh: "哪个游戏", en: "Which game")
-    static let whatWrong = CheinCopy(zh: "出了什么问题", en: "What went wrong")
+    static let whichGame = CheinCopy(zh: "游戏", en: "Game")
+    static let whatWrong = CheinCopy(zh: "问题类型", en: "Problem")
     static let noteLabel = CheinCopy(zh: "说明（选填）", en: "Note (optional)")
     static let noteLabelRequired = CheinCopy(zh: "说明（必填）", en: "Note (required)")
-    static let notePlaceholder = CheinCopy(zh: "说说发生了什么（选填）", en: "Tell us what happened (optional)")
-    static let notePlaceholderRequired = CheinCopy(zh: "说说发生了什么", en: "Tell us what happened")
-    static let noteCaption = CheinCopy(zh: "选填，最多 500 字", en: "Optional, up to 500 characters")
-    static let noteRequired = CheinCopy(zh: "选了「其他」时必填，最多 500 字", en: "Required for Something else, up to 500 characters")
+    static let notePlaceholder = CheinCopy(zh: "描述问题", en: "Describe the problem")
     static let noteTooLong = CheinCopy(zh: "最多 500 字", en: "Up to 500 characters")
     /// Phone or email only: both are declared in PrivacyInfo.xcprivacy. A WeChat ID would be a new declared data type.
-    static let contactPlaceholder = CheinCopy(zh: "手机号或邮箱", en: "Phone or email")
-    static let contactCaption = CheinCopy(zh: "必填，只用来回复这次问题", en: "Required. Only used to reply about this problem")
-    static let contactTooLong = CheinCopy(zh: "联系方式最多 120 字，一行", en: "Up to 120 characters, one line")
+    static let contactPlaceholder = CheinCopy(zh: "手机号或邮箱（必填）", en: "Phone or email (required)")
+    /// Says what the phone number or email is used for; stays with the field.
+    static let contactCaption = CheinCopy(zh: "仅用于回复", en: "Used only to reply")
+    static let contactTooLong = CheinCopy(zh: "请输入手机号或邮箱", en: "Enter a phone number or email")
     static let send = CheinCopy(zh: "发送", en: "Send")
     static let sending = CheinCopy(zh: "发送中…", en: "Sending…")
-    static let retry = CheinCopy(zh: "再试一次", en: "Try again")
-    static let failed = CheinCopy(zh: "没发出去，内容还在，可以再试一次", en: "Not sent. Your text is still here; try again")
+    static let retry = CheinCopy(zh: "重试", en: "Try again")
+    static let failed = CheinCopy(zh: "发送失败", en: "Not sent")
     static let sent = CheinCopy(zh: "已发送", en: "Sent")
     static let done = CheinCopy(zh: "完成", en: "Done")
     static let entry = CheinCopy(zh: "报告游戏问题", en: "Report a game problem")
@@ -412,8 +410,9 @@ struct L19GameReportSheet: View {
                     .foregroundStyle(CheinPaper.ink2)
                     .padding(.bottom, -CheinRadius.s)
                 field(text: $draft.note,
-                      placeholder: L19GameReport.noteRequired(draft.reason) ? L19ReportCopy.notePlaceholderRequired : L19ReportCopy.notePlaceholder,
-                      caption: noteCaption, captionIsError: noteIsError, lines: 4, identifier: "games.report.note")
+                      placeholder: L19ReportCopy.notePlaceholder,
+                      caption: noteIsError ? L19ReportCopy.noteTooLong : nil, captionIsError: noteIsError, lines: 4,
+                      identifier: "games.report.note")
                 field(text: $draft.contact, placeholder: L19ReportCopy.contactPlaceholder,
                       caption: contactCaption, captionIsError: L19GameReport.missing(draft) == .contactTooLong, lines: 1,
                       identifier: "games.report.contact")
@@ -476,11 +475,6 @@ struct L19GameReportSheet: View {
 
     private var noteIsError: Bool { L19GameReport.missing(draft) == .noteTooLong }
 
-    private var noteCaption: CheinCopy {
-        if noteIsError { return L19ReportCopy.noteTooLong }
-        return L19GameReport.noteRequired(draft.reason) ? L19ReportCopy.noteRequired : L19ReportCopy.noteCaption
-    }
-
     private var contactCaption: CheinCopy {
         L19GameReport.missing(draft) == .contactTooLong ? L19ReportCopy.contactTooLong : L19ReportCopy.contactCaption
     }
@@ -493,7 +487,7 @@ struct L19GameReportSheet: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func field(text: Binding<String>, placeholder: CheinCopy, caption: CheinCopy, captionIsError: Bool, lines: Int,
+    private func field(text: Binding<String>, placeholder: CheinCopy, caption: CheinCopy?, captionIsError: Bool, lines: Int,
                        identifier: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(t(placeholder), text: text, axis: .vertical)
@@ -505,10 +499,12 @@ struct L19GameReportSheet: View {
                 .background(CheinPaper.fill, in: RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
                 .disabled(sending)
                 .accessibilityIdentifier(identifier)
-            Text(t(caption))
-                .font(.chein(.caption))
-                .foregroundStyle(captionIsError ? CheinColor.destructive : CheinPaper.ink3)
-                .fixedSize(horizontal: false, vertical: true)
+            if let caption {
+                Text(t(caption))
+                    .font(.chein(.caption))
+                    .foregroundStyle(captionIsError ? CheinColor.destructive : CheinPaper.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

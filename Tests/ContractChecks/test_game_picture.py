@@ -80,8 +80,8 @@ class GamePicture(unittest.TestCase):
 
     def test_copy_is_in_chinese_and_english(self):
         picture = read(PICTURE)
-        self.assertIn('CheinCopy(zh: "没能生成图片，请再试一次", en: "Couldn\'t make the picture. Try again")', picture)
-        self.assertIn('CheinCopy(zh: "没有保存，请再试一次", en: "Not saved. Try again")', picture)
+        self.assertIn('CheinCopy(zh: "图片生成失败", en: "Picture not created")', picture)
+        self.assertIn('CheinCopy(zh: "保存失败", en: "Not saved")', picture)
         self.assertIn('(CheinPhotoSave.saved, .success)', picture)
         self.assertIn('(CheinPhotoSave.denied, .error)', picture)
 

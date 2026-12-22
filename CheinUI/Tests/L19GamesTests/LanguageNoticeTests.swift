@@ -69,14 +69,13 @@ private let cityPages = ["monopoly", "city-fog", "orienteering", "orient-world"]
 }
 
 @Test func theNoticeHasChineseAndEnglish() {
-    let copy = [L19Copy.languageNoticeTitle, L19Copy.languageNoticeMessage, L19Copy.languageNoticePlay, L19Copy.languageNoticeNotNow]
+    let copy = [L19Copy.languageNoticeTitle, L19Copy.languageNoticePlay, L19Copy.languageNoticeNotNow]
     for line in copy {
         #expect(!line.zh.isEmpty)
         #expect(!line.en.isEmpty)
         #expect(line.zh != line.en)
     }
     #expect(L19Copy.languageNoticeTitle.en == "This game is in Chinese")
-    #expect(L19Copy.languageNoticeMessage.en == "The game itself has no English version yet.")
     #expect(L19Copy.languageNoticePlay.en == "Play")
     #expect(L19Copy.languageNoticeNotNow.en == "Not now")
 }
