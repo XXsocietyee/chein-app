@@ -125,7 +125,7 @@ struct L21StudioPage: View {
             L21StudioCaptureView(title: t("招牌收藏品", "Signature collectible"), leave: { leave() }, finished: { folder in
                 builder.build(folder: folder)
                 flow.state = "processing"
-            }, report: { flow.state = $0 })
+            }, report: { flow.state = $0 }, importFile: { importing = true })
         } else {
             standIn
         }

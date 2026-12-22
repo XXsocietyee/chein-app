@@ -8,7 +8,9 @@ import UniformTypeIdentifiers
 import QuickLookThumbnailing
 #endif
 #if os(iOS) && canImport(RealityKit) && !targetEnvironment(simulator)
+import AVFoundation
 import RealityKit
+import UIKit
 #endif
 
 // MARK: - sc-make (L21Studio): walking around it
@@ -178,7 +180,7 @@ enum L21StudioImport {
 #if os(iOS) && canImport(RealityKit) && !targetEnvironment(simulator)
 /// The camera part (dark): the system's capture view with our title and leave button, the count and the next step.
 struct L21StudioCaptureView: View {
-    enum Step: Equatable { case starting, ready, capturing, flip, finishing, failed, noRoom }
+    enum Step: Equatable { case starting, ready, capturing, flip, finishing, failed, noRoom, noCamera }
 
     let title: String
     let leave: () -> Void
@@ -186,9 +188,12 @@ struct L21StudioCaptureView: View {
     let finished: (URL) -> Void
     /// The page's state id follows the step (ready, capturing, low-light, flip) for the review panel and tests.
     let report: (String) -> Void
+    /// 导入模型文件: the file picker instead of scanning (until the first round starts).
+    let importFile: () -> Void
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
     @State private var session: ObjectCaptureSession?
     @State private var step: Step = .starting
     @State private var pass = 1
@@ -226,7 +231,7 @@ struct L21StudioCaptureView: View {
         .cheinPageColorScheme(.dark)
         .cheinRoleBoundary(fixed: .dark)
         .preferredColorScheme(.dark)
-        .onAppear(perform: start)
+        .task { await start() }
         .onDisappear { tasks.forEach { $0.cancel() } }
         .cheinHaptic(.success, trigger: passDone)
     }
@@ -250,6 +255,7 @@ struct L21StudioCaptureView: View {
             case .ready:
                 Button(t("开始绕圈", "Start walking around")) { session?.startCapturing() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                importButton
             case .capturing:
                 Button(pass == 1 ? t("翻过来，扫底下", "Turn it over") : t("做模型", "Build the model")) { next() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
@@ -262,10 +268,24 @@ struct L21StudioCaptureView: View {
             case .failed:
                 Button(t("再扫一次", "Scan again")) { restart() }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-            case .noRoom, .starting, .finishing:
+            case .noCamera:
+                Button(t("去设置", "Open Settings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                importButton
+            case .noRoom, .starting:
+                importButton
+            case .finishing:
                 EmptyView()
             }
         }
+    }
+
+    /// Until the first round starts, a file can be chosen instead.
+    private var importButton: some View {
+        Button(t("导入模型文件", "Import a model file")) { importFile() }
+            .buttonStyle(.cheinText)
     }
 
     private var headline: String {
@@ -280,11 +300,22 @@ struct L21StudioCaptureView: View {
         case .finishing: return t("正在收好照片", "Saving the pictures")
         case .failed: return t("没扫成", "The scan stopped")
         case .noRoom: return t("手机空间不够", "Not enough space")
+        case .noCamera: return t("没有相机权限", "No camera access")
         }
     }
 
-    private func start() {
+    private func start() async {
         guard session == nil else { return }
+        // Ask first; on a no, say so (never "the pictures weren't clear").
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            break
+        case .notDetermined:
+            guard await AVCaptureDevice.requestAccess(for: .video) else { step = .noCamera; return }
+        default:
+            step = .noCamera
+            return
+        }
         guard L21StudioFiles.hasRoomForCapture(free: L21StudioFiles.freeBytes()) else {
             step = .noRoom
             return
@@ -368,7 +399,7 @@ struct L21StudioCaptureView: View {
         pass = 1
         passDone = false
         step = .starting
-        start()
+        Task { await start() }
     }
 
     /// Leaving mid-scan throws the pictures away.
