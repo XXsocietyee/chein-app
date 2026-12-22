@@ -12,13 +12,15 @@ final class RePoint10RoutesTests: XCTestCase {
 
     func testTableCoversAll28RoutesOnce() {
         // 27 since round 3 dropped the dead /api/topic/detail literal (name kept for the CI manifest); 24 since the release
-        // route review 12-22 found three workshop purchased reads served on chengyin master.
-        XCTAssertEqual(RePoint10Routes.table.count, 24)
-        XCTAssertEqual(Set(RePoint10Routes.table.map(\.iosPath)).count, 24)
+        // route review 12-22 found three workshop purchased reads served on chengyin master; 23 since chengyin master
+        // d498bc17 (server #438) serves GET /api/user/follow-list.
+        XCTAssertEqual(RePoint10Routes.table.count, 23)
+        XCTAssertEqual(Set(RePoint10Routes.table.map(\.iosPath)).count, 23)
+        XCTAssertNil(RePoint10Routes.mapping(for: "/api/user/follow-list"))
     }
     func testCounts() {
         let c = Dictionary(grouping: RePoint10Routes.table, by: \.status).mapValues(\.count)
-        XCTAssertEqual(c[.repointed], 2); XCTAssertEqual(c[.needsOwner], 1); XCTAssertEqual(c[.trueGap], 21)
+        XCTAssertEqual(c[.repointed], 2); XCTAssertEqual(c[.needsOwner], 1); XCTAssertEqual(c[.trueGap], 20)
     }
     func testGapRoutesProduceNoRequest() {
         XCTAssertNil(RePoint10Routes.mapping(for: "/api/workshop/purchased"))
