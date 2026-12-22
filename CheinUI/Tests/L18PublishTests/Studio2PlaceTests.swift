@@ -195,3 +195,31 @@ private func studio2PlaceAt(_ lat: Double, _ lng: Double) -> CLLocationCoordinat
     #expect(Studio2PlaceNaming.afterLookup(found: "海关大楼", current: "外滩源 33 号", typed: false) == "海关大楼")
     #expect(Studio2PlaceNaming.afterLookup(found: nil, current: "外滩源 33 号", typed: false) == "")
 }
+
+// Second review: an unmoved landing (keyboard, zoom about the same point) keeps everything once its lookup answered.
+
+@Test func studio2PlaceAnUnmovedLandingStaysWhenItsLookupHasAnswered() {
+    let centre = studio2PlaceAt(31.2386, 121.4907)
+    // The keyboard opened: the camera centre shifted but the point under the pin is 1 m away.
+    let underPin = studio2PlaceAt(31.23861, 121.4907)
+    #expect(Studio2PlaceLanding.decide(cameraCentre: studio2PlaceAt(31.2391, 121.4907), underPin: underPin, pending: nil,
+                                       centre: centre, centreLookedUp: true) == .stay)
+    // A zoom about the same point.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: centre, underPin: centre, pending: nil, centre: centre, centreLookedUp: true) == .stay)
+    #expect(!Studio2PlaceLanding.hasMoved(from: centre, to: underPin))
+}
+
+@Test func studio2PlaceAnUnmovedLandingIsLookedUpWhileItsLookupIsUnfinished() {
+    let centre = studio2PlaceAt(31.2386, 121.4907)
+    #expect(Studio2PlaceLanding.decide(cameraCentre: centre, underPin: centre, pending: nil, centre: centre, centreLookedUp: false) == .lookUp)
+    // A real move (20 m) is always looked up, answered or not.
+    let moved = studio2PlaceAt(31.23878, 121.4907)
+    #expect(Studio2PlaceLanding.decide(cameraCentre: moved, underPin: moved, pending: nil, centre: centre, centreLookedUp: true) == .lookUp)
+    #expect(Studio2PlaceLanding.hasMoved(from: centre, to: moved))
+    // No centre yet (a new place): look it up.
+    #expect(Studio2PlaceLanding.decide(cameraCentre: centre, underPin: centre, pending: nil, centre: nil, centreLookedUp: true) == .lookUp)
+}
+
+@MainActor @Test func studio2PlaceSaveWaitsAtMostFiveSecondsForALookup() {
+    #expect(Studio2PlaceModel.saveLookupWait == 5_000_000_000)
+}

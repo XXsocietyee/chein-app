@@ -217,15 +217,32 @@ enum Studio2PlaceLanding: Equatable {
 
     /// Keep the pending place as it is.
     case keep
+    /// Nothing pending and the point under the pin did not really move (the keyboard, a zoom about the same point):
+    /// keep the coordinate, name, address and a typed name as they are.
+    case stay
     /// Keep it, but move the camera once more so the place sits under the pin.
     case correct
     /// Look up the point under the pin.
     case lookUp
 
-    static func decide(cameraCentre: CLLocationCoordinate2D, underPin: CLLocationCoordinate2D?, pending: Pending?) -> Studio2PlaceLanding {
-        guard let pending, Studio2PlaceGeo.metres(cameraCentre, pending.requested) <= tolerance else { return .lookUp }
+    /// - Parameters:
+    ///   - centre: the point the card describes now.
+    ///   - centreLookedUp: the lookup for `centre` has finished (or the point came from a kept place).
+    static func decide(cameraCentre: CLLocationCoordinate2D, underPin: CLLocationCoordinate2D?, pending: Pending?,
+                       centre: CLLocationCoordinate2D? = nil, centreLookedUp: Bool = false) -> Studio2PlaceLanding {
+        guard let pending else {
+            if let underPin, let centre, centreLookedUp, !hasMoved(from: centre, to: underPin) { return .stay }
+            return .lookUp
+        }
+        guard Studio2PlaceGeo.metres(cameraCentre, pending.requested) <= tolerance else { return .lookUp }
         guard let underPin, !pending.corrected else { return .keep }
         return Studio2PlaceGeo.metres(underPin, pending.targetCoordinate) <= tolerance ? .keep : .correct
+    }
+
+    /// The point under the pin really moved away from `centre` (more than the tolerance).
+    static func hasMoved(from centre: CLLocationCoordinate2D?, to point: CLLocationCoordinate2D?) -> Bool {
+        guard let centre, let point else { return true }
+        return Studio2PlaceGeo.metres(centre, point) > tolerance
     }
 
     /// The camera centre that puts `target` under the pin, given how far the pin sits from the camera centre now.

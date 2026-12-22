@@ -160,6 +160,8 @@ private struct Studio2PlaceMapPage: View {
             .accessibilityAction(named: Text(t("回到这一章的地点", "Back to this chapter's place"))) { model.returnToSaved() }
         }
         .ignoresSafeArea(.container, edges: .top)
+        // The keyboard must not move the map (it would change the point under the pin); the card still rises.
+        .ignoresSafeArea(.keyboard)
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
         #if os(iOS)
         .searchable(text: $model.query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),

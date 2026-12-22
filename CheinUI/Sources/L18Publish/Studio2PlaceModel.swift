@@ -110,6 +110,10 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
     private var nameTyped = false
     /// The first landing is the page opening; it never plays the landing haptic.
     private var settledOnce = false
+    /// The lookup for `centre` has answered (or `centre` came from a kept place), so an unmoved landing can stay.
+    private var centreLookedUp = false
+    /// How long 放在这里 waits for a running lookup before saving with the typed or an empty name.
+    static let saveLookupWait: UInt64 = 5_000_000_000
     private var lastCameraCentre: CLLocationCoordinate2D?
     private var lastUnderPin: CLLocationCoordinate2D?
     private var lookupTask: Task<Void, Never>?
@@ -225,6 +229,8 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         lastCameraCentre = cameraCentre
         lastUnderPin = underPin
         guard pending == nil, lookup != .moving else { return }
+        // The keyboard changing the visible area, or a zoom about the same point, is not a move.
+        guard Studio2PlaceLanding.hasMoved(from: centre, to: underPin) else { return }
         lookupTask?.cancel()
         geocoder.cancelGeocode()
         lookup = .moving
@@ -236,7 +242,10 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         lastUnderPin = underPin
         let first = !settledOnce
         settledOnce = true
-        switch Studio2PlaceLanding.decide(cameraCentre: cameraCentre, underPin: underPin, pending: pending) {
+        switch Studio2PlaceLanding.decide(cameraCentre: cameraCentre, underPin: underPin, pending: pending,
+                                          centre: centre, centreLookedUp: centreLookedUp) {
+        case .stay:
+            break
         case .keep:
             guard let kept = pending?.target else { return }
             pending = nil
@@ -244,6 +253,7 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
             if !nameTyped { name = kept.name }
             address = kept.address
             lookup = name.isEmpty ? .unnamed : .known
+            centreLookedUp = true
         case .correct:
             guard var next = pending else { return }
             let target = next.targetCoordinate
@@ -255,7 +265,9 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
             let point = underPin ?? cameraCentre
             guard Studio2PlaceGeo.isValid(point) else { return }
             pending = nil
-            nameTyped = false
+            // A typed name is dropped only when the point really moved.
+            if Studio2PlaceLanding.hasMoved(from: centre, to: point) { nameTyped = false }
+            centreLookedUp = false
             centre = point
             if !first { landings += 1 }
             completer.region = MKCoordinateRegion(center: point, latitudinalMeters: 4000, longitudinalMeters: 4000)
@@ -294,10 +306,12 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
                                             subLocality: $0.subLocality, locality: $0.locality)
             } ?? ""
             lookup = name.isEmpty ? .unnamed : .known
+            centreLookedUp = true
         } catch {
             guard !Task.isCancelled else { return }
             let code = (error as? CLError)?.code
             if code == .geocodeCanceled { return }
+            centreLookedUp = true
             name = Studio2PlaceNaming.afterLookup(found: nil, current: name, typed: nameTyped)
             address = ""
             if code == .network || (error as NSError).domain == NSURLErrorDomain {
@@ -321,6 +335,7 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         lookupTask?.cancel()
         geocoder.cancelGeocode()
         centre = target
+        centreLookedUp = true
         if !nameTyped { name = place.name }
         address = place.address
         lookup = name.isEmpty ? .unnamed : .known
@@ -476,7 +491,25 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         saveFailed = false
         saving = true
         defer { saving = false }
-        if let running = lookupTask { await running.value }
+        if let running = lookupTask, !centreLookedUp {
+            let wait = Self.saveLookupWait
+            let answered = await withTaskGroup(of: Bool.self) { group in
+                group.addTask { await running.value; return true }
+                group.addTask { try? await Task.sleep(nanoseconds: wait); return false }
+                let first = await group.next() ?? false
+                group.cancelAll()
+                return first
+            }
+            if !answered {
+                // A weak network: save the point with the typed name, or none, rather than wait on.
+                running.cancel()
+                geocoder.cancelGeocode()
+                if !nameTyped { name = "" }
+                address = ""
+                lookup = name.isEmpty ? .unnamed : .known
+                centreLookedUp = true
+            }
+        }
         guard let centre, lookup != .moving else { return false }
         let place = Studio2PlaceDraftEdit.place(name: name, address: lookup == .offline ? "" : address, at: centre, radius: radius)
         if isSample { return true }
