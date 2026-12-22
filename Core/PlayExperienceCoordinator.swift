@@ -121,6 +121,8 @@ public struct PlayCompletionReview: Equatable {
             elapsedSeconds: clock.elapsed(monotonicNow: ProcessInfo.processInfo.systemUptime), now: Date(),
             score: leaderboard?.me.score, rank: leaderboard?.me.rank))
     }
+    /// r17-L33: the snapshot on screen is the last good read kept through an offline reload (read-only, never writable).
+    public private(set) var showsLastGoodRead = false
     public private(set) var extras: [Int: PlayNodeExtras] = [:]
     public private(set) var chapterStories: [Int: ChapterStoryDocument] = [:]
     /// G8 map_hud: MP `utils/walking-sync.js` beats from the same nodes read (`PlayExperienceDocument.corridorBeats`).
@@ -289,7 +291,7 @@ public struct PlayCompletionReview: Equatable {
     }
     private func retireChildRead(generation request: UInt64) {
         guard generation == request else { return }
-        generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]
+        generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]; showsLastGoodRead = false
         reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []
         // Keep durable completion/pause records and pending thought keys intact.
         // Nothing about a changed mode proves an earlier mutation's outcome.
@@ -323,7 +325,13 @@ public struct PlayCompletionReview: Equatable {
     public func load() async {
         guard phase != .submitting else { return }
         generation &+= 1; let request = generation
+        // r17-L33: a reload that cannot reach the server (underpass, metro) keeps the last good read of the same session.
+        let lastGood: PlaySnapshot? = snapshot
+        let lastGoodSession: PlayExperienceSession? = loadedSession
+        let lastGoodCast: PlayWireValue = castPayload
+        let lastGoodExtras: [Int: PlayNodeExtras] = extras
         phase = .loading; issue = nil; snapshot = nil; castPayload = .null; extras = [:]; cachedCompletion = nil; retryReadbackVerified = false
+        showsLastGoodRead = false
         storyArchive = nil; storyArchiveSource = nil
         guard let session = currentSession(), scope.isValid else { phase = .failed; issue = .staleSession; return }
         if authorityOwner != session {
@@ -435,6 +443,12 @@ public struct PlayCompletionReview: Equatable {
                 await loadExpiredStory(session: session, topicID: topicID, topicName: nil, generation: request)
             } else if offline {
                 await showCachedStory(session: session, generation: request)
+                // Read-only: the phase stays .failed, so canWrite and media authority stay off until a real readback succeeds.
+                if phase == .failed, storyArchive == nil, let lastGood, lastGoodSession == session,
+                   generation == request, currentSession() == session {
+                    loadedSession = session; snapshot = lastGood; castPayload = lastGoodCast; extras = lastGoodExtras
+                    showsLastGoodRead = true
+                }
             }
         }
     }
@@ -1169,7 +1183,7 @@ public struct PlayCompletionReview: Equatable {
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false; pendingThoughtKeys = []; thoughtClaimSessionID = nil; thoughtSyncPhase = .idle
         chapterStories = [:]; corridorBeats = []; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
         compatibility = nil; contentVersion = nil
-        generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
+        generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; showsLastGoodRead = false; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
         ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; clock.restore(nil); phase = .idle
         submitRecovery = nil; arrivalFailure = nil
     }

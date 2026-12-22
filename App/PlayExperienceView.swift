@@ -209,6 +209,14 @@ struct PlayThemeMusicKey: Equatable {
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        // r17-L33 (MP pages/play loadData keeps the route on an offline refresh): the last good read stays, with a retry.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.showsLastGoodRead {
+                OfflineCapsule(onRetry: { if model.phase != .submitting { Task { await model.load() } } })
+                    .padding(.horizontal, CYSpacing.lg)
+                    .accessibilityIdentifier("playx.lastGoodRead")
+            }
+        }
         .cyMotion(.smooth, value: playModeTransitionKey)
         .cyHaptic(.selection, trigger: chapterFilter)
         .environment(\.questifyCast, castModel?.context)

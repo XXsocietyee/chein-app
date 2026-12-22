@@ -27,7 +27,11 @@ struct L19LivePlay: View {
                         submissionBanner(submission)
                             .padding(.horizontal, CheinSpace.side)
                     }
-                    if !read.canSubmit {
+                    if read.offline {
+                        L19Banner(text: L19LiveCopy.offline.text(lang), icon: "wifi.slash", actionTitle: L19LiveCopy.retry.text(lang), action: checkAgain)
+                            .padding(.horizontal, CheinSpace.side)
+                            .accessibilityIdentifier("play.live.offline")
+                    } else if !read.canSubmit {
                         L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
                             .padding(.horizontal, CheinSpace.side)
                     }
@@ -198,6 +202,9 @@ struct L19LiveStopSheet: View {
             CheinButton(L19RecoveryCopy.saveAndExit.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.closedExit") {
                 Task { await model.saveAndExit() }
             }
+        } else if model.livePlay?.offline == true {
+            L19Banner(text: L19LiveCopy.offline.text(lang), icon: "wifi.slash")
+                .accessibilityIdentifier("play.live.offlineStop")
         } else if !canSubmit {
             L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
         } else if station.task == .arrive || (station.needsArrival && !station.arrived) {
