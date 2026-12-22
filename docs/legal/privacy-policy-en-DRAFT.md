@@ -3,7 +3,7 @@
 > **Draft. Not approved by the owner or a lawyer. Not shown in the app and not published.**
 > Updated 2026-12-22 from the Chinese policy v2.1 (用户隐私保护指引) and from what the app does today. Text in [square brackets] is open and must be settled before this is used. The app shows no policy text outside China until an approved one is put in `Core/SettingsSourceLegalCatalog.swift`.
 
-Operator: [to be confirmed: the Chinese policy names Xi'an Wuling Culture Media Co., Ltd. (西安吾令文化传媒有限公司); the App Store seller is Shanghai Chengyin Technology Co., Ltd.] ("we").
+Operator: Shanghai Chengyin Technology Co., Ltd. ("we"). [Owner's decision, 2026-12-22. The Chinese policy still names Xi'an Wuling Culture Media Co., Ltd. (西安吾令文化传媒有限公司) and changes with the registrations. Registered Chinese name still needed.]
 Effective date: [set on publication]. Version: [set on publication].
 Contact: [privacy email address].
 
@@ -79,7 +79,7 @@ Chein is for adults aged 18 and over. If we learn that we collected a minor's in
 
 We show changes in the app before they take effect. [When a change needs a new agreement, we ask for it.]
 
-Operator, address and phone: [as in the Chinese policy, once the operator is confirmed]. Privacy contact: [email address].
+Operator: Shanghai Chengyin Technology Co., Ltd. Registered address and phone: [needed from the company's business licence]. Privacy contact: [email address].
 
 ---
 
