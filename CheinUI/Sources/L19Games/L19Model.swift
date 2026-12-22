@@ -306,6 +306,8 @@ final class L19Session: ObservableObject {
     private(set) var ledger = L19RewardLedger()
     /// O5: the closed / unsafe station behind station-closed.
     private(set) var closedStationID: Int?
+    /// O5: the last save-and-exit could not be confirmed; the next tap leaves anyway (never trapped).
+    private(set) var saveFailed = false
     /// O5: bumping it re-creates the embedded web game (recover-web → reload).
     @Published private(set) var webReloadTick = 0
     /// A live provider is registered (the signed-in app).
@@ -1110,15 +1112,30 @@ final class L19Session: ObservableObject {
     }
 
     /// Every recovery screen's way out: hold the clock, keep the journal, leave. Nothing unsettled is dropped.
+    /// The copy says only what is true: saved on the server, saved on this phone (local game), or not confirmed.
+    /// A failed save never traps the player: the first failure says so and stays; the next tap leaves anyway.
     func saveAndExit() async {
         liveStop = nil; liveNotice = nil; clockHeld = true
-        if let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope ?? L19PlayScope.from(params: routeParams) {
-            liveBusy = 0
-            _ = await data.l19SaveAndExit(scope: scope)
-            liveBusy = nil
+        guard let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope ?? L19PlayScope.from(params: routeParams) else {
+            report(L19RecoveryCopy.savedLocal, haptic: .success)
+            back(quietly: true)
+            return
         }
-        report(L19RecoveryCopy.saved, haptic: .success)
-        back(quietly: true)
+        liveBusy = 0
+        let saved = await data.l19SaveAndExit(scope: scope)
+        liveBusy = nil
+        if saved {
+            saveFailed = false
+            report(L19RecoveryCopy.saved, haptic: .success)
+            back(quietly: true)
+        } else if !saveFailed {
+            saveFailed = true
+            report(L19RecoveryCopy.saveFailed, haptic: .warning)
+        } else {
+            saveFailed = false
+            report(L19RecoveryCopy.leftUnsaved, haptic: .warning)
+            back(quietly: true)
+        }
     }
 
     /// Team left / location revoked while playing: this phone stopped sharing; the player chooses how to go on.

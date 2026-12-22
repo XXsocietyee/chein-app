@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import CheinRoute
+import CheinDesign
 @testable import L19Games
 
 // wave-1224 O5: a game never loses progress or traps the player. One test per scenario row of the PR.
@@ -14,6 +15,7 @@ private final class FakePlay: L19GamesData {
     var arriveOutcome: L19CommandOutcome = .unavailable(.notOpen)
     var answerOutcome: L19CommandOutcome = .pending(nil)
     var retryOutcome: L19CommandOutcome = .pending(nil)
+    var saveResult = true
 
     init(_ read: L19PlayRead) { self.read = read }
 
@@ -25,7 +27,7 @@ private final class FakePlay: L19GamesData {
     func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { scans += 1; return .pending(nil) }
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
     func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { retries += 1; return retryOutcome }
-    func l19SaveAndExit(scope: L19PlayScope) async -> Bool { saves += 1; return true }
+    func l19SaveAndExit(scope: L19PlayScope) async -> Bool { saves += 1; return saveResult }
     func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { skips += 1; return .pending(nil) }
 }
 
@@ -211,6 +213,23 @@ struct L19ResilienceTests {
         #expect(model.state == L19Recovery.model.rawValue)
         await model.saveAndExit()
         #expect(fake.saves == 1)
+    }
+
+    @Test func aFailedSaveSaysSoAndNeverTraps() async {
+        let fake = FakePlay(read())
+        let model = session(fake)
+        await model.resumeLive(.relaunch)
+        fake.saveResult = false
+        await model.saveAndExit()
+        #expect(model.outcome == L19RecoveryCopy.saveFailed, "never claims the server has it when the save failed")
+        #expect(model.saveFailed)
+        await model.saveAndExit()
+        #expect(fake.saves == 2)
+        #expect(model.outcome == L19RecoveryCopy.leftUnsaved)
+        #expect(!model.saveFailed)
+        fake.saveResult = true
+        await model.saveAndExit()
+        #expect(model.outcome == L19RecoveryCopy.saved)
     }
 
     @Test func aCrashedWebGameIsNeverABlackScreen() throws {

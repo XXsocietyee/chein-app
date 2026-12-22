@@ -142,6 +142,10 @@ public struct L19RewardLedger: Sendable, Equatable {
 enum L19RecoveryCopy {
     static let saveAndExit = CheinCopy(zh: "保存并退出", en: "Save and exit")
     static let saved = CheinCopy(zh: "已保存，进度在服务器上，下次从这里继续", en: "Saved. Your progress is on the server; pick up here next time")
+    static let savedLocal = CheinCopy(zh: "已退出，这局游戏的进度留在本机", en: "Left. This game's progress stays on this phone")
+    static let saveFailed = CheinCopy(zh: "没能确认保存。已完成的站点在服务器上，计时可能没存上。可以再试一次，再点一次会直接退出",
+                                      en: "Couldn't confirm the save. Finished stops are on the server; the timer may not be saved. Try again, or tap once more to leave")
+    static let leftUnsaved = CheinCopy(zh: "已退出，计时没有确认保存", en: "Left. The timer wasn't confirmed as saved")
     static let checkAgain = CheinCopy(zh: "再核对一次", en: "Check again")
     static let sendSame = CheinCopy(zh: "重新发送同一个答案", en: "Send the same answer again")
     static let viewStops = CheinCopy(zh: "先看站点", en: "See the stops")
