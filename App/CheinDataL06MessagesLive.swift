@@ -674,7 +674,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let kind: U3ChatLiveKind
         switch row.kind {
         case .system: kind = .system
-        case .group: kind = (row.counterparty?.bizKey ?? "").hasPrefix("team_") ? .team : .group
+        // The only place Core names the group bizKey: GroupPollContracts.swift `supportsGroupPolls` accepts exactly
+        // `team_<id>` and `club_<id>` (the poll SQL snapshots team / club membership). A team is that parse with `team`;
+        // anything else stays a group. U3TeamChat says `team` itself and does not depend on this.
+        case .group: kind = row.supportsGroupPolls && (row.counterparty?.bizKey ?? "").hasPrefix("team_") ? .team : .group
         case .direct, .merchant, .unknown: kind = .direct
         }
         let peer: Int? = kind == .direct ? row.counterparty?.id.flatMap { $0 > 0 ? $0 : nil } : nil
