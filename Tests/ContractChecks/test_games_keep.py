@@ -87,7 +87,7 @@ class GamesKeep(unittest.TestCase):
     def test_close_still_asks_where_progress_is_lost(self):
         self.assertIn('asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)', self.shell)
         copy = (GAMES / 'L19Copy.swift').read_text()
-        self.assertIn('static let localRunLost = CheinCopy(zh: "本地试玩的进度不会保存。", en: "Progress in a local game isn\'t saved.")', copy)
+        self.assertIn('static let localRunLost = CheinCopy(zh: "进度不会保存", en: "Progress won\'t be saved")', copy)
 
     def test_screen_on_only_in_the_keeper(self):
         hits = [p.name for p in GAMES.glob('*.swift') if 'isIdleTimerDisabled' in p.read_text()]
