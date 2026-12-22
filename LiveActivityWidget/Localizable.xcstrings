@@ -2300,6 +2300,40 @@
           }
         }
       }
+    },
+    "widget.control.tickets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Tickets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的票"
+          }
+        }
+      }
+    },
+    "widget.control.tickets.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open your tickets and entry codes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开票夹，查看入场码。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -14908,13 +14908,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens your stamp album."
+            "value": "Opens your city passport."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开你的集邮册。"
+            "value": "打开你的城市护照。"
           }
         }
       }
@@ -14949,6 +14949,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开城市护照"
+          }
+        }
+      }
+    },
+    "appIntent.team.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Team"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的队伍"
+          }
+        }
+      }
+    },
+    "appIntent.team.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens your team in the session you are playing, or your teams."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开正在进行的这一局的队伍，没有时打开我的队伍。"
+          }
+        }
+      }
+    },
+    "appIntent.team.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Team"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的队伍"
+          }
+        }
+      }
+    },
+    "appIntent.tickets.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Tickets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的票"
+          }
+        }
+      }
+    },
+    "appIntent.tickets.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens your tickets and entry codes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开票夹，查看报名的活动和入场码。"
+          }
+        }
+      }
+    },
+    "appIntent.tickets.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Tickets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的票"
           }
         }
       }
@@ -411251,6 +411353,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "签到"
+          }
+        }
+      }
+    },
+    "widget.control.tickets.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open your tickets and entry codes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开票夹，查看入场码。"
+          }
+        }
+      }
+    },
+    "widget.control.tickets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Tickets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的票"
           }
         }
       }

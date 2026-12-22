@@ -47,6 +47,7 @@ import QuestifyCore
     private var otherCardGuards = false
     private init() {
         QuestLiveActivityActionRouter.handler = { [weak self] action, kind in self?.perform(action, kind: kind) ?? false }
+        QuestAppIntentRoute.runningPlay = { [weak self] in self?.runningPlayCoordinator()?.scope }
     }
 
     // MARK: ui-1 live-activity (one card per run)

@@ -370,6 +370,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(CityRetentionRootModifier(session: session)) // r17-L16 festival overlay, daily lesson, author funnel, 遇到问题
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
+            .modifier(QuestAppIntentIntake(open: $open))
             .modifier(PlatformDiagnosticsUploadTrigger(session: session))
             // st-privacy: a 使用数据 choice made while signed out goes out with /set as soon as an account is active.
             .modifier(PrivacyAnalyticsSignInSync(session: session))
