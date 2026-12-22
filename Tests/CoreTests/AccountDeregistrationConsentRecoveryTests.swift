@@ -195,7 +195,9 @@ private final class ConsentRecoveryHTTP: HTTPTransport {
             XCTAssertTrue(result.matches(subject, event: event))
             XCTAssertEqual(f.http.requests.count, 2); XCTAssertTrue(f.journal.rows.isEmpty)
             let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(f.http.requests[0].httpBody)) as? [String: Any])
-            XCTAssertNil(fields["docVersion"]); XCTAssertEqual(fields["requestId"] as? String, "legacy-fixture")
+            // Location consent carries the version shown (#843); the other two stay as they were.
+            XCTAssertEqual(fields["docVersion"] as? String, subject == .roamLocation ? UsageConsentDocument.privacyPolicy.currentVersion : nil)
+            XCTAssertEqual(fields["requestId"] as? String, "legacy-fixture")
         }
     }
     func testMalformedEnvelopeAndBusinessOrHTTPFailureKeepPending() async throws {
