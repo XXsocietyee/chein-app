@@ -87,7 +87,6 @@ private struct SupportRequestListScreen: View {
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         // Runs again each time the page shows: after 写新的反馈 the new request is on top.
         .task { await load(reset: true) }
-        .modifier(LaneChrome())
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
@@ -301,7 +300,6 @@ private struct SupportRequestDetailScreen: View {
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         .task { await load() }
-        .modifier(LaneChrome())
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
