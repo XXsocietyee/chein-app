@@ -11,6 +11,9 @@ import Foundation
 // - withdraw: `POST api/coop/handle {id, status: 3}` (`CoopFlowMutation.handle(inviteID:action: .cancel, reason:)`),
 //   allowed by the server only for the sender while the invitation is still 待确认;
 // - remind: the server has no route. `inviteLogRemindOpen` stays false and the page offers no 再提醒一次.
+// - 找一家 / 再找一家: the director's merchant picker, opened with the session and the station
+//   (`club-director?state=merchant-invite&topicId=&stationId=`). `DirectorScreen` does not read them yet, so a live app
+//   keeps `inviteLogPickerOpen` false until it does: the host is never sent to a sample picker.
 // When nothing is registered: CheinHost / previews / tests show the samples below (Debug only); a Release build shows
 // the not-open state with a way back. No sample ever reaches a signed-in account.
 
@@ -32,6 +35,9 @@ public enum InviteLogWriteResult: Sendable, Equatable {
     func inviteLogWithdraw(inviteID: Int) async -> InviteLogWriteResult
     /// False while the server has no remind route: the page then offers no 再提醒一次.
     var inviteLogRemindOpen: Bool { get }
+    /// True only once the director's merchant picker reads `topicId` and `stationId` from live data. False hides
+    /// 找一家 / 再找一家.
+    var inviteLogPickerOpen: Bool { get }
     func inviteLogRemind(inviteID: Int) async -> InviteLogWriteResult
 }
 

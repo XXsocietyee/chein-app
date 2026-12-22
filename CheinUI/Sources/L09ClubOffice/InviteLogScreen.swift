@@ -205,8 +205,8 @@ struct InviteLogScreen: View {
             .padding(.top, 4)
         LazyVStack(spacing: 8) {
             ForEach(stations) { station in
-                InviteLogStationCard(station: station) {
-                    if station.isUntouched { findMerchant() } else { sheet = InviteLogSheetItem(id: station.id) }
+                InviteLogStationCard(station: station, pickerOpen: pickerOpen) {
+                    if station.isUntouched && pickerOpen { findMerchant(station.id) } else { sheet = InviteLogSheetItem(id: station.id) }
                 }
             }
         }
@@ -214,10 +214,15 @@ struct InviteLogScreen: View {
         .padding(.top, 16)
     }
 
-    /// 找一家 / 再找一家: the director's existing merchant picker. One presentation at a time: the sheet closes first.
-    private func findMerchant() {
+    /// A real picker exists: the CheinHost sample, or a live source that says the director's picker reads the session.
+    private var pickerOpen: Bool { source?.inviteLogPickerOpen ?? true }
+
+    /// 找一家 / 再找一家: the director's existing merchant picker for this session and station. One presentation at a
+    /// time: the sheet closes first.
+    private func findMerchant(_ stationID: Int) {
+        guard pickerOpen else { return }
         sheet = nil
-        office.open(CheinLink.to("club-director") + "?state=merchant-invite")
+        office.open(CheinLink.to(InviteLogRules.pickerLink(topicID: topicID, stationID: stationID)))
     }
 
     // MARK: Station sheet
@@ -235,9 +240,10 @@ struct InviteLogScreen: View {
                         busy: busy,
                         notice: sheetNotice,
                         remindOpen: source?.inviteLogRemindOpen ?? (source == nil),
+                        pickerOpen: pickerOpen,
                         onWithdraw: { withdraw($0) },
                         onRemind: { remind($0) },
-                        onFind: findMerchant
+                        onFind: { findMerchant(station.id) }
                     )
                 } else {
                     OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "这一站不在了", en: "This stop is gone"))
@@ -362,7 +368,15 @@ struct InviteLogSheetItem: Identifiable, Hashable {
 
 struct InviteLogStationCard: View {
     let station: InviteLogStation
+    /// A real merchant picker can open: the empty slot reads 找一家, else 还没人接.
+    let pickerOpen: Bool
     let action: () -> Void
+
+    /// Tapping opens the merchant picker (an untouched station while a real picker can open).
+    private var findsMerchant: Bool { station.isUntouched && pickerOpen }
+    private var slot: CheinCopy {
+        pickerOpen ? CheinCopy(zh: "找一家", en: "Find one") : CheinCopy(zh: "还没人接", en: "Nobody yet")
+    }
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 44
     @ScaledMetric(relativeTo: .body) private var link: CGFloat = 14
@@ -409,7 +423,7 @@ struct InviteLogStationCard: View {
         .buttonStyle(OfficePressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
-        .accessibilityHint(Text(station.isUntouched
+        .accessibilityHint(Text(findsMerchant
             ? CheinCopy(zh: "打开商家选择", en: "Opens the merchant picker").text(lang)
             : CheinCopy(zh: "打开这一站的来回", en: "Opens this stop’s history").text(lang)))
         .accessibilityAddTraits(.isButton)
@@ -417,7 +431,7 @@ struct InviteLogStationCard: View {
 
     private var label: String {
         let word = station.word.rowCopy.text(lang)
-        let who = station.current?.merchantName ?? CheinCopy(zh: "找一家", en: "Find one").text(lang)
+        let who = station.current?.merchantName ?? slot.text(lang)
         let before = station.earlier.count
         let zh = "第 \(station.number) 站，\(word)，\(who)" + (before > 0 ? "，之前 \(before) 家没成" : "")
         let en = "Stop \(station.number), \(word), \(who)" + (before > 0 ? ", \(before) earlier didn’t work out" : "")
@@ -451,7 +465,7 @@ struct InviteLogStationCard: View {
     }
 
     private var name: some View {
-        Text(station.current?.merchantName ?? CheinCopy(zh: "找一家", en: "Find one").text(lang))
+        Text(station.current?.merchantName ?? slot.text(lang))
             .font(.chein(.title3, weight: .bold))
             .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
@@ -510,6 +524,7 @@ struct InviteLogStationSheet: View {
     let busy: Int?
     let notice: CheinCopy?
     let remindOpen: Bool
+    let pickerOpen: Bool
     let onWithdraw: (InviteLogRecord) -> Void
     let onRemind: (InviteLogRecord) -> Void
     let onFind: () -> Void
@@ -633,7 +648,7 @@ struct InviteLogStationSheet: View {
                 .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                 .disabled(!can || busy != nil)
             }
-        } else if station.current == nil, snapshot.canDirect {
+        } else if station.current == nil, snapshot.canDirect, pickerOpen {
             Button(action: onFind) {
                 Text(station.attempts.isEmpty
                     ? CheinCopy(zh: "找一家", en: "Find one").text(lang)

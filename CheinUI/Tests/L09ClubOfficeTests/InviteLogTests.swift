@@ -214,3 +214,11 @@ private let drawing: [InviteLogRecord] = [
     // 00:30 on the 23rd in Shanghai is still the 22nd in Los Angeles.
     #expect(InviteLogTime.text(at(23, 0, 30), now: at(23, 1), timeZone: losAngeles)?.zh == "今天 08:30")
 }
+
+// MARK: Merchant picker
+
+@Test func theMerchantPickerOpensWithTheSessionAndTheStation() {
+    #expect(InviteLogRules.pickerLink(topicID: 42, stationID: 103) == "club-director?state=merchant-invite&topicId=42&stationId=103")
+    #expect(InviteLogRules.pickerLink(topicID: nil, stationID: 103) == "club-director?state=merchant-invite&stationId=103")
+    #expect(InviteLogRules.pickerLink(topicID: 0, stationID: 7) == "club-director?state=merchant-invite&stationId=7")
+}

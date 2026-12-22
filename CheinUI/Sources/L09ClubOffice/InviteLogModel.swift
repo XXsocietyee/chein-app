@@ -319,6 +319,15 @@ enum InviteLogRules {
         return !reminders.contains { $0.inviteID == record.id && calendar.isDate($0.at, inSameDayAs: now) }
     }
 
+    /// The director's merchant picker for one station of one session. Without a session (CheinHost samples) the
+    /// link carries only the station.
+    static func pickerLink(topicID: Int?, stationID: Int) -> String {
+        var query = ["state=merchant-invite"]
+        if let topicID, topicID > 0 { query.append("topicId=\(topicID)") }
+        query.append("stationId=\(stationID)")
+        return "club-director?" + query.joined(separator: "&")
+    }
+
     /// The 确定撤回 state falls back after this long (kept while VoiceOver is on: no timed controls for it).
     static let armedSeconds: Double = 3
 }
