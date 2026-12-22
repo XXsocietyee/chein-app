@@ -73,6 +73,17 @@ extension AppSession {
 
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { base.l19Scanner(onCode: onCode) }
 
+    // #593's members have protocol defaults, so without these the wrapper would hide the live versions.
+    var l19AccountKey: String? { base.l19AccountKey }
+
+    func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { await base.l19RetryPending(scope: scope) }
+
+    func l19SaveAndExit(scope: L19PlayScope) async -> Bool { await base.l19SaveAndExit(scope: scope) }
+
+    func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome {
+        await base.l19SkipClosed(scope: scope, stationID: stationID)
+    }
+
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let page = base.l19StationPage(scope: scope, stationID: stationID) else { return nil }
         // The station page submits on the same run; the read after it closes shows whether the stop landed.
