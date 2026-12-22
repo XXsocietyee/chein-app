@@ -49,6 +49,11 @@ import CheinRoute
     #expect(fake.officialIDs == ["993666"])
 }
 
+@MainActor @Test func officialSignUpIsHandedOverOnlyByTheApp() {
+    // A provider without an official sign-up (previews, tests) hands over nothing, so the page draws no button.
+    #expect(FakeL11Data().officialSignup(eventID: "993700") { true } == nil)
+}
+
 @Test func unknownFieldsHaveNoStandIns() {
     let ticket = L11LiveTicket(id: "1", name: "票", price: nil, left: nil, when: nil, closed: false)
     #expect(ticket.soldOut == false)
