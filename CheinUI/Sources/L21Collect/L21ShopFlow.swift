@@ -197,6 +197,8 @@ final class L21ShopFlow: ObservableObject {
     /// The object stands on a table. Placing it is never a proof.
     func placedOnTable() { if case .seeking = phase { phase = .placed } }
     func seekAgain() { phase = .seeking(lowLight: false) }
+    /// 用相机找 on the code page: back to the camera.
+    func useCamera() { if case .code = phase { phase = .seeking(lowLight: false) } }
     func showStand() { if phase == .placed { phase = .stand(noAR: false) } }
     func backToShop() { if phase == .stand(noAR: false) { phase = .placed } }
     /// The code page. From the menu or the camera pages the line stays empty; after a position that could not be

@@ -130,6 +130,7 @@ private struct L21ShopPage: View {
     @State private var toast: String?
     @State private var cameraAsked = false
     @State private var arFailed = false
+    @State private var cameraDenied = false
     @State private var foundTick = 0
     @State private var taking = false
     #if canImport(CoreLocation)
@@ -231,7 +232,10 @@ private struct L21ShopPage: View {
         guard place == .find, !cameraAsked else { return }
         cameraAsked = true
         Task {
-            if await L21ShopDevice.cameraAccess() == .denied { flow.cameraRefused() }
+            if await L21ShopDevice.cameraAccess() == .denied {
+                cameraDenied = true
+                flow.cameraRefused()
+            }
         }
     }
 
@@ -551,6 +555,10 @@ private struct L21ShopPage: View {
         } bottom: {
             primary(flow.busy ? t("正在收下", "Collecting") : t("收下", "Collect"), enabled: flow.codeReady) {
                 Task { await flow.takeWithCode() }
+            }
+            // A way back for someone who opened the code by mistake, while the camera can still be used.
+            if place == .find, arActive, !cameraDenied {
+                textButton(t("用相机找", "Use the camera")) { flow.useCamera() }
             }
         }
     }
