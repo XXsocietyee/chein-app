@@ -94,7 +94,7 @@
   };
 
   P.page({
-    id: 'home2-c', title: '首页 C · 地图优先', area: '评审 · 设计 v2', route: null, nav: false, large: false, tabbar: true,
+    id: 'home2-c', title: '首页 C · 地图优先（exploration only · 仅探索）', area: '评审 · 设计 v2', route: null, nav: false, large: false, tabbar: true,
     states: ['normal', 'expanded', 'place', 'no-location', 'loading'],
     render: ({ state, params }) => {
       const full = state === 'expanded'; const place = state === 'place' ? (params.id || 'a1') : '';

@@ -215,10 +215,11 @@
 落下   spring(response: 0.22, dampingFraction: 0.50)  落地压扁 scaleY 0.82
 晕开   260ms easeOut  scale 1.3→1, blur 6→0, 旋转 −6°…6° 随机
 触感   落地 .heavy，晕开结束 .soft</div><div style="height:16px"></div>`, { foot: '同一个动作也用在印章册收集页和首页 B 的“出发 → 到达”。' })}`;
-      const sHomes = `<h2 class="${K}h2" id="dl2-homes">首页 · 三个方向</h2><p class="${K}lead">三种不同的结构，内容都来自小程序首页，游戏都只留一个入口。</p>${V.card([
-        V.row({ icon: 'spark', title: 'A · Lens 式', sub: '演示卡 + 卡下灰字 + 底部浮动搜索', on: { push: 'home2-a' } }),
-        V.row({ icon: 'bolt', title: 'B · 物流式', sub: '混排大标题 + 4 个快捷块 + 一张任务卡', on: { push: 'home2-b' } }),
-        V.row({ icon: 'map', title: 'C · 地图优先', sub: '全屏城市地图 + 吸附底部弹层', on: { push: 'home2-c' } }),
+      const sHomes = `<h2 class="${K}h2" id="dl2-homes">首页 · 三个方向</h2><p class="${K}lead">首页是小程序已有的页面，所以采用的是优化版（结构和顺序不变）。下面 A / B / C 三个方向只作探索参考；设计语言 v2 用在小程序里没有的新页面上。</p>${V.card([
+        V.row({ icon: 'check', title: '优化版 · 采用', sub: '小程序首页原结构 + v2 细节，三款游戏收进一个「玩法」行', on: { push: 'home2-opt' } }),
+        V.row({ icon: 'spark', title: 'A · Lens 式（仅探索）', sub: '演示卡 + 卡下灰字 + 底部浮动搜索', on: { push: 'home2-a' } }),
+        V.row({ icon: 'bolt', title: 'B · 物流式（仅探索）', sub: '混排大标题 + 4 个快捷块 + 一张任务卡', on: { push: 'home2-b' } }),
+        V.row({ icon: 'map', title: 'C · 地图优先（仅探索）', sub: '全屏城市地图 + 吸附底部弹层', on: { push: 'home2-c' } }),
       ].join(''), { foot: '游戏入口：A 在「更多」里的一个 2 宫格；B 是第 4 个快捷块；C 在底部弹层最后一行。' })}<div style="height:60px"></div>`;
       return `<div class="v2 v2-screen"><div class="v2-atmo"></div><div class="v2-sbar"></div><div class="v2-in">${head}${sDiag}${sArch}${sInv}${sMotif}${sPal}${sMot}${sHomes}</div></div>`;
     },

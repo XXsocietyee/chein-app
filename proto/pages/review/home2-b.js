@@ -38,7 +38,7 @@
   document.head.appendChild(css);
 
   P.page({
-    id: 'home2-b', title: '首页 B · 物流式', area: '评审 · 设计 v2', route: null, nav: false, large: false, tabbar: true,
+    id: 'home2-b', title: '首页 B · 物流式（exploration only · 仅探索）', area: '评审 · 设计 v2', route: null, nav: false, large: false, tabbar: true,
     states: ['normal', 'loading', 'signed-out', 'no-task'],
     render: ({ state }) => {
       const d = hs(); const out = state === 'signed-out';

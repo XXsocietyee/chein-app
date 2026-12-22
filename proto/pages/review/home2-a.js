@@ -67,7 +67,7 @@
   };
 
   P.page({
-    id: 'home2-a', title: '首页 A · Lens 式', area: '评审 · 设计 v2', route: null, nav: false, large: false, tabbar: true,
+    id: 'home2-a', title: '首页 A · Lens 式（exploration only · 仅探索）', area: '评审 · 设计 v2', route: null, nav: false, large: false, tabbar: true,
     states: ['normal', 'loading', 'signed-out'],
     render: ({ state }) => {
       const d = hs(); const out = state === 'signed-out';
