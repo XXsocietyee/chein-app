@@ -113102,13 +113102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original prepare result is not confirmed. The original identity is kept."
+            "value": "Not confirmed yet. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原准备结果尚未确认。保留原身份；原输入仍在本页时可明确继续原起草。"
+            "value": "准备结果待确认，填写的内容已保留。"
           }
         }
       }
@@ -146875,13 +146875,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use at most 100 characters; some symbols count as two. Your input is kept."
+            "value": "Use at most 100 characters; some symbols count as two. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最多100个字符，部分符号计为两个字符；已保留原输入。"
+            "value": "最多100个字符，部分符号计为两个字符；填写的内容已保留。"
           }
         }
       }
@@ -146891,13 +146891,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use at most 500 characters; some symbols count as two. Your input is kept."
+            "value": "Use at most 500 characters; some symbols count as two. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最多500个字符，部分符号计为两个字符；已保留原输入。"
+            "value": "最多500个字符，部分符号计为两个字符；填写的内容已保留。"
           }
         }
       }
@@ -169556,13 +169556,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy Original Request ID"
+            "value": "Copy reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复制原请求号"
+            "value": "复制编号"
           }
         }
       }
@@ -183027,13 +183027,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry sends the same question with its original request ID."
+            "value": "Submitting again sends the same question with the same reference number."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试会使用原请求编号发送同一条问题。"
+            "value": "重新提交会使用同一编号发送同一个问题。"
           }
         }
       }
@@ -210595,13 +210595,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unknown. Check the same request."
+            "value": "Not confirmed yet. Check the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，请查询原请求。"
+            "value": "结果待确认，请查询结果。"
           }
         }
       }
@@ -211270,13 +211270,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service result is unknown. Only this exact request can be retried; a new sample stays locked."
+            "value": "Not confirmed yet. Only the same request can be submitted again; a new sample stays locked."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务结果尚不确定。只能重试原请求，暂不能创建新样本。"
+            "value": "结果待确认。只能重新提交同一请求，暂不能创建新样本。"
           }
         }
       }
@@ -225675,13 +225675,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server may already be processing this request, and charges may still apply. Its result is unknown. Retry keeps the same request and question; no new send is started automatically."
+            "value": "This request may already be in progress, and charges may still apply. It isn't confirmed yet. Submitting again uses the same request and question; nothing is sent again automatically."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器可能已在处理此请求，仍可能产生费用，结果尚未确定。重试沿用原请求和问题，不会自动重新发送。"
+            "value": "请求可能已在处理中，仍可能产生费用，结果待确认。重新提交会使用同一请求和问题，不会自动重新发送。"
           }
         }
       }
@@ -358631,7 +358631,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止等待仅作用于本机，服务器可能已收到请求。确认重试将使用原请求编号，并不代表先前请求已撤销。"
+            "value": "停止等待仅作用于本机，店铺可能已收到请求。重新提交会使用同一编号，并不代表先前请求已撤销。"
           }
         }
       }
