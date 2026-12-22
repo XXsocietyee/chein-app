@@ -444,6 +444,10 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
     public let selfPlayPrice: Decimal?
     /// Server `platformPassCovered`. Missing stays false: this order is not treated as ¥0.
     public let platformPassCovered: Bool
+    /// Server `platformPassIncluded`: a pass opens this route, whether or not this member has one. Missing means false.
+    public let platformPassIncluded: Bool
+    /// Server `contactlessStart`: this member can start now without name and phone. Missing means false.
+    public let contactlessStart: Bool
     public let merchantCount: Int?
     public let isOwner: Bool
     /// `contentPublisherName`, else `clubName`. Avatar only for a MEMBER publisher (`umsMember.avatar`).
@@ -519,6 +523,8 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
         selfPlay = c.int("selfPlay")
         selfPlayPrice = c.money("selfPlayPrice")
         platformPassCovered = c.flag("platformPassCovered")
+        platformPassIncluded = c.flag("platformPassIncluded")
+        contactlessStart = c.flag("contactlessStart")
         merchantCount = c.int("registrationMerchantCount")
         isOwner = c.flag("isOwner")
         contentPublisherType = c.text("contentPublisherType")
