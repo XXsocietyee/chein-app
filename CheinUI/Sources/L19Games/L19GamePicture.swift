@@ -296,6 +296,13 @@ enum L19GamePicture {
             pending = null;
             clearTimeout(job.timer);
             try { restore(job); } catch (e) {}
+            // An answer that comes while the app has paused the game (L19GamePause) finishes the tap after it goes on:
+            // the pause script holds setTimeout, so the game's own step never runs in a paused page.
+            var keep = window.__cheinKeep;
+            if (keep && keep.paused) { setTimeout(function () { replay(job, answered); }, 0); return; }
+            replay(job, answered);
+        }
+        function replay(job, answered) {
             if (answered && job.after) { try { job.after(); } catch (e) {} }
             if (!job.button) return;
             replaying = true;
