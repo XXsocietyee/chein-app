@@ -552,7 +552,10 @@ extension MPParityRoute {
         case CheinSessionPage.externalGameImport:
             // QA-175 (owner #16 / #50): 导入游戏 from the publish menu / 我的模板 — link, QR or package file, 提交审核, 我的提交.
             // A form that was open when the session expired stays, with what was typed (`ExpiredPageHold`).
-            if session.account == nil && !(openedSignedIn && session.expiredPages.isHeld) {
+            // Owner 2026-12-22 (#823): hidden in the App Store build; a direct call does not open the form either.
+            if !CheinSessionPage.gameImportLive {
+                CheinUnavailable()
+            } else if session.account == nil && !(openedSignedIn && session.expiredPages.isHeld) {
                 NativeLoginHost(session: session)
             } else {
                 PlayerGameImport(session: session)

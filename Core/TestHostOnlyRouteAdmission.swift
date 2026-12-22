@@ -10,8 +10,8 @@ import Foundation
 ///
 /// Release route review 12-22: every route here that chengyin `origin/master` serves moved to
 /// `ReleaseReviewedRouteAdmission`, which Release admits (publish-status, the QA round 13 signed-in routes, the
-/// signed-in community reads). What stays is what master does not serve, plus the guest community read (owner decision
-/// #15 names the TEST host). `Tests/ContractChecks/check_release_routes.py` fails when master starts serving an entry here.
+/// signed-in community reads, and the five `@Anonymous` guest reads). What stays is what master does not serve, plus the
+/// guest read of the other community GETs (owner decision #15 names the TEST host). `Tests/ContractChecks/check_release_routes.py` fails when master starts serving an entry here.
 public enum TestHostOnlyRouteAdmission {
     /// Not on chengyin master (no `edit-requests` mapping in any controller; `.missing` in the route table).
     public static let rawPaths: [String] = [

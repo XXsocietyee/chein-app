@@ -165,16 +165,26 @@ import Core
         XCTAssertEqual(wire.requests.count, 3)
     }
 
+    /// Coordinator 2026-12-22 (#823; name kept for the CI manifest): without the TEST host a guest reads exactly the five
+    /// `@Anonymous` community routes; the member-only reads and every write stay closed, and a wrong token is refused.
     func testWithoutTheTestHostTheGuestFeedStaysClosed() async throws {
         TestHostOnlyRouteAdmission.testHostActive = false
         let wire = Wire()
         let transport = try shippedChinaComposition(wire: wire).transport()
         transport.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil, viewerRevision: 1) }
-        do {
-            _ = try await transport.send(try feedRequest(token: nil))
-            XCTFail("production keeps the guest feed behind its own gates")
-        } catch {}
-        XCTAssertTrue(wire.requests.isEmpty)
+        _ = try await transport.send(try feedRequest(token: nil))
+        for entry in ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes {
+            _ = try await transport.send(try reviewedRequest(entry, token: nil))
+        }
+        XCTAssertEqual(wire.requests.count, 1 + ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes.count)
+        XCTAssertTrue(wire.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+        for entry in ["GET /api/v1/community/me/posts", "GET /api/v1/community/drafts", "GET /api/v1/community/notifications",
+                      "POST /api/v1/community/reports"] {
+            do { _ = try await transport.send(try reviewedRequest(entry, token: nil)); XCTFail(entry) } catch {}
+        }
+        transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
+        do { _ = try await transport.send(try feedRequest(token: "someone-else")); XCTFail("a wrong token stays refused") } catch {}
+        XCTAssertEqual(wire.requests.count, 1 + ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes.count)
     }
 
     // MARK: Release route review 12-22

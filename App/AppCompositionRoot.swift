@@ -2710,6 +2710,15 @@ extension KeychainTokenStore: AppTokenStorage {}
            ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) {
             return try await sendSignedInRoute(request)
         }
+        // Coordinator 2026-12-22 (#823): a guest reads the five `@Anonymous` community routes; no Authorization is sent at all.
+        if deployment.regional.market == .china, deployment.productionGatesEnabled,
+           ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(request, baseURL: api.baseURL) {
+            guard let captured = current() else { throw CancellationError() }
+            try Task.checkCancellation()
+            let result = try await underlying.send(request)
+            guard current() == captured else { throw CancellationError() }
+            return result
+        }
         let selectedArea = manualMapSelection?.snapshot
         let manualRead = selectedArea.flatMap { ManualMapReadRoute(request: request, baseURL: api.baseURL, area: $0.area) }
         let publicLayers = selectedArea.map { Self.acceptsPublicLayers(request, baseURL: api.baseURL, area: $0.area) } ?? false

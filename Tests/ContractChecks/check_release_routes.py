@@ -207,7 +207,9 @@ def test_only_routes(root):
 def reviewed_routes(root):
     text = (root / REVIEWED).read_text()
     routes = [('*', normalize(p)) for p in swift_list(text, 'rawPaths')]
-    for name in ('signedInRawRoutes', 'communityReadRawRoutes'):
+    for name in ('signedInRawRoutes', 'communityReadRawRoutes', 'guestCommunityReadRawRoutes'):
+        if name == 'guestCommunityReadRawRoutes' and name not in text:
+            continue
         for entry in swift_list(text, name):
             method, path = entry.split(' ', 1)
             routes.append((method, normalize(path)))
