@@ -140,4 +140,21 @@ import CheinRoute
         XCTAssertFalse(JourneySeatTokenFormat.isInvalidLinkRefusal(nil))
         XCTAssertFalse(JourneySeatTokenFormat.isInvalidLinkRefusal(""))
     }
+
+    // MARK: QA-227
+
+    func testShellDrawsTheOfflineBannerOnlyWhenNoStackDrawsItUnderItsBar() {
+        XCTAssertTrue(OfflineCapsuleInset.shellShowsBanner(offline: true, stackShowsBanner: false))
+        XCTAssertFalse(OfflineCapsuleInset.shellShowsBanner(offline: true, stackShowsBanner: true))
+        XCTAssertFalse(OfflineCapsuleInset.shellShowsBanner(offline: false, stackShowsBanner: false))
+        XCTAssertFalse(OfflineCapsuleInset.shellShowsBanner(offline: false, stackShowsBanner: true))
+    }
+
+    func testStackBannerPreferenceIsAnyStackOnScreen() {
+        var value = CheinStackShowsTopBanner.defaultValue
+        XCTAssertFalse(value)
+        CheinStackShowsTopBanner.reduce(value: &value) { true }
+        CheinStackShowsTopBanner.reduce(value: &value) { false }
+        XCTAssertTrue(value)
+    }
 }
