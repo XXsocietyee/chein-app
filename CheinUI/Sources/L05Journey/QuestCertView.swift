@@ -637,7 +637,7 @@ struct QuestCertStubs: View {
             case .signedOut: await store.load()
             case .alreadyKept, .unconfirmed:
                 l05.notice(QuestCertCopy.unconfirmed)
-                await store.load()
+                await store.reread(card.id)
             }
         }
     }
@@ -667,6 +667,7 @@ struct QuestCertShow: View {
     let cardID: UUID
     let seed: String
     @State private var seeded = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
 
@@ -677,7 +678,11 @@ struct QuestCertShow: View {
                     page(card, now: context.date)
                 }
             } else {
-                ContentUnavailableView(QuestCertCopy.failed.text(lang), systemImage: "exclamationmark.triangle")
+                ContentUnavailableView {
+                    Label(QuestCertCopy.failed.text(lang), systemImage: "exclamationmark.triangle")
+                } actions: {
+                    Button(QuestCertCopy.back.text(lang)) { dismiss() }.buttonStyle(.cheinPrimary)
+                }
             }
         }
         .task {
@@ -786,13 +791,16 @@ struct QuestCertShow: View {
         }
     }
 
+    /// After a link action that was not confirmed, read this one card again: reloading the list would drop the
+    /// older pages, and a card from page 2 would then have nothing to show.
     private func act(_ write: () async -> QuestCertStore.Outcome) async {
         switch await write() {
         case .done: break
         case .notOpen: l05.notice(QuestCertCopy.notOpen)
-        case .signedOut, .alreadyKept, .unconfirmed:
+        case .signedOut: await store.load()
+        case .alreadyKept, .unconfirmed:
             l05.notice(QuestCertCopy.unconfirmed)
-            await store.load()
+            await store.reread(cardID)
         }
     }
 }

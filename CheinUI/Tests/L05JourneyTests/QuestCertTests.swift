@@ -311,3 +311,47 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(QuestCertFinishPhase.after(.signedOut) == .signedOut)
     #expect(QuestCertFinishPhase.after(.notOpen) == .notOpen)
 }
+
+#if DEBUG
+@MainActor @Test func questCertFailedLinkActionRereadsOneCard() async throws {
+    let now = Date()
+    let ms = QuestCertRules.millis(now)
+    let first = (0..<20).map { card(savedAt: ms - 1_000 - Int64($0)) }
+    let older = card(savedAt: ms - 100_000)
+    let source = QuestCertScripted()
+    let store = QuestCertStore(source: source, labels: labels())
+    source.replies = [.page(QuestCertPage(items: first, hasMore: true))]
+    await store.load()
+    source.replies = [.page(QuestCertPage(items: [older]))]
+    #expect(await store.loadOlder())
+    #expect(store.cards.count == 21)
+
+    // the share of the page-2 card is not confirmed: read that card again, keep both pages
+    source.replies = [.failed]
+    #expect(await store.share(older) == .unconfirmed)
+    let opened = QuestCertCard(cardId: older.id, stages: older.stages, partners: older.partners, decisions: older.decisions,
+                               savedAt: older.savedAt, shareVersion: UUID(), shareExpiresAt: ms + 86_400_000)
+    source.replies = [.page(QuestCertPage(items: [opened]))]
+    #expect(await store.reread(older.id))
+    #expect(source.routes.last == .read(older.id))
+    #expect(store.cards.count == 21)
+    #expect(store.card(older.id) == opened)
+    #expect(store.link == nil) // no token came back, so nothing to send
+
+    // a failed read-back leaves what is shown
+    source.replies = [.failed]
+    #expect(await store.reread(older.id) == false)
+    #expect(store.card(older.id) == opened && store.cards.count == 21)
+
+    // another card's reply is refused
+    source.replies = [.page(QuestCertPage(items: [first[0]]))]
+    #expect(await store.reread(older.id) == false)
+    #expect(store.card(older.id) == opened)
+
+    // gone on the server: only that card leaves
+    source.replies = [.missing]
+    #expect(await store.reread(older.id))
+    #expect(store.cards == first)
+    #expect(source.routes.filter { $0 == .list(before: nil) }.count == 1) // the first page was never asked for again
+}
+#endif

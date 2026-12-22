@@ -199,6 +199,24 @@ final class QuestCertStore: ObservableObject {
 
     func card(_ id: UUID) -> QuestCertCard? { cards.first { $0.id == id } }
 
+    /// Reads one card again after a write that could not be confirmed, keeping every page already loaded.
+    /// An authenticated "missing" means the card is gone; any other failure leaves what is shown unchanged.
+    @discardableResult
+    func reread(_ id: UUID) async -> Bool {
+        let reply = await source.call(.read(id))
+        if case .missing = reply {
+            cards.removeAll { $0.id == id }
+            labels.set(nil, for: id)
+            if link?.cardID == id { link = nil }
+            revoked.remove(id)
+            return true
+        }
+        guard let fresh = ok(reply, .read(id))?.items.first, card(id).map({ fresh.sameRun(as: $0) }) ?? false else { return false }
+        replace(fresh)
+        if let link, link.cardID == id, link.version != fresh.shareVersion { self.link = nil }
+        return true
+    }
+
     private func replace(_ card: QuestCertCard) {
         if let index = cards.firstIndex(where: { $0.id == card.id }) { cards[index] = card }
     }
