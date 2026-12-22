@@ -25,7 +25,9 @@ public enum RePoint10Routes {
             gap("/api/topic/edit-requests/read"), gap("/api/topic/edit-requests/resume-post-processing"),
             gap("/api/topic/edit-requests/submit"), gap("/api/topic/module-preflight"),
             gap("/api/us/auth/apple/challenges"), gap("/api/us/auth/session"),
-            gap("/api/user/follow-list"), gap("/api/welcome-screen/get"),
+            // Release route review 12-22 b: chengyin master d498bc17 (server #438) serves GET /api/user/follow-list
+            // (ApiUmsMemberController), so it is no gap and left this table.
+            gap("/api/welcome-screen/get"),
             gap("/api/workshop/creator/pending-packages"), gap("/api/workshop/creator/public-theme-use"),
             gap("/api/workshop/owned"), gap("/api/workshop/owned/detail"), gap("/api/workshop/owned/list"),
             gap("/api/workshop/owned/package"),
