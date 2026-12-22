@@ -43,6 +43,9 @@ jobs:
       - name: Members declared twice
         if: ${{ !cancelled() }}
         run: python3 Tests/ContractChecks/check_duplicate_members.py
+      - name: Test lines the Swift Testing macros refuse to compile
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_expect_traps.py
       - name: Native-rules and default-styling ratchets (counts only go down)
         if: ${{ !cancelled() }}
         run: |
