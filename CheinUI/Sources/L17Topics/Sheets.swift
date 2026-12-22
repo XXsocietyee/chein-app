@@ -570,7 +570,6 @@ private struct L17Chrome: ViewModifier {
             .overlay { L17StageHost(session: $session) }
             .cheinShareSheet(item: pageShare) { share in
                 L17StageShare(text: share.text, friend: share.friend, session: $session)
-                    .background(CheinColor.ground)
             }
     }
 
