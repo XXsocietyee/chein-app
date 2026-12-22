@@ -43,6 +43,8 @@ jobs:
       - name: Members declared twice
         if: ${{ !cancelled() }}
         run: python3 Tests/ContractChecks/check_duplicate_members.py
+      - name: Types used without importing their module
+        run: python3 -B Tests/ContractChecks/check_module_imports.py
       - name: Test lines the Swift Testing macros refuse to compile
         if: ${{ !cancelled() }}
         run: python3 -B Tests/ContractChecks/check_expect_traps.py
