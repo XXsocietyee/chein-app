@@ -500,6 +500,7 @@
         "QA201LiveEventDetailTests",
         "QA206RoamNearbyTests",
         "QuestLiveActivityComponentsTests",
+        "QuestLiveActivityRunPolicyTests",
         "QuestPlanActivityAndChecklistTests",
         "QuestifyProgressiveBlurArtworkTests",
         "QuickPublishingJourneyOwnerTests",

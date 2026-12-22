@@ -512,6 +512,7 @@
         "QA206RoamNearbyTests",
         "QA218PassesNotSoldTests",
         "QuestLiveActivityMappingTests",
+        "QuestLiveActivityRunPolicyTests",
         "QuestLiveActivityUpdateBudgetTests",
         "QuestifyProgressiveBlurArtworkTests",
         "QuickPublishingJourneyOwnerTests",

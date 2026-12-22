@@ -503,6 +503,7 @@
         "QA218PassesNotSoldTests",
         "QuestLiveActivityComponentsTests",
         "QuestLiveActivityMappingTests",
+        "QuestLiveActivityRunPolicyTests",
         "QuestLiveActivityUpdateBudgetTests",
         "QuestPlanActivityAndChecklistTests",
         "QuestifyProgressiveBlurArtworkTests",
