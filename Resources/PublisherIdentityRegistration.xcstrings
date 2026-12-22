@@ -313,13 +313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This independent status doesn't confirm the original request receipt. Its uncertainty marker is retained."
+            "value": "This status doesn’t confirm the request result. The unconfirmed record is kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此独立状态不代表原请求回执，原不确定记录仍保留。"
+            "value": "此状态不代表请求结果，待确认的记录仍保留。"
           }
         }
       }

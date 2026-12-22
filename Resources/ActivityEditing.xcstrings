@@ -188,7 +188,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，原请求保持锁定。"
+            "value": "结果待确认，确认前暂不能编辑。"
           }
         }
       }

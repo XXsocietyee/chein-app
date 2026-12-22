@@ -571,13 +571,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An earlier appeal is not bound to its original request number. Check the platform review record below."
+            "value": "An earlier appeal has no reference number. Check the platform review record below."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "历史申诉未绑定原请求号，保留说明；请核对下方平台审核记录。"
+            "value": "之前的申诉没有编号，说明已保留；请查看下方平台审核记录。"
           }
         }
       }
@@ -1251,13 +1251,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request's result isn't back yet. The same request is kept and won't be resent."
+            "value": "Not confirmed yet. The reference number is kept and it won't be resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未取得原请求结果，保留原号，不重新提交"
+            "value": "结果待确认，编号已保留，不会重复提交"
           }
         }
       }
