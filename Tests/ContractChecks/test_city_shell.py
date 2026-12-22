@@ -82,6 +82,14 @@ class CityShell(unittest.TestCase):
         for word in ['evaluateJavaScript', 'WKUserScript', 'loadFileURL', 'proto/games']:
             self.assertNotIn(word, code(PAGER) + code(ROUTE))
 
+    def test_the_story_probe_only_reads(self):
+        probe = code('CheinUI/Sources/L19Games/L19CityStoryProbe.swift')
+        page = re.search(r'static let call = #"""\n([\s\S]*?)\n {4}"""#', probe).group(1)
+        # no assignment to anything of the page, and none of the texts the player has not reached
+        self.assertNotRegex(page, r'\bS(\.\w+|\[[^\]]*\])*\s*(=[^=]|\+\+|--|\+=)')
+        for word in ['answer', 'clue', 'povs', 'right', 'wrong', 'photos', 'notes', 'choices', 'persona', 'localStorage', 'fetch(', 'postMessage']:
+            self.assertNotIn(word, page)
+
     def test_no_claim_of_presence_without_a_source(self):
         for word in ['在线', '已读', '已定位', 'Online']:
             self.assertNotIn(word, code(PAGER) + code(ROUTE))

@@ -27,11 +27,14 @@ public final class CheinCityShell: ObservableObject {
         /// `orienteering` or `orient-world`.
         public let pageID: String
         public let lang: CheinLang
+        /// Where the player is in the story, as last read when the screen changed; nil until a story runs.
+        public let story: CheinCityStory?
         public let show: @MainActor (Screen) -> Void
 
-        public init(pageID: String, lang: CheinLang, show: @escaping @MainActor (Screen) -> Void) {
+        public init(pageID: String, lang: CheinLang, story: CheinCityStory? = nil, show: @escaping @MainActor (Screen) -> Void) {
             self.pageID = pageID
             self.lang = lang
+            self.story = story
             self.show = show
         }
     }

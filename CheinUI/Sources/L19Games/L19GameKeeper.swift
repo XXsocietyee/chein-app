@@ -194,6 +194,14 @@ final class L19GameKeeper {
         pause(web)
     }
 
+    /// Reads where the player is in the story, for the screens beside it. Works while the page is paused.
+    func readStory(_ done: @escaping @MainActor (CheinCityStory?) -> Void) {
+        guard let entry = kept, entry.onScreen, CheinCityShellRules.hosts(entry.pageID) else { return done(nil) }
+        entry.web.evaluateJavaScript(L19CityStoryProbe.call) { answer, _ in
+            MainActor.assumeIsolated { done(CheinCityStory.read(answer)) }
+        }
+    }
+
     /// Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.
     private func pause(_ web: WKWebView) {
         web.evaluateJavaScript(L19GamePause.pauseCall, completionHandler: nil)

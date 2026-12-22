@@ -69,3 +69,17 @@ import SwiftUI
     #expect(touch(5, 4, 30) == .game)
     #expect(touch(390, 9, 0) == .game)
 }
+
+@Test func theStoryIsReadOnlyWhenItIsComplete() {
+    let good = """
+    {"themeID":"1","themeName":"A","chapter":"B","stopsDone":2,"stopsTotal":5,"nextStop":"C","character":"D","opening":"E","questions":["q"],"replies":["r"]}
+    """
+    #expect(CheinCityStory.read(good)?.stopsDone == 2)
+    #expect(CheinCityStory.read(good)?.nextStop == "C")
+    #expect(CheinCityStory.read(good.replacingOccurrences(of: "\"C\"", with: "null"))?.nextStop == nil)
+    // no story running, another type, a count that cannot be, a missing name
+    #expect(CheinCityStory.read(nil) == nil)
+    #expect(CheinCityStory.read(7) == nil)
+    #expect(CheinCityStory.read(good.replacingOccurrences(of: ":2,", with: ":9,")) == nil)
+    #expect(CheinCityStory.read(good.replacingOccurrences(of: "\"D\"", with: "\"\"")) == nil)
+}

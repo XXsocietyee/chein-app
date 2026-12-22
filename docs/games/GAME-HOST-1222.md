@@ -110,6 +110,11 @@ Waits for #614 (usage records only with consent). Do not add any counting before
   of its pieces recover from a cancelled touch.
 - The game pauses when another screen has settled (the G3 pause) and goes on when Story is back. The phone may dim meanwhile.
   Closing from any screen keeps the game paused. A page that finishes loading behind another screen is paused as well.
+- An edge swipe off Story exists behind `CheinCityShell.shared.storyEdgeSwipe` (off). A touch from the outer 20 pt is held back
+  from the game until it is a sideways move inward (then the screen changes and the game never hears of it) or anything else
+  (then the game gets it from its beginning).
+- `Visit.story` tells the side screens where the player is: theme, chapter, stops done, next stop, the character and its lines.
+  It is read from the page when the screen changes, and never holds answers, clues or later chapters. Nothing is stored.
 - The game starts below the bar, like Monopoly and Mist, so its own title row stays visible. The keyboard never resizes it.
 - "In this game now" needs a source from the server. Until one exists the screens show members, never 在线.
 - To check on an iPhone: the web page is not reloaded when the screen changes, sound stops and returns, the title row is free

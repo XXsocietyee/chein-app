@@ -75,6 +75,7 @@ struct L19GameShell: View {
     /// City Orienteering only: 消息 · 故事 · 宠物 (CheinCityShell). Every visit starts on the game.
     @ObservedObject private var city = CheinCityShell.shared
     @State private var screen: CheinCityShell.Screen = .story
+    @State private var story: CheinCityStory?
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -154,13 +155,14 @@ struct L19GameShell: View {
     @ViewBuilder private var stage: some View {
         #if os(iOS)
         if let slots {
-            let visit = CheinCityShell.Visit(pageID: model.pageID, lang: lang, show: { screen = $0 })
+            let visit = CheinCityShell.Visit(pageID: model.pageID, lang: lang, story: story, show: { screen = $0 })
             L19CityPager(
                 screen: $screen, messages: slots.messages(visit), story: AnyView(game), pet: slots.pet(visit),
                 animated: !reduceMotion, edgeSwipe: city.storyEdgeSwipe, onSettled: settled
             )
             .ignoresSafeArea()
             .modifier(L19CityBar(screen: $screen, channel: slots.channel?(visit)))
+            .onChange(of: screen) { readStory() }
         } else {
             game
         }
@@ -177,6 +179,13 @@ struct L19GameShell: View {
         } else {
             L19GameKeeper.shared.cover()
         }
+        #endif
+        readStory()
+    }
+
+    private func readStory() {
+        #if canImport(WebKit)
+        L19GameKeeper.shared.readStory { story = $0 }
         #endif
     }
 
