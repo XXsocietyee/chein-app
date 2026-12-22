@@ -253,6 +253,7 @@ enum L20I18N {
         "定位不准": "Location is off",
         "定位精度": "Location accuracy",
         "实在解不出，揭示答案": "Really stuck? Reveal the answer",
+        "实线是全队的足迹，虚线是你的。林野离站 240 m。": "The solid line is the team's trail and the dashed line is yours. Lin Ye is 240 m from the stop.",
         "家已体验": " tried",
         "对了": "Correct",
         "对准站点的城瘾码": "Aim at the stop's Chein code",
@@ -824,6 +825,5 @@ enum L20I18N {
         "风化": "Weathered",
         "高": "High",
         "黄浦区中山南路 505 号": "505 Zhongshan South Road, Huangpu District",
-        "黄线是全队的足迹，绿线是你的。林野离站 240 m。": "Yellow is the team's trail and green is yours. Lin Ye is 240 m from the stop.",
     ]
 }
