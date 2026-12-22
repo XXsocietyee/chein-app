@@ -163,4 +163,26 @@ final class PlayContractTests: XCTestCase {
         let none = try decodeResult(#"{"nodes":[{"nodeId":7,"options":{"A":null,"B":null}}]}"#)
         XCTAssertNil(none.nodes.first?.options)
     }
+    /// TEST seed labels stay off the station title and lead; the hook is the player-facing line.
+    func testSeedLabelsStayHiddenBehindTheHook() throws {
+        let node = try XCTUnwrap(decodeResult(#"{"nodes":[{"nodeId":7,"name":"E2E 站点：qa_pick","description":"E2E 站点：qa_pick","hookText":"石碑上的图案象征什么？"}]}"#).nodes.first)
+        XCTAssertEqual(node.playerName, "石碑上的图案象征什么？")
+        XCTAssertEqual(node.playerLead, "石碑上的图案象征什么？")
+        XCTAssertNil(node.playerDescription)
+        let plain = try XCTUnwrap(decodeResult(#"{"nodes":[{"nodeId":8,"name":"钟楼","description":"走到钟楼下。"}]}"#).nodes.first)
+        XCTAssertEqual(plain.playerName, "钟楼")
+        XCTAssertEqual(plain.playerLead, "走到钟楼下。")
+    }
+    /// Journal, evidence and photos use the same player-facing title, so a seed label never reappears after the station.
+    func testSeedLabelsStayOffJournalEvidenceAndPhotos() throws {
+        let snapshot = try makeSnapshot(node: #"{"nodeId":7,"name":"E2E 站点：qa_pick","description":"E2E 站点：qa_pick","hookText":"石碑上的图案象征什么？","done":true,"feedbackText":"对了","passText":"石碑是城门","picUrl":"https://a.example/7.jpg"}"#)
+        let rows = PlayJournal.rows(in: snapshot)
+        XCTAssertEqual(rows.map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertEqual(rows.first?.excerpt, "石碑上的图案象征什么？")
+        XCTAssertEqual(rows.first?.story, "石碑上的图案象征什么？")
+        XCTAssertEqual(PlayRunKeepsakes.evidence(in: snapshot).map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertEqual(PlayRunKeepsakes.passTextEvidence(in: snapshot).map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertEqual(PlayRunKeepsakes.photos(in: snapshot).map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertFalse(rows.contains { PlayNode.isSeedLabel($0.title) || PlayNode.isSeedLabel($0.excerpt) || PlayNode.isSeedLabel($0.story) })
+    }
 }

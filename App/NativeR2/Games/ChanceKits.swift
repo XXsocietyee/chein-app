@@ -689,7 +689,7 @@ private struct ChanceDie: View {
     var body: some View {
         Group {
             JourneyRoleViewSection(model: model.roleContent)
-            if model.visible, let problem = model.problem {
+            if model.visible, !model.waitingForTeam, let problem = model.problem {
                 Section {
                     // MP `g-kicker`: 检定 · {skill} (检定 alone without a skill).
                     (problem.skill.isEmpty ? Text("journey.check.kickerPlain") : Text("journey.check.kicker \(problem.skill)"))

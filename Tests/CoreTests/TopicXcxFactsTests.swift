@@ -18,6 +18,13 @@ final class TopicXcxFactsTests: XCTestCase {
         XCTAssertEqual(TopicXcxFacts.statBar(try topic(["totalTime": 7200])), [.hours(text: "2+")])
     }
 
+    /// r17-L31: the official routes' mileages (docs/contracts/route-pacing.v1.json) print the same digits as the mini program.
+    func testMileageTextMatchesMiniProgram() throws {
+        let cases: [(Double, String)] = [(0.85, "0.85"), (0.45, "0.45"), (0.95, "0.95"), (3.9, "3.9"), (2.1, "2.1"), (4.77, "4.77"), (2, "2")]
+        for (km, text) in cases { XCTAssertEqual(TopicXcxFacts.mileageText(km), text) }
+        XCTAssertEqual(TopicXcxFacts.statBar(try topic(["totalMileage": 0.85])), [.mileage(text: "0.85")])
+    }
+
     func testDurationMatchesFormatTimeToChinese() {
         XCTAssertEqual(TopicXcxFacts.duration(seconds: nil), .zero)
         XCTAssertEqual(TopicXcxFacts.duration(seconds: 30), .underMinute)

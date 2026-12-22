@@ -29,6 +29,8 @@ struct ClubArrivalInvite: Equatable {
     var went: Int?
     /// Signed out (the link can be forwarded): only the number, no faces, and the row does not open the names.
     var signedIn: Bool = true
+    /// 看相册 under an ended event (batch 10, meetup-album): only when there is an album source.
+    var album: Bool = false
     /// Where 我去 is answered; the terms line shows only when it is this page.
     var replyPlace: ClubArrivalReplyPlace = .here
     /// The text the system share sheet sends (title and the existing share link).
@@ -36,7 +38,7 @@ struct ClubArrivalInvite: Equatable {
 }
 
 enum ClubArrivalInviteAction: Equatable {
-    case going, pay, undo, queue, unqueue, calendar, maps, guests, next, login
+    case going, pay, undo, queue, unqueue, calendar, maps, guests, next, login, album
 }
 
 struct ClubArrivalInvitationView: View {
@@ -233,6 +235,11 @@ struct ClubArrivalInvitationView: View {
             }
             if invite.over != nil {
                 primary(CheinCopy(zh: "看下一场", en: "See the next one"), .next)
+                if invite.over == .ended && invite.album {
+                    Button { act(.album) } label: { Text(CheinCopy(zh: "看相册", en: "View album").text(lang)) }
+                        .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+                        .padding(.top, 9)
+                }
                 foot(invite.over == .ended ? CheinCopy(zh: "这场已经结束", en: "This event has ended") : CheinCopy(zh: "已付的钱原路退回", en: "Payments go back the way they came"))
             } else if rsvp.mine {
                 HStack(spacing: 9) {

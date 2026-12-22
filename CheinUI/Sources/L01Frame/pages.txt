@@ -10,6 +10,7 @@ onb-hero
 onb-location
 onb-stamp
 onb-account
+invite-resume
 impact-month
 impact-memory
 safety-share

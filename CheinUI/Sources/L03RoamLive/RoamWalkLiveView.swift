@@ -172,6 +172,8 @@ struct L03WalkLivePage: View {
             presenceWanted = model.snap.presenceOn
         }
         .onDisappear { model.unbind() }
+        .onAppear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": true]) }
+        .onDisappear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": false]) }
         .onChange(of: scenePhase) { _, value in
             // QA-108: `.inactive` (permission alert, Control Center, app switcher peek) is not leaving the walk;
             // only `.background` is (mini-program onHide). Pausing on `.inactive` stopped the walk seconds after 继续漫游.
@@ -272,6 +274,7 @@ struct L03WalkLivePage: View {
                 }
                 .buttonStyle(L03PressStyle())
             }
+            if L03WalkWire.map != nil { L03FogLayersButton() } // ui-1 fog-memory: 地图显示 (L03FogMemory.swift)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -378,7 +381,7 @@ struct L03WalkLivePage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -395,7 +398,7 @@ struct L03WalkLivePage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .disabled(presenceBusy)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)

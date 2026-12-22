@@ -778,8 +778,8 @@ struct L02SNToggleCell: View {
             L02SNCellText(title: title, sub: sub)
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
-                // a1-skin-1219f.js `.toggle.on{background:#34C759}`: the kit's green disc token.
-                .tint(CheinPaper.discGreen)
+                // a1-skin-1219f.js `.toggle.on`: the kit switch (grey `switchOn` track since U10, the white knob stays visible).
+                .toggleStyle(CheinToggleStyle())
                 .allowsHitTesting(!locked)
                 .opacity(locked ? 0.45 : 1)
         }

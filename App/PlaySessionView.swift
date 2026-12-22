@@ -107,6 +107,14 @@ struct PlaySessionView: View {
                     if let total = snapshot.result.total, let done = snapshot.displayedDoneCount, total > 0 {
                         ProgressView(value: Double(min(done, total)), total: Double(total)).accessibilityHidden(true)
                         LabeledContent("play.progress") { Text(verbatim: "\(done) / \(total)").cyText(.numericBody).monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: done)) \(String(describing: total))")) }
+                        // c1-IMPROVE-4: MP 剩余路程 (straight-line, so "about").
+                        if let meters = PlayRemainingRoute.meters(in: snapshot) {
+                            LabeledContent("play.remaining") {
+                                Text(Measurement(value: meters, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)))
+                                    .cyText(.numericBody).monospacedDigit()
+                            }
+                            .accessibilityIdentifier("play.remaining")
+                        }
                     } else {
                         // UNKNOWN progress is the em dash (PlayIndexPageReadiness.unknownMark), not a sentence or 0/0.
                         LabeledContent("play.progress") {
@@ -143,7 +151,7 @@ struct PlaySessionView: View {
                                 Image(systemName: snapshot.isDone(node) ? "checkmark.circle.fill" : snapshot.isLocked(node) ? (node.weatherLocked == true ? "cloud.rain.circle" : "lock.circle") : "circle")
                                     .font(.title3).foregroundStyle(snapshot.isDone(node) ? CYColor.successText : (snapshot.isLocked(node) && node.weatherLocked == true) ? CYColor.warningText : CYColor.textTertiary)
                                 VStack(alignment: .leading, spacing: 5) {
-                                    if let name = node.name, !name.isEmpty { Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
+                                    if let name = node.playerName, !name.isEmpty { Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
                                     else { Text("play.node.untitled").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
                                     if let chapterID = node.chapterID, let chapter = snapshot.result.chapters.first(where: { $0.id == chapterID }),
                                        let name = chapter.name, !name.isEmpty {

@@ -1285,12 +1285,12 @@ struct WidgetsGalleryPage: View {
             } else if symbol == "hexagon.fill" {
                 // `logo(34)`: the 城瘾 app icon carries the real mark
                 L01HomeLogo()
-                    .fill(appInk(tint), style: FillStyle(eoFill: true))
+                    .fill(appInk(tint, symbol: symbol), style: FillStyle(eoFill: true))
                     .frame(width: 34, height: 34)
             } else {
                 Image(systemName: symbol)
                     .font(.chein(.title1))
-                    .foregroundStyle(appInk(tint))
+                    .foregroundStyle(appInk(tint, symbol: symbol))
             }
         }
         .frame(width: size, height: size)
@@ -1316,13 +1316,16 @@ struct WidgetsGalleryPage: View {
         }
     }
 
-    private func appInk(_ tint: Color) -> Color {
+    /// Decided by the app's symbol, not by comparing tints: since U10 `success`, `accent` and `textPrimary` are the same
+    /// white, so a tint comparison sent every white app (Safari too) to the Maps green.
+    private func appInk(_ tint: Color, symbol: String) -> Color {
         if look.glassy { return look.ink }
-        if tint == CheinColor.success { return CheinColor.wgMapsInk }
-        if tint == CheinColor.textSecondary { return CheinColor.wgCamInk }
-        if tint == CheinColor.textSecondary { return CheinColor.textPrimary.opacity(0.85) }
-        if tint == CheinColor.accent { return CheinColor.textPrimary }
-        return tint
+        switch symbol {
+        case "map.fill", "phone.fill", "message.fill": return CheinColor.wgMapsInk
+        case "camera.fill": return CheinColor.wgCamInk
+        case "hexagon.fill", "cloud.sun.fill", "safari.fill": return CheinColor.textPrimary
+        default: return tint
+        }
     }
 
     private var dock: some View {
@@ -1624,7 +1627,7 @@ struct WidgetsGalleryPage: View {
                     set: { next in withAnimation(reduce ? nil : CheinMotion.push) { session.standbyNight = next } }
                 ))
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.xs + 2)
@@ -1849,6 +1852,7 @@ struct WidgetsGalleryPage: View {
             HStack(spacing: CheinRadius.xs + 2) {
                 Image(systemName: "location.north.circle.fill")
                     .font(.chein(.title2))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                     .frame(width: height * 0.68, height: height * 0.68)
                     .background(on ? CheinColor.success : CheinColor.textPrimary.opacity(0.18), in: CheinRadius.continuous(CheinRadius.card))
                     .animation(reduce ? nil : CheinMotion.pop, value: on)
@@ -1884,6 +1888,7 @@ struct WidgetsGalleryPage: View {
         return Button { toggleRoam() } label: {
             Image(systemName: "location.north.circle.fill")
                 .font(.chein(.title2))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                 .frame(width: cell, height: cell)
                 .background {
                     if on {

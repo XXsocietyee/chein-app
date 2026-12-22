@@ -99,6 +99,16 @@ final class ProfileContractTests: XCTestCase {
         let city = try decode(ProfileMedal.self, #"{"kind":"city","condition":"Server condition"}"#)
         XCTAssertEqual(city.displayCondition, "Server condition")
     }
+    /// r17 #8: route-granted badges (storyGrants → player_badge) arrive as achievements with `source: "story"`.
+    func testStoryBadgeIsAnAchievementWithStorySource() throws {
+        let story = try decode(ProfileMedal.self, #"{"badgeCode":"STORY_night_owl","kind":"achievement","source":"story","topicId":9,"medalName":"Night walk · night_owl","medalImg":null}"#)
+        XCTAssertTrue(story.isAchievement); XCTAssertTrue(story.isStory)
+        XCTAssertEqual(story.topicID, 9); XCTAssertEqual(story.medalName, "Night walk · night_owl")
+        XCTAssertTrue(story.displayCondition.isEmpty)
+        let plain = try decode(ProfileMedal.self, #"{"badgeCode":"FIRST_STEP","kind":"achievement"}"#)
+        XCTAssertTrue(plain.isAchievement); XCTAssertFalse(plain.isStory)
+        XCTAssertFalse(try decode(ProfileMedal.self, #"{"kind":"city","source":"story"}"#).isStory)
+    }
     func testPartialWallIsNotAnEmptySuccess() {
         let wall = ProfileBadgeWall(identities: [], medals: nil)
         XCTAssertTrue(wall.isPartial)

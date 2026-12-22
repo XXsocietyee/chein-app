@@ -93,6 +93,8 @@ import UIKit
                                 HomeFullBleedHeroHeader(
                                     nickname: viewerNickname,
                                     selectedCity: localSelectedCity ?? selectedCity,
+                                    valueLine: GrowthLines.homeValueLine(prices: (model.sections[.recommended] ?? []).prefix(10)
+                                        .map { $0.amount.map { NSDecimalNumber(decimal: $0).doubleValue } }),
                                     isNationwide: localIsNationwide,
                                     isMerchantViewer: viewerIsMerchant,
                                     avatarSource: viewerAvatar,
@@ -757,6 +759,8 @@ private struct HomeFullBleedHeroHeader: View {
 
     var nickname: String? = nil
     var selectedCity: String? = nil
+    /// r17-L24 c8 P1-1: 城市剧情定向 · 边走边解谜 · ¥X 起 (lowest real recommended price; no price when unknown).
+    var valueLine: String? = nil
     var isNationwide: Bool = false
     var isMerchantViewer: Bool = false
     var avatarSource: String? = nil
@@ -798,6 +802,15 @@ private struct HomeFullBleedHeroHeader: View {
                     .overlay(alignment: .bottom) {
                         if actionBanners.count > 1 { bannerDots }
                     }
+            }
+            // r17-L24 c8 P1-1: the value line sits under the hero (the greeting floats over the banner on this line).
+            if let valueLine, !valueLine.isEmpty {
+                Text(verbatim: valueLine)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("homeIndex.hero.valueLine")
             }
             if let moreMenuContent {
                 Menu {

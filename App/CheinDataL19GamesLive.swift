@@ -110,15 +110,8 @@ import QuestifyCore
     }
 
     func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome {
-        let fix = await answerFix()
-        return await submit(scope: scope, stationID: stationID, evidence: .answer(answer, fix: fix))
-    }
-
-    /// QA-091: like the mini-program, an answer carries the current fix when there is one; without it the server
-    /// refuses an answer that would start the run (开局前请先开启定位). No fix (denied, unavailable) sends none.
-    private func answerFix() async -> PlayAnswerFix? {
-        guard let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) else { return nil }
-        return PlayAnswerFix(longitude: fix.coordinate.longitude, latitude: fix.coordinate.latitude, accuracyMeters: fix.accuracyMeters)
+        // QA-091: the coordinator adds the current fix when this answer would start the run (`answerFix`).
+        await submit(scope: scope, stationID: stationID, evidence: .answer(answer))
     }
 
     func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome {
@@ -315,15 +308,15 @@ import QuestifyCore
     private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
         let result: PlayNodesResult = snapshot.result
         let stations: [L19PlayStation] = snapshot.visibleNodes.map { (node: PlayNode) -> L19PlayStation in
-            // MP utils/game-shell.js lead: the station's hook before its description.
-            let story: String = Self.trimmed(node.storyText) ?? Self.trimmed(node.hookText) ?? Self.trimmed(node.description) ?? ""
+            // MP utils/game-shell.js lead: story, then hook, then description. Seed labels stay hidden.
+            let story: String = node.playerLead ?? ""
             let task: PlayNodeTask = PlayNodeTask.resolve(mode: result.mode, node: node)
             let options: [L19PlayOption] = node.validationMethod == 3
                 ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
                 : []
             return L19PlayStation(
                 id: node.id,
-                name: Self.trimmed(node.name) ?? "",
+                name: node.playerName ?? "",
                 address: Self.trimmed(node.address) ?? "",
                 story: story,
                 passed: Self.trimmed(node.passText) ?? "",
@@ -376,8 +369,35 @@ import QuestifyCore
             narrations: result.chapters.compactMap { L19ChapterNarration(id: $0.id, title: Self.trimmed($0.name) ?? "", rawURL: $0.audioURL) },
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
-            }
+            },
+            chapters: chapters(snapshot)
         )
+    }
+
+    /// ui-1 play-chapter: the run's chapters in server order. A chapter is open by the app's one rule
+    /// (`ChapterArrivalLock`, FE-STORY 7.14): a stop of that chapter was reached (visited, arrived or done) and the
+    /// server has not locked it; a missing `chapterLocked` with no stop reached stays locked. Locked chapters keep only
+    /// their number and the server's title (`L19PlayChapter` drops the rest).
+    static func chapters(_ snapshot: PlaySnapshot) -> [L19PlayChapter] {
+        let result: PlayNodesResult = snapshot.result
+        return result.chapters.enumerated().map { (pair: (offset: Int, element: PlayChapter)) -> L19PlayChapter in
+            let index: Int = pair.offset
+            let chapter: PlayChapter = pair.element
+            let nodes: [PlayNode] = snapshot.visibleNodes.filter { $0.chapterID == chapter.id }
+            let reached: Bool = nodes.contains { node in
+                (snapshot.isVisited(node) && !snapshot.isStoryLocked(node)) || snapshot.isDone(node) || node.arrived == true
+            }
+            let title: String? = Self.trimmed(chapter.name)
+            return L19PlayChapter(
+                id: chapter.id,
+                number: index + 1,
+                title: title,
+                text: chapter.description,
+                pictureURL: chapter.images.first,
+                narration: L19ChapterNarration(id: chapter.id, title: title ?? "", rawURL: chapter.audioURL),
+                open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked)
+            )
+        }
     }
 
     /// ui-1 play-story: the station's `advancedConfigJson` has an enabled `branch` section (MP advanced-game branch).
@@ -400,9 +420,11 @@ import QuestifyCore
     }
 
     /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and
-    /// sensor tasks have their own task page. City story only; the rest stays on the L19 sheet.
+    /// sensor tasks have their own task page. Free explore (mode 2) is merchant scan, photo and verify, which the
+    /// L19 answer sheet cannot submit, so every free-explore station opens the full station page. Any other task the
+    /// L19 sheet cannot finish also opens that page so the player is never left on a banner with no action.
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
-        guard mode == 1 else { return false }
+        if mode == 2 { return true }
         return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
     }
 
@@ -443,6 +465,120 @@ import QuestifyCore
     }
 }
 
+/// Live data for the 队伍 panel over 城市定向 (ui-1 live-team, CheinUI `L19TeamPanelData`). It only reads what the app
+/// already reads for a running play session and keeps no second copy of it:
+/// - team: `PlayExperienceCoordinator.probeLead` (`GET api/club/lead/team-progress`, the same runtime as `l19Play`);
+/// - rank: `readLeaderboard()` (`GET api/play/leaderboard`, `me.rank`);
+/// - 联系主办 / 联系商家: `PlayContact.read` (`GET api/play/contact`), as `PlayContactReader` reads it;
+/// - sending: `PlayerGapService.leadBroadcast` (`POST api/club/lead/broadcast`), as the old 游玩工具 sheet sends it.
+/// Positions have no client yet (server draft): `l19TeamPositions` keeps the protocol's nil.
+@MainActor final class L19TeamPanelLive: L19TeamPanelData {
+    private weak var session: AppSession?
+    /// Keys whose reply was lost, with their text: a retry reads the team first and never sends a landed line twice.
+    private var unsettled: [String: String] = [:]
+    private var sending = false
+    private var owner: String?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var l19TeamOwner: String? {
+        guard let context = session?.currentRuntimeDependencyContext else { return nil }
+        let now = "\(context.session.accountID):\(context.session.epoch)"
+        if now != owner { owner = now; unsettled = [:] }
+        return now
+    }
+
+    var l19TeamPollSeconds: Double { Double(PlayLeadProgressPolling.intervalNanoseconds) / 1_000_000_000 }
+
+    func l19Team(scope: L19PlayScope) async -> CheinLoad<L19TeamRead> {
+        guard case .activity(let activityID) = scope, activityID > 0, let session, let accountID = session.account?.id,
+              let runtime = session.playExperience(for: .activity(activityID)) else { return .empty }
+        if runtime.interactionContext == nil, runtime.snapshot == nil { await runtime.load() }
+        // Not ready (a command is settling, the session changed): keep what the panel shows.
+        guard let context = runtime.interactionContext else { return .failed(message: "") }
+        await runtime.probeLead(context: context)
+        if runtime.leadReadFailed { return .failed(message: "") }
+        guard let lead = runtime.lead, lead.exists, !lead.members.isEmpty else { return .empty }
+        return .loaded(Self.team(lead, accountID: accountID, canSend: session.playerGapService != nil))
+    }
+
+    func l19TeamRank(scope: L19PlayScope) async -> Int? {
+        guard let session, let runtime = session.playExperience(for: Self.core(scope)), runtime.snapshot != nil,
+              let board = try? await runtime.readLeaderboard() else { return nil }
+        return board.me.rank
+    }
+
+    func l19TeamContact(scope: L19PlayScope) async -> L19TeamContactRead? {
+        guard let session, (session.account?.id ?? 0) > 0, let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let api = session.regionalConfiguration?.apiConfiguration,
+              let client = try? PlayRuntimeClient(configuration: api, transport: session.runtimeHTTPTransport, token: token) else { return nil }
+        let core = Self.core(scope)
+        let node = session.playExperience(for: core)?.snapshot.flatMap { PlayTaskSummaryPresentation(snapshot: $0).currentNodeID }
+        guard let contact = await PlayContact.read(client: client, scope: core, currentNodeID: node) else { return nil }
+        return L19TeamContactRead(merchant: contact.merchant, name: contact.name, phone: contact.phone)
+    }
+
+    func l19TeamBroadcast(scope: L19PlayScope, text: String, key: String) async -> L19TeamSendOutcome {
+        let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sending, !line.isEmpty, line.count <= 50, case .activity(let activityID) = scope, activityID > 0,
+              let session, let accountID = session.account?.id, let service = session.playerGapService,
+              let runtime = session.playExperience(for: .activity(activityID)),
+              runtime.lead?.allows(.broadcast, accountID: accountID) == true else { return .unavailable }
+        sending = true
+        defer { sending = false }
+        // A retry of a lost reply: the team's line already being this text means it landed. The route takes no key.
+        if unsettled[key] != nil, let context = runtime.interactionContext {
+            await runtime.probeLead(context: context)
+            if !runtime.leadReadFailed, runtime.lead?.broadcast?.trimmingCharacters(in: .whitespacesAndNewlines) == line {
+                unsettled[key] = nil
+                return .sent
+            }
+        }
+        let reply = await service.leadBroadcast(activityID: activityID, text: line)
+        switch reply {
+        case .ok:
+            unsettled[key] = nil
+            // MP `leadBroadcast` reads the team progress again.
+            if let context = runtime.interactionContext { await runtime.probeLead(context: context) }
+            return .sent
+        case .refused(_, let message):
+            unsettled[key] = nil
+            return .refused(PlayerGapReply.sentence(message) ?? "")
+        case .unauthorized:
+            unsettled[key] = nil
+            return .unavailable
+        case .retryable(let message):
+            unsettled[key] = line
+            return .unknown(PlayerGapReply.sentence(message))
+        case .unknown:
+            unsettled[key] = line
+            return .unknown(nil)
+        }
+    }
+
+    // MARK: Mapping
+
+    static func team(_ lead: PlayLeadProgress, accountID: Int, canSend: Bool) -> L19TeamRead {
+        L19TeamRead(
+            members: lead.members.map { member in
+                L19TeamMemberRead(id: member.id, name: member.name, arrived: member.arrived, isLeader: member.isLeader, isMe: member.id == accountID)
+            },
+            total: lead.total.flatMap { $0 > 0 ? $0 : nil },
+            canBroadcast: canSend && lead.allows(.broadcast, accountID: accountID),
+            broadcast: lead.broadcast
+        )
+    }
+
+    private static func core(_ scope: L19PlayScope) -> PlaySessionScope {
+        switch scope {
+        case .activity(let id): return .activity(id)
+        case .topic(let id): return .topic(id)
+        }
+    }
+}
+
 @MainActor enum L19GamesLiveRegistration {
     static func register(_ session: AppSession) {
         #if DEBUG
@@ -453,5 +589,15 @@ import QuestifyCore
         #endif
         CheinData.register(L19GamesData.self, L19GamesUsage(L19GamesLive(session: session), owner: { [weak session] in session?.account?.id },
                                                             record: { [weak session] in session?.recordUsage($0) }))
+        CheinData.register(L19TeamPanelData.self, L19TeamPanelLive(session: session))
+    }
+}
+
+extension PlayAnswerFix {
+    /// QA-091: like the mini-program, an answer that would start the run carries the current fix; without it the server
+    /// refuses it (开局前请先开启定位). No fix (denied, unavailable) is nil.
+    @MainActor static func current() async -> PlayAnswerFix? {
+        guard let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) else { return nil }
+        return PlayAnswerFix(longitude: fix.coordinate.longitude, latitude: fix.coordinate.latitude, accuracyMeters: fix.accuracyMeters)
     }
 }

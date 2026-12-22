@@ -549,6 +549,17 @@ struct TopicDetailView: View {
                 // for this topic. The hero (the zoom destination) and the pinned tab bar do not move.
                 heroMetaStrip(value, covers: covers)
                     .cyPageArrival("topic.detail.\(id)", index: 0)
+                // r17-L24: social proof (≥3 reviews) and the pass saving anchor, same rules as the mini-program hero.
+                let proof = GrowthLines.proofLine(averageRating: value.averageRating, commentCount: value.commentCount, signupCount: nil)
+                if !proof.isEmpty {
+                    Text(verbatim: proof)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .accessibilityIdentifier("topic.detail.proof")
+                }
+                MPPassAnchorRow(topicID: value.id)
+                    .padding(.horizontal, CYDS.Space.pageX)
 
                 Section {
                     Group {

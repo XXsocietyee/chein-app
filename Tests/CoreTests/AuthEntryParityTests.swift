@@ -208,7 +208,7 @@ final class LaunchFeatureFlagsTests: XCTestCase {
         XCTAssertFalse(failed.isEnabled("drops"))
 
         let summary = PrivacyGuideSummaryPresentation()
-        XCTAssertEqual(summary.items.map(\.title), ["信息收集范围", "权限使用说明", "撤回同意与注销入口"])
+        XCTAssertEqual(summary.items.map(\.title), ["信息收集范围", "权限使用说明", "撤回同意与注销入口", "游玩记录与报错"])
         XCTAssertTrue(summary.items.allSatisfy { !$0.detail.isEmpty })
     }
 }

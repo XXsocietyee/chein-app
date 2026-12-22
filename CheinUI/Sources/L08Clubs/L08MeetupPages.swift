@@ -231,6 +231,8 @@ struct ClubEventPage: View {
             // 去过 needs the server's stamped count; only the sample has one.
             went: isSample ? 11 : nil,
             signedIn: state != "signed-out",
+            // Only when there is an album source: until the server routes are on, a real build would only reach "not open yet".
+            album: CheinData.resolve(MeetupAlbumSource.self) != nil || CheinData.samplesAllowed,
             replyPlace: replyPlace,
             share: shareText(event)
         )
@@ -271,6 +273,7 @@ struct ClubEventPage: View {
         case .guests: if isSample { guestsShown = true }
         case .next: navigate("club-calendar", state: "normal", params: ["clubId": club.id])
         case .login: navigate("login", state: "normal", params: ["back": "club-event"])
+        case .album: navigate("meetup-album", state: "normal", params: ["meetupId": event.id, "clubId": club.id])
         }
     }
 
