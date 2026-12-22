@@ -49,6 +49,7 @@ struct L11LiveToolButton: View {
 struct L11LiveTools: ViewModifier {
     let request: CheinSendToChatRequest?
     @Binding var tool: L11LiveTool?
+    var canReport = CheinSafety.data != nil
     @Environment(\.cheinLang) private var lang
     @State private var toasts: [CheinToast] = []
 
@@ -83,7 +84,7 @@ struct L11LiveTools: ViewModifier {
 
     private var menu: [CheinPopupAction] {
         var items: [CheinPopupAction] = []
-        if CheinSafety.data != nil {
+        if canReport {
             items.append(CheinPopupAction(t("举报活动", "Report event"), role: .destructive) { tool = .report })
         }
         items.append(CheinPopupAction(t("分享活动", "Share event")) { tool = .share })
@@ -125,3 +126,25 @@ struct L11LiveTools: ViewModifier {
 
     private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
 }
+
+#if DEBUG
+/// CheinHost pictures only: `share` and `menu` open over the approved event page, with what a live event would hand on.
+struct L11ShareSample: ViewModifier {
+    static let states = ["share", "menu"]
+
+    let official: Bool
+    let state: String
+    @State private var tool: L11LiveTool?
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(L11LiveTools(request: request, tool: $tool, canReport: true))
+            .cheinOpensForPicture { tool = state == "menu" ? .menu : .share }
+    }
+
+    private var request: CheinSendToChatRequest {
+        official ? .picture(.event, title: "外滩夜行档案", line: "12.01 — 12.31 · 上海")
+            : .picture(.event, title: "外滩夜行", line: "12月12日 周六 19:30 · 外滩源")
+    }
+}
+#endif

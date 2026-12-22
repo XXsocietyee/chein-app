@@ -26,7 +26,7 @@ public struct CheinShareSheet: View {
     }
 
     public var body: some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: CheinSpace.titleToContent) {
             Text(Self.title.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -43,13 +43,14 @@ public struct CheinShareSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-        .padding(.vertical, CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, CheinSpace.side * 2)
+        .padding(.bottom, CheinRadius.xs)
+        .frame(maxWidth: .infinity)
     }
 }
 
 extension View {
-    /// The page's share sheet (the kit's medium sheet) and, after 发给朋友, the friend picker over the same page.
+    /// The page's share sheet, as tall as its content (approved: 221 pt), and, after 发给朋友, the friend picker over the same page.
     public func cheinShareSheet<Item: Identifiable, Sheet: View>(
         item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> Sheet
     ) -> some View {
@@ -76,13 +77,29 @@ private struct CheinShareSheetHost<Item: Identifiable, Sheet: View>: ViewModifie
 
     func body(content: Content) -> some View {
         content
-            .cheinSheet(item: $item, kind: .medium, onDismiss: { handover.shareSheetClosed() }) { item in
-                sheet(item)
+            .sheet(item: $item, onDismiss: { handover.shareSheetClosed() }) { item in
+                CheinShareSheetFrame { sheet(item) }
                     .environment(\.cheinChooseFriend, { handover.choose($0) })
             }
             .cheinSheet(item: $handover.open, kind: .tall) { request in
                 sendToChat?.picker(request) { toasts.append(CheinToast(title: $0.text(lang), kind: .success)) }
             }
             .overlay(alignment: .top) { CheinToastStack(toasts: $toasts) }
+    }
+}
+
+/// The height of the content, like the kit's `cheinInfoSheet`; the system's own sheet material.
+private struct CheinShareSheetFrame<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var height: CGFloat = 190
+
+    var body: some View {
+        content
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .presentationDetents([.height(height)])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(CheinRadius.sheet)
     }
 }
