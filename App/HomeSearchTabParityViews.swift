@@ -10,6 +10,8 @@ struct HomeHeroHeaderSectionView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     var nickname: String? = nil
     var selectedCity: String? = nil
+    /// r17-L24 c8 P1-1: 城市剧情定向 · 边走边解谜 · ¥X 起 (lowest real recommended price; no price when unknown).
+    var valueLine: String? = nil
     var isNationwide: Bool = false
     var isMerchantViewer: Bool = false
     var avatarSource: String? = nil
@@ -163,6 +165,11 @@ struct HomeHeroHeaderSectionView: View {
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("homeIndex.hero.greeting")
+            if let valueLine, !valueLine.isEmpty {
+                Text(verbatim: valueLine).font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("homeIndex.hero.valueLine")
+            }
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))) {
                 if hasNickname {
                     // MP `v3-hero-mem` (index.wxml:44): member badge + 玩家 (no tick, no checkbox), then · city.
