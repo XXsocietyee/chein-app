@@ -77,3 +77,14 @@ Prototype `proto/ui1-play-chapter` and native `ui/new-ui1-play-chapter` from `or
 - Reading size follows Dynamic Type, lines are not wider than about 36 Chinese characters, and the reading position is kept while the run is open.
 - Narration never starts by itself. It stops when the page closes. Reuse `L19Narration.swift`.
 - Tests: which chapters are listed, locked ones, no picture, no text.
+
+## st-wechat-reconfirm: confirm an account deletion with WeChat (App Store requirement, allowed exception)
+
+Native only, branch `ui/st-wechat-reconfirm` from `origin/ui/st-account-delete` (#706). Merge after #706.
+
+- Today `WeChatSDKAuthAdapter.start` refuses unless `WeChatAppAuthContext.permitsLogin`, which needs a signed-out session. A member who signed up in the app with WeChat and has no phone number therefore cannot delete the account in the app.
+- Add a second, separate purpose: a signed-in member confirms who they are, only for deleting the account. It returns the one-time WeChat code to the delete page and does nothing else: no sign-in, no session change, no token, no profile update, no account switch. The normal sign-in path keeps every check it has.
+- Tie each request to its purpose, the member id and a fresh `state` value. A reply with another state, for another purpose, after the member changed or signed out, or later than the page's time limit is dropped. One request at a time. Cancel in WeChat = back to the page, no error.
+- Then add `.wechatApp` to `AccountDeleteProofMethod.thisPhone`, only when WeChat is installed and the SDK is configured. WeChat not installed: that method is not offered, and the one-line fallback stays.
+- The server checks that the WeChat account is the member's own (`DEREGISTER_WECHAT_APP_FAILED` otherwise). Never log or store the code. Any failure needs a new code and a new `requestId`.
+- Tests: the sign-in path is unchanged; a reply for the wrong purpose, state or member is dropped; the code reaches apply once; not installed → not offered.
