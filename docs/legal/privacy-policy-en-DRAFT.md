@@ -1,46 +1,99 @@
-# Chein Privacy Policy (DRAFT for legal review — not published)
+# Chein Privacy Policy (English DRAFT)
 
-Operator: Shanghai Chengyin Technology Co., Ltd. ("we"). Effective date: to be set on publication.
-Contact: privacy contact email to be set by the owner.
+> **Draft. Not approved by the owner or a lawyer. Not shown in the app and not published.**
+> Updated 2026-12-22 from the Chinese policy v2.1 (用户隐私保护指引) and from what the app does today. Text in [square brackets] is open and must be settled before this is used. The app shows no policy text outside China until an approved one is put in `Core/SettingsSourceLegalCatalog.swift`.
 
-This draft lists what the Chein app (iOS, bundle `com.chengyinhub.chengyinApp`) actually collects, taken from the app's privacy manifest (`Resources/PrivacyInfo.xcprivacy`) and its permission prompts. A lawyer must check it for US (CCPA/CPRA, COPPA not applicable: the app is rated 18+) and Chinese (PIPL) requirements before it is published.
+Operator: [to be confirmed: the Chinese policy names Xi'an Wuling Culture Media Co., Ltd. (西安吾令文化传媒有限公司); the App Store seller is Shanghai Chengyin Technology Co., Ltd.] ("we").
+Effective date: [set on publication]. Version: [set on publication].
+Contact: [privacy email address].
 
-## What we collect and why
-All data below is linked to your account, used only to run the app ("App Functionality"), and never used for tracking or advertising. We do not sell personal information.
+This policy says what personal information we collect when you register, sign in and use Chein, how we use, store, share and protect it, and how you can see it, manage it, withdraw a permission or delete your account.
 
-| Data | When | Why |
+## 1. What we collect and why
+
+We collect what is needed for your account, for events and themes you join, for tickets and orders, for the games and for support. We do this when you use a feature or after you give permission. We do not use it for tracking or advertising, and we do not sell personal information.
+
+| Information | When | Why |
 |---|---|---|
-| Phone number | Sign-in by phone | Account and sign-in |
-| Name, email, physical address | Only if you enter them (profile, tickets, deliveries) | Your profile and orders |
-| User ID, device ID | Always while signed in | Keep you signed in, prevent abuse |
-| Precise location | Only while you start a roam walk or a city round (When-In-Use permission; background updates only during a started walk, with the blue indicator shown) | Record your route, check-ins, nearby events |
-| Photos and videos | Only photos you take or choose (check-in proof, posts) | Check-ins and posts |
-| Audio | Only voice clips you record (voice messages, audio tasks) | Messages and game tasks |
-| Fitness / motion | Step and stillness tasks during a game | Game tasks |
-| Gameplay content, other user content | Your routes, scores, posts, comments, club activity | The game, clubs and community |
-| Purchase history | Tickets and event registrations you buy | Orders, refunds, receipts |
-| Search history, product interaction | Searches and taps inside the app | Search results and app quality |
-| Customer support | Messages you send to support | Answer you |
+| Phone number, or the identifier from Sign in with Apple or WeChat | When you sign in | Your account and sign-in |
+| Phone model and iOS version | When you sign in | To show you your signed-in devices and keep your account safe |
+| User ID, device ID | While you are signed in | To keep you signed in and prevent abuse |
+| Nickname, profile photo | When you enter them | Your profile |
+| Name, email, postal address, contact details of the people you sign up | Only when you enter them | Event sign-ups, tickets, deliveries |
+| Location | See section 2 | See section 2 |
+| Photos and videos | Only those you take or choose | Check-ins and posts |
+| Audio | Only clips you record | Voice messages and game tasks |
+| Steps and motion | During a game task that needs them | Game tasks |
+| Routes, scores, posts, comments, club activity | When you play or post | The games, clubs and community |
+| Orders and event registrations | When you sign up or buy | Orders, refunds and receipts |
+| How you use the app: themes you open, that you searched and how many results there were, checkout steps, sharing, and the stops and places you reach in a game or a walk | Only after you accept the current agreement | To see whether features work, and to improve them |
+| What you write to the AI features, and their answers (Settings → AI chat history) | When you use them | To answer you and show you the history [name the AI provider and how long it is kept] |
+| Your messages to support | When you write to us | To answer you |
+| Your agreements: which document and version you accepted, when, and whether you withdrew it | When you accept or withdraw | To respect your choice and be able to show it [confirm the full list of stored fields] |
 
-## Sharing
-- Payment providers (WeChat Pay, Alipay, Stripe, Apple Pay) receive what they need to take a payment. We do not store card numbers.
-- Sign in with Apple and WeChat sign-in receive only what the sign-in needs.
-- Map and location services: Amap (China) and Apple Maps.
-- Push notifications: Apple Push Notification service.
-- Other players see only what you publish (profile name, avatar, posts, club activity, leaderboard scores).
-- Authorities, only when the law requires it.
+## 2. Location
 
-## Where data is stored
-On servers in mainland China operated by us. US users: your data is transferred to and processed in China. (Lawyer: confirm cross-border transfer wording.)
+We ask iOS for your location only when you use a feature that needs it: finding your home city, nearby results, checking in at a place, playing on site, and recording a walk. Your home city is worked out on your phone, and your position is not sent for that.
 
-## Your choices and rights
-- Location, camera, microphone, photos and motion are each asked for separately and can be turned off in iOS Settings.
-- Delete your account in the app: Me → Settings → Account deletion. Your account data is deleted or anonymised after the legally required retention period.
-- Access, correction and export: contact us.
-- California residents: right to know, delete, correct and opt out of sale/sharing (we do not sell or share for cross-context advertising).
+Location is used in the background only during a walk or a game round that you started. iOS shows its location sign while this happens.
 
-## Children
-The app is for adults (18+). We do not knowingly collect data from children.
+Other players see your location only if you turn on sharing.
 
-## Changes
-We will show changes in the app before they take effect.
+You can withdraw this in Settings → Privacy & location, clear the walk data kept on your phone, or turn location off in iOS Settings. Features that need location then stop working.
+
+## 3. Where information is stored, and how it is protected
+
+We store it on servers in mainland China. We protect it with encrypted transfer, access control and audit logs. We keep it only as long as the service or the law requires.
+
+[For users in the United States: your information is sent to China and processed there. Lawyer to confirm whether this is allowed as planned, and the wording.]
+
+## 4. Who receives information
+
+- **Event hosts and partner shops:** the order and ticket information they need when you sign up, buy or redeem something.
+- **Payment providers** you choose [list the ones offered in the US version]: what they need to take the payment. We do not store card numbers.
+- **Apple and WeChat:** what sign-in with them needs. Apple also delivers our push notifications.
+- **Map services:** Apple Maps, and Amap in China.
+- **A content-check service:** text and photos you post may be checked for unlawful content [name each provider that is switched on].
+- **Other players:** what you publish, such as your profile name, photo, posts, club activity and leaderboard scores.
+- **Authorities:** only when the law requires it.
+
+We do not share other personal information with third parties without your separate consent.
+
+## 5. Notifications from shops
+
+In Settings → Marketing & coupons you can see which shops may send you in-app or coupon notifications, and turn each one off.
+
+## 6. Your choices and rights
+
+- **Permissions:** location, camera, microphone, photos and motion are asked for separately. You can turn each off in iOS Settings.
+- **Agreement:** you can withdraw your agreement in the privacy settings. This stops location and usage records. Your account and your content stay.
+- **Delete your account:** Settings → Delete account. After a seven-day waiting period, in which you can cancel, we delete or anonymize your personal information. Transaction and security records that the law requires are deleted or anonymized when that period ends.
+- **See, correct or get a copy:** [in the app once "a copy of my data" is available; until then, by writing to us].
+- **California residents:** you may ask to know, correct and delete your personal information, and we will not treat you differently for it. We do not sell personal information or share it for cross-context advertising. [Lawyer to confirm, also for other states.]
+
+## 7. Children
+
+Chein is for adults aged 18 and over. If we learn that we collected a minor's information by mistake, we delete it as soon as we can.
+
+## 8. Changes and contact
+
+We show changes in the app before they take effect. [When a change needs a new agreement, we ask for it.]
+
+Operator, address and phone: [as in the Chinese policy, once the operator is confirmed]. Privacy contact: [email address].
+
+---
+
+## For the reviewer: where each Chinese section is
+
+| Chinese policy v2.1 | Here |
+|---|---|
+| 一、我们收集和使用的个人信息 (with the phone model and system version added by #718) | 1 |
+| 二、位置信息与漫游定位 | 2 (also names home city, on-site play and sharing, which the Chinese text does not mention yet) |
+| 三、存储与安全保护 | 3 |
+| 四、信息共享与商家核销 | 4 |
+| 五、营销通知与授权撤回 | 5 and 6 |
+| 六、账号注销与数据删除 | 6 |
+| 七、未成年人保护 | 7 |
+| 八、联系我们 | Top and 8 |
+
+Rows in section 1 that the Chinese policy does not list yet: device ID, photos, audio, motion, usage records, AI chats, support messages and agreement records. The Chinese text needs the same check.
