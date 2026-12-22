@@ -3,7 +3,7 @@
    Black and white until I am going; then the colour runs in from the left. Tap a number: it grows until its photo
    fills the screen, then the one event page `club-event` opens (state going / normal / cancelled); back repaints the list.
    Answers are 我去 or nothing (club-event knows no 感兴趣). Two events on one day: each title sits under its own number and
-   the button sentence starts with the title. The calendar button opens 加到日历 (ticked events go to the system calendar; there is
+   the button sentence starts with the title. The calendar button opens 添加到日历 (ticked events go to the system calendar; there is
    no feed, so nothing here says 订阅). Past events follow with smaller numbers; colour only when the server says 去过.
    Replaces the older club-calendar in event.js (same page id; the old state id `subscribed` shows the normal page).
    No member route exists for 有新活动告诉我, so that row is left out.
@@ -14,7 +14,7 @@
   const esc = P.esc || ((s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const XM = (n) => `games/world/assets/xmas/img/${n}.jpg`;
   const CLUB = { id: 'c1', name: '外滩夜行俱乐部', img: 'assets/club_apply_hero.jpg' };
-  /* sample upcoming events. r: 1 我去, 0 nothing. time:null = 时间还没定. im:null = no photo (plain grey digits) */
+  /* sample upcoming events. r: 1 我去, 0 nothing. time:null = 时间待定. im:null = no photo (plain grey digits) */
   const UP0 = [
     { id: 'e1', y: 2026, mo: 12, d: 25, wd: '周五', time: '19:30', t: '外滩夜行', p: '外白渡桥北堍', im: 'assets/fe-night.jpg', pos: '34% 50%', r: 1 },
     { id: 'e2', y: 2026, mo: 12, d: 27, wd: '周日', time: '14:00', t: '苏州河胶片散步', p: '四行仓库', im: XM('sh-moneyshops'), pos: '50% 42%', r: 0 },
@@ -43,9 +43,9 @@
   const two = (n) => String(n).padStart(2, '0');
   // month heading; the year is added only when the same month a year later could be mistaken for this one
   const monthHead = (e) => ((e.y - NOW.y) * 12 + e.mo - NOW.mo >= 12 ? `${e.y}年${e.mo}月` : `${e.mo}月`);
-  const answer = (e) => (e.cancelled ? '取消了' : e.r === 1 ? '我去' : '');
+  const answer = (e) => (e.cancelled ? '已取消' : e.r === 1 ? '我去' : '');
   const going = (e) => e.r === 1 && !e.cancelled;
-  const when = (e) => `${e.wd} ${e.time || '时间还没定'}`;
+  const when = (e) => `${e.wd} ${e.time || '时间待定'}`;
   const tickable = (e) => !e.cancelled && !!e.time;
   const label = (e) => [e.t, `${e.mo}月${e.d}日`, when(e), e.p, answer(e)].filter(Boolean).join('，');
   const pastLabel = (e) => [e.t, `${e.mo}月${e.d}日 ${e.wd}`, e.went === true ? '去过' : ''].filter(Boolean).join('，');
@@ -57,7 +57,7 @@
     const st = `style="background-image:url(${e.im});--p:${e.pos}"`;
     return `<span class="ccal-num" aria-hidden="true"><span class="ccal-g" ${st}>${n}</span><span class="ccal-c" ${st}>${n}</span></span>`;
   };
-  const st = (e) => (e.cancelled ? '取消了' : e.r === 1 ? ic('check') + '我去' : '');
+  const st = (e) => (e.cancelled ? '已取消' : e.r === 1 ? ic('check') + '我去' : '');
   const evState = (e) => (e.cancelled ? 'cancelled' : e.r === 1 ? 'going' : 'normal');
   const day = (e, i) => `<button type="button" class="ccal-day${going(e) ? ' on' : ''}${e.cancelled ? ' x' : ''}" data-e="${i}" aria-label="${esc(label(e))}">${digits(e)}
     <span class="ccal-inf"><span class="ccal-tx"><b>${esc(e.t)}</b><small>${esc(when(e))} · ${esc(e.p)}</small></span><em class="ccal-st">${st(e)}</em></span></button>`;
@@ -65,27 +65,27 @@
     <span class="ccal-num" aria-hidden="true"><span style="background-image:url(${e.im});--p:${e.pos}">${two(e.d)}</span></span>
     <span class="ccal-tx"><b>${esc(e.t)}</b><small>${e.mo}月${e.d}日 ${e.wd}${e.went === true ? ' · 去过' : ''}</small></span></button>`;
   const top = (withAdd, noClub) => `<div class="ccal-hdx"></div>
-    <div class="ccal-top"><button type="button" class="ccal-xb" data-back aria-label="返回">${ic('back')}</button>${withAdd ? `<button type="button" class="ccal-xb" data-ccal="add" aria-label="加到日历">${ic('cal')}</button>` : '<i></i>'}</div>
+    <div class="ccal-top"><button type="button" class="ccal-xb" data-back aria-label="返回">${ic('back')}</button>${withAdd ? `<button type="button" class="ccal-xb" data-ccal="add" aria-label="添加到日历">${ic('cal')}</button>` : '<i></i>'}</div>
     ${noClub ? '' : `<button type="button" class="ccal-club" data-ccal="club" aria-label="打开${CLUB.name}"><i style="background-image:url(${CLUB.img})"></i>${CLUB.name}</button>`}`;
   const list = (s) => {
     let m = '';
     const up = s.up.map((e, i) => { const h = monthHead(e); const head = h !== m ? `<h3 class="ccal-mon">${m = h, h}</h3>` : ''; return head + day(e, i); }).join('');
-    return `<div class="ccal-dys">${up}<h3 class="ccal-mon ccal-pasth" data-past>过去的</h3>${PAST.map(past).join('')}</div>`;
+    return `<div class="ccal-dys">${up}<h3 class="ccal-mon ccal-pasth" data-past>往期</h3>${PAST.map(past).join('')}</div>`;
   };
   const plain = (title, btn, noClub) => `<div class="club-calendar ccal-plainpage">${top(false, noClub)}<div class="ccal-box"><b>${title}</b>${btn}</div></div>`;
   const html = (state) => {
     if (state === 'loading') {
       return `<div class="club-calendar">${top(false)}<div class="ccal-dys" aria-busy="true" aria-label="正在加载"><div class="ccal-sk ccal-sk-m"></div>${[0, 1].map(() => '<div class="ccal-sk ccal-sk-n"></div><div class="ccal-sk ccal-sk-t"></div><div class="ccal-sk ccal-sk-s"></div>').join('')}</div></div>`;
     }
-    if (state === 'error') return plain('日历没能加载', '<button type="button" class="ccal-wb" data-ccal="reload">重试</button>');
-    if (state === 'signed-out') return plain('登录后看俱乐部日历', `<button type="button" class="ccal-wb" data-push="login">登录</button>`);
-    if (state === 'gone') return plain('这个俱乐部不在了', '<button type="button" class="ccal-wb" data-back>返回</button>', true);
-    if (state === 'members-only') return plain('只对成员开放', `<button type="button" class="ccal-wb" data-ccal="club">看看俱乐部</button>`);
+    if (state === 'error') return plain('加载失败', '<button type="button" class="ccal-wb" data-ccal="reload">重试</button>');
+    if (state === 'signed-out') return plain('登录后查看', `<button type="button" class="ccal-wb" data-push="login">登录</button>`);
+    if (state === 'gone') return plain('俱乐部不存在', '<button type="button" class="ccal-wb" data-back>返回</button>', true);
+    if (state === 'members-only') return plain('仅成员可见', `<button type="button" class="ccal-wb" data-ccal="club">查看俱乐部</button>`);
     if (state === 'empty') {
-      return `<div class="club-calendar">${top(false)}<div class="ccal-dys"><div class="ccal-frame" aria-hidden="true"></div><p class="ccal-none">还没有排期</p></div></div>`;
+      return `<div class="club-calendar">${top(false)}<div class="ccal-dys"><div class="ccal-frame" aria-hidden="true"></div><p class="ccal-none">暂无排期</p></div></div>`;
     }
     return `<div class="club-calendar">${top(true)}<div class="ccal-list"></div>
-      <div class="ccal-shd" data-ccal="shut"></div><div class="ccal-sht" role="dialog" aria-modal="true" aria-label="加到日历"></div></div>`;
+      <div class="ccal-shd" data-ccal="shut"></div><div class="ccal-sht" role="dialog" aria-modal="true" aria-label="添加到日历"></div></div>`;
   };
 
   P.page({
@@ -137,14 +137,14 @@
         if (p) P.nav.push('club-event', { id: p.dataset.p, clubId: CLUB.id }, 'ended');
       });
 
-      /* ----- 加到日历: ticked events go to the system calendar ----- */
+      /* ----- 添加到日历: ticked events go to the system calendar ----- */
       const sh = $('.ccal-sht');
       const paintSheet = () => {
         const rows = s.up.map((e, i) => (e.cancelled ? '' : tickable(e)
           ? `<button type="button" class="ccal-ck" role="checkbox" aria-checked="${s.picks.has(i)}" data-k="${i}"><u aria-hidden="true">${two(e.d)}</u><span class="ccal-tx"><b>${esc(e.t)}</b><small>${e.mo}月 ${esc(when(e))}</small></span><i aria-hidden="true">${ic('check')}</i></button>`
-          : `<div class="ccal-ck no" role="checkbox" aria-checked="false" aria-disabled="true" aria-label="${esc(e.t)}，${e.mo}月${e.d}日，时间还没定，不能加"><u aria-hidden="true">${two(e.d)}</u><span class="ccal-tx"><b>${esc(e.t)}</b><small>${e.mo}月 ${e.wd} 时间还没定</small></span></div>`)).join('');
+          : `<div class="ccal-ck no" role="checkbox" aria-checked="false" aria-disabled="true" aria-label="${esc(e.t)}，${e.mo}月${e.d}日，时间待定，不能加"><u aria-hidden="true">${two(e.d)}</u><span class="ccal-tx"><b>${esc(e.t)}</b><small>${e.mo}月 ${e.wd} 时间待定</small></span></div>`)).join('');
         const n = s.picks.size;
-        sh.innerHTML = `<h4>加到日历</h4><div class="ccal-rows">${rows}</div><button type="button" class="ccal-wb${n ? '' : ' off'}" data-ccal="go"${n ? '' : ' aria-disabled="true"'}>${n ? `加 ${n} 场` : '选一场'}</button>`;
+        sh.innerHTML = `<h4>添加到日历</h4><div class="ccal-rows">${rows}</div><button type="button" class="ccal-wb${n ? '' : ' off'}" data-ccal="go"${n ? '' : ' aria-disabled="true"'}>${n ? `添加 ${n} 场` : '选择活动'}</button>`;
       };
       const sheet = (only, kb) => {
         s.picks = new Set(s.up.map((e, i) => i).filter((i) => tickable(s.up[i]) && (only == null || only === i)));
@@ -226,7 +226,7 @@
 /* the number grows into the event */
 .club-calendar .ccal-flyw{position:static;margin:0}
 .club-calendar .ccal-fly{position:absolute;z-index:19;margin:0;pointer-events:none;transform-origin:34% 50%;transition:transform .46s cubic-bezier(.5,0,.3,1)}
-/* 加到日历 sheet */
+/* 添加到日历 sheet */
 .club-calendar .ccal-shd{position:absolute;inset:0;background:rgba(0,0,0,.62);z-index:12;opacity:0;pointer-events:none;transition:opacity .3s}
 .club-calendar .ccal-sht{position:absolute;left:0;right:0;bottom:0;background:#1c1c1e;border-radius:34px 34px 52px 52px;z-index:13;padding:20px 18px 22px;transform:translateY(105%);transition:transform .46s cubic-bezier(.2,.9,.25,1);visibility:hidden}
 .club-calendar.op .ccal-shd{opacity:1;pointer-events:auto}
