@@ -98,7 +98,7 @@ public enum L18Publish {
         CheinPageSpec(
             id: "game-import",
             title: "导入游戏",
-            states: U3GameImportStates.all
+            states: ["normal", "filled", "reading", "checking", "ready", "confirm", "failed", "done", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "ar-import",
@@ -134,8 +134,6 @@ public struct L18PublishScreen: View {
 
     @ViewBuilder private var page: some View {
         switch pageID {
-        case "game-import" where !(sessionPage != nil && CheinSessionPage.gameImportLive):
-            U3GameImportScreen(state: state)
         case "publish-template", "template-editor":
             if let sessionPage, CheinData.resolve(L18PublishData.self) != nil,
                let path = CheinSessionPage.path(for: "publish-template") {
