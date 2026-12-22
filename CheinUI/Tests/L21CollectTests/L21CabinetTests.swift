@@ -1,4 +1,5 @@
 import CheinRoute
+import CoreGraphics
 import Foundation
 import Testing
 @testable import L21Collect
@@ -242,4 +243,162 @@ func failuresBecomeOneHonestState(failure: L21ShopFailure, phase: L21CabinetPhas
     #else
     #expect(L21Sample.items.isEmpty)
     #endif
+}
+
+// MARK: review 12-22: coming back, two cities, the title, another account, no district
+
+/// Answers that can change between reads, and a delay per city.
+private actor L21CabinetScript {
+    var answers: [String: Result<L21CabinetCollection, L21ShopFailure>] = [:]
+    var delays: [String: UInt64] = [:]
+    var reads = 0
+    func set(_ city: String, _ answer: Result<L21CabinetCollection, L21ShopFailure>, delay: UInt64 = 0) {
+        answers[city] = answer
+        delays[city] = delay
+    }
+    func read(_ city: String) -> (Result<L21CabinetCollection, L21ShopFailure>, UInt64) {
+        reads += 1
+        return (answers[city] ?? .failure(.server), delays[city] ?? 0)
+    }
+}
+
+private struct L21CabinetScripted: L21CabinetSource {
+    let script = L21CabinetScript()
+    var cityList: [L21CabinetCity] = []
+
+    func collection(city: String?) async throws -> L21CabinetCollection {
+        let (answer, delay) = await script.read(city ?? "上海")
+        if delay > 0 { try? await Task.sleep(nanoseconds: delay) }
+        return try answer.get()
+    }
+
+    func cities() async throws -> [L21CabinetCity] { cityList }
+}
+
+private let shanghai = collection([entry("n", "黄浦", found: 2), entry("o", "静安", found: 9), entry("x", "静安")], districts: [
+    L21CabinetDistrict(name: "黄浦", total: 1, found: 1), L21CabinetDistrict(name: "静安", total: 2, found: 1)
+])
+
+@MainActor @Test func comingBackKeepsTheSelectedObjectAndThePage() async throws {
+    let source = L21CabinetScripted()
+    await source.script.set("上海", .success(shanghai))
+    let flow = L21CabinetFlow(source: source, shopSource: L21CabinetShopFake())
+    await flow.load()
+    flow.select("o")
+    try await Task.sleep(nanoseconds: 50_000_000)
+    #expect(flow.lampItem?.id == "o")
+    await flow.refresh()
+    #expect(flow.selectedID == "o")
+    #expect(flow.lampItem?.id == "o")
+    // A failed quiet read keeps what is there.
+    await source.script.set("上海", .failure(.offline))
+    await flow.refresh()
+    #expect(flow.collection == shanghai)
+    #expect(flow.selectedID == "o")
+}
+
+@MainActor @Test func anObjectJustFoundTurnsToColourWhenComingBack() async throws {
+    let source = L21CabinetScripted()
+    await source.script.set("上海", .success(shanghai))
+    let flow = L21CabinetFlow(source: source, shopSource: L21CabinetShopFake())
+    await flow.load()
+    flow.select("x")
+    #expect(flow.lampItem == nil)
+    let after = collection([entry("x", "静安", found: 1), entry("n", "黄浦", found: 2), entry("o", "静安", found: 9)], districts: [
+        L21CabinetDistrict(name: "黄浦", total: 1, found: 1), L21CabinetDistrict(name: "静安", total: 2, found: 2)
+    ])
+    await source.script.set("上海", .success(after))
+    await flow.refresh()
+    #expect(flow.selectedID == "x")
+    #expect(flow.selected?.isFound == true)
+    try await Task.sleep(nanoseconds: 50_000_000)
+    #expect(flow.lampItem?.id == "x")
+}
+
+@MainActor @Test func anOlderCityAnswerIsDropped() async throws {
+    let source = L21CabinetScripted()
+    let hangzhou = collection([entry("h1", "西湖")], districts: [L21CabinetDistrict(name: "西湖", total: 1, found: 0)], city: "杭州")
+    let beijing = collection([entry("b1", "东城")], districts: [L21CabinetDistrict(name: "东城", total: 1, found: 0)], city: "北京")
+    await source.script.set("杭州", .success(hangzhou), delay: 200_000_000)
+    await source.script.set("北京", .success(beijing))
+    let flow = L21CabinetFlow(source: source, shopSource: L21CabinetShopFake())
+    let first = Task { await flow.choose(city: "杭州") }
+    try await Task.sleep(nanoseconds: 20_000_000)
+    await flow.choose(city: "北京")
+    await first.value
+    #expect(flow.collection?.cityName == "北京")
+    #expect(flow.city == "北京")
+}
+
+@MainActor @Test func theTitleUsesTheCollectionsOwnNumbers() async {
+    var source = L21CabinetScripted()
+    // The city list is older than the collection: it still says 0 found.
+    source.cityList = [L21CabinetCity(name: "上海", total: 3, found: 0), L21CabinetCity(name: "杭州", total: 5, found: 1)]
+    await source.script.set("上海", .success(shanghai))
+    let flow = L21CabinetFlow(source: source, shopSource: L21CabinetShopFake())
+    await flow.load()
+    #expect(flow.currentCity == L21CabinetCity(name: "上海", total: shanghai.total, found: shanghai.found))
+    #expect(flow.menuCities.first { $0.name == "上海" }?.found == shanghai.found)
+    #expect(flow.menuCities.first { $0.name == "杭州" } == L21CabinetCity(name: "杭州", total: 5, found: 1))
+}
+
+@MainActor @Test func aCityThatDoesNotLoadKeepsTheTitleAndTheMenu() async {
+    var source = L21CabinetScripted()
+    source.cityList = [L21CabinetCity(name: "上海", total: 3, found: 2), L21CabinetCity(name: "杭州", total: 5, found: 1)]
+    await source.script.set("上海", .success(shanghai))
+    await source.script.set("杭州", .failure(.server))
+    let flow = L21CabinetFlow(source: source, shopSource: L21CabinetShopFake())
+    await flow.load()
+    await flow.choose(city: "杭州")
+    #expect(flow.phase == .failed)
+    #expect(flow.currentCity?.name == "杭州")
+    #expect(flow.cities.count == 2)
+}
+
+@MainActor @Test func anotherAccountStartsFromNothing() async throws {
+    let source = L21CabinetScripted()
+    await source.script.set("上海", .success(shanghai), delay: 100_000_000)
+    let flow = L21CabinetFlow(source: source, shopSource: L21CabinetShopFake())
+    flow.remember(account: "a")
+    let late = Task { await flow.refresh() }
+    await flow.load()
+    #expect(flow.collection != nil)
+    // A quiet read for account a is on the way when b signs in.
+    let quiet = Task { await flow.refresh() }
+    try await Task.sleep(nanoseconds: 10_000_000)
+    flow.restart(for: "b")
+    #expect(flow.account == "b")
+    #expect(flow.collection == nil && flow.selectedID == nil && flow.lampItem == nil && flow.cities.isEmpty)
+    await quiet.value
+    await late.value
+    // The old answer did not come back on screen.
+    #expect(flow.collection == nil)
+    #expect(flow.phase == .loading)
+}
+
+@Test func objectsWithoutADistrictStandLastOnOther() {
+    let noPlace = L21CabinetEntry(id: "z", locked: false, name: "物件z", hint: nil, thumbnailURL: nil,
+                                  place: L21CabinetPlace(cityName: "上海"), found: nil)
+    #expect(noPlace.districtName.isEmpty)
+    let shelves = L21Cabinet.shelves(collection([noPlace, entry("a", "静安"), entry("b", "长宁")],
+                                                districts: [L21CabinetDistrict(name: "静安", total: 1, found: 0)]))
+    #expect(shelves.map { $0.title(english: false) } == ["静安", "长宁", "其他"])
+    #expect(shelves.last?.title(english: true) == "Other")
+    #expect(shelves.last?.found == nil && shelves.last?.total == nil)
+    #expect(shelves.last?.entries.map(\.id) == ["z"])
+    #expect(Set(shelves.map(\.id)).count == shelves.count)
+}
+
+@Test func anOutlineNeedsAPictureWithAClearGround() {
+    #expect(L21CabinetAlpha.hasAlpha(.premultipliedLast))
+    #expect(L21CabinetAlpha.hasAlpha(.last))
+    #expect(!L21CabinetAlpha.hasAlpha(.noneSkipLast))
+    #expect(!L21CabinetAlpha.hasAlpha(CGImageAlphaInfo.none))
+    #expect(!L21CabinetAlpha.hasAlpha(nil))
+}
+
+@Test func onlyAMostlyHorizontalDragTurnsTheStand() {
+    #expect(L21ShopStand.turns(width: 40, height: 5))
+    #expect(!L21ShopStand.turns(width: 5, height: 40))
+    #expect(!L21ShopStand.turns(width: 20, height: 20))
 }
