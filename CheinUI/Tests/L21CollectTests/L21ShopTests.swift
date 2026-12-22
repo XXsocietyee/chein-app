@@ -23,7 +23,8 @@ private struct L21ShopFake: L21ShopSource {
 
     static func sample(availability: L21ShopAvailability = .available, found: L21ShopFound? = nil, locked: Bool = false) -> L21ShopItem {
         L21ShopItem(id: "42", availability: availability, locked: locked, name: locked ? nil : "河畔铜壶", story: locked ? nil : "每天第一壶都用它。",
-                    hint: locked ? "晚上 8 点以后" : nil, shopName: "河畔咖啡", address: "静安区南苏州路 1247 号", found: found)
+                    hint: locked ? "晚上 8 点以后" : nil, shopName: "河畔咖啡", address: "静安区南苏州路 1247 号",
+                    modelFile: URL(fileURLWithPath: "/tmp/kettle.usdz"), found: found)
     }
 
     func item(id: String) async throws -> L21ShopItem { item }

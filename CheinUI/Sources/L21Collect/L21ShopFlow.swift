@@ -120,7 +120,8 @@ final class L21ShopFlow: ObservableObject {
         do {
             let item = try await source.item(id: itemID)
             self.item = item
-            phase = Self.firstPhase(for: item, arSupported: arSupported)
+            // The camera only makes sense with a model to place; otherwise the stand.
+            phase = Self.firstPhase(for: item, arSupported: arSupported && item.modelFile != nil)
         } catch {
             retry = .load
             phase = Self.phase(for: error as? L21ShopFailure ?? .server, proof: nil)
@@ -150,7 +151,9 @@ final class L21ShopFlow: ObservableObject {
     // MARK: camera and AR
 
     func cameraRefused() { phase = .noCamera }
-    func tracking(lowLight: Bool) { if case .seeking = phase { phase = .seeking(lowLight: lowLight) } }
+    func tracking(lowLight: Bool) {
+        if case let .seeking(now) = phase, now != lowLight { phase = .seeking(lowLight: lowLight) }
+    }
     func lostInTheDark() { if case .seeking = phase { phase = .tooDark } }
     /// The object stands on a table. Placing it is never a proof.
     func placedOnTable() { if case .seeking = phase { phase = .placed } }

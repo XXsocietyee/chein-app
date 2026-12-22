@@ -116,6 +116,7 @@ private struct L21ShopPage: View {
     @State private var cameraAsked = false
     @State private var arFailed = false
     @State private var foundTick = 0
+    @State private var taking = false
     #if canImport(CoreLocation)
     @State private var locator: L21ShopLocator?
     #endif
@@ -185,7 +186,7 @@ private struct L21ShopPage: View {
 
     @ViewBuilder private var camera: some View {
         #if canImport(ARKit) && os(iOS) && !targetEnvironment(simulator)
-        if let file = flow.item?.modelFile, L21ShopDevice.arSupported, !arFailed {
+        if arActive, let file = flow.item?.modelFile {
             L21ShopARScene(file: file,
                            onPlaced: { flow.placedOnTable() },
                            onLight: { flow.tracking(lowLight: $0) },
@@ -199,6 +200,15 @@ private struct L21ShopPage: View {
         }
         #else
         L21CameraGround(dim: flow.phase == .tooDark || flow.phase == .seeking(lowLight: true))
+        #endif
+    }
+
+    /// The real camera runs (a device with world tracking and a model file).
+    private var arActive: Bool {
+        #if canImport(ARKit) && os(iOS) && !targetEnvironment(simulator)
+        return flow.item?.modelFile != nil && L21ShopDevice.arSupported && !arFailed
+        #else
+        return false
         #endif
     }
 
@@ -399,7 +409,10 @@ private struct L21ShopPage: View {
     }
 
     private func take() {
+        guard !taking else { return }
+        taking = true
         Task {
+            defer { taking = false }
             #if canImport(CoreLocation)
             let current = locator ?? L21ShopLocator()
             locator = current
@@ -412,13 +425,18 @@ private struct L21ShopPage: View {
     }
 
     private var takeButton: some View {
-        primary(flow.busy ? t("正在收下", "Collecting") : t("收下", "Collect"), enabled: flow.phase.canTake && !flow.busy) { take() }
+        primary(flow.busy ? t("正在收下", "Collecting") : t("收下", "Collect"), enabled: flow.phase.canTake && !flow.busy && !taking) { take() }
     }
 
     // In the shop: the camera with the tip, the tick and 收下.
     private var shop: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
+            if flow.phase == .placed, !arActive, let item = flow.item {
+                // Without the real camera (review, simulator) the object stands over the picture.
+                L21ShopStand(item: item).frame(height: standHeight)
+                Spacer(minLength: 0)
+            }
             VStack(spacing: 4) {
                 Text(shopTip)
                     .font(.chein(.title2, weight: .bold))
@@ -453,8 +471,7 @@ private struct L21ShopPage: View {
     private var stand: some View {
         page {
             if let item = flow.item {
-                L21ShopStand(item: item).frame(height: standHeight).padding(.top, 60)
-                L21ShopPedestal().padding(.top, -24)
+                onStand(item).padding(.top, 60)
                 heading(item.name ?? "").padding(.top, 24)
                 line(item.shopName).padding(.top, 6)
             }
@@ -467,6 +484,15 @@ private struct L21ShopPage: View {
                 textButton(t("放回店里", "Put it back")) { flow.backToShop() }
             }
         }
+    }
+
+    /// The object on its stand: the disc behind, the object in front.
+    private func onStand(_ item: L21ShopItem) -> some View {
+        ZStack(alignment: .bottom) {
+            L21ShopPedestal().offset(y: 28)
+            L21ShopStand(item: item).frame(height: standHeight)
+        }
+        .padding(.bottom, 28)
     }
 
     // The six characters.
@@ -501,11 +527,7 @@ private struct L21ShopPage: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.4)
                         .accessibilityHidden(true)
-                    VStack(spacing: 0) {
-                        L21ShopStand(item: item).frame(height: standHeight)
-                        L21ShopPedestal().padding(.top, -24)
-                    }
-                    .padding(.top, 110)
+                    onStand(item).padding(.top, 110)
                 }
                 heading(item.name ?? "").padding(.top, 20)
                 line(t("你是第 \(found.collectorNo) 个找到它的人", "You're number \(found.collectorNo) to find it")).padding(.top, 6)
