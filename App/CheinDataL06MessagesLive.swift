@@ -468,14 +468,15 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLiveSend(clientID: clientID, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
     }
 
-    func retry(clientID: String, text: String, conversationID id: Int) async -> U3ChatLiveSend {
+    func retry(clientID: String, text: String, refused: Bool, conversationID id: Int) async -> U3ChatLiveSend {
         sync()
         guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else {
             return U3ChatLiveSend(clientID: nil, result: .failed)
         }
         if sender.pendingClientMessageID != clientID {
-            // The engine holds a newer message: this one was refused (a not confirmed one blocks new sends, so it is
-            // always the engine's pending one). The server never stored it, so it goes out as a new message.
+            // The engine no longer holds this id. Only a refused message (never stored) may go out as a new one; a not
+            // confirmed one may already be on the server, so it stays not confirmed and is never sent twice.
+            guard refused else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
             return await send(text: text, conversationID: id)
         }
         guard ledger.storedIDs(owner: String(identity.accountID), conversation: String(id)).contains(clientID) else {

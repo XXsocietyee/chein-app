@@ -13,9 +13,12 @@ struct U3ChannelChatFace: View {
     var body: some View {
         Group {
             if let url = U3ChatLiveNames.picture(id) {
-                // A live person's picture; the letter stays until it loads and when it fails.
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { letter }
+                // A live person's picture through the kit's pipeline (cached, downsampled); the letter until it loads
+                // and when it fails.
+                CheinAsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    letter
                 }
             } else if let path = U3ChannelChatFace.picture(id) {
                 CheinPicture(path)
