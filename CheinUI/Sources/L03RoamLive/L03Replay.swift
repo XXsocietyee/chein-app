@@ -338,7 +338,7 @@ struct L03ReplayBlock: View {
                     .fontDesign(.serif)
                     .foregroundStyle(CheinColor.primaryFill)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.s))
+                    .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.s))
                     .rotationEffect(.degrees(-6))
                     .accessibilityHidden(true)
             }

@@ -65,7 +65,7 @@ struct L16BadgeDetail: View {
         switch badge.rarity.zh {
         case "稀有": .accent
         case "史诗": .warning
-        case "限定": .destructive
+        case "限定": .seal
         default: .secondary
         }
     }

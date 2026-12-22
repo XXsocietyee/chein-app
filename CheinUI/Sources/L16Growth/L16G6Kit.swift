@@ -363,7 +363,7 @@ struct L16SealTile: View {
 
     private var fill: Color {
         switch kind {
-        case .seal: CheinColor.sealInk.opacity(0.8)
+        case .seal: CheinPaper.seal
         case .gold: L16Ink.gold
         case .jade: L16Ink.jade
         case .off: Color.clear

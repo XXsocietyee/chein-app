@@ -14,7 +14,7 @@ enum L16Tone {
         case .warning: CheinColor.warning
         case .success: CheinColor.success
         case .accent: CheinColor.accent
-        case .seal: CheinColor.sealInk
+        case .seal: CheinColor.textSecondary
         case .destructive: CheinColor.destructive
         case .secondary: CheinColor.textSecondary
         }
@@ -501,7 +501,7 @@ struct L16Confetti: View {
 
     private let tones: [Color] = [
         CheinColor.warning, CheinColor.success, CheinColor.accent,
-        CheinColor.destructive, CheinColor.sealInk, CheinColor.textPrimary
+        CheinColor.textTertiary, CheinColor.textSecondary, CheinColor.textPrimary
     ]
 
     var body: some View {

@@ -72,9 +72,9 @@ struct L03SealHoldButton: View {
                 Capsule().fill(
                     AngularGradient(
                         stops: [
-                            .init(color: CheinColor.sealInk.opacity(0.55), location: 0),
-                            .init(color: CheinColor.sealInk.opacity(0.55), location: progress),
-                            .init(color: CheinColor.sealInk.opacity(0), location: min(1, progress + 0.0001))
+                            .init(color: CheinPaper.seal.opacity(0.55), location: 0),
+                            .init(color: CheinPaper.seal.opacity(0.55), location: progress),
+                            .init(color: CheinPaper.seal.opacity(0), location: min(1, progress + 0.0001))
                         ],
                         center: .center,
                         startAngle: .degrees(-90),
@@ -83,7 +83,7 @@ struct L03SealHoldButton: View {
                 )
             }
         }
-        .overlay(Capsule().strokeBorder(CheinColor.sealInk.opacity(plain && progress == 0 ? 0 : 0.55), lineWidth: 2))
+        .overlay(Capsule().strokeBorder(CheinPaper.seal.opacity(plain && progress == 0 ? 0 : 0.55), lineWidth: 2))
         .clipShape(Capsule())
         .scaleEffect(holding ? 0.97 : 1)
         .animation(CheinMotion.press, value: holding)
@@ -162,7 +162,7 @@ struct L03SealStage: ViewModifier {
                 if chipShown {
                     HStack(spacing: L03Measure.tight * 0.75) {
                         CheinRadius.continuous(L03Measure.tight / 2)
-                            .fill(CheinColor.sealInk)
+                            .fill(CheinColor.textPrimary)
                             .frame(width: CheinSpace.side, height: CheinSpace.side)
                         Text("\(L03SealText.passport.text(lang)) \(chrome.seals)\(L03SealText.unit.text(lang))")
                             .font(.chein(.footnote, weight: .semibold))
@@ -284,12 +284,12 @@ fileprivate struct L03SealCeremony: View {
                 .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.titleToContent, y: CheinSpace.side + 2)
                 .opacity(paper && !flying ? 1 : 0)
             Circle()
-                .fill(RadialGradient(colors: [CheinColor.sealInk.opacity(0.38), CheinColor.sealInk.opacity(0)], center: .center, startRadius: 0, endRadius: side * 0.7))
+                .fill(RadialGradient(colors: [CheinColor.textPrimary.opacity(0.13), CheinColor.textPrimary.opacity(0)], center: .center, startRadius: 0, endRadius: side * 0.7))
                 .padding(-L03Measure.tight - 2)
                 .scaleEffect(bleed ? 1.6 : 0.7)
                 .opacity(bleed ? 0 : (landed && !reduceMotion ? 0.9 : 0))
             CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.sealInk)
+                .fill(CheinPaper.seal)
                 .overlay(CheinRadius.continuous(CheinRadius.card - 5).strokeBorder(CheinColor.primaryFill, lineWidth: 4).padding(5))
                 .overlay {
                     VStack(spacing: 0) {

@@ -754,7 +754,7 @@ fileprivate struct L16RepTimeline: View {
                             .padding(.top, CheinRadius.xs / 4)
                         if !current {
                             Rectangle()
-                                .fill(CheinColor.sealInk.opacity(0.6))
+                                .fill(CheinColor.textPrimary.opacity(0.6))
                                 .frame(width: 1)
                                 .frame(maxHeight: .infinity)
                         }

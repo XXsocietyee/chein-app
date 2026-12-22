@@ -181,7 +181,7 @@ private struct L05AlbBadgeWall: View {
             ForEach(0..<dots, id: \.self) { index in
                 let litDot = ringOn && index < on
                 Circle()
-                    .fill(litDot ? CheinColor.sealInk : CheinColor.textPrimary.opacity(0.22))
+                    .fill(litDot ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0.22))
                     .frame(width: dot, height: dot)
                     .scaleEffect(litDot ? 1.15 : 1)
                     .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.04), value: ringOn)

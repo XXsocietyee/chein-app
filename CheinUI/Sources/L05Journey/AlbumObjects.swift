@@ -374,10 +374,10 @@ struct ObjectDetailSheet: View {
             .padding(.bottom, CheinRadius.s + 2)
             L05Group {
                 L05HitButton(action: rename) {
-                    row(symbol: "pencil", tone: CheinColor.accent, title: CheinCopy(zh: "名称", en: "Name"), value: object.title)
+                    row(symbol: "pencil", tone: CheinPaper.leadWell, title: CheinCopy(zh: "名称", en: "Name"), value: object.title)
                 }
                 divider
-                row(symbol: "line.3.horizontal.decrease", tone: CheinColor.warning, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
+                row(symbol: "line.3.horizontal.decrease", tone: CheinPaper.leadWell, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
             }
             L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
                 .padding(.top, -CheinSpace.cardGap)
@@ -386,7 +386,7 @@ struct ObjectDetailSheet: View {
                     leave()
                     l05.open(CheinLink.to("poi-detail?id=p1"))
                 } label: {
-                    row(symbol: "mappin", tone: CheinColor.success, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                    row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
                 }
             }
             if object.generating {
@@ -474,7 +474,7 @@ struct RenameSheet: View {
                     .padding(.top, labelInset)
                     .padding(.bottom, CheinRadius.s)
                     .frame(minHeight: CheinSpace.rowHeight)
-                    .background(message.isEmpty ? CheinColor.surface : CheinColor.sealInk.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+                    .background(message.isEmpty ? CheinColor.surface : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
                     .overlay(alignment: .topLeading) {
                         L05Text(copy: fieldLabel, style: .caption, weight: .medium, color: CheinColor.textTertiary)
                             .padding(.leading, CheinSpace.side + 2)

@@ -285,12 +285,12 @@ struct L04LocationDot: View {
 
     var body: some View {
         Circle()
-            .fill(CheinColor.accent)
+            .fill(CheinPaper.location)
             .frame(width: 18, height: 18)
             .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 3))
             .background {
                 Circle()
-                    .fill(CheinColor.accent.opacity(pulse ? 0.08 : 0.22))
+                    .fill(CheinPaper.location.opacity(pulse ? 0.08 : 0.22))
                     .frame(width: pulse ? 70 : 42, height: pulse ? 70 : 42)
             }
             .accessibilityHidden(true)

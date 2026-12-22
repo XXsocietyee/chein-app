@@ -261,7 +261,7 @@ struct OrientScorePage: View {
                                             .padding(.vertical, CheinRadius.xs / 4)
                                     } else {
                                         Rectangle()
-                                            .fill(CheinColor.sealInk.opacity(0.8))
+                                            .fill(CheinColor.textPrimary.opacity(0.8))
                                             .frame(width: 1)
                                             .frame(maxHeight: .infinity)
                                             .padding(.vertical, CheinRadius.xs / 4)
@@ -366,7 +366,7 @@ struct OrientScorePage: View {
                                     .font(.chein(.body, weight: .bold))
                                     .foregroundStyle(!rows[i].4 && i != 0 ? CheinColor.primaryText : CheinColor.textPrimary)
                                     .frame(width: L16Metric.tile, height: L16Metric.tile)
-                                    .background(rows[i].4 ? CheinColor.sealInk.opacity(0.8) : (i == 0 ? CheinColor.exploreNote : CheinColor.success), in: Circle())
+                                    .background(rows[i].4 ? CheinPaper.seal : (i == 0 ? CheinColor.exploreNote : CheinColor.success), in: Circle())
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                                     Text(rows[i].1)
@@ -424,7 +424,7 @@ struct OrientScorePage: View {
         HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text(event.signed.replacingOccurrences(of: "-", with: "−"))
                 .font(.chein(.body, weight: .bold).monospacedDigit())
-                .foregroundStyle(event.delta < 0 ? CheinColor.destructive : CheinColor.success)
+                .foregroundStyle(event.delta < 0 ? CheinColor.textSecondary : CheinColor.success)
                 .frame(width: CheinSpace.sectionTop + CheinRadius.s, alignment: .leading)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(event.title.text(lang))
@@ -466,7 +466,7 @@ struct OrientScorePage: View {
             L16ListCard {
                 reviewRow(
                     symbol: "exclamationmark.triangle",
-                    tint: appealed.isEmpty ? CheinColor.raised : L16Ink.gold,
+                    tint: appealed.isEmpty ? CheinColor.raised : CheinColor.raised,
                     title: CheinCopy(zh: "计分申诉", en: "Score appeals").text(lang),
                     sub: appealed.isEmpty ? CheinCopy(zh: "暂无", en: "None").text(lang) : nil,
                     status: appealed.isEmpty ? nil : (CheinCopy(zh: "\(appealed.count) 条处理中", en: "\(appealed.count) in review").text(lang), CheinColor.warning),
@@ -481,17 +481,17 @@ struct OrientScorePage: View {
     @ViewBuilder
     private var disputeRow: some View {
         if chainStep == 3 {
-            reviewRow(symbol: "flag", tint: L16Ink.jade, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang), sub: nil,
+            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang), sub: nil,
                       status: (CheinCopy(zh: "已采纳", en: "Accepted").text(lang), CheinColor.success)) { bus.push(CheinLink.to("appeal"), lang: lang) }
         } else if !settled {
             reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang),
                       sub: CheinCopy(zh: "公示期内可提出", en: "During public notice").text(lang), status: nil, action: nil)
         } else if status == .disputed {
-            reviewRow(symbol: "flag", tint: L16Ink.gold, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang),
+            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang),
                       sub: dispute ?? CheinCopy(zh: "第 3 站照片任务未计分", en: "Stop 3 photo not scored").text(lang),
                       status: (CheinCopy(zh: "处理中", en: "In review").text(lang), CheinColor.warning)) { bus.push(CheinLink.to("appeal"), lang: lang) }
         } else {
-            reviewRow(symbol: "flag", tint: CheinColor.sealInk.opacity(0.8), title: CheinCopy(zh: "提出成绩争议", en: "Dispute the result").text(lang),
+            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "提出成绩争议", en: "Dispute the result").text(lang),
                       sub: CheinCopy(zh: "截止 12-13 21:05", en: "Until 12-13 21:05").text(lang), status: nil) {
                 openReview(kind: "DISPUTE", entry: "", index: nil)
             }

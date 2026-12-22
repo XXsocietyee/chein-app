@@ -478,7 +478,7 @@ struct L05InsetField: View {
     @FocusState private var focused: Bool
 
     private var ground: Color {
-        if error { return CheinColor.sealInk.opacity(0.2) }
+        if error { return CheinColor.destructive.opacity(0.2) }
         if focused { return CheinColor.secondaryFill }
         return CheinColor.surface
     }

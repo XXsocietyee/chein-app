@@ -451,7 +451,7 @@ struct VideoBountyPage: View {
     }
 
     private func entryField(_ placeholder: CheinCopy, text: Binding<String>, field: BountyField, limit: Int, errored: Bool) -> some View {
-        let fill: Color = errored ? CheinColor.sealInk.opacity(0.18) : (focus == field ? CheinColor.secondaryFill : CheinColor.secondaryFill.opacity(0.6))
+        let fill: Color = errored ? CheinColor.destructive.opacity(0.18) : (focus == field ? CheinColor.secondaryFill : CheinColor.secondaryFill.opacity(0.6))
         return TextField(placeholder.text(lang), text: text)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
@@ -823,7 +823,7 @@ private struct L16BountyDangerPill: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinRadius.m - 2)
                 .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.sealInk.opacity(0.16), in: Capsule())
+                .background(CheinColor.destructive.opacity(0.16), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(L16Press())

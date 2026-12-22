@@ -774,7 +774,7 @@ struct L19PlaySession: View {
             } else {
                 ZStack {
                     RadialGradient(
-                        colors: [CheinColor.sealInk, CheinColor.settingsGround],
+                        colors: [CheinPaper.seal, CheinColor.settingsGround],
                         center: .center,
                         startRadius: 0,
                         endRadius: CheinSpace.rowHeight * 8

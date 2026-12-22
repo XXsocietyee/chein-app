@@ -50,7 +50,7 @@ enum L03Paint {
         case .warning: CheinColor.warning
         case .success: CheinColor.success
         case .accent: CheinColor.accent
-        case .destructive: CheinColor.destructive
+        case .destructive: CheinColor.textSecondary
         }
     }
 }
