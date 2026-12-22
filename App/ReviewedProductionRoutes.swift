@@ -152,6 +152,34 @@ enum ReviewedRoamShareSnapshotReadRoute {
     }
 }
 
+/// QA-216: the guest form of the two preset official-route reads `RoamService.officialRoutes` / `.officialRoute` send
+/// (`GET api/preset/route/list`, `GET api/preset/route/info?id=<1-18 digits>`). The backend serves both `permitAll` and the
+/// MP official-route pages read them signed out. Only a request with no credential of any kind matches; a signed-in
+/// viewer's copy carries its token and stays on `ReviewedOrientOfficialRoute`. The platform topic half of the list is the
+/// existing public `api/topic/list` catalogue read.
+enum ReviewedOfficialPresetRoutePublicRead {
+    static func accepts(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard request.httpMethod == "GET", request.httpBody == nil, request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization") == nil,
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
+              request.value(forHTTPHeaderField: "Content-Type") == nil,
+              request.value(forHTTPHeaderField: "Accept") == "application/json",
+              let url = request.url, url.fragment == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil else { return false }
+        if parts.path == baseURL.appendingPathComponent("api/preset/route/list").path {
+            return parts.query == nil
+        }
+        if parts.path == baseURL.appendingPathComponent("api/preset/route/info").path {
+            guard let items = parts.queryItems, items.count == 1, items[0].name == "id", let id = items[0].value else { return false }
+            return OfficialRouteReader.isValidID(id)
+        }
+        return false
+    }
+}
+
 /// Exact requests emitted by `MerchantMarketingService.home()` (with the fixed 30-day window) and `.insight()`.
 /// `api/merchant/access/me` and the query-less `marketing-home` stay on the coupon-management read lease. Settlement,
 /// subscription, commerce and prediction-inbox routes are not matched.

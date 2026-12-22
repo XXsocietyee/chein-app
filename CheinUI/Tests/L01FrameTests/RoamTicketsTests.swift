@@ -1,0 +1,91 @@
+import CheinDesign
+import Testing
+@testable import L01Frame
+
+/// ui-1 roam-tab A1: 城市定向 and 城市大富翁 are TestFlight-only (`CheinCityGames.previewBuild`).
+@Test func roamTicketsAppStoreBuildShowsTheMiniProgramThree() {
+    let tickets = RoamTickets.list(preview: false)
+    #expect(tickets.map(\.kind) == [.roam, .findTeam, .myTeams])
+    #expect(tickets.map(\.numberText) == ["NO.01", "NO.02", "NO.03"])
+    #expect(!tickets.contains { $0.page == "orienteering" || $0.page == "monopoly" })
+    // No ticket names a game the App Store build does not have (开始漫游 has no 城市迷雾 line).
+    #expect(tickets.allSatisfy { $0.sub == nil })
+}
+
+@Test func roamTicketsTestFlightBuildAddsTheTwoGames() {
+    let tickets = RoamTickets.list(preview: true)
+    #expect(tickets.map(\.kind) == [.roam, .orienteering, .monopoly, .findTeam, .myTeams])
+    #expect(tickets.map(\.numberText) == ["NO.01", "NO.02", "NO.03", "NO.04", "NO.05"])
+    #expect(tickets.first { $0.kind == .orienteering }?.page == "orienteering")
+    #expect(tickets.first { $0.kind == .monopoly }?.page == "monopoly")
+    // 开始漫游 opens what it opened before the redesign.
+    #expect(tickets.first?.page == "roam-start")
+    #expect(tickets.first?.sub?.zh == "城市迷雾")
+}
+
+@Test func roamTicketsLeaveOutTheRouteCountWithoutData() {
+    let orienteering = RoamTickets.list(preview: true).first { $0.kind == .orienteering }
+    #expect(orienteering?.sub == nil)
+    let counted = RoamTickets.list(preview: true, routeCount: 5).first { $0.kind == .orienteering }
+    #expect(counted?.sub?.zh == "5 条步行路线")
+}
+
+@MainActor
+@Test func roamSeasonStripShowsSixEarnedThenTheNextOpen() {
+    let seals = (0..<12).map { L01LiveStampBook.Seal(glyph: "\($0)", stamped: $0 < 9) }
+    let shown = RoamSeasonStrip.shown(seals)
+    #expect(shown.count == 7)
+    #expect(shown.prefix(6).allSatisfy { $0.stamped })
+    #expect(shown.last?.stamped == false)
+}
+
+/// roam-continue (BRIEF-6): the small label of the two game tickets while a city game is paused in memory.
+private func gameLines(paused: String?) -> [String: String?] {
+    let tickets = RoamTickets.list(preview: true, paused: paused)
+    var lines: [String: String?] = [:]
+    for kind in [RoamTicket.Kind.orienteering, .monopoly] {
+        lines[kind.rawValue] = tickets.first { $0.kind == kind }?.shownSub.map { "\($0.zh)|\($0.en)" }
+    }
+    return lines
+}
+
+@Test func roamTicketsNothingPausedKeepTheirOwnLines() {
+    let lines = gameLines(paused: nil)
+    #expect(lines["orienteering"] == .some(nil))
+    #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
+    #expect(RoamTickets.list(preview: true).allSatisfy { $0.continuing == nil })
+}
+
+@Test func roamTicketsOrienteeringPausedSaysContinue() {
+    let lines = gameLines(paused: "orienteering")
+    #expect(lines["orienteering"] == "继续|Continue")
+    #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
+}
+
+@Test func roamTicketsOrientWorldPausedContinuesOrienteering() {
+    let lines = gameLines(paused: "orient-world")
+    #expect(lines["orienteering"] == "继续|Continue")
+    #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
+}
+
+@Test func roamTicketsMonopolyPausedSaysContinueBeforeItsLine() {
+    let lines = gameLines(paused: "monopoly")
+    #expect(lines["orienteering"] == .some(nil))
+    #expect(lines["monopoly"] == "继续 · 走到店门口就能买|Continue · Walk to the door to buy")
+}
+
+@Test func roamTicketsCityFogPausedContinuesNoTicket() {
+    let tickets = RoamTickets.list(preview: true, paused: "city-fog")
+    #expect(tickets.allSatisfy { $0.continuing == nil })
+    // 开始漫游 keeps its 城市迷雾 line and does not say 继续.
+    #expect(tickets.first?.shownSub?.zh == "城市迷雾")
+}
+
+@Test func roamTicketsContinueKeepsIdentifiersAndAppStoreRow() {
+    let paused = RoamTickets.list(preview: true, routeCount: 5, paused: "orienteering")
+    #expect(paused.first { $0.kind == .orienteering }?.shownSub?.zh == "继续 · 5 条步行路线")
+    #expect(paused.first { $0.kind == .orienteering }?.identifier == "roam.orienteering")
+    #expect(paused.first { $0.kind == .monopoly }?.identifier == "roam.monopoly")
+    // App Store build: no game tickets, so nothing says 继续 even with a paused game.
+    #expect(RoamTickets.list(preview: false, paused: "monopoly").allSatisfy { $0.continuing == nil })
+}

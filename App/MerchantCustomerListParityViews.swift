@@ -86,25 +86,3 @@ struct MerchantCustomerIdentityLine: View {
     }
 }
 
-struct MerchantCustomerNoteEditorAccessory: View {
-    let text: String
-    var onClear: () -> Void = {}
-    var body: some View {
-        HStack {
-            Text("merchant.customer.noteVisibility")
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-            Spacer()
-            Text(verbatim: MerchantCustomerListParity.noteCounterText(text))
-                .cyText(.meta, monospacedDigit: true)
-                .foregroundStyle(CYColor.textSecondary)
-                .accessibilityIdentifier("merchantOps.customer.noteCounter")
-            if !text.isEmpty {
-                Button(action: onClear) {
-                    Text(verbatim: "×")
-                }
-                .accessibilityIdentifier("merchantOps.customer.noteClear")
-            }
-        }
-    }
-}

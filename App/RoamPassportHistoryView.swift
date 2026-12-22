@@ -306,7 +306,10 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
         CheinPaperGroupTitle(appLocalized("roam.experience.recordedPlaces", locale: locale))
         CheinPaperList(radius: CheinPaperMetric.a1Radius) {
             if places.isEmpty {
-                CheinPaperA1Row(title: appLocalized("roam.experience.recordedPlacesEmpty", locale: locale), dense: true, chevron: false)
+                // QA-260: no archived place list; the settled counts the finish recap showed, else 这次没有点亮新地点.
+                CheinPaperA1Row(title: RoamRecordLitSummary(model.supplement).countsLine(locale)
+                                    ?? appLocalized("roam.experience.recordedPlacesEmpty", locale: locale),
+                                dense: true, chevron: false)
             }
             ForEach(Array(places.enumerated()), id: \.offset) { index, place in
                 CheinPaperA1Row(

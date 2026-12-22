@@ -15,9 +15,13 @@ class PushPageNotFoundTests(unittest.TestCase):
 
     def test_tap_router_falls_back_unless_a_city_place_opened(self):
         s = (R / 'App/MPParityDeepLinkEntry.swift').read_text()
-        self.assertIn('PushTapRouter.pageNotFoundIntent(page: page)', s)
-        self.assertIn('route(payload, fallsBackHome: !placed)', s)
-        self.assertIn('route(payload, fallsBackHome: territoryId.isEmpty)', s)
+        # UI-3 (12-22): the old `route(payload, fallsBackHome:)` only parked the intent (no session is installed since
+        # 12-16). The table keeps the rule: a retired collection detail opens its topic, anything else 首页; a City
+        # notice that named its place opens that place and the 漫游 tab, never 首页.
+        self.assertIn('PushTapRouter.pageNotFoundIntent(page: trimmed)', s)
+        self.assertIn('return CheinOpenRequest(page: home)', s)
+        self.assertIn('if let place = userInfo[CityNotifications.territoryKey] as? String, !place.isEmpty { return CheinOpenRequest(page: roam) }', s)
+        self.assertIn('if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }', s)
 
 
 if __name__ == '__main__':

@@ -95,7 +95,7 @@ extension EnvironmentValues {
 public struct CheinBackButton: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSystemBack) private var systemBack
-    /// U10d: the chevron takes the page's ink (cream on the player side, dark ink on a merchant page).
+    /// U10d: the chevron takes the page's ink (white on the player side, black on a merchant page).
     @Environment(\.cheinPalette) private var palette
     private let action: () -> Void
     @State private var taps = 0
@@ -251,7 +251,8 @@ public struct CheinFormConfirm: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.white)
+            // U10: accent is white on the player side, so the check on it is `primaryText` (black), not white.
+            .foregroundStyle(CheinColor.primaryText)
             .background(CheinColor.accent, in: Circle())
             .opacity(isComplete ? 1 : 0.35)
             .cheinHaptic(isComplete ? .success : .warning, trigger: taps)

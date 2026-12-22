@@ -29,6 +29,7 @@ struct PostComposeView: View {
     @State private var visibility = 0
     @State private var editing = false
     @State private var phase = "normal"
+    @State private var signInResume: String?
     @State private var status: String?
     @State private var confirmDiscard = false
     @State private var guideline: L06PostComposeGuideline?
@@ -129,6 +130,7 @@ struct PostComposeView: View {
             matching: .images
         )
         .onAppear(perform: seed)
+        .cheinResumesAfterSignIn($signInResume) { phase = $0 }
         .onDisappear {
             submission?.cancel()
             liveData?.cancelPost()
@@ -341,18 +343,16 @@ struct PostComposeView: View {
 
     private var done: some View {
         let review = phase == "review"
+        let copy = L06PostComposeRules.doneCopy(underReview: review)
         return ContentUnavailableView {
-            Label(
-                (review ? CheinCopy(zh: "内容审核中", en: "Content under review") : CheinCopy(zh: "帖文已发布", en: "Post published")).text(lang),
-                systemImage: review ? "clock" : "checkmark.circle"
-            )
+            Label(copy.title.text(lang), systemImage: review ? "clock" : "checkmark.circle")
         } description: {
-            Text((review
-                  ? CheinCopy(zh: "通过后会出现在广场。", en: "It appears in the Plaza after review.")
-                  : CheinCopy(zh: "已出现在帖文最上面", en: "Now at the top of Posts")).text(lang))
+            Text(copy.detail.text(lang))
         } actions: {
-            Button(CheinCopy(zh: "去广场看看", en: "Visit the Plaza").text(lang)) { goFeed() }
+            Button(L06PostComposeRules.visitFeed.text(lang)) { goFeed() }
                 .buttonStyle(.cheinPrimary)
+            Button(L06PostComposeRules.postAgain.text(lang)) { composeAgain() }
+                .buttonStyle(.cheinSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground.ignoresSafeArea())
@@ -451,6 +451,17 @@ struct PostComposeView: View {
                 closeComposer()
             }
         }
+    }
+
+    /// 再发一条: a fresh composer on the same page (proto `cmpAgain`).
+    private func composeAgain() {
+        text = ""
+        photos = []
+        pickerItems = []
+        emptyError = false
+        bodyTouched = false
+        status = nil
+        phase = "normal"
     }
 
     private func requestCancel() {
@@ -558,6 +569,7 @@ struct PostComposeView: View {
                     liveConfirm(accept: true)
                 }
             case .signedOut:
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 phase = "normal"
@@ -591,6 +603,7 @@ struct PostComposeView: View {
                 }
                 if case .underReview = result { phase = "review" } else { phase = "success" }
             case .signedOut:
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 phase = "normal"

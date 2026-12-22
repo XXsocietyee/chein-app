@@ -81,6 +81,7 @@ enum L17Presented: Identifiable, Equatable {
     case prep
     case photo
     case loginHint
+    case guests
 
     var id: String {
         switch self {
@@ -106,6 +107,7 @@ enum L17Presented: Identifiable, Equatable {
         case .prep: return "prep"
         case .photo: return "photo"
         case .loginHint: return "login-hint"
+        case .guests: return "guests"
         }
     }
 

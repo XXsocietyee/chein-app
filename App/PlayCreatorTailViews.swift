@@ -208,21 +208,6 @@ func tailSpokenText(_ value: String) -> Text {
 
 // MARK: - author audit record + appeal (subpackageA/pages/myproject)
 
-/// Row under a rejected or offline project card. Opens the audit record sheet.
-@MainActor struct MyProjectAuditEntry: View {
-    let project: CreatorContentProject
-    @State private var open = false
-    var body: some View {
-        if let target = CreatorAuditTarget.project(id: project.sourceID, bizType: project.bizType, state: project.state) {
-            Button { open = true } label: {
-                CYListRow(verbatim: tailText("audit.entry"), trailing: .chevron) { CYRowIcon(systemImage: "doc.text.magnifyingglass") }
-            }
-            .accessibilityIdentifier("myProject.audit.\(project.id)")
-            .cySheet(isPresented: $open) { Group { CreatorAuditSheet(target: target, title: project.title) }.cySheet(detents: [.large]) }
-        }
-    }
-}
-
 @MainActor struct CreatorAuditSheet: View {
     let target: CreatorAuditTarget
     let title: String

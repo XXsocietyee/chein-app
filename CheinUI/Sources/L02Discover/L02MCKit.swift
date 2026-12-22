@@ -327,8 +327,11 @@ struct L02MCBaseMap: View {
 
 /// Blue "me" dot with the prototype's 2 s pulse ring (box-shadow 0 → 22 pt over 70 % of the cycle).
 struct L02MCMeDot: View {
+    /// PERF-1224: the pulse pauses while the map is off screen (a page pushed over it).
+    @State private var onScreen = false
+
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { timeline in
             let period = CheinUndo.window / 2
             let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
             let grow = CGFloat(min(1, phase / 0.7))
@@ -344,6 +347,8 @@ struct L02MCMeDot: View {
             .frame(width: L02MCMetric.dot + L02MCMetric.ring * 2, height: L02MCMetric.dot + L02MCMetric.ring * 2)
         }
         .allowsHitTesting(false)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 

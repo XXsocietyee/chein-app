@@ -389,7 +389,7 @@ enum PWaveProductionBoundary {
     /// Hosts named by this repo as live or legacy production targets. This wave does not call them.
     static func isProductionHost(_ host: String) -> Bool {
         let host = host.lowercased()
-        if host == "47.103.124.64" { return true }
+        if ForbiddenProductionHost.matches(host) { return true }
         if host == "chengyinhub.com" || host.hasSuffix(".chengyinhub.com") { return true }
         if host == "chengyinhub.cn" || host.hasSuffix(".chengyinhub.cn") { return true }
         return false

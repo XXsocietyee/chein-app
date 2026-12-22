@@ -1,0 +1,101 @@
+{
+  "_note": "F11 fixture world — events domain (L12Passes: 通行证 / 我的参与). All data invented for testing; no real people, phones or addresses.",
+  "signedIn": true,
+  "points": 1280,
+  "memberActive": false,
+  "memberLine": null,
+  "purchasesEnabled": true,
+  "redeemEnabled": true,
+  "products": [
+    {"id": "9001", "kind": "城市通行证", "city": "上海", "name": "测试通行证·外滩夜行季", "validity": "购买后 30 天内有效", "seats": null, "price": "¥99.00", "points": null,
+     "topics": ["测试主题·外滩夜行", "测试主题·人民广场寻宝"], "topicIDs": ["9301", "9302"], "canGift": true, "giftOnly": false, "buy": "purchasesOff"},
+    {"id": "9002", "kind": "小队通行证", "city": "杭州", "name": "测试通行证·西湖小队包", "validity": "购买后 60 天内有效", "seats": "4 人", "price": "¥268.00", "points": null,
+     "topics": ["测试主题·西湖断桥漫游"], "topicIDs": ["9303"], "canGift": true, "giftOnly": false, "buy": "unavailable", "reason": "测试数据：本商品已售罄"},
+    {"id": "9003", "kind": "积分兑换", "city": "北京", "name": "测试通行证·故宫午门积分兑", "validity": "兑换后 7 天内有效", "seats": null, "price": null, "points": 800,
+     "topics": ["测试主题·故宫午门打卡"], "topicIDs": ["9304"], "canGift": false, "giftOnly": false, "buy": "signIn"},
+    {"id": "9004", "kind": "礼品卡", "city": "上海", "name": "测试通行证·仅限赠送", "validity": "领取后 30 天内有效", "seats": null, "price": "¥59.00", "points": null,
+     "topics": [], "topicIDs": [], "canGift": true, "giftOnly": true, "buy": "unavailable"}
+  ],
+  "marketOrders": [
+    {"orderNo": "FXP202612240001", "name": "测试会员·城瘾30天通行证", "status": "已支付", "amount": "¥19.90", "date": "12.02", "opensPassOrder": true},
+    {"orderNo": "FXP202612240002", "name": "测试通行证·外滩夜行季", "status": "待支付", "amount": "¥99.00", "date": "12.10", "opensPassOrder": true},
+    {"orderNo": "FXP202612240003", "name": "测试通行证·西湖小队包", "status": "退款审核中", "amount": "¥268.00", "date": "11.28", "opensPassOrder": true},
+    {"orderNo": "FXP202612240004", "name": "测试通行证·人民广场", "status": "已退款", "amount": "¥69.00", "date": "11.03", "opensPassOrder": true},
+    {"orderNo": "FXP202612240005", "name": "测试通行证·故宫午门", "status": "退款被拒", "amount": "¥39.00", "date": "10.20", "opensPassOrder": true},
+    {"orderNo": "FXA202612240006", "name": "测试活动报名·外滩夜行", "status": "已完成", "amount": "¥68.00", "date": "10.01", "opensPassOrder": false}
+  ],
+  "passOrders": [
+    {"orderNo": "FXP202612240001", "name": "测试会员·城瘾30天通行证", "sub": "平台会员 · 30 天", "pageState": "normal", "stateText": "已支付",
+     "amount": "¥19.90", "paidAt": "2026-12-02 10:00", "validTo": "2027-01-01"},
+    {"orderNo": "FXP202612240002", "name": "测试通行证·外滩夜行季", "sub": "城市通行证 · 上海", "pageState": "pending", "stateText": "待支付",
+     "amount": "¥99.00"},
+    {"orderNo": "FXP202612240003", "name": "测试通行证·西湖小队包", "sub": "小队通行证 · 4 人", "pageState": "refunding", "stateText": "退款审核中",
+     "refundText": "退款申请已提交，平台审核中（测试数据）", "refundAmount": "¥268.00", "amount": "¥268.00", "paidAt": "2026-11-28 15:00"},
+    {"orderNo": "FXP202612240004", "name": "测试通行证·人民广场", "sub": "城市通行证 · 上海", "pageState": "refunded", "stateText": "已退款",
+     "refundText": "已原路退回（测试数据）", "refundAmount": "¥69.00", "refundTime": "2026-11-05 12:00", "amount": "¥69.00", "paidAt": "2026-11-03 09:00"},
+    {"orderNo": "FXP202612240005", "name": "测试通行证·故宫午门", "sub": "城市通行证 · 北京", "pageState": "refund-rejected", "stateText": "退款被拒",
+     "refundText": "退款申请未通过（测试数据）", "rejectReason": "测试数据：已使用部分权益", "amount": "¥39.00", "paidAt": "2026-10-20 18:00", "validTo": "2026-12-31"}
+  ],
+  "giftsSent": [
+    {"id": "9101", "name": "测试通行证·外滩夜行季", "status": "待领取", "date": "12.18"},
+    {"id": "9102", "name": "测试通行证·仅限赠送", "status": "已领取", "date": "12.01"}
+  ],
+  "giftsReceived": [
+    {"id": "9201", "name": "测试通行证·西湖小队包", "status": "已领取", "date": "12.05"}
+  ],
+  "membership": {
+    "pageState": "normal", "active": false, "validTo": null, "daysTotal": 30, "daysRemaining": null, "libraryCount": 4,
+    "purchasesEnabled": true,
+    "plans": [
+      {"code": "MONTH", "title": "测试月卡 · 30 天", "price": "¥19.90", "validDays": 30},
+      {"code": "YEAR", "title": "测试年卡 · 365 天", "price": "¥168.00", "validDays": 365}
+    ]
+  },
+  "library": [
+    {"id": "9301", "title": "测试主题·外滩夜行", "city": "上海", "kind": 1, "free": false, "detail": "沿外滩完成 6 个打卡点（测试数据）", "tags": ["夜游", "2 小时"], "cover": ""},
+    {"id": "9302", "title": "测试主题·人民广场寻宝", "city": "上海", "kind": 1, "free": true, "detail": "人民广场周边解谜（测试数据）", "tags": ["解谜", "亲子"], "cover": ""},
+    {"id": "9303", "title": "测试主题·西湖断桥漫游", "city": "杭州", "kind": 2, "free": false, "detail": "西湖沿线自由探索（测试数据）", "tags": ["漫步"], "cover": ""},
+    {"id": "9304", "title": "测试主题·故宫午门打卡", "city": "北京", "kind": 2, "free": true, "detail": "午门广场自由探索（测试数据）", "tags": ["历史"], "cover": ""},
+    {"id": "9305", "title": "测试主题·其他类型", "city": "上海", "kind": 0, "free": false, "detail": "未分类主题（测试数据）", "tags": [], "cover": ""}
+  ],
+  "participations": [
+    {"id": "9401", "sourceID": "9301", "isTopic": true, "name": "测试报名·外滩夜行（未开始）", "state": "notStarted", "kind": "topic", "date": "12.28", "address": "外滩 · 观景平台", "verified": false, "voucher": true, "cover": "", "canCancel": true},
+    {"id": "9402", "sourceID": "9302", "isTopic": true, "name": "测试报名·人民广场寻宝（进行中/已签到）", "state": "inProgress", "kind": "topic", "date": "12.22 - 12.24", "address": "人民广场", "verified": true, "voucher": true, "cover": "", "canCancel": false},
+    {"id": "9403", "sourceID": "9303", "isTopic": true, "name": "测试报名·西湖断桥漫游（已完成）", "state": "completed", "kind": "explore", "date": "12.01 - 12.10", "address": "西湖 · 断桥", "verified": true, "voucher": true, "cover": "", "canCancel": false},
+    {"id": "9404", "sourceID": "9501", "isTopic": false, "name": "测试活动·俱乐部聚会（待支付）", "state": "pendingPayment", "kind": "activity", "date": "12.30", "address": "人民广场", "verified": null, "voucher": false, "cover": "", "canCancel": true},
+    {"id": "9405", "sourceID": "9502", "isTopic": false, "name": "测试活动·故宫午门讲解（已取消）", "state": "cancelled", "kind": "activity", "date": "12.12", "address": "故宫 · 午门", "verified": null, "voucher": false, "cover": "", "canCancel": false},
+    {"id": "9406", "sourceID": "9503", "isTopic": false, "name": "测试活动·外滩晨跑（已过期）", "state": "expired", "kind": "activity", "date": "11.20", "address": "外滩", "verified": false, "voucher": false, "cover": "", "canCancel": false},
+    {"id": "9407", "sourceID": "9304", "isTopic": true, "name": "测试报名·故宫午门打卡（退款中）", "state": "refunding", "kind": "topic", "date": "12.29", "address": "故宫 · 午门", "verified": false, "voucher": true, "cover": "", "canCancel": false},
+    {"id": "9408", "sourceID": "9301", "isTopic": true, "name": "测试报名·外滩夜行（已退款）", "state": "refunded", "kind": "topic", "date": "11.18", "address": "外滩", "verified": null, "voucher": false, "cover": "", "canCancel": false},
+    {"id": "9409", "sourceID": "9504", "isTopic": false, "name": "测试活动·西湖公益徒步（人工退款）", "state": "manualRefund", "kind": "activity", "date": "12.05", "address": "西湖 · 断桥", "verified": null, "voucher": false, "cover": "", "canCancel": false},
+    {"id": "9410", "sourceID": "9505", "isTopic": false, "name": "测试活动·人民广场市集（不可退）", "state": "nonRefundable", "kind": "activity", "date": "12.23", "address": "人民广场", "verified": false, "voucher": false, "cover": "", "canCancel": false},
+    {"id": "9411", "sourceID": "", "isTopic": false, "name": "测试活动·状态待确认", "state": "unknown", "kind": "activity", "date": "", "address": "", "verified": null, "voucher": false, "cover": "", "canCancel": false}
+  ],
+  "roles": {
+    "member": {},
+    "leader": {
+      "points": 5200, "memberActive": true, "memberLine": "已开通 · 剩余 18 天",
+      "membership": {
+        "pageState": "active", "active": true, "validTo": "2027-01-09", "daysTotal": 30, "daysRemaining": 18, "libraryCount": 4,
+        "purchasesEnabled": true,
+        "plans": [{"code": "MONTH", "title": "测试月卡 · 30 天", "price": "¥19.90", "validDays": 30}]
+      }
+    },
+    "director": {
+      "points": 9900, "memberActive": true, "memberLine": "已开通 · 剩余 300 天",
+      "membership": {
+        "pageState": "active", "active": true, "validTo": "2027-10-18", "daysTotal": 365, "daysRemaining": 300, "libraryCount": 4,
+        "purchasesEnabled": true,
+        "plans": [{"code": "YEAR", "title": "测试年卡 · 365 天", "price": "¥168.00", "validDays": 365}]
+      }
+    },
+    "merchant": {
+      "points": null, "memberActive": false, "memberLine": null,
+      "marketOrders": [], "giftsSent": [], "giftsReceived": [], "participations": [],
+      "membership": {
+        "pageState": "merchant", "active": false, "validTo": null, "daysTotal": null, "daysRemaining": null, "libraryCount": null,
+        "purchasesEnabled": true, "plans": []
+      }
+    }
+  }
+}

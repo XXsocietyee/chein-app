@@ -91,6 +91,8 @@ struct L03Team: Identifiable {
     let blurb: CheinCopy
     /// Prototype list thumbnail (`RJ.covers[tm1 ? 0 : 1]`).
     var cover: String = ""
+    /// Seats in the team (`.xcxn-card b` 3/4); nil when the source does not say.
+    var capacity: Int? = nil
 }
 
 struct L03Past: Identifiable {
@@ -218,8 +220,8 @@ enum L03Data {
     ]
 
     static let teams: [L03Team] = [
-        .init(id: "tm1", name: CheinCopy(zh: "外滩夜行 · 三缺一", en: "Bund Night Walk · One more needed"), sub: CheinCopy(zh: "今晚 19:30 · 外滩源出发 · 3/4 人", en: "Tonight 19:30 · Departs from Rockbund · 3/4 people"), faces: 3, x: 0.7725, y: 0.6663, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "fe-night.jpg"),
-        .init(id: "tm2", name: CheinCopy(zh: "苏州河胶片小队", en: "Suzhou Creek film squad"), sub: CheinCopy(zh: "周六 14:00 · 四行仓库 · 2/5 人", en: "Sat 14:00 · Four Banks Warehouse · 2/5 players"), faces: 2, x: 0.455, y: 0.3425, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "shanghai-slice.jpg")
+        .init(id: "tm1", name: CheinCopy(zh: "外滩夜行 · 三缺一", en: "Bund Night Walk · One more needed"), sub: CheinCopy(zh: "今晚 19:30 · 外滩源出发 · 3/4 人", en: "Tonight 19:30 · Departs from Rockbund · 3/4 people"), faces: 3, x: 0.7725, y: 0.6663, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "fe-night.jpg", capacity: 4),
+        .init(id: "tm2", name: CheinCopy(zh: "苏州河胶片小队", en: "Suzhou Creek film squad"), sub: CheinCopy(zh: "周六 14:00 · 四行仓库 · 2/5 人", en: "Sat 14:00 · Four Banks Warehouse · 2/5 players"), faces: 2, x: 0.455, y: 0.3425, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "shanghai-slice.jpg", capacity: 5)
     ]
 
     static let recent: [L03Past] = [
@@ -390,7 +392,7 @@ enum L03Text {
     static let cameraOn = CheinCopy(zh: "相机已开启", en: "Camera is on")
     static let safety1 = CheinCopy(zh: "· 过马路时先抬头，地图会继续记录。", en: "· Look up first when crossing the street. The map keeps recording.")
     static let safety2 = CheinCopy(zh: "· 天黑后尽量走主路，据点营业时间以现场为准。", en: "· After dark, stick to main roads; venue hours are subject to on-site notice.")
-    static let safety3 = CheinCopy(zh: "· 遇到紧急情况请拨打 110。", en: "· In an emergency, call 110.")
+    static let safety3 = CheinCopy(zh: "· 遇到紧急情况请拨打当地报警电话，中国内地是 110。", en: "· In an emergency, call the local number: 110 in mainland China, 911 in the US.")
     static let gotIt = CheinCopy(zh: "知道了", en: "Got it")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
     static let locationBlocks = CheinCopy(zh: "定位未开启，打开后才能开始漫游", en: "Location is off. Turn it on to start roaming.")

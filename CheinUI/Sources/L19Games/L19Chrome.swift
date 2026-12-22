@@ -462,6 +462,8 @@ struct L19Mask: View {
 struct L19RunClose: ViewModifier {
     var running = true
     var message: CheinCopy?
+    /// G3: false for a city game that pauses on close (L19GameKeep.asksBeforeClose): nothing is lost, so no question.
+    var asks = true
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @State private var asking = false
@@ -495,6 +497,10 @@ struct L19RunClose: ViewModifier {
     }
 
     private func ask() {
+        guard asks else {
+            model.back(quietly: true)
+            return
+        }
         asking = true
         model.pulse(.warning)
     }
@@ -538,10 +544,7 @@ struct L19HUD: View {
                 }
                 L19Text(text: title, style: .footnote, weight: .semibold)
                     .layoutPriority(1)
-                L19IconButton(system: "music.note", label: L19Copy.music.text(lang)) {
-                    model.sheet = .music
-                    model.pulse()
-                }
+                // Decision #57: no background-music control in play chrome.
             }
             HStack(spacing: CheinSpace.side) {
                 Spacer(minLength: 0)

@@ -16,6 +16,8 @@ public enum AuthChannelError: Error, Equatable {
         case "SMS_RATE_LIMITED": return .rateLimited
         case "SMS_DAILY_LIMIT": return .smsDailyLimit
         case "SMS_INTL_NOT_CONFIGURED": return .smsRegionUnavailable
+        // K2: backend format refusal (`^1\\d{10}$`) is the same user state as the local phone check.
+        case "SMS_INVALID_PHONE": return .invalidPhone
         default: return nil
         }
     }
@@ -49,6 +51,12 @@ public protocol AuthChannelServing {
     func loginWithApple(identityToken: String) async throws -> LoginResult
     /// P2-5: Apple returns the full name only on the first authorization; the backend names a new account from it.
     func loginWithApple(identityToken: String, givenName: String?, familyName: String?) async throws -> LoginResult
+    /// `POST /api/login/apple/nonce`: a one-time 64-hex rawNonce, or nil when the backend does not offer it (404, refused
+    /// route, network, malformed). nil means "sign in without a nonce"; it never blocks Apple sign-in.
+    func appleLoginNonce() async -> String?
+    /// Same as the name variant, plus the rawNonce whose SHA-256 went into `request.nonce` and Apple's authorizationCode.
+    func loginWithApple(identityToken: String, givenName: String?, familyName: String?,
+                        rawNonce: String?, authorizationCode: String?) async throws -> LoginResult
     func currentAccount(token: String) async throws -> Account
     func currentAccount(token: String, loginFallbackRole: String?) async throws -> Account
     /// Deregister posts the phone returned by `/api/user/info`, including a masked number.
@@ -58,6 +66,11 @@ public protocol AuthChannelServing {
 public extension AuthChannelServing {
     func loginWithApple(identityToken: String, givenName: String?, familyName: String?) async throws -> LoginResult {
         try await loginWithApple(identityToken: identityToken)
+    }
+    func appleLoginNonce() async -> String? { nil }
+    func loginWithApple(identityToken: String, givenName: String?, familyName: String?,
+                        rawNonce: String?, authorizationCode: String?) async throws -> LoginResult {
+        try await loginWithApple(identityToken: identityToken, givenName: givenName, familyName: familyName)
     }
     func currentAccount(token: String, loginFallbackRole: String?) async throws -> Account {
         try await currentAccount(token: token)
@@ -142,13 +155,102 @@ public struct AuthChannelService: AuthChannelServing {
         if let family = Self.appleNamePart(familyName) { fields["familyName"] = family }
         return try await login(.apple, fields: fields)
     }
+    public func loginWithApple(identityToken: String, givenName: String?, familyName: String?,
+                               rawNonce: String?, authorizationCode: String?) async throws -> LoginResult {
+        guard AuthRequestBuilder.isValidToken(identityToken) else { throw AuthChannelError.invalidAppleCredential }
+        var fields = ["identityToken": identityToken]
+        if let given = Self.appleNamePart(givenName) { fields["givenName"] = given }
+        if let family = Self.appleNamePart(familyName) { fields["familyName"] = family }
+        if let rawNonce, Self.isAppleRawNonce(rawNonce) { fields["rawNonce"] = rawNonce }
+        if let code = Self.appleAuthorizationCode(authorizationCode) { fields["authorizationCode"] = code }
+        return try await login(.apple, fields: fields)
+    }
+    public func appleLoginNonce() async -> String? {
+        struct NonceEnvelope: Decodable {
+            struct Payload: Decodable { let rawNonce: String? }
+            let code: Int
+            let data: Payload?
+        }
+        do {
+            try Task.checkCancellation()
+            var request = try builder.make(.appleNonce)
+            // Sign-in waits on this; a slow or missing endpoint falls back to no nonce quickly.
+            request.timeoutInterval = 4
+            let (data, status) = try await transport.send(request)
+            guard (200..<300).contains(status),
+                  let body = try? JSONDecoder().decode(NonceEnvelope.self, from: data),
+                  body.code == 200, let raw = body.data?.rawNonce, Self.isAppleRawNonce(raw) else { return nil }
+            return raw
+        } catch {
+            return nil
+        }
+    }
+    /// `POST api/login/apple/nonce` exactly as `builder.make(.appleNonce)` builds it: UUID boundary, no Authorization,
+    /// query or fields, the same headers. Pure; used by the app's composition transport.
+    static func isAppleNonceRequest(_ request: URLRequest, configuration: APIConfiguration) -> Bool {
+        let prefix = "multipart/form-data; boundary="
+        guard request.httpMethod == "POST", request.httpBodyStream == nil,
+              let url = request.url, url == configuration.url(for: .appleNonce), url.query == nil, url.fragment == nil,
+              let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix) else { return false }
+        let boundary = String(type.dropFirst(prefix.count))
+        guard UUID(uuidString: boundary)?.uuidString == boundary,
+              let expected = try? AuthRequestBuilder(configuration: configuration).make(.appleNonce, boundary: boundary) else { return false }
+        return request.httpBody == expected.httpBody && request.allHTTPHeaderFields == expected.allHTTPHeaderFields
+            && request.httpShouldHandleCookies == expected.httpShouldHandleCookies
+    }
+    /// Backend rawNonce shape: 64 lowercase hex characters.
+    static func isAppleRawNonce(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+    /// Apple's authorizationCode: trimmed, non-empty, at most 2048 UTF-8 bytes, printable ASCII; nil otherwise.
+    static func appleAuthorizationCode(_ value: String?) -> String? {
+        guard let code = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !code.isEmpty, code.utf8.count <= 2048, AuthRequestBuilder.isValidToken(code) else { return nil }
+        return code
+    }
+    /// Optional `api/login/apple` fields, each admitted only in the exact shape `loginWithApple` sends.
+    /// Another reviewed set of optional sign-in fields joins with one more `case` line here.
+    static func isAppleLoginOptionalField(_ key: String, _ value: String) -> Bool {
+        switch key {
+        case "givenName", "familyName": return appleNamePart(value) == value
+        case "rawNonce": return isAppleRawNonce(value)
+        case "authorizationCode": return appleAuthorizationCode(value) == value
+        default: return false
+        }
+    }
+    /// Pure check of an `api/login/apple` multipart body: the fields when it is exactly a form `loginWithApple` sends
+    /// (UUID boundary, a valid `identityToken`, only known optional fields, no duplicates, rebuilt byte for byte), else nil.
+    /// Values are never logged.
+    static func appleLoginFormFields(_ body: Data, url: URL, boundary: String) -> [String: String]? {
+        guard UUID(uuidString: boundary)?.uuidString == boundary,
+              let text = String(data: body, encoding: .utf8) else { return nil }
+        let partPrefix = "--\(boundary)\r\nContent-Disposition: form-data; name=\""
+        var rest = Substring(text), fields: [String: String] = [:]
+        while rest.hasPrefix(partPrefix) {
+            rest = rest.dropFirst(partPrefix.count)
+            guard let nameEnd = rest.range(of: "\"\r\n\r\n", options: .literal) else { return nil }
+            let name = String(rest[..<nameEnd.lowerBound])
+            rest = rest[nameEnd.upperBound...]
+            guard let valueEnd = rest.range(of: "\r\n", options: .literal) else { return nil }
+            let value = String(rest[..<valueEnd.lowerBound])
+            rest = rest[valueEnd.upperBound...]
+            guard fields.updateValue(value, forKey: name) == nil else { return nil }
+        }
+        guard rest == "--\(boundary)--\r\n",
+              let token = fields["identityToken"], AuthRequestBuilder.isValidToken(token),
+              fields.allSatisfy({ $0.key == "identityToken" || isAppleLoginOptionalField($0.key, $0.value) }),
+              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: boundary),
+              canonical.httpBody == body else { return nil }
+        return fields
+    }
     /// Trimmed, control characters removed, at most 30 characters (the backend cap); nil when empty.
     static func appleNamePart(_ value: String?) -> String? {
         guard let value else { return nil }
         let cleaned = String(String.UnicodeScalarView(value.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return nil }
-        return String(cleaned.prefix(30))
+        // Trimmed again: the cut can end on a space, and the transport check admits only a value this rule leaves unchanged.
+        return String(cleaned.prefix(30)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
     private func login(_ endpoint: AuthEndpoint, fields: [String: String]) async throws -> LoginResult {
         let data = try await execute(endpoint, fields: fields)

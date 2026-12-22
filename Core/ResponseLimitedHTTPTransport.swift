@@ -69,16 +69,19 @@ public final class ResponseLimitedHTTPTransport: HTTPTransport, @unchecked Senda
         try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(outgoing)
 
         let exchange = ResponseLimitedHTTPExchange(maximumResponseBytes: maximumResponseBytes)
-        return try await withTaskCancellationHandler(operation: {
-            try Task.checkCancellation()
-            let result = try await exchange.send(outgoing, makeTask: makeTask)
-            // Completion and cancellation can race. Do not hand a cancelled caller a
-            // receipt it could mistake for permission to clear its pending marker.
-            guard !Task.isCancelled else {
-                throw ResponseLimitedHTTPTransportFailure.outcomeUnknown(.cancelled)
-            }
-            return result
-        }, onCancel: { exchange.cancel() })
+        // PERF-1224: an upload is a write, so the shared GET copies are dropped around it.
+        return try await HTTPGetCoalescer.aroundWrite(outgoing) {
+            try await withTaskCancellationHandler(operation: {
+                try Task.checkCancellation()
+                let result = try await exchange.send(outgoing, makeTask: makeTask)
+                // Completion and cancellation can race. Do not hand a cancelled caller a
+                // receipt it could mistake for permission to clear its pending marker.
+                guard !Task.isCancelled else {
+                    throw ResponseLimitedHTTPTransportFailure.outcomeUnknown(.cancelled)
+                }
+                return result
+            }, onCancel: { exchange.cancel() })
+        }
     }
 }
 

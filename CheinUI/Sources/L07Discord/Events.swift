@@ -398,6 +398,8 @@ struct DiscordDecisionOverlay: View {
 
 struct DiscordInviteCard: View {
     let event: DiscordEvent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
     @State private var open: Bool
     @State private var pulse = false
     @State private var burst = 0
@@ -490,7 +492,7 @@ struct DiscordInviteCard: View {
                     if accepted {
                         Image(systemName: "checkmark")
                             .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .transition(.scale(scale: 0.4).combined(with: .opacity))
                     } else {
                         DiscordText(
@@ -505,8 +507,11 @@ struct DiscordInviteCard: View {
                 .background(accepted ? CheinColor.accent : CheinColor.primaryFill, in: Capsule())
             }
             .buttonStyle(DiscordPress())
+            // The accepted state draws only a checkmark: VoiceOver reads 已接受 instead of the symbol name.
+            .accessibilityLabel(Text((accepted ? CheinCopy(zh: "已接受邀请", en: "Invitation accepted") : CheinCopy(zh: "接受邀请", en: "Accept invitation")).text(lang)))
             .overlay {
-                if burst > 0 {
+                // Reduce Motion: no confetti burst; the checkmark and haptic still confirm.
+                if burst > 0, !reduceMotion {
                     DiscordConfetti(token: burst)
                 }
             }
@@ -544,6 +549,7 @@ struct DiscordInviteCard: View {
         .padding(.horizontal, CheinRadius.s)
         .padding(.top, CheinRadius.s)
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(CheinMotion.pop.repeatForever(autoreverses: true)) {
                 pulse = true
             }
@@ -913,13 +919,16 @@ struct DiscordCalendarPage: View {
                 .overlay(alignment: .bottom) {
                     if cell.hasEvent {
                         Circle()
-                            .fill(selected ? CheinColor.textPrimary : CheinColor.accent)
+                            .fill(selected ? CheinColor.primaryText : CheinColor.accent)
                             // Prototype `.dcal .gd button i`: a 5 pt dot, 5 pt above the cell's bottom edge.
                             .frame(width: 5, height: 5)
                             .padding(.bottom, 5)
                     }
                 }
             .background(selected ? CheinColor.accent : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                if cell.isToday && !selected { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.textSecondary, lineWidth: 1) }
+            }
             .opacity(cell.inMonth ? 1 : 0.35)
             .contentShape(Rectangle())
         }
@@ -932,7 +941,7 @@ struct DiscordCalendarPage: View {
 
     private func dayInk(_ cell: DiscordCalendar.Day, selected: Bool) -> Color {
         if !cell.inMonth { return CheinColor.textTertiary }
-        if selected { return CheinColor.textPrimary }
+        if selected { return CheinColor.primaryText }
         if cell.isToday { return CheinColor.accent }
         return CheinColor.textPrimary
     }

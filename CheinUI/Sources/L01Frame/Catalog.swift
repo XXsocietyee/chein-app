@@ -17,6 +17,7 @@ public enum L01Frame {
         CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
         CheinPageSpec(id: "onb-stamp", title: "第一枚印", states: ["normal", "stamp-approx", "stamp-manual", "stamp-done"]),
         CheinPageSpec(id: "onb-account", title: "延迟登录", states: ["normal", "acct-save", "acct-post", "acct-buy"]),
+        CheinPageSpec(id: "invite-resume", title: "邀请", states: ["empty", "reading", "found-team", "found-event", "found-theme", "not-ours", "expired", "full", "already-joined", "error"]),
         CheinPageSpec(id: "impact-month", title: "本月足迹", states: ["normal", "first-month", "empty", "loading", "error", "signed-out"]),
         CheinPageSpec(id: "impact-memory", title: "老城记忆", states: ["normal", "mine-empty", "loading", "error"]),
         CheinPageSpec(id: "safety-share", title: "夜行安全", states: ["normal", "sharing", "no-contacts"]),
@@ -95,9 +96,9 @@ struct L01Screen: View {
         // the old screen once a provider is registered. `onb-stamp` is native too (local-only stamp camera, no
         // server call). `impact-memory` keeps its old screen (owner decision: not built natively yet).
         if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.pathUnlessNative(for: id) {
-            sessionPage(path).id(path)
+            sessionPage(path).id(path).cheinPageMarker(id)
         } else {
-            localPage
+            localPage.cheinPageMarker(id)
         }
     }
 
@@ -116,6 +117,7 @@ struct L01Screen: View {
         case "onb-hero": OnbHeroPage()
         case "onb-location": OnbLocationPage(state: loginHost.isPreview ? state : "loc-denied")
         case "onb-stamp": OnbStampPage(state: state)
+        case "invite-resume": U3InviteResumePage(state: state)
         case "onb-account":
             if loginHost.isPreview { OnbAccountPage(state: state) }
             else { loginPage }
@@ -134,7 +136,8 @@ struct L01Screen: View {
             }
         case "safety-share": SafetySharePage(state: state)
         case "privacy-nearby": PrivacyNearbyPage(state: state)
-        case "widgets-gallery": WidgetsGalleryPage(state: state)
+        // The in-app gallery is gone: old links open 设置 with the 添加小组件 sheet.
+        case "widgets-gallery": CheinRoutedPage(id: "settings", state: "widget-howto")
         default: L01LinkedPage(id: id)
         }
     }

@@ -4,12 +4,26 @@
 # team ID from existing Xcode Release project settings (never hard-coded),
 # generates ExportOptions.plist (app-store-connect, automatic signing), exports
 # the IPA, and prints dSYM paths. Never uploads automatically.
+#
+# RELEASE_CHANNEL=app-store (default)  the build that may be submitted; the local city games stay closed.
+# RELEASE_CHANNEL=testflight           signed-in players may open the local city games (owner 2026-12-22). The export is
+#                                      marked TestFlight-internal-only, so Apple refuses it for the App Store.
 set -euo pipefail
 
 if [[ "${RELEASE_CONFIRM:-}" != "deploy-now" ]]; then
   echo "error: refusing to archive; set RELEASE_CONFIRM=deploy-now to confirm release archive." >&2
   exit 1
 fi
+
+RELEASE_CHANNEL="${RELEASE_CHANNEL:-app-store}"
+case "$RELEASE_CHANNEL" in
+  app-store) CITY_GAMES_PREVIEW=NO ;;
+  testflight) CITY_GAMES_PREVIEW=YES ;;
+  *)
+    echo "error: RELEASE_CHANNEL must be app-store or testflight, got '$RELEASE_CHANNEL'." >&2
+    exit 1
+    ;;
+esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -44,9 +58,9 @@ EXPORT_OPTIONS_PLIST="$RELEASE_DIR/ExportOptions.plist"
 rm -rf "$ARCHIVE_PATH" "$EXPORT_DIR"
 mkdir -p "$RELEASE_DIR" "$EXPORT_DIR"
 
-python3 -B - "$EXPORT_OPTIONS_PLIST" "$TEAM_ID" <<'PY'
+python3 -B - "$EXPORT_OPTIONS_PLIST" "$TEAM_ID" "$RELEASE_CHANNEL" <<'PY'
 import plistlib, sys
-out_path, team_id = sys.argv[1], sys.argv[2]
+out_path, team_id, channel = sys.argv[1], sys.argv[2], sys.argv[3]
 payload = {
     "method": "app-store-connect",
     "signingStyle": "automatic",
@@ -55,6 +69,7 @@ payload = {
     "uploadSymbols": True,
     "stripSwiftSymbols": True,
     "manageAppVersionAndBuildNumber": False,
+    "testFlightInternalTestingOnly": channel == "testflight",
 }
 with open(out_path, "wb") as handle:
     plistlib.dump(payload, handle)
@@ -107,7 +122,7 @@ case "$DERIVED_DATA_PATH" in
     ;;
 esac
 
-echo "==> Archiving $SCHEME ($CONFIGURATION, generic/platform=iOS, arm64, version=$MARKETING_VERSION ($BUILD_NUMBER), team=$TEAM_ID)"
+echo "==> Archiving $SCHEME ($CONFIGURATION, generic/platform=iOS, arm64, version=$MARKETING_VERSION ($BUILD_NUMBER), team=$TEAM_ID, channel=$RELEASE_CHANNEL)"
 # Leave the identity unset. Automatic signing during archive is for development,
 # and Xcode rejects CODE_SIGN_IDENTITY=Apple Distribution on that step. Do not
 # set CODE_SIGNING_ALLOWED=NO here either.
@@ -129,8 +144,17 @@ xcodebuild \
   COMPILER_INDEX_STORE_ENABLE=NO \
   INDEX_ENABLE_DATA_STORE=NO \
   VALIDATE_CAS_EXEC=/usr/bin/true \
+  "QUESTIFY_CITY_GAMES_PREVIEW=$CITY_GAMES_PREVIEW" \
   'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox' \
   clean archive
+
+# The archived app must carry the channel's value before anything is exported.
+BUILT_PLIST="$(find "$ARCHIVE_PATH/Products/Applications" -maxdepth 2 -name Info.plist | head -n 1)"
+BUILT_VALUE="$(/usr/libexec/PlistBuddy -c 'Print :QuestifyCityGamesPreview' "$BUILT_PLIST" 2>/dev/null || true)"
+if [[ "$BUILT_VALUE" != "$CITY_GAMES_PREVIEW" ]]; then
+  echo "error: archived app has QuestifyCityGamesPreview='$BUILT_VALUE', expected '$CITY_GAMES_PREVIEW' for $RELEASE_CHANNEL." >&2
+  exit 1
+fi
 
 echo "==> Exporting IPA with $EXPORT_OPTIONS_PLIST"
 xcodebuild \
@@ -157,5 +181,6 @@ echo "ARCHIVE_PATH=$ARCHIVE_PATH"
 echo "EXPORT_OPTIONS_PLIST=$EXPORT_OPTIONS_PLIST"
 echo "IPA_PATH=$IPA_PATH"
 echo "VERSION=${MARKETING_VERSION} (${BUILD_NUMBER})"
+echo "RELEASE_CHANNEL=$RELEASE_CHANNEL"
 echo "DSYM_PATHS:"
 printf '%s\n' "$DSYMS"

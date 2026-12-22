@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 import UIKit
 
@@ -132,7 +133,7 @@ extension EnvironmentValues {
             Toggle(isOn: Binding(get: { presentation == .on }, set: { value in Task { await change(value, binding) } })) {
                 Text("mpd.im.inviteReminder").font(.footnote).foregroundStyle(.secondary)
             }
-            .toggleStyle(.switch)
+            .toggleStyle(.chein)
         }
         .fixedSize()
         .disabled(busy)

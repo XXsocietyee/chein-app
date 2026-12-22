@@ -1,0 +1,62 @@
+# T1 journey (wave-1224). Mirrors Tests/AppUITests/JourneyUITests.swift on the DEBUG offline preview world
+# (`--cheinui-preview`, App/CheinPreviewLaunch.swift): no session, no network. Run: maestro test maestro/journeys
+appId: invalid.example.questify.ios
+name: "journey 07-registration-ticket"
+tags:
+  - journeys
+  - registration-ticket
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "activity-detail"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.activity-detail"
+    timeout: 20000
+- takeScreenshot: "j07-activity-detail"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- tapOn:
+    id: "activity.signup"
+- takeScreenshot: "j07-after-signup-tap"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "checkout-success"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.checkout-success"
+    timeout: 20000
+- takeScreenshot: "j07-registration-success"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- tapOn:
+    id: "checkout.success.wallet"
+- extendedWaitUntil:
+    visible:
+      id: "page.ticket-wallet"
+    timeout: 20000
+- takeScreenshot: "j07-ticket-in-wallet"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"

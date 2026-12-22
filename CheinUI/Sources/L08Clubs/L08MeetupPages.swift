@@ -26,40 +26,66 @@ struct ClubEventPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
+    @Environment(\.openURL) private var openURL
 
     @State private var shown: String = ""
     @State private var board: L08MeetLive.Board?
     @State private var loading = false
     @State private var guestsShown = false
-    @State private var replyShown = false
     @State private var payAsked = false
+    @State private var undoAsked = false
+    @State private var giveAwayAsked = false
     @State private var calendar: L08CalendarDraft?
+    /// What the server last said about 我去 (nil: what the page loaded). Nothing changes before its answer.
+    @State private var rsvp: ClubArrivalRSVP?
+    @State private var paid = false
+    /// `clubMeetupCheckin`: off or unknown means no stamp at all.
+    @State private var arrivalOpen = false
+    /// 看邀请 from the arrival form.
+    @State private var inviteForced = false
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
+    private var arrival: any ClubArrivalSource { ClubArrivalSources.current(hosted: sessionPage != nil) }
     private var current: String { shown.isEmpty ? state : shown }
+    private var isSample: Bool { if case .sample = source { return true } else { return false } }
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CheinPaper.ground.ignoresSafeArea())
+            .background(Color.black.ignoresSafeArea())
             .navigationTitle("")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { L08MeetClose(lang: lang, action: close) }
-            .task(id: clubID) { await load() }
+            .toolbar { ClubArrivalClose(lang: lang, action: close) }
+            .task(id: clubID) {
+                await load()
+                arrivalOpen = await arrival.isOpen()
+            }
             .sheet(isPresented: $guestsShown) { guests }
-            .sheet(isPresented: $replyShown) { reply }
             .alert(CheinCopy(zh: "支付 \(price)", en: "Pay \(price)").text(lang), isPresented: $payAsked) {
                 Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
-                Button(CheinCopy(zh: "支付", en: "Pay").text(lang)) {
-                    shown = "going"
-                    session.say(CheinCopy(zh: "已报名 · 票在票夹里", en: "You're in · ticket is in Tickets"))
-                }
+                Button(CheinCopy(zh: "支付", en: "Pay").text(lang)) { reply(.pay) }
             } message: {
-                Text(CheinCopy(zh: "将通过微信支付付款。开始前 24 小时可退。", en: "Paid with WeChat Pay. Refundable until 24 h before.").text(lang))
+                Text(refundLine.text(lang))
+            }
+            .alert(CheinCopy(zh: "不去了？", en: "Not going?").text(lang), isPresented: $undoAsked) {
+                Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
+                Button(CheinCopy(zh: "不去了", en: "Not going").text(lang), role: .destructive) { reply(.undo) }
+            } message: {
+                Text(CheinCopy(zh: "\(price) 原路退回", en: "\(price) goes back the way you paid").text(lang))
+            }
+            .alert(CheinCopy(zh: "不去了？", en: "Not going?").text(lang), isPresented: $giveAwayAsked) {
+                Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
+                Button(CheinCopy(zh: "不去了", en: "Not going").text(lang), role: .destructive) { reply(.undo) }
+            } message: {
+                Text(CheinCopy(zh: "位子会给排队的第一个人，不能再要回来", en: "Your place goes to the first person waiting. You can't get it back.").text(lang))
             }
             .l08CalendarEditor($calendar)
+            .environment(\.colorScheme, .dark)
+            .cheinPageColorScheme(.dark)
+            .cheinRoleBoundary(fixed: .dark)
+            .preferredColorScheme(.dark)
     }
 
     // MARK: data
@@ -95,6 +121,7 @@ struct ClubEventPage: View {
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
+            rsvp = nil
             shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : ""
         case .signedOut: shown = "signed-out"
         case .gone: shown = "gone"
@@ -109,7 +136,7 @@ struct ClubEventPage: View {
         case .unavailable:
             CheinUnavailable()
         case .live where loading && board == nil:
-            ProgressView().tint(CheinPaper.ink2)
+            ProgressView().tint(Color.white)
         case .live:
             switch shown {
             case "signed-out":
@@ -122,268 +149,191 @@ struct ClubEventPage: View {
                 if let event { card(event, state: shown.isEmpty ? liveState : shown) } else { errorBody }
             }
         case .sample:
-            if current == "error" { errorBody } else { card(L08MeetFixture.invite, state: current) }
-        }
-    }
-
-    private var linkPill: some View {
-        Group {
-            if case .sample = source {
-                pill("chein.app/e/7K3Q")
-            } else if let event, let link = CheinShareLink.link("/e/\(event.id)") {
-                pill(link.replacingOccurrences(of: "https://", with: ""))
+            switch current {
+            case "error": errorBody
+            case "loading": ProgressView().tint(Color.white)
+            default: card(L08MeetFixture.invite, state: current)
             }
         }
     }
 
-    private func pill(_ text: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: "lock.fill").font(.chein(.caption)).accessibilityHidden(true)
-            Text(verbatim: text).font(.chein(.footnote)).lineLimit(1)
-        }
-        .foregroundStyle(CheinPaper.ink2)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 5)
-        .background(CheinPaper.raised, in: Capsule())
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, CheinRadius.s)
-    }
-
     private var errorBody: some View {
-        VStack(spacing: 0) {
-            linkPill
-            L08StateBox(
-                symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "活动没能打开", en: "Couldn't open the event"),
-                detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Network hiccup. Try again in a moment."),
-                primary: CheinCopy(zh: "重新加载", en: "Reload"),
-                onPrimary: {
-                    shown = ""
-                    Task { await load() }
-                }
-            )
-            Spacer(minLength: 0)
-        }
+        L08StateBox(
+            symbol: "exclamationmark.triangle",
+            title: CheinCopy(zh: "没能打开", en: "Couldn't open the event"),
+            detail: CheinCopy(zh: "检查网络后再试一次", en: "Check your connection and try again."),
+            primary: CheinCopy(zh: "再试一次", en: "Try again"),
+            onPrimary: {
+                shown = ""
+                Task { await load() }
+            }
+        )
     }
 
+    /// The form follows the clock (from 30 minutes before the start until the end), redrawn every minute.
     private func card(_ event: L08MeetEvent, state: String) -> some View {
-        ViewThatFits(in: .vertical) {
-            cardBody(event, state: state, fill: true)
-            ScrollView { cardBody(event, state: state, fill: false) }
+        TimelineView(.everyMinute) { context in
+            switch form(event, state: state, now: context.date) {
+            case .arrival: arrivalCard(event, state: state)
+            case .invitation: inviteCard(event, state: state, over: false)
+            case .over: inviteCard(event, state: state, over: true)
+            }
         }
     }
 
-    private func cardBody(_ event: L08MeetEvent, state: String, fill: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            linkPill
-            cover(event, state: state)
-            clubRow
-                .padding(.top, CheinSpace.side)
-            Text(event.title.text(lang))
-                .font(.chein(.title1, weight: .bold))
-                .foregroundStyle(CheinPaper.ink)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, 8)
-                .accessibilityAddTraits(.isHeader)
-            facts(event)
-                .padding(.top, CheinSpace.side)
-            whoRow(event, state: state)
-                .padding(.top, 14)
-            if fill { Spacer(minLength: 8) } else { Color.clear.frame(height: CheinSpace.titleToContent) }
-            dock(event, state: state)
+    private func form(_ event: L08MeetEvent, state: String, now: Date) -> ClubArrivalForm {
+        if inviteForced { return state == "ended" || state == "cancelled" ? .over : .invitation }
+        if isSample {
+            if ClubArrivalStates.arrival.contains(state) { return arrivalOpen ? .arrival : .invitation }
+            return state == "ended" || state == "cancelled" ? .over : .invitation
         }
-        .padding(.bottom, CheinRadius.s)
+        return ClubArrivalClock.form(now: now, start: event.start, end: event.end, ended: event.ended, switchOn: arrivalOpen)
     }
 
-    private func cover(_ event: L08MeetEvent, state: String) -> some View {
-        CheinPaperStamp(border: 11) {
-            L08Photo(path: event.cover)
+    // MARK: invitation (phone 1)
+
+    private func baseRSVP(_ event: L08MeetEvent, state: String) -> ClubArrivalRSVP {
+        let full = state == "full" || state == "going-full"
+        let going: Int? = full ? (event.cap ?? event.going) : event.going.map { $0 + (state == "going" ? 1 : 0) }
+        // The waitlist length is a sample number: the data layer has no waitlist field yet.
+        return ClubArrivalRSVP(going: going, mine: state == "going" || state == "going-full" || event.reply == .going,
+                               queue: isSample && full ? 2 : 0)
+    }
+
+    private var refundLine: CheinCopy {
+        let start = event?.start ?? sampleStart
+        let until = L08MeetDate.copy(start.addingTimeInterval(-24 * 3600), zh: "M月d日 HH:mm", en: "MMM d, HH:mm")
+        return CheinCopy(zh: "\(until.zh) 前不去，钱全退", en: "Full refund if you cancel before \(until.en)")
+    }
+
+    private func whenLine(_ event: L08MeetEvent) -> CheinCopy {
+        CheinCopy(zh: "\(event.dateLine.zh) \(event.timeLine.zh)", en: "\(event.dateLine.en) \(event.timeLine.en)")
+    }
+
+    private func shareText(_ event: L08MeetEvent) -> String {
+        [event.title.text(lang), CheinShareLink.link("/e/\(event.id)")].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    private func inviteCard(_ event: L08MeetEvent, state: String, over: Bool) -> some View {
+        let paidEvent = isSample && state == "paid"
+        let invite = ClubArrivalInvite(
+            title: event.title,
+            hostLine: CheinCopy(zh: "\(club.host.zh) · \(club.name.zh)", en: "\(club.host.en) · \(club.name.en)"),
+            when: whenLine(event),
+            place: event.place,
+            cover: event.cover,
+            faces: isSample ? Array(L08MeetFixture.faces.prefix(4)) : [],
+            cap: event.cap,
+            price: paidEvent ? price : nil,
+            refundLine: paidEvent ? refundLine : nil,
+            full: state == "full" || state == "going-full",
+            over: state == "cancelled" ? .cancelled : (over ? .ended : nil),
+            // 去过 needs the server's stamped count; only the sample has one.
+            went: isSample ? 11 : nil,
+            signedIn: state != "signed-out",
+            // Only when there is an album source: until the server routes are on, a real build would only reach "not open yet".
+            album: CheinData.resolve(MeetupAlbumSource.self) != nil || CheinData.samplesAllowed,
+            replyPlace: replyPlace,
+            share: shareText(event)
+        )
+        return ClubArrivalInvitationView(invite: invite, rsvp: rsvp ?? baseRSVP(event, state: state)) { action in
+            act(action, event: event, state: state)
         }
-        .frame(height: 262)
-        .overlay(alignment: .topLeading) { tag(state).padding(22) }
-        .overlay(alignment: .bottomTrailing) {
-            CheinPaperSeal(sealGlyph(event), size: 40, angle: -6)
-                .padding(22)
+    }
+
+    private var replyPlace: ClubArrivalReplyPlace {
+        if case .live = source { return ClubArrivalReplyPlace.of(live: true) }
+        return ClubArrivalReplyPlace.of(live: false)
+    }
+
+    private static let replies: [ClubArrivalInviteAction] = [.going, .queue, .pay, .undo, .unqueue]
+
+    private func act(_ action: ClubArrivalInviteAction, event: L08MeetEvent, state: String) {
+        if replyPlace == .topicPage, Self.replies.contains(action) {
+            // No RSVP write yet: the reply is given on the session's topic page (the existing registration flow);
+            // the count reloads from the server when the card opens again.
+            navigate("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
+            return
         }
-        .padding(.horizontal, CheinSpace.side)
+        switch action {
+        case .going, .queue: reply(action)
+        case .pay: payAsked = true
+        case .undo:
+            let now = rsvp ?? baseRSVP(event, state: state)
+            if paid {
+                undoAsked = true
+            } else if now.undoNeedsAsking(paid: false) {
+                giveAwayAsked = true
+            } else {
+                reply(.undo)
+            }
+        case .unqueue: reply(.unqueue)
+        case .calendar: addToCalendar(event)
+        case .maps: openMaps(event)
+        case .guests: if isSample { guestsShown = true }
+        case .next: navigate("club-calendar", state: "normal", params: ["clubId": club.id])
+        case .login: navigate("login", state: "normal", params: ["back": "club-event"])
+        case .album: navigate("meetup-album", state: "normal", params: ["meetupId": event.id, "clubId": club.id])
+        }
+    }
+
+    /// Sends the change; the count, the faces and the colour change only with the answer.
+    private func reply(_ kind: ClubArrivalInviteAction) {
+        guard let event else { return }
+        var next = rsvp ?? baseRSVP(event, state: current)
+        guard next.ask() else { return }
+        rsvp = next
+        Task { @MainActor in
+            // No RSVP write in the data layer yet: only the sample answers (live 我去 goes to the topic page).
+            var answer = ClubArrivalRSVP.Reply.refused
+            #if DEBUG
+            if isSample { answer = await ClubArrivalSampleRSVP.answer(kind, to: next) }
+            #endif
+            var done = rsvp ?? next
+            done.apply(answer)
+            rsvp = done
+            if case .accepted = answer {
+                if kind == .pay { paid = true }
+                if kind == .undo { paid = false }
+            }
+        }
+    }
+
+    // MARK: arrival (phones 2 and 3)
+
+    private func arrivalCard(_ event: L08MeetEvent, state: String) -> some View {
+        ClubArrivalPanel(
+            eventID: event.id,
+            title: event.title,
+            place: event.place,
+            startLine: whenLine(event),
+            cover: event.cover,
+            glyph: sealGlyph(event),
+            // The data layer has no event zone yet: the sample's Shanghai, else the phone's.
+            zone: ClubArrivalClock.zone(event: isSample ? ClubArrivalStates.sampleZone : nil),
+            seed: isSample ? ClubArrivalStates.seed(state) : nil,
+            startsWithCode: isSample && (state == "code" || state == "wrong-code"),
+            startsWrong: isSample && state == "wrong-code",
+            signedUp: isSample ? state != "not-signed-up" : (event.reply.map { $0 == .going } ?? true),
+            source: arrival,
+            exit: { exit in
+                switch exit {
+                case .tonight: navigate("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
+                case .nextEvent: navigate("club-calendar", state: "normal", params: ["clubId": club.id])
+                case .invitation: inviteForced = true
+                case .login: navigate("login", state: "normal", params: ["back": "club-event"])
+                case .meetingPoint: openMaps(event)
+                case .settings: openSettings()
+                }
+            }
+        )
+        .id(state)
     }
 
     /// The topic seal: the prototype's 夜 for the sample night walk, else the title's first character.
     private func sealGlyph(_ event: L08MeetEvent) -> String {
-        if case .sample = source { return "夜" }
+        if isSample { return "夜" }
         return String(event.title.zh.prefix(1))
-    }
-
-    @ViewBuilder private func tag(_ state: String) -> some View {
-        let label: (String, Color)? = {
-            switch state {
-            case "cancelled": return (CheinCopy(zh: "已取消", en: "Cancelled").text(lang), CheinPaper.danger)
-            case "ended": return (CheinCopy(zh: "已结束", en: "Ended").text(lang), CheinPaper.ink3)
-            case "full": return (CheinCopy(zh: "已满 · 可候补", en: "Full · waitlist open").text(lang), CheinPaper.warn)
-            case "going": return (CheinCopy(zh: "你会去", en: "You're going").text(lang), CheinPaper.jade)
-            default: return nil
-            }
-        }()
-        if let label {
-            CheinPaperDot(label.0, color: label.1)
-                .foregroundStyle(CheinPaper.ink)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 5)
-                .background(.ultraThinMaterial, in: Capsule())
-                .environment(\.colorScheme, .dark)
-        }
-    }
-
-    private var clubRow: some View {
-        Button { navigate("club-detail", state: "guest", params: ["id": club.id]) } label: {
-            HStack(spacing: CheinRadius.s) {
-                L08Thumb(path: club.logo, width: 36, height: 36, radius: 10)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(club.name.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                    Text(CheinCopy(zh: "\(club.host.zh) 邀请你", en: "\(club.host.en) invited you").text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink3)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink3)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L08PressStyle())
-        .accessibilityLabel(Text(CheinCopy(zh: "打开\(club.name.zh)", en: "Open \(club.name.en)").text(lang)))
-    }
-
-    private func facts(_ event: L08MeetEvent) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            if !event.dateLine.zh.isEmpty {
-                fact(symbol: "calendar", title: event.dateLine, detail: event.timeLine)
-            }
-            Button { openMaps(event) } label: {
-                fact(symbol: "mappin.and.ellipse", title: event.place, detail: event.address)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(L08PressStyle())
-            .accessibilityHint(Text(CheinCopy(zh: "在地图中打开", en: "Opens in Maps").text(lang)))
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func fact(symbol: String, title: CheinCopy, detail: CheinCopy) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.body))
-                .foregroundStyle(CheinPaper.accent)
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title.text(lang))
-                    .font(.chein(.body, weight: .medium))
-                    .foregroundStyle(CheinPaper.ink)
-                if !detail.text(lang).isEmpty {
-                    Text(detail.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink3)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private func whoRow(_ event: L08MeetEvent, state: String) -> some View {
-        let going = (event.going ?? 0) + (state == "going" ? 1 : 0)
-        let line: CheinCopy? = {
-            guard event.going != nil else { return nil }
-            if state == "full" { return CheinCopy(zh: "\(going) 人去 · 名额已满", en: "\(going) going · full") }
-            if state == "ended" { return CheinCopy(zh: "\(going) 人去过", en: "\(going) went") }
-            if let cap = event.cap { return CheinCopy(zh: "\(going) 人去 · 还有 \(max(0, cap - going)) 个名额", en: "\(going) going · \(max(0, cap - going)) spots left") }
-            return CheinCopy(zh: "\(going) 人报名", en: "\(going) signed up")
-        }()
-        if let line {
-            let sample: Bool = { if case .sample = source { return true } else { return false } }()
-            Button { if sample { guestsShown = true } } label: {
-                HStack(spacing: 10) {
-                    if sample {
-                        L08MeetFaces(paths: Array(L08MeetFixture.faces.prefix(5)), more: max(0, going - 5))
-                    }
-                    Text(line.text(lang))
-                        .font(.chein(.subhead, weight: .medium))
-                        .foregroundStyle(CheinPaper.ink)
-                }
-                .frame(minHeight: CheinHit.minimum)
-                .padding(.horizontal, CheinSpace.side)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(L08PressStyle())
-            .disabled(!sample)
-            .accessibilityHint(sample ? Text(CheinCopy(zh: "查看谁会去", en: "See who's going").text(lang)) : Text(""))
-        }
-    }
-
-    private func dock(_ event: L08MeetEvent, state: String) -> some View {
-        VStack(spacing: 10) {
-            Text(terms(state).text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinPaper.ink3)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .fixedSize(horizontal: false, vertical: true)
-            CheinButton(primaryTitle(state).text(lang)) { primary(event, state: state) }
-            CheinButton(CheinCopy(zh: "打开俱乐部", en: "Open club").text(lang), kind: .secondary, haptic: .light) {
-                navigate("club-detail", state: "guest", params: ["id": club.id])
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func terms(_ state: String) -> CheinCopy {
-        switch state {
-        case "paid": CheinCopy(zh: "\(price) / 人 · 开始前 24 小时可退", en: "\(price) / person · refundable until 24 h before")
-        case "full": CheinCopy(zh: "有人取消会按顺序补上", en: "You'll move up if someone drops out")
-        case "going": CheinCopy(zh: "开始前 2 小时提醒你", en: "We'll remind you 2 h before")
-        case "ended": CheinCopy(zh: "照片墙仅来过的人可见", en: "Photo wall: attendees only")
-        case "cancelled": CheinCopy(zh: "已付款原路退回", en: "Payments are refunded")
-        default: CheinCopy(zh: "回复即同意《用户协议》《隐私政策》", en: "By replying you agree to the Terms and Privacy Policy")
-        }
-    }
-
-    private func primaryTitle(_ state: String) -> CheinCopy {
-        switch state {
-        case "paid": CheinCopy(zh: "我去 · \(price)", en: "I'm going · \(price)")
-        case "full": CheinCopy(zh: "加入候补", en: "Join waitlist")
-        case "going": CheinCopy(zh: "加到日历", en: "Add to Calendar")
-        case "ended", "cancelled": CheinCopy(zh: "看俱乐部下一场", en: "See the club's next event")
-        default: CheinCopy(zh: "我去", en: "I'm going")
-        }
-    }
-
-    private func primary(_ event: L08MeetEvent, state: String) {
-        switch state {
-        case "paid":
-            payAsked = true
-        case "full":
-            session.say(CheinCopy(zh: "已加入候补 · 第 2 位", en: "On the waitlist · #2"))
-        case "going":
-            addToCalendar(event)
-        case "ended", "cancelled":
-            navigate("club-calendar", state: "normal", params: ["clubId": club.id])
-        default:
-            if case .live = source {
-                // Sign-up runs on the session's topic page (the app's existing registration flow).
-                navigate("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
-            } else {
-                replyShown = true
-            }
-        }
     }
 
     private func addToCalendar(_ event: L08MeetEvent) {
@@ -405,6 +355,12 @@ struct ClubEventPage: View {
         guard let url = URL(string: "maps://?q=\(query)") else { return }
         #if os(iOS)
         UIApplication.shared.open(url)
+        #endif
+    }
+
+    private func openSettings() {
+        #if os(iOS)
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         #endif
     }
 
@@ -461,84 +417,6 @@ struct ClubEventPage: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.ground)
     }
-
-    private var reply: some View {
-        L08MeetReplySheet(
-            subtitle: CheinCopy(zh: "\(L08MeetFixture.invite.title.zh) · \(L08MeetFixture.invite.dateLine.zh) 19:30",
-                                en: "\(L08MeetFixture.invite.title.en) · \(L08MeetFixture.invite.dateLine.en) 19:30"),
-            onClose: { replyShown = false },
-            onReplied: {
-                replyShown = false
-                shown = "going"
-                session.say(CheinCopy(zh: "已回复：我去", en: "Replied: going"))
-            }
-        )
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(CheinPaper.ground)
-    }
-}
-
-/// `ev-link-reply`: name + contact capsule fields, the legal line and 回复 docked above the keyboard (review host only:
-/// a signed-in player signs up on the session's topic page instead).
-private struct L08MeetReplySheet: View {
-    @Environment(\.cheinLang) private var lang
-    let subtitle: CheinCopy
-    let onClose: () -> Void
-    let onReplied: () -> Void
-    @State private var name = ""
-    @State private var phone = ""
-    @State private var busy = false
-    @FocusState private var nameFocus: Bool
-    @FocusState private var phoneFocus: Bool
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    Text(subtitle.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink2)
-                        .padding(.bottom, CheinRadius.s)
-                    CheinTextField(CheinCopy(zh: "你的名字", en: "Your name").text(lang), text: $name,
-                                   helper: CheinCopy(zh: "名单里显示的名字", en: "Name on the guest list").text(lang),
-                                   keyboard: .name, focus: $nameFocus, onSubmit: { phoneFocus = true })
-                    CheinTextField(CheinCopy(zh: "手机号", en: "Phone").text(lang), text: $phone,
-                                   helper: CheinCopy(zh: "用于活动变动通知", en: "For event updates").text(lang),
-                                   keyboard: .phone, submitLabel: .done, focus: $phoneFocus)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, 8)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 10) {
-                    Text(CheinCopy(zh: "回复即同意《用户协议》《隐私政策》", en: "By replying you agree to the Terms and Privacy Policy").text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink3)
-                        .multilineTextAlignment(.center)
-                    CheinButton(busy ? CheinCopy(zh: "正在回复…", en: "Replying…").text(lang) : CheinCopy(zh: "回复", en: "Reply").text(lang),
-                                enabled: !busy && !name.trimmingCharacters(in: .whitespaces).isEmpty) {
-                        busy = true
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(700))
-                            busy = false
-                            onReplied()
-                        }
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, 8)
-                .background(CheinPaper.ground)
-            }
-            .background(CheinPaper.ground.ignoresSafeArea())
-            .navigationTitle(CheinCopy(zh: "回复：我去", en: "Reply: going").text(lang))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { L08MeetClose(lang: lang, action: onClose) }
-        }
-    }
 }
 
 // MARK: - club-calendar (俱乐部日历) — reference parity-ref-1220/all/club-calendar.jpg
@@ -562,7 +440,11 @@ struct ClubCalendarPage: View {
     @AppStorage("l08.calendar.subscribed") private var subscribedClubs: String = ""
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
-    private var current: String { shown.isEmpty ? state : shown }
+    private var current: String {
+        // Live, before the first read lands: the skeleton, never the head with the fixture club.
+        if case .live = source, board == nil, shown.isEmpty { return "loading" }
+        return shown.isEmpty ? state : shown
+    }
 
     private var club: L08MeetClub { board?.club ?? L08MeetFixture.club }
     private var upcoming: [L08MeetEvent] {
@@ -701,9 +583,9 @@ struct ClubCalendarPage: View {
 
     private var headLine: CheinCopy {
         if let cadence = club.cadence {
-            return CheinCopy(zh: "\(club.members) 名成员 · \(cadence.zh)", en: "\(club.members) members · \(cadence.en)")
+            return CheinCopy(zh: "\(club.members) 名成员 · \(cadence.zh)", en: (club.members == 1 ? "1 member" : "\(club.members) members") + " · \(cadence.en)")
         }
-        return CheinCopy(zh: "\(club.members) 名成员", en: "\(club.members) members")
+        return CheinCopy(zh: "\(club.members) 名成员", en: club.members == 1 ? "1 member" : "\(club.members) members")
     }
 
     private func rows(_ events: [L08MeetEvent]) -> some View {
@@ -892,6 +774,9 @@ struct MeetupCheckinPage: View {
     @State private var scanning = false
     @State private var stamped = false
     @State private var scanUnsupported = false
+    /// O10: one check-in per session, one stamp per check-in (`L08ArrivalLedger`, `L08StampBook`).
+    @State private var ledger = L08ArrivalLedger()
+    @State private var stamps = L08StampBook()
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var current: String { shown.isEmpty ? state : shown }
@@ -900,8 +785,8 @@ struct MeetupCheckinPage: View {
 
     var body: some View {
         page
-            .background(CheinPaper.ground.ignoresSafeArea())
-            .navigationTitle(CheinCopy(zh: "到场签到", en: "Check in").text(lang))
+            .background((isArrivalForm ? Color.black : CheinPaper.ground).ignoresSafeArea())
+            .navigationTitle(isArrivalForm ? "" : CheinCopy(zh: "到场签到", en: "Check in").text(lang))
             .l08LargeTitle()
             .toolbar {
                 if !isRoot || CheinRoute.hasExit {
@@ -911,7 +796,7 @@ struct MeetupCheckinPage: View {
             #if os(iOS)
             .fullScreenCover(isPresented: $scanning) {
                 L08ScanCover(title: CheinCopy(zh: "扫描现场签到码", en: "Scan the on-site code"),
-                             onCode: { _ in finishScan() },
+                             onCode: { code in finishScan(code: code) },
                              onClose: { scanning = false })
             }
             .fullScreenCover(isPresented: $stamped) { stampCover }
@@ -930,6 +815,10 @@ struct MeetupCheckinPage: View {
         case .live, .unavailable:
             // No player check-in write in the data layer yet: the honest state, never the sample meetup.
             ScrollView { CheinUnavailable() }
+        case .sample where current == "loading":
+            ProgressView().tint(Color.white)
+        case .sample where current != "leader" && current != "no-app":
+            arrivalPanel
         case .sample:
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -959,6 +848,38 @@ struct MeetupCheckinPage: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+    }
+
+    // MARK: arrival (round 4: the card and the stamp; the leader keeps the view below)
+
+    private var isArrivalForm: Bool { current != "leader" && current != "no-app" }
+
+    private var arrivalPanel: some View {
+        ClubArrivalPanel(
+            eventID: event.id,
+            title: event.title,
+            place: event.place,
+            startLine: CheinCopy(zh: "\(event.dateLine.zh) 19:30", en: "\(event.dateLine.en) 19:30"),
+            cover: event.cover,
+            glyph: "夜",
+            zone: ClubArrivalClock.zone(event: ClubArrivalStates.sampleZone),
+            seed: ClubArrivalStates.seed(current),
+            startsWithCode: current == "code" || current == "wrong-code",
+            startsWrong: current == "wrong-code",
+            signedUp: current != "not-signed-up",
+            source: ClubArrivalSources.current(hosted: sessionPage != nil),
+            exit: { exit in
+                switch exit {
+                case .tonight: session.open("topic-detail", state: "club-session", params: ["id": event.id, "via": "session"])
+                case .nextEvent: session.open("club-calendar", clubID: clubID ?? L08MeetFixture.club.id)
+                case .invitation: session.open("club-event", clubID: clubID ?? L08MeetFixture.club.id, params: ["eventId": event.id])
+                case .login: session.open("login", params: ["back": "meetup-checkin"])
+                case .meetingPoint: session.say(CheinCopy(zh: "已在地图中打开", en: "Opened in Maps"))
+                case .settings: openSettings()
+                }
+            }
+        )
+        .id(current)
     }
 
     // MARK: map
@@ -1001,20 +922,27 @@ struct MeetupCheckinPage: View {
 
     // MARK: member
 
+    /// Reference meetup-checkin: a locked check-in reads as the greyed primary pill (disabled fill), not a live one.
+    private func lockedButton(_ title: CheinCopy) -> some View {
+        Button(title.text(lang)) {}
+            .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+            .disabled(true)
+    }
+
     @ViewBuilder private var member: some View {
         Group {
             switch current {
             case "checked":
                 CheinButton(CheinCopy(zh: "今天已签到", en: "Checked in today").text(lang), kind: .secondary, enabled: false) {}
             case "early":
-                CheinButton(CheinCopy(zh: "19:00 开放签到", en: "Check-in opens at 19:00").text(lang), enabled: false) {}
+                lockedButton(CheinCopy(zh: "19:00 开放签到", en: "Check-in opens at 19:00"))
             case "no-location":
                 CheinButton(CheinCopy(zh: "去设置里打开定位", en: "Turn on location in Settings").text(lang)) { openSettings() }
             default:
                 if near {
                     CheinButton(CheinCopy(zh: "签到", en: "Check in").text(lang), haptic: .medium) { startScan() }
                 } else {
-                    CheinButton(CheinCopy(zh: "到集合点 200 米内可签到", en: "Check in within 200 m of the meeting point").text(lang), enabled: false) {}
+                    lockedButton(CheinCopy(zh: "到集合点 200 米内可签到", en: "Check in within 200 m of the meeting point"))
                 }
             }
         }
@@ -1102,14 +1030,34 @@ struct MeetupCheckinPage: View {
             scanning = true
         } else {
             // Review host on the simulator has no scanner: show the result the scan leads to.
-            stamped = true
+            finishScan(code: nil)
         }
     }
 
-    private func finishScan() {
+    /// The sample attempt for the shown state: the prototype's 200 m ring, 1.2 km when away, check-in open.
+    private func attempt(code: String?) -> L08ArrivalAttempt {
+        let now = Date()
+        return L08ArrivalAttempt(
+            now: now,
+            opensAt: current == "early" ? now.addingTimeInterval(1800) : now.addingTimeInterval(-1800),
+            endsAt: now.addingTimeInterval(7200),
+            registered: true,
+            distance: current == "no-location" ? nil : (near ? 60 : 1200),
+            scannedCode: code
+        )
+    }
+
+    private func finishScan(code: String?) {
         scanning = false
+        let outcome = ledger.checkIn(session: event.id, attempt(code: code))
+        guard stamps.earn(session: event.id, from: outcome) else {
+            // Duplicate, wrong place, wrong code…: the status shows inline, no second stamp.
+            if let next = outcome.pageState { shown = next }
+            session.say(outcome.copy)
+            return
+        }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
+            if code != nil { try? await Task.sleep(for: .milliseconds(450)) }
             stamped = true
         }
     }

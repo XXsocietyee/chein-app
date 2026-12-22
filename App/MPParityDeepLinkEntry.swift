@@ -1,3 +1,5 @@
+import CheinRoute
+import L02Discover
 import SwiftUI
 import UserNotifications
 
@@ -122,7 +124,11 @@ extension AppSession {
     }
 }
 
-/// Notification taps. Only a source page path in the payload routes (`PushTapRouter` rejects schemes and hosts).
+/// Notification taps: push taps, island taps, in-app message taps (`open(pagePath:)`) and iOS Settings ›
+/// "Chein Notification Settings". UI-3 (12-22): every tap opens a page of the new screens through the one inbox the
+/// shortcuts use (`QuestAppIntentInbox`, read by `QuestAppIntentIntake` on the shell). Where it lands is decided by
+/// `NotificationTapPage`, a pure table. Before, the router only parked the target: nothing has installed a session on
+/// it since the old screens were retired (12-16), so a tap opened nothing.
 /// Foreground presentation (native r2 M4): with `nativeR2.island` on, a notification that arrives while the app is open
 /// shows as an island (invitation / message / status by its page path) instead of the system banner; tapping it routes
 /// exactly like a banner tap. Flag off: the system banner (design P1 G-027; it used to be dropped).
@@ -135,37 +141,27 @@ extension AppSession {
     nonisolated static let nonOpeningActions: Set<String> = [CityNotifications.laterAction, UNNotificationDismissActionIdentifier]
     /// Posted on the main actor when an IM / channel notification arrives in the foreground (G-021).
     nonisolated static let foregroundMessageArrived = Notification.Name("chein.im.foregroundMessageArrived")
-    private weak var session: AppSession?
-    private var pending: NativeEntryIntent?
 
     /// Called from `QuestifyApp.init` so a tap that launches the app is delivered here (Apple requires the delegate
-    /// before launch finishes). The intent waits until the root installs the session.
+    /// before launch finishes). The page waits in the inbox until the shell takes it.
     func attach() {
         let center = UNUserNotificationCenter.current()
         if center.delegate !== self { center.delegate = self }
-    }
-
-    func install(_ session: AppSession) {
-        attach()
-        self.session = session
-        if let pending { self.pending = nil; session.receiveNativeIntent(pending) }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         guard !Self.nonOpeningActions.contains(response.actionIdentifier) else { completionHandler(); return }
         let userInfo = response.notification.request.content.userInfo
-        var payload: [String: String] = [:]
-        for key in Self.routeKeys { if let value = userInfo[key] as? String { payload[key] = value } }
         // mp-nav r3: a City protection notice names its place. A tap opens that place on the City board, and the
-        // 开护盾 action opens its shield step; before, both only switched to 漫游 and the action shielded nothing.
-        let territoryId = userInfo[CityNotifications.territoryKey] as? String
+        // 开护盾 action opens its shield step. The page is the 漫游 tab (the table's City row).
+        let territoryId = (userInfo[CityNotifications.territoryKey] as? String) ?? ""
         let shield = response.actionIdentifier == CityNotifications.shieldAction
+        // The pressed button (导航过去 / 打开票) picks the page; a plain tap is the default action.
+        let request = NotificationTapPage.request(userInfo: userInfo, action: response.actionIdentifier)
         completionHandler()
         Task { @MainActor in
-            let placed = territoryId.map { !$0.isEmpty } ?? false
-            if let territoryId, placed { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }
-            MPNotificationTapRouter.shared.route(payload, fallsBackHome: !placed)
+            MPNotificationTapRouter.shared.openTapped(request, territoryId: territoryId, shield: shield)
         }
     }
 
@@ -177,6 +173,7 @@ extension AppSession {
         let title = content.title, body = content.body, routePayload = payload
         // mp-nav r3: a City protection notice shown as an island while the app is open opens its place too, like a tap.
         let territoryId = (content.userInfo[CityNotifications.territoryKey] as? String) ?? ""
+        let request = NotificationTapPage.request(userInfo: content.userInfo, action: nil)
         Task { @MainActor in
             // G-021: an IM / channel push while the app is open tells an open conversation to read its newer page
             // (the same guarded read as pull to refresh; nothing reads when no conversation is on screen).
@@ -184,9 +181,11 @@ extension AppSession {
                 NotificationCenter.default.post(name: MPNotificationTapRouter.foregroundMessageArrived, object: nil)
             }
             // G-027 (design P1): flag off, the system banner shows instead of the push being dropped while open.
+            // UI-3: `U3PushTap.showsBannerInForeground` (no banner on the chat that is open) is not applied: nothing
+            // tells this router which conversation is on screen, and adding that is new shared state.
             guard IslandCenter.isEnabled else { completionHandler([.banner, .list, .sound, .badge]); return }
             IslandPushPresenter.present(title: title, body: body, payload: routePayload) {
-                MPNotificationTapRouter.shared.openTapped(routePayload, territoryId: territoryId)
+                MPNotificationTapRouter.shared.openTapped(request, territoryId: territoryId, shield: false)
             }
             // Kept in Notification Center; the island replaces the banner and sound while the app is open.
             completionHandler([.list, .badge])
@@ -194,30 +193,149 @@ extension AppSession {
     }
 
     /// mp-nav r3 (28): iOS Settings › Chein › Notifications shows "Chein Notification Settings" (the app asks with
-    /// `.providesAppNotificationSettings`). That link opens 设置 (MP pages/shezhi/shezhi, which holds the notification
-    /// rows) pushed on 首页, like any landed page; before, the app had no such link and the player had to find it.
-    nonisolated static let notificationSettingsPage = "pages/shezhi/shezhi"
+    /// `.providesAppNotificationSettings`). UI-3: that link opens the new notification settings page (L02
+    /// `notify-settings`, the three push switches); before, it was parked on the router and opened nothing.
+    nonisolated static let notificationSettingsPage = NotificationTapPage.notificationSettings
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
-        Task { @MainActor in MPNotificationTapRouter.shared.open(pagePath: MPNotificationTapRouter.notificationSettingsPage) }
+        Task { @MainActor in MPNotificationTapRouter.shared.deliver(CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage)) }
     }
 
-    /// An island tap: the named City place first (its property sheet, no shield step), then the page route.
-    func openTapped(_ payload: [String: String], territoryId: String) {
-        if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: false) }
-        route(payload, fallsBackHome: territoryId.isEmpty)
+    /// A tap or an island tap: the named City place first (its property sheet, or its shield step for 开护盾), then the
+    /// page. The place is kept as before; the page is the 漫游 tab for it.
+    func openTapped(_ request: CheinOpenRequest, territoryId: String, shield: Bool) {
+        if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }
+        deliver(request)
     }
 
-    /// Opens a reviewed mini-program page path the same way a notification tap does (island actions use it).
-    func open(pagePath: String) { route([Self.routeKeys[0]: pagePath]) }
+    /// Opens a mini-program page path the same way a notification tap does (in-app message rows and islands use it).
+    func open(pagePath: String) { deliver(NotificationTapPage.request(pagePath: pagePath)) }
 
-    /// mp-nav r3 (26): a page no rule routes follows the MP `onPageNotFound` (retired collection detail → its topic,
-    /// else home) instead of leaving the player on whatever screen was open. A City notice that named its place has
-    /// already opened it, so it never falls back.
-    private func route(_ payload: [String: String], fallsBackHome: Bool = false) {
-        let page = payload[Self.routeKeys[0]] ?? ""
-        let routed = PushTapRouter(routeKeys: Self.routeKeys).intent(userInfo: payload)
-        guard let intent = routed ?? (fallsBackHome ? PushTapRouter.pageNotFoundIntent(page: page) : nil) else { return }
-        if let session { session.receiveNativeIntent(intent) } else { pending = intent }
+    /// The one way in: #780's inbox holds the page until the shell takes it (also when the tap launched the app).
+    private func deliver(_ request: CheinOpenRequest) {
+        QuestAppIntentInbox.shared.post(request)
     }
+}
+
+/// UI-3 (12-22): where a tapped notification opens in the new screens — a `CheinRoute` page id and only the params
+/// that page reads. Pure (no session, no view), so every row is tested (`MPParityDeepLinkRouteTests`).
+/// - Push taps follow `U3PushTap.destination(for:action:)` (#720), with the pressed button.
+/// - A mini-program page path goes through one table (`request(pagePath:)`).
+/// - Anything else, an unknown path, a web address or another scheme opens 首页: a tap never does nothing and never
+///   opens a web page. The old landing sheet is not used: `AppSession.receiveNativeIntent` alone shows nothing in the
+///   new shell (only `NativeSessionLinkIntake` after a link and the scan page present that sheet).
+/// The pages load by the signed-in account; a notification for another account finds nothing of that account.
+enum NotificationTapPage {
+    static let home = "home"
+    static let notificationSettings = "notify-settings"
+    /// mp-nav r3: a City notice lands on the 漫游 tab (`CityNotifications.tapPage`).
+    static let roam = "roam"
+
+    /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
+    static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
+        if let place = userInfo[CityNotifications.territoryKey] as? String, !place.isEmpty { return CheinOpenRequest(page: roam) }
+        if let payload = U3PushPayload.decode(userInfo: userInfo) { return request(payload: payload, action: action) }
+        return request(pagePath: (userInfo[MPNotificationTapRouter.routeKeys[0]] as? String) ?? "")
+    }
+
+    static func request(payload: U3PushPayload, action: String?) -> CheinOpenRequest {
+        switch U3PushTap.destination(for: payload, action: action) {
+        case .chat(let id):
+            return chat(id)
+        case .event(let id), .directions(let id):
+            // 导航过去: the new event page has no directions view of its own and reads only `id`; its 时间与地点
+            // section shows the meeting point.
+            guard let id = digits(id) else { return CheinOpenRequest(page: home) }
+            return CheinOpenRequest(page: "activity-detail", params: ["id": id])
+        case .ticket(let id):
+            guard let id = digits(id) else { return CheinOpenRequest(page: "ticket-wallet") }
+            return CheinOpenRequest(page: "ticket-detail", params: ["id": id])
+        case .page(let path):
+            return request(pagePath: path)
+        case .none:
+            return CheinOpenRequest(page: home)
+        }
+    }
+
+    /// One row per mini-program page that has a new page. Each value names the new page id and, for each param that
+    /// page reads, the query key it comes from (ids are digits only, or the row falls back).
+    struct Row: Equatable {
+        let page: String
+        /// New param name → mini-program query key.
+        var params: [String: String] = [:]
+        /// Opened when a needed id is missing or not digits.
+        var fallback: String? = nil
+    }
+
+    static let rows: [String: Row] = [
+        // im.message.reply: L06 im-chat reads `conversation` (a positive Int); a group chat's `type` is not needed.
+        "subpackageB/pages/im/chat/index": Row(page: "im-chat", params: ["conversation": "conversationId"], fallback: "im-list"),
+        "subpackageB/pages/im/list/index": Row(page: "im-list"),
+        // Sign-up done, refund (L13 order-list reads no params).
+        CheinSessionPage.orders: Row(page: "order-list"),
+        // Waiting list: the event (L11 activity-detail reads `id`).
+        "pages/activity/baoming/baoming": Row(page: "activity-detail", params: ["id": "activityId"], fallback: "ticket-wallet"),
+        "subpackageMember/signup/index": Row(page: "ticket-wallet"),
+        "pages/shezhi/shezhi": Row(page: "settings"),
+    ]
+
+    static func request(pagePath raw: String) -> CheinOpenRequest {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.hasPrefix("/") ? String(text.dropFirst()) : text
+        // Never a web address or another scheme (`U3PushTap` refuses `://` and `//`; no scheme, host or user here).
+        guard U3PushTap.isMiniProgramPath(trimmed), let c = URLComponents(string: trimmed),
+              c.scheme == nil, c.host == nil, c.user == nil, c.fragment == nil else { return CheinOpenRequest(page: home) }
+        let path = c.path
+        var query: [String: String] = [:]
+        for item in c.queryItems ?? [] where query[item.name] == nil { query[item.name] = item.value ?? "" }
+        // MP tabBar pages switch tabs.
+        if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
+        // Activity, club, topic, post and template pages: the same pages and `id` as their chein:// links.
+        if let kind = NativeContentTarget.Kind.allCases.first(where: { $0.inboundPathMatches(path) }),
+           let id = digits(query["id"]).flatMap({ Int($0) }), let target = NativeContentTarget(kind: kind, id: id),
+           let request = NativeSessionLinkPage.request(target) {
+            return request
+        }
+        if let row = rows[path] { return request(row, query: query) }
+        // mp-nav r3 (26), MP onPageNotFound: a retired collection detail opens its topic; anything else opens 首页.
+        if case .content(let topic)? = PushTapRouter.pageNotFoundIntent(page: trimmed),
+           let request = NativeSessionLinkPage.request(topic) {
+            return request
+        }
+        return CheinOpenRequest(page: home)
+    }
+
+    static func tabPage(_ tab: RootTab) -> String {
+        switch tab {
+        case .home: return "home"
+        case .roam: return "roam"
+        case .publish: return "template"
+        case .club: return "clubs"
+        case .mine: return "me"
+        }
+    }
+
+    private static func request(_ row: Row, query: [String: String]) -> CheinOpenRequest {
+        var params: [String: String] = [:]
+        for (name, key) in row.params {
+            guard let id = digits(query[key]) else { return CheinOpenRequest(page: row.fallback ?? home) }
+            params[name] = id
+        }
+        return CheinOpenRequest(page: row.page, params: params)
+    }
+
+    private static func chat(_ id: String) -> CheinOpenRequest {
+        guard let id = digits(id) else { return CheinOpenRequest(page: "im-list") }
+        return CheinOpenRequest(page: "im-chat", params: ["conversation": id])
+    }
+
+    /// A positive id written as plain digits ("55"), nil otherwise.
+    static func digits(_ raw: String?) -> String? {
+        guard let raw, let value = Int64(raw), value > 0, String(value) == raw else { return nil }
+        return raw
+    }
+}
+
+private extension NativeContentTarget.Kind {
+    func inboundPathMatches(_ path: String) -> Bool { sourcePath == "/" + path }
 }

@@ -100,6 +100,46 @@ import FoundationNetworking
         XCTAssertEqual(wire.requests.filter { $0.httpMethod == "POST" && $0.url?.path == "/fixture/api/play/answer" }.count, 1)
     }
 
+    // MARK: QA-091, the answer that starts the run
+
+    private static let position = #","longitude":113.259055,"latitude":23.131789"#
+    private func answered(_ json: String, node id: Int = 701, fix: PlayAnswerFix?) async throws -> (body: String, asked: Int) {
+        let (model, wire) = try await coordinator(json)
+        wire.responses["/fixture/api/play/answer"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"{"nodeId":\#(id),"firstTime":true,"done":1,"total":2}"#), 200)
+        var asked = 0
+        model.answerFix = { asked += 1; return fix }
+        await model.submit(try model.review(nodeID: id, evidence: .answer("1921")))
+        let sent = wire.requests.filter { $0.httpMethod == "POST" && $0.url?.path == "/fixture/api/play/answer" }
+        XCTAssertEqual(sent.count, 1)
+        return (String(decoding: try XCTUnwrap(sent.first?.httpBody), as: UTF8.self), asked)
+    }
+
+    func testAnswerThatStartsTheRunCarriesTheFixWhicheverScreenReviewedIt() async throws {
+        let fix = try XCTUnwrap(PlayAnswerFix(longitude: 113.259, latitude: 23.1317, accuracyMeters: 12))
+        let sent = try await answered(nodes([node(701, Self.position), node(702, Self.position)]), fix: fix)
+        XCTAssertEqual(sent.asked, 1)
+        XCTAssertTrue(sent.body.contains("name=\"answer\"\r\n\r\n1921\r\n"))
+        XCTAssertTrue(sent.body.contains("name=\"longitude\"\r\n\r\n113.259\r\n"))
+        XCTAssertTrue(sent.body.contains("name=\"latitude\"\r\n\r\n23.1317\r\n"))
+        XCTAssertTrue(sent.body.contains("name=\"accuracy\"\r\n\r\n12.0\r\n"))
+    }
+
+    func testAnswerWithoutAFixIsStillSentOnceWithoutALocation() async throws {
+        let sent = try await answered(nodes([node(701, Self.position), node(702)]), fix: nil)
+        XCTAssertEqual(sent.asked, 1)
+        XCTAssertFalse(sent.body.contains("longitude")); XCTAssertFalse(sent.body.contains("accuracy"))
+    }
+
+    func testLocationIsNotReadOnceTheRunStartedOrForAStopWithoutAPosition() async throws {
+        let fix = try XCTUnwrap(PlayAnswerFix(longitude: 113.259, latitude: 23.1317, accuracyMeters: 12))
+        let done = node(701, Self.position).replacingOccurrences(of: #""done":false"#, with: #""done":true"#)
+        for (json, id) in [(nodes([done, node(702, Self.position)], doneCount: 1), 702), (nodes([node(701), node(702)]), 701)] {
+            let sent = try await answered(json, node: id, fix: fix)
+            XCTAssertEqual(sent.asked, 0, json)
+            XCTAssertFalse(sent.body.contains("longitude"), json)
+        }
+    }
+
     func testEvidenceLevelRefusalsAreNamed() async throws {
         let (model, _) = try await coordinator(nodes([node(701), node(702, #","options":{"A":"North","B":"South"}"#).replacingOccurrences(of: #""validationMethod":1"#, with: #""validationMethod":3"#),
                                                        node(703, #","arrived":false,"needGps":true"#).replacingOccurrences(of: #""arrived":true,"#, with: "")]))

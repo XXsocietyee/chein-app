@@ -151,19 +151,6 @@ struct ClubOptionalRow: View {
     }
 }
 
-struct ClubEmptyState: View {
-    let title: LocalizedStringKey
-    let hint: LocalizedStringKey
-    let identifier: String
-    var body: some View {
-        ContentUnavailableView {
-            Label { Text(title).accessibilityIdentifier(identifier) } icon: { Image(systemName: "person.3") }
-        } description: {
-            Text(hint)
-        }
-    }
-}
-
 
 // MARK: - Social kit (moved from DEBUG fixtures; presentation only)
 // Social surface kit (e3): player-dark cards, avatars, follow states, rich chat cards, month grid, post cards.

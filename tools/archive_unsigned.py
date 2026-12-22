@@ -110,8 +110,11 @@ def check_privacy(failures):
             failures.append("collected type is marked for tracking: " + name)
         if item["NSPrivacyCollectedDataTypeLinked"] is not True:
             failures.append("collected type is not linked: " + name)
-        if item["NSPrivacyCollectedDataTypePurposes"] != ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]:
-            failures.append("collected type purpose is not App Functionality: " + name)
+        purposes = ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+        if name == "NSPrivacyCollectedDataTypeProductInteraction":  # usage events
+            purposes.append("NSPrivacyCollectedDataTypePurposeAnalytics")
+        if item["NSPrivacyCollectedDataTypePurposes"] != purposes:
+            failures.append("collected type purpose is not the declared one: " + name)
     vendor = plistlib.loads((ROOT / "Vendor/GLTFKit2/GLTFKit2/PrivacyInfo.xcprivacy").read_bytes())
     if vendor.get("NSPrivacyTracking") is not False or vendor.get("NSPrivacyCollectedDataTypes") != []:
         failures.append("GLTFKit2 privacy manifest is not tracking-off and empty")

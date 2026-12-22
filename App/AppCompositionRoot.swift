@@ -1048,6 +1048,9 @@ extension KeychainTokenStore: AppTokenStorage {}
 
     private let deployment: ReviewedAppDeployment?
     private let underlying: any HTTPTransport
+    /// QA-273: called with the credential of a request whose admitted, still-current reply says that credential has
+    /// expired (`SessionExpirySignal`). AppSession runs its one expiry path; copies forward to the same host.
+    var onExpiredCredential: @MainActor (String) -> Void = { _ in }
     private let manualMapReadApproval: @MainActor (RuntimeDependencyContext) -> ManualMapReadApproval?
     private let ownedOrderReadApproval: @MainActor (RuntimeDependencyContext) -> OwnedOrderReadApproval?
     private let couponReadApproval: @MainActor (RuntimeDependencyContext) -> CouponManagementReadApproval?
@@ -1823,6 +1826,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         // Retain the identity source across temporary clone chains. Its AppSession
         // callback is weak, so this does not retain or extend the signed-in session.
         transport.current = { self.current() }
+        transport.onExpiredCredential = { self.onExpiredCredential($0) }
         transport.officialPublicEventReadSelection = officialPublicEventReadSelection
         transport.merchantGamePlayerReadGrant = merchantGamePlayerReadGrant
         transport.memberRoleInfoReadApproval = memberRoleInfoReadApproval
@@ -2598,14 +2602,38 @@ extension KeychainTokenStore: AppTokenStorage {}
 
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         #if DEBUG
-        do { return try await guardedSend(request) } catch {
+        do {
+            let result = try await guardedSend(request)
+            return reportingExpiry(request, result)
+        } catch {
             NSLog("[E2E] composition refused or failed %@ %@: %@", request.httpMethod ?? "GET", request.url?.path ?? "", LogFieldRedaction.redacted("\(error)"))
             throw error
         }
         #else
-        return try await guardedSend(request)
+        let result = try await guardedSend(request)
+        return reportingExpiry(request, result)
         #endif
     }
+
+    /// QA-273: one place sees every admitted reply. `guardedSend` has already re-checked the viewer, grants and
+    /// scope after the reply, so only a reply still owned by the current viewer reaches this; a late or retired
+    /// reply was turned into CancellationError above. Readers that map a 401 locally (票夹, 印章, 未读 …) therefore
+    /// no longer leave the account signed in while their own page shows the sign-in gate.
+    /// The report is deferred briefly so the requesting reader finishes first: a reader with its own expiry callback
+    /// keeps its error contract (it expires the session itself and the report then finds no matching token), and
+    /// only a reader that swallowed the 401 is caught here. The host ignores a credential that is no longer current.
+    private func reportingExpiry(_ request: URLRequest, _ result: (Data, Int)) -> (Data, Int) {
+        if let credential = request.value(forHTTPHeaderField: "Authorization"), !credential.isEmpty,
+           SessionExpirySignal.indicatesExpiredCredential(status: result.1, data: result.0) {
+            let report = onExpiredCredential
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: Self.expiryReportDelayNanoseconds)
+                report(credential)
+            }
+        }
+        return result
+    }
+    static let expiryReportDelayNanoseconds: UInt64 = 300_000_000
 
     private func guardedSend(_ request: URLRequest) async throws -> (Data, Int) {
         if merchantDeskAnchorOnly {
@@ -2696,7 +2724,7 @@ extension KeychainTokenStore: AppTokenStorage {}
             return request.httpMethod == expectedMethod
         })
         let rewardPledgeOperation = RewardPledgeRoutes.operation(request, baseURL: api.baseURL)
-        guard ownMedia || MPFirstMerchantWriteRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || officialPublicEventReadSelection.admitsEarly(request, baseURL: api.baseURL, namespace: deployment.storageScope.service, granted: deployment.regional.market == .china && deployment.reads.contains(.officialPublicEventCatalogAndDetail)) || ReviewedOrientOfficialRoute.kind(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) != nil || ReviewedNearbyTeamReadRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || ReviewedMerchantMarketingReadRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || ReviewedRoamShareSnapshotReadRoute.accepts(request, baseURL: api.baseURL) || ReviewedMerchantOperationsRoute.kind(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) != nil || nearbyEvents != nil || entryNearby != nil || passportHistory != nil || passportToolPath != nil || privateToolReadPath != nil || rewardPledgeOperation != nil || url.query == nil || ProjectExactReadRoute(request: request, baseURL: api.baseURL) != nil || admitsPlayerWriteQuery(request, baseURL: api.baseURL) || manualRead != nil || publicLayers || publicMapLayer != nil || playRead != nil || characterRead != nil || cityRead != nil || ownedCover != nil || tileMemory != nil || sessionFactRoute != nil else { throw APIError.notConfigured }
+        guard ownMedia || MPFirstMerchantWriteRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || officialPublicEventReadSelection.admitsEarly(request, baseURL: api.baseURL, namespace: deployment.storageScope.service, granted: deployment.regional.market == .china && deployment.reads.contains(.officialPublicEventCatalogAndDetail)) || ReviewedOrientOfficialRoute.kind(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) != nil || ReviewedNearbyTeamReadRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || ReviewedMerchantMarketingReadRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || ReviewedRoamShareSnapshotReadRoute.accepts(request, baseURL: api.baseURL) || ReviewedOfficialPresetRoutePublicRead.accepts(request, baseURL: api.baseURL) || ReviewedMerchantOperationsRoute.kind(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) != nil || nearbyEvents != nil || entryNearby != nil || passportHistory != nil || passportToolPath != nil || privateToolReadPath != nil || rewardPledgeOperation != nil || url.query == nil || ProjectExactReadRoute(request: request, baseURL: api.baseURL) != nil || admitsPlayerWriteQuery(request, baseURL: api.baseURL) || manualRead != nil || publicLayers || publicMapLayer != nil || playRead != nil || characterRead != nil || cityRead != nil || ownedCover != nil || tileMemory != nil || sessionFactRoute != nil else { throw APIError.notConfigured }
         guard let captured = current() else { throw CancellationError() }
         // The canonical `api/template/myinfo` id read satisfies both the reviewed merchant baseline route and the owned-shelf
         // detail route. When this viewer holds a matching shelf read approval the shelf route is the specific claim and is
@@ -2711,6 +2739,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         let authPaths = [AuthEndpoint.smsSend, .phone, .userInfo, .logout].map { api.url(for: $0) }
         let auth = authPaths.contains(url)
         let appleAuth = url == api.url(for: .apple), weChatAuth = url == api.url(for: .wechatApp) // P0-5: same one-field form shape
+        let appleNonceAuth = url == api.url(for: .appleNonce)
         let publicHome = PublicMerchantHomeCompositionScope.accepts(request, baseURL: api.baseURL)
         let roamShareSnapshot = ReviewedRoamShareSnapshotReadRoute.accepts(request, baseURL: api.baseURL)
         let publicTopicsRoute = ClubPublicTopicsRoute(request: request, baseURL: api.baseURL)
@@ -2742,6 +2771,8 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else if appleAuth || weChatAuth {
             guard weChatAuth ? deployment.weChatSignInApproved && Self.acceptsAppleLogin(request, configuration: api, endpoint: .wechatApp, field: "code")
                   : deployment.appleSignInApproved && Self.acceptsAppleLogin(request, configuration: api) else { throw APIError.notConfigured }
+        } else if appleNonceAuth {
+            guard deployment.appleSignInApproved, AuthChannelService.isAppleNonceRequest(request, configuration: api) else { throw APIError.notConfigured }
         } else if let rewardPledgeOperation {
             guard captured.isSignedInContentViewer, rewardPledgePermit(rewardPledgeOperation) else { throw APIError.notConfigured }
             let permit = rewardPledgePermit
@@ -3626,6 +3657,9 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else if roamShareSnapshot {
             guard deployment.productionGatesEnabled, deployment.regional.market == .china,
                   captured.isPublicTemplateViewer else { throw APIError.notConfigured }
+        } else if ReviewedOfficialPresetRoutePublicRead.accepts(request, baseURL: api.baseURL) { // QA-216: guest preset routes
+            guard deployment.regional.market == .china, deployment.reads.contains(.homeAndSearch),
+                  captured.accountID == nil, captured.isPublicTemplateViewer else { throw APIError.notConfigured }
         } else if ReviewedMerchantMarketingReadRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {
             guard deployment.productionGatesEnabled, deployment.regional.market == .china,
                   captured.isSignedInContentViewer, captured.role == "merchant" else { throw APIError.notConfigured }
@@ -3640,12 +3674,15 @@ extension KeychainTokenStore: AppTokenStorage {}
                   let grant = playerWriteGrant(context),
                   ReviewedProductionFormMutationRoute.acceptsPlayerWrite(request, baseURL: api.baseURL, token: captured.token, context: context, grant: grant) {
             guard captured.isSignedInContentViewer else { throw APIError.notConfigured }
+        } else if ReviewedSupportTicketRoute.accepts(request, baseURL: api.baseURL) {
+            // G6: POST api/support/ticket (report a game problem); the server permits guests. Not money.
+            guard deployment.regional.market == .china else { throw APIError.notConfigured }
         } else {
             guard request.httpMethod == "POST", deployment.reads.contains(.homeAndSearch),
                   captured.isPublicTemplateViewer,
                   PublicPlayTemplateReadRoute.accepts(request, baseURL: api.baseURL) || reads.contains(where: { api.baseURL.appendingPathComponent($0) == url }) else { throw APIError.notConfigured }
         }
-        if !auth && !appleAuth && !weChatAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
+        if !auth && !appleAuth && !weChatAuth && !appleNonceAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
         try Task.checkCancellation()
         guard current() == captured, readApprovalStillValid?() != false else { throw CancellationError() }
         do {
@@ -3679,17 +3716,6 @@ extension KeychainTokenStore: AppTokenStorage {}
     }
 }
 
-
-/// Checked avatar upload. The ordinary profile transport is not an implicit avatar capability.
-@MainActor final class ReviewedProfileAvatarDispatch: ProfileAvatarDispatching {
-    var isConfigured: Bool { true }
-    private let sendRequest: (URLRequest) async throws -> (Data, Int)
-    init(sendRequest: @escaping (URLRequest) async throws -> (Data, Int)) { self.sendRequest = sendRequest }
-    func send(_ request: URLRequest, authorization: ProfileAvatarDispatchAuthorization) async throws -> (Data, Int) {
-        try authorization.forward(request) {}
-        return try await sendRequest(request)
-    }
-}
 
 /// Exact invite, invite-respond, and offer-withdraw bodies. Anything else, including a
 /// prefix of the path or an extra JSON key, is not a match and stays on the default deny.
@@ -3947,10 +3973,14 @@ extension CompositionHTTPTransport {
               let url = request.url, url == configuration.url(for: endpoint),
               url.query == nil, url.fragment == nil else { return false }
         let prefix = "multipart/form-data; boundary="
+        // Apple: an identity token (JWT, ≤ 8 KiB like the deregister proof) + 2 KiB code + two names + nonce; WeChat stays 4 KiB.
+        let limit = endpoint == .apple ? 12_288 : 4096
         guard let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix),
-              let body = request.httpBody, body.count <= 4096,
+              let body = request.httpBody, body.count <= limit,
               let text = String(data: body, encoding: .utf8) else { return false }
         let boundary = String(type.dropFirst(prefix.count))
+        // Apple only: optional givenName / familyName / rawNonce / authorizationCode in the service's exact shape.
+        if endpoint == .apple { return AuthChannelService.appleLoginFormFields(body, url: url, boundary: boundary) != nil }
         let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"\r\n\r\n"
         guard let range = text.range(of: marker),
               let end = text[range.upperBound...].range(of: "\r\n") else { return false }
@@ -3969,6 +3999,7 @@ private enum AccountComplianceCompositionRoute {
               request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
               request.value(forHTTPHeaderField: "Accept") == "application/json",
               let url = request.url, url.query == nil, url.fragment == nil else { return false }
+        if let dataCopy = MyDataCopyTransportGlue.decide(request, url: url, baseURL: baseURL) { return dataCopy }
         if url == baseURL.appendingPathComponent("api/user/deregister/status") {
             return AccountComplianceContractGlue.acceptsStatus(request, baseURL: baseURL, token: token)
         }
@@ -3996,138 +4027,5 @@ private enum AccountComplianceCompositionRoute {
             return canonical == body
         }
         return false
-    }
-}
-
-/// Exact-route allowlist for the orient board, official organizer, preset official routes, host-cancel and team-report
-/// requests that the Core `*HTTPAccess` types build. Anything that differs in method, path, query, headers or body
-/// shape is refused. Reads need a signed-in viewer; every POST additionally needs `productionGatesEnabled` (China).
-enum ReviewedOrientOfficialRoute {
-    enum Kind: Equatable { case read, write }
-
-    static func kind(_ request: URLRequest, baseURL: URL, token: String?) -> Kind? {
-        guard let token, AuthRequestBuilder.isValidToken(token), request.httpBodyStream == nil,
-              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
-              request.value(forHTTPHeaderField: "Accept") == "application/json",
-              let url = request.url, url.fragment == nil,
-              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.user == nil, parts.password == nil else { return nil }
-        if request.httpMethod == "GET" {
-            guard request.httpBody == nil, request.value(forHTTPHeaderField: "Content-Type") == nil else { return nil }
-            return acceptsRead(url: url, parts: parts, baseURL: baseURL) ? .read : nil
-        }
-        if request.httpMethod == "POST" {
-            guard url.query == nil, request.value(forHTTPHeaderField: "Content-Type") == "application/json",
-                  let body = request.httpBody, body.count <= 4096,
-                  let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-                  (try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys)) == body else { return nil }
-            return acceptsWrite(url: url, object: object, baseURL: baseURL) ? .write : nil
-        }
-        return nil
-    }
-
-    private static func positive(_ raw: String?) -> Bool {
-        guard let raw, let value = Int(raw), value > 0 else { return false }
-        return String(value) == raw
-    }
-    private static func positiveInt(_ any: Any?) -> Int? {
-        guard let n = any as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.intValue > 0,
-              n.doubleValue == Double(n.intValue) else { return nil }
-        return n.intValue
-    }
-
-    private static func acceptsRead(url: URL, parts: URLComponents, baseURL: URL) -> Bool {
-        func exact(_ path: String) -> Bool { parts.path == baseURL.appendingPathComponent(path).path && sameOrigin(url, baseURL) }
-        let items = parts.queryItems ?? []
-        if exact("api/orient/team/detail") {
-            return items.count == 1 && items[0].name == "teamId" && positive(items[0].value)
-        }
-        if exact("api/orient/team/ranking") {
-            return items.count == 2 && items[0].name == "ownerType" && positive(items[0].value)
-                && items[1].name == "ownerId" && positive(items[1].value)
-        }
-        if ReviewedTeamLobbyAndSeatsReadRoute.acceptsRead(url: url, parts: parts, baseURL: baseURL) { return true }
-        if exact("api/preset/route/list") || exact("api/official/my-published") { return items.isEmpty && parts.query == nil }
-        if exact("api/preset/route/info") {
-            return items.count == 1 && items[0].name == "id" && OfficialRouteReader.isValidID(items[0].value ?? "")
-        }
-        let prefix = baseURL.appendingPathComponent("api/official/v2/events").path + "/"
-        if parts.path.hasPrefix(prefix), parts.path.hasSuffix("/publish-check"), parts.query == nil, sameOrigin(url, baseURL) {
-            let id = String(parts.path.dropFirst(prefix.count).dropLast("/publish-check".count))
-            return positive(id)
-        }
-        return false
-    }
-
-
-    private static func acceptsWrite(url: URL, object: [String: Any], baseURL: URL) -> Bool {
-        guard sameOrigin(url, baseURL) else { return false }
-        func exact(_ path: String) -> Bool { url.absoluteString == baseURL.appendingPathComponent(path).absoluteString }
-        let keys = Set(object.keys)
-        func scopeOK() -> Bool { object["scope"] == nil || (object["scope"] as? String) == ActivityHostCancelScope.merchant.rawValue }
-        if exact("api/activity/cancel_preview") {
-            return keys.subtracting(["scope"]) == ["id"] && positiveInt(object["id"]) != nil && scopeOK()
-        }
-        if exact("api/activity/cancel") {
-            guard keys.subtracting(["scope"]) == ["id", "reason"], positiveInt(object["id"]) != nil, scopeOK(),
-                  let reason = object["reason"] as? String else { return false }
-            return !reason.isEmpty && reason == ActivityHostCancelRules.trimmedReason(reason) && reason.count <= ActivityHostCancelRules.reasonLimit
-        }
-        if exact("api/team/report") {
-            guard keys == ["teamId", "reason"], positiveInt(object["teamId"]) != nil, let reason = object["reason"] as? String else { return false }
-            return !reason.isEmpty && reason == TeamReportRules.trimmedReason(reason) && reason.count <= TeamReportRules.reasonLimit
-        }
-        func hex32(_ any: Any?) -> Bool {
-            guard let text = any as? String, text.count == 32 else { return false }
-            return text.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
-        }
-        if exact("api/official/command/query") { return keys == ["requestId"] && hex32(object["requestId"]) }
-        if exact("api/official/command") || exact("api/official/command/cancel") {
-            guard keys.isSuperset(of: ["targetId", "action", "requestId"]), keys.count <= 24, hex32(object["requestId"]),
-                  positive(object["targetId"] as? String),
-                  let action = object["action"] as? String, OfficialOrganizerAction(rawValue: action) != nil || OfficialAttendanceAction(rawValue: action) != nil else { return false }
-            return object.values.allSatisfy { $0 is String }
-        }
-        return false
-    }
-}
-
-/// Exact requests emitted by `NearbyTeamHTTPReadTransport` for the three read-only nearby-team descriptors. Neighbours
-/// (`apply`, `withdraw`, `handle`, extra query or body keys, other origins) are not matched.
-enum ReviewedNearbyTeamReadRoute {
-    static let approvalPaths: Set<String> = ["api/team/nearby", "api/team/applications", "api/team/my-applications"]
-
-    static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
-        guard let token, AuthRequestBuilder.isValidToken(token), request.httpBodyStream == nil,
-              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
-              request.value(forHTTPHeaderField: "Accept") == "application/json",
-              request.value(forHTTPHeaderField: "Content-Type") == "application/json",
-              request.value(forHTTPHeaderField: "Cookie") == nil,
-              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
-              let url = request.url, url.fragment == nil,
-              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
-              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.user == nil, parts.password == nil else { return false }
-        func exactPath(_ path: String) -> Bool { parts.path == baseURL.appendingPathComponent(path).path }
-        switch request.httpMethod {
-        case "GET":
-            guard request.httpBody == nil, exactPath("api/team/nearby"),
-                  let items = parts.queryItems, items.count == 3,
-                  items[0].name == "lat", items[1].name == "lng", items[2].name == "radius",
-                  let lat = items[0].value.flatMap(Double.init), let lng = items[1].value.flatMap(Double.init),
-                  let radius = items[2].value.flatMap(Int.init), String(lat) == items[0].value,
-                  String(lng) == items[1].value, String(radius) == items[2].value else { return false }
-            return NearbyQueryContext(latitude: lat, longitude: lng, radius: radius).valid
-        case "POST":
-            guard parts.query == nil else { return false }
-            if exactPath("api/team/my-applications") { return request.httpBody == nil }
-            guard exactPath("api/team/applications"), let body = request.httpBody, body.count <= 64,
-                  let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any], object.count == 1,
-                  let id = object["teamId"] as? Int, id > 0,
-                  (try? JSONSerialization.data(withJSONObject: ["teamId": id], options: .sortedKeys)) == body else { return false }
-            return true
-        default:
-            return false
-        }
     }
 }

@@ -25,8 +25,12 @@ struct SettingsScreen: View {
     @State private var merchantEntry: L15SettingsMerchantEntry = .become
     @State private var presentedAudit = false
     @State private var choosingLanguage = false
+    /// 添加小组件: the short how-to sheet (U3WidgetHowto.swift).
+    @State private var widgetHowtoShown = false
     /// 护照 · N 枚印章 · Lv.N on the account row; nil until the live read returns (prototype figures without a source).
     @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
+    /// st-update D2: 登录的设备 and 客服记录, hidden until the server offers them.
+    @State private var entries = L15SettingsEntries()
 
     init(state: String) {
         self.state = state
@@ -57,6 +61,10 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup(rise: 1) {
                     AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock.fill", tint: CheinPaper.discBlue, action: { openPrivacySheet(failed: phase == "privacy-error") })
+                    if showsEntry(entries.devices, L15SettingsEntries.devicesPage) {
+                        AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
+                            .accessibilityIdentifier("settings.signedInDevices")
+                    }
                     // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
                     if L15SettingsSource.data == nil {
                         AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: CheinPaper.discPurple, action: {
@@ -85,13 +93,17 @@ struct SettingsScreen: View {
                     AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: .gray, action: clearCache)
                 }
                 AccountGroup(rise: 4) {
-                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", tint: .cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
+                    AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", tint: .cyan, action: { widgetHowtoShown = true })
                     AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
                 AccountGroup(rise: 5) {
                     AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone.fill", tint: .orange, action: { hub.go(CheinLink.to("complaint")) })
+                    if showsEntry(entries.support, L15SettingsEntries.supportPage) {
+                        AccountRow(title: C("客服记录", "Support requests"), systemImage: "tray.full.fill", action: { hub.go(CheinLink.to(L15SettingsEntries.supportPage)) })
+                            .accessibilityIdentifier("settings.supportRequests")
+                    }
                     if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
                         AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield.fill", tint: .gray, action: { hub.go(CheinLink.to("appeal")) })
                     }
@@ -125,6 +137,10 @@ struct SettingsScreen: View {
         .task {
             await loadLive()
         }
+        .task(id: phase == "signed-out") {
+            let read = await L15SettingsEntriesSource.load()
+            withAnimation(CheinMotion.pop) { entries = read }
+        }
         .task(id: refreshingPermission) {
             guard refreshingPermission else { return }
             if let live = L15SettingsSource.data {
@@ -147,7 +163,9 @@ struct SettingsScreen: View {
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
+        .u3WidgetHowtoSheet(isPresented: $widgetHowtoShown)
         .onAppear(perform: presentAuditIfNeeded)
+        .onAppear { if state == "widget-howto" { widgetHowtoShown = true } }
         .animation(CheinMotion.push, value: phase)
     }
 
@@ -175,7 +193,10 @@ struct SettingsScreen: View {
         } else if case .merchant(let inApp) = merchantEntry {
             // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
             // Without the in-app merchant side the intro says the back-office is in the mini-program.
-            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro")) })
+            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: {
+                guard CheinAgeGate.featureAllowed(.merchantSide) else { return } // AgePolicy: no-op for adults
+                hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
+            })
                 .accessibilityIdentifier("settings.switchToMerchant")
         } else {
             ZStack(alignment: .trailing) {
@@ -308,6 +329,12 @@ struct SettingsScreen: View {
 
     // MARK: Live data
 
+    /// st-update D2: signed in (this page's phase and the live session) and the server offers the feature.
+    private func showsEntry(_ offer: L15SettingsEntryOffer, _ page: String) -> Bool {
+        let signedIn = phase != "signed-out" && phase != "no-permission" && (L15SettingsSource.data?.isSignedIn ?? true)
+        return L15SettingsEntries.shows(offer, signedIn: signedIn, pageRegistered: L15SettingsEntriesSource.registered(page))
+    }
+
     private func loadLive() async {
         guard let live = L15SettingsSource.data else { return }
         liveCacheBytes = await live.settingsCacheBytes()
@@ -391,7 +418,7 @@ private struct HowToSheet: View {
 
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
-            ("point.topleft.down", C("选一条主题路线", "Pick a themed route"), C("在模板或附近活动里挑一条感兴趣的城市路线", "Pick a city route you like from templates or nearby events")),
+            ("point.topleft.down.to.point.bottomright.curvepath", C("选一条主题路线", "Pick a themed route"), C("在模板或附近活动里挑一条感兴趣的城市路线", "Pick a city route you like from templates or nearby events")),
             ("ticket", C("报名并拿到票", "Sign up and get your ticket"), C("票夹里的票就是你的入场凭证", "The tickets in your wallet are your entry pass")),
             ("location.north", C("到点打卡、解谜", "Check in and solve puzzles on time"), C("按线索走到地点，完成任务获得积分", "Follow the clues to each place and complete tasks to earn points")),
             ("medal", C("点亮城市", "Light up the city"), C("收集徽章与邮票，在成长中心查看足迹", "Collect badges and stamps. See your footprints in Growth Center"))
@@ -877,7 +904,7 @@ private struct PrivacyLocationSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 LaneSheetTitle(title: C("隐私与定位", "Privacy and location"))
-                Text(hub.text(C("定位只在你漫游、游玩或开启首页城市定位时使用；照片、文字和录音只在你单独同意后才会交给第三方模型处理。", "Location is used only when you roam, play or turn on home city location; photos, text and recordings go to third-party models only after your separate consent.")))
+                Text(hub.text(C("位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到。照片、文字和录音只在你单独同意后才会交给第三方模型处理。", "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing. Photos, text and recordings go to third-party models only after your separate consent.")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -1,12 +1,18 @@
+import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import check_signing_evidence as tool  # noqa: E402
+import forbidden_hosts  # noqa: E402
+
+# Planted TEST-NET host stands in for the production DB host via the same digest path.
+PLANTED_FORBIDDEN_HOST = ".".join(str(octet) for octet in (203, 0, 113, 77))
 
 VALID = """CODE_SIGNING_ALLOWED = YES
 DEVELOPMENT_TEAM = 9A8B7C6D5E
@@ -35,12 +41,13 @@ class SigningEvidenceContract(unittest.TestCase):
         self.assertTrue(tool.validate(tool.parse((ROOT / "Config/Base.xcconfig").read_text())))
         self.assertTrue(tool.validate({}))
 
+    @mock.patch.dict(os.environ, {forbidden_hosts.EXTRA_HOSTS_ENV: PLANTED_FORBIDDEN_HOST})
     def test_valid_and_each_invalid(self):
         good = tool.parse(VALID)
         self.assertEqual(tool.validate(good), [])
         for k, v in [("CODE_SIGNING_ALLOWED", "NO"), ("DEVELOPMENT_TEAM", ""),
                      ("PRODUCT_BUNDLE_IDENTIFIER", "invalid.example.questify.ios"),
-                     ("QUESTIFY_API_BASE_URL", ""), ("QUESTIFY_API_BASE_URL", "https://47.103.124.64/x"),
+                     ("QUESTIFY_API_BASE_URL", ""), ("QUESTIFY_API_BASE_URL", "https://%s/x" % PLANTED_FORBIDDEN_HOST),
                      ("QUESTIFY_SESSION_REALM", "")]:
             bad = dict(good, **{k: v})
             self.assertTrue(tool.validate(bad), (k, v))

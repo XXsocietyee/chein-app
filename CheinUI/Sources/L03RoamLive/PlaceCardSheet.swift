@@ -1,0 +1,587 @@
+import SwiftUI
+import MapKit
+import CheinDesign
+import CheinRoute
+#if os(iOS)
+import UIKit
+#endif
+
+// ui-1 place-card — design/ui1-1222 `ui1-roam/index.html` phone A3 「地点卡（代替大地图）」.
+// A system sheet with a grabber: share (leading) · name + sub · close (trailing); 路线 · 电话 · 收藏 as three equal
+// buttons; one facts row (步行 · 距离 · 开放); a flat dark MapKit map with the dotted walking line; then 地址 / 集合.
+// Rows and buttons without a value are left out. Replaces the `roam-map` page for "在地图中打开 / 查看地图".
+//
+// Inside this lane: `.placeCardSheet(item:)`. From another lane (no import of L03RoamLive):
+//   `.sheet(item: $place) { CheinRoute.view("place-card", params: $0.params)?.cheinOwnsNavigation() }` with
+//   `PlaceCardPlace.Key` params (the lane stack of `place-card` gives the sheet its own navigation stack).
+
+extension View {
+    /// Presents the place card for `item` as a system sheet.
+    public func placeCardSheet(item: Binding<PlaceCardPlace?>) -> some View {
+        sheet(item: item) { place in
+            CheinNavigationRoot { PlaceCardSheet(place: place) }
+                .cheinOwnsNavigation()
+        }
+    }
+}
+
+/// The sheet body. Needs a surrounding navigation stack for its toolbar (`.placeCardSheet` and the lane stack of
+/// `place-card` both give one).
+public struct PlaceCardSheet: View {
+    let place: PlaceCardPlace
+    private let fixture: Fixture?
+
+    @StateObject private var route = PlaceCardRouteModel()
+    @State private var favourited: Bool
+    @State private var favouriteBusy = false
+    @State private var favouriteHaptic = 0
+    @State private var favouriteFailed = 0
+    @State private var favouriteError = false
+    @State private var routeMenu = false
+    @State private var amapInstalled = false
+    @State private var camera: MapCameraPosition
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(place: PlaceCardPlace) {
+        self.init(place: place, fixture: nil)
+    }
+
+    init(place: PlaceCardPlace, fixture: Fixture?) {
+        self.place = place
+        self.fixture = fixture
+        _favourited = State(initialValue: fixture?.favourited ?? place.favourited)
+        _camera = State(initialValue: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 700, longitudinalMeters: 700)))
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                if typeSize.isAccessibilitySize { header }
+                PlaceCardVisitorsRow(roamID: place.roamID)
+                buttons
+                facts
+                map
+                rows
+            }
+            .padding(.bottom, PlaceCardMetric.side)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(PlaceCardInk.sheet.ignoresSafeArea())
+        .foregroundStyle(PlaceCardInk.ink)
+        .navigationTitle(place.name)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        #endif
+        .toolbar { toolbar }
+        .environment(\.colorScheme, .dark)
+        .presentationDetents([.fraction(PlaceCardMetric.detent), .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(PlaceCardInk.sheet)
+        .confirmationDialog(PlaceCardText.routeMenu.text(lang), isPresented: $routeMenu, titleVisibility: .hidden) {
+            Button(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }
+            if amapInstalled, let url = place.amapURL {
+                Button(PlaceCardText.amap.text(lang)) { openURL(url) }
+            }
+            Button(PlaceCardText.cancel.text(lang), role: .cancel) {}
+        }
+        .cheinHaptic(.success, trigger: favouriteHaptic)
+        .cheinHaptic(.error, trigger: favouriteFailed)
+        .task { await start() }
+        .onChange(of: route.phase) { _, phase in frame(phase) }
+    }
+
+    // MARK: Header (toolbar; at accessibility sizes the name moves into the content so it can wrap)
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItem(placement: .cancellationAction) {
+            Button { dismiss() } label: {
+                Label(PlaceCardText.close.text(lang), systemImage: "xmark")
+                    .labelStyle(.iconOnly)
+                    .fontWeight(.semibold)
+            }
+            .accessibilityLabel(PlaceCardText.close.text(lang))
+        }
+        ToolbarItem(placement: .principal) {
+            if !typeSize.isAccessibilitySize { titleBlock }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            if let url = place.shareURL {
+                ShareLink(item: url, subject: Text(place.name), message: Text(shareMessage)) {
+                    Label(PlaceCardText.share.text(lang), systemImage: "square.and.arrow.up")
+                        .labelStyle(.iconOnly)
+                }
+                .accessibilityLabel(PlaceCardText.share.text(lang))
+            }
+        }
+        #else
+        ToolbarItem(placement: .cancellationAction) {
+            Button(PlaceCardText.close.text(lang)) { dismiss() }
+        }
+        #endif
+    }
+
+    private var titleBlock: some View {
+        VStack(spacing: 0) {
+            Text(place.name)
+                .font(.chein(.title3, weight: .bold))
+                .multilineTextAlignment(.center)
+            if let sub = place.subtitle {
+                Text(sub)
+                    .font(.chein(.caption))
+                    .foregroundStyle(PlaceCardInk.label)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var header: some View {
+        titleBlock
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, PlaceCardMetric.side)
+            .padding(.top, PlaceCardMetric.factsTop)
+    }
+
+    // MARK: 路线 · 电话 · 收藏
+
+    private var stackLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: PlaceCardMetric.buttonGap))
+            : AnyLayout(HStackLayout(spacing: PlaceCardMetric.buttonGap))
+    }
+
+    @ViewBuilder private var buttons: some View {
+        stackLayout {
+            Button { routeMenu = true } label: {
+                PlaceCardButtonLabel(symbol: "arrow.turn.up.right", title: PlaceCardText.route.text(lang), primary: true)
+            }
+            if let url = place.phoneURL {
+                Button { openURL(url) } label: {
+                    PlaceCardButtonLabel(symbol: "phone", title: PlaceCardText.call.text(lang), primary: false)
+                }
+                .accessibilityLabel(PlaceCardText.call.text(lang) + " " + (place.phone ?? ""))
+            }
+            if showsFavourite {
+                Button { toggleFavourite() } label: {
+                    PlaceCardButtonLabel(
+                        symbol: favourited ? "heart.fill" : "heart",
+                        title: (favourited ? PlaceCardText.saved : PlaceCardText.save).text(lang),
+                        primary: false
+                    )
+                }
+                .disabled(favouriteBusy)
+                .accessibilityAddTraits(favourited ? .isSelected : [])
+            }
+        }
+        .buttonStyle(PlaceCardPressStyle(reduceMotion: reduceMotion))
+        .padding(.horizontal, PlaceCardMetric.side)
+        .padding(.top, PlaceCardMetric.buttonTop)
+        if favouriteError {
+            // Status next to its button (R10); red only for errors.
+            Text(PlaceCardText.saveFailed.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.destructive)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, PlaceCardMetric.side)
+                .padding(.top, PlaceCardMetric.buttonGap)
+        }
+    }
+
+    private var showsFavourite: Bool {
+        if let fixture { return fixture.favourite }
+        guard place.poiID != nil, let data = CheinData.resolve(PlaceCardFavouriteData.self) else { return false }
+        return data.isAvailable
+    }
+
+    private func toggleFavourite() {
+        if fixture != nil {
+            favourited.toggle()
+            if favourited { favouriteHaptic += 1 }
+            return
+        }
+        guard let poi = place.poiID, let data = CheinData.resolve(PlaceCardFavouriteData.self), !favouriteBusy else { return }
+        favouriteBusy = true
+        favouriteError = false
+        Task { @MainActor in
+            defer { favouriteBusy = false }
+            do {
+                favourited = try await data.toggle(poiID: poi)
+                if favourited { favouriteHaptic += 1 }
+            } catch {
+                favouriteError = true
+                favouriteFailed += 1
+                AccessibilityNotification.Announcement(PlaceCardText.saveFailed.text(lang)).post()
+            }
+        }
+    }
+
+    // MARK: 步行 · 距离 · 开放
+
+    private var factItems: [(CheinCopy, String?)] {
+        var items: [(CheinCopy, String?)] = []
+        switch route.phase {
+        case .route(let seconds, let meters):
+            items.append((PlaceCardText.walk, PlaceCardText.minutes(seconds, lang)))
+            items.append((PlaceCardText.distance, PlaceCardText.meters(meters, lang)))
+        case .loading:
+            // Laid out, redacted until MapKit answers (no "—").
+            items.append((PlaceCardText.walk, nil))
+            items.append((PlaceCardText.distance, nil))
+        case .idle, .pinOnly:
+            break
+        }
+        if let opening = place.opening { items.append((PlaceCardText.open, opening)) }
+        return items
+    }
+
+    @ViewBuilder private var facts: some View {
+        let items = factItems
+        if !items.isEmpty {
+            stackLayout {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    PlaceCardFact(label: item.0.text(lang), value: item.1, working: PlaceCardText.working.text(lang))
+                        // `.pfs div` border-left: as tall as the fact itself, never around the text.
+                        .overlay(alignment: .leading) {
+                            if index > 0 && !typeSize.isAccessibilitySize {
+                                PlaceCardInk.fill.frame(width: 1).accessibilityHidden(true)
+                            }
+                        }
+                }
+            }
+            .padding(.horizontal, typeSize.isAccessibilitySize ? PlaceCardMetric.side : PlaceCardMetric.factsSide)
+            .padding(.top, PlaceCardMetric.factsTop)
+        }
+    }
+
+    // MARK: Map
+
+    private var showsYou: Bool {
+        if case .route = route.phase { return true }
+        return false
+    }
+
+    private var map: some View {
+        Map(position: $camera, interactionModes: [.pan, .zoom]) {
+            if let line = route.polyline, showsYou {
+                MapPolyline(line)
+                    .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
+            }
+            if showsYou && fixture == nil {
+                UserAnnotation()
+            }
+            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) {
+                PlaceCardPin(photo: place.photo)
+            }
+            .annotationTitles(.hidden)
+        }
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+        .mapControlVisibility(.hidden)
+        .environment(\.colorScheme, .dark)
+        .background(PlaceCardInk.mapWell)
+        .frame(height: PlaceCardMetric.mapHeight)
+        .clipShape(RoundedRectangle(cornerRadius: PlaceCardMetric.mapRadius, style: .continuous))
+        .padding(.horizontal, PlaceCardMetric.side)
+        .padding(.top, PlaceCardMetric.mapTop)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((showsYou ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
+    }
+
+    private func frame(_ phase: PlaceCardRouteModel.Phase) {
+        guard case .route = phase, let line = route.polyline else { return }
+        let rect = line.boundingMapRect
+        let pad = max(rect.size.width, rect.size.height) * 0.35 + 120
+        let padded = rect.insetBy(dx: -pad, dy: -pad)
+        if reduceMotion {
+            camera = .rect(padded)
+        } else {
+            withAnimation(.easeOut(duration: 0.35)) { camera = .rect(padded) }
+        }
+    }
+
+    // MARK: 地址 · 集合
+
+    @ViewBuilder private var rows: some View {
+        let items: [(CheinCopy, String)] = [
+            place.address.map { (PlaceCardText.address, $0) },
+            place.meeting.map { (PlaceCardText.meet, PlaceCardText.meeting($0, lang)) }
+        ].compactMap { $0 }
+        if !items.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    if index > 0 { PlaceCardInk.rowLine.frame(height: 1).accessibilityHidden(true) }
+                    PlaceCardRow(label: item.0.text(lang), value: item.1, stacked: typeSize.isAccessibilitySize)
+                }
+            }
+            .background(PlaceCardInk.row, in: RoundedRectangle(cornerRadius: PlaceCardMetric.rowsRadius, style: .continuous))
+            .padding(.horizontal, PlaceCardMetric.side)
+            .padding(.top, PlaceCardMetric.rowsTop)
+        }
+    }
+
+    // MARK: Actions
+
+    private var shareMessage: String {
+        [place.name, place.address].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func start() async {
+        #if os(iOS)
+        if let fixture {
+            amapInstalled = fixture.amap
+        } else if let probe = URL(string: "iosamap://") {
+            amapInstalled = UIApplication.shared.canOpenURL(probe)
+        }
+        #endif
+        #if DEBUG
+        if let fixture {
+            route.fixture(fixture.phase)
+            return
+        }
+        #endif
+        await route.load(to: place)
+    }
+
+    private func openAppleMaps() {
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
+        item.name = place.name
+        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+    }
+}
+
+// MARK: - Pieces
+
+private struct PlaceCardButtonLabel: View {
+    let symbol: String
+    let title: String
+    let primary: Bool
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol)
+                .font(.chein(.body))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.chein(.caption, weight: .semibold))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: PlaceCardMetric.buttonHeight)
+        .foregroundStyle(primary ? PlaceCardInk.onPrimary : PlaceCardInk.ink)
+        .background(primary ? PlaceCardInk.ink : PlaceCardInk.fill,
+                    in: RoundedRectangle(cornerRadius: PlaceCardMetric.buttonRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: PlaceCardMetric.buttonRadius, style: .continuous))
+    }
+}
+
+/// Press scale .96 (proto); none with Reduce Motion.
+private struct PlaceCardPressStyle: ButtonStyle {
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
+            .animation(reduceMotion ? nil : CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+private struct PlaceCardFact: View {
+    let label: String
+    let value: String?
+    let working: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(PlaceCardInk.label)
+            Group {
+                if let value {
+                    Text(value)
+                } else {
+                    Text("00 分钟").redacted(reason: .placeholder)
+                }
+            }
+            .font(.chein(.subhead, weight: .semibold))
+            .monospacedDigit()
+            .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value ?? working)
+    }
+}
+
+private struct PlaceCardRow: View {
+    let label: String
+    let value: String
+    let stacked: Bool
+
+    var body: some View {
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        layout {
+            Text(label)
+                .font(.chein(.footnote))
+                .foregroundStyle(PlaceCardInk.label)
+                .layoutPriority(1)
+            if !stacked { Spacer(minLength: 0) }
+            Text(value)
+                .font(.chein(.subhead))
+                .multilineTextAlignment(stacked ? .leading : .trailing)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, PlaceCardMetric.rowPadH)
+        .padding(.vertical, PlaceCardMetric.rowPadV)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// `.pin2`: the place photo in a white ring with a tail; a grey disc with a pin symbol when there is no photo.
+private struct PlaceCardPin: View {
+    let photo: URL?
+
+    var body: some View {
+        VStack(spacing: -1) {
+            ZStack {
+                Circle().fill(PlaceCardInk.ink)
+                Group {
+                    if let photo {
+                        AsyncImage(url: photo) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            PlaceCardInk.fill
+                        }
+                    } else {
+                        ZStack {
+                            PlaceCardInk.fill
+                            Image(systemName: "mappin").font(.chein(.footnote, weight: .bold)).foregroundStyle(PlaceCardInk.ink)
+                        }
+                    }
+                }
+                .frame(width: PlaceCardMetric.pin - 2 * PlaceCardMetric.pinRing, height: PlaceCardMetric.pin - 2 * PlaceCardMetric.pinRing)
+                .clipShape(Circle())
+            }
+            .frame(width: PlaceCardMetric.pin, height: PlaceCardMetric.pin)
+            PlaceCardPinTail()
+                .fill(PlaceCardInk.ink)
+                .frame(width: PlaceCardMetric.pinTailWidth, height: PlaceCardMetric.pinTailHeight)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct PlaceCardPinTail: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            p.closeSubpath()
+        }
+    }
+}
+
+// MARK: - Route page (`place-card`) and fixtures
+
+extension PlaceCardSheet {
+    /// Previews and CheinHost states only (never in a live sheet).
+    struct Fixture {
+        var phase: PlaceCardRouteModel.Phase
+        var favourite: Bool
+        var favourited: Bool
+        var amap: Bool
+    }
+}
+
+/// `place-card` as a page id: what `CheinRoute.view("place-card", params:)` gives another lane to put in its sheet.
+/// Without a name and coordinate there is no place to show (never a made-up one).
+struct PlaceCardRoutePage: View {
+    let params: [String: String]
+    var state: String = "normal"
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        #if DEBUG
+        if params.isEmpty, CheinData.samplesAllowed, let sample = PlaceCardSamples.state(state) {
+            PlaceCardSheet(place: sample.place, fixture: sample.fixture)
+        } else {
+            live
+        }
+        #else
+        live
+        #endif
+    }
+
+    @ViewBuilder private var live: some View {
+        if let place = PlaceCardPlace(params: params) {
+            PlaceCardSheet(place: place)
+        } else {
+            Text(PlaceCardText.missing.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(PlaceCardInk.label)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(PlaceCardInk.sheet.ignoresSafeArea())
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+    }
+}
+
+#if DEBUG
+/// The A3 phone's place, for previews and CheinHost states. Sample content, Debug only.
+enum PlaceCardSamples {
+    static let place = PlaceCardPlace(
+        name: "永嘉路红砖街角", subtitle: "集合点 · 上海徐汇", latitude: 31.2095, longitude: 121.4553,
+        address: "永嘉路与陕西南路路口", phone: "021-6433 0000", opening: "全天", photo: nil,
+        meeting: PlaceCardPlace.date("2026-12-27T06:00:00Z"), poiID: 3, favourited: false
+    )
+
+    static func state(_ state: String) -> (place: PlaceCardPlace, fixture: PlaceCardSheet.Fixture)? {
+        let route = PlaceCardRouteModel.Phase.route(seconds: 240, meters: 290)
+        switch state {
+        case "normal": return (place, .init(phase: route, favourite: true, favourited: false, amap: true))
+        case "loading": return (place, .init(phase: .loading, favourite: true, favourited: false, amap: true))
+        case "no-location", "offline", "error":
+            return (place, .init(phase: .pinOnly, favourite: true, favourited: false, amap: true))
+        case "no-amap": return (place, .init(phase: route, favourite: true, favourited: false, amap: false))
+        case "favourited": return (place, .init(phase: route, favourite: true, favourited: true, amap: true))
+        case "signed-out": return (place, .init(phase: route, favourite: false, favourited: false, amap: true))
+        case "minimal":
+            let bare = PlaceCardPlace(name: place.name, latitude: place.latitude, longitude: place.longitude, address: place.address)
+            return (bare, .init(phase: .pinOnly, favourite: false, favourited: false, amap: true))
+        default: return nil
+        }
+    }
+}
+
+#Preview("地点卡") {
+    Color.black.sheet(isPresented: .constant(true)) {
+        CheinNavigationRoot { PlaceCardRoutePage(params: [:], state: "normal") }.cheinOwnsNavigation()
+    }
+}
+
+#Preview("地点卡 · 只有地址") {
+    Color.black.sheet(isPresented: .constant(true)) {
+        CheinNavigationRoot { PlaceCardRoutePage(params: [:], state: "minimal") }.cheinOwnsNavigation()
+    }
+}
+
+#Preview("地点卡 · 计算中") {
+    Color.black.sheet(isPresented: .constant(true)) {
+        CheinNavigationRoot { PlaceCardRoutePage(params: [:], state: "loading") }.cheinOwnsNavigation()
+    }
+}
+#endif

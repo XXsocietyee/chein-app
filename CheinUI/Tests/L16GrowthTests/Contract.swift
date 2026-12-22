@@ -100,6 +100,19 @@ enum L16GrowthContract {
     #expect(L16ReportRoute(L16Dest(pageID: "report", state: "normal"), hosted: true, live: true) == .missingTarget)
 }
 
+@Test func liveProfileReportSubmitsAgainstTheMemberOnly() {
+    // QA-256: a live profile's 举报 carries its server member id; with a safety provider the page reports that member.
+    let member = L16Dest(pageID: "report", state: "normal", param: "用户", memberID: 42)
+    #expect(L16ReportRoute(member, hosted: true, live: true, safety: true) == .member(42))
+    #expect(L16ReportRoute(member, hosted: false, safety: true) == .member(42))
+    // No safety provider, or no positive member id: still never a submission.
+    #expect(L16ReportRoute(member, hosted: true, live: true, safety: false) == .missingTarget)
+    #expect(L16ReportRoute(L16Dest(pageID: "report", state: "normal", memberID: 0), hosted: true, safety: true) == .missingTarget)
+    #expect(L16ReportRoute(L16Dest(pageID: "report", state: "normal", param: "42"), hosted: true, safety: true) == .missingTarget)
+    // A member id never turns the history pages into a report.
+    #expect(L16ReportRoute(L16Dest(pageID: "report-list", state: "normal", memberID: 42), hosted: true, safety: true) == .history)
+}
+
 @Test func bountyCampaignLinkNeedsKeyAndPositiveTopic() {
     let query = L16BountyCampaignLink(param: "campaignKey=dec_walk&topicId=42")
     #expect(query?.campaignKey == "dec_walk")

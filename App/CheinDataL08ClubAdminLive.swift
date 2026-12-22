@@ -362,12 +362,12 @@ final class L08ClubAdminLive: L08ClubAdminData {
         if let result = flow.result {
             var meta: [String] = []
             if let minutes = result.minutes, minutes > 0 {
-                meta.append(minutes % 60 == 0 ? "\(minutes / 60) 小时" : "\(minutes) 分钟")
+                meta.append(minutes % 60 == 0 ? cheinLiveText("chein.live.hours \(minutes / 60)") : cheinLiveText("chein.live.minutes \(minutes)"))
             }
             meta.append(contentsOf: result.tags.prefix(3))
             var steps: [String] = result.nodes.map { (node: ClubAIDesignResult.Node) -> String in
                 let parts: [String] = [node.name, node.task].filter { (part: String) -> Bool in !part.isEmpty }
-                return parts.joined(separator: "：")
+                return parts.joined(separator: cheinLiveIsChinese ? "\u{FF1A}" : ": ")
             }.filter { (line: String) -> Bool in !line.isEmpty }
             if steps.isEmpty, !result.storyline.isEmpty { steps = [result.storyline] }
             let title: String = result.title.isEmpty ? result.subtitle : result.title

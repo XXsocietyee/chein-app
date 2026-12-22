@@ -147,6 +147,10 @@ struct TeamJoinView: View {
                     pasteFromClipboard()
                     return
                 }
+                guard CheinData.samplesAllowed else {
+                    pasteFromClipboard()
+                    return
+                }
                 code = L10Word.teamCode
                 session.say(CheinCopy(zh: "已从剪贴板粘贴", en: "Pasted from clipboard"), lang)
             }
@@ -477,7 +481,7 @@ struct TeamJoinView: View {
             lookupTask = nil
             guard code == submittedCode, phase == "code-entry" || phase == "code-error" else { return }
             withAnimation(CheinMotion.push) {
-                phase = typed == L10Word.teamCode ? "normal" : "code-error"
+                phase = CheinData.samplesAllowed && typed == L10Word.teamCode ? "normal" : "code-error"
             }
             if phase == "code-error" { session.feel(.error) }
         }

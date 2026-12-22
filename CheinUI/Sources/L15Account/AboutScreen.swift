@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -19,6 +20,11 @@ struct AboutScreen: View {
     @State private var checking = false
     /// Live bundle facts, filing number and contact; nil keeps the prototype lines.
     @State private var live: L15SettingsAbout?
+    /// G3: the paused city game (its row says 继续) and the game tapped while another one is paused.
+    @ObservedObject private var pausedGame = CheinPausedGame.shared
+    @State private var openingGame: String?
+    /// G6: 报告游戏问题 under the TestFlight games.
+    @State private var reportingGame = false
 
     init(state: String) {
         self.state = state
@@ -84,26 +90,30 @@ struct AboutScreen: View {
                     AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
                     AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: privacy)
                     AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", tint: CheinPaper.discGreen, action: contact)
-                    ZStack(alignment: .trailing) {
-                        AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
-                            guard !checking else { return }
-                            checking = true
-                        })
-                        if checking {
-                            AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
-                                .padding(.trailing, CheinSpace.side + CheinHit.minimum)
-                                .allowsHitTesting(false)
+                    // The app has no update check of its own, so a real session never claims "up to date".
+                    if !isLive {
+                        ZStack(alignment: .trailing) {
+                            AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
+                                guard !checking else { return }
+                                checking = true
+                            })
+                            if checking {
+                                AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
+                                    .padding(.trailing, CheinSpace.side + CheinHit.minimum)
+                                    .allowsHitTesting(false)
+                            }
                         }
                     }
-                    AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: {
-                        hub.say(C("打开 App Store", "Open App Store"), haptic: .light)
-                    })
+                    if !isLive || Self.storeReviewURL != nil {
+                        AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: rate)
+                    }
                     if let icp = live?.icpFiling {
                         AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: .gray, action: {
                             copyText(icp)
                         })
                     }
                 }
+                if CheinCityGames.previewBuild { cityGames }
                 VStack(alignment: .leading, spacing: AccountMetrics.tight) {
                     Text(hub.text(C("素材署名", "Asset credits")))
                         .font(.chein(.subhead, weight: .semibold))
@@ -112,13 +122,13 @@ struct AboutScreen: View {
                         C("game-icons.net 游戏图标 · Creative Commons BY 3.0（要求署名）", "game-icons.net game icons · Creative Commons BY 3.0 (attribution required)"),
                         C("作者：Delapouite、Lorc、Skoll、Sbed、Quoting、Lord Berandas", "Authors: Delapouite, Lorc, Skoll, Sbed, Quoting, Lord Berandas"),
                         C("复制来源地址 · game-icons.net", "Copy source URL · game-icons.net"),
-                        C("已复制 https://game-icons.net/", "Copied https://game-icons.net/")
+                        source: "https://game-icons.net/"
                     )
                     credit(
                         C("像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0", "Pixel city scenes · Luis Zuno (ansimuz) · CC0 1.0"),
                         C("底图：Synth Cities、Warped City、Warped Miami Synth", "Base map: Synth Cities, Warped City, Warped Miami Synth"),
                         C("复制来源地址 · ansimuz.itch.io", "Copy source URL · ansimuz.itch.io"),
-                        C("已复制 https://ansimuz.itch.io/", "Copied https://ansimuz.itch.io/")
+                        source: "https://ansimuz.itch.io/"
                     )
                     Text(hub.text(C("Lucide 图标 · ISC License", "Lucide icons · ISC License")))
                         .font(.chein(.caption, weight: .semibold))
@@ -178,7 +188,46 @@ struct AboutScreen: View {
         .animation(CheinMotion.push, value: phase)
     }
 
-    private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ outcome: CheinCopy) -> some View {
+    /// TestFlight builds only (owner 12-22): the way into the three local games until the play pages link to them.
+    @ViewBuilder private var cityGames: some View {
+        AccountSectionTitle(title: C("城市游戏 · 仅测试版", "City games · TestFlight only"))
+        AccountGroup(rise: 2) {
+            ForEach(CheinCityGames.pages, id: \.self) { page in
+                AccountRow(title: Self.gameTitle(page), value: Self.gameValue(continues: CheinGamePause.continues(page, paused: pausedGame.pageID)), systemImage: Self.gameSymbol(page), action: {
+                    openingGame = page
+                })
+            }
+            if let report = CheinGameReportEntry.sheet, CheinGameReportEntry.canSend() {
+                AccountRow(title: C("报告游戏问题", "Report a game problem"), systemImage: "exclamationmark.bubble.fill", action: { reportingGame = true })
+                    .sheet(isPresented: $reportingGame) { report(nil, hub.lang) }
+            }
+        }
+        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: hub.lang) { hub.go(CheinLink.to($0)) })
+        .onAppear { pausedGame.refresh() }
+    }
+
+    /// Owner decision 12-22: these rows always say 本地试玩, also while the game is paused.
+    private static func gameValue(continues: Bool) -> CheinCopy {
+        continues ? C("继续 · 本地试玩", "Continue · Local game") : C("本地试玩", "Local game · In Chinese")
+    }
+
+    private static func gameTitle(_ page: String) -> CheinCopy {
+        switch page {
+        case "monopoly": C("城市大富翁", "City Monopoly")
+        case "city-fog": C("城市迷雾", "City Mist")
+        default: C("城市定向", "City Orienteering")
+        }
+    }
+
+    private static func gameSymbol(_ page: String) -> String {
+        switch page {
+        case "monopoly": "building.2.fill"
+        case "city-fog": "cloud.fog.fill"
+        default: "flag.fill"
+        }
+    }
+
+    private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, source: String) -> some View {
         VStack(alignment: .leading, spacing: AccountMetrics.hair) {
             Text(hub.text(title))
                 .font(.chein(.caption, weight: .semibold))
@@ -191,7 +240,7 @@ struct AboutScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
-                hub.say(outcome)
+                copyText(source, said: C("已复制 \(source)", "Copied \(source)"))
             } label: {
                 // `.member-attr button`: the copy-source line in the accent colour.
                 Text(hub.text(button))
@@ -234,8 +283,11 @@ struct AboutScreen: View {
         return C(number, number)
     }
 
+    /// Live data is registered: rows must do what they say (also before `live` has loaded).
+    private var isLive: Bool { live != nil || L15SettingsSource.data != nil }
+
     private func privacy() {
-        if live != nil {
+        if isLive {
             hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
             return
         }
@@ -249,15 +301,17 @@ struct AboutScreen: View {
 
     private func contact() {
         hub.pulse(.light)
-        if let live {
+        if isLive {
+            // No support chat exists for the app yet (`im-chat` needs a conversation id), so the written way is 投诉建议.
             var items: [LaneItem] = [
-                LaneItem(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) }
+                LaneItem(title: C("投诉建议", "Feedback")) { hub.go(CheinLink.to("complaint")) }
             ]
-            if let phone = live.contactPhone {
+            let phone = live?.contactPhone
+            if let phone {
                 items.append(LaneItem(title: C("拨打 \(phone)", "Call \(phone)")) { callPhone(phone) })
                 items.append(LaneItem(title: C("复制客服电话", "Copy support number")) { copyText(phone) })
             }
-            deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
+            deck.menu(phone == nil ? C("联系我们", "Contact us") : C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
             return
         }
         deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
@@ -278,14 +332,37 @@ extension AboutScreen {
         #endif
     }
 
-    fileprivate func copyText(_ text: String) {
+    fileprivate func copyText(_ text: String, said: CheinCopy = C("已复制", "Copied")) {
         #if canImport(UIKit)
         UIPasteboard.general.string = text
         #elseif canImport(AppKit)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         #endif
-        hub.say(C("已复制", "Copied"))
+        hub.say(said)
+    }
+
+    /// The write-a-review page, once the App Store record exists (Info.plist `QuestifyAppStoreID`, digits only).
+    nonisolated static func storeReviewURL(appStoreID raw: String?) -> URL? {
+        let id = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, id.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return URL(string: "itms-apps://apps.apple.com/app/id\(id)?action=write-review")
+    }
+
+    nonisolated static var storeReviewURL: URL? {
+        storeReviewURL(appStoreID: Bundle.main.object(forInfoDictionaryKey: "QuestifyAppStoreID") as? String)
+    }
+
+    fileprivate func rate() {
+        guard isLive else {
+            hub.say(C("打开 App Store", "Open App Store"), haptic: .light)
+            return
+        }
+        guard let url = Self.storeReviewURL else { return }
+        hub.pulse(.light)
+        #if canImport(UIKit)
+        UIApplication.shared.open(url)
+        #endif
     }
 }
 

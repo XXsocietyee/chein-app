@@ -239,7 +239,7 @@ struct L06PeopleToggleCell: View {
                     }
                 }
             }
-            .tint(CheinColor.success)
+            .toggleStyle(CheinToggleStyle())
             .disabled(disabled)
             .padding(.horizontal, L06PeopleCellMetrics.side)
             .padding(.vertical, CheinRadius.s)
@@ -532,6 +532,12 @@ struct L06PeopleReportSheet: View {
                 close()
                 session.toast("已提交举报，处理结果会通知你", "Report submitted. We'll notify you of the result.")
             }
+            return
+        }
+        // No safety provider: only previews / CheinHost may play the sample receipt.
+        guard CheinData.samplesAllowed else {
+            busy = false
+            session.toast("这里暂时还不能举报", "Reporting isn't available here yet", haptic: .warning)
             return
         }
         l06PeopleAfter(700) {

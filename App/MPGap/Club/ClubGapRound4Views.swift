@@ -46,57 +46,6 @@ public struct ClubGapStoryMapAddressRow: View {
     }
 }
 
-/// Mount hook for `ClubGovernanceCommandForm` / `ClubHostApplicationMaterials` (`CLB-apply-05`):
-/// Up to 9 `certImages` upload slots with add/remove/retry actions.
-public struct ClubGapApplyCertImagesSection: View {
-    @Binding public var draft: ClubApplyCertImagesDraft
-    public let onAddImages: () -> Void
-    public let onRetryIndex: (Int) -> Void
-
-    public init(
-        draft: Binding<ClubApplyCertImagesDraft>,
-        onAddImages: @escaping () -> Void,
-        onRetryIndex: @escaping (Int) -> Void
-    ) {
-        self._draft = draft
-        self.onAddImages = onAddImages
-        self.onRetryIndex = onRetryIndex
-    }
-
-    public var body: some View {
-        Section {
-            ForEach(Array(draft.uploadedURLs.enumerated()), id: \.offset) { index, urlString in
-                HStack {
-                    Text("凭证图片 \(index + 1)")
-                    Spacer()
-                    if draft.failedIndices.contains(index) {
-                        Button("重试") { onRetryIndex(index) }
-                            .buttonStyle(.cy(.text, fullWidth: false))
-                    } else {
-                        Text(urlString.isEmpty ? "clubApply.r3.uploading" : "clubApply.r3.uploaded")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Button(role: .destructive) {
-                        draft.uploadedURLs.remove(at: index)
-                        draft.failedIndices.remove(index)
-                    } label: {
-                        Image(systemName: "trash")
-                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
-                    .accessibilityLabel(Text("删除凭证图片 \(index + 1)"))
-                }
-            }
-            if draft.remainingCapacity > 0 {
-                Button("添加资质 / 案例图片（还可传 \(draft.remainingCapacity) 张）", action: onAddImages)
-            }
-        } header: {
-            Text("clubApply.r3.certSection \(draft.uploadedURLs.count) \(ClubApplyCertImagesDraft.maxCount)")
-        }
-    }
-}
-
 /// Mount hook for `ClubFEReferenceSettlementSection` (`CLB-r7-D-01`):
 /// Date range filter (`from` / `to`, `清除`) + `导出` button.
 public struct ClubGapFEReferenceRangeBar: View {

@@ -1,0 +1,752 @@
+import Foundation
+import SwiftUI
+import UIKit
+import CheinDesign
+import CheinRoute
+import L11Checkout
+
+// QA-201: live data for the L11 `activity-detail` / `official-detail` pages. Reads go through the same session readers
+// the old screens use, so every reviewed gate still applies:
+// - activity: `AppSession.activityDetail(id:)` → `ActivityService.detail` → `POST api/activity/info` with the form field
+//   `id` (MP scene-play-activity-detail/index.js:233; ApiActivityController.activityInfo(String id), @Anonymous). A guest
+//   sends no token (`SignedInContentDetailReadRoute`, `contentDetails == .activityAndTopic`).
+// - official event: `officialEventReader.detail(id:)` → `GET api/official/events/{id}` (MP pages/activity/official-detail
+//   index.js:287), public through the selected official source (QA-201, RegionalLaunchConfiguration).
+// Sign-up reuses the existing live registration page (`SessionRegistrationSheet`) for an activity. An official event runs
+// the same kept command as the old detail screen (`OfficialSignupCommandFlow`, same store and key); see
+// `L11OfficialSignup` at the end of this file.
+
+@MainActor
+enum L11CheckoutLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L11CheckoutData.self, L11CheckoutLive(session: session))
+    }
+}
+
+@MainActor
+final class L11CheckoutLive: L11CheckoutData {
+    private weak var session: AppSession?
+    /// The last allowed activity body per id: the registration page opens on exactly what the detail showed.
+    private var details: [String: ActivityDetail] = [:]
+    /// One sign-up per official event, so a request still running is found again when its page is reopened.
+    private var officialSignups: [Int: L11OfficialSignup] = [:]
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session?.account != nil }
+
+    func activity(id: String) async -> L11LiveRead<L11LiveActivity> {
+        guard let session, let number = Int(id), number > 0 else { return .notFound }
+        do {
+            let access = try await session.activityDetail(id: number)
+            return Self.activityRead(access, signedIn: session.account != nil, merchant: session.mpViewerIsMerchant,
+                                     now: Date(), locale: Locale.current) { [weak self] detail in
+                self?.details[id] = detail
+            }
+        } catch {
+            return Self.activityFailure(error)
+        }
+    }
+
+    func officialEvent(id: String) async -> L11LiveRead<L11LiveOfficialEvent> {
+        guard let session, let number = Int(id), number > 0 else { return .notFound }
+        let account = session.account?.id
+        do {
+            let event = try await session.officialEventReader.detail(id: number)
+            let signup = officialSignup(number, session: session)
+            signup.update(event, account: account)
+            return .loaded(Self.official(event, signedIn: account != nil, merchant: session.mpViewerIsMerchant,
+                                         canSignUp: signup.hasService, locale: Locale.current))
+        } catch {
+            return Self.officialFailure(error)
+        }
+    }
+
+    func registration(activityID: String) -> AnyView? {
+        guard let session, session.account != nil, let detail = details[activityID] else { return nil }
+        return AnyView(SessionRegistrationSheet(activity: detail)
+            .environmentObject(session)
+            .cyPushedChrome(domain: .player))
+    }
+
+    func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup? {
+        guard let session, let number = Int(eventID), let model = officialSignups[number] else { return nil }
+        return L11LiveOfficialSignup(
+            recovery: AnyView(L11OfficialSignupRecovery(session: session, model: model, refresh: refresh)),
+            safety: AnyView(L11OfficialSignupSafety(session: session, model: model)),
+            button: AnyView(L11OfficialSignupButton(session: session, model: model, refresh: refresh)))
+    }
+
+    private func officialSignup(_ number: Int, session: AppSession) -> L11OfficialSignup {
+        if let kept = officialSignups[number] { return kept }
+        let made = L11OfficialSignup(eventID: number, source: L11OfficialSignup.Source(
+            accountID: { [weak session] in session?.account?.id },
+            isMerchant: { [weak session] in session?.mpViewerIsMerchant ?? false },
+            service: { [weak session] in session?.playerGapService },
+            store: OfficialSignupCommandDefaultsStore(),
+            askNotifications: { _ = try? await NativeNotificationPermissionAdapter().requestFromUserAction() }))
+        officialSignups[number] = made
+        return made
+    }
+
+    // MARK: Mapping (pure, unit-tested)
+
+    static func activityRead(_ access: ActivityDetailAccess, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
+                             paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled,
+                             keep: (ActivityDetail) -> Void = { _ in }) -> L11LiveRead<L11LiveActivity> {
+        switch access {
+        case .clubRequired(_, let message):
+            return .clubOnly(message: nonempty(message))
+        case .cancelled:
+            return .cancelled
+        case .allowed(let detail):
+            keep(detail)
+            return .loaded(activity(detail, signedIn: signedIn, merchant: merchant, now: now, locale: locale, paymentOpen: paymentOpen))
+        }
+    }
+
+    static func activityFailure(_ error: Error) -> L11LiveRead<L11LiveActivity> {
+        if error as? ActivityDetailFailure == .notFound { return .notFound }
+        if case .httpStatus(let status)? = error as? APIError, status == 404 || status == 410 { return .notFound }
+        return .failed
+    }
+
+    static func officialFailure(_ error: Error) -> L11LiveRead<L11LiveOfficialEvent> {
+        if error as? OfficialReadFailure == .unavailable { return .notFound }
+        return .failed
+    }
+
+    static func activity(_ detail: ActivityDetail, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
+                         paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled) -> L11LiveActivity {
+        let summary = detail.summary
+        let stage = activityStage(detail, now: now)
+        let categories = summary.categoryNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let rating: String?
+        if let average = detail.reviews.averageRating, average.isFinite, average > 0, (detail.reviews.commentCount ?? 0) > 0 {
+            rating = String(format: "%.1f", average)
+        } else {
+            rating = nil
+        }
+        let host = nonempty(detail.organizerShopName) ?? detail.people.host?.name
+        return L11LiveActivity(
+            id: String(summary.id),
+            name: nonempty(summary.name) ?? "—",
+            coverURL: nonempty(summary.imageURL),
+            stage: stage,
+            statusText: nil,
+            dateText: dateRange(summary.startDate, summary.endDate, locale: locale),
+            category: categories.isEmpty ? nil : categories.joined(separator: " · "),
+            place: nonempty(summary.addressName) ?? nonempty(summary.address),
+            joined: detail.people.registrationCount,
+            rating: rating,
+            reviewCount: detail.reviews.commentCount,
+            about: nonempty(summary.description),
+            host: host,
+            hostIsShop: nonempty(detail.organizerShopName) != nil,
+            tickets: detail.tickets.map { ticket in
+                L11LiveTicket(
+                    id: String(ticket.id),
+                    name: nonempty(ticket.name) ?? "—",
+                    price: ticket.price.map { NSDecimalNumber(decimal: $0).doubleValue },
+                    left: ticket.remainingInventory,
+                    when: dateRange(ticket.startTime, ticket.endTime, locale: locale),
+                    closed: ticket.registrationClosed(at: now))
+            },
+            action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen))
+    }
+
+    static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {
+        if detail.isCancelled { return .cancelled }
+        if let end = lastMoment(detail.summary.endDate ?? detail.summary.startDate), end < now { return .ended }
+        if !detail.tickets.isEmpty, detail.tickets.allSatisfy(\.isSoldOut) { return .full }
+        return .open
+    }
+
+    static func activityAction(_ detail: ActivityDetail, stage: L11LiveStage, signedIn: Bool, merchant: Bool, now: Date,
+                               paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled) -> L11LiveAction {
+        switch stage {
+        case .cancelled: return .unavailable(L11LiveCopy(zh: "活动已取消", en: "Event cancelled"))
+        case .ended where detail.signUpFlag != 1: return .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended"))
+        default: break
+        }
+        // Same rule as the old detail screen (owner 2026-12-01): payment closed and no free ticket means no sign-up button.
+        let paidOnly = ReleaseCommerce.hidesPaidSignUp(ticketPrices: detail.tickets.map { $0.price },
+                                                       minimumAmount: detail.summary.minimumAmount, paymentOpen: paymentOpen)
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "App 内暂不售票", en: "Tickets aren’t sold in the app yet"))
+        guard signedIn else {
+            if stage == .full { return .unavailable(L11LiveCopy(zh: "已满员", en: "Full")) }
+            if paidOnly { return notSold }
+            return .signIn
+        }
+        switch detail.primaryAction(now: now) {
+        case .viewRegistration, .continueExploring, .viewTrace:
+            return .signedUp
+        case .cancelled:
+            return .unavailable(L11LiveCopy(zh: "活动已取消", en: "Event cancelled"))
+        case .unavailable:
+            return .unavailable(L11LiveCopy(zh: "暂时无法报名", en: "Sign-up unavailable"))
+        case .signUp:
+            // MP scene-play-activity-detail/index.js:400-401: a merchant account cannot register.
+            if merchant { return .unavailable(L11LiveCopy(zh: "商家账号不能报名", en: "Merchant accounts can’t sign up")) }
+            if let block = detail.signUpBlock(now: now) {
+                return .unavailable(block == .noTicketsOpen
+                    ? L11LiveCopy(zh: "暂未开放票种", en: "No tickets open yet")
+                    : L11LiveCopy(zh: "暂无可报名票种", en: "No tickets available"))
+            }
+            if paidOnly { return notSold }
+            return .signUp
+        }
+    }
+
+    private static func copy(_ zh: String, _ en: String) -> L11LiveCopy { L11LiveCopy(zh: zh, en: en) }
+
+    /// The main button of an official event, from the same state machine as the old page (`OfficialEvent.detailCTA`).
+    /// Only `.signUp` ever sends a request. The server sends no "full" flag: a full event is its refusal sentence.
+    /// `recruitmentBlocked` is a mark for merchants (a partner is missing); players still sign up, as on the server and MP.
+    static func officialAction(_ event: OfficialEvent, signedIn: Bool, merchant: Bool, canSignUp: Bool) -> L11LiveAction {
+        switch event.detailCTA {
+        case .offline, .ended, .settling: return .unavailable(copy("活动已结束", "Event ended"))
+        case .paused: return .unavailable(copy("活动已暂停", "Event paused"))
+        case .participationInvalid: return .unavailable(copy("参与资格已失效", "Entry no longer valid"))
+        case .signedWaiting, .signed, .roamArrival, .themeSync, .unsupportedTasks, .waitTasks, .roamLight, .explore:
+            return .unavailable(copy("已报名", "Signed up"))
+        case .registrationSoon: return .unavailable(copy("报名即将开放", "Opens soon"))
+        case .unavailable: return .unavailable(copy("暂不可报名", "Can’t sign up"))
+        case .signup: break
+        }
+        guard signedIn else { return .signIn }
+        if merchant { return .unavailable(copy("商家账号不能报名", "Merchant accounts can’t sign up")) }
+        guard canSignUp else { return .notice(copy("当前账号无法报名官方活动", "This account can’t sign up for official events")) }
+        return .signUp
+    }
+
+    static func official(_ event: OfficialEvent, signedIn: Bool, merchant: Bool, canSignUp: Bool, locale: Locale) -> L11LiveOfficialEvent {
+        let stage: L11LiveStage
+        if event.hasEndedListStatus || event.status == 4 { stage = .ended }
+        else if event.paused { stage = .paused }
+        else if event.status == 1 { stage = .upcoming }
+        else { stage = .open }
+        let notice: String?
+        if stage == .paused { notice = nonempty(event.pausedReason) }
+        else if event.recruitmentBlocked == true { notice = nonempty(event.recruitmentBlockedReason) }
+        else { notice = nil }
+        return L11LiveOfficialEvent(
+            id: String(event.id),
+            title: event.title.trimmingCharacters(in: .whitespacesAndNewlines),
+            subtitle: nonempty(event.subtitle),
+            coverURL: nonempty(event.coverImage),
+            stage: stage,
+            city: nonempty(event.city),
+            dateText: officialDates(event.activityStart, event.activityEnd, locale: locale),
+            participants: event.participants.flatMap { $0 >= 0 ? $0 : nil },
+            story: nonempty(event.story),
+            missions: event.missions.enumerated().compactMap { index, mission -> L11LiveMission? in
+                guard let title = nonempty(mission.title) else { return nil }
+                return L11LiveMission(id: mission.code.isEmpty ? "m\(index)" : mission.code, title: title,
+                                      detail: nonempty(mission.description), done: mission.complete)
+            },
+            notice: notice,
+            action: officialAction(event, signedIn: signedIn, merchant: merchant, canSignUp: canSignUp),
+            signedUp: event.signed == true)
+    }
+
+    // MARK: Text
+
+    static func nonempty(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// The last moment of a Beijing wall-clock server date; a day-only date lasts to the end of that day.
+    static func lastMoment(_ raw: String?) -> Date? {
+        guard let raw = nonempty(raw), let date = HomeFeedDate.parse(raw, sourceTimeZone: TimeZone(identifier: "Asia/Shanghai")) else { return nil }
+        return raw.count <= 10 ? date.addingTimeInterval(24 * 3600 - 1) : date
+    }
+
+    /// Beijing wall-clock text from the server, shown in the viewer's locale; a value that does not parse is hidden.
+    static func dateRange(_ start: String?, _ end: String?, locale: Locale) -> String? {
+        let china = TimeZone(identifier: "Asia/Shanghai")
+        let from = HomeFeedDate.parse(start, sourceTimeZone: china)
+        let to = HomeFeedDate.parse(end, sourceTimeZone: china)
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute().locale(locale)
+        if let china { style.timeZone = china }
+        switch (from, to) {
+        case let (from?, to?) where to > from: return from.formatted(style) + " – " + to.formatted(style)
+        case let (from?, _): return from.formatted(style)
+        case let (nil, to?): return to.formatted(style)
+        default: return nil
+        }
+    }
+
+    static func officialDates(_ start: OfficialEventTime?, _ end: OfficialEventTime?, locale: Locale) -> String? {
+        func text(_ value: OfficialEventTime?) -> String? {
+            guard let value else { return nil }
+            if let date = value.displayDate {
+                var style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(locale)
+                if let china = TimeZone(identifier: "Asia/Shanghai") { style.timeZone = china }
+                return date.formatted(style)
+            }
+            if case .text(let raw) = value { return dateRange(raw, nil, locale: locale) }
+            return nil
+        }
+        switch (text(start), text(end)) {
+        case let (from?, to?): return from == to ? from : from + " – " + to
+        case let (from?, nil): return from
+        case let (nil, to?): return to
+        default: return nil
+        }
+    }
+}
+
+// MARK: - Official sign-up
+
+/// Sign-up on the live official-event page. It only drives the existing `OfficialSignupCommandFlow` (same store, same
+/// key) in the order of the old page (`OfficialEventDetailView.beginFreeSignup`): sign in, event still valid, 安全须知,
+/// then the command. A kept request is never replaced; it is checked, resent or stopped first.
+@MainActor @Observable final class L11OfficialSignup {
+    /// Reads the event again and shows it; false when the read failed.
+    typealias Refresh = @MainActor () async -> Bool
+
+    struct Source {
+        var accountID: @MainActor () -> Int?
+        var isMerchant: @MainActor () -> Bool
+        var service: @MainActor () -> PlayerGapService?
+        var store: any OfficialSignupCommandStoring
+        var askNotifications: @MainActor () async -> Void
+    }
+
+    enum Step: Equatable { case signIn, ready, busy, recovery, result, signedUp }
+    enum Command { case query, retry, cancel }
+    enum Note: Equatable { case safety, reread }
+
+    let eventID: Int
+    private(set) var event: OfficialEvent?
+    private(set) var flow: OfficialSignupCommandFlow?
+    private(set) var note: Note?
+    /// From the tap until the event has been read again.
+    private(set) var working = false
+    /// The running command belongs to a kept request, so its card stays on screen.
+    private(set) var recovering = false
+    /// Count server-settled outcomes, so the haptic follows the result and never the tap.
+    private(set) var appliedCount = 0
+    private(set) var warningCount = 0
+    /// 安全须知 is never pre-checked.
+    var agreed = false
+    var asksSignIn = false
+    @ObservationIgnored private let source: Source
+    /// The account the event was last read for; nil is a guest read.
+    @ObservationIgnored private var readFor: Int?
+    @ObservationIgnored private var flowAccount: Int?
+    /// A guest tapped the button: continue once when sign-in closes with an account.
+    @ObservationIgnored private(set) var resumes = false
+    /// Changes when the player leaves the page; a continuation from an earlier visit sends nothing.
+    @ObservationIgnored private var visit = 0
+
+    init(eventID: Int, source: Source) {
+        self.eventID = eventID
+        self.source = source
+    }
+
+    var hasService: Bool { activeFlow != nil }
+
+    var step: Step {
+        if working { return .busy }
+        if let flow = activeFlow {
+            switch flow.phase {
+            case .busy: return .busy
+            case .unknown: return .recovery
+            case .settled(let state, _): return state == .applied ? .signedUp : .result
+            // The receipt arrived but the kept request could not be cleared: it is still there to check.
+            case .storageError: if flow.hasPending { return .recovery }
+            case .idle: break
+            }
+        }
+        if event?.signed == true { return .signedUp }
+        return source.accountID() == nil ? .signIn : .ready
+    }
+
+    /// The request could not be stored, so nothing was sent.
+    var storageFailed: Bool {
+        guard let flow = activeFlow, flow.phase == .storageError else { return false }
+        return !flow.hasPending
+    }
+
+    var showsRecovery: Bool { step == .recovery || (recovering && step == .busy) }
+
+    /// The notice to agree to before a request can be sent; nil when the event has none or sign-up is not open.
+    var safetyTitle: String? {
+        guard let event, event.signed != true, let title = event.safetyNoticeTitle else { return nil }
+        let action = L11CheckoutLive.officialAction(event, signedIn: source.accountID() != nil,
+                                                    merchant: source.isMerchant(), canSignUp: hasService)
+        return action == .signUp || action == .signIn ? title : nil
+    }
+
+    /// The flow of the account signed in now, never the one of an account that left.
+    private var activeFlow: OfficialSignupCommandFlow? {
+        guard let flow, let account = source.accountID(), account == flowAccount else { return nil }
+        return flow
+    }
+
+    /// Every read of the event lands here first.
+    func update(_ event: OfficialEvent, account: Int?) {
+        if event.safetyNoticeTitle != self.event?.safetyNoticeTitle { agreed = false }
+        self.event = event
+        readFor = account
+        prepareFlow()
+        // The event itself says 已报名 now; a rejected or stopped request still waits for 确认结果.
+        if event.signed == true, let flow = activeFlow, case .settled(.applied, _) = flow.phase { flow.acknowledge() }
+    }
+
+    /// Built again from the store unless it is sending or shows a result, so it always carries the current session.
+    private func prepareFlow() {
+        if let flow = activeFlow {
+            switch flow.phase {
+            case .busy, .settled: return
+            case .idle, .unknown, .storageError: break
+            }
+        }
+        guard let account = source.accountID(), let service = source.service(), service.accountID == account else {
+            flow = nil
+            flowAccount = nil
+            return
+        }
+        flowAccount = account
+        flow = OfficialSignupCommandFlow(service: service, store: source.store, accountID: account, eventID: eventID)
+    }
+
+    func signUp(refresh: Refresh) async {
+        guard !working else { return }
+        note = nil
+        guard let account = source.accountID() else {
+            resumes = true
+            asksSignIn = true
+            return
+        }
+        let started = visit
+        var fresh = false
+        working = true
+        // The page still shows what a guest (or another account) read: whether this account may sign up is not known yet.
+        if readFor != account {
+            let read = await refresh()
+            guard started == visit else { working = false; return }
+            guard read, readFor == account, source.accountID() == account else {
+                working = false
+                warn(.reread)
+                return
+            }
+            fresh = true
+        }
+        prepareFlow()
+        guard let event, let flow = activeFlow,
+              L11CheckoutLive.officialAction(event, signedIn: true, merchant: source.isMerchant(), canSignUp: true) == .signUp else {
+            // Something changed since the page was read: read it again, so the page says what.
+            var shown = fresh
+            if !shown { shown = await refresh() }
+            working = false
+            if !shown { warn(.reread) }
+            return
+        }
+        // A kept request, or a result not confirmed yet, is on screen now and always comes first.
+        guard canStart(flow) else { working = false; return }
+        if event.safetyNoticeTitle != nil, !agreed {
+            working = false
+            warn(.safety)
+            return
+        }
+        await finish(await flow.start(), refresh: refresh)
+    }
+
+    /// Query, resend or stop the kept request. Its id never changes.
+    func recover(_ command: Command, refresh: Refresh) async {
+        guard !working else { return }
+        note = nil
+        prepareFlow()
+        guard let flow = activeFlow else { return }
+        working = true
+        recovering = true
+        let state: OfficialSignupReceipt.State?
+        switch command {
+        case .query: state = await flow.query()
+        case .retry: state = await flow.retry()
+        case .cancel: state = await flow.cancel()
+        }
+        await finish(state, refresh: refresh)
+    }
+
+    func confirmResult() { activeFlow?.acknowledge() }
+
+    /// The sign-in sheet closed. Without an account the tap is forgotten.
+    func signInClosed(refresh: Refresh) async {
+        guard resumes else { return }
+        resumes = false
+        guard source.accountID() != nil else { return }
+        await signUp(refresh: refresh)
+    }
+
+    /// The page went away: nothing the player started here continues later, except a request already sent.
+    func leave() {
+        visit += 1
+        resumes = false
+        asksSignIn = false
+        agreed = false
+        note = nil
+    }
+
+    private func finish(_ state: OfficialSignupReceipt.State?, refresh: Refresh) async {
+        if state == .applied { appliedCount += 1 }
+        if state == .rejected { warningCount += 1 }
+        if state != nil { _ = await refresh() }
+        working = false
+        recovering = false
+        // Same place as the old page: right after a confirmed sign-up, and only while iOS has not asked yet.
+        if state == .applied { await source.askNotifications() }
+    }
+
+    private func canStart(_ flow: OfficialSignupCommandFlow) -> Bool {
+        switch flow.phase {
+        case .idle, .storageError: return !flow.hasPending
+        case .busy, .unknown, .settled: return false
+        }
+    }
+
+    private func warn(_ note: Note) {
+        self.note = note
+        warningCount += 1
+    }
+}
+
+/// The kept request (查询 / 重试 / 终止) or the result to confirm. It also hosts sign-in, because it stays on the page
+/// whatever the button shows.
+private struct L11OfficialSignupRecovery: View {
+    @ObservedObject var session: AppSession
+    @Bindable var model: L11OfficialSignup
+    let refresh: L11OfficialSignup.Refresh
+    @Environment(\.locale) private var locale
+    @Environment(\.cheinLang) private var lang
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if model.showsRecovery {
+                kept
+            } else if model.step == .result {
+                result
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cheinHaptic(.success, trigger: model.appliedCount)
+        .cheinHaptic(.warning, trigger: model.warningCount)
+        .onChange(of: model.step) { _, step in announce(step) }
+        .onChange(of: session.account?.id) { _, _ in
+            // Signed in from this page: the continuation reads the event itself.
+            guard !model.resumes else { return }
+            Task { _ = await refresh() }
+        }
+        .onDisappear { model.leave() }
+        .cySheet(isPresented: $model.asksSignIn, onDismiss: {
+            Task { await model.signInClosed(refresh: refresh) }
+        }) {
+            LoginView(intent: .player).environmentObject(session)
+        }
+    }
+
+    private func words(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    @ViewBuilder private var kept: some View {
+        let message = model.flow?.failureMessage ?? ""
+        CheinPaperSection(words("报名结果待确认", "Sign-up result pending"))
+        CheinPaperList {
+            if !message.isEmpty {
+                CheinPaperRow(message, chevron: false) { CheinPaperLeadIcon("exclamationmark.triangle", tint: CheinPaper.warn) }
+                    .accessibilityIdentifier("gap.signup.serverMessage")
+            }
+            CheinPaperRow(appLocalized("playerGap.signup.queryOriginal", locale: locale), chevron: false,
+                          separator: message.isEmpty ? nil : 70, titleWeight: .semibold, action: { run(.query) }) {
+                CheinPaperLeadIcon("magnifyingglass")
+            }
+            .accessibilityIdentifier("gap.signup.query")
+            CheinPaperRow(appLocalized("playerGap.signup.retryOriginal", locale: locale), chevron: false, separator: 70,
+                          titleWeight: .semibold, action: { run(.retry) }) {
+                CheinPaperLeadIcon("arrow.clockwise")
+            }
+            .accessibilityIdentifier("gap.signup.retry")
+            CheinPaperRow(copied ? words("请求号已复制", "Request ID copied")
+                              : appLocalized("playerGap.signup.copyRequest", locale: locale),
+                          chevron: false, separator: 70, titleWeight: .semibold, action: copyRequestID) {
+                CheinPaperLeadIcon(copied ? "checkmark" : "doc.on.doc")
+            }
+            .accessibilityIdentifier("gap.signup.copyRequest")
+            CheinPaperRow(appLocalized("playerGap.signup.stopOriginal", locale: locale), chevron: false, separator: 70,
+                          titleWeight: .semibold, action: { run(.cancel) }) {
+                CheinPaperLeadIcon("stop.circle", tint: CheinPaper.danger)
+            }
+            .accessibilityIdentifier("gap.signup.cancel")
+        }
+        .disabled(model.step == .busy)
+    }
+
+    @ViewBuilder private var result: some View {
+        CheinPaperList {
+            CheinPaperRow(resultTitle, subtitle: model.flow?.safetyBlocked == true
+                              ? appLocalized("playerGap.signup.safetyBlocked", locale: locale) : nil,
+                          chevron: false, titleWeight: .semibold) {
+                CheinPaperLeadIcon("exclamationmark.triangle", tint: CheinPaper.warn)
+            }
+            .accessibilityIdentifier("gap.signup.result")
+            CheinPaperRow(appLocalized("playerGap.signup.acknowledge", locale: locale), chevron: false, separator: 70,
+                          titleWeight: .semibold, action: { model.confirmResult() }) {
+                CheinPaperLeadIcon("checkmark")
+            }
+            .accessibilityIdentifier("gap.signup.acknowledge")
+        }
+        .padding(.top, 22)
+    }
+
+    /// The server's own sentence for a refusal.
+    private var resultTitle: String {
+        if case .settled(.cancelled, _)? = model.flow?.phase { return appLocalized("playerGap.signup.cancelled", locale: locale) }
+        if case .settled(_, let message)? = model.flow?.phase, let sentence = PlayerGapReply.sentence(message) { return sentence }
+        return appLocalized("playerGap.signup.rejected", locale: locale)
+    }
+
+    private func run(_ command: L11OfficialSignup.Command) {
+        copied = false
+        Task { await model.recover(command, refresh: refresh) }
+    }
+
+    private func copyRequestID() {
+        guard let id = model.flow?.requestID else { return }
+        UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
+                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+        copied = true
+    }
+
+    /// VoiceOver hears each change; the button it stands on only changes its label.
+    private func announce(_ step: L11OfficialSignup.Step) {
+        let text: String
+        switch step {
+        case .busy: text = L11OfficialSignupButton.busyText(model, locale: locale)
+        case .recovery: text = words("报名结果待确认", "Sign-up result pending")
+        case .result: text = resultTitle
+        case .signedUp: text = words("已报名", "Signed up")
+        case .signIn, .ready: return
+        }
+        AccessibilityNotification.Announcement(text).post()
+    }
+}
+
+/// 安全须知: the player agrees here before the request is sent.
+private struct L11OfficialSignupSafety: View {
+    @ObservedObject var session: AppSession
+    @Bindable var model: L11OfficialSignup
+
+    var body: some View {
+        if let title = model.safetyTitle {
+            CheinPaperList {
+                Toggle(isOn: $model.agreed) {
+                    Text("official.safetyNotice.agree \(title)")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .toggleStyle(.chein)
+                .disabled(model.step == .busy)
+                .padding(16)
+                .accessibilityIdentifier("officialAction." + "safetyNotice.consent")
+            }
+            .padding(.top, 22)
+        }
+    }
+}
+
+/// The page's one primary button.
+private struct L11OfficialSignupButton: View {
+    @ObservedObject var session: AppSession
+    let model: L11OfficialSignup
+    let refresh: L11OfficialSignup.Refresh
+    @Environment(\.locale) private var locale
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        let step = model.step
+        VStack(spacing: 8) {
+            if let noteText {
+                Text(verbatim: noteText)
+                    .font(.chein(.footnote, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("activity." + "signup.note")
+            }
+            Button {
+                taps += 1
+                tap(step)
+            } label: {
+                HStack(spacing: 8) {
+                    if step == .busy {
+                        ProgressView().tint(CheinPaper.onPrimary).accessibilityHidden(true)
+                    }
+                    Text(verbatim: title(step))
+                        .lineLimit(nil)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 8)
+            }
+            .buttonStyle(CheinDockButtonStyle(.primary))
+            .disabled(step == .busy || step == .signedUp)
+            .opacity(step == .signedUp ? 0.4 : 1)
+            .cheinHaptic(.medium, trigger: taps)
+            .accessibilityIdentifier(identifier(step))
+        }
+        .onChange(of: noteText) { _, text in
+            if let text { AccessibilityNotification.Announcement(text).post() }
+        }
+    }
+
+    private func words(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    static func busyText(_ model: L11OfficialSignup, locale: Locale) -> String {
+        model.recovering ? appLocalized("officialAction.working", locale: locale) : appLocalized("playerGap.signup.busy", locale: locale)
+    }
+
+    private var noteText: String? {
+        switch model.note {
+        case .safety?: return appLocalized("official.safetyNotice.required", locale: locale)
+        case .reread?: return words("活动没能更新，请重试", "Couldn’t update this event. Try again.")
+        case nil: return model.storageFailed ? appLocalized("playerGap.signup.storageError", locale: locale) : nil
+        }
+    }
+
+    private func title(_ step: L11OfficialSignup.Step) -> String {
+        switch step {
+        case .signIn: return words("登录后报名", "Sign in to sign up")
+        case .ready: return words("立即报名", "Sign up")
+        case .busy: return Self.busyText(model, locale: locale)
+        case .recovery: return appLocalized("playerGap.signup.queryOriginal", locale: locale)
+        case .result: return appLocalized("playerGap.signup.acknowledge", locale: locale)
+        case .signedUp: return words("已报名", "Signed up")
+        }
+    }
+
+    private func identifier(_ step: L11OfficialSignup.Step) -> String {
+        switch step {
+        case .signIn: return "activity." + "signin"
+        case .busy: return "gap.signup.busy"
+        default: return "activity." + "signup"
+        }
+    }
+
+    private func tap(_ step: L11OfficialSignup.Step) {
+        switch step {
+        case .signIn, .ready: Task { await model.signUp(refresh: refresh) }
+        case .recovery: Task { await model.recover(.query, refresh: refresh) }
+        case .result: model.confirmResult()
+        case .busy, .signedUp: break
+        }
+    }
+}

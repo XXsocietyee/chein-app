@@ -40,7 +40,7 @@ struct L10TeamTitleBlock: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -85,7 +85,7 @@ struct L10TeamTopicCard: View {
         .buttonStyle(L10Press())
         .disabled(action == nil)
         .accessibilityElement(children: .combine)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -170,7 +170,7 @@ struct L10TeamSeatsCard: View {
         .padding(.top, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     @ViewBuilder private func seatView(_ seat: L10TeamSeat) -> some View {
@@ -233,7 +233,7 @@ struct L10TeamSectionTitle: View {
             .foregroundStyle(CheinPaper.ink)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 30)
             .padding(.bottom, 12)
     }
@@ -254,13 +254,13 @@ struct L10TeamPill: View {
         Button(action: action) {
             ZStack {
                 if busy {
-                    ProgressView().tint(kind == .primary ? CheinPaper.onPrimary : CheinPaper.alert)
+                    ProgressView().tint(kind == .primary ? CheinPaper.onPrimary : CheinPaper.danger)
                 } else {
                     Text(title.text(lang))
                 }
             }
             .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.alert)
+            .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.danger)
             .padding(.horizontal, 14)
             .frame(minWidth: 54, minHeight: 32)
             .background(kind == .primary ? CheinPaper.primary : CheinPaper.ink.opacity(0.07), in: Capsule())
@@ -353,7 +353,7 @@ struct L10TeamLeaveBar: View {
                     Button(role: .destructive, action: onDisband) {
                         Text(disbandTitle.text(lang))
                             .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinPaper.alert)
+                            .foregroundStyle(CheinPaper.danger)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.swipeDelete.opacity(0.16), in: Capsule())
                     }
@@ -374,7 +374,7 @@ struct L10TeamLeaveBar: View {
             .font(.chein(.footnote))
             .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 32)
     }
 }
@@ -387,7 +387,7 @@ struct L10TeamCard<Content: View>: View {
         VStack(spacing: 0) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
     }
 }
 

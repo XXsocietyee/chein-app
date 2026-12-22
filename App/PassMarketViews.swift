@@ -69,6 +69,8 @@ struct PassProductCard: Identifiable, Equatable {
     let isExtraSeat: Bool
     /// Ticket face text for the hero (server city / kind).
     let faceText: String?
+    /// r17-L24 c8 P1-4: server 单买 ¥A · 省 ¥B; nil hides the line.
+    var savingText: String? = nil
 
     var coverCount: Int { topics.count }
 }
@@ -173,6 +175,15 @@ struct PassMarketState: Equatable {
     @Namespace private var hero
 
     var body: some View {
+        if MPCommerceGate.passesSoldOnIOS {
+            market
+        } else {
+            // QA-218: iOS v1 sells no passes — 通行证暂未开放, no product list, price or buy button, and no read.
+            PassesNotOpenView(title: "mp.pass.title")
+        }
+    }
+
+    private var market: some View {
         PassMarketView(state: binding.state, initialTab: initialTab,
                        onReload: { binding.load(quiet: $0) },
                        onOpenProduct: bindings.passDetail == nil ? nil : { route = .pass(productID: $0) },
@@ -620,6 +631,10 @@ struct PassProductCardView: View {
                 }
             }
             .font(.subheadline).foregroundStyle(.secondary)
+            if let saving = product.savingText {
+                Text(verbatim: saving).font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+                    .accessibilityIdentifier("passMarket.product.saving")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -736,6 +751,15 @@ extension PassDetailBinding {
     @State private var route: MPParityRoute?
 
     var body: some View {
+        if MPCommerceGate.passesSoldOnIOS {
+            detail
+        } else {
+            // QA-218: a link to one pass shows 通行证暂未开放 too: no price, no 购买 or sign-in-to-buy, and no read.
+            PassesNotOpenView(title: "mp.pass.title")
+        }
+    }
+
+    private var detail: some View {
         PassDetailView(state: binding.state, onRetry: { binding.load() }, onSetForGift: { binding.setForGift($0) },
                        onOpenCheckout: onOpenCheckout ?? openActivitySignup,
                        onResultDone: { gift in

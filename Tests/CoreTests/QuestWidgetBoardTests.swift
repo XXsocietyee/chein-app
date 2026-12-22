@@ -55,4 +55,44 @@ final class QuestWidgetBoardTests: XCTestCase {
         let event = QuestWidgetBoard.Event(title: "City run", startsAt: start, place: nil, ticketID: 7)
         XCTAssertEqual(event.expiresAt.timeIntervalSince(start), 3 * 60 * 60)
     }
+
+    // MARK: Values belong to one account
+
+    private func suite() throws -> UserDefaults {
+        let name = "widget-owner-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        return defaults
+    }
+
+    /// Every key the store defines is written, so a section added without its clearing fails here.
+    func testClearingLeavesNoAccountValueBehind() throws {
+        let defaults = try suite()
+        let keys = [QuestWidgetStore.eventKey, QuestWidgetStore.roamDaysKey, QuestWidgetStore.cityProgressKey,
+                    QuestWidgetStore.communityKey, QuestWidgetStore.snapshotKey]
+        for key in keys { defaults.set(Data("{}".utf8), forKey: key) }
+        defaults.set("subpackageB/pages/im/list/index", forKey: QuestWidgetStore.pendingRouteKey)
+        defaults.set(true, forKey: "unrelated")
+        XCTAssertEqual(Set(QuestWidgetStore.clearAccountValues(in: defaults)),
+                       [QuestWidgetBoard.eventKind, QuestWidgetBoard.roamStreakKind, QuestWidgetBoard.cityProgressKind,
+                        QuestWidgetBoard.communityKind, QuestWidgetStore.nextStopKind])
+        for key in keys + [QuestWidgetStore.pendingRouteKey] { XCTAssertNil(defaults.object(forKey: key), key) }
+        XCTAssertTrue(defaults.bool(forKey: "unrelated"))
+        XCTAssertEqual(QuestWidgetStore.clearAccountValues(in: defaults), [], "nothing left, so no widget reload")
+    }
+
+    func testOnlyTheSameOwnerKeepsTheWidgets() throws {
+        let defaults = try suite()
+        func change(_ id: Int?, _ namespace: String = "cn") -> Bool {
+            QuestWidgetOwner.change(to: id, namespace: namespace, defaults: defaults)
+        }
+        XCTAssertTrue(change(7), "values from before the owner was recorded are dropped once")
+        XCTAssertFalse(change(7), "a restore of the same account keeps them")
+        XCTAssertTrue(change(nil), "sign-out")
+        XCTAssertFalse(change(nil), "a guest launch clears nothing")
+        XCTAssertFalse(change(0), "no positive id is the guest")
+        XCTAssertTrue(change(7), "signing in again starts empty")
+        XCTAssertTrue(change(8), "the login expired while the app was closed, then another account signed in")
+        XCTAssertTrue(change(8, "test"), "the same number on another server is another account")
+    }
 }

@@ -18,10 +18,14 @@ class NotificationSettingsLinkTests(unittest.TestCase):
             self.assertIn('.providesAppNotificationSettings]', source, path)
 
     def test_delegate_opens_the_settings_page_through_the_tap_router(self):
+        # UI-3 (12-22): the old form parked `pages/shezhi/shezhi` on a router with no session, so the link opened
+        # nothing. It now opens the new notification settings page through the shortcuts inbox.
         source = read('App/MPParityDeepLinkEntry.swift')
-        self.assertIn('notificationSettingsPage = "pages/shezhi/shezhi"', source)
+        self.assertIn('static let notificationSettings = "notify-settings"', source)
+        self.assertIn('notificationSettingsPage = NotificationTapPage.notificationSettings', source)
         self.assertIn('openSettingsFor notification: UNNotification?)', source)
-        self.assertIn('MPNotificationTapRouter.shared.open(pagePath: MPNotificationTapRouter.notificationSettingsPage)', source)
+        self.assertIn('MPNotificationTapRouter.shared.deliver(CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage))', source)
+        self.assertIn('notify-settings', read('CheinUI/Sources/L02Discover/pages.txt').split())
 
     def test_settings_page_is_a_reviewed_landing(self):
         self.assertIn('pages["pages/shezhi/shezhi"] = Rule(', read('Core/MiniProgramPageLink.swift'))

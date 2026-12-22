@@ -32,7 +32,7 @@ struct CYDomainPalette {
     /// whole window (player dark, merchant light), and the accent is neutral (white on dark, black on light), not
     /// the system blue.
     var followsSystem: Bool { forcedDark == nil }
-    /// The app accent as a concrete colour (U10 `--accent`: player #FF6F61 in dark, merchant #B3202C in light; same
+    /// The app accent as a concrete colour (U10 `--accent`: player #FFFFFF in dark, merchant #000000 in light; same
     /// values as the AccentColor asset and the root `.cheinAccentTint()`). Use it instead of `Color.accentColor`:
     /// `.accentColor` resolves through the view's tint, and a bar button image resolving it recursed until the stack
     /// overflowed (d4-badges / d4-stamps crash, 11-27). UI-STANDARD-1220 §2.1: never system blue.

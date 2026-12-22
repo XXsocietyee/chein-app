@@ -1,0 +1,10 @@
+.build/
+.build-*.log
+Package.resolved
+dropped.txt
+Resources
+Sources/QuestifyCore/
+Sources/CheinRoute/
+Tests/
+Package.swift
+Sources/

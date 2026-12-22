@@ -427,6 +427,7 @@ public enum RoamDemoPins {
         public let blurb: String
     }
 
+    #if DEBUG
     public static let seeds: [Seed] = [
         Seed(id: 108, merchant: true, name: "转角奶茶", east: 35, north: -40, points: 20, blurb: "放学路上总要绕的那家。"),
         Seed(id: 109, merchant: true, name: "巷子面馆", east: -50, north: 25, points: 25, blurb: "老板凌晨四点就开始熬汤。"),
@@ -442,6 +443,10 @@ public enum RoamDemoPins {
         Seed(id: 107, merchant: true, name: "无早旧书店", east: 150, north: 120, points: 30, blurb: "二手书按气味分类的地方。"),
         Seed(id: 113, merchant: true, name: "老巷炸串", east: 120, north: 145, points: 20, blurb: "油锅从下午响到凌晨。"),
     ]
+    #else
+    /// Release never injects dev seeds (`roamDemoPois` is forced off there), so ship none.
+    public static let seeds: [Seed] = []
+    #endif
 
     public static func places(around center: RoamCoordinate) -> [RoamPlace] {
         let lat = center.latitude

@@ -31,7 +31,7 @@ import SwiftUI
                     ForEach(0..<3, id: \.self) { _ in CYSkeleton(variant: .row) }
                 }
             case .ready:
-                // MP `txjl_li`: 提现到银行卡 + time on the left, amount + status on the right; tap opens the read-only detail.
+                // Proto `提现到微信` (MP `txjl_li` said 提现到银行卡) + time on the left, amount + status on the right; tap opens the read-only detail.
                 // MP scene-member-withdraw-history index.wxss:7-11: `.txjl` bg scene-card (surface-subtle), radius lg,
                 // padding space-2; `.txjl_li` min-height btn-h + space-5, padding space-3, rows space-1 apart (no dividers).
                 // Merchant (`.txjl-scene--merchant`): no card fill or padding, rows split by a 1rpx border-subtle.

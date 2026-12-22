@@ -77,6 +77,21 @@ RELEASE_CONFIRM=deploy-now \
   ./scripts/release/archive.sh
 ```
 
+#### Choose the channel
+
+Owner decision 2026-12-22: signed-in players may open the three local city games (城市大富翁, 城市迷雾, 城市定向) in TestFlight, labelled 本地试玩, and not yet in the App Store build.
+
+| `RELEASE_CHANNEL` | City games | Can be submitted to the App Store |
+| --- | --- | --- |
+| `app-store` (default) | closed | yes |
+| `testflight` | open, listed under 关于 › 城市游戏 | no: the export sets `testFlightInternalTestingOnly`, so Apple limits it to internal testers |
+
+```sh
+RELEASE_CHANNEL=testflight RELEASE_CONFIRM=deploy-now ./scripts/release/archive.sh
+```
+
+The script stops if the archived app does not carry the channel's `QuestifyCityGamesPreview` value. Do not edit `QUESTIFY_CITY_GAMES_PREVIEW` in `Config/Release.xcconfig`; `tools/check_release_config.py` fails if it is not `NO`. External testers would need a build without the internal-only mark, which the App Store could also accept, so ask the owner first.
+
 Outputs under `.build/release/` (gitignored):
 - `.build/release/Questify.xcarchive`
 - `.build/release/ExportOptions.plist`

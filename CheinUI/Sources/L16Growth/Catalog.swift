@@ -12,7 +12,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "orient-score",
             title: "本局计分",
-            states: ["normal", "settled", "choosing", "pending", "loading", "empty", "missing-param", "no-permission", "error", "board-empty", "board-error"]
+            states: ["normal", "settled", "public", "disputed", "final", "choosing", "pending", "loading", "empty", "missing-param", "no-permission", "error", "board-empty", "board-error"]
         ),
         CheinPageSpec(
             id: "badges",

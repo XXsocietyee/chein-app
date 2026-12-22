@@ -107,6 +107,7 @@ struct L02SearchMap: View {
         .animation(CheinMotion.pop, value: askLocation)
         .l02Screen()
         .cheinHaptic(.selection, trigger: layerTaps)
+        .u3SearchArea(pan: pan, ready: !mode.isEmpty && live != "loading", legacyButton: $showArea) { await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)); return live == "error" || live == "offline" ? .failed : points.isEmpty ? .empty : .found(points.count) }
         .onAppear {
             if mode.isEmpty { mode = isLive ? "loading" : state }
             listID = mapPoints.first?.id
@@ -241,7 +242,7 @@ struct L02SearchMap: View {
                 TextField(
                     "",
                     text: $query,
-                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.placeholder)
+                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.textSecondary)
                 )
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -752,8 +753,11 @@ struct L02SearchMap: View {
 
 /// Skeleton circle shown while locating (proto `.sk` 18 pt), breathing.
 private struct L02MCBreathDot: View {
+    /// PERF-1224: the loop pauses while the dot is off screen (a page pushed over the picker).
+    @State private var onScreen = false
+
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { timeline in
             let period = CheinUndo.window / 4
             let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
             Circle()
@@ -762,6 +766,8 @@ private struct L02MCBreathDot: View {
                 .frame(width: L02MCMetric.dot, height: L02MCMetric.dot)
         }
         .accessibilityHidden(true)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 
@@ -1085,7 +1091,7 @@ struct L02CityPicker: View {
                 Text(letter)
                     .font(.chein(.caption, weight: .bold))
                     // zzz-a1-1219f.js `.idx button{color:var(--accent)}`; the scrubbed letter lifts to ink.
-                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.accent)
+                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.textSecondary)
                     .frame(width: CheinHit.minimum, height: row)
             }
         }

@@ -5,26 +5,6 @@ import SwiftUI
 
 // MARK: - Ground
 
-/// Explore's page ground: ink0 (never pure black) with an indigo wash at the top that fades out by mid-screen.
-/// Light appearance keeps the standard page colour.
-struct CYExploreGround: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        ZStack(alignment: .top) {
-            if scheme == .dark {
-                CYNight.ink0
-                LinearGradient(colors: [CYNight.indigo.opacity(0.55), CYNight.indigo.opacity(0.18), .clear],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 420)
-            } else {
-                CYColor.bgPage
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: - Section reveal
 
 /// Remembers which sections already revealed and when the first pass began, so the stagger plays once per screen and
@@ -116,37 +96,3 @@ extension View {
 
 // MARK: - Lantern medallion
 
-/// The Today card's single light source: a glass disc with its glyph, top trailing, behind nothing. Lantern gold only when
-/// the card is a discovery prompt (`lit`); tickets and club events keep a neutral glass disc. Breathes unless
-/// Reduce Motion or Low Power is on.
-struct CYTodayMedallion: View {
-    let symbol: String
-    let lit: Bool
-    @QuestifyReduceMotion private var reduceMotion
-    @State private var breathe = false
-
-    private var animates: Bool { !reduceMotion && CYLightBudget.shadersAllowed }
-
-    var body: some View {
-        ZStack {
-            if lit {
-                Circle().fill(CYNight.glow(radius: 36)).frame(width: 150, height: 150)
-                    .scaleEffect(animates && breathe ? 1.08 : 1)
-                    .opacity(animates && breathe ? 1 : 0.8)
-            }
-            Image(systemName: symbol)
-                .font(.system(.title2, weight: .semibold))
-                .foregroundStyle(lit ? CYNight.lanternHot : .white)
-                .frame(width: 56, height: 56)
-                .background { CYMPGlassFill(shape: Circle()) }
-                .overlay(Circle().strokeBorder(LinearGradient(colors: [CYNight.glassEdgeTop, CYNight.glassEdgeBottom],
-                                                              startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        }
-        .frame(width: 56, height: 56)
-        .accessibilityHidden(true)
-        .onAppear {
-            guard animates, lit else { return }
-            withAnimation(CYMotion.breathe) { breathe = true }
-        }
-    }
-}

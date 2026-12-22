@@ -1,0 +1,48 @@
+name: macOS gate
+# The account gets very few macOS runners at a time, so a manual run on a lane branch can hold up the integration
+# compile for hours. Workflows with macOS jobs call this first and skip those jobs unless `mac` is 'true'.
+# A manual run is allowed on the integration and release branches, or when the branch's open PR has the label `ci-mac`.
+# A refused manual run ends red, so it cannot be mistaken for a passed compile.
+# Other events (push, pull_request, schedule) are already limited by each workflow's own `on:` filters.
+on:
+  workflow_call:
+    outputs:
+      mac:
+        description: "'true' when this run may use a macOS runner"
+        value: ${{ jobs.gate.outputs.mac }}
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mac: ${{ steps.decide.outputs.mac }}
+    steps:
+      - name: May this run use macOS?
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mac=false
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            mac=true; why="event $GITHUB_EVENT_NAME"
+          else
+            case "$GITHUB_REF_NAME" in
+              ui/preview-1220|ui/batch-*|ui/integrate-*) mac=true; why="integration branch" ;;
+              main|native/launch-*|crit/*) mac=true; why="release line" ;;
+              *)
+                n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" \
+                  --jq '[.[] | select(any(.labels[]; .name == "ci-mac"))] | length')
+                if [ "$n" -gt 0 ]; then mac=true; why="PR label ci-mac"; else why="lane branch without the ci-mac label"; fi ;;
+            esac
+          fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "macOS jobs: **$mac** ($why, \`$GITHUB_REF_NAME\`)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$mac" = false ]; then
+            # End red: a skipped macOS job would leave the run green, and lanes read a green run as "it compiled".
+            echo "::error::Nothing was built. The build lead compiles lane branches together on ui/batch-*. If this PR needs its own Mac run, add the label ci-mac and start the workflow again."
+            exit 1
+          fi

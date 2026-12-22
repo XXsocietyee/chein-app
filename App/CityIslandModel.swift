@@ -165,6 +165,15 @@ struct CityIslandRouteInput: Equatable {
         refresh()
     }
 
+    /// Sign-out or another account: the last person's route, step and alert leave the Lock Screen and the Dynamic Island.
+    func accountChanged() {
+        alertExpiry?.cancel()
+        alert = nil
+        endRoute()
+        endGuide()
+        refresh()
+    }
+
     /// Someone checked in at your shop, an attack, a set completed (prototype `banner`): on top of everything for 3.6 s.
     func showAlert(title: String, subtitle: String?, amount: String?, hex: UInt32?, mark: String? = nil, symbol: String? = nil) {
         alertCount += 1
@@ -257,6 +266,11 @@ struct CityIslandRouteInput: Equatable {
     }
 
     private func deliver(_ content: CityIslandContent) {
+        // ui-1 live-activity: no Monopoly card while a run holds the only Live Activity. `lastSent` is cleared, so the
+        // first refresh after the run delivers even when nothing visible changed (`send` skips content equal to it).
+        guard !QuestLiveActivityCenter.shared.isRunActive else { lastSent = nil; return }
+        // A card the run (or the person) ended is dropped, so this update requests a new one.
+        if let ended = activity, ended.activityState == .ended || ended.activityState == .dismissed { activity = nil }
         lastSent = content
         lastSentAt = Date()
         if let activity {

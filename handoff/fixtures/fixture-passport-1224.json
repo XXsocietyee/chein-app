@@ -1,0 +1,184 @@
+{
+  "_note": "F11 fixture world: invented passport / stamp / journey data for QA. No real people, homes or backend hosts.",
+  "signedIn": true,
+  "summary": {
+    "trips": 7,
+    "shops": 12,
+    "days": 9,
+    "kilometers": 23.6,
+    "streakDays": 3,
+    "level": 4,
+    "experience": 1280
+  },
+  "history": {
+    "walkInProgress": false,
+    "runs": [
+      { "id": "server:fx-run-07", "zone": "外滩（测试）", "recordedAtMs": 1797851400000, "kilometers": null, "shops": null, "duration": null, "seconds": null, "medals": [], "stamps": 0, "syncing": true },
+      { "id": "server:fx-run-06", "zone": "外滩（测试）", "recordedAtMs": 1797732720000, "kilometers": 3.2, "shops": 2, "duration": "52 分钟", "seconds": 3120, "medals": ["初次漫游（测试）"], "stamps": 2, "syncing": false },
+      { "id": "server:fx-run-05", "zone": "人民广场（测试）", "recordedAtMs": 1797233400000, "kilometers": 4.8, "shops": 3, "duration": "1 小时 15 分钟", "seconds": 4500, "medals": [], "stamps": 1, "syncing": false },
+      { "id": "server:fx-run-04", "zone": "豫园（测试）", "recordedAtMs": 1796521500000, "kilometers": 2.1, "shops": 1, "duration": "38 分钟", "seconds": 2280, "medals": ["城市新手（测试）", "夜行者（测试）"], "stamps": 3, "syncing": false },
+      { "id": "server:fx-run-03", "zone": "西湖断桥（测试）", "recordedAtMs": 1795845900000, "kilometers": 5.6, "shops": 2, "duration": "1 小时 32 分钟", "seconds": 5520, "medals": [], "stamps": 2, "syncing": false },
+      { "id": "server:fx-run-02", "zone": "外滩（测试）", "recordedAtMs": 1794730800000, "kilometers": 3.9, "shops": 2, "duration": "1 小时 04 分钟", "seconds": 3840, "medals": [], "stamps": 1, "syncing": false },
+      { "id": "server:fx-run-01", "zone": null, "recordedAtMs": 1792895400000, "kilometers": 4.0, "shops": 2, "duration": "1 小时 10 分钟", "seconds": 4200, "medals": [], "stamps": 0, "syncing": false }
+    ]
+  },
+  "recapMonths": ["2026-12", "2026-11", "2026-10"],
+  "recaps": {
+    "2026-12": {
+      "counts": [3, 5, 6],
+      "weeks": [1, 1, 1, 1, 0],
+      "routes": [
+        { "id": "fx-recap-r-1203", "title": "外滩晨光线（测试）", "day": "2026-12-20" },
+        { "id": "fx-recap-r-1202", "title": "人民广场环线（测试）", "day": "2026-12-14" },
+        { "id": "fx-recap-r-1201", "title": "豫园灯会线（测试）", "day": "2026-12-06" }
+      ],
+      "places": [
+        { "id": "fx-recap-p-1205", "title": "外滩观景台（测试）", "day": "2026-12-20" },
+        { "id": "fx-recap-p-1204", "title": "示例咖啡馆 A", "day": "2026-12-20" },
+        { "id": "fx-recap-p-1203", "title": "人民广场喷泉（测试）", "day": "2026-12-14" },
+        { "id": "fx-recap-p-1202", "title": "示例书店 B", "day": "2026-12-14" },
+        { "id": "fx-recap-p-1201", "title": "豫园九曲桥（测试）", "day": "2026-12-06" }
+      ],
+      "stamps": [
+        { "id": "fx-recap-s-1206", "title": "外滩 · 晨雾", "day": "2026-12-20" },
+        { "id": "fx-recap-s-1205", "title": "外滩 · 钟楼", "day": "2026-12-20" },
+        { "id": "fx-recap-s-1204", "title": "人民广场 · 鸽子", "day": "2026-12-14" },
+        { "id": "fx-recap-s-1203", "title": "豫园 · 灯笼", "day": "2026-12-06" },
+        { "id": "fx-recap-s-1202", "title": "豫园 · 茶楼", "day": "2026-12-06" },
+        { "id": "fx-recap-s-1201", "title": "豫园 · 屋檐", "day": "2026-12-06" }
+      ]
+    },
+    "2026-11": {
+      "counts": [2, 4, 3],
+      "weeks": [0, 1, 0, 1, 0],
+      "routes": [
+        { "id": "fx-recap-r-1102", "title": "西湖断桥慢行（测试）", "day": "2026-11-28" },
+        { "id": "fx-recap-r-1101", "title": "外滩夜景线（测试）", "day": "2026-11-15" }
+      ],
+      "places": [
+        { "id": "fx-recap-p-1104", "title": "断桥残雪（测试）", "day": "2026-11-28" },
+        { "id": "fx-recap-p-1103", "title": "示例茶馆 C", "day": "2026-11-28" },
+        { "id": "fx-recap-p-1102", "title": "外滩观景台（测试）", "day": "2026-11-15" },
+        { "id": "fx-recap-p-1101", "title": "示例面包房 D", "day": "2026-11-15" }
+      ],
+      "stamps": [
+        { "id": "fx-recap-s-1103", "title": "西湖 · 断桥", "day": "2026-11-28" },
+        { "id": "fx-recap-s-1102", "title": "西湖 · 柳岸", "day": "2026-11-28" },
+        { "id": "fx-recap-s-1101", "title": "外滩 · 夜灯", "day": "2026-11-15" }
+      ]
+    },
+    "2026-10": {
+      "counts": [1, 2, 0],
+      "weeks": [0, 0, 0, 1, 0],
+      "routes": [
+        { "id": "fx-recap-r-1001", "title": "人民广场初探（测试）", "day": "2026-10-25" }
+      ],
+      "places": [
+        { "id": "fx-recap-p-1002", "title": "人民广场（测试）", "day": "2026-10-25" },
+        { "id": "fx-recap-p-1001", "title": "示例花店 E", "day": "2026-10-25" }
+      ],
+      "stamps": []
+    }
+  },
+  "anniversary": {
+    "month": 12,
+    "day": 22,
+    "referenceYear": 2026,
+    "items": [
+      { "id": "fx-memory-1", "topicID": "fx-topic-bund", "title": "外滩晨光线（测试）", "completedAt": "2025-12-22 09:40", "yearsAgo": 1 },
+      { "id": "fx-memory-2", "topicID": "fx-topic-yuyuan", "title": null, "completedAt": "2024-12-22 18:15", "yearsAgo": 2 }
+    ]
+  },
+  "goals": [
+    { "id": "fx-goal-1", "routes": true, "target": 5, "progress": 3, "state": "active", "start": "2026-12-01", "endExclusive": "2027-01-01" },
+    { "id": "fx-goal-2", "routes": false, "target": 10, "progress": 0, "state": "scheduled", "start": "2026-12-28", "endExclusive": "2027-01-27" },
+    { "id": "fx-goal-3", "routes": false, "target": 4, "progress": 4, "state": "achieved", "start": "2026-11-01", "endExclusive": "2026-12-01" },
+    { "id": "fx-goal-4", "routes": true, "target": 8, "progress": 2, "state": "ended", "start": "2026-10-01", "endExclusive": "2026-11-01" },
+    { "id": "fx-goal-5", "routes": true, "target": 3, "progress": null, "state": "cancelled", "start": "2026-11-16", "endExclusive": "2026-11-23" }
+  ],
+  "goalPeriods": [
+    { "start": "2026-12-21", "endExclusive": "2026-12-28" },
+    { "start": "2026-12-01", "endExclusive": "2027-01-01" },
+    { "start": "2026-12-22", "endExclusive": "2027-01-21" }
+  ],
+  "exportRanges": [
+    { "start": "2026-11-23", "endExclusive": "2026-12-23" },
+    { "start": "2026-01-01", "endExclusive": "2026-12-23" },
+    { "start": "2025-12-23", "endExclusive": "2026-12-23" }
+  ],
+  "export": {
+    "rows": 12,
+    "chunk": 5,
+    "fileName": "chein-roam-export-fixture.jsonl"
+  },
+  "cityStampEnabled": true,
+  "cityStampTicket": {
+    "serial": "NO. 0012",
+    "picture": "",
+    "caption": "测试玩家A：外滩的风很大，记得带围巾。",
+    "leftAt": "2026-12-20 10:30"
+  },
+  "journey": {
+    "signedIn": true,
+    "stampCameraEnabled": true,
+    "promo": {
+      "heldOrders": 1,
+      "buckets": [
+        { "kind": "pending", "amount": "¥18.00", "multiCurrency": false, "count": 2 },
+        { "kind": "confirmed", "amount": "¥36.00", "multiCurrency": false, "count": 3 },
+        { "kind": "paid", "amount": "¥12.00", "multiCurrency": false, "count": 1 },
+        { "kind": "reversed", "amount": null, "multiCurrency": true, "count": 1 }
+      ],
+      "deals": [
+        { "id": "fx-deal-1", "title": "示例俱乐部 · 外滩夜游票（测试）", "attributed": 5, "paid": 3, "refunded": 1 },
+        { "id": "fx-deal-2", "title": null, "attributed": 2, "paid": null, "refunded": null }
+      ],
+      "links": [
+        { "id": "fx-link-1", "title": "外滩夜游推广链接（测试）", "active": true, "expires": "2026.12.31" },
+        { "id": "fx-link-2", "title": "豫园灯会推广链接（测试）", "active": false, "expires": "2026.11.30" }
+      ]
+    },
+    "xmas": {
+      "cities": [
+        { "id": "sh", "trees": 9, "routes": 3, "lit": 2 },
+        { "id": "hk", "trees": 6, "routes": 2, "lit": 0 },
+        { "id": "bj", "trees": 5, "routes": 2, "lit": 1 }
+      ]
+    },
+    "badges": {
+      "partial": false,
+      "items": [
+        { "id": "fx-badge-1", "code": "explorer", "family": "identity", "name": "城市探索者", "nameEn": "City Explorer", "track": 0, "statement": "测试身份：已完成 5 次漫游", "condition": "完成 5 次漫游", "obtained": "2026-12-06", "locked": false, "image": "" },
+        { "id": "fx-badge-2", "code": "creator", "family": "identity", "name": "内容创造者", "nameEn": "Creator", "track": 1, "statement": "测试身份：发布 3 张邮票", "condition": "发布 3 张邮票", "obtained": "2026-11-28", "locked": false, "image": "" },
+        { "id": "fx-badge-3", "code": "organizer", "family": "identity", "name": "活动组织者", "nameEn": "Organizer", "track": 2, "statement": "测试身份：组织一次活动", "condition": "组织 1 次活动", "obtained": null, "locked": true, "image": "" },
+        { "id": "fx-badge-4", "code": "city-sh", "family": "city", "name": "上海城市勋章", "nameEn": "Shanghai Medal", "track": 0, "statement": "", "condition": "在上海完成 3 条路线", "obtained": "2026-12-14", "locked": false, "image": "" },
+        { "id": "fx-badge-5", "code": "city-hz", "family": "city", "name": "杭州城市勋章", "nameEn": "Hangzhou Medal", "track": 0, "statement": "", "condition": "在杭州完成 3 条路线", "obtained": null, "locked": true, "image": "" },
+        { "id": "fx-badge-6", "code": "night-walker", "family": "achievement", "name": "夜行者", "nameEn": "Night Walker", "track": 0, "statement": "", "condition": "晚上 8 点后完成一次漫游", "obtained": "2026-12-06", "locked": false, "image": "" },
+        { "id": "fx-badge-7", "code": "ten-km", "family": "achievement", "name": "十公里", "nameEn": "Ten Kilometres", "track": 0, "statement": "", "condition": "单次漫游 10 公里", "obtained": null, "locked": true, "image": "" }
+      ]
+    },
+    "stamps": [
+      { "id": "fx-stamp-01", "picture": "", "caption": "外滩 · 晨雾", "date": "12.20" },
+      { "id": "fx-stamp-02", "picture": "", "caption": "外滩 · 钟楼", "date": "12.20" },
+      { "id": "fx-stamp-03", "picture": "", "caption": "人民广场 · 鸽子", "date": "12.14" },
+      { "id": "fx-stamp-04", "picture": "", "caption": "豫园 · 灯笼", "date": "12.06" },
+      { "id": "fx-stamp-05", "picture": "", "caption": "豫园 · 茶楼", "date": "12.06" },
+      { "id": "fx-stamp-06", "picture": "", "caption": "豫园 · 屋檐", "date": "12.06" },
+      { "id": "fx-stamp-07", "picture": "", "caption": "西湖 · 断桥", "date": "11.28" },
+      { "id": "fx-stamp-08", "picture": "", "caption": "西湖 · 柳岸", "date": "11.28" },
+      { "id": "fx-stamp-09", "picture": "", "caption": "外滩 · 夜灯", "date": "11.15" },
+      { "id": "fx-stamp-10", "picture": "", "caption": "", "date": "11.15" }
+    ],
+    "objects": [
+      { "id": "fx-object-1", "title": "生煎包（测试）", "category": "food", "place": "豫园（测试）", "picture": "", "generating": false },
+      { "id": "fx-object-2", "title": "旧书一本（测试）", "category": "books", "place": "示例书店 B", "picture": "", "generating": false },
+      { "id": "fx-object-3", "title": "帆布包（测试）", "category": "bags", "place": "外滩（测试）", "picture": "", "generating": false },
+      { "id": "fx-object-4", "title": "格子围巾（测试）", "category": "clothing", "place": "人民广场（测试）", "picture": "", "generating": false },
+      { "id": "fx-object-5", "title": "胶片相机（测试）", "category": "electronics", "place": "外滩（测试）", "picture": "", "generating": false },
+      { "id": "fx-object-6", "title": "保温杯（测试）", "category": "daily", "place": "西湖断桥（测试）", "picture": "", "generating": false },
+      { "id": "fx-object-7", "title": "兔子挂件（测试）", "category": "toys", "place": "豫园（测试）", "picture": "", "generating": false },
+      { "id": "fx-object-8", "title": "", "category": "other", "place": "外滩（测试）", "picture": "", "generating": true },
+      { "id": "fx-object-9", "title": "桂花糕（测试）", "category": "food", "place": "西湖断桥（测试）", "picture": "", "generating": false }
+    ]
+  }
+}

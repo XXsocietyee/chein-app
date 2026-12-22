@@ -1,3 +1,4 @@
+import CheinDesign
 import Foundation
 import Testing
 @testable import L06Messages
@@ -36,4 +37,14 @@ import Testing
     png.append(contentsOf: [0x00, 0x00, 0x00, 0x0D])
     #expect(L06PostComposeRules.uploadImage(from: png)?.mimeType == "image/png")
     #expect(L06PostComposeRules.uploadImage(from: Data()) == nil)
+}
+
+@Test func doneCopyMatchesThePrototype() {
+    let review = L06PostComposeRules.doneCopy(underReview: true)
+    #expect(review.title.zh == "内容审核中")
+    #expect(review.detail.zh == "通常 10 分钟内完成")
+    #expect(review.detail.en == "Usually within 10 minutes")
+    #expect(L06PostComposeRules.doneCopy(underReview: false).title.zh == "帖文已发布")
+    #expect(L06PostComposeRules.postAgain.zh == "再发一条")
+    #expect(L06PostComposeRules.deletedToast.zh == "动态已删除")
 }

@@ -376,7 +376,9 @@ struct CityRoamRootView: View {
     }
 
     private func locateAndLoad(recenter: Bool = false) async {
-        if let captureFix = dependencies.captureFix, let latest = try? await captureFix() { fix = latest }
+        // Opening the map never shows the agreement; the locate button (`recenter`) does.
+        if recenter || UsageConsentLocationGate.allows,
+           let captureFix = dependencies.captureFix, let latest = try? await captureFix() { fix = latest }
         guard let center else { return }
         if recenter || position == .automatic {
             position = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude),
@@ -386,7 +388,7 @@ struct CityRoamRootView: View {
     }
 
     private func reload() async {
-        guard let center else { await locateAndLoad(); return }
+        guard let center else { await locateAndLoad(recenter: true); return }
         await store.load(center: center)
     }
 }

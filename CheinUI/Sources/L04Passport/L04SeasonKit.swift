@@ -22,8 +22,11 @@ enum L04BadgeImages {
         guard let url = Bundle.module.url(forResource: name, withExtension: "webp", subdirectory: "Badges")
             ?? Bundle.module.url(forResource: name, withExtension: "webp"),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
-        cache.setObject(image, forKey: name as NSString)
-        return image
+        // O6: keep the decoded bitmap, so the picture is decoded once here instead of at every render commit
+        // that shows it in a new layer (same pixels).
+        let decoded = image.preparingForDisplay() ?? image
+        cache.setObject(decoded, forKey: name as NSString)
+        return decoded
     }
     #endif
 }
@@ -138,7 +141,7 @@ struct L04FairRow: View {
             HStack(spacing: 12) {
                 Image(systemName: "checkmark")
                     .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.primaryText)
                     .frame(width: 30, height: 30)
                     .background(CheinColor.success.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)

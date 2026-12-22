@@ -42,33 +42,3 @@ final class USAppleSignInModel: ObservableObject {
     func becameActive() { coordinator.expireIfNeeded() }
 }
 
-@MainActor
-struct USAppleSignInButton: UIViewRepresentable {
-    @ObservedObject var model: USAppleSignInModel
-    @Environment(\.colorScheme) private var colorScheme
-    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
-    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
-        let button = ASAuthorizationAppleIDButton(type: .signIn, style: colorScheme == .dark ? .white : .black)
-        button.addTarget(context.coordinator, action: #selector(Coordinator.signIn(_:)), for: .touchUpInside)
-        button.accessibilityIdentifier = "usApple.signIn"
-        button.isEnabled = model.coordinator.canStart
-        return button
-    }
-    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) {
-        context.coordinator.model = model
-        button.isEnabled = model.coordinator.canStart
-        button.alpha = button.isEnabled ? 1 : 0.5
-    }
-    static func dismantleUIView(_ button: ASAuthorizationAppleIDButton, coordinator: Coordinator) {
-        coordinator.model.cancel()
-    }
-    @MainActor
-    final class Coordinator: NSObject {
-        var model: USAppleSignInModel
-        init(model: USAppleSignInModel) { self.model = model }
-        @objc func signIn(_ sender: ASAuthorizationAppleIDButton) {
-            guard let window = sender.window else { return }
-            model.start(in: window)
-        }
-    }
-}

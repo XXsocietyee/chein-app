@@ -20,6 +20,7 @@ enum L08DtLane {
     static let pages: Set<String> = [
         "club-detail", "club-members", "club-mine", "club-badges", "club-apply", "club-create", "club-edit",
         "club-enroll", "club-join-requests", "club-roles", "club-group-code", "club-notify", "club-transfer", "club-ai-plan",
+        "meetup-album",
         "club-calendar", "meetup-checkin"
     ]
 
@@ -53,6 +54,10 @@ struct L08DtPushedPage: View {
             sessionPage(CheinSessionPage.clubChat(id: id))
         } else if push.page == "member-profile", let sessionPage, let id = push.params["id"] {
             sessionPage(CheinSessionPage.memberProfile(id: id))
+        } else if push.page == "club-director",
+                  let activityID = push.params["activityId"].flatMap(Int.init), activityID > 0,
+                  let desk = CheinData.resolve(CheinDirectorDesk.self) {
+            desk.page(activityID: activityID)
         } else {
             CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
                 fallback
@@ -79,6 +84,23 @@ struct L08DtPushedPage: View {
     /// An App session page (e.g. the club group chat) sits under this stack's system bar, whose back pops it.
     private var sessionBacked: Bool {
         sessionPage != nil && (push.page == "club-chat" || CheinSessionPage.pathUnlessNative(for: push.page) != nil)
+    }
+}
+
+// MARK: - club post author (帖文 avatar + name)
+
+/// QA-257: a club post's avatar and name open the same page. A live post with the author's member id opens that
+/// member's 主页 (as a members-tab row does); a sample post opens the prototype profile by name.
+enum L08PostAuthor {
+    static func memberID(of post: L08Post, live: Bool) -> String? {
+        guard live, let id = post.authorID, id > 0 else { return nil }
+        return String(id)
+    }
+
+    /// The avatar's +/✓ follow badge is a sample-only local toggle. Its 44 pt hit square sat over most of the 44 pt
+    /// avatar, so on a live post the avatar tap toggled the badge instead of opening the profile.
+    static func showsFollowBadge(_ post: L08Post, live: Bool) -> Bool {
+        !post.mine && !live
     }
 }
 
@@ -182,6 +204,7 @@ struct L08DtFillTabs: View {
 /// `.clubs-a-now .k i`: a 7 pt green dot that breathes (clubs-a-pulse 1.6 s, opacity 1 → .3).
 struct L08DtPulseDot: View {
     @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
@@ -189,6 +212,7 @@ struct L08DtPulseDot: View {
             .frame(width: 7, height: 7)
             .opacity(dim ? 0.3 : 1)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { dim = true }
             }
             .accessibilityHidden(true)

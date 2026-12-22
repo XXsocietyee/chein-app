@@ -135,21 +135,6 @@ struct ClubLeaderQuotaLine: View {
     }
 }
 
-struct ClubTabEmptyState: View {
-    let merchant: Bool
-    var body: some View {
-        // Mini-program cy-empty shows only the title here; the create action sits in the row above.
-        let keys = ClubTabPresentation.emptyKeys(merchant: merchant)
-        ContentUnavailableView {
-            Label {
-                Text(LocalizedStringKey(keys.title)).accessibilityIdentifier("clubTab.empty")
-            } icon: {
-                Image(systemName: "person.3")
-            }
-        }
-    }
-}
-
 /// One club-tab load: the typed home plus the optional Core page model (nil = capability off or unusable body).
 struct ClubTabLoaded {
     let home: ClubHome

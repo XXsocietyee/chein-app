@@ -1,0 +1,450 @@
+import XCTest
+import SwiftUI
+import CheinRoute
+import L11Checkout
+@testable import Questify
+
+/// QA-201: the live event pages' mapping from the server reads.
+/// Server examples follow the backend: ApiActivityController.activityInfo → ActivityInfoVO, and
+/// OfficialEventServiceImpl.detail (baseVo + story / participants / missions).
+@MainActor final class QA201LiveEventDetailTests: XCTestCase {
+    private let activityJSON = #"""
+    {"id":992031,"name":"外滩夜行","description":"沿江走一圈","imgUrl":"https://cdn.example.com/a.jpg",
+     "addressName":"外滩观景平台","startDate":"2026-12-28 19:00:00","endDate":"2026-12-28 21:00:00",
+     "sysCategoryList":[{"categoryName":"城市探索"}],"stateText":"报名中",
+     "collaboratorsList":[{"id":1,"memberId":77,"memberNickname":"阿城"}],
+     "registrationCount":12,"commentCount":0,"averageRating":0.0,"isSignUp":0,
+     "omsTicketList":[{"id":5,"name":"标准票","price":68.00,"startTime":"2026-12-28 19:00:00",
+       "endTime":"2026-12-28 21:00:00","remainingInventory":6,"signupDeadline":"2026-12-28 18:00:00"}]}
+    """#
+    /// 2026-12-20 12:00 Beijing: before the session.
+    private let now = Date(timeIntervalSince1970: 1_797_739_200)
+    private let zh = Locale(identifier: "zh_Hans_CN")
+
+    private func access(_ json: String) throws -> ActivityDetailAccess {
+        try JSONDecoder().decode(ActivityDetailAccess.self, from: Data(json.utf8))
+    }
+
+    func testGuestActivityShowsServerFieldsAndAsksToSignIn() throws {
+        let read = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: now, locale: zh, paymentOpen: true)
+        guard case .loaded(let value) = read else { return XCTFail("Expected loaded, got \(read)") }
+        XCTAssertEqual(value.id, "992031")
+        XCTAssertEqual(value.name, "外滩夜行")
+        XCTAssertEqual(value.coverURL, "https://cdn.example.com/a.jpg")
+        XCTAssertEqual(value.place, "外滩观景平台")
+        XCTAssertEqual(value.category, "城市探索")
+        XCTAssertEqual(value.joined, 12)
+        XCTAssertEqual(value.host, "阿城")
+        XCTAssertFalse(value.hostIsShop)
+        XCTAssertEqual(value.about, "沿江走一圈")
+        XCTAssertEqual(value.stage, .open)
+        XCTAssertEqual(value.tickets.map(\.price), [68])
+        XCTAssertEqual(value.tickets.first?.left, 6)
+        XCTAssertNotNil(value.dateText)
+        // No reviews behind it: no rating is shown (never a made-up 5.0 or 0.0).
+        XCTAssertNil(value.rating)
+        XCTAssertEqual(value.action, .signIn)
+    }
+
+    func testFieldsTheServerDoesNotSendStayHidden() throws {
+        let read = L11CheckoutLive.activityRead(try access(#"{"id":7,"name":"只有名字"}"#), signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let value) = read else { return XCTFail("Expected loaded") }
+        XCTAssertNil(value.coverURL); XCTAssertNil(value.place); XCTAssertNil(value.category)
+        XCTAssertNil(value.joined); XCTAssertNil(value.host); XCTAssertNil(value.about)
+        XCTAssertNil(value.dateText); XCTAssertNil(value.rating)
+        XCTAssertTrue(value.tickets.isEmpty)
+        // A ticket without a price or stock shows neither.
+        let ticketOnly = L11CheckoutLive.activityRead(try access(#"{"id":7,"name":"票","omsTicketList":[{"id":9,"name":"票"}]}"#),
+                                                     signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let ticketValue) = ticketOnly else { return XCTFail("Expected loaded") }
+        XCTAssertNil(ticketValue.tickets.first?.price)
+        XCTAssertNil(ticketValue.tickets.first?.left)
+        XCTAssertFalse(ticketValue.tickets.first?.soldOut ?? true)
+    }
+
+    func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
+        let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
+        guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.action, .signUp)
+        let merchant = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: true, now: now, locale: zh, paymentOpen: true)
+        guard case .loaded(let merchantValue) = merchant else { return XCTFail("Expected loaded") }
+        guard case .unavailable = merchantValue.action else { return XCTFail("A merchant cannot sign up") }
+
+        let later = Date(timeIntervalSince1970: 1_799_000_000) // after 2026-12-28
+        let ended = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: later, locale: zh)
+        guard case .loaded(let endedValue) = ended else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(endedValue.stage, .ended)
+        XCTAssertEqual(endedValue.action, .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended")))
+
+        let full = activityJSON.replacingOccurrences(of: #""remainingInventory":6"#, with: #""remainingInventory":0"#)
+        let fullRead = L11CheckoutLive.activityRead(try access(full), signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let fullValue) = fullRead else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(fullValue.stage, .full)
+        XCTAssertEqual(fullValue.action, .unavailable(L11LiveCopy(zh: "已满员", en: "Full")))
+    }
+
+    /// Payment is closed in the first release: an event with paid tickets only never offers a sign-up that cannot finish.
+    func testPaidEventHasNoSignUpWhilePaymentIsClosed() throws {
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "App 内暂不售票", en: "Tickets aren’t sold in the app yet"))
+        func action(_ json: String, signedIn: Bool, paymentOpen: Bool) throws -> L11LiveAction? {
+            let read = L11CheckoutLive.activityRead(try access(json), signedIn: signedIn, merchant: false, now: now, locale: zh, paymentOpen: paymentOpen)
+            guard case .loaded(let value) = read else { return nil }
+            return value.action
+        }
+        XCTAssertEqual(try action(activityJSON, signedIn: false, paymentOpen: false), notSold)
+        XCTAssertEqual(try action(activityJSON, signedIn: true, paymentOpen: false), notSold)
+        XCTAssertEqual(try action(activityJSON, signedIn: true, paymentOpen: true), .signUp)
+        // A free ticket still signs up, and someone who already signed up keeps 已报名.
+        let free = activityJSON.replacingOccurrences(of: #""price":68.00"#, with: #""price":0.00"#)
+        XCTAssertEqual(try action(free, signedIn: false, paymentOpen: false), .signIn)
+        XCTAssertEqual(try action(free, signedIn: true, paymentOpen: false), .signUp)
+        let joined = activityJSON.replacingOccurrences(of: #""isSignUp":0"#, with: #""isSignUp":1"#)
+        XCTAssertEqual(try action(joined, signedIn: true, paymentOpen: false), .signedUp)
+    }
+
+    func testNotFoundGateCancelledAndOfflineStates() throws {
+        XCTAssertEqual(L11CheckoutLive.activityFailure(ActivityDetailFailure.notFound), .notFound)
+        XCTAssertEqual(L11CheckoutLive.activityFailure(APIError.httpStatus(404)), .notFound)
+        XCTAssertEqual(L11CheckoutLive.activityFailure(URLError(.notConnectedToInternet)), .failed)
+        XCTAssertEqual(L11CheckoutLive.activityFailure(APIError.businessCode(500)), .failed)
+        XCTAssertEqual(L11CheckoutLive.officialFailure(OfficialReadFailure.unavailable), .notFound)
+        XCTAssertEqual(L11CheckoutLive.officialFailure(URLError(.timedOut)), .failed)
+        let gate = L11CheckoutLive.activityRead(try access(#"{"gate":true,"clubId":3,"message":"加入后查看"}"#),
+                                               signedIn: false, merchant: false, now: now, locale: zh)
+        XCTAssertEqual(gate, .clubOnly(message: "加入后查看"))
+        XCTAssertEqual(L11CheckoutLive.activityRead(.cancelled(canViewOwnOrders: false), signedIn: false, merchant: false, now: now, locale: zh),
+                       .cancelled)
+    }
+
+    func testOfficialEventMapping() throws {
+        let json = #"""
+        {"id":992661,"title":"冬至城市寻灯","subtitle":"三晚点亮全城","coverImg":"https://cdn.example.com/o.jpg","city":"上海",
+         "status":2,"activityStart":1798704000000,"activityEnd":1799308800000,"story":"找到三盏灯","participants":41,
+         "missions":[{"missionCode":"m1","title":"点亮第一盏","description":"到外滩"},{"missionCode":"m2","title":" "}]}
+        """#
+        let event = try JSONDecoder().decode(OfficialEvent.self, from: Data(json.utf8))
+        let guest = L11CheckoutLive.official(event, signedIn: false, merchant: false, canSignUp: false, locale: zh)
+        XCTAssertEqual(guest.id, "992661")
+        XCTAssertEqual(guest.title, "冬至城市寻灯")
+        XCTAssertEqual(guest.city, "上海")
+        XCTAssertEqual(guest.stage, .open)
+        XCTAssertEqual(guest.participants, 41)
+        XCTAssertEqual(guest.missions.map(\.title), ["点亮第一盏"])
+        XCTAssertNotNil(guest.dateText)
+        XCTAssertEqual(guest.action, .signIn)
+        XCTAssertFalse(guest.signedUp)
+        let signedIn = L11CheckoutLive.official(event, signedIn: true, merchant: false, canSignUp: true, locale: zh)
+        XCTAssertEqual(signedIn.action, .signUp)
+        let ended = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":3,"title":"旧活动","status":5}"#.utf8))
+        let endedValue = L11CheckoutLive.official(ended, signedIn: false, merchant: false, canSignUp: false, locale: zh)
+        XCTAssertEqual(endedValue.stage, .ended)
+        XCTAssertNil(endedValue.story); XCTAssertNil(endedValue.participants); XCTAssertNil(endedValue.dateText)
+    }
+
+    // MARK: Official sign-up
+
+    private let signupPath = "api/official/signup-command"
+
+    /// Answers the signup command. `state` nil loses the reply (no connection).
+    private final class SignupWire: HTTPTransport {
+        var state: String? = "APPLIED"
+        var message: String?
+        var errorCode: String?
+        private(set) var paths: [String] = []
+        private(set) var requestIDs: [String] = []
+
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
+            let id = body["requestId"] as? String ?? ""
+            paths.append(String((request.url?.path ?? "").drop(while: { $0 == "/" })))
+            requestIDs.append(id)
+            guard let state else { throw URLError(.networkConnectionLost) }
+            var receipt: [String: Any] = ["requestId": id, "state": state]
+            if let message { receipt["message"] = message }
+            if let errorCode { receipt["errorCode"] = errorCode }
+            return (try JSONSerialization.data(withJSONObject: ["code": 200, "data": receipt] as [String: Any]), 200)
+        }
+    }
+
+    /// One official-event page: an account that can change, the event the server would send, and the page's re-read.
+    @MainActor private final class SignupPage {
+        let wire = SignupWire()
+        let store = OfficialSignupCommandDefaultsStore(defaults: UserDefaults(suiteName: "l11-official-signup-\(UUID().uuidString)")!)
+        var account: Int?
+        var merchant = false
+        var hasService = true
+        var event: OfficialEvent
+        var readable = true
+        var reads = 0
+        var asked = 0
+        /// Runs inside the next re-read, while the page waits for it.
+        var duringRead: (() -> Void)?
+
+        init(account: Int?, event: OfficialEvent) {
+            self.account = account
+            self.event = event
+        }
+
+        func open() -> L11OfficialSignup {
+            let page = self
+            let model = L11OfficialSignup(eventID: event.id, source: L11OfficialSignup.Source(
+                accountID: { page.account },
+                isMerchant: { page.merchant },
+                service: {
+                    guard page.hasService, let account = page.account else { return nil }
+                    return PlayerGapService(baseURL: URL(string: "https://example.test")!, accountID: account,
+                                            token: { "synthetic-token" }, transport: page.wire)
+                },
+                store: store,
+                askNotifications: { page.asked += 1 }))
+            model.update(event, account: account)
+            return model
+        }
+
+        func refresh(_ model: L11OfficialSignup) -> L11OfficialSignup.Refresh {
+            let page = self
+            return {
+                page.reads += 1
+                page.duringRead?()
+                guard page.readable else { return false }
+                model.update(page.event, account: page.account)
+                return true
+            }
+        }
+    }
+
+    private func officialEvent(_ fields: String = "") throws -> OfficialEvent {
+        try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":71,"title":"寻灯","status":2\#(fields)}"#.utf8))
+    }
+
+    func testOpenEventSignsUpOnceAndEndsSignedUp() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent())
+        let model = page.open()
+        XCTAssertEqual(model.step, .ready)
+        page.event = try officialEvent(#","signed":true"#)
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertEqual(page.wire.paths, [signupPath])
+        XCTAssertEqual(page.reads, 1)
+        XCTAssertEqual(page.asked, 1)
+        XCTAssertEqual(model.step, .signedUp)
+        XCTAssertFalse(model.showsRecovery)
+        let shown = L11CheckoutLive.official(page.event, signedIn: true, merchant: false, canSignUp: true, locale: zh)
+        XCTAssertTrue(shown.signedUp)
+        XCTAssertEqual(shown.action, .unavailable(L11LiveCopy(zh: "已报名", en: "Signed up")))
+        // Signed up already: nothing more to send.
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertEqual(page.wire.paths.count, 1)
+    }
+
+    func testSignedUpStaysWhenTheEventCannotBeReadAgain() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent())
+        let model = page.open()
+        page.readable = false
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertEqual(model.step, .signedUp)
+        XCTAssertEqual(page.wire.paths.count, 1)
+    }
+
+    func testDoubleTapSendsOneRequest() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent())
+        let model = page.open()
+        let refresh = page.refresh(model)
+        async let first: Void = model.signUp(refresh: refresh)
+        async let second: Void = model.signUp(refresh: refresh)
+        _ = await (first, second)
+        XCTAssertEqual(page.wire.paths, [signupPath])
+    }
+
+    func testKeptRequestShowsRecoveryAndIsNeverReplaced() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent())
+        let kept = OfficialSignupCommand.newRequestID()
+        XCTAssertTrue(page.store.save(try XCTUnwrap(OfficialSignupCommand(eventID: 71, requestID: kept)),
+                                      key: "cy-team-event-command-v1:7:SIGNUP:71"))
+        let model = page.open()
+        XCTAssertEqual(model.step, .recovery)
+        XCTAssertTrue(model.showsRecovery)
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertTrue(page.wire.paths.isEmpty)
+        XCTAssertEqual(model.step, .recovery)
+        // Asking about it, with no connection, keeps the same request.
+        page.wire.state = nil
+        await model.recover(.query, refresh: page.refresh(model))
+        XCTAssertEqual(model.step, .recovery)
+        // Stopping it ends in a result to confirm, and then a new sign-up may start.
+        page.wire.state = "CANCELLED"
+        await model.recover(.cancel, refresh: page.refresh(model))
+        XCTAssertEqual(page.wire.paths, [signupPath + "/query", signupPath + "/cancel"])
+        XCTAssertEqual(page.wire.requestIDs, [kept, kept])
+        XCTAssertEqual(model.step, .result)
+        model.confirmResult()
+        XCTAssertEqual(model.step, .ready)
+    }
+
+    func testLostReplyIsKeptAndResentUnchanged() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent())
+        let model = page.open()
+        page.wire.state = nil
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertEqual(model.step, .recovery)
+        XCTAssertEqual(page.asked, 0)
+        page.wire.state = "APPLIED"
+        page.event = try officialEvent(#","signed":true"#)
+        await model.recover(.retry, refresh: page.refresh(model))
+        XCTAssertEqual(page.wire.paths, [signupPath, signupPath])
+        XCTAssertEqual(Set(page.wire.requestIDs).count, 1)
+        XCTAssertEqual(model.step, .signedUp)
+    }
+
+    func testGuestContinuesOnceAfterSignIn() async throws {
+        let page = SignupPage(account: nil, event: try officialEvent())
+        let model = page.open()
+        XCTAssertEqual(model.step, .signIn)
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertTrue(model.asksSignIn)
+        XCTAssertTrue(page.wire.paths.isEmpty)
+        page.account = 7
+        await model.signInClosed(refresh: page.refresh(model))
+        XCTAssertEqual(page.wire.paths, [signupPath])
+        await model.signInClosed(refresh: page.refresh(model))
+        XCTAssertEqual(page.wire.paths.count, 1)
+    }
+
+    func testClosedSignInOrLeavingThePageSendsNothingLater() async throws {
+        let closed = SignupPage(account: nil, event: try officialEvent())
+        let closedModel = closed.open()
+        await closedModel.signUp(refresh: closed.refresh(closedModel))
+        await closedModel.signInClosed(refresh: closed.refresh(closedModel))
+        closed.account = 7
+        await closedModel.signInClosed(refresh: closed.refresh(closedModel))
+        XCTAssertTrue(closed.wire.paths.isEmpty)
+
+        let left = SignupPage(account: nil, event: try officialEvent())
+        let leftModel = left.open()
+        await leftModel.signUp(refresh: left.refresh(leftModel))
+        leftModel.leave()
+        left.account = 7
+        await leftModel.signInClosed(refresh: left.refresh(leftModel))
+        XCTAssertTrue(left.wire.paths.isEmpty)
+
+        // Left while the event is being read again for the new account.
+        let midway = SignupPage(account: nil, event: try officialEvent())
+        let midwayModel = midway.open()
+        await midwayModel.signUp(refresh: midway.refresh(midwayModel))
+        midway.account = 7
+        midway.duringRead = { midwayModel.leave() }
+        await midwayModel.signInClosed(refresh: midway.refresh(midwayModel))
+        XCTAssertEqual(midway.reads, 1)
+        XCTAssertTrue(midway.wire.paths.isEmpty)
+        XCTAssertFalse(midwayModel.working)
+    }
+
+    /// What a guest read says nothing about this account: the event is read again first.
+    func testSignInOfAPlayerWhoCannotSignUpSendsNothing() async throws {
+        for fields in [#","signed":true"#, #","contractVersion":2,"participation":{"state":"REVOKED"}"#, #","paused":true"#] {
+            let page = SignupPage(account: nil, event: try officialEvent())
+            let model = page.open()
+            await model.signUp(refresh: page.refresh(model))
+            page.account = 7
+            page.event = try officialEvent(fields)
+            await model.signInClosed(refresh: page.refresh(model))
+            XCTAssertEqual(page.reads, 1, fields)
+            XCTAssertTrue(page.wire.paths.isEmpty, fields)
+        }
+        let offline = SignupPage(account: nil, event: try officialEvent())
+        let model = offline.open()
+        await model.signUp(refresh: offline.refresh(model))
+        offline.account = 7
+        offline.readable = false
+        await model.signInClosed(refresh: offline.refresh(model))
+        XCTAssertTrue(offline.wire.paths.isEmpty)
+        XCTAssertEqual(model.note, .reread)
+        XCTAssertEqual(model.step, .ready)
+    }
+
+    func testSafetyNoticeMustBeAgreedFirst() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent(#","safetyNotice":{"title":"夜行安全须知"}"#))
+        let model = page.open()
+        XCTAssertEqual(model.safetyTitle, "夜行安全须知")
+        XCTAssertFalse(model.agreed)
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertTrue(page.wire.paths.isEmpty)
+        XCTAssertEqual(model.note, .safety)
+        XCTAssertEqual(model.step, .ready)
+        model.agreed = true
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertEqual(page.wire.paths, [signupPath])
+        // The next visit asks again.
+        model.leave()
+        XCTAssertFalse(model.agreed)
+    }
+
+    func testClosedEventsAndMerchantsSendNothing() async throws {
+        let cases: [(String, L11LiveCopy)] = [
+            (#","paused":true"#, L11LiveCopy(zh: "活动已暂停", en: "Event paused")),
+            (#","status":5"#, L11LiveCopy(zh: "活动已结束", en: "Event ended")),
+            (#","status":1"#, L11LiveCopy(zh: "报名即将开放", en: "Opens soon"))
+        ]
+        for (fields, copy) in cases {
+            // The last value of a repeated JSON key is not defined, so the status is replaced instead.
+            let json = #"{"id":71,"title":"寻灯""# + (fields.contains("status") ? "" : #","status":2"#) + fields + "}"
+            let event = try JSONDecoder().decode(OfficialEvent.self, from: Data(json.utf8))
+            for signedIn in [false, true] {
+                XCTAssertEqual(L11CheckoutLive.officialAction(event, signedIn: signedIn, merchant: false, canSignUp: true),
+                               .unavailable(copy), fields)
+            }
+            let page = SignupPage(account: 7, event: event)
+            let model = page.open()
+            await model.signUp(refresh: page.refresh(model))
+            XCTAssertTrue(page.wire.paths.isEmpty, fields)
+        }
+        // The merchant mark does not stop a player.
+        let marked = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":71,"title":"寻灯","status":2,"recruitmentBlocked":true}"#.utf8))
+        XCTAssertEqual(L11CheckoutLive.officialAction(marked, signedIn: true, merchant: false, canSignUp: true), .signUp)
+        XCTAssertEqual(L11CheckoutLive.officialAction(marked, signedIn: false, merchant: false, canSignUp: true), .signIn)
+        let merchant = SignupPage(account: 7, event: try officialEvent())
+        merchant.merchant = true
+        let model = merchant.open()
+        await model.signUp(refresh: merchant.refresh(model))
+        XCTAssertTrue(merchant.wire.paths.isEmpty)
+        XCTAssertEqual(L11CheckoutLive.officialAction(merchant.event, signedIn: true, merchant: true, canSignUp: false),
+                       .unavailable(L11LiveCopy(zh: "商家账号不能报名", en: "Merchant accounts can’t sign up")))
+    }
+
+    func testAccountWithoutTheServiceGetsASentenceAndNoButton() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent())
+        page.hasService = false
+        let model = page.open()
+        XCTAssertFalse(model.hasService)
+        guard case .notice = L11CheckoutLive.officialAction(page.event, signedIn: true, merchant: false, canSignUp: model.hasService) else {
+            return XCTFail("Expected a sentence instead of a button")
+        }
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertTrue(page.wire.paths.isEmpty)
+    }
+
+    func testRefusalShowsTheServerSentence() async throws {
+        let page = SignupPage(account: 7, event: try officialEvent())
+        let model = page.open()
+        page.wire.state = "REJECTED"
+        page.wire.message = "报名人数已满"
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertEqual(model.step, .result)
+        XCTAssertEqual(model.flow?.phase, .settled(.rejected, message: "报名人数已满"))
+        XCTAssertEqual(model.flow?.safetyBlocked, false)
+        XCTAssertEqual(page.asked, 0)
+        model.confirmResult()
+        XCTAssertEqual(model.step, .ready)
+
+        page.wire.errorCode = "ORIENT_SAFETY_BLOCKED"
+        await model.signUp(refresh: page.refresh(model))
+        XCTAssertEqual(model.step, .result)
+        XCTAssertEqual(model.flow?.safetyBlocked, true)
+        XCTAssertEqual(page.wire.paths, [signupPath, signupPath])
+    }
+
+    func testProviderIsRegisteredForEveryLiveSession() {
+        let source = (try? String(contentsOfFile: #filePath.replacingOccurrences(of: "Tests/AppUnitTests/QA201LiveEventDetailTests.swift", with: "App/CheinDataLiveRegistry.swift"), encoding: .utf8)) ?? ""
+        if !source.isEmpty { XCTAssertTrue(source.contains("L11CheckoutLiveRegistration.register(session)")) }
+        XCTAssertEqual(L11LiveDetailRoute.pageIDs, ["activity-detail", "official-detail"])
+    }
+}

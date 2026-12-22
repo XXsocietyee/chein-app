@@ -26,3 +26,30 @@ extension L12Copy {
     static let r2DetailFailed = CheinCopy(zh: "参与详情没能打开", en: "Couldn’t open this event")
     static let r2DetailTitle = CheinCopy(zh: "参与详情", en: "Event")
 }
+
+/// Copy for the participation sample records and the states added 12-21 (proto ticketing-a/participation.js
+/// `records`, zzz-r2-1219f.js `participation-list` / `participation-detail`).
+extension L12Copy {
+    static let xmasName = CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol")
+    static let peakName = CheinCopy(zh: "南京路上的四座高峰", en: "Four Peaks of Nanjing Road")
+    static let arkName = CheinCopy(zh: "海上方舟", en: "Ark on the Sea")
+    static let jakcAddress = CheinCopy(zh: "JAKC 静安嘉里中心店北二门（静安区南京西路1515号）", en: "JAKC Jing’an Kerry Centre, North Gate 2 (1515 West Nanjing Rd, Jing’an)")
+    static let nanjingAddress = CheinCopy(zh: "上海市黄浦区南京东路—南京西路", en: "East to West Nanjing Rd, Huangpu, Shanghai")
+    static let tilanqiaoAddress = CheinCopy(zh: "上海市虹口区提篮桥", en: "Tilanqiao, Hongkou, Shanghai")
+    static let jan3 = CheinCopy(zh: "01.03", en: "01.03")
+    static let noDate = CheinCopy(zh: "", en: "")
+    static let refreshingRecords = CheinCopy(zh: "正在更新参与记录", en: "Updating")
+    static let route = CheinCopy(zh: "路线", en: "Route")
+    static let routeStart = CheinCopy(zh: "起点", en: "Start")
+    static let routeFinish = CheinCopy(zh: "终点", en: "Finish")
+    static let xmasStops: [CheinCopy] = [
+        CheinCopy(zh: "静安嘉里中心北二门", en: "JAKC North Gate 2"),
+        CheinCopy(zh: "Assemble", en: "Assemble"),
+        CheinCopy(zh: "静安寺久光步行街", en: "Jing’an Temple Jiuguang Walk"),
+        CheinCopy(zh: "愚园路", en: "Yuyuan Road"),
+        CheinCopy(zh: "CP 静安东门", en: "CP Jing’an East Gate")
+    ]
+    static let xmasGift = CheinCopy(zh: "集齐 5 棵圣诞树兑换千元礼品", en: "Find all 5 trees for a ¥1,000 gift")
+    static let xmasGiftSub = CheinCopy(zh: "不透露具体位置", en: "Locations are secret")
+    static let upcoming = CheinCopy(zh: "未开始", en: "Upcoming")
+}

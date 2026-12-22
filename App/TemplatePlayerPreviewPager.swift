@@ -299,7 +299,7 @@ private struct PlayerPreviewTaskPage: View {
                         .cyText(.display)
                         .foregroundStyle(simulatedActionDone ? CYDS.Tone.success : CYDS.Tone.text2)
                     Text(verbatim: simulatedActionDone
-                         ? (isChinese ? "已模拟拍摄并提交核验" : "Photo captured")
+                         ? (isChinese ? "预览：已拍摄并提交核验" : "Preview: photo captured")
                          : (isChinese ? "对准目标物体或场景拍照打卡" : "Frame the target and capture"))
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text2)
@@ -314,7 +314,7 @@ private struct PlayerPreviewTaskPage: View {
                 }
             } label: {
                 Label {
-                    Text(verbatim: isChinese ? "模拟拍照打卡" : "Simulate Photo Check-in")
+                    Text(verbatim: isChinese ? "预览拍照打卡" : "Preview photo check-in")
                         .cyText(.bodyMedium)
                 } icon: {
                     Image(systemName: "camera.fill")
@@ -359,7 +359,7 @@ private struct PlayerPreviewTaskPage: View {
                 }
             } label: {
                 Label {
-                    Text(verbatim: isChinese ? "模拟完成此玩法" : "Simulate Completion")
+                    Text(verbatim: isChinese ? "预览完成此玩法" : "Preview completion")
                         .cyText(.bodyMedium)
                 } icon: {
                     Image(systemName: TemplateGameplayPickerSheet.symbol(draft.validationMethod))
