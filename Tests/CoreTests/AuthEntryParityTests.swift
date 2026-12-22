@@ -44,12 +44,63 @@ final class UsageConsentPolicyTests: XCTestCase {
     }
 
     func testLaunchGateNeverInterruptsRestoredSessionOrRepeatsAfterDecline() {
-        XCTAssertTrue(UsageConsentGateDecision.showAtLaunch(granted: false, signedIn: false, declinedThisLaunch: false))
-        XCTAssertFalse(UsageConsentGateDecision.showAtLaunch(granted: false, signedIn: true, declinedThisLaunch: false))
-        XCTAssertFalse(UsageConsentGateDecision.showAtLaunch(granted: false, signedIn: false, declinedThisLaunch: true))
-        XCTAssertFalse(UsageConsentGateDecision.showAtLaunch(granted: true, signedIn: false, declinedThisLaunch: false))
+        XCTAssertTrue(UsageConsentGateDecision.showAtLaunch(granted: false, signedIn: false, refused: false))
+        XCTAssertFalse(UsageConsentGateDecision.showAtLaunch(granted: false, signedIn: true, refused: false))
+        XCTAssertFalse(UsageConsentGateDecision.showAtLaunch(granted: false, signedIn: false, refused: true))
+        XCTAssertFalse(UsageConsentGateDecision.showAtLaunch(granted: true, signedIn: false, refused: false))
         XCTAssertTrue(UsageConsentGateDecision.signInRequiresGate(granted: false))
         XCTAssertFalse(UsageConsentGateDecision.signInRequiresGate(granted: true))
+    }
+
+    /// A new policy over the same storage is a relaunch.
+    private func asksAtLaunch(_ storage: MemoryConsentStorage) -> Bool {
+        let policy = UsageConsentPolicy(storage: storage)
+        return UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: false, refused: policy.refused)
+    }
+
+    func testRefusalIsRememberedAcrossRelaunches() throws {
+        let storage = MemoryConsentStorage()
+        XCTAssertTrue(asksAtLaunch(storage)); XCTAssertFalse(UsageConsentPolicy(storage: storage).refused)
+        UsageConsentPolicy(storage: storage).decline()
+        XCTAssertFalse(asksAtLaunch(storage)); XCTAssertFalse(asksAtLaunch(storage))
+        XCTAssertTrue(UsageConsentPolicy(storage: storage).refused); XCTAssertFalse(UsageConsentPolicy(storage: storage).granted)
+        let stored = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(storage.values[UsageConsentPolicy.refusalKey]))
+        XCTAssertEqual(stored, ["privacy_policy": "v2.1", "user_service_agreement": "v2.2"])
+    }
+
+    func testRefusalStillOpensTheGateForSignInAndAgreeingThereClearsIt() throws {
+        let storage = MemoryConsentStorage()
+        UsageConsentPolicy(storage: storage).decline()
+        let relaunched = UsageConsentPolicy(storage: storage)
+        XCTAssertTrue(UsageConsentGateDecision.signInRequiresGate(granted: relaunched.granted))
+        XCTAssertTrue(relaunched.pendingRecords(accountID: 7).isEmpty)
+        try relaunched.agree(agreementChecked: true)
+        XCTAssertFalse(UsageConsentGateDecision.signInRequiresGate(granted: relaunched.granted))
+        XCTAssertTrue(relaunched.granted); XCTAssertFalse(relaunched.refused)
+        XCTAssertNil(storage.values[UsageConsentPolicy.refusalKey]); XCTAssertFalse(asksAtLaunch(storage))
+    }
+
+    func testWithdrawingAfterAgreeingIsRememberedAsARefusal() throws {
+        let storage = MemoryConsentStorage(); let policy = UsageConsentPolicy(storage: storage)
+        try policy.agree(agreementChecked: true)
+        XCTAssertFalse(asksAtLaunch(storage))
+        policy.decline()
+        XCTAssertFalse(policy.granted); XCTAssertTrue(policy.refused)
+        XCTAssertFalse(asksAtLaunch(storage))
+        XCTAssertTrue(UsageConsentGateDecision.signInRequiresGate(granted: policy.granted))
+    }
+
+    func testNewVersionOfEitherDocumentAsksOnceMoreAfterARefusal() throws {
+        for old in [["privacy_policy": "v2.0", "user_service_agreement": "v2.2"], ["privacy_policy": "v2.1", "user_service_agreement": "v2.1"]] {
+            let storage = MemoryConsentStorage()
+            storage.values[UsageConsentPolicy.refusalKey] = try JSONEncoder().encode(old)
+            XCTAssertFalse(UsageConsentPolicy(storage: storage).refused); XCTAssertTrue(asksAtLaunch(storage))
+            UsageConsentPolicy(storage: storage).decline()
+            XCTAssertFalse(asksAtLaunch(storage))
+        }
+        let unreadable = MemoryConsentStorage()
+        unreadable.values[UsageConsentPolicy.refusalKey] = Data("not json".utf8)
+        XCTAssertTrue(asksAtLaunch(unreadable))
     }
 
     func testPendingRecordsKeepStableRequestIDsAcrossRelaunchUntilExactEcho() throws {

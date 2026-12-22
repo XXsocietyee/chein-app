@@ -345,7 +345,11 @@ struct L17MyProjects: View {
         let prefixes = ["live-on-", "live-market-on-", "live-market-review-", "live-market-none-", "confirm-delete-template-", "confirm-withdraw-", "confirm-off-", "confirm-cancel-", "confirm-delete-", "market-off-", "confirm-save-"]
         guard let prefix = prefixes.first(where: { dialogID.hasPrefix($0) }) else { return false }
         let projectID = String(dialogID.dropFirst(prefix.count))
-        guard let ref = L17LiveCache.projectRefs[projectID] else { return false }
+        guard let ref = L17LiveCache.projectRefs[projectID] else {
+            // Live with no server ref: never fall through to the local sample write and its success banner.
+            session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            return true
+        }
         let action: L17LiveProjectAction?
         switch prefix {
         case "live-on-": action = .setOnline(kind: ref.kind, id: ref.id, online: true)
@@ -930,6 +934,8 @@ struct L17ProjectDetail: View {
     private var liveMode: Bool { liveRef != nil && L17Live.isLive }
 
     private var phase: String {
+        // Live with a prototype id (no server row): never draw the sample project as the player's own.
+        if L17Live.isLive, !liveMode, ["normal", "review", "rejected", "draft"].contains(session.pageState) { return "no-permission" }
         guard liveMode, ["normal", "review", "rejected", "draft"].contains(session.pageState) else { return session.pageState }
         return livePhase == "normal" ? session.pageState : livePhase
     }

@@ -3,7 +3,8 @@ import Foundation
 /// Mini-program app.js + utils/compliance/usage-consent.js: before sign-in the user sees a
 /// privacy gate (暂不同意 / 同意并继续) with an unchecked agreement checkbox. Agreeing stores
 /// the document versions locally; declining keeps guest browsing without any sign-in.
-/// A version bump makes the stored choice stale, so the gate shows again.
+/// A version bump makes the stored choice stale, so the gate shows again. A refusal is stored the same way:
+/// later launches stay quiet until a document version changes or the person opens the gate by signing in.
 public enum UsageConsentDocument: String, CaseIterable, Codable {
     case privacyPolicy = "privacy_policy"
     case userServiceAgreement = "user_service_agreement"
@@ -47,6 +48,7 @@ public struct UsageConsentRecordRequest: Equatable {
 
 public final class UsageConsentPolicy {
     static let choiceKey = "questify.usageConsent.choice.v1"
+    static let refusalKey = "questify.usageConsent.refusal.v1"
     static func pendingKey(accountID: Int) -> String { "questify.usageConsent.pending.v1." + String(accountID) }
 
     /// Live recording goes through /api/compliance/consents, which is not on the reviewed
@@ -59,25 +61,36 @@ public final class UsageConsentPolicy {
         self.storage = storage; self.makeRequestID = makeRequestID
     }
 
-    private var storedChoice: [String: String]? {
-        guard let data = storage.data(forKey: Self.choiceKey) else { return nil }
-        return try? JSONDecoder().decode([String: String].self, from: data)
+    /// True when the versions stored under `key` are exactly the current ones.
+    private func matchesCurrentVersions(_ key: String) -> Bool {
+        guard let data = storage.data(forKey: key),
+              let stored = try? JSONDecoder().decode([String: String].self, from: data) else { return false }
+        return UsageConsentDocument.allCases.allSatisfy { stored[$0.rawValue] == $0.currentVersion }
+    }
+
+    private func storeCurrentVersions(_ key: String) {
+        let versions = Dictionary(uniqueKeysWithValues: UsageConsentDocument.allCases.map { ($0.rawValue, $0.currentVersion) })
+        storage.set(try? JSONEncoder().encode(versions), forKey: key)
     }
 
     /// Granted only when every current document version matches what was agreed.
-    public var granted: Bool {
-        guard let choice = storedChoice else { return false }
-        return UsageConsentDocument.allCases.allSatisfy { choice[$0.rawValue] == $0.currentVersion }
-    }
+    public var granted: Bool { matchesCurrentVersions(Self.choiceKey) }
+
+    /// Refused (or withdrawn) for the current document versions. A new version of either document clears it.
+    public var refused: Bool { !granted && matchesCurrentVersions(Self.refusalKey) }
 
     public func agree(agreementChecked: Bool) throws {
         guard agreementChecked else { throw UsageConsentFailure.agreementNotChecked }
-        let choice = Dictionary(uniqueKeysWithValues: UsageConsentDocument.allCases.map { ($0.rawValue, $0.currentVersion) })
-        storage.set(try? JSONEncoder().encode(choice), forKey: Self.choiceKey)
+        storeCurrentVersions(Self.choiceKey)
+        storage.set(nil, forKey: Self.refusalKey)
     }
 
     /// Mini-program declineUsageConsent removes the stored choice; browsing stays available.
-    public func decline() { storage.set(nil, forKey: Self.choiceKey) }
+    /// The refused versions are kept on this device, so the launch gate does not ask again. Withdrawing in Settings is the same.
+    public func decline() {
+        storage.set(nil, forKey: Self.choiceKey)
+        storeCurrentVersions(Self.refusalKey)
+    }
 
     /// Records still owed to the server for this account. Request IDs persist per account and
     /// document, so a lost response is retried with the same ID instead of a new record.
@@ -114,10 +127,10 @@ public final class UsageConsentPolicy {
 }
 
 /// Decides whether the launch gate is shown. Signed-in restorations are not interrupted;
-/// declining once keeps the gate closed until the next launch or an explicit sign-in attempt.
+/// a refusal keeps the gate closed until a document version changes or an explicit sign-in attempt.
 public enum UsageConsentGateDecision {
-    public static func showAtLaunch(granted: Bool, signedIn: Bool, declinedThisLaunch: Bool) -> Bool {
-        !granted && !signedIn && !declinedThisLaunch
+    public static func showAtLaunch(granted: Bool, signedIn: Bool, refused: Bool) -> Bool {
+        !granted && !signedIn && !refused
     }
     public static func signInRequiresGate(granted: Bool) -> Bool { !granted }
 }

@@ -346,13 +346,16 @@ final class PWaveCoreTests: XCTestCase {
     }
 
     func testProductionEndpointsAreRefusedAndSendNothing() throws {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let wire = Wire()
         let hosts = [
             "https://cn-gateway.chengyinhub.com",
             "https://us-gateway.chengyinhub.com",
             "https://www.chengyinhub.com",
             "https://api.chengyinhub.cn",
-            "https://47.103.124.64"
+            "https://203.0.113.77"
         ]
         for host in hosts {
             XCTAssertThrowsError(try makeReader(wire, granted: [.battleReport], url: host))

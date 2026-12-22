@@ -420,70 +420,7 @@ public struct TopicPostPurchaseRevealView: View {
 
 // MARK: - R7-PC-B2-2: Contact Host Button
 
-public struct MerchantJoinContactHostButton: View {
-    public let isBusy: Bool
-    public var onTap: () -> Void
-
-    public init(isBusy: Bool = false, onTap: @escaping () -> Void) {
-        self.isBusy = isBusy
-        self.onTap = onTap
-    }
-
-    public var body: some View {
-        Button(action: onTap) {
-            HStack {
-                if isBusy { ProgressView() }
-                Label("merchantJoin.contactHost", systemImage: "message")
-                    .cyText(.bodyMedium)
-            }
-        }
-        .buttonStyle(.cy(.secondary, fullWidth: false))
-        .disabled(isBusy)
-    }
-}
-
 // MARK: - R7-PC-B1-22: Share Poster Card
-
-public struct TopicSharePosterCardView: View {
-    public let coverURL: String?
-    public let topicName: String
-    public let subtitle: String?
-    public let shareURLString: String
-
-    public init(coverURL: String?, topicName: String, subtitle: String? = nil, shareURLString: String) {
-        self.coverURL = coverURL
-        self.topicName = topicName
-        self.subtitle = subtitle
-        self.shareURLString = shareURLString
-    }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
-            if let coverURL, !coverURL.isEmpty {
-                CYCachedAsyncImage(coverURL, role: .cover)
-                    .frame(height: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-            }
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(topicName)
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYColor.textPrimary)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textSecondary)
-                    }
-                }
-                Spacer()
-                TopicShareScanMark(shareURLString: shareURLString)
-            }
-        }
-        .padding(CYSpacing.md)
-        .background(CYColor.bgElevated)
-        .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-    }
-}
 
 /// Local QR of the topic https link. The mini-program `cy-share-card` kind `theme` loads a WeChat code
 /// from `/api/topic/share-code`; that image is not drawn here.

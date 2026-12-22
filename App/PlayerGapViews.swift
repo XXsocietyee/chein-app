@@ -387,7 +387,9 @@ struct TeamTrailSection: View {
     /// G8 tools_popups #25 (MP index.js:5875-5889): closing the sheet without 开始 decides nothing, so it asks again.
     @State private var consentDecided = false
     /// L01-039: never upload for a player who has not decided, even when the server's default says share.
-    private var recording: Bool { scenePhase == .active && model?.canRun == true && model?.needsConsent == false }
+    private var recording: Bool { scenePhase == .active && !left && model?.canRun == true && model?.needsConsent == false }
+    /// O5: the player left the team; nothing more is uploaded from this section.
+    @State private var left = false
 
     var body: some View {
         Group {
@@ -403,6 +405,16 @@ struct TeamTrailSection: View {
                         if !TeamTrailForegroundRecorder.isAuthorized {
                             Text("playerGap.trail.needsLocation").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                         }
+                        if model.showsSharingIndicator {
+                            // O9: visible while anything is recorded or shared; minutes left until it ends by itself.
+                            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                                Label {
+                                    Text("playerGap.trail.sharingArea \(Int(((model.remaining() ?? 0) / 60).rounded(.up)))")
+                                } icon: { Image(systemName: "location.fill") }
+                                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            }
+                            .accessibilityIdentifier("gap.trail.sharingIndicator")
+                        }
                         ForEach(model.teams) { team in
                             HStack {
                                 Text(verbatim: team.initial.isEmpty ? team.name : team.initial).cyText(.label)
@@ -414,7 +426,7 @@ struct TeamTrailSection: View {
                         Button("playerGap.trail.stop") { Task { await model.consent(false) } }
                             .buttonStyle(CYPillButtonStyle(style: .tertiary))
                     } else {
-                        Button("playerGap.trail.start") { Task { await model.consent(true) } }
+                        Button("playerGap.trail.start") { Task { if await UsageConsentLocationGate.ensure() { await model.consent(true) } } }
                             .buttonStyle(CYPillButtonStyle(style: .secondary))
                     }
                 }
@@ -422,13 +434,16 @@ struct TeamTrailSection: View {
         }
         .task(id: activityID) {
             guard activityID > 0, let service = service else { model = nil; return }
-            let trail = TeamTrailModel(service: service, activityID: activityID)
+            let trail = TeamTrailModel(service: service, activityID: activityID, access: { TeamTrailForegroundRecorder.access })
             model = trail
             await trail.load()
             var wait = TeamTrailModel.interval
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled, trail.canRun, !trail.needsConsent, scenePhase == .active, TeamTrailForegroundRecorder.isAuthorized else { continue }
+                // O9: no isAuthorized guard here — a revoked permission or an expiry must reach `tick`, which ends
+                // sharing and revokes on the server; `wantsTick` also keeps a pending revoke retrying.
+                // O5: nothing more after leaving the team (leaving calls `finish()`).
+                guard !Task.isCancelled, !left, trail.wantsTick, !trail.needsConsent, scenePhase == .active else { continue }
                 let ok = await trail.tick(points: recorder.points, done: done())
                 wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
             }
@@ -449,8 +464,21 @@ struct TeamTrailSection: View {
             if let model { consentSheet(model) }
         }
         .onChange(of: recording, initial: true) { _, on in if on { recorder.start() } else { recorder.stop() } }
+        .onChange(of: model?.purgeGeneration ?? 0) { _, _ in recorder.stop() }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings with location turned off: stop sharing now, not on the next 12 s tick.
+            guard phase == .active, let model, model.canRun, !TeamTrailForegroundRecorder.isAuthorized else { return }
+            recorder.stop()
+            Task { await model.stopSharing(.permissionRevoked) }
+        }
         .onChange(of: model?.state.share == true ? (model?.teams ?? []) : [], initial: true) { _, teams in teamsSink?(teams) }
         .onDisappear {
+            recorder.stop()
+            if let model { Task { await model.finish() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cheinTeamLeft)) { _ in
+            guard !left else { return }
+            left = true
             recorder.stop()
             if let model { Task { await model.finish() } }
         }
@@ -474,7 +502,10 @@ struct TeamTrailSection: View {
                 Button {
                     consentDecided = true
                     consentShown = false
-                    Task { await model.consent(share) }
+                    Task {
+                        if share, await !UsageConsentLocationGate.ensure() { return }
+                        await model.consent(share)
+                    }
                 } label: {
                     Text("playerGap.trail.confirm")
                 }

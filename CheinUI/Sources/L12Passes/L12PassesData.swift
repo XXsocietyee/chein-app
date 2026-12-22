@@ -443,7 +443,7 @@ struct L12Cover: View {
 
     var body: some View {
         if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
-            AsyncImage(url: url) { phase in
+            CheinAsyncImage(url: url) { phase in
                 if let image = phase.image {
                     Color.clear.overlay {
                         image.resizable().aspectRatio(contentMode: .fill)

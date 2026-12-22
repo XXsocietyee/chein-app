@@ -137,7 +137,9 @@ struct L19Stage: View {
         switch model.pageID {
         case "play-session":
             Group {
-                if model.livePlayGated {
+                if let recovery = L19Recovery.of(model.state) {
+                    L19PlayRecoveryView(recovery: recovery)
+                } else if model.livePlayGated {
                     L19LivePlayGate()
                 } else if model.liveRun {
                     L19LivePlay()
@@ -145,10 +147,22 @@ struct L19Stage: View {
                     L19GameShell()
                 }
             }
-            .task(id: model.routeParams) { await model.loadLivePlay() }
-        case "monopoly", "city-fog", "orienteering":
-            if model.localGameAllowed {
-                L19GameShell()
+            .task(id: model.routeParams) {
+                // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
+                if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
+                    await model.resumeLive(.relaunch)
+                } else {
+                    await model.loadLivePlay()
+                }
+            }
+            .modifier(L19ScenePhaseResume())
+        case "monopoly", "city-fog", "orienteering", "orient-world":
+            if model.state == L19Recovery.web.rawValue {
+                L19PlayRecoveryView(recovery: .web)
+            } else if model.cityGameAllowed {
+                // A new gate per page: an answer for one game never counts for the next one in the same stage.
+                L19LanguageNoticeGate { L19GameShell() }
+                    .id(model.pageID)
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -157,8 +171,7 @@ struct L19Stage: View {
             L19PlayNavPage()
         case "theme-picker":
             L19ThemePicker()
-        case "orient-world":
-            L19ThemePicker(world: true)
+                .cheinPerfOpen(.themePicker)
         case "theme-editor":
             L19ThemeEditor()
         case "xmas-intro":
