@@ -161,10 +161,49 @@ public extension QuestWidgetStore {
         else { defaults.removeObject(forKey: pendingRouteKey) }
     }
 
+    /// Every stored value that came from an account, with the widget that shows it. A new section goes here too,
+    /// or it outlives sign-out.
+    static var accountSections: [(key: String, kind: String)] {
+        [(eventKey, QuestWidgetBoard.eventKind), (roamDaysKey, QuestWidgetBoard.roamStreakKind),
+         (cityProgressKey, QuestWidgetBoard.cityProgressKind), (communityKey, QuestWidgetBoard.communityKind),
+         (snapshotKey, nextStopKind)]
+    }
+
+    /// Removes them all, and a page a control parked. Returns the kinds that lost a value, for the widget reload.
+    static func clearAccountValues() -> [String] {
+        guard let defaults = sharedDefaults() else { return [] }
+        return clearAccountValues(in: defaults)
+    }
+
+    internal static func clearAccountValues(in defaults: UserDefaults) -> [String] {
+        defaults.removeObject(forKey: pendingRouteKey)
+        let stored = accountSections.filter { defaults.object(forKey: $0.key) != nil }
+        for section in stored { defaults.removeObject(forKey: section.key) }
+        return stored.map(\.kind)
+    }
+
     /// Returns and clears the parked page path.
     static func takePendingRoute() -> String? {
         guard let defaults = sharedDefaults(), let path = defaults.string(forKey: pendingRouteKey) else { return nil }
         defaults.removeObject(forKey: pendingRouteKey)
         return path.isEmpty ? nil : path
+    }
+}
+
+/// Whose values the widgets hold: one account, or the guest. Kept in the app's own defaults, never in the App Group,
+/// so the widget process still sees no account id. Stored, not only in memory: a login that expired while the app was
+/// closed must not hand its widgets to whoever signs in next.
+public enum QuestWidgetOwner {
+    static let key = "questWidget.owner"
+    static let guest = "guest"
+
+    /// Records the new owner. True when it is not the recorded one, so the stored values must go. An install that
+    /// recorded no owner yet counts as a change: its values may be mixed from several accounts.
+    public static func change(to accountID: Int?, namespace: String, defaults: UserDefaults) -> Bool {
+        let next: String
+        if let accountID, accountID > 0 { next = "\(namespace)#\(accountID)" } else { next = guest }
+        guard defaults.string(forKey: key) != next else { return false }
+        defaults.set(next, forKey: key)
+        return true
     }
 }
