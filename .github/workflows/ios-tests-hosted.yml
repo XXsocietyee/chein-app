@@ -194,10 +194,12 @@ jobs:
       contents: read
     container:
       image: swift:6.3.3-noble@sha256:d537278870c89bf370127584b7953f11885b9255b64970e681f7473a7cebfbc6
+    defaults:
+      run:
+        shell: bash
     env:
       SCHEME: QuestifyCoreTests-Linux
       SWIFT_IMAGE: swift-6.3.3-noble
-      ENTRY: .build/linux-entry/QuestifyCoreLinuxMain.swift
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -209,11 +211,14 @@ jobs:
           nproc; free -g
       - name: Restore .build
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        # One entry per Swift image and manifest (no SHA in the key): about 2.5 GB, so it must not
+        # push the Mac DerivedData caches out of the repository's 10 GB. The 0.9 GB runner binary is left out.
         with:
-          path: .build
-          key: core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          path: |
+            .build
+            !.build/**/QuestifyCoreLinuxTestRunner
+          key: core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift') }}
           restore-keys: |
-            core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift') }}-
             core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-
       - name: swift build (Debug)
         id: build
@@ -221,30 +226,32 @@ jobs:
           set +e
           mkdir -p results logs
           start=$(date +%s)
-          # Pass 1 builds Core and the tests and lets SwiftPM write its test list. That list does not
-          # compile for @MainActor classes with sync and async tests (Swift 6.3 on Linux), so pass 1
-          # ends red there; the script turns the list into an entry point and pass 2 links with it.
+          # Pass 1: Core and the tests as usual. SwiftPM then writes its XCTest list, which does not
+          # compile for @MainActor classes with sync and async tests (Swift 6.3 on Linux), so this
+          # pass ends red at that one generated file. Real compile errors show up here.
           swift build --package-path . -c debug --build-tests 2>&1 | tee "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Build complete)'
-          if ! python3 Tests/LinuxShims/make_linux_test_entry.py .build "$ENTRY" >> "logs/$SCHEME-build.log" 2>&1; then
+          # The script turns SwiftPM's list into the runner's entry point (no test added or dropped).
+          if ! python3 Tests/LinuxShims/make_linux_test_entry.py .build Tests/LinuxShims/Runner >> "logs/$SCHEME-build.log" 2>&1; then
             tail -n 60 "logs/$SCHEME-build.log"; exit 1
           fi
-          swift build --package-path . -c debug --build-tests --experimental-test-entry-point-path "$ENTRY" 2>&1 | tee -a "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Build complete)'
+          tail -n 1 "logs/$SCHEME-build.log"
+          # Pass 2: same sources, tests as a library plus the runner executable.
+          QUESTIFY_LINUX_TEST_RUNNER=1 swift build --package-path . -c debug --product QuestifyCoreLinuxTestRunner 2>&1 \
+            | tee -a "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Build of product|complete)'
           status=${PIPESTATUS[0]}
           echo "build seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
-          tail -n 40 "logs/$SCHEME-build.log"
+          [ "$status" = 0 ] || tail -n 60 "logs/$SCHEME-build.log"
           exit "$status"
-      - name: swift test (Debug)
+      - name: Run tests (one process per class, parallel)
         run: |
-          set +e
           start=$(date +%s)
-          swift test --package-path . -c debug --skip-build --parallel \
-            --experimental-test-entry-point-path "$ENTRY" \
-            --xunit-output "results/$SCHEME.xml" \
-            2>&1 | tee "logs/$SCHEME.log" | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|failed \(|Executed [0-9]+ tests)'
+          python3 Tests/LinuxShims/run_linux_tests.py .build/debug/QuestifyCoreLinuxTestRunner Tests/LinuxShims/Runner/tests.json \
+            "results/$SCHEME.xml" "logs/$SCHEME.log" | tee "logs/$SCHEME-failures.txt"
           echo "test seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
-          tail -n 40 "logs/$SCHEME.log"
           # Green when nothing outside Tests/LinuxShims/linux-known-failures.txt fails.
-          python3 Tests/LinuxShims/check_known_failures.py "results/$SCHEME.xml" "logs/$SCHEME.log" Tests/LinuxShims/linux-known-failures.txt
+          python3 Tests/LinuxShims/check_known_failures.py "results/$SCHEME.xml" "logs/$SCHEME.log" Tests/LinuxShims/linux-known-failures.txt \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"
       - name: Summary
         if: always()
         run: |
@@ -259,6 +266,7 @@ jobs:
             results/${{ env.SCHEME }}.xml
             logs/${{ env.SCHEME }}.log
             logs/${{ env.SCHEME }}-build.log
+            logs/${{ env.SCHEME }}-failures.txt
           retention-days: 14
           if-no-files-found: ignore
 

@@ -31,10 +31,15 @@ case_re = re.compile(r"^Test Case '(\w+)\.(\w+)' (started at|passed|failed|skipp
 err_re = re.compile(r'^(.*?:\d+): error: (\w+)\.(\w+) : (.*)$', re.M)
 
 
+# Apple's xctest sets this for every test process; Core (W8Text) reads it to know it runs under
+# XCTest. On Linux nothing sets it and NSClassFromString("XCTestCase") is nil, so set it here.
+ENV = dict(os.environ, XCTestConfigurationFilePath='/dev/null')
+
+
 def run(filter_name):
     start = time.time()
     try:
-        p = subprocess.run([args.runner, filter_name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        p = subprocess.run([args.runner, filter_name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=ENV,
                            timeout=args.timeout, text=True, errors='replace')
         return p.returncode, p.stdout, time.time() - start, False
     except subprocess.TimeoutExpired as e:
@@ -74,14 +79,17 @@ def run_class(cls):
                 why = 'timed out' if timed_out else f'process ended with {"signal " + str(-code) if code and code < 0 else "exit " + str(code)}'
                 tail = '\n'.join(out.strip().splitlines()[-8:])
                 record[victim] = ('failed', 0.0, f'{why} while this test ran\n{tail}')
+        if single and pending[0] not in record:
+            record[pending[0]] = ('failed', 0.0, f'no result from XCTest for this test (exit {code})')
         pending = [n for n in pending if n not in record]
         if not pending:
             break
-        if not died:
+        if not died and not single:
             # Exit 0/1 but some tests never reported: count them as failed (no result is not a pass).
             for n in pending:
                 record[n] = ('failed', 0.0, 'no result from XCTest for this test')
             break
+        # After a crash, the rest of the class runs one test per process.
         single = True
         filt = f'{MODULE}.{cls}/{pending[0]}'
     return cls, record, ''.join(logs)
