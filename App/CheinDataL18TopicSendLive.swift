@@ -116,7 +116,7 @@ extension L18PublishLive {
             guard let target = await l18Target(session, topicID: topicID) else { return .failed }
             await l18ContinueIfAcknowledged(target)
             guard let baseline = target.snapshot, !target.isReadOnly, !target.isLocked else { return .failed }
-            var wire: ProjectEditDraft = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session)
+            guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else { return .failed }
             Self.l18Dates(&wire, keepRecruitDeadline: baseline.isServerDraft != true)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             guard l18SaveLocal(wire, on: target) else { return .failed }
@@ -136,7 +136,7 @@ extension L18PublishLive {
         // topicID nil = the page starts a new route; an earlier acknowledged one stays on the server.
         if editor.state == .acknowledged { _ = editor.startNextNewTopic() }
         guard let baseline = editor.snapshot else { return .failed }
-        var wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session)
+        guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else { return .failed }
         Self.l18Dates(&wire)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         guard l18SaveLocal(wire, on: editor) else { return .failed }
@@ -193,7 +193,9 @@ extension L18PublishLive {
             guard let baseline = editor.snapshot else {
                 return .failed(step: .draft, topicID: nil, network: false, message: Self.l18Text(editor.messageKey))
             }
-            var wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session)
+            guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else {
+                return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
+            }
             Self.l18Dates(&wire)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             // Publishable before a cloud draft is created for it (the server refuses one without a cover).
@@ -238,7 +240,9 @@ extension L18PublishLive {
         let isDraft: Bool = baseline.isServerDraft == true
         // a. The change. Right after the create the stored draft already is the page's draft.
         if !justCreated {
-            var wire: ProjectEditDraft = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session)
+            guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else {
+                return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
+            }
             Self.l18Dates(&wire, keepRecruitDeadline: !isDraft)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             _ = l18SaveLocal(wire, on: target)
@@ -478,7 +482,7 @@ extension L18PublishLive {
     func l18KeepPage(_ draft: L18TopicDraft, page: Data, onCloudDraft topicID: Int, session: AppSession) async {
         guard let target = await l18Target(session, topicID: topicID), let baseline = target.snapshot, !target.isLocked else { return }
         l18Remember(draft, topicID: topicID, stored: baseline.draft, session: session)
-        var wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: target, session: session)
+        guard var wire = await l18Wire(draft, baseline: baseline, coordinator: target, session: session) else { return }
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         _ = l18SaveLocal(wire, on: target)
     }
@@ -488,9 +492,9 @@ extension L18PublishLive {
     /// tickets keep their server ids. `loaded` is the page's own echo of an opened route; for the cloud draft the page
     /// created, the stored draft read back in the page's shape stands in for it.
     func l18Compose(_ draft: L18TopicDraft, loaded: L18TopicDraft?, baseline: ProjectEditSnapshot,
-                    coordinator: ProjectEditCoordinator, session: AppSession) async -> ProjectEditDraft {
+                    coordinator: ProjectEditCoordinator, session: AppSession) async -> ProjectEditDraft? {
         let keyed: L18TopicDraft = Self.l18Rekeyed(draft, baseline.topicID.map { l18Rows(topicID: $0, session: session) } ?? [:])
-        let fresh: ProjectEditDraft = await l18Wire(keyed, baseline: baseline, coordinator: coordinator, session: session)
+        guard let fresh = await l18Wire(keyed, baseline: baseline, coordinator: coordinator, session: session) else { return nil }
         let reference: L18TopicDraft = loaded ?? Self.l18Draft(from: baseline.draft)
         return Self.l18Merge(page: keyed, loaded: reference, baseline: baseline.draft, fresh: fresh)
     }

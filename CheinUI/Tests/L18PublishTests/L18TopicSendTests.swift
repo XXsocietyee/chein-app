@@ -255,10 +255,12 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicSend.topicID(["name": "城市"]) == nil)
 }
 
-@Test func countryIsReadFromTheDraftWhenItHasOne() {
-    // Without `L18TopicDraft.countryCode` (added by the route-content work) there is no country: the call is skipped.
-    let code = L18TopicSend.countryCode(of: topicSendDraft())
-    #expect(code == nil || code?.count == 2 || code == "")
+@Test func theRouteCountryComesFromThePlacesThenTheStorefront() {
+    var draft = topicSendDraft()
+    #expect(L18TopicSend.countryCode(of: draft, storefront: nil) == nil)
+    #expect(L18TopicSend.countryCode(of: draft, storefront: "US") == "US")
+    draft.chapters[0].stops[0].countryCode = "US"
+    #expect(L18TopicSend.countryCode(of: draft, storefront: "CN") == "US")
 }
 
 // MARK: words match what happened

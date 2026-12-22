@@ -186,13 +186,11 @@ enum L18TopicSend {
         return value
     }
 
-    /// The draft's country (`L18TopicDraft.countryCode`, added by the route-content work). Read by name so this
-    /// file builds with and without that field; nil until it exists.
-    static func countryCode(of draft: L18TopicDraft) -> String? {
-        for child in Mirror(reflecting: draft).children where child.label == "countryCode" {
-            if let value = child.value as? String { return value }
-        }
-        return nil
+    /// The route's one country for `place-country`: the picked places' country, else the account's storefront
+    /// (`L18TopicPass.country`, the same rule that makes a route a pass route). Nil when neither is known.
+    static func countryCode(of draft: L18TopicDraft, storefront: String?) -> String? {
+        let codes: [String] = draft.chapters.flatMap { chapter in chapter.stops.compactMap { $0.countryCode } }
+        return L18TopicPass.country(placeCodes: codes, storefront: storefront)
     }
 
     /// The words after 保存草稿: they say where the draft is now, never the cloud when only the device has it.
@@ -381,7 +379,7 @@ enum L18TopicSend {
 
     func send(_ draft: L18TopicDraft, form: TopicEditorScreen.Draft) async -> L18TopicSendResult {
         guard writable else { return .readOnly }
-        let result = await data.l18SendTopic(draft, page: L18TopicForm.archive(form), countryCode: L18TopicSend.countryCode(of: draft),
+        let result = await data.l18SendTopic(draft, page: L18TopicForm.archive(form), countryCode: L18TopicSend.countryCode(of: draft, storefront: data.l18StorefrontCountry),
                                              topicID: topicID, loaded: loaded)
         switch result {
         case .sent(let value, let id):
