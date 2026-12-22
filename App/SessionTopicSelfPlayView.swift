@@ -36,6 +36,8 @@ import SwiftUI
                 .id(session.sessionRevision)
                 .onAppear {
                     flow.ticketAttribution = ticketSource?.topicID == topic.id ? ticketSource : nil
+                    // r17 L12: a server-lowered price is reviewed before paying only where purchases are on (off on iOS).
+                    flow.reviewsLoweredPrice = MPCommerceGate.purchasesEnabled
                     flow.onUsage = { [weak session, id = topic.id] in session?.recordUsage(.checkout($0, topicID: id)) }
                     if !countedOpen { countedOpen = true; session.recordUsage(.checkoutOpened(topicID: topic.id)) }
                 }

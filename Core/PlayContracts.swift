@@ -378,6 +378,11 @@ public struct PlayNodesResult: Decodable, Equatable {
     public let perkOnly: Bool?
     /// mp-journey-b r3: MP `d.puzzlePersonalBest` (finish grid 解谜分 · 个人最佳). Lenient: a bad value is nil, never a failed route.
     public let puzzlePersonalBest: Int?
+    /// r17 D8: activity run may play until this server time (activity end, or end + grace when the run began before
+    /// the end). Kept verbatim; only `PlayEndCountdown` reads it. Self-play and old servers leave it nil.
+    public let playUntil: String?
+    /// r17 D8: the activity has ended and this run is inside its grace period.
+    public let playUntilInGrace: Bool?
     private enum CodingKeys: String, CodingKey {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
@@ -385,6 +390,7 @@ public struct PlayNodesResult: Decodable, Equatable {
         case look
         case lookJSON = "look_json"
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly, puzzlePersonalBest
+        case playUntil, playUntilInGrace
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -422,6 +428,8 @@ public struct PlayNodesResult: Decodable, Equatable {
         altStations = PlayAltStation.unique(from: (try? c.decodeIfPresent(PlayWireValue.self, forKey: .altStations)) ?? nil)
         perkOnly = (try? c.decodeIfPresent(Bool.self, forKey: .perkOnly)) ?? nil
         puzzlePersonalBest = (try? c.playInt(.puzzlePersonalBest)) ?? nil
+        playUntil = (try? c.decodeIfPresent(String.self, forKey: .playUntil)) ?? nil
+        playUntilInGrace = (try? c.decodeIfPresent(Bool.self, forKey: .playUntilInGrace)) ?? nil
         guard Set(nodes.map(\.id)).count == nodes.count, Set(chapters.map(\.id)).count == chapters.count,
               total.map({ $0 >= 0 }) ?? true, doneCount.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
     }

@@ -1336,6 +1336,7 @@ struct PlayThemeMusicKey: Equatable {
             castEnding: castModel?.config.map { AnyView(CastEndingSection(config: $0, result: CastEndingResult(raw: model.castPayload))) },
             journalRows: snapshot.map(PlayJournal.rows(in:)),
             journalAttributes: snapshot.map(PlayJournal.attributes(in:)) ?? [],
+            finishLoop: finishLoop, routeDestination: finishRouteDestination,
             onClose: { finishScreen = false })
     }
     /// Design pass roam (P8): the badge collection for the first badge this run awarded, through the same
@@ -1343,6 +1344,11 @@ struct PlayThemeMusicKey: Equatable {
     private var cityCollectionDestination: AnyView? {
         guard let reward = model.reward, let target = PlayRewardBadgeTarget.targets(in: reward).first else { return nil }
         return rewardCollectionDestination?(target)
+    }
+    /// r17 L12: finish loop from the finish report read (completed runs only).
+    private var finishLoop: PostGameFinishLoop? {
+        if case .ready(let report)? = finishReport?.phase { return report.finishLoop }
+        return nil
     }
     private var cityReportDestination: AnyView? {
         guard mpParity.journeyReport != nil, let snapshot = model.snapshot else { return nil }
@@ -1479,6 +1485,9 @@ struct PlayThemeMusicKey: Equatable {
                 } icon: { Image(systemName: "timer").accessibilityHidden(true) }
                 .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.sm)
                 .cyGlass(in: Capsule())
+                if let result = model.snapshot?.result, result.selfPlay != true {
+                    PlayEndCountdownCapsule(until: PlayEndCountdown.date(result.playUntil), inGrace: result.playUntilInGrace == true)
+                }
                 Spacer(minLength: CYSpacing.sm)
                 if !model.unresolved, model.interactionContext != nil, let snapshot = model.snapshot,
                    PlayRouteMapPresentation(snapshot: snapshot) != nil {
@@ -1676,7 +1685,8 @@ struct PlayThemeMusicKey: Equatable {
                                         text: appLocalized("medalScreen.record.more \(score - best)", locale: locale), tag: "BEST")
         }
         CYMedalScreen(items: shown, title: title, subtitle: subtitle, stats: stats, record: record,
-                      shareText: (topic.map { appLocalized("medalScreen.shareText \($0)", locale: locale) } ?? appLocalized("medalScreen.shareFallback", locale: locale)) /* MP play-menu-share.js:11 */,
+                      // r17 L12: the spoiler-free grid text is the share text when the server sent one (sharing grants nothing).
+                      shareText: finishLoop?.grid?.text ?? (topic.map { appLocalized("medalScreen.shareText \($0)", locale: locale) } ?? appLocalized("medalScreen.shareFallback", locale: locale)) /* MP play-menu-share.js:11 */,
                       shareURL: Self.finishShareURL(snapshot),
                       secondaryTitle: "medalScreen.records",
                       onSecondary: NativeR2Flags.cityOrientation ? { finishMedalDismissed = true } : nil,

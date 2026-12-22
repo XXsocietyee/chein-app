@@ -73,6 +73,8 @@ struct JourneyReport: Equatable {
     var medalName: String? = nil
     /// `endingQuote || quote`; the ticket quote (whitespace collapsed, sliced to 44).
     var endingQuote: String? = nil
+    /// r17 L12 finish loop from the same report (completed runs only).
+    var finishLoop: PostGameFinishLoop? = nil
     var showsAssistedCount: Bool { assistedCount > 0 }
     var showsStartMode: Bool { startModeText != nil }
 }
