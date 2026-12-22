@@ -678,13 +678,16 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .direct, .merchant, .unknown: kind = .direct
         }
         let peer: Int? = kind == .direct ? row.counterparty?.id.flatMap { $0 > 0 ? $0 : nil } : nil
+        // Same address check as the old screen's IMRemoteAvatar.
+        let avatar: URL? = kind == .direct ? IMRemoteAvatar<EmptyView>.url(row.counterparty?.avatar) : nil
         return U3ChatLiveConversation(id: row.id, kind: kind, title: kind == .system ? "" : (row.counterparty?.nickname ?? ""),
-                                      peerID: peer, muted: row.muted)
+                                      peerID: peer, muted: row.muted, avatar: avatar)
     }
 
     static func message(_ message: MessagingMessage, accountID: Int) -> U3ChatLiveMessage {
         let senderID = message.senderID ?? 0
-        let sender = U3ChatLiveSender(id: senderID, name: message.senderName ?? "", isMe: accountID > 0 && senderID == accountID)
+        let sender = U3ChatLiveSender(id: senderID, name: message.senderName ?? "", isMe: accountID > 0 && senderID == accountID,
+                                      avatar: IMRemoteAvatar<EmptyView>.url(message.senderAvatar))
         let at = L06MessagesLiveTime.date(message.createdAt)
         let body: U3ChatLiveBody
         switch message.status {

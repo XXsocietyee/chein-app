@@ -27,13 +27,16 @@ public struct U3ChatLiveConversation: Sendable, Equatable {
     public let peerID: Int?
     /// nil = the server did not say.
     public let muted: Bool?
+    /// The other person's picture (one to one only); an https address the app already accepted, or nil.
+    public let avatar: URL?
 
-    public init(id: Int, kind: U3ChatLiveKind, title: String, peerID: Int?, muted: Bool?) {
+    public init(id: Int, kind: U3ChatLiveKind, title: String, peerID: Int?, muted: Bool?, avatar: URL? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
         self.peerID = peerID
         self.muted = muted
+        self.avatar = avatar
     }
 }
 
@@ -42,11 +45,14 @@ public struct U3ChatLiveSender: Sendable, Equatable {
     public let id: Int
     public let name: String
     public let isMe: Bool
+    /// The sender's picture; an https address the app already accepted, or nil (the letter shows).
+    public let avatar: URL?
 
-    public init(id: Int, name: String, isMe: Bool) {
+    public init(id: Int, name: String, isMe: Bool, avatar: URL? = nil) {
         self.id = id
         self.name = name
         self.isMe = isMe
+        self.avatar = avatar
     }
 }
 
@@ -312,6 +318,15 @@ public enum U3ChatLive {
 /// Names the server sent, by the chat's author id (`u<member id>`). Written on the main actor while mapping.
 enum U3ChatLiveNames {
     nonisolated(unsafe) static var table: [String: String] = [:]
+    /// People's pictures by author id; https only. Cleared with the names at sign-out.
+    nonisolated(unsafe) static var pictures: [String: URL] = [:]
+
+    static func picture(_ id: String) -> URL? { pictures[id] }
+
+    static func setPicture(_ url: URL?, for id: String) {
+        guard let url, url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return }
+        pictures[id] = url
+    }
 
     static func name(_ id: String) -> String? {
         guard let value = table[id], !value.isEmpty else { return nil }
@@ -320,7 +335,10 @@ enum U3ChatLiveNames {
 
     static func letter(_ id: String) -> String? { name(id).map { String($0.prefix(1)) } }
 
-    static func clear() { table = [:] }
+    static func clear() {
+        table = [:]
+        pictures = [:]
+    }
 }
 
 /// Opens a live conversation once its kind is known (a group opens the group chat).
@@ -609,8 +627,10 @@ final class U3ChatLiveStore: ObservableObject {
             blocked = page.blocked
             blockedByMe = page.blockedByMe
         }
-        for message in page.messages where !message.sender.name.isEmpty && message.sender.id > 0 {
-            U3ChatLiveNames.table[Self.author(message.sender, kind: kind)] = message.sender.name
+        for message in page.messages where message.sender.id > 0 {
+            let author = Self.author(message.sender, kind: kind)
+            if !message.sender.name.isEmpty { U3ChatLiveNames.table[author] = message.sender.name }
+            U3ChatLiveNames.setPicture(message.sender.avatar, for: author)
         }
     }
 
@@ -1023,6 +1043,7 @@ final class U3ChatLiveStore: ObservableObject {
             if let peer = conversation?.peerID, peer > 0 {
                 box.peer = "u\(peer)"
                 if let name = conversation?.title, !name.isEmpty { U3ChatLiveNames.table["u\(peer)"] = name }
+                U3ChatLiveNames.setPicture(conversation?.avatar, for: "u\(peer)")
             }
         case .group, .team:
             U3ChatLiveNames.table[groupFaceID] = title.zh

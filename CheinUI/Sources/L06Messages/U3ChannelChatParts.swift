@@ -12,20 +12,29 @@ struct U3ChannelChatFace: View {
 
     var body: some View {
         Group {
-            if let path = U3ChannelChatFace.picture(id) {
+            if let url = U3ChatLiveNames.picture(id) {
+                // A live person's picture; the letter stays until it loads and when it fails.
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { letter }
+                }
+            } else if let path = U3ChannelChatFace.picture(id) {
                 CheinPicture(path)
             } else {
-                ZStack {
-                    Circle().fill(CheinColor.raised)
-                    Text(U3ChatLiveNames.letter(id) ?? L06People.letter(id))
-                        .font(.chein(size >= 40 ? .subhead : .footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
+                letter
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+    }
+
+    private var letter: some View {
+        ZStack {
+            Circle().fill(CheinColor.raised)
+            Text(U3ChatLiveNames.letter(id) ?? L06People.letter(id))
+                .font(.chein(size >= 40 ? .subhead : .footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+        }
     }
 
     /// The drawing's sample faces (m1 林野, m2 阿柚, m3 老陈/老周); everyone else keeps the lane's own picture or a letter.

@@ -562,3 +562,19 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(data.pollReadCount == 3)
     #expect(store.polls[30]?.options.first?.votes == 4)
 }
+
+@MainActor
+@Test func peoplesPicturesComeFromTheServerAndGoAtSignOut() async {
+    let data = FakeChatData()
+    let face = U3ChatLiveSender(id: 42, name: "阿柚", isMe: false, avatar: URL(string: "https://img.invalid/a.jpg"))
+    let plain = U3ChatLiveSender(id: 43, name: "林", isMe: false, avatar: URL(string: "http://img.invalid/b.jpg"))
+    data.latestPages = [page([U3ChatLiveMessage(id: 1, sender: face, body: .text("a"), sentAt: nil),
+                              U3ChatLiveMessage(id: 2, sender: plain, body: .text("b"), sentAt: nil)]), page([])]
+    let (store, _) = await openStore(data)
+    #expect(U3ChatLiveNames.picture("u42")?.absoluteString == "https://img.invalid/a.jpg")
+    // Not https: the letter stays.
+    #expect(U3ChatLiveNames.picture("u43") == nil)
+    data.sessionKey = "other"
+    await store.refreshLatest()
+    #expect(U3ChatLiveNames.picture("u42") == nil)
+}
