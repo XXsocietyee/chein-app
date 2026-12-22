@@ -109,3 +109,31 @@ brief says to keep every Info.plist / xcconfig entry of both sides.
    named for "playing together"; no flag was changed. Should 附近双机 be gated?
 3. Should the sample stories (`zz-*.json`) ship in Release, as the branch's build rule does?
 4. ui-2 still has to connect the studio pages to this engine (not started here).
+
+## Follow-up 12-22: one switch, off in Release (branch `ui/city-play-switch-1222`)
+
+The owner's answer (12-22): the radio, its nearby two-phone mode and the local story studio go behind one switch,
+off in Release, on in Debug. This replaces "Open questions" 1–3 above and the "What a player can reach · Release"
+list: with this branch a Release build reaches none of them.
+
+- **Switch:** `Core/CityPlaySwitch.swift` (`#if DEBUG`, like `PlayKitPilotGate`). Entries: home row (`QuestifyApp`
+  sets `\.localEpisode` only when on), 附近双机 (`RadioDuet`, compiled only in Debug), 创作与试玩 /
+  `LocalStoryStudioView`, 队伍协作 (`teamChannelDestination` nil when off). "待 UI 设计" is gone from every screen.
+- **Permissions:** speech and local-network texts are `[config=Debug]` lines in `Config/Base.xcconfig`; Bonjour is in
+  `Config/Info.Debug.plist` (= `Config/Info.plist` + `NSBonjourServices`). Camera, motion and microphone use batch 13's
+  wording. `tools/check_info_plist_usage.py` checks that the Debug-only keys stay Debug only.
+- **Sample stories:** `Resources/StudioStories` is Debug-only (Release `EXCLUDED_SOURCE_FILE_NAMES`), checked by
+  `tools/check_release_excludes.py` and `tools/check_release_sample_data.py`.
+- **Screen fixes** (sign-up, refunds, order lines, ticket page, walking, external-game results) are in their own PR,
+  branch `ui/city-play-screen-fixes-1222`; this branch is based on it.
+
+### Before anyone switches the two-phone mode on
+
+1. Pairing: done here. The host allows 5 wrong invitations per code, then advertises a new code
+   (`RadioDuetPairing.Attempts`, `RadioDuetLink.renewCode`). The first four digits are still broadcast.
+2. Free text between two people (`RadioDuetRound.packet(message:)`, up to 100 characters) has no report or block:
+   App Review 1.2 applies. Fixed phrases would avoid it. Not changed here.
+3. `NSBonjourServices` lists only `_cy-radio-duet._tcp` (as the branch had it). MultipeerConnectivity usually
+   needs the `_udp` entry too; check on two devices before shipping.
+4. The local-network and speech texts must move from `[config=Debug]` to plain lines (and the Bonjour key into
+   `Config/Info.plist`) in the same change that turns the switch on.
