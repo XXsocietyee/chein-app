@@ -62,8 +62,10 @@ enum Studio2EditorSlash {
 
     /// The query after a `/` that the caret is still typing, or nil when no menu should show.
     /// `text` is the caret's paragraph up to the caret.
+    /// The slash counts only at the start of a line or after a space, so "1/2" or a URL never opens it.
     static func query(beforeCaret text: String) -> String? {
         guard let slash = text.lastIndex(of: "/") else { return nil }
+        if slash > text.startIndex, !text[text.index(before: slash)].isWhitespace { return nil }
         let query = text[text.index(after: slash)...]
         guard query.count <= maxQuery, !query.contains(where: { $0.isNewline }) else { return nil }
         return query.trimmingCharacters(in: .whitespaces)
@@ -358,6 +360,14 @@ enum Studio2EditorDocument {
             }
         }
         return blocks
+    }
+
+    /// One field holding several entries ("三下、3") → the entries. Used for puzzle answers and options.
+    static func splitList(_ raw: [String]) -> [String] {
+        raw.joined(separator: "、")
+            .split(whereSeparator: { "、,，;；/\n".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 
     /// The list mark and the indent are text at the start of the line until the draft has fields for them

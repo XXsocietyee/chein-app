@@ -268,6 +268,8 @@ struct Studio2EditorFormatPanel: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // Marks apply to selected text; with nothing selected the buttons are off (no hidden typing state).
+        .disabled(store.selection?.isEmpty ?? true)
         .accessibilityLabel(label.text(lang))
         .accessibilityAddTraits(on ? .isSelected : [])
     }

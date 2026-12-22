@@ -3,10 +3,35 @@ import Foundation
 import SwiftUI
 
 /// Text that could not be written to disk stays here for the rest of the session, so leaving the page after a
-/// failed save never loses it; the next open of the same draft picks it up and saves again.
+/// failed save never loses it; the next open of the same draft by the same account picks it up and saves again.
+/// Keyed by account and draft; everything is dropped when another account opens the editor.
 @MainActor
 enum Studio2EditorPending {
-    static var drafts: [String: Studio2Draft] = [:]
+    private(set) static var account: String?
+    private static var drafts: [String: Studio2Draft] = [:]
+
+    private static func key(_ account: String, _ draftID: String) -> String { account + "/" + draftID }
+
+    /// The account now writing; a different one clears what the previous account left.
+    static func use(account: String) {
+        if self.account != account { drafts.removeAll() }
+        self.account = account
+    }
+
+    static func draft(account: String, id: String) -> Studio2Draft? {
+        self.account == account ? drafts[key(account, id)] : nil
+    }
+
+    static func keep(_ draft: Studio2Draft?, account: String, id: String) {
+        use(account: account)
+        drafts[key(account, id)] = draft
+    }
+}
+
+/// One undo step: every chapter and which one was open, so moving or adding chapters can be undone too.
+struct Studio2EditorSnapshot: Equatable {
+    var chapters: [Studio2Chapter]
+    var chapterID: String
 }
 
 /// Which block field has the keyboard. Text segments are UIKit views with their own focus request.
@@ -72,7 +97,8 @@ final class Studio2EditorStore: ObservableObject {
 
     let draftID: String
     private var files: Studio2DraftStore?
-    private var history = Studio2EditorHistory<Studio2Chapter>()
+    private var accountID: String?
+    private var history = Studio2EditorHistory<Studio2EditorSnapshot>()
     private var saveTask: Task<Void, Never>?
     private var dirty = false
     /// Debounce before an autosave.
@@ -94,17 +120,19 @@ final class Studio2EditorStore: ObservableObject {
 
     // MARK: load and save
 
-    /// Opens the draft for `account` from `files`. A missing draft starts a new story; an unreadable one shows
+    /// Opens the draft for `accountID` from `files`. A missing draft starts a new story; an unreadable one shows
     /// the error state and keeps the file.
-    func load(files: Studio2DraftStore?, signedIn: Bool, chapterID: String?) {
-        guard signedIn, let files else {
+    func load(files: Studio2DraftStore?, accountID: String?, chapterID: String?) {
+        guard let accountID, let files else {
             phase = .signedOut
             return
         }
         self.files = files
+        self.accountID = accountID
+        Studio2EditorPending.use(account: accountID)
         phase = .loading
         do {
-            if let pending = Studio2EditorPending.drafts[draftID] {
+            if let pending = Studio2EditorPending.draft(account: accountID, id: draftID) {
                 draft = pending
                 dirty = true
             } else if let stored = try files.load(draftID) {
@@ -187,15 +215,22 @@ final class Studio2EditorStore: ObservableObject {
         do {
             try files.save(draft)
             dirty = false
-            Studio2EditorPending.drafts[draftID] = nil
+            if let accountID { Studio2EditorPending.keep(nil, account: accountID, id: draftID) }
             saveState = .saved
         } catch {
-            Studio2EditorPending.drafts[draftID] = draft
+            if let accountID { Studio2EditorPending.keep(draft, account: accountID, id: draftID) }
             saveState = .failed(String(describing: error))
         }
     }
 
     // MARK: edits
+
+    private var snapshot: Studio2EditorSnapshot { Studio2EditorSnapshot(chapters: draft.chapters, chapterID: chapter.id) }
+
+    private func remember(typing: Bool = false) {
+        history.record(snapshot, typing: typing)
+        canUndo = history.canUndo
+    }
 
     private func edit(typing: Bool = false, _ change: (inout Studio2Chapter) -> Void) {
         guard draft.chapters.indices.contains(chapterIndex) else { return }
@@ -203,8 +238,7 @@ final class Studio2EditorStore: ObservableObject {
         var chapter = before
         change(&chapter)
         guard chapter != before else { return }
-        history.record(before, typing: typing)
-        canUndo = history.canUndo
+        remember(typing: typing)
         draft.chapters[chapterIndex] = chapter
         scheduleSave()
     }
@@ -378,11 +412,13 @@ final class Studio2EditorStore: ObservableObject {
     // MARK: undo
 
     func undo() {
-        guard let previous = history.undo(), draft.chapters.indices.contains(chapterIndex) else {
+        guard let previous = history.undo() else {
             canUndo = history.canUndo
             return
         }
-        draft.chapters[chapterIndex] = previous
+        draft.chapters = previous.chapters
+        chapterIndex = previous.chapters.firstIndex(where: { $0.id == previous.chapterID }) ?? 0
+        selection = nil
         canUndo = history.canUndo
         slash = nil
         revision += 1
@@ -395,8 +431,6 @@ final class Studio2EditorStore: ObservableObject {
         guard let index = draft.chapters.firstIndex(where: { $0.id == id }) else { return }
         flush()
         chapterIndex = index
-        history.clear()
-        canUndo = false
         selection = nil
         slash = nil
         revision += 1
@@ -404,17 +438,19 @@ final class Studio2EditorStore: ObservableObject {
 
     func moveChapters(from source: IndexSet, to destination: Int) {
         let current = chapter.id
-        draft.chapters = Studio2EditorFlow.move(draft.chapters, from: source, to: destination)
+        let moved = Studio2EditorFlow.move(draft.chapters, from: source, to: destination)
+        guard moved != draft.chapters else { return }
+        remember()
+        draft.chapters = moved
         chapterIndex = draft.chapters.firstIndex(where: { $0.id == current }) ?? 0
         scheduleSave()
     }
 
     func addChapter() {
         flush()
+        remember()
         draft.chapters.append(Self.newChapter())
         chapterIndex = draft.chapters.count - 1
-        history.clear()
-        canUndo = false
         selection = nil
         revision += 1
         fieldFocus = .title
@@ -424,8 +460,9 @@ final class Studio2EditorStore: ObservableObject {
     // MARK: slash menu
 
     func updateSlash(segment: Int, query: String?) {
+        // Typing anything that is not a `/query` closes the menu, also one opened with the insert button.
         guard let query else {
-            if slash?.fromButton != true { slash = nil }
+            slash = nil
             return
         }
         let items = Studio2EditorSlash.matches(query)

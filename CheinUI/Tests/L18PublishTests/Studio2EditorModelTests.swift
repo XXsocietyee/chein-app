@@ -38,11 +38,16 @@ private func texts(_ blocks: [Studio2Block]) -> [String] {
 
 @Test func studio2EditorSlashOpensOnASlashBeforeTheCaret() {
     #expect(Studio2EditorSlash.query(beforeCaret: "/") == "")
-    #expect(Studio2EditorSlash.query(beforeCaret: "门开了/谜") == "谜")
+    #expect(Studio2EditorSlash.query(beforeCaret: "门开了 /谜") == "谜")
+    #expect(Studio2EditorSlash.query(beforeCaret: "门开了/谜") == nil)
     #expect(Studio2EditorSlash.query(beforeCaret: "/mi") == "mi")
     #expect(Studio2EditorSlash.query(beforeCaret: "没有斜杠") == nil)
     #expect(Studio2EditorSlash.query(beforeCaret: "/abcdefgh") == nil)
-    #expect(Studio2EditorSlash.typedLength(beforeCaret: "你好/谜") == 2)
+    #expect(Studio2EditorSlash.typedLength(beforeCaret: "你好 /谜") == 2)
+    // Only at the start of a line or after a space.
+    #expect(Studio2EditorSlash.query(beforeCaret: "1/") == nil)
+    #expect(Studio2EditorSlash.query(beforeCaret: "见 http://") == nil)
+    #expect(Studio2EditorSlash.query(beforeCaret: "门开了 /") == "")
 }
 
 @Test func studio2EditorSlashFiltersByNameAndPinyin() {
@@ -243,7 +248,7 @@ private func tempRoot() -> URL {
     defer { try? FileManager.default.removeItem(at: root) }
     let files = try Studio2DraftStore(accountID: "42", root: root)
     let store = Studio2EditorStore(draftID: "draft-1")
-    store.load(files: files, signedIn: true, chapterID: nil)
+    store.load(files: files, accountID: "42", chapterID: nil)
     #expect(store.phase == .ready)
     #expect(store.draft.chapters.count == 1)
 
@@ -261,7 +266,7 @@ private func tempRoot() -> URL {
     defer { try? FileManager.default.removeItem(at: root) }
     let files = try Studio2DraftStore(accountID: "42", root: root)
     let store = Studio2EditorStore(draftID: "draft-2")
-    store.load(files: files, signedIn: true, chapterID: nil)
+    store.load(files: files, accountID: "42", chapterID: nil)
     // A file where the drafts folder should be: every write fails.
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     try Data().write(to: root.appendingPathComponent("Studio2Drafts"))
@@ -272,13 +277,18 @@ private func tempRoot() -> URL {
         return
     }
     #expect(store.chapter.title == "写到一半")
-    #expect(Studio2EditorPending.drafts["draft-2"]?.chapters.first?.title == "写到一半")
+    #expect(Studio2EditorPending.draft(account: "42", id: "draft-2")?.chapters.first?.title == "写到一半")
 
     // Reopening the same draft picks up the text that was not written.
     let again = Studio2EditorStore(draftID: "draft-2")
-    again.load(files: files, signedIn: true, chapterID: nil)
+    again.load(files: files, accountID: "42", chapterID: nil)
     #expect(again.chapter.title == "写到一半")
-    Studio2EditorPending.drafts["draft-2"] = nil
+
+    // Another account never sees it, and switching accounts drops it.
+    let other = Studio2EditorStore(draftID: "draft-2")
+    other.load(files: try Studio2DraftStore(accountID: "43", root: root), accountID: "43", chapterID: nil)
+    #expect(other.chapter.title.isEmpty)
+    #expect(Studio2EditorPending.draft(account: "42", id: "draft-2") == nil)
 }
 
 @MainActor @Test func studio2EditorStoreShowsAnUnreadableDraftAndKeepsTheFile() throws {
@@ -290,7 +300,7 @@ private func tempRoot() -> URL {
     let file = folder.appendingPathComponent("broken.json")
     try Data("not json".utf8).write(to: file)
     let store = Studio2EditorStore(draftID: "broken")
-    store.load(files: files, signedIn: true, chapterID: nil)
+    store.load(files: files, accountID: "42", chapterID: nil)
     guard case .failed = store.phase else {
         Issue.record("an unreadable draft should show the error state")
         return
@@ -300,7 +310,7 @@ private func tempRoot() -> URL {
 
 @MainActor @Test func studio2EditorStoreSignedOut() {
     let store = Studio2EditorStore(draftID: nil)
-    store.load(files: nil, signedIn: false, chapterID: nil)
+    store.load(files: nil, accountID: nil, chapterID: nil)
     #expect(store.phase == .signedOut)
 }
 
@@ -323,6 +333,28 @@ private func tempRoot() -> URL {
 
     store.insert(.place)
     #expect(Studio2EditorDocument.firstPlaceName(store.chapter.blocks) == Studio2EditorStore.unsetPlace)
+}
+
+@Test func studio2EditorSplitsAnswerAndOptionLists() {
+    #expect(Studio2EditorDocument.splitList(["三下、3"]) == ["三下", "3"])
+    #expect(Studio2EditorDocument.splitList(["A, B，C；"]) == ["A", "B", "C"])
+    #expect(Studio2EditorDocument.splitList([""]).isEmpty)
+}
+
+@MainActor @Test func studio2EditorStoreInsertMenuClosesOnTypingAndMovesUndo() {
+    let store = Studio2EditorStore(draftID: "s")
+    store.loadSample(flowDraft())
+    store.openInsertMenu(segment: 0)
+    #expect(store.slash?.fromButton == true)
+    store.updateSlash(segment: 0, query: nil)
+    #expect(store.slash == nil)
+
+    store.moveChapters(from: IndexSet(integer: 2), to: 0)
+    #expect(store.draft.chapters.map(\.id) == ["c3", "c1", "c2"])
+    #expect(store.canUndo)
+    store.undo()
+    #expect(store.draft.chapters.map(\.id) == ["c1", "c2", "c3"])
+    #expect(store.chapter.id == "c1")
 }
 
 @MainActor @Test func studio2EditorStoreSlashMenuAndChapters() {

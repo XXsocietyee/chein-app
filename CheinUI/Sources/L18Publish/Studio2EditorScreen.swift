@@ -275,7 +275,7 @@ struct Studio2EditorScreen: View {
                 store.showFailure("")
                 return
             case "signed-out":
-                store.load(files: nil, signedIn: false, chapterID: nil)
+                store.load(files: nil, accountID: nil, chapterID: nil)
                 return
             default:
                 break
@@ -283,13 +283,13 @@ struct Studio2EditorScreen: View {
         }
         if let account = CheinData.resolve(Studio2Account.self) {
             guard let id = account.id() else {
-                store.load(files: nil, signedIn: false, chapterID: nil)
+                store.load(files: nil, accountID: nil, chapterID: nil)
                 return
             }
             do {
                 let files = try Studio2DraftStore(accountID: id)
                 media = Studio2EditorMedia(accountID: id, draftID: store.draftID)
-                store.load(files: files, signedIn: true, chapterID: params["chapterID"])
+                store.load(files: files, accountID: id, chapterID: params["chapterID"])
             } catch {
                 store.showFailure(String(describing: error))
             }
@@ -308,7 +308,7 @@ struct Studio2EditorScreen: View {
         }
         #endif
         // Release without a provider: there is no account to keep drafts under.
-        store.load(files: nil, signedIn: false, chapterID: nil)
+        store.load(files: nil, accountID: nil, chapterID: nil)
     }
 
     private func showKeyboard() {
@@ -404,7 +404,11 @@ struct Studio2EditorFlowSheet: View {
                         Button(s2c("关闭", "Close").text(lang)) { dismiss() }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { store.undo() } label: { Label(s2c("撤销", "Undo").text(lang), systemImage: "arrow.uturn.backward") }
+                        .disabled(!store.canUndo)
+                    EditButton()
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { onTestAll() } label: { Label(s2c("试玩全部", "Test all").text(lang), systemImage: "play.fill") }
                 }

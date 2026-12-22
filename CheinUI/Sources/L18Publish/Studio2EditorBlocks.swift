@@ -154,8 +154,20 @@ private struct Studio2EditorPuzzleBlock: View {
     var update: (Studio2Puzzle) -> Void
     @Environment(\.cheinLang) private var lang
     @State private var revealed = false
+    /// What the author is typing in the answer / options field. The model always holds the split entries, so
+    /// leaving the page mid-word never saves "A、B、C" as one answer or one option button.
+    @State private var answerTyping: String?
+    @State private var optionTyping: String?
 
     private func field(_ n: Int) -> Studio2EditorFocus { .field(block: index, field: n) }
+
+    private func listField(_ typing: Binding<String?>, _ stored: [String], _ save: @escaping ([String]) -> Void,
+                           onReturn: @escaping () -> Void) -> Binding<String> {
+        studio2Line({ typing.wrappedValue ?? stored.joined(separator: "、") }, { value in
+            typing.wrappedValue = value
+            save(Studio2EditorDocument.splitList([value]))
+        }, onReturn: onReturn)
+    }
 
     private func kindName(_ kind: Studio2Puzzle.Kind) -> String {
         switch kind {
@@ -177,8 +189,8 @@ private struct Studio2EditorPuzzleBlock: View {
             if puzzle.kind == .choice {
                 line(s2c("选项", "Options")) {
                     TextField(s2c("用顿号隔开", "Separate with commas").text(lang),
-                              text: studio2Line({ puzzle.options.joined(separator: "、") }, { var p = puzzle; p.options = [$0]; update(p) },
-                                                onReturn: { focus.wrappedValue = field(3) }),
+                              text: listField($optionTyping, puzzle.options, { var p = puzzle; p.options = $0; update(p) },
+                                              onReturn: { focus.wrappedValue = field(3) }),
                               axis: .vertical)
                         .focused(focus, equals: field(2))
                 }
@@ -206,15 +218,12 @@ private struct Studio2EditorPuzzleBlock: View {
             .accessibilityLabel(s2c("作答方式", "Answer type").text(lang) + "，" + kindName(puzzle.kind))
         }
         .onChange(of: focus.wrappedValue) { old, new in
-            // Leaving the answer covers it again and splits it into the accepted answers.
+            // Leaving the answer covers it again; the fields show the split entries from then on.
             if old == field(1), new != field(1) {
                 revealed = false
-                let parts = puzzle.answers.joined(separator: "、")
-                    .split(whereSeparator: { "、,，;；/".contains($0) })
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty }
-                if parts != puzzle.answers { var p = puzzle; p.answers = parts; update(p) }
+                answerTyping = nil
             }
+            if old == field(2), new != field(2) { optionTyping = nil }
         }
     }
 
@@ -233,10 +242,10 @@ private struct Studio2EditorPuzzleBlock: View {
     /// The answer stays covered until tapped.
     @ViewBuilder private var answer: some View {
         let text = puzzle.answers.joined(separator: "、")
-        if revealed || text.isEmpty {
+        if revealed || answerTyping != nil || text.isEmpty {
             TextField(s2c("可以写几种说法", "Several ways to say it").text(lang),
-                      text: studio2Line({ text }, { var p = puzzle; p.answers = $0.isEmpty ? [] : [$0]; update(p) },
-                                        onReturn: { focus.wrappedValue = puzzle.kind == .choice ? field(2) : field(3) }),
+                      text: listField($answerTyping, puzzle.answers, { var p = puzzle; p.answers = $0; update(p) },
+                                      onReturn: { focus.wrappedValue = puzzle.kind == .choice ? field(2) : field(3) }),
                       axis: .vertical)
                 .focused(focus, equals: field(1))
                 .accessibilityLabel(s2c("答案", "Answer").text(lang))
@@ -414,14 +423,16 @@ private struct Studio2EditorImageBlock: View {
     @Environment(\.cheinLang) private var lang
     @State private var photo: PhotosPickerItem?
     @State private var failed = false
+    /// Decoded once per file, not on every keystroke in the caption.
+    @State private var picture: UIImage?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 150
 
     var body: some View {
         VStack(spacing: 6) {
             PhotosPicker(selection: $photo, matching: .images) {
                 Group {
-                    if let media, let image = UIImage(contentsOfFile: media.url(file).path) {
-                        Image(uiImage: image).resizable().scaledToFill()
+                    if let picture {
+                        Image(uiImage: picture).resizable().scaledToFill()
                     } else {
                         Image(systemName: "photo").font(.chein(.title2)).foregroundStyle(.secondary)
                     }
@@ -449,6 +460,11 @@ private struct Studio2EditorImageBlock: View {
         }
         .padding(.top, 4)
         .padding(.bottom, 14)
+        .task(id: file) {
+            guard let media else { return }
+            let path = media.url(file).path
+            picture = await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: path)?.preparingForDisplay() }.value
+        }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil
