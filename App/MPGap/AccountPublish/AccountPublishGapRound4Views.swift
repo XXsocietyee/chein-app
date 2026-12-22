@@ -1,57 +1,5 @@
 import SwiftUI
 
-/// Mount hook for `ProjectEditDetailForms` (`C-F1`):
-/// Editors for `branch`, `gallery` (1-4 grid), `line` divider, and dialogue `speaker`.
-public struct ProjectEditGapRichStoryBlocksSection: View {
-    @Binding public var branch: ProjectEditBranchBlockDraft
-    @Binding public var gallery: ProjectEditGalleryBlockDraft
-    @Binding public var dialogueSpeaker: String
-    public let onInsertDividerLine: () -> Void
-
-    public init(
-        branch: Binding<ProjectEditBranchBlockDraft>,
-        gallery: Binding<ProjectEditGalleryBlockDraft>,
-        dialogueSpeaker: Binding<String>,
-        onInsertDividerLine: @escaping () -> Void
-    ) {
-        self._branch = branch
-        self._gallery = gallery
-        self._dialogueSpeaker = dialogueSpeaker
-        self.onInsertDividerLine = onInsertDividerLine
-    }
-
-    public var body: some View {
-        Group {
-            Section {
-                TextField(AccountPublishRound4Copy.speakerPlaceholder, text: $dialogueSpeaker)
-                Button(AccountPublishRound4Copy.lineDividerLabel, action: onInsertDividerLine)
-            } header: {
-                Text("i18nR3.dialogueAndDividers")
-            }
-
-            Section {
-                TextField(AccountPublishRound4Copy.branchQuestionPlaceholder, text: $branch.question)
-                ForEach($branch.options) { $option in
-                    TextField("accountPublish.round4.optionLabel", text: $option.label)
-                }
-                if branch.options.count < 3 {
-                    Button(AccountPublishRound4Copy.addBranchOption) {
-                        branch.options.append(ProjectEditBranchOptionDraft())
-                    }
-                }
-            } header: {
-                Text(verbatim: ProjectEditExtraStoryBlockKind.branch.title)
-            }
-
-            Section {
-                Stepper("画廊列数：\(gallery.columns)", value: $gallery.columns, in: 1...4)
-            } header: {
-                Text(verbatim: ProjectEditExtraStoryBlockKind.gallery.title)
-            }
-        }
-    }
-}
-
 /// Mount hook for `ProjectEditView` (`C-F5`): MP `publish/fabu/cast-sheet.wxml` 角色 sheet.
 /// Player card first, then one row per role (face · name · identity · voice) that opens 编辑角色
 /// (`ProjectEditCastMemberEditor`, stacked sheet), then 添加角色 (max 12). Reorder = the MP 上移 / 下移.
@@ -230,26 +178,6 @@ public struct ProjectEditGapCastEditorSheet: View {
                     Text("castPlayer.identityMax \(ProjectEditCastConfig.maxIdentities)")
                 }
             }
-        }
-    }
-}
-
-/// Mount hook for `ProjectEditView` / `ProjectEditDetailForms` (`C-F7`):
-/// `添加序章` button + `结局章` / `由工作人员开幕` toggles.
-public struct ProjectEditGapChapterExtrasSection: View {
-    @Binding public var settings: ProjectEditChapterSettingsDraft
-    public let onAddPrologue: () -> Void
-
-    public init(settings: Binding<ProjectEditChapterSettingsDraft>, onAddPrologue: @escaping () -> Void) {
-        self._settings = settings
-        self.onAddPrologue = onAddPrologue
-    }
-
-    public var body: some View {
-        Section {
-            Button(AccountPublishRound4Copy.addPrologue, action: onAddPrologue)
-            Toggle(AccountPublishRound4Copy.endingChapterToggle, isOn: $settings.isEndingChapter)
-            Toggle(AccountPublishRound4Copy.staffOpeningToggle, isOn: $settings.staffOpening)
         }
     }
 }

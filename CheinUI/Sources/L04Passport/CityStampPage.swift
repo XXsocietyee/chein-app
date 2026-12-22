@@ -125,30 +125,34 @@ struct CityStampPage: View {
     private var camera: some View {
         GeometryReader { geo in
             let top = max(0, CheinCityStamp.finderTop - geo.frame(in: .global).minY)
-            let bottom = max(0, CheinCityStamp.shutterBottom - geo.safeAreaInsets.bottom)
-            let reserve = showsControls ? L04Metric.shutter + bottom + CheinSpace.side : CheinSpace.side
-            // `cam-full` (`.xcxn-cam.full`): the viewfinder runs from its top edge to the bottom of the screen.
-            let height = mode == "cam-full"
-                ? max(0, geo.size.height - top)
-                : min(CheinCityStamp.windowHeight, max(0, geo.size.height - top - reserve))
+            let full = mode == "cam-full"
+            // Reference city-stamp@cam / @cam-fail: a 360 pt viewfinder card with the +, shutter and flip inside its
+            // bottom edge. `cam-full` (`.xcxn-cam.full`): edge to edge, square corners, down to the bottom of the screen.
+            let height = full
+                ? max(0, geo.size.height + geo.safeAreaInsets.bottom - top)
+                : min(L04CityCam.window, max(0, geo.size.height - top - CheinSpace.side))
             ZStack(alignment: .topLeading) {
                 L04FogMap(scene: .overview)
                     .ignoresSafeArea()
                 CheinColor.ground.opacity(0.6).ignoresSafeArea()
                 finder
-                    .frame(height: height)
-                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                    .padding(.top, top)
+                    .clipShape(CheinRadius.continuous(full ? 0 : L04CityCam.radius))
+                    .overlay(alignment: .bottom) {
+                        if showsControls {
+                            cameraControls
+                                .padding(.bottom, full ? geo.safeAreaInsets.bottom + CheinSpace.side : CheinSpace.side)
+                                .transition(.opacity)
+                        }
+                    }
                     .overlay(alignment: .topLeading) {
                         glassClose
-                            .padding(.leading, CheinSpace.side * 2)
-                            .padding(.top, top + CheinRadius.s)
+                            .padding(.leading, CheinRadius.s - (CheinHit.minimum - L04CityCam.close) / 2)
+                            .padding(.top, CheinRadius.s - (CheinHit.minimum - L04CityCam.close) / 2)
                     }
-                if showsControls {
-                    cameraControls
-                        .padding(.bottom, bottom)
-                        .transition(.opacity)
-                }
+                    .frame(height: height)
+                    .padding(.horizontal, full ? 0 : CheinSpace.side)
+                    .padding(.top, top)
+                    .ignoresSafeArea(edges: full ? Edge.Set.bottom : Edge.Set())
             }
         }
         .animation(CheinMotion.glass, value: mode)
@@ -195,7 +199,6 @@ struct CityStampPage: View {
             }
         }
         .animation(CheinMotion.glass, value: flash)
-        .clipShape(CheinRadius.continuous(CheinRadius.l))
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
     }
@@ -225,7 +228,6 @@ struct CityStampPage: View {
 
     private var cameraControls: some View {
         VStack {
-            Spacer()
             HStack {
                 // `.fs`: + enlarges the finder to full screen (`cam-full`), ↓ brings it back.
                 pad(mode == "cam-full" ? "chevron.down" : "plus",
@@ -237,11 +239,16 @@ struct CityStampPage: View {
                 Spacer()
                 shutter
                 Spacer()
-                pad("arrow.triangle.2.circlepath.camera", L04Copy.c("翻转", "Flip")) {
-                    session.say(L04Copy.flipped)
+                // Reference: a plain camera glyph, no disc, on the finder's right.
+                L04Hit(haptic: .light) { session.say(L04Copy.flipped) } label: {
+                    Image(systemName: "camera.fill")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
+                .accessibilityLabel(Text(L04Copy.c("翻转", "Flip").text(lang)))
             }
-            .padding(.horizontal, CheinCityStamp.paperInset)
+            .padding(.horizontal, CheinRadius.s)
         }
     }
 
@@ -258,26 +265,25 @@ struct CityStampPage: View {
 
     private var shutter: some View {
         L04Hit(haptic: .medium) { shutterTapped() } label: {
+            // Reference: a solid white 62 pt disc with a 4 pt translucent rim.
             Circle()
-                .stroke(paper, lineWidth: CheinRadius.xs / 2)
-                .background(Circle().fill(paper.opacity(0.25)))
-                .frame(width: L04Metric.shutter, height: L04Metric.shutter)
-                .overlay {
-                    Circle()
-                        .fill(paper)
-                        .padding(CheinRadius.xs)
-                }
+                .fill(paper)
+                .overlay(Circle().strokeBorder(paper.opacity(0.45), lineWidth: 4))
+                .frame(width: L04CityCam.shutter, height: L04CityCam.shutter)
         }
         .accessibilityLabel(Text(L04Copy.c("拍照", "Take photo").text(lang)))
     }
 
     private var glassClose: some View {
         L04Hit(haptic: .light) { session.pop() } label: {
+            // Reference: a 32 pt dark disc; the tap area stays 44 pt.
             Image(systemName: "xmark")
-                .font(.chein(.body, weight: .bold))
+                .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: L04CityCam.close, height: L04CityCam.close)
+                .background(CheinColor.ground.opacity(0.5), in: Circle())
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Circle())
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(L04Copy.close.text(lang)))
     }
@@ -1042,4 +1048,12 @@ private struct ScratchCard: View {
                 reveal()
             }
     }
+}
+
+/// City-stamp camera geometry from the 12-20 reference (`.xcxn-cam`).
+private enum L04CityCam {
+    static let window: CGFloat = 360
+    static let radius: CGFloat = 22
+    static let shutter: CGFloat = 62
+    static let close: CGFloat = 32
 }

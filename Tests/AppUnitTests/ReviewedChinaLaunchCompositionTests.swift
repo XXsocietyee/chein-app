@@ -25,6 +25,32 @@ import XCTest
         XCTAssertTrue(deployment.reads.isEmpty)
     }
 
+    /// An unknown TEST address stops a DEBUG app; another port of the TEST machine is accepted with its own login.
+    func testUnknownTestHostIsRefusedAndEachTestServerKeepsItsOwnLogin() {
+        let host = E2ETestHostOverride.testHost
+        let other = host.replacingOccurrences(of: "https://8120-", with: "https://9001-")
+        XCTAssertNotEqual(other, host)
+        XCTAssertEqual(E2ETestHostOverride.admittedHost(arguments: []), host)
+        for good in [host, other] {
+            let arguments = ["--e2e-test-host", good]
+            XCTAssertEqual(E2ETestHostOverride.admittedHost(arguments: arguments), good)
+            XCTAssertTrue(E2ETestHostOverride.usesTestHost(arguments: arguments))
+            XCTAssertNil(E2ETestHostOverride.refusal(arguments: arguments))
+        }
+        for bad in ["", host + "/", host + ".example.test", host.replacingOccurrences(of: "https", with: "http"),
+                    host.replacingOccurrences(of: "8120", with: "81a0"), host.replacingOccurrences(of: "8120", with: "81200"),
+                    "https://www.chengyinhub.com", ReviewedMarketLaunch.chinaProductionBaseURL] {
+            let arguments = ["--e2e-test-host", bad]
+            XCTAssertNil(E2ETestHostOverride.admittedHost(arguments: arguments), bad)
+            XCTAssertFalse(E2ETestHostOverride.usesTestHost(arguments: arguments), bad)
+            XCTAssertNotNil(E2ETestHostOverride.refusal(arguments: arguments), bad)
+        }
+        XCTAssertNotNil(E2ETestHostOverride.refusal(arguments: ["--e2e-test-host"]))
+        XCTAssertNil(E2ETestHostOverride.refusal(arguments: ["--debug-use-production"]))
+        XCTAssertEqual(E2ETestHostOverride.storageRealm(host: host), "cn-e2e-test")
+        XCTAssertEqual(E2ETestHostOverride.storageRealm(host: other), "cn-e2e-test-9001")
+    }
+
     func testUnitedStatesReviewedCompositionStaysDisabled() {
         XCTAssertNil(ReviewedMarketLaunch.approvedBaseURLs[.unitedStates])
         let composition = RegionalLaunchConfiguration.reviewedMarketComposition(
@@ -972,9 +998,9 @@ import XCTest
         _ = await service.signupCommand(.query, command: command); sent("api/official/signup-command/query")
         _ = await service.signupCommand(.cancel, command: command); sent("api/official/signup-command/cancel")
         _ = await service.teamInviteQRCode(teamID: 4); sent("api/team/invite-qrcode")
-        _ = await service.teamTrailState(activityID: 9); sent("api/team/trail/state")
-        _ = await service.teamTrailConsent(activityID: 9, share: true); sent("api/team/trail/consent")
-        _ = await service.teamTrailSync(activityID: 9, points: [.init(latitude: 31.2, longitude: 121.4)], done: 1); sent("api/team/trail/sync")
+        _ = await service.teamTrailState(activityID: 9); sent("api/team/area/state")
+        _ = await service.teamTrailConsent(activityID: 9, share: true); sent("api/team/area/consent")
+        _ = await service.teamTrailSync(activityID: 9, points: [.init(latitude: 31.2, longitude: 121.4)], done: 1); sent("api/team/area/sync")
         _ = await service.joinInfo(memberID: player.session.accountID); sent("api/registration/join_info")
         _ = await service.requestHost(activityID: 3, ticketID: 8); sent("api/club/event-ops/host/request")
         _ = await service.publishPrecheck(merchantHost: false); sent("api/activity/publish_precheck")

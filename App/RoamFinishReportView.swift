@@ -256,10 +256,11 @@ private struct RoamFinishReportHaptic: ViewModifier {
     }
     @ViewBuilder private var dateLine: some View {
         if let date = report.recordedAt {
-            if Calendar.current.isDateInToday(date) {
-                Text("u10.roamFinish.today \(LocaleDisplay.time(date, locale: locale))")
+            // QA-261: China time, as the record and the share card print it.
+            if RoamShanghaiCalendar.isToday(date) {
+                Text("u10.roamFinish.today \(LocaleDisplay.time(date, locale: locale, timeZone: RoamShanghaiCalendar.timeZone))")
             } else {
-                Text(date, format: .dateTime.month().day().hour().minute())
+                Text(verbatim: RoamShanghaiCalendar.formatted(date, .dateTime.month().day().hour().minute().locale(locale)))
             }
         } else {
             Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
@@ -556,7 +557,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
             }
 
             if let recordedAt {
-                Text(recordedAt, format: .dateTime.month().day().hour().minute())
+                Text(verbatim: RoamShanghaiCalendar.formatted(recordedAt, .dateTime.month().day().hour().minute().locale(locale)))
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
             }

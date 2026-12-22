@@ -1,0 +1,75 @@
+{
+  "_note": "F11 fixture world: invented roam history around public landmarks only (外滩, 人民广场, 豫园, 西湖断桥) or synthetic offsets. No homes, no real people.",
+  "signedIn": true,
+  "locationAllowed": true,
+  "requestLocation": true,
+  "areaLabel": "上海 · 黄浦（测试）",
+  "walkStatus": "none",
+  "nearbyGate": "ready",
+  "routes": [
+    {
+      "id": "fx-route-bund", "name": "外滩晨光线（测试）", "city": "上海", "cover": "", "km": 3.2, "mins": 60, "isTopic": false,
+      "stops": [
+        { "id": "fx-stop-bund-1", "order": 1, "name": "外滩观景平台", "address": "黄浦区 · 外滩（公共景点）", "image": "", "stay": 15, "latitude": 31.2400, "longitude": 121.4903 },
+        { "id": "fx-stop-bund-2", "order": 2, "name": "外滩北段（测试点）", "address": "黄浦区 · 外滩北段（合成坐标）", "image": "", "stay": 10, "latitude": 31.2430, "longitude": 121.4905 },
+        { "id": "fx-stop-bund-3", "order": 3, "name": "外滩南段（测试点）", "address": "黄浦区 · 外滩南段（合成坐标）", "image": "", "stay": 20, "latitude": 31.2370, "longitude": 121.4910 }
+      ]
+    },
+    {
+      "id": "fx-route-square", "name": "人民广场环线（测试）", "city": "上海", "cover": "", "km": 2.4, "mins": 45, "isTopic": false,
+      "stops": [
+        { "id": "fx-stop-sq-1", "order": 1, "name": "人民广场", "address": "黄浦区 · 人民广场（公共景点）", "image": "", "stay": 15, "latitude": 31.2304, "longitude": 121.4737 },
+        { "id": "fx-stop-sq-2", "order": 2, "name": "人民公园东侧（测试点）", "address": "黄浦区 · 人民广场东侧（合成坐标）", "image": "", "stay": 10, "latitude": 31.2320, "longitude": 121.4760 },
+        { "id": "fx-stop-sq-3", "order": 3, "name": "未定位的集合点（测试）", "address": "人民广场附近（无坐标）", "image": "", "stay": 5, "latitude": null, "longitude": null }
+      ]
+    },
+    {
+      "id": "fx-route-yuyuan", "name": "豫园灯会线（测试）", "city": "上海", "cover": "", "km": 1.8, "mins": 40, "isTopic": false,
+      "stops": [
+        { "id": "fx-stop-yy-1", "order": 1, "name": "豫园", "address": "黄浦区 · 豫园（公共景点）", "image": "", "stay": 20, "latitude": 31.2272, "longitude": 121.4921 },
+        { "id": "fx-stop-yy-2", "order": 2, "name": "九曲桥（测试点）", "address": "黄浦区 · 豫园内（合成坐标）", "image": "", "stay": 10, "latitude": 31.2268, "longitude": 121.4915 }
+      ]
+    },
+    {
+      "id": "fx-route-westlake", "name": "西湖断桥慢行（测试）", "city": "杭州", "cover": "", "km": 4.5, "mins": 90, "isTopic": false,
+      "stops": [
+        { "id": "fx-stop-wl-1", "order": 1, "name": "西湖断桥", "address": "西湖区 · 断桥（公共景点）", "image": "", "stay": 20, "latitude": 30.2590, "longitude": 120.1517 },
+        { "id": "fx-stop-wl-2", "order": 2, "name": "白堤中段（测试点）", "address": "西湖区 · 白堤（合成坐标）", "image": "", "stay": 15, "latitude": 30.2575, "longitude": 120.1480 }
+      ]
+    },
+    {
+      "id": "fx-topic-xmas", "name": "城市专题 · 冬日外滩（测试）", "city": "上海", "cover": "", "km": 0, "mins": 0, "isTopic": true,
+      "stops": []
+    }
+  ],
+  "recent": [
+    { "id": "1797732720000", "title": "外滩（测试）", "when": "12月20日 · 52 分钟", "km": "3.2" },
+    { "id": "1797233400000", "title": "人民广场（测试）", "when": "12月14日 · 1 小时 15 分钟", "km": "4.8" },
+    { "id": "1796521500000", "title": "豫园（测试）", "when": "12月6日 · 38 分钟", "km": "2.1" },
+    { "id": "1795845900000", "title": "西湖断桥（测试）", "when": "11月28日 · 1 小时 32 分钟", "km": "5.6" },
+    { "id": "1794730800000", "title": "外滩（测试）", "when": "11月15日 · 1 小时 04 分钟", "km": "3.9" },
+    { "id": "1792895400000", "title": "漫游", "when": "10月25日 · 1 小时 10 分钟", "km": "4.0" }
+  ],
+  "places": [
+    { "id": "fx-poi-1", "name": "外滩观景台（测试据点）", "isShop": false, "address": "黄浦区 · 外滩（公共景点）", "found": true, "pendingRedeem": false },
+    { "id": "fx-poi-2", "name": "示例咖啡馆 A", "isShop": true, "address": "黄浦区 · 外滩附近（合成地址）", "found": true, "pendingRedeem": true },
+    { "id": "fx-poi-3", "name": "人民广场（测试据点）", "isShop": false, "address": "黄浦区 · 人民广场（公共景点）", "found": false, "pendingRedeem": false },
+    { "id": "fx-poi-4", "name": "示例书店 B", "isShop": true, "address": "黄浦区 · 人民广场附近（合成地址）", "found": false, "pendingRedeem": false },
+    { "id": "fx-poi-5", "name": "豫园（测试据点）", "isShop": false, "address": "黄浦区 · 豫园（公共景点）", "found": true, "pendingRedeem": false }
+  ],
+  "nearby": {
+    "latitude": 31.2400,
+    "longitude": 121.4903,
+    "radiusMeters": 3000,
+    "locationHint": null,
+    "teams": [
+      { "id": "fx-team-1", "name": "外滩夜游小队（测试）", "sub": { "zh": "今天 19:30 · 外滩 · 3/8 人", "en": "Today 19:30 · The Bund · 3/8" }, "blurb": "测试队伍：一起看夜景，可直接申请。", "faces": [], "latitude": 31.2410, "longitude": 121.4900, "status": "open" },
+      { "id": "fx-team-2", "name": "人民广场晨跑团（测试）", "sub": { "zh": "明天 07:00 · 人民广场 · 5/10 人", "en": "Tomorrow 07:00 · People's Square · 5/10" }, "blurb": "测试队伍：需要先购票。", "faces": [], "latitude": 31.2304, "longitude": 121.4737, "status": "needsTicket" },
+      { "id": "fx-team-3", "name": "豫园灯会探索队（测试）", "sub": { "zh": "12月24日 18:00 · 豫园 · 6/6 人", "en": "Dec 24 18:00 · Yu Garden · 6/6" }, "blurb": "测试队伍：申请已提交。", "faces": [], "latitude": 31.2272, "longitude": 121.4921, "status": "pending" },
+      { "id": "fx-team-4", "name": "外滩摄影小队（测试）", "sub": { "zh": "12月25日 10:00 · 外滩 · 4/6 人", "en": "Dec 25 10:00 · The Bund · 4/6" }, "blurb": "测试队伍：你已加入。", "faces": [], "latitude": 31.2390, "longitude": 121.4910, "status": "joined" },
+      { "id": "fx-team-5", "name": "测试玩家A 的队伍", "sub": { "zh": "12月26日 14:00 · 人民广场 · 2/5 人", "en": "Dec 26 14:00 · People's Square · 2/5" }, "blurb": "测试队伍：你是队长。", "faces": [], "latitude": 31.2310, "longitude": 121.4745, "status": "leader" },
+      { "id": "fx-team-6", "name": "豫园茶话小队（测试）", "sub": { "zh": "12月27日 15:00 · 豫园 · 5/5 人", "en": "Dec 27 15:00 · Yu Garden · 5/5" }, "blurb": "测试队伍：申请未通过。", "faces": [], "latitude": 31.2265, "longitude": 121.4930, "status": "rejected" },
+      { "id": "fx-team-7", "name": "未知状态队伍（测试）", "sub": { "zh": "时间待定 · 外滩", "en": "Time TBD · The Bund" }, "blurb": "测试队伍：状态未知。", "faces": [], "latitude": null, "longitude": null, "status": "unknown" }
+    ]
+  }
+}

@@ -12,7 +12,7 @@ import UIKit
     private var timeout: Task<Void, Never>?
     init(enabled: Bool = false) { self.enabled = enabled; super.init() }
     var authorization: WalkingLocationAuthorization {
-        guard enabled else { return .notDetermined }
+        guard enabled, UsageConsentLocationGate.allows else { return .notDetermined }
         // Querying status does not prompt. No manager exists until an explicit foreground action.
         guard CLLocationManager.locationServicesEnabled() else { return .denied }
         switch manager?.authorizationStatus ?? CLLocationManager.authorizationStatus() {

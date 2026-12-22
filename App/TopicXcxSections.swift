@@ -913,65 +913,6 @@ struct TopicBarRecede: ViewModifier {
     }
 }
 
-/// Share and favourite for the topic, as glass circles in the navigation bar (`169:6954` top-trailing).
-struct TopicXcxToolbarActions: View {
-    var shareURL: URL?
-    var shareTitle: String?
-    var isFavorited: Bool? = nil
-    var onToggleFavorite: (() -> Void)? = nil
-    /// R7-PC-B1-22 (MP index.wxml:545 `cy-share-card`): the share card beside the system share; nil hides it.
-    var posterCover: String? = nil
-    var posterSubtitle: String? = nil
-    @Environment(\.locale) private var locale
-    @State private var showsPoster = false
-    var body: some View {
-        HStack(spacing: 0) {
-            if shareURL != nil, shareTitle != nil {
-                Button { showsPoster = true } label: {
-                    Image(systemName: "photo.on.rectangle")
-                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
-                }
-                .accessibilityLabel(Text("topicShare.poster"))
-                .accessibilityIdentifier("topic.cta.poster")
-            }
-            if let onToggleFavorite {
-                Button(action: onToggleFavorite) {
-                    // Round 4 image parity: MP hero-fav `icon_bm_on.svg` / `icon_bm.svg` (topic/index.wxml:97).
-                    (isFavorited == true ? MPAsset.FeatureIcon.iconBmOn : MPAsset.FeatureIcon.iconBm)
-                        .resizable().scaledToFit()
-                        .accessibilityHidden(true)
-                        .frame(width: 22, height: 22)
-                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
-                }
-                .accessibilityLabel(Text(LocalizedStringKey(isFavorited == true ? "topic.favorite.remove" : "topic.favorite.add"))) // MP aria 取消收藏 / 收藏主题
-                .accessibilityIdentifier("topic.cta.favorite")
-            }
-            if shareURL != nil, shareTitle != nil {
-                Button { showsPoster = true } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
-                }
-                .accessibilityLabel(Text("topic.share.mp")) // MP topic/index.wxml:113 aria 分享主题
-                .accessibilityIdentifier("topic.cta.share")
-            }
-        }
-        .cySheet(isPresented: $showsPoster) {
-            if let shareURL, let shareTitle {
-                PlayerShareCardSheet(
-                    content: TopicShareImageCard.content(title: shareTitle, subtitle: posterSubtitle, url: shareURL, locale: locale),
-                    coverHTTPS: posterCover,
-                    titleKey: "topicShare.poster",
-                    saveKey: "playerShare.session.save",
-                    backKey: "action.done",
-                    showsCopy: true
-                )
-                .cyPlayerSheetGlass()
-                .cyDomainSheet(detents: [.half, .full])
-            }
-        }
-    }
-}
-
 private struct TopicPricingDestinationKey: EnvironmentKey { static let defaultValue: ((Int) -> AnyView)? = nil }
 private struct TopicPricingScopeKey: EnvironmentKey { static let defaultValue: String? = nil }
 private struct TopicEditorDestinationKey: EnvironmentKey { static let defaultValue: ((Int, String?) -> AnyView)? = nil }
@@ -1687,6 +1628,7 @@ struct TopicXcxMoreMenu: View {
 
     @State private var showsPoster = false
     @State private var reportPresented: UGCReportPresentationTarget?
+    @State private var blockFailure: UGCBlockFailure?
     @State private var confirmBlock = false
     @State private var showSupport = false
     @State private var feedbackMessage: String?
@@ -1835,38 +1777,23 @@ struct TopicXcxMoreMenu: View {
             headline: String(localized: LocalizedStringResource("ugc.safety.sheet.title", table: "UGCSafety", locale: locale)),
             subtitle: feedbackMessage.map { String(localized: LocalizedStringResource(String.LocalizationValue($0), table: "UGCSafety", locale: locale)) }
         )
+        .ugcBlockFailureAlert($blockFailure) { failed in
+            Task { await toggleBlock(unblock: failed.unblock) }
+        }
     }
 
+    /// Only a confirmed change shows the success card; a failure used to show the same green card and success haptic.
     private func toggleBlock(unblock: Bool) async {
-        guard let safety else {
-            feedbackMessage = "ugc.safety.error.signedOut"
-            showFeedback = true
-            return
-        }
-        do {
-            if unblock {
-                try await safety.unblockUser(
-                    memberID: reportTarget.authorMemberID,
-                    authorName: reportTarget.authorName,
-                    clubID: reportTarget.clubID
-                )
-                feedbackMessage = "ugc.safety.unblock.done"
-            } else {
-                try await safety.blockUser(
-                    memberID: reportTarget.authorMemberID,
-                    authorName: reportTarget.authorName,
-                    clubID: reportTarget.clubID
-                )
-                feedbackMessage = "ugc.safety.block.done"
-            }
-            showFeedback = true
-        } catch UGCContentSafetyError.signedOut {
-            feedbackMessage = "ugc.safety.error.signedOut"
-            showFeedback = true
-        } catch {
-            feedbackMessage = "ugc.safety.error.submitFailed"
-            showFeedback = true
-        }
+        blockFailure = await UGCBlockFailure.send(
+            unblock: unblock,
+            safety: safety,
+            memberID: reportTarget.authorMemberID,
+            authorName: reportTarget.authorName,
+            clubID: reportTarget.clubID
+        )
+        guard blockFailure == nil else { return }
+        feedbackMessage = unblock ? "ugc.safety.unblock.done" : "ugc.safety.block.done"
+        showFeedback = true
     }
 }
 

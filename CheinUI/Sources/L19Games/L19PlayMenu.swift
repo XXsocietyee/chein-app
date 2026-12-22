@@ -1,19 +1,19 @@
 import CheinDesign
+import CheinRoute
 import MapKit
 import SwiftUI
 
-/// The play-session review states drawn over the embedded theme-world game (proto gameplay/zz-team-broadcast.js and
-/// zzz-1219c-play-menu.js): the glass 广播 pill and a received broadcast pinned on top, plus the sheets each state opens —
-/// broadcast (compose), menu / menu-free / contact / holding (the tools sheet), team-pos, board / board-empty, station.
+/// The play-session review states over the embedded theme-world game (proto gameplay/zz-team-broadcast.js,
+/// zzz-1219c-play-menu.js and, since ui-1, zzzz-team-panel-ui1.js). The 队伍 button and sheet (`L19TeamPanel.swift`) own
+/// menu / menu-free / broadcast / broadcast-off / contact / holding / team-broadcast; team-pos, board / board-empty and
+/// station still open their own sheet. The broadcast compose, tools and free-menu sheets below stay for their other entries.
 enum L19PlayMenuState {
     static let states = ["broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "board-empty", "holding", "station"]
 
-    /// The sheet a review state opens on arrival.
+    /// The L19 sheet a review state opens on arrival. ui-1 team-panel: menu, menu-free, broadcast, broadcast-off,
+    /// contact, holding and team-broadcast open the 队伍 sheet / message instead (`L19TeamPanelOverlay`).
     static func sheet(for state: String) -> L19Sheet? {
         switch state {
-        case "broadcast": return .broadcast
-        case "menu", "contact", "holding": return .tools
-        case "menu-free": return .freeMenu
         case "team-pos": return .teamPos
         case "board", "board-empty": return .board
         case "station": return .station
@@ -82,7 +82,7 @@ enum L19PlayMenuCopy {
     static let ended = CheinCopy(zh: "已结束这一局", en: "Run ended")
 
     static func holding(_ left: Int) -> CheinCopy {
-        left > 0 ? CheinCopy(zh: "还有 \(left) 站未完成 · 松开取消", en: "\(left) stops not done · let go to cancel") : CheinCopy(zh: "松开取消", en: "Let go to cancel")
+        left > 0 ? CheinCopy(zh: "还有 \(left) 站未完成 · 松开取消", en: left == 1 ? "1 stop not done · let go to cancel" : "\(left) stops not done · let go to cancel") : CheinCopy(zh: "松开取消", en: "Let go to cancel")
     }
 
     static func broadcastRow(_ left: Int) -> CheinCopy {
@@ -125,90 +125,6 @@ enum L19PlayMenuData {
         CLLocationCoordinate2D(latitude: 31.20960, longitude: 121.44860), CLLocationCoordinate2D(latitude: 31.20850, longitude: 121.44960),
         CLLocationCoordinate2D(latitude: 31.20800, longitude: 121.45180),
     ]
-}
-
-/// The glass 广播 pill (`.tbc-fab`: left 64, top 56, 44 high, 55 % black glass; `.off` at 55 % opacity) and the pinned
-/// received broadcast (`.tbc-pin`: 12 pt sides, top 164, 18 pt corners, rgba(22,22,26,.86) glass).
-struct L19PlayMenuOverlay: View {
-    @EnvironmentObject private var model: L19Session
-    @Environment(\.cheinLang) private var lang
-
-    private var off: Bool { model.state == "broadcast-off" }
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Button {
-                model.sheet = off ? .broadcastOff : .broadcast
-                model.pulse()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "bubble.left.fill")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .accessibilityHidden(true)
-                    Text(L19PlayMenuCopy.broadcast.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, 14)
-                .frame(minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(CheinColor.separator, lineWidth: 0.5))
-                .opacity(off ? 0.55 : 1)
-            }
-            .buttonStyle(L19Press())
-            .accessibilityLabel(Text(off ? CheinCopy(zh: "队伍广播（导演已关掉）", en: "Team broadcast (turned off by the director)").text(lang) : L19PlayMenuCopy.teamBroadcast.text(lang)))
-            .padding(.leading, 64)
-            .padding(.top, 56)
-
-            if model.state == "team-broadcast" {
-                pin
-                    .padding(.horizontal, 12)
-                    .padding(.top, 148)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .ignoresSafeArea(edges: .top)
-    }
-
-    private var pin: some View {
-        HStack(spacing: 10) {
-            Text(L19PlayMenuCopy.broadcast.text(lang))
-                .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(Color.white)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(L19LookColor.rgb(10, 132, 255), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(L19PlayMenuCopy.pinWho.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.65))
-                Text(L19PlayMenuCopy.pinText.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(Color.white.opacity(0.88))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                model.sheet = .broadcast
-                model.pulse()
-            } label: {
-                Text(L19PlayMenuCopy.reply.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 30)
-                    .background(Color.white.opacity(0.16), in: Capsule())
-                    .frame(minHeight: CheinHit.minimum)
-            }
-            .buttonStyle(L19Press())
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(L19LookColor.rgb(22, 22, 26, 0.86), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
-        .accessibilityElement(children: .contain)
-    }
 }
 
 // MARK: - Sheet bodies (drawn inside L19SheetHost)
@@ -415,7 +331,7 @@ struct L19BroadcastSheet: View {
             .padding(.top, 10)
             VStack(spacing: 0) {
                 fact(L19PlayMenuCopy.leftThisSession, lang == .en ? "\(model.broadcastLeft)" : "\(model.broadcastLeft) 条")
-                fact(L19PlayMenuCopy.willReach, lang == .en ? "\(teamCount) people" : "\(teamCount) 人")
+                fact(L19PlayMenuCopy.willReach, lang == .en ? (teamCount == 1 ? "1 person" : "\(teamCount) people") : "\(teamCount) 人")
             }
             .padding(.top, 16)
             L19MenuFoot(text: L19PlayMenuCopy.note.text(lang))
@@ -438,12 +354,12 @@ struct L19BroadcastSheet: View {
                     .padding(.bottom, 6)
                     .accessibilityHidden(true)
                 Text(L19PlayMenuCopy.sent.text(lang)).font(.chein(.title2, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-                Text(lang == .en ? "\(sent.count) people" : "\(sent.count) 人").font(.chein(.subhead)).foregroundStyle(CheinColor.textTertiary)
+                Text(lang == .en ? (sent.count == 1 ? "1 person" : "\(sent.count) people") : "\(sent.count) 人").font(.chein(.subhead)).foregroundStyle(CheinColor.textTertiary)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 18)
             VStack(spacing: 0) {
-                fact(L19PlayMenuCopy.willReach, lang == .en ? "\(sent.count) people" : "\(sent.count) 人")
+                fact(L19PlayMenuCopy.willReach, lang == .en ? (sent.count == 1 ? "1 person" : "\(sent.count) people") : "\(sent.count) 人")
                 fact(L19PlayMenuCopy.notSent, lang == .en ? "0 people" : "0 人")
                 fact(L19PlayMenuCopy.leftThisSession, lang == .en ? "\(model.broadcastLeft)" : "\(model.broadcastLeft) 条")
             }
@@ -666,6 +582,7 @@ struct L19TeamPosSheet: View {
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .environment(\.colorScheme, .dark)
+        .cheinFrameMeter(.map)
         .accessibilityLabel(Text(CheinCopy(zh: "队伍位置地图", en: "Map of team positions").text(lang)))
     }
 
@@ -832,7 +749,9 @@ extension L19Session {
         shutSheets()
         pulse(.heavy)
         report(L19PlayMenuCopy.ended, haptic: .heavy)
-        go("play-recap")
+        // play-recap is retired (ui-1 run-report), but journey-report reads no live run yet: with live data it answers
+        // missing-param. Keep play-recap (漫游记录) until it does; previews and CheinHost open journey-report.
+        go(CheinData.samplesAllowed ? "journey-report" : "play-recap")
     }
 
     /// Opens the sheet a play-menu review state starts with.
@@ -841,14 +760,6 @@ extension L19Session {
         holdingEnd = state == "holding"
         if let sheet = L19PlayMenuState.sheet(for: state), self.sheet == nil {
             self.sheet = sheet
-        }
-        if state == "contact", dialog == nil {
-            // zzz-1219c-play-menu.js: the dial confirmation opens 350 ms after the tools sheet, over it.
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 600_000_000)
-                guard let self, self.state == "contact", self.dialog == nil else { return }
-                self.askCall(free: false)
-            }
         }
     }
 }

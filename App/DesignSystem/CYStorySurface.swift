@@ -128,20 +128,6 @@ extension View {
     func cyStoryCard() -> some View { modifier(CYStoryCardModifier()) }
 }
 
-/// MP `.chfull__divider`: a centred hairline, 40 % of the column, 12 pt above and below.
-struct CYStoryDivider: View {
-    @Environment(\.cyThemeLook) private var look
-    var body: some View {
-        Rectangle()
-            .fill(CYStoryInk.line(look))
-            .frame(height: 1)
-            .frame(maxWidth: .infinity)
-            .scaleEffect(x: 0.4, y: 1)
-            .padding(.vertical, 12)
-            .accessibilityHidden(true)
-    }
-}
-
 /// The reader's navigation bar inside a look: the look ground under the bar (MP `.chfull__cap` is the atmosphere
 /// colour) and the bar's own light / dark scheme, so a white or paper-yellow palette keeps a readable title.
 struct CYStoryLookBar: ViewModifier {
