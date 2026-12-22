@@ -230,6 +230,8 @@ public final class L19CityLobbyModel: ObservableObject {
     public var teamChat: (@MainActor (Int) -> AnyView?)?
 
     var phrasesData: (any L19CityPhrasesData)?
+    /// How long a sent phrase's button stays disabled (tests set 0).
+    var cooldown = L19CityLobbyRules.phraseCooldown
     private var requests: [L19CityPhrase: UUID] = [:]
 
     init() {}
@@ -261,7 +263,7 @@ public final class L19CityLobbyModel: ObservableObject {
             let answer = await data.l19SendPhrase(teamID: team.teamID, conversationID: team.conversationID, phrase: phrase,
                                                   requestID: request)
             self.apply(L19CityLobbyRules.outcome(answer), phrase: phrase)
-            try? await Task.sleep(nanoseconds: UInt64(L19CityLobbyRules.phraseCooldown * 1_000_000_000))
+            if self.cooldown > 0 { try? await Task.sleep(nanoseconds: UInt64(self.cooldown * 1_000_000_000)) }
             self.cooling.remove(phrase)
         }
     }

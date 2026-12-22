@@ -249,14 +249,29 @@ public final class L19CityPlay: ObservableObject {
         switchRetry?.cancel()
         switchRetry = nil
         guard data != nil else { return }
-        Task { await self.readSwitch() }
+        startSwitchRead()
+    }
+
+    /// Starts one read of the switch at once, unless one is out.
+    private func startSwitchRead() {
+        guard data != nil, !switchReading else { return }
+        switchReading = true
+        Task { await self.readSwitchNow() }
     }
 
     /// One read of `playTogether`. A read that fails keeps the channel hidden but says `unknown`, so it is read again.
     func readSwitch() async {
-        guard let data, !switchReading else { return }
-        let stamp = generation
+        guard data != nil, !switchReading else { return }
         switchReading = true
+        await readSwitchNow()
+    }
+
+    private func readSwitchNow() async {
+        guard let data else {
+            switchReading = false
+            return
+        }
+        let stamp = generation
         let state = await data.l19PlayTogether()
         guard generation == stamp else { return }
         switchReading = false
@@ -338,7 +353,7 @@ public final class L19CityPlay: ObservableObject {
         scope = L19CityScope(city: city ?? data?.l19CityCode())
         onScreen = true
         if L19CityLobbyRules.rereadsSwitch(playSwitch, reading: switchReading) {
-            Task { await self.readSwitch() }
+            startSwitchRead()
             let stamp = generation
             switchRetry?.cancel()
             switchRetry = Task { [weak self] in
