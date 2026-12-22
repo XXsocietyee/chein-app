@@ -298,3 +298,16 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore).zh == "26 张票根")
     #endif
 }
+
+@Test func questCertNotFinishedIsNotAnError() {
+    #expect(QuestCertFinishPhase.after(.notFinished) == .notFinished)
+    #expect(QuestCertFinishPhase.after(.failed) == .failed)
+    #expect(QuestCertFinishPhase.after(.notFinished) != QuestCertFinishPhase.after(.failed))
+    #expect(!QuestCertFinishPhase.notFinished.retries)
+    #expect(QuestCertFinishPhase.failed.retries)
+    #expect(QuestCertCopy.notFinished.zh == "走完这个故事才能收")
+    #expect(QuestCertCopy.notFinished.en == "Finish the story to keep it")
+    #expect(QuestCertCopy.notFinished != QuestCertCopy.failed)
+    #expect(QuestCertFinishPhase.after(.signedOut) == .signedOut)
+    #expect(QuestCertFinishPhase.after(.notOpen) == .notOpen)
+}

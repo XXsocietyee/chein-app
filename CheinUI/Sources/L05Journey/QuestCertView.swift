@@ -73,6 +73,7 @@ enum QuestCertCopy {
     static let signIn = CheinCopy(zh: "登录", en: "Sign in")
     static let signedOut = CheinCopy(zh: "登录后才能收票根", en: "Sign in to keep stubs")
     static let failed = CheinCopy(zh: "票根没加载出来", en: "Stubs didn't load")
+    static let notFinished = CheinCopy(zh: "走完这个故事才能收", en: "Finish the story to keep it")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let noStubs = CheinCopy(zh: "还没有票根", en: "No stubs yet")
     static let noneDetail = CheinCopy(zh: "走完一个故事，就能收一张", en: "Finish a story to keep one")
@@ -301,13 +302,31 @@ struct QuestCertHoldButton: View {
 
 // MARK: - 1 after the finish
 
+/// What the finish shows for a run reply. Not finished is its own state (走完这个故事才能收 + 返回), never the error.
+enum QuestCertFinishPhase: Equatable {
+    case loading, ready, notFinished, signedOut, notOpen, failed
+
+    static func after(_ reply: QuestCertRunReply) -> QuestCertFinishPhase {
+        switch reply {
+        case .ready: .ready
+        case .notFinished: .notFinished
+        case .signedOut: .signedOut
+        case .notOpen: .notOpen
+        case .failed: .failed
+        }
+    }
+
+    /// Only a failed read offers 重试; the other states offer their own way on.
+    var retries: Bool { self == .failed }
+}
+
 struct QuestCertFinish: View {
     @ObservedObject var store: QuestCertStore
     let teamID: Int
     let roomID: String
     let seed: String
 
-    private enum Phase: Equatable { case loading, ready, notFinished, signedOut, notOpen, failed }
+    private typealias Phase = QuestCertFinishPhase
     private enum Keep: Equatable { case can, saving, kept, already }
 
     @State private var phase: Phase = .loading
@@ -338,7 +357,14 @@ struct QuestCertFinish: View {
                 } actions: {
                     Button(QuestCertCopy.signIn.text(lang)) { l05.open("login") }.buttonStyle(.cheinPrimary)
                 }
-            case .failed, .notFinished:
+            case .notFinished:
+                // Not an error: the story is not finished yet, so there is nothing to keep and nothing to retry.
+                ContentUnavailableView {
+                    Label(QuestCertCopy.notFinished.text(lang), systemImage: "flag.checkered")
+                } actions: {
+                    Button(QuestCertCopy.back.text(lang)) { l05.back() }.buttonStyle(.cheinPrimary)
+                }
+            case .failed:
                 ContentUnavailableView {
                     Label(QuestCertCopy.failed.text(lang), systemImage: "exclamationmark.triangle")
                 } actions: {
@@ -403,17 +429,13 @@ struct QuestCertFinish: View {
 
     private func loadRun() async {
         phase = .loading
-        switch await store.source.run(teamID: teamID, roomID: roomID) {
-        case .ready(let value, let alreadyKept):
+        let reply = await store.source.run(teamID: teamID, roomID: roomID)
+        if case .ready(let value, let alreadyKept) = reply {
             run = value
             keep = alreadyKept ? .already : .can
-            phase = .ready
-            if seed == "kept" && keep == .can { save() }
-        case .notFinished: phase = .notFinished
-        case .signedOut: phase = .signedOut
-        case .notOpen: phase = .notOpen
-        case .failed: phase = .failed
         }
+        phase = QuestCertFinishPhase.after(reply)
+        if phase == .ready && seed == "kept" && keep == .can { save() }
     }
 
     /// Holding (or the confirmation) is the consent. Success only after the card was read back.
