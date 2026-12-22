@@ -15,7 +15,7 @@
 
   const css = `
 .lb-row{color:var(--ink)}
-.dcav.lb-me{transform:scale(1.4);clip-path:circle(35.7%)}
+.dcav.lb-me{transform:scale(1.28) translate(-2%,-4.7%);clip-path:circle(39% at 52% 54.7%)}
 .lb-row .av0{width:24px;height:24px}
 .dc-ch.lb-mine{background:rgba(255,255,255,.1);color:var(--ink)}
 .lb-tm+.dc-vu{margin-bottom:10px}
@@ -56,7 +56,7 @@
 .lb-say button:active{transform:scale(.96)}
 .lb-say button.on{background:#F8F8F8;color:#0A0A0A}
 .lb-code{font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.06em;color:var(--ink)!important}
-.lb-game{position:absolute;inset:0;background:#0b0b0e url(assets/city-channel/story.jpg) center 54px/auto calc(100% - 54px) no-repeat}
+.lb-game{position:absolute;inset:0;background:#0a0a0a url(assets/city-channel/story.jpg) center 110px/auto calc(100% - 110px) no-repeat}
 .lb-chan{position:absolute;z-index:3;left:14px;bottom:34px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(44,44,48,.92);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .25s var(--spring)}
 .lb-chan:active{transform:scale(.92)}
 .lb-chan em{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#000;font:700 12px/18px var(--sys);font-style:normal;padding:0 5px;text-align:center}
