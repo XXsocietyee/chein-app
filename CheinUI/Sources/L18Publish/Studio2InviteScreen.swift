@@ -186,28 +186,27 @@ private struct Studio2InviteAuthorPage: View {
             .accessibilityHint(lobby.withdrawn ? Text("") : Text(t("轻点拷贝", "Tap to copy")))
 
             HStack {
-                Text(lobby.withdrawn ? t("这个码不能用了", "This code no longer works") : expiry)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(Color.white.opacity(0.62))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.s)
-                Button {
-                    Task {
-                        if lobby.withdrawn { await model.renew() } else { await model.withdraw() }
-                    }
-                } label: {
-                    if model.working {
-                        ProgressView().tint(.white)
+                Group {
+                    if lobby.withdrawn {
+                        Text(t("这个码不能用了", "This code no longer works"))
                     } else {
-                        Text(lobby.withdrawn ? t("换一个新码", "New code") : t("收回", "Withdraw"))
-                            .font(.chein(.footnote, weight: .semibold))
+                        // From expiresAt (one day by default); re-read each minute so 今天 / 明天 stays right.
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            Text(Studio2InviteRules.expiryText(lobby.expiresAt, now: context.date, english: lang == .en))
+                        }
                     }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .disabled(model.working)
+                .font(.chein(.footnote))
+                .foregroundStyle(Color.white.opacity(0.62))
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinRadius.s)
+                if lobby.withdrawn {
+                    codeAction(t("换一个新码", "New code")) { await model.renew() }
+                } else {
+                    // A live code keeps its letters; 延长 only moves its end.
+                    codeAction(t("延长", "Extend")) { await model.renew() }
+                    codeAction(t("收回", "Withdraw")) { await model.withdraw() }
+                }
             }
             .padding(.horizontal, CheinSpace.side + 4)
             .padding(.bottom, CheinRadius.s)
@@ -218,11 +217,18 @@ private struct Studio2InviteAuthorPage: View {
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 
-    private var expiry: String {
-        let time = lobby.expiresAt.formatted(date: .omitted, time: .shortened)
-        if Calendar.current.isDateInToday(lobby.expiresAt) { return t("今天 \(time) 前有效", "Valid until \(time) today") }
-        let day = lobby.expiresAt.formatted(date: .abbreviated, time: .shortened)
-        return t("\(day) 前有效", "Valid until \(day)")
+    private func codeAction(_ title: String, run: @escaping () async -> Void) -> some View {
+        Button {
+            Task { await run() }
+        } label: {
+            Text(title).font(.chein(.footnote, weight: .semibold))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
+        .disabled(model.working)
+        .opacity(model.working ? 0.5 : 1)
     }
 
     private var cover: some View {
@@ -374,6 +380,7 @@ private struct Studio2InviteAuthorPage: View {
     // MARK: group
 
     private var seatLine: String {
+        if lobby.isFull { return t("人满了", "Full") }
         switch lobby.friends.count {
         case 0: return t("等朋友加入", "Waiting for friends")
         case 1: return t("\(lobby.friends[0].name) 到了", "\(lobby.friends[0].name) is here")
@@ -383,13 +390,23 @@ private struct Studio2InviteAuthorPage: View {
 
     private var group: some View {
         HStack(spacing: CheinRadius.s) {
+            // The first three faces (author first), then +N; up to 36 testers per version.
+            let faces = Studio2InviteRules.faces(lobby.people)
             HStack(spacing: -9) {
-                Studio2InviteAvatar(person: lobby.author, size: 38)
-                ForEach(lobby.friends) { friend in
-                    Studio2InviteAvatar(person: friend, size: 38)
+                ForEach(faces.shown) { person in
+                    Studio2InviteAvatar(person: person, size: 38)
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.2).combined(with: .opacity))
                 }
-                if !lobby.isFull {
+                if faces.more > 0 {
+                    Text(verbatim: "+\(faces.more)")
+                        .font(.chein(.caption, weight: .semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(minWidth: 38, minHeight: 38)
+                        .background(Color.gray.opacity(0.25), in: Capsule())
+                        .overlay(Capsule().stroke(.background.secondary, lineWidth: 2.5))
+                } else if !lobby.isFull {
                     Image(systemName: "plus")
                         .font(.chein(.footnote))
                         .foregroundStyle(.secondary)
@@ -405,7 +422,7 @@ private struct Studio2InviteAuthorPage: View {
         }
         .padding(.horizontal, CheinRadius.xs - 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(([lobby.author.name] + lobby.friends.map(\.name)).joined(separator: "，")))
+        .accessibilityLabel(Text(t("\(lobby.people.count) 人：", "\(lobby.people.count) people: ") + lobby.people.prefix(4).map(\.name).joined(separator: "，") + (lobby.people.count > 4 ? t(" 等", " and others") : "")))
         .accessibilityValue(Text(seatLine))
     }
 

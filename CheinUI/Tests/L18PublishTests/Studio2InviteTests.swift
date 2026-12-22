@@ -61,7 +61,9 @@ private struct Steps: RandomNumberGenerator {
     }
 }
 
-// MARK: withdraw and renew
+// MARK: withdraw, renew and extend
+
+private let later = Date(timeIntervalSince1970: 1_900_000_000)
 
 @Test func studio2InviteWithdrawKeepsWhoJoined() {
     var l = lobby([qiao])
@@ -81,66 +83,99 @@ private struct Steps: RandomNumberGenerator {
     #expect(l.friends == [qiao])
 }
 
-@Test func studio2InviteRenewNeedsANewValidCode() {
+@Test func studio2InviteRenewAfterWithdrawNeedsANewCode() {
     var l = lobby([qiao])
     l.withdraw()
-    #expect(!l.renew(with: "7K2M9Q"))
-    #expect(!l.renew(with: "0OOOOO"))
+    #expect(!l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: later)))
+    #expect(!l.apply(Studio2InviteRenewal(code: "0OOOOO", expiresAt: later)))
     #expect(l.withdrawn)
-    #expect(l.renew(with: "4XT8PN"))
+    #expect(l.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: later)))
     #expect(!l.withdrawn)
     #expect(l.canShare)
     #expect(l.code == "4XT8PN")
+    #expect(l.expiresAt == later)
     #expect(l.friends == [qiao])
     #expect(l.arrive(zhou))
 }
 
-// MARK: seats
+@Test func studio2InviteExtendKeepsTheLiveCode() {
+    var l = lobby([qiao])
+    #expect(!l.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: later))) // a live code never changes
+    #expect(l.code == "7K2M9Q")
+    #expect(l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: later)))
+    #expect(l.code == "7K2M9Q")
+    #expect(l.expiresAt == later)
+    #expect(!l.withdrawn)
+}
 
-@Test func studio2InviteFourSeatsIncludingTheAuthor() {
+@Test func studio2InviteExpiryTextFollowsExpiresAt() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+    let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 11, minute: 44))!
+    let tomorrow = cal.date(byAdding: .day, value: Studio2InviteRules.expiresInDays, to: now)!
+    #expect(Studio2InviteRules.expiryText(tomorrow, now: now, english: false, calendar: cal) == "明天 11:44 前有效")
+    let tonight = cal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 21, minute: 5))!
+    #expect(Studio2InviteRules.expiryText(tonight, now: now, english: false, calendar: cal) == "今天 21:05 前有效")
+    let later = cal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 9, minute: 0))!
+    #expect(Studio2InviteRules.expiryText(later, now: now, english: false, calendar: cal) == "12月25日 09:00 前有效")
+    #expect(Studio2InviteRules.expiryText(tonight, now: now, english: true, calendar: cal) == "Valid until 21:05 today")
+    #expect(!Studio2InviteRules.expiryText(tomorrow, now: now, english: false, calendar: cal).contains("24:00"))
+}
+
+// MARK: testers and faces
+
+@Test func studio2InviteUpTo36Testers() {
     var l = lobby()
-    #expect(l.openSeats == 3)
+    #expect(Studio2InviteRules.maxTesters == 36)
+    #expect(l.openPlaces == 36)
     #expect(l.arrive(qiao))
     #expect(!l.arrive(qiao)) // already in
     #expect(!l.arrive(author))
-    #expect(l.arrive(zhou))
-    #expect(!l.isFull)
-    #expect(l.arrive(xiao))
+    for i in 2...36 { #expect(l.arrive(Studio2InviteFriend(id: "t\(i)", name: "T\(i)"))) }
+    #expect(l.friends.count == 36)
     #expect(l.isFull)
-    #expect(l.openSeats == 0)
+    #expect(l.openPlaces == 0)
     #expect(!l.arrive(late))
-    #expect(l.friends.count == 3)
+    #expect(l.people.first == author)
 }
 
-@Test func studio2InviteFriendSeatsFillInOrder() {
-    var inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, seated: [author, qiao])
+@Test func studio2InviteThreeFacesThenMore() {
+    #expect(Studio2InviteRules.faces([author]).shown == [author])
+    #expect(Studio2InviteRules.faces([author]).more == 0)
+    #expect(Studio2InviteRules.faces([author, qiao, zhou]).more == 0)
+    let crowd = [author, qiao, zhou, xiao, late]
+    #expect(Studio2InviteRules.faces(crowd).shown == [author, qiao, zhou])
+    #expect(Studio2InviteRules.faces(crowd).more == 2)
+    var l = lobby((1...12).map { Studio2InviteFriend(id: "t\($0)", name: "T\($0)") })
+    #expect(Studio2InviteRules.faces(l.people).more == 10) // 13 people: 3 faces and +10
+    l.friends = []
+    #expect(Studio2InviteRules.faces(l.people).more == 0)
+}
+
+@Test func studio2InviteFriendSeesWhoIsIn() {
+    var inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, inside: [author, qiao])
     #expect(inv.phase == .open)
-    #expect(inv.seats == [.person(author, isAuthor: true), .person(qiao, isAuthor: false), .empty, .empty])
+    #expect(inv.people == [.person(author), .person(qiao)])
     inv.joined = true
     #expect(inv.phase == .joined)
-    #expect(inv.seats == [.person(author, isAuthor: true), .person(qiao, isAuthor: false), .me, .empty])
+    #expect(inv.people == [.person(author), .me, .person(qiao)])
 }
 
 @Test func studio2InviteFriendSeesFull() {
-    var inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, seated: [author, qiao, zhou, xiao])
+    let testers = (1...36).map { Studio2InviteFriend(id: "t\($0)", name: "T\($0)") }
+    var inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, inside: [author] + testers)
     #expect(inv.phase == .full)
-    #expect(!inv.seats.contains(.empty))
-    #expect(!inv.seats.contains(.me))
-    inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, seated: [author])
+    inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, inside: [author] + testers.dropLast())
+    #expect(inv.phase == .open) // 35 testers: one place left
     inv.full = true
     #expect(inv.phase == .full)
+    inv.joined = true
+    #expect(inv.phase == .joined)
 }
 
-@Test func studio2InviteFriendPhasesFollowTheCode() {
-    var inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, seated: [author], signedIn: false)
+@Test func studio2InviteFriendSignedOut() {
+    let inv = Studio2InviteInvitation(code: "7K2M9Q", author: author, storyTitle: "雨夜的来信", chapters: 4, inside: [author], signedIn: false)
     #expect(inv.phase == .signedOut)
-    inv.status = .expired
-    #expect(inv.phase == .expired)
-    inv.status = .withdrawn
-    #expect(inv.phase == .withdrawn)
-    inv.status = .started
-    inv.joined = true
-    #expect(inv.phase == .started)
 }
 
 // MARK: start rule
@@ -148,6 +183,9 @@ private struct Steps: RandomNumberGenerator {
 @Test func studio2InviteStartNeedsOneFriend() {
     var l = lobby()
     #expect(!l.canStart)
+    l.withdraw()
+    #expect(!l.canStart) // withdrawn with nobody in: grey
+    l = lobby()
     l.arrive(qiao)
     #expect(l.canStart)
     l.withdraw()
@@ -162,6 +200,7 @@ private struct Steps: RandomNumberGenerator {
     if case .notOpen = await live.lobby(draftID: "d1") {} else { Issue.record("lobby should be not open") }
     if case .notOpen = await live.invitation(code: "7K2M9Q") {} else { Issue.record("invitation should be not open") }
     #expect(await live.renew(draftID: "d1") == nil)
+    #expect(await live.join(code: "7K2M9Q") != .joined)
     #expect(await live.join(code: "7K2M9Q") == .notOpen)
     #expect(!(await live.start(draftID: "d1")))
 
@@ -179,19 +218,33 @@ private struct Steps: RandomNumberGenerator {
 
 #if DEBUG
 @MainActor
-@Test func studio2InviteSampleWithdrawAndRenew() async {
-    let model = Studio2InviteModel(draftID: "d1", state: "iv-one", source: Studio2InviteSample(state: "iv-one"))
+@Test func studio2InviteSampleExtendWithdrawAndRenew() async {
+    let model = Studio2InviteModel(draftID: "d1", state: "iv-soon", source: Studio2InviteSample(state: "iv-soon"))
     await model.load()
     #expect(model.phase == .ready)
-    #expect(model.lobby?.canStart == true)
+    let before = model.lobby?.expiresAt ?? .distantPast
+    await model.renew() // live: 延长
+    #expect(model.lobby?.code == "7K2M9Q")
+    #expect((model.lobby?.expiresAt ?? .distantPast) > before)
     model.flipped = true
     await model.withdraw()
     #expect(model.lobby?.withdrawn == true)
     #expect(model.flipped == false)
     #expect(model.lobby?.friends.count == 1)
-    await model.renew()
+    await model.renew() // withdrawn: 换一个新码
     #expect(model.lobby?.withdrawn == false)
     #expect(model.lobby.map { Studio2InviteCode.isValid($0.code) && $0.code != "7K2M9Q" } == true)
     model.stop()
+}
+
+@MainActor
+@Test func studio2InviteSampleUnusableAndBlocked() async {
+    let unusable = Studio2InviteJoinModel(code: "7K2M9Q", state: "iv-unusable", source: Studio2InviteSample(state: "iv-unusable"))
+    await unusable.load()
+    #expect(unusable.phase == .unusable)
+    let blocked = Studio2InviteJoinModel(code: "7K2M9Q", state: "iv-blocked", source: Studio2InviteSample(state: "iv-blocked"))
+    await blocked.load()
+    #expect(blocked.phase == .blocked)
+    #expect(Studio2InviteRules.wrongTries == 5 && Studio2InviteRules.blockMinutes == 15)
 }
 #endif

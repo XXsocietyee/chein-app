@@ -55,17 +55,57 @@ public struct Studio2InviteFriend: Equatable, Hashable, Sendable, Identifiable {
     public var initial: String { name.first.map(String.init) ?? "" }
 }
 
+/// Contract values from the invitation server draft (12-22).
+public enum Studio2InviteRules {
+    /// Testers per version, not counting the author: results need at least 5 groups.
+    public static let maxTesters = 36
+    /// `expiresInDays`: a code is valid for one day by default.
+    public static let expiresInDays = 1
+    /// Faces shown before `+N`.
+    public static let faces = 3
+    /// Wrong tries before the server blocks, and for how long.
+    public static let wrongTries = 5
+    public static let blockMinutes = 15
+
+    /// The first three people, then how many more (`+N`).
+    public static func faces<T>(_ people: [T]) -> (shown: [T], more: Int) {
+        (Array(people.prefix(faces)), max(0, people.count - faces))
+    }
+
+    /// 今天 / 明天 HH:mm 前有效, from `expiresAt`; a later day is written as a date. Never a fixed 24:00.
+    public static func expiryText(_ at: Date, now: Date, english: Bool, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.hour, .minute, .month, .day], from: at)
+        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: at)).day ?? 0
+        switch days {
+        case 0: return english ? "Valid until \(time) today" : "今天 \(time) 前有效"
+        case 1: return english ? "Valid until \(time) tomorrow" : "明天 \(time) 前有效"
+        default:
+            let month = parts.month ?? 1, day = parts.day ?? 1
+            return english ? "Valid until \(month)/\(day) \(time)" : "\(month)月\(day)日 \(time) 前有效"
+        }
+    }
+}
+
+/// What the server returns for 延长 / 换一个新码: the code (the same one while it is live) and its new end.
+public struct Studio2InviteRenewal: Equatable, Sendable {
+    public var code: String
+    public var expiresAt: Date
+
+    public init(code: String, expiresAt: Date) {
+        self.code = code
+        self.expiresAt = expiresAt
+    }
+}
+
 /// The author's group for one unpublished version: the code, who has joined, and whether the code still works.
 public struct Studio2InviteLobby: Equatable, Sendable {
-    /// The author and three friends.
-    public static let seats = 4
-
     public var storyTitle: String
     public var version: Int
     public var coverURL: URL?
     public var author: Studio2InviteFriend
-    public var code: String
-    public var expiresAt: Date
+    public private(set) var code: String
+    public private(set) var expiresAt: Date
     public var friends: [Studio2InviteFriend]
     public private(set) var withdrawn: Bool
 
@@ -81,28 +121,38 @@ public struct Studio2InviteLobby: Equatable, Sendable {
         self.withdrawn = withdrawn
     }
 
-    /// 开始试玩 turns black once one friend is there.
+    /// 开始试玩 turns black once one friend is there, whether or not the code is withdrawn.
     public var canStart: Bool { !friends.isEmpty }
-    public var isFull: Bool { 1 + friends.count >= Self.seats }
-    public var openSeats: Int { max(0, Self.seats - 1 - friends.count) }
+    /// 人满了: the version has all its testers.
+    public var isFull: Bool { friends.count >= Studio2InviteRules.maxTesters }
+    public var openPlaces: Int { max(0, Studio2InviteRules.maxTesters - friends.count) }
     /// Copy, QR and share stop working while the code is withdrawn.
     public var canShare: Bool { !withdrawn }
+    /// Everyone in the group, the author first (for the faces and `+N`).
+    public var people: [Studio2InviteFriend] { [author] + friends }
 
     /// The code is struck out; people who already joined stay.
     public mutating func withdraw() {
         withdrawn = true
     }
 
-    /// A new code from the source. False (and nothing changes) when it is not a valid code or the same as before.
+    /// The server's answer to 延长 (live code: the same code, a later end) or 换一个新码 (withdrawn: a new code).
+    /// False, and nothing changes, when the answer does not fit the rule.
     @discardableResult
-    public mutating func renew(with newCode: String) -> Bool {
-        guard Studio2InviteCode.isValid(newCode), newCode != code else { return false }
-        code = newCode
-        withdrawn = false
+    public mutating func apply(_ renewal: Studio2InviteRenewal) -> Bool {
+        guard Studio2InviteCode.isValid(renewal.code) else { return false }
+        if withdrawn {
+            guard renewal.code != code else { return false }
+            code = renewal.code
+            withdrawn = false
+        } else {
+            guard renewal.code == code else { return false }
+        }
+        expiresAt = renewal.expiresAt
         return true
     }
 
-    /// A friend arrives. Refused when every seat is taken, the code is withdrawn, or they are already in.
+    /// A friend arrives. Refused when the version is full, the code is withdrawn, or they are already in.
     @discardableResult
     public mutating func arrive(_ friend: Studio2InviteFriend) -> Bool {
         guard !isFull, !withdrawn, friend.id != author.id, !friends.contains(where: { $0.id == friend.id }) else { return false }
@@ -114,13 +164,6 @@ public struct Studio2InviteLobby: Equatable, Sendable {
 // MARK: - The friend's side
 
 public struct Studio2InviteInvitation: Equatable, Sendable {
-    public enum Status: Equatable, Sendable {
-        case open
-        case expired
-        case withdrawn
-        case started
-    }
-
     public var code: String
     public var author: Studio2InviteFriend
     public var storyTitle: String
@@ -128,25 +171,23 @@ public struct Studio2InviteInvitation: Equatable, Sendable {
     /// Walking distance in kilometres, when the story has places.
     public var walkKilometres: Double?
     public var coverURL: URL?
-    /// Already in the group, the author first. Does not include this person.
-    public var seated: [Studio2InviteFriend]
-    public var status: Status
+    /// Already in, the author first. Does not include this person.
+    public var inside: [Studio2InviteFriend]
     public var signedIn: Bool
-    /// This person already has a seat.
+    /// This person is in.
     public var joined: Bool
-    /// The server said every seat is taken (the seat list may lag behind).
+    /// The server said the version is full (the list may lag behind).
     public var full: Bool = false
 
     public init(code: String, author: Studio2InviteFriend, storyTitle: String, chapters: Int, walkKilometres: Double? = nil,
-                coverURL: URL? = nil, seated: [Studio2InviteFriend], status: Status = .open, signedIn: Bool = true, joined: Bool = false) {
+                coverURL: URL? = nil, inside: [Studio2InviteFriend], signedIn: Bool = true, joined: Bool = false) {
         self.code = code
         self.author = author
         self.storyTitle = storyTitle
         self.chapters = chapters
         self.walkKilometres = walkKilometres
         self.coverURL = coverURL
-        self.seated = seated
-        self.status = status
+        self.inside = inside
         self.signedIn = signedIn
         self.joined = joined
     }
@@ -155,37 +196,27 @@ public struct Studio2InviteInvitation: Equatable, Sendable {
         case open
         case joined
         case full
-        case expired
-        case withdrawn
-        case started
         case signedOut
     }
 
     public var phase: Phase {
-        switch status {
-        case .expired: return .expired
-        case .withdrawn: return .withdrawn
-        case .started: return .started
-        case .open: break
-        }
         if joined { return .joined }
-        if full || seated.count >= Studio2InviteLobby.seats { return .full }
+        // Testers are everyone but the author.
+        if full || inside.filter({ $0.id != author.id }).count >= Studio2InviteRules.maxTesters { return .full }
         if !signedIn { return .signedOut }
         return .open
     }
 
-    public enum Seat: Equatable, Sendable {
-        case person(Studio2InviteFriend, isAuthor: Bool)
+    public enum Face: Equatable, Sendable {
+        case person(Studio2InviteFriend)
         case me
-        case empty
     }
 
-    /// Four seats: who is there, this person in the next free seat once joined, then the empty ones.
-    public var seats: [Seat] {
-        var cells: [Seat] = seated.prefix(Studio2InviteLobby.seats).map { .person($0, isAuthor: $0.id == author.id) }
-        if joined, cells.count < Studio2InviteLobby.seats { cells.append(.me) }
-        while cells.count < Studio2InviteLobby.seats { cells.append(.empty) }
-        return cells
+    /// Who is in: the author, this person once joined, then the others.
+    public var people: [Face] {
+        var list = inside.map(Face.person)
+        if joined { list.insert(.me, at: min(1, list.count)) }
+        return list
     }
 }
 
@@ -196,15 +227,19 @@ public enum Studio2InviteLoad<Value: Sendable>: Sendable {
     /// The server has no such feature yet.
     case notOpen
     case signedOut
+    /// Invitation only: a wrong, expired or withdrawn code (the server gives one answer for all three).
+    case unusable
+    /// Invitation only: too many wrong tries; the server blocks for `Studio2InviteRules.blockMinutes`.
+    case blocked
     case failed
 }
 
 public enum Studio2InviteJoinResult: Equatable, Sendable {
     case joined
+    /// The version has all its testers.
     case full
-    case expired
-    case withdrawn
-    case started
+    case unusable
+    case blocked
     case signedOut
     case notOpen
     case failed
@@ -217,8 +252,8 @@ public protocol Studio2InviteSource: AnyObject {
     /// Friends as they join, until the page goes away.
     func arrivals(code: String) -> AsyncStream<Studio2InviteFriend>
     func withdraw(code: String) async -> Bool
-    /// A new code, or nil when none was made.
-    func renew(draftID: String) async -> String?
+    /// 延长 while the code is live (the same code, a later end) or 换一个新码 after 收回 (a new code); nil when it failed.
+    func renew(draftID: String) async -> Studio2InviteRenewal?
     func start(draftID: String) async -> Bool
     func invitation(code: String) async -> Studio2InviteLoad<Studio2InviteInvitation>
     func join(code: String) async -> Studio2InviteJoinResult
@@ -232,7 +267,7 @@ public final class Studio2InviteLive: Studio2InviteSource {
     public func lobby(draftID: String) async -> Studio2InviteLoad<Studio2InviteLobby> { .notOpen }
     public func arrivals(code: String) -> AsyncStream<Studio2InviteFriend> { AsyncStream { $0.finish() } }
     public func withdraw(code: String) async -> Bool { false }
-    public func renew(draftID: String) async -> String? { nil }
+    public func renew(draftID: String) async -> Studio2InviteRenewal? { nil }
     public func start(draftID: String) async -> Bool { false }
     public func invitation(code: String) async -> Studio2InviteLoad<Studio2InviteInvitation> { .notOpen }
     public func join(code: String) async -> Studio2InviteJoinResult { .notOpen }
@@ -253,23 +288,29 @@ enum Studio2InviteSources {
 }
 
 #if DEBUG
-/// Debug and previews only. The prototype's states: iv-wait (friends arrive), iv-one, iv-two, iv-qr, iv-withdrawn,
-/// iv-new, loading, error, iv-not-open; for the friend iv-open, iv-joined, iv-full, iv-expired, iv-revoked,
-/// iv-started, signed-out.
+/// Debug and previews only, for the prototype's states. Author: iv-wait (friends arrive), iv-one, iv-two, iv-many,
+/// iv-full, iv-qr, iv-soon, iv-withdrawn, iv-withdrawn-empty, iv-new, loading, error, iv-not-open. Friend: iv-open,
+/// iv-joined, iv-many, iv-full, iv-unusable, iv-blocked, signed-out, loading, error, iv-not-open.
 @MainActor
 final class Studio2InviteSample: Studio2InviteSource {
     let state: String
     private var generator = SystemRandomNumberGenerator()
+    private var code: String
+    private var withdrawn = false
 
-    init(state: String) { self.state = state }
+    init(state: String) {
+        self.state = state
+        code = state == "iv-new" ? "4XT8PN" : "7K2M9Q"
+        withdrawn = state.hasPrefix("iv-withdrawn")
+    }
 
     static let author = Studio2InviteFriend(id: "a", name: "林然")
-    static let pool = [Studio2InviteFriend(id: "f1", name: "乔乔"), Studio2InviteFriend(id: "f2", name: "周也"), Studio2InviteFriend(id: "f3", name: "小满")]
+    static let crowd: [Studio2InviteFriend] = {
+        let names = "乔乔 周也 小满 阿北 小鹿 子墨 一禾 安安 春生 青青 大宇 米粒 夏至 远山 南风 若溪 木木 星河 晚晴 知秋 小山 白露 石头 阿杰 糖糖 冬冬 叶子 晓雨 小麦 半夏 西西 乐乐 果果 京京 小舟 嘉禾"
+        return names.split(separator: " ").enumerated().map { Studio2InviteFriend(id: "f\($0.offset + 1)", name: String($0.element)) }
+    }()
 
-    private var endOfToday: Date {
-        let start = Calendar.current.startOfDay(for: Date())
-        return Calendar.current.date(byAdding: DateComponents(day: 1, second: -1), to: start) ?? start
-    }
+    private func crowd(_ n: Int) -> [Studio2InviteFriend] { Array(Self.crowd.prefix(n)) }
 
     func lobby(draftID: String) async -> Studio2InviteLoad<Studio2InviteLobby> {
         switch state {
@@ -281,36 +322,50 @@ final class Studio2InviteSample: Studio2InviteSource {
         case "signed-out": return .signedOut
         default: break
         }
-        var lobby = Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, author: Self.author,
-                                       code: state == "iv-new" ? "4XT8PN" : "7K2M9Q", expiresAt: endOfToday)
+        let now = Date()
+        let ends = state == "iv-soon" ? now.addingTimeInterval(3600) : Calendar.current.date(byAdding: .day, value: Studio2InviteRules.expiresInDays, to: now) ?? now
+        var lobby = Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, author: Self.author, code: code, expiresAt: ends)
         switch state {
-        case "iv-one", "iv-qr", "iv-new": lobby.friends = [Self.pool[0]]
-        case "iv-two": lobby.friends = Array(Self.pool.prefix(2))
-        case "iv-withdrawn":
-            lobby.friends = [Self.pool[0]]
-            lobby.withdraw()
+        case "iv-one", "iv-qr", "iv-new", "iv-soon", "iv-withdrawn": lobby.friends = crowd(1)
+        case "iv-two": lobby.friends = crowd(2)
+        case "iv-many": lobby.friends = crowd(12)
+        case "iv-full": lobby.friends = crowd(Studio2InviteRules.maxTesters)
         default: break
         }
+        if withdrawn { lobby.withdraw() }
         return .loaded(lobby)
     }
 
     func arrivals(code: String) -> AsyncStream<Studio2InviteFriend> {
         guard state == "normal" || state == "iv-wait" else { return AsyncStream { $0.finish() } }
+        let first = Self.crowd[0], second = Self.crowd[1]
         return AsyncStream { continuation in
             let task = Task {
                 try? await Task.sleep(for: .milliseconds(1600))
-                continuation.yield(Self.pool[0])
+                continuation.yield(first)
                 try? await Task.sleep(for: .milliseconds(2000))
-                continuation.yield(Self.pool[1])
+                continuation.yield(second)
                 continuation.finish()
             }
             continuation.onTermination = { _ in task.cancel() }
         }
     }
 
-    func withdraw(code: String) async -> Bool { true }
+    func withdraw(code: String) async -> Bool {
+        withdrawn = true
+        return true
+    }
 
-    func renew(draftID: String) async -> String? { Studio2InviteCode.make(using: &generator) }
+    func renew(draftID: String) async -> Studio2InviteRenewal? {
+        if withdrawn {
+            var next: String
+            repeat { next = Studio2InviteCode.make(using: &generator) } while next == code
+            code = next
+            withdrawn = false
+        }
+        let ends = Calendar.current.date(byAdding: .day, value: Studio2InviteRules.expiresInDays, to: Date()) ?? Date()
+        return Studio2InviteRenewal(code: code, expiresAt: ends)
+    }
 
     func start(draftID: String) async -> Bool {
         try? await Task.sleep(for: .milliseconds(600))
@@ -324,16 +379,16 @@ final class Studio2InviteSample: Studio2InviteSource {
             return .failed
         case "error": return .failed
         case "iv-not-open": return .notOpen
+        case "iv-unusable": return .unusable
+        case "iv-blocked": return .blocked
         default: break
         }
         var invitation = Studio2InviteInvitation(code: "7K2M9Q", author: Self.author, storyTitle: "雨夜的来信", chapters: 4,
-                                                 walkKilometres: 1.5, seated: [Self.author, Self.pool[0]])
+                                                 walkKilometres: 1.5, inside: [Self.author] + crowd(1))
         switch state {
         case "iv-joined": invitation.joined = true
-        case "iv-full": invitation.seated = [Self.author] + Self.pool
-        case "iv-expired": invitation.status = .expired
-        case "iv-revoked": invitation.status = .withdrawn
-        case "iv-started": invitation.status = .started
+        case "iv-many": invitation.inside = [Self.author] + crowd(12)
+        case "iv-full": invitation.inside = [Self.author] + crowd(Studio2InviteRules.maxTesters)
         case "signed-out": invitation.signedIn = false
         default: break
         }
@@ -393,7 +448,7 @@ final class Studio2InviteModel: ObservableObject {
             listen()
         case .notOpen: phase = .notOpen
         case .signedOut: phase = .signedOut
-        case .failed: phase = .failed
+        case .failed, .unusable, .blocked: phase = .failed
         }
     }
 
@@ -440,14 +495,17 @@ final class Studio2InviteModel: ObservableObject {
         }
     }
 
+    /// 延长 while the code is live (same code, later end); 换一个新码 after 收回 (a new code).
     func renew() async {
-        guard lobby?.withdrawn == true, !working else { return }
+        guard let before = lobby, !working else { return }
         working = true
         defer { working = false }
-        if let code = await source.renew(draftID: draftID), lobby?.renew(with: code) == true {
-            listen()
+        if let renewal = await source.renew(draftID: draftID), lobby?.apply(renewal) == true {
+            if before.withdrawn { listen() }
         } else {
-            notice = CheinCopy(zh: "没有换成，请重试", en: "No new code. Try again")
+            notice = before.withdrawn
+                ? CheinCopy(zh: "没有换成，请重试", en: "No new code. Try again")
+                : CheinCopy(zh: "没有延长，请重试", en: "Not extended. Try again")
         }
     }
 
@@ -471,6 +529,10 @@ final class Studio2InviteJoinModel: ObservableObject {
         case loading
         case ready
         case notOpen
+        /// 这个码不能用了: wrong, expired or withdrawn (one server answer).
+        case unusable
+        /// 试得太多了: 15 minutes before the next try.
+        case blocked
         case failed
     }
 
@@ -498,9 +560,9 @@ final class Studio2InviteJoinModel: ObservableObject {
             invitation = value
             phase = .ready
         case .notOpen: phase = .notOpen
-        case .signedOut:
-            phase = .failed
-        case .failed: phase = .failed
+        case .unusable: phase = .unusable
+        case .blocked: phase = .blocked
+        case .signedOut, .failed: phase = .failed
         }
     }
 
@@ -513,9 +575,8 @@ final class Studio2InviteJoinModel: ObservableObject {
             invitation.joined = true
             joinedTick += 1
         case .full: invitation.full = true
-        case .expired: invitation.status = .expired
-        case .withdrawn: invitation.status = .withdrawn
-        case .started: invitation.status = .started
+        case .unusable: phase = .unusable
+        case .blocked: phase = .blocked
         case .signedOut: invitation.signedIn = false
         case .notOpen:
             phase = .notOpen
