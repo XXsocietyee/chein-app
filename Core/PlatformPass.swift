@@ -498,10 +498,14 @@ public struct PlatformPassQuote: Equatable, Sendable {
     public let cashUnavailableReason: String?
     /// `purchaseRoute` (2 ticket checkout, 3 extra seat). Nil when absent.
     public let purchaseRoute: Int?
+    /// r17-L05 ②: additive quote field. `iosBlocked` is true only when the request named `clientPlatform=ios` and iPhone
+    /// cash is not allowed (mini-program on iPhone); `cashUnavailableReason` may then be `IOS_CASH_UNAVAILABLE`.
+    /// This app sends no `clientPlatform` (its pay call sends none either, so the server's iPhone guard never applies).
+    public let iosBlocked: Bool
 
     public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int],
                 totalCashAmount: Double? = nil, totalPointsAmount: Double? = nil, cashUnavailableReason: String? = nil,
-                purchaseRoute: Int? = nil) {
+                purchaseRoute: Int? = nil, iosBlocked: Bool = false) {
         self.productID = productID
         self.quantity = quantity
         self.fulfillmentKind = fulfillmentKind
@@ -512,6 +516,13 @@ public struct PlatformPassQuote: Equatable, Sendable {
         self.totalPointsAmount = totalPointsAmount
         self.cashUnavailableReason = cashUnavailableReason
         self.purchaseRoute = purchaseRoute
+        self.iosBlocked = iosBlocked
+    }
+
+    /// Localization key for the cash reason shown before ordering; nil when cash is offered or the code is not mapped here.
+    public var cashReasonKey: String? {
+        if iosBlocked || cashUnavailableReason == "IOS_CASH_UNAVAILABLE" { return "mp.pass.buy.iosCash" }
+        return nil
     }
 
     static func decode(_ row: [String: Any], productID: String, fulfillmentKind: Int) -> PlatformPassQuote {
@@ -526,7 +537,8 @@ public struct PlatformPassQuote: Equatable, Sendable {
             totalCashAmount: PlatformPassJSON.number(row["totalCashAmount"]),
             totalPointsAmount: PlatformPassJSON.number(row["totalPointsAmount"]),
             cashUnavailableReason: PlatformPassJSON.text(row["cashUnavailableReason"]),
-            purchaseRoute: PlatformPassJSON.int(row["purchaseRoute"]))
+            purchaseRoute: PlatformPassJSON.int(row["purchaseRoute"]),
+            iosBlocked: (row["iosBlocked"] as? Bool) ?? false)
     }
 }
 

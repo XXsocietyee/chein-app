@@ -93,7 +93,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
         switch primary {
         case .view:
             guard let target else { return }
-            route = PlayerJourneyProjection.targetRoute(target)
+            route = PlayerJourneyProjection.targetRoute(target, referralToken: link.kind == .referral ? link.token : nil)
         case .buyOwn:
             route = PlayerJourneyProjection.buyOwnRoute(activityID: link.activityID, topicID: link.topicID)
         case .enterRun:
@@ -1135,8 +1135,14 @@ enum PlayerJourneyProjection {
     }
 
     /// Mini-program `_goTarget`: activity detail for type 2, else the topic page.
-    static func targetRoute(_ target: LandingTarget) -> MPParityRoute? {
-        MPParityRoute(miniProgramPath: target.isActivity ? "pages/activity/detail/index" : "pages/topic/index/index", query: ["id": target.id])
+    /// r17-L05 ①: a referral's 去看看 carries the token as `ref` (mini-program landing `_goTarget`), so the detail page
+    /// keeps its source. Opening the link still attributes nothing; a token the link rule rejects is dropped, not the page.
+    static func targetRoute(_ target: LandingTarget, referralToken: String? = nil) -> MPParityRoute? {
+        let path = target.isActivity ? "pages/activity/detail/index" : "pages/topic/index/index"
+        if let token = referralToken, !token.isEmpty, let route = MPParityRoute(miniProgramPath: path, query: ["id": target.id, "ref": token]) {
+            return route
+        }
+        return MPParityRoute(miniProgramPath: path, query: ["id": target.id])
     }
 
     /// JLAND-5: plain-language state sentence per kind, never the raw server code.

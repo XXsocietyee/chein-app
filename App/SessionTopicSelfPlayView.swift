@@ -9,8 +9,8 @@ import SwiftUI
         if let flow = session.topicSelfPlayFlow(topic: topic) {
             TopicSelfPlaySheet(flow: flow,
                 orders: { AnyView(ProfileOrdersView(reader: session.profileReader, lifecycleCoordinator: session.orderLifecycleCoordinator)) },
-                tickets: { AnyView(SessionTicketWalletHost(isPushed: true, focusTopicID: topic.id).environmentObject(session)) },
-                play: { AnyView(SessionPlayRuntimeView(session: session, destination: .journey(.topic(topic.id)))) },
+                tickets: { AnyView(SessionTicketWalletHost(isPushed: true, focusTopicID: topic.id,
+                                                           preferRegistrationID: flow.registrationID).environmentObject(session)) },
                 consentService: { session.makePlayerContentRound4Service() },
                 loadQuote: { promo in
                     guard let token = session.token, AuthRequestBuilder.isValidToken(token),

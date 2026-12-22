@@ -247656,6 +247656,40 @@
         }
       }
     },
+    "topicReveal.viewWallet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View ticket wallet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看票夹"
+          }
+        }
+      }
+    },
+    "mp.pass.buy.iosCash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash purchase isn't available on iPhone for this ticket. Buy it in WeChat on Android or a computer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 暂不支持，可在安卓或电脑微信购买"
+          }
+        }
+      }
+    },
     "play.nr2.audio.consent.message": {
       "extractionState": "manual",
       "localizations": {

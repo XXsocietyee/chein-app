@@ -506,6 +506,7 @@
         "QuestPlanActivityAndChecklistTests",
         "QuestifyProgressiveBlurArtworkTests",
         "QuickPublishingJourneyOwnerTests",
+        "R17L05FunnelTests",
         "R4PlayFlowTests",
         "ReferenceChatTaskAppTests",
         "ReferenceMapCardAppTests",

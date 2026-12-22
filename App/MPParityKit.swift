@@ -220,6 +220,13 @@ enum MPParityRoute: Hashable, Identifiable {
             self = .journeySeats(registrationID: id)
         case "subpackageJourney/pages/promo/index":
             self = .journeyPromo
+        case "subpackageJourney/pages/settle/index" where query["pub"] == "1":
+            // r17-L05 ①: a settle Moments card (`pub=1`) opens the public activity / topic page, never the signed-in report.
+            var detail: [String: String] = [:]
+            if let ref = nonEmpty("ref"), ref.range(of: "\\A[A-Za-z0-9%._~-]{1,512}\\z", options: .regularExpression) != nil { detail["ref"] = ref }
+            if let activity = positiveIDString("activityId") { detail["id"] = activity; self = .screen(page: "pages/activity/detail/index", query: detail) }
+            else if let topic = positiveIDString("topicId") { detail["id"] = topic; self = .screen(page: "pages/topic/index/index", query: detail) }
+            else { return nil }
         case "subpackageJourney/pages/report/index", "subpackageJourney/pages/settle/index":
             for numericKey in ["activityId", "topicId", "runId", "registrationId", "teamId"] {
                 if query[numericKey]?.isEmpty == false && positiveIDString(numericKey) == nil { return nil }

@@ -116,3 +116,34 @@ private final class PathRecorder: HTTPTransport {
         return (Data(#"{"code":200,"data":{"state":"VALID"}}"#.utf8), 200)
     }
 }
+
+/// r17-L05 funnel fixes (mirrors chengyin feat/r17-L05).
+@MainActor final class R17L05FunnelTests: XCTestCase {
+    func testReferralViewCarriesTokenAsRef() {
+        let topic = PlayerJourneyProjection.LandingTarget(isActivity: false, id: "12")
+        XCTAssertEqual(PlayerJourneyProjection.targetRoute(topic, referralToken: "tok_1"),
+                       MPParityRoute(miniProgramPath: "pages/topic/index/index", query: ["id": "12", "ref": "tok_1"]))
+        XCTAssertEqual(PlayerJourneyProjection.targetRoute(topic),
+                       MPParityRoute(miniProgramPath: "pages/topic/index/index", query: ["id": "12"]))
+        let activity = PlayerJourneyProjection.LandingTarget(isActivity: true, id: "5")
+        XCTAssertNotNil(PlayerJourneyProjection.targetRoute(activity, referralToken: "tok_1"))
+    }
+
+    func testSettleMomentsCardOpensPublicDetail() {
+        XCTAssertEqual(MPParityRoute(miniProgramPath: "subpackageJourney/pages/settle/index", query: ["pub": "1", "topicId": "9", "ref": "a%2Bb"]),
+                       .screen(page: "pages/topic/index/index", query: ["id": "9", "ref": "a%2Bb"]))
+        XCTAssertEqual(MPParityRoute(miniProgramPath: "subpackageJourney/pages/settle/index", query: ["pub": "1", "activityId": "4", "topicId": "9"]),
+                       .screen(page: "pages/activity/detail/index", query: ["id": "4"]))
+        XCTAssertNil(MPParityRoute(miniProgramPath: "subpackageJourney/pages/settle/index", query: ["pub": "1"]))
+        if case .journeySettle = MPParityRoute(miniProgramPath: "subpackageJourney/pages/settle/index", query: ["topicId": "9", "runId": "3"]) {} else {
+            XCTFail("a signed-in settle link still opens the settle report")
+        }
+    }
+
+    func testColdStartTopicLinkClosesToHome() {
+        let topic = MiniProgramPageLink(path: "pages/topic/index/index", query: ["id": "9"])!
+        XCTAssertTrue(NativeEntryLandingView.closesToHome(.miniProgramPage(topic)))
+        let promo = MiniProgramPageLink(path: "subpackageJourney/pages/promo/index", query: [:])!
+        XCTAssertFalse(NativeEntryLandingView.closesToHome(.miniProgramPage(promo)))
+    }
+}

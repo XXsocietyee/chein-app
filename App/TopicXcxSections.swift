@@ -1053,9 +1053,9 @@ struct TopicXcxRouteSection: View {
                     Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "map") }
                         .accessibilityIdentifier("topic.route.empty")
                 } actions: { CYStateActions {
-                    // R7-PC-B1-17 (MP index.wxml:358, js:1120 `goTopicList` → pages/template/index, the 发布/模板 tab).
+                    // R7-PC-B1-17 / r17-L05 ④: MP `goTopicList` now switchTabs to the home tab (players' route entry), not 发布/模板.
                     if rootTabSwitch.isAvailable {
-                        Button { rootTabSwitch(.publish) } label: {
+                        Button { rootTabSwitch(.home) } label: {
                             Text("topicXcx.route.browseOthers")
                         }
                         .buttonStyle(.cy(.secondary, fullWidth: false))
