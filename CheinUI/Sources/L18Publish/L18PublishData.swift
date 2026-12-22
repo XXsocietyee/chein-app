@@ -68,13 +68,13 @@ public protocol L18PublishData: AnyObject {
     /// availability keep the server's values; the old editor's availability picker is not ported).
     func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult
 
-    /// 创建玩法 / 保存草稿 / 发布 (`template-editor`) through the old template authoring coordinator
-    /// (`AppSession.templateAuthoringEditor()` → `change` / `prepare` / `confirm`, its durable journal and receipt).
-    /// One coordinator per `visit`: a second save in the same visit never creates a second template. After `.unknown`
-    /// the same call only asks for the original write again (it never sends a new one), whatever `draft` holds.
+    /// 创建玩法 / 保存草稿 / 发布 (`template-editor`): `POST api/template/draft` / `api/template/publish` with a
+    /// `requestId`. One `visit` is one template: a new `requestId` per save, the same one when the same body is sent
+    /// again (after `.unknown`, or 完成 again after a refusal with nothing changed); a later change is an update with
+    /// the returned id. After `.unknown` the original write is sent again first, then a changed form as an update.
     func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult
 
-    /// The editor visit ended; its coordinator is dropped.
+    /// The editor visit ended; what the provider kept for it is dropped.
     func l18EndTemplateVisit(_ visit: UUID)
 }
 
@@ -113,7 +113,8 @@ public struct L18TemplateOption: Sendable, Equatable {
 }
 
 /// What the 创建玩法 form holds, as plain values (the page's own `EditorDraft`, keys unchanged).
-/// Pictures are URLs; a picture that is still a bundled sample or a local file is sent as nothing.
+/// Pictures are URLs: the page uploads a picture the user picked before it saves (and saves nothing if that fails);
+/// a picture the page started with is a sample, not the user's work, and arrives empty.
 public struct L18TemplateDraft: Sendable, Equatable {
     public var title: String
     public var cover: String
@@ -256,10 +257,10 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
     case rejected(message: String?)
     /// Nothing was sent (no write in this build, or the form did not pass the core's own check).
     case notSent
-    /// Sent, no answer: the write stays locked; the same call asks for the original write again.
+    /// Sent, no answer: the same call sends the original write again (same body, same `requestId`).
     case unknown
     case signedOut
-    /// Parts of the form the template core has no place for, by key (`EditorGames` game key, module key, tool key
+    /// Parts of the form the template has no place for, by key (`EditorGames` game key, module key, tool key
     /// or a field name); nothing was sent.
     case unsupported([String])
 }
@@ -269,7 +270,7 @@ extension L18PublishData {
     public func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
         .notSent
     }
-    /// Leaving the editor: the visit's coordinator is released (a pending write stays in the old journal).
+    /// Leaving the editor: what the provider kept for the visit is dropped.
     public func l18EndTemplateVisit(_ visit: UUID) {}
     public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
     public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
@@ -311,6 +312,8 @@ public enum L18ImageUse: Sendable, Equatable {
     case topicGallery
     /// 承接图片 5:3 (`image_free`).
     case merchantPhoto
+    /// 创建玩法 pictures (cover, question image, badge, story): uploaded as they are (`image_free`, no crop).
+    case templatePicture
 }
 
 /// The merchant's side of one topic (`api/project/home`, scope MERCHANT).

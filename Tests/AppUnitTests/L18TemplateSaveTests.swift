@@ -3,24 +3,24 @@ import L18Publish
 import XCTest
 @testable import Questify
 
-/// 创建玩法 (`template-editor`) on the old template core: mapping, one template per visit, no second write after an
-/// unknown outcome, unsupported parts named, nothing kept across accounts. Memory-only transport; no server.
+/// 创建玩法 (`template-editor`): mapping onto the template fields, one template per visit, `requestId` reuse, the
+/// original write again after an unknown outcome, the server's refusal, unsupported parts named, nothing kept across
+/// accounts. Memory-only; no server.
 @MainActor final class L18TemplateSaveTests: XCTestCase {
-    private final class Wire: TemplateAuthoringTransport {
-        var authority: TemplateAuthoringAuthority = .injectedHTTP
-        var raw = #"{"code":200,"data":{"id":360}}"#
-        var fails = false
-        var calls = 0
-        func send(_ request: TemplateAuthoringRequest) async throws -> (Data, Int) {
-            calls += 1
-            if fails { throw TemplateAuthoringError.uncertain }
-            return (Data(raw.utf8), 200)
+    /// Memory-only server: records every write, answers as told.
+    private final class Wire {
+        var answers: [L18TemplateWrite.Answer] = []
+        var writes: [L18TemplateWrite] = []
+        var nextID = 360
+        func send(_ write: L18TemplateWrite) async -> L18TemplateWrite.Answer {
+            writes.append(write)
+            if !answers.isEmpty { return answers.removeFirst() }
+            return .saved(nextID)
         }
     }
 
     private final class Account {
         var key: String? = "member-36"
-        var session: TemplateAuthoringSession? = try? .init(accountID: 36, namespace: "l18-template", epoch: 1, authorizationRevision: "creator")
     }
 
     /// Every game in the editor's picker (`EditorGames.ordered`).
@@ -30,11 +30,7 @@ import XCTest
                                 "compass", "shout", "countdown", "stopwatch", "typeIn"]
 
     private func saver(_ wire: Wire, _ account: Account) -> L18TemplateSaver {
-        let store = TemplateAuthoringLocalStore(storage: TemplateAuthoringMemoryStorage())
-        return L18TemplateSaver(owner: { account.key }, make: {
-            TemplateAuthoringCoordinator(adapter: TemplateAuthoringAdapter(transport: wire), store: store,
-                                         currentSession: { account.session })
-        })
+        L18TemplateSaver(owner: { account.key }, send: { await wire.send($0) })
     }
 
     private func filled(_ game: String) -> L18TemplateDraft {
@@ -97,11 +93,37 @@ import XCTest
         XCTAssertEqual(L18TemplateWire.map(filled("random"), mode: .story).draft.advanced.rows("random", "items").count, 2)
     }
 
-    func testStoryTemplateIsAnUnsyncedDraft() throws {
+    func testStoryWriteIsAnUnsyncedDraftWithItsRequestID() throws {
         let story = L18TemplateWire.map(filled("coin"), mode: .story).draft
-        XCTAssertEqual(story.isSync, 0)
-        XCTAssertEqual(try TemplateAuthoringContract.request(story, intent: .saveDraft).path, "/api/template/draft")
-        XCTAssertEqual(L18TemplateWire.map(filled("coin"), mode: .draft).draft.isSync, 1)
+        let id = UUID()
+        let write = try L18TemplateWrite.make(story, mode: .story, requestID: id, templateID: nil)
+        XCTAssertEqual(write.path, "api/template/draft")
+        XCTAssertEqual(write.body["isSync"], .number(0))
+        XCTAssertEqual(write.body["status"], .number(0))
+        XCTAssertEqual(write.body["requestId"], .string(id.uuidString.lowercased()))
+        XCTAssertNil(write.body["id"])
+        // JSON fields go as strings.
+        XCTAssertNotNil(write.body["advancedConfigJson"]?.string)
+        let request = try write.urlRequest(baseURL: XCTUnwrap(URL(string: "https://example.test")), token: "fixture-token")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/template/draft")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "X-Author-Exact-Ids"), "1")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "fixture-token")
+        let publish = try L18TemplateWrite.make(L18TemplateWire.map(filled("coin"), mode: .draft).draft, mode: .publish, requestID: id, templateID: 360)
+        XCTAssertEqual(publish.path, "api/template/publish")
+        XCTAssertEqual(publish.body["isSync"], .number(1))
+        XCTAssertNil(publish.body["status"])
+        XCTAssertEqual(publish.body["id"], .number(360))
+    }
+
+    func testServerAnswers() {
+        XCTAssertEqual(L18TemplateWrite.answer(Data(#"{"code":200,"data":{"id":42}}"#.utf8), status: 200), .saved(42))
+        XCTAssertEqual(L18TemplateWrite.answer(Data(#"{"code":200,"data":42}"#.utf8), status: 200), .saved(42))
+        XCTAssertEqual(L18TemplateWrite.answer(Data(#"{"code":500,"msg":"操作过于频繁"}"#.utf8), status: 200), .refused("操作过于频繁"))
+        XCTAssertEqual(L18TemplateWrite.answer(Data(#"{"code":401,"msg":"x"}"#.utf8), status: 200), .signedOut)
+        XCTAssertEqual(L18TemplateWrite.answer(Data(), status: 401), .signedOut)
+        XCTAssertEqual(L18TemplateWrite.answer(Data("<html>".utf8), status: 502), .noAnswer)
+        XCTAssertEqual(L18TemplateWrite.answer(Data(#"{"code":200,"data":{}}"#.utf8), status: 200), .noAnswer)
     }
 
     func testUnsupportedIsNamedAndNothingIsSent() async {
@@ -110,16 +132,21 @@ import XCTest
         form.categories = ["city"]
         form.rewardCoupon = true
         form.coupon = "c1"
-        form.cover = "topic-template/covers/game-detail-observation.jpg"
         form.tools = ["clue"]
         let result = await saver.save(form, as: .story, visit: UUID())
         guard case .unsupported(let keys) = result else { return XCTFail("\(result)") }
-        XCTAssertTrue(Set(keys).isSuperset(of: ["categories", "coupon", "cover", "clue"]))
-        XCTAssertEqual(wire.calls, 0)
+        XCTAssertTrue(Set(keys).isSuperset(of: ["categories", "coupon", "clue"]))
+        XCTAssertTrue(wire.writes.isEmpty)
         // 发布 needs 人数 and 时长, which the form does not have.
         let publish = L18TemplateWire.map(filled("coin"), mode: .publish).unsupported
         XCTAssertTrue(publish.contains("players"))
         XCTAssertTrue(publish.contains("minutes"))
+        // An untouched sample picture (no URL) stays out; an uploaded one is sent.
+        var pictured = filled("coin")
+        pictured.cover = "topic-template/covers/game-detail-observation.jpg"
+        XCTAssertNil(L18TemplateWire.map(pictured, mode: .story).draft.imgUrl)
+        pictured.cover = "https://cdn.example.test/cover.jpg"
+        XCTAssertEqual(L18TemplateWire.map(pictured, mode: .story).draft.imgUrl, "https://cdn.example.test/cover.jpg")
     }
 
     func testTwoSavesInOneVisitAreOneTemplate() async {
@@ -129,26 +156,63 @@ import XCTest
         XCTAssertEqual(id, 360)
         XCTAssertEqual(title, "门牌年份观察")
         XCTAssertEqual(status, .draft)
+        // The same form again is the same template, no write.
         let second = await saver.save(filled("coin"), as: .story, visit: visit)
         XCTAssertEqual(second, first)
+        XCTAssertEqual(wire.writes.count, 1)
+        // A change updates that template: its id, a new requestId.
         var changed = filled("coin")
         changed.heads = "向前走"
         let third = await saver.save(changed, as: .story, visit: visit)
-        XCTAssertEqual(third, .unsupported(["resave"]))
-        XCTAssertEqual(wire.calls, 1)
+        guard case .saved(let updated, _, _, _, _, _) = third else { return XCTFail("\(third)") }
+        XCTAssertEqual(updated, 360)
+        XCTAssertEqual(wire.writes.count, 2)
+        XCTAssertEqual(wire.writes[1].body["id"], .number(360))
+        XCTAssertNotEqual(wire.writes[1].requestID, wire.writes[0].requestID)
     }
 
-    func testNoSecondWriteAfterUnknown() async {
+    func testUnknownSendsTheOriginalWriteAgain() async {
         let wire = Wire(), account = Account(), saver = saver(wire, account), visit = UUID()
-        wire.fails = true
+        wire.answers = [.noAnswer, .noAnswer]
         let first = await saver.save(filled("coin"), as: .story, visit: visit)
         XCTAssertEqual(first, .unknown)
-        wire.fails = false
+        // 刷新: the same body with the same requestId, never a new template.
+        let again = await saver.save(filled("coin"), as: .story, visit: visit)
+        XCTAssertEqual(again, .unknown)
+        XCTAssertEqual(wire.writes.count, 2)
+        XCTAssertEqual(wire.writes[1], wire.writes[0])
+        // The form changed meanwhile: the original first, then the change as an update with the returned id.
         var changed = filled("coin")
         changed.title = "另一个玩法"
-        let again = await saver.save(changed, as: .story, visit: visit)
-        XCTAssertEqual(again, .unknown)
-        XCTAssertEqual(wire.calls, 1)
+        let settled = await saver.save(changed, as: .story, visit: visit)
+        guard case .saved(let id, let title, _, _, _, _) = settled else { return XCTFail("\(settled)") }
+        XCTAssertEqual(id, 360)
+        XCTAssertEqual(title, "另一个玩法")
+        XCTAssertEqual(wire.writes.count, 4)
+        XCTAssertEqual(wire.writes[2], wire.writes[0])
+        XCTAssertEqual(wire.writes[3].body["id"], .number(360))
+        XCTAssertNil(wire.writes[0].body["id"])
+    }
+
+    /// The server's text check could not run: the save is refused with `code` + `msg` and nothing is saved.
+    func testTextCheckRefusalKeepsTheFormAndReturnsNoTemplate() async {
+        let wire = Wire(), account = Account(), saver = saver(wire, account), visit = UUID()
+        wire.answers = [.refused("内容安全检测暂不可用，请稍后重试")]
+        let refused = await saver.save(filled("coin"), as: .story, visit: visit)
+        XCTAssertEqual(refused, .rejected(message: "内容安全检测暂不可用，请稍后重试"))
+        XCTAssertNil(saver.visits[visit]?.saved)
+        XCTAssertNil(saver.visits[visit]?.templateID)
+        // 完成 again with nothing changed: the same requestId and body.
+        let retried = await saver.save(filled("coin"), as: .story, visit: visit)
+        guard case .saved = retried else { return XCTFail("\(retried)") }
+        XCTAssertEqual(wire.writes.count, 2)
+        XCTAssertEqual(wire.writes[1], wire.writes[0])
+        // After a refusal, a changed form is a new tap: a new requestId.
+        wire.answers = [.refused("操作过于频繁")]
+        var changed = filled("coin")
+        changed.tails = "原地等"
+        _ = await saver.save(changed, as: .story, visit: visit)
+        XCTAssertNotEqual(wire.writes[2].requestID, wire.writes[1].requestID)
     }
 
     func testAccountChangeKeepsNothing() async {
@@ -156,12 +220,11 @@ import XCTest
         let first = await saver.save(filled("coin"), as: .story, visit: visit)
         guard case .saved = first else { return XCTFail("\(first)") }
         account.key = "member-37"
-        account.session = try? .init(accountID: 37, namespace: "l18-template", epoch: 2, authorizationRevision: "creator")
         let after = await saver.save(filled("coin"), as: .story, visit: visit)
         XCTAssertEqual(after, .notSent)
         XCTAssertTrue(saver.visits.isEmpty)
         XCTAssertTrue(saver.dropped.contains(visit))
-        XCTAssertEqual(wire.calls, 1)
+        XCTAssertEqual(wire.writes.count, 1)
         account.key = nil
         let signedOut = await saver.save(filled("coin"), as: .story, visit: UUID())
         XCTAssertEqual(signedOut, .signedOut)

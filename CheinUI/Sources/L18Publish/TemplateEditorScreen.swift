@@ -55,6 +55,10 @@ struct TemplateEditorScreen: View {
     @State private var sentMode: L18TemplateSaveMode?
     /// The last write was 保存草稿 (from a story too): it is not handed back, and 重试 saves again.
     @State private var savedOnly = false
+    /// Pictures the page started with (samples, not the user's work): never uploaded.
+    @State private var seededPictures: Set<String> = []
+    /// Picked picture → its uploaded URL, so a retry does not upload it again.
+    @State private var uploadedPictures: [String: String] = [:]
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
@@ -70,7 +74,9 @@ struct TemplateEditorScreen: View {
         self.state = state
         self.fromStory = from == "story"
         _live = State(initialValue: state)
-        _draft = State(initialValue: EditorDraft.seeded(state))
+        let seeded = EditorDraft.seeded(state)
+        _draft = State(initialValue: seeded)
+        _seededPictures = State(initialValue: seeded.pictures)
     }
 
     private var busy: Bool { live == "submitting" }
@@ -967,6 +973,8 @@ struct TemplateEditorScreen: View {
                 banner("exclamationmark.triangle", CheinCopy(zh: "未成功", en: "Failed"), line, CheinColor.destructive, action: (L18Copy.retry, retry))
             case .notSent:
                 banner("exclamationmark.triangle", CheinCopy(zh: "未保存", en: "Not saved"), nil, CheinColor.destructive, action: (L18Copy.retry, retry))
+            case .uploadFailed:
+                banner("exclamationmark.triangle", CheinCopy(zh: "图片上传失败，请重试", en: "Image upload failed. Try again"), nil, CheinColor.destructive, action: (L18Copy.retry, retry))
             case .unsupported(let names):
                 banner("exclamationmark.triangle", CheinCopy(zh: "无法保存", en: "Can't save"), names, CheinColor.destructive, action: (CheinCopy(zh: "修改", en: "Edit"), { outcome = nil; live = "normal" }))
             case .unknown, .none:
@@ -2063,19 +2071,79 @@ struct TemplateEditorScreen: View {
     /// Live: one write through `l18SaveTemplate`, in its own task so leaving the page does not cut it.
     private func write(_ mode: L18TemplateSaveMode) {
         guard !writing, let data = CheinData.resolve(L18PublishData.self) else { return }
-        let form = draft.wire
-        sent = form
-        sentMode = mode
         outcome = nil
         writing = true
         // 发布 shows 正在提交审核; the sample's own wait (`finishSubmit`, needs `flow`) never runs here.
         if mode == .publish { live = "submitting" }
         let visit = visit
+        let picked = draft
         Task { @MainActor in
+            // A picture the user picked goes up first; if it can't, nothing is saved.
+            guard let form = await uploadPictures(picked.wire, data: data) else {
+                writing = false
+                return
+            }
+            sent = form
+            sentMode = mode
             let result = await data.l18SaveTemplate(form, as: mode, visit: visit)
             writing = false
             settle(result, mode: mode)
         }
+    }
+
+    /// Uploads every picture the user picked that has no URL yet (once per picture; a retry reuses the URL).
+    /// Pictures the page started with are not the user's work and stay out. Nil when an upload failed.
+    private func uploadPictures(_ form: L18TemplateDraft, data: L18PublishData) async -> L18TemplateDraft? {
+        var form = form
+        func remote(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") }
+        func upload(_ path: String) async -> String?? {
+            if path.isEmpty || remote(path) { return .some(path) }
+            if seededPictures.contains(path) { return .some("") }
+            if let done = uploadedPictures[path] { return .some(done) }
+            guard let bytes = Self.pictureBytes(path) else { return .none }
+            switch await data.l18UploadImage(bytes, use: .templatePicture) {
+            case .uploaded(let url):
+                uploadedPictures[path] = url
+                return .some(url)
+            case .signedOut:
+                live = "signed-out"
+                return .none
+            case .unavailable, .locked, .failed:
+                return .none
+            }
+        }
+        func fail() -> L18TemplateDraft? {
+            if live != "signed-out" {
+                warnTick += 1
+                outcome = .uploadFailed
+                live = "failed"
+            }
+            return nil
+        }
+        guard let cover = await upload(form.cover) else { return fail() }
+        form.cover = cover ?? ""
+        guard let question = await upload(form.questionImage) else { return fail() }
+        form.questionImage = question ?? ""
+        guard let medal = await upload(form.medalImage) else { return fail() }
+        form.medalImage = medal ?? ""
+        for index in form.beats.indices {
+            var images: [String] = []
+            for path in form.beats[index].images {
+                guard let url = await upload(path) else { return fail() }
+                if let url, !url.isEmpty { images.append(url) }
+            }
+            form.beats[index].images = images
+        }
+        return form
+    }
+
+    /// The bundled picture's bytes (the editor's picker offers bundled pictures).
+    private static func pictureBytes(_ path: String) -> Data? {
+        #if canImport(UIKit)
+        return CheinAssets.uiImage(path)?.jpegData(compressionQuality: 0.9)
+        #else
+        return nil
+        #endif
     }
 
     /// 刷新: the original write again (the provider never sends a new one after an unknown outcome).
@@ -2092,7 +2160,6 @@ struct TemplateEditorScreen: View {
     }
 
     private func retry() {
-        guard let mode = sentMode else { publish(); return }
         outcome = nil
         live = "normal"
         if savedOnly { saveDraft() } else { publish() }
@@ -2100,13 +2167,14 @@ struct TemplateEditorScreen: View {
 
     private func settle(_ result: L18TemplateSaveResult, mode: L18TemplateSaveMode) {
         switch result {
-        case let .saved(id, title, cover, players, minutes, status):
+        case let .saved(id, title, cover, _, _, status):
             outcome = nil
             dirty = false
             if mode == .story, !savedOnly, let templateCreated {
-                // The opener puts the template into the chapter and closes this page.
+                // Called once, after the server confirmed the save; then the editor leaves.
                 CheinData.resolve(L18PublishData.self)?.l18EndTemplateVisit(visit)
-                templateCreated(Studio2GameRef(templateID: id, title: title, cover: cover.isEmpty ? nil : cover, players: players.isEmpty ? nil : players, minutes: minutes, status: status == .review ? .review : .draft))
+                templateCreated(L18CreatedTemplate(id: id, title: title, cover: cover.isEmpty ? nil : cover))
+                leave()
                 return
             }
             if mode == .story, !savedOnly {
@@ -2166,7 +2234,6 @@ struct TemplateEditorScreen: View {
             case "players": return CheinCopy(zh: "人数", en: "Players")
             case "minutes": return CheinCopy(zh: "时长", en: "Duration")
             case "guess": return CheinCopy(zh: "正确数值", en: "Correct value")
-            case "resave": return CheinCopy(zh: "已保存的玩法", en: "Saved game")
             case "title", "description", "descriptionLength": return key == "title" ? EditorDraft.errorName("title") : EditorDraft.errorName("desc")
             default: return CheinCopy(zh: "其他设置", en: "Other settings")
             }
@@ -2355,6 +2422,8 @@ struct TemplateEditorScreen: View {
         sent = nil
         sentMode = nil
         draft = EditorDraft.seeded(new)
+        seededPictures = draft.pictures
+        uploadedPictures = [:]
         dirty = false
         errors = [:]
         adv = false
@@ -3229,6 +3298,7 @@ private enum EditorOutcome: Equatable {
     case rejected(CheinCopy?)
     case notSent
     case unsupported(CheinCopy)
+    case uploadFailed
     case unknown
 }
 
@@ -3351,6 +3421,11 @@ private struct EditorDraft: Equatable {
     var hint3 = ""
     var tools: [String] = []
     var materials = ""
+
+    /// Every picture in the form.
+    var pictures: Set<String> {
+        Set([cover, qImg, medalImg] + beats.flatMap(\.images)).subtracting([""])
+    }
 
     /// The form as plain values for `l18SaveTemplate`.
     var wire: L18TemplateDraft {

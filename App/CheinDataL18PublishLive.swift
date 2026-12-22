@@ -26,14 +26,14 @@ final class L18PublishLive: L18PublishData {
     /// 修改报名: the `.registration(id:)` coordinator per registration (same reason).
     var l18EditCoordinators: [Int: MerchantContentCoordinator] = [:]
 
-    /// 创建玩法: one `TemplateAuthoringCoordinator` per editor visit (`AppSession.templateAuthoringEditor()`).
+    /// 创建玩法: one template per editor visit, written to `api/template/draft` / `api/template/publish`.
     lazy var l18TemplateSaver = L18TemplateSaver(
         owner: { [weak self] in
             guard let session = self?.session, session.isSignedIn else { return nil }
             let identity: String = session.templateAuthoringViewIdentity
             return identity == "signed-out" ? nil : identity
         },
-        make: { [weak self] in self?.session?.templateAuthoringEditor() }
+        send: { [weak self] write in await self?.l18SendTemplate(write) ?? .notSent }
     )
 
     init(session: AppSession) {
@@ -442,6 +442,18 @@ extension L18PublishLive {
             return await l18UploadTopicImage(image, field: .cover, session: session)
         case .topicGallery:
             return await l18UploadTopicImage(image, field: .gallery, session: session)
+        case .templatePicture:
+            // 创建玩法 pictures: `api/common/uploadOSS` as they are (MP temp `chooseImage`).
+            guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
+            guard let jpeg = PlayerContentImageUploader.jpeg(from: image) else { return .failed(message: nil) }
+            do {
+                let url: String = try await uploader.upload(jpeg: jpeg, bizType: "image_free")
+                return .uploaded(url: url)
+            } catch PlayerContentImageUploader.Failure.notSignedIn {
+                return .signedOut
+            } catch {
+                return .failed(message: nil)
+            }
         case .merchantPhoto:
             // MP merchantapply `chooseImage` → `api/common/uploadOSS` (old MerchantContentEditor photo row).
             guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
@@ -853,9 +865,8 @@ enum L18TemplateWire {
         d.description = trim(form.highlights)
         // MP `from=fabu`: a story's template is a draft that is not synced to the library.
         d.isSync = mode == .story ? 0 : 1
-        if !trim(form.cover).isEmpty {
-            if remote(form.cover) { d.imgUrl = trim(form.cover) } else { lost("cover") }
-        }
+        // The page uploads every picture the user picked; one without a URL is an untouched sample and stays out.
+        if remote(form.cover) { d.imgUrl = trim(form.cover) }
         // The editor's categories are a fixed local list; the core takes server category ids.
         if !form.categories.isEmpty { lost("categories") }
         let materials = trim(form.materials)
@@ -922,9 +933,7 @@ enum L18TemplateWire {
             if form.rewardMedal {
                 let name = trim(form.medalName)
                 if !name.isEmpty { d.medalName = name }
-                if !trim(form.medalImage).isEmpty {
-                    if remote(form.medalImage) { d.medalImg = trim(form.medalImage) } else { lost("medalImage") }
-                }
+                if remote(form.medalImage) { d.medalImg = trim(form.medalImage) }
                 d.medalStyle = form.medalStyle == "enamel" ? "enamel" : "glow"
             }
         }
@@ -933,9 +942,7 @@ enum L18TemplateWire {
         if form.modules.contains("story") {
             var beats: [TemplateStoryBeat] = []
             for beat in form.beats {
-                let images = beat.images.filter { !trim($0).isEmpty }
-                if images.contains(where: { !remote($0) }) { lost("storyImages") }
-                beats.append(TemplateStoryBeat(text: beat.text, tag: trim(beat.tag), imgs: images.filter(remote)))
+                beats.append(TemplateStoryBeat(text: beat.text, tag: trim(beat.tag), imgs: beat.images.filter(remote)))
             }
             if beats.contains(where: { !trim($0.text).isEmpty || !$0.imgs.isEmpty }) {
                 d.storyEnabled = true
@@ -969,8 +976,8 @@ enum L18TemplateWire {
         a.set(section, "enabled", .bool(true))
         let options = form.options.filter { !trim($0.text).isEmpty }
         let keys = ["A", "B", "C", "D", "E", "F"]
-        if !trim(form.questionImage).isEmpty {
-            if section == "qa", remote(form.questionImage) { text("imageUrl", form.questionImage) } else { lost("questionImage") }
+        if remote(form.questionImage) {
+            if section == "qa" { text("imageUrl", form.questionImage) } else { lost("questionImage") }
         }
         switch form.game {
         case "qaText":
@@ -1030,36 +1037,95 @@ enum L18TemplateWire {
     }
 }
 
-/// One coordinator per editor visit (`TemplateAuthoringEntryOwner`'s rule), dropped on account change.
+/// One write on the server's own routes (`POST api/template/draft` / `api/template/publish`). The body is the old
+/// core's `TemplateAuthoringContract.payload` (JSON fields such as `advancedConfigJson` / `storyJson` stay strings)
+/// plus `requestId`, `status` 0 on a draft, and `id` when it updates a draft of this visit.
+struct L18TemplateWrite: Equatable {
+    let path: String
+    let requestID: UUID
+    let body: [String: TemplateAuthoringJSON]
+
+    static func make(_ draft: TemplateAuthoringDraft, mode: L18TemplateSaveMode, requestID: UUID, templateID: Int?) throws -> Self {
+        var body = try TemplateAuthoringContract.payload(draft)
+        body["requestId"] = .string(requestID.uuidString.lowercased())
+        if mode != .publish { body["status"] = .number(0) }
+        if let templateID { body["id"] = .number(Double(templateID)) }
+        return .init(path: mode == .publish ? "api/template/publish" : "api/template/draft", requestID: requestID, body: body)
+    }
+
+    func urlRequest(baseURL: URL, token: String) throws -> URLRequest {
+        var request = URLRequest(url: baseURL.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("1", forHTTPHeaderField: "X-Author-Exact-Ids")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        request.httpBody = try encoder.encode(body)
+        return request
+    }
+
+    enum Answer: Equatable {
+        case saved(Int)
+        /// `code` other than 200 with the server's `msg` (rate limit, text check, …); nothing was saved.
+        case refused(String?)
+        case signedOut
+        /// Not sent (no approved route in this build).
+        case notSent
+        /// Sent, no readable answer.
+        case noAnswer
+    }
+
+    static func answer(_ data: Data, status: Int) -> Answer {
+        if status == 401 { return .signedOut }
+        guard let envelope = try? JSONDecoder().decode([String: TemplateAuthoringJSON].self, from: data),
+              let code = envelope["code"]?.integer else { return .noAnswer }
+        if code == 401 { return .signedOut }
+        guard code == 200 else {
+            let message = envelope["msg"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .refused(message?.isEmpty == false ? message : nil)
+        }
+        let raw = envelope["data"]?.object?["id"] ?? envelope["data"]
+        guard let id = raw?.integer, id > 0 else { return .noAnswer }
+        return .saved(id)
+    }
+}
+
+/// One editor visit = one template: a new `requestId` per save, the same one for the same body sent again; a later
+/// change updates the template with the id the server returned. One write at a time; dropped on account change.
 @MainActor
 final class L18TemplateSaver {
     struct Visit {
         let owner: String
-        let coordinator: TemplateAuthoringCoordinator
-        var sent: TemplateAuthoringDraft?
+        var templateID: Int?
+        /// The form and mode of the last write.
+        var form: TemplateAuthoringDraft?
         var mode: L18TemplateSaveMode?
+        var write: L18TemplateWrite?
+        /// The last write got no answer: it is sent again, unchanged, before anything else.
+        var unanswered = false
+        var refused = false
         var saved: L18TemplateSaveResult?
+        var busy = false
     }
 
     private let owner: () -> String?
-    private let make: () -> TemplateAuthoringCoordinator?
+    private let send: (L18TemplateWrite) async -> L18TemplateWrite.Answer
     private(set) var visits: [UUID: Visit] = [:]
     /// Visits of an earlier account: never sent again.
     private(set) var dropped: Set<UUID> = []
 
-    init(owner: @escaping () -> String?, make: @escaping () -> TemplateAuthoringCoordinator?) {
+    init(owner: @escaping () -> String?, send: @escaping (L18TemplateWrite) async -> L18TemplateWrite.Answer) {
         self.owner = owner
-        self.make = make
+        self.send = send
     }
 
-    func end(_ visit: UUID) {
-        visits[visit]?.coordinator.leaveScreen()
-        visits[visit] = nil
-    }
+    func end(_ visit: UUID) { visits[visit] = nil }
 
     private func drop(except owner: String?) {
         for (id, visit) in visits where visit.owner != owner {
-            visit.coordinator.leaveScreen()
             visits[id] = nil
             dropped.insert(id)
         }
@@ -1072,81 +1138,68 @@ final class L18TemplateSaver {
         }
         drop(except: current)
         guard !dropped.contains(id) else { return .notSent }
-        let visit: Visit
-        if let existing = visits[id] {
-            visit = existing
-        } else {
-            guard let made = make() else { return .notSent }
-            made.open()
-            // A template returned on an earlier visit stays saved; this visit starts a new one (as
-            // `ProjectNodeTemplateCreationController.open`).
-            if let previous = made.savedDraft, !made.beginNewDraft(after: previous) { return .notSent }
-            visit = Visit(owner: current, coordinator: made)
-            visits[id] = visit
-        }
-        let coordinator = visit.coordinator
-        // Sent without an answer: only the original write is asked for again.
-        if coordinator.state == .uncertain {
-            if coordinator.canReadOriginalRequest { await coordinator.readOriginalRequest() }
-            return settle(id, owner: current)
-        }
+        if visits[id] == nil { visits[id] = Visit(owner: current) }
+        guard visits[id]?.busy == false else { return .notSent }
         let mapped = L18TemplateWire.map(form, mode: mode)
         guard mapped.unsupported.isEmpty else { return .unsupported(mapped.unsupported) }
-        if let saved = visit.saved {
-            // The same template again is the same answer; a changed one would need the template's id on the wire.
-            return visit.sent == mapped.draft && visit.mode == mode ? saved : .unsupported(["resave"])
+
+        // A write without an answer goes again first: the same body with the same requestId.
+        if let visit = visits[id], visit.unanswered, let pending = visit.write {
+            let again = await run(pending, visit: id, owner: current)
+            guard case .saved = again else { return again }
+            if visits[id]?.form == mapped.draft && visits[id]?.mode == mode { return again }
         }
-        if coordinator.state == .blocked { return settle(id, owner: current) }
-        guard !coordinator.locked else { return .unknown }
-        coordinator.change(mapped.draft)
-        coordinator.prepare(mode == .publish ? .publish : .saveDraft)
-        guard let review = coordinator.review else { return .notSent }
-        visits[id]?.sent = mapped.draft
+        guard let visit = visits[id] else { return .notSent }
+        let same = visit.form == mapped.draft && visit.mode == mode
+        if same, let saved = visit.saved { return saved }
+        let write: L18TemplateWrite
+        if same, visit.refused, let previous = visit.write {
+            // 完成 again after a refusal with nothing changed: the same requestId.
+            write = previous
+        } else {
+            guard let made = try? L18TemplateWrite.make(mapped.draft, mode: mode, requestID: UUID(), templateID: visit.templateID) else { return .notSent }
+            write = made
+        }
+        visits[id]?.form = mapped.draft
         visits[id]?.mode = mode
-        await coordinator.confirm(review)
-        return settle(id, owner: current)
+        visits[id]?.write = write
+        visits[id]?.saved = nil
+        visits[id]?.refused = false
+        return await run(write, visit: id, owner: current)
     }
 
-    private func settle(_ id: UUID, owner current: String) -> L18TemplateSaveResult {
-        guard owner() == current, let visit = visits[id] else {
+    private func run(_ write: L18TemplateWrite, visit id: UUID, owner current: String) async -> L18TemplateSaveResult {
+        visits[id]?.busy = true
+        visits[id]?.unanswered = true
+        let answer = await send(write)
+        guard owner() == current, visits[id] != nil else {
             drop(except: owner())
             return owner() == nil ? .signedOut : .notSent
         }
-        let coordinator = visit.coordinator
-        switch coordinator.state {
-        case .acknowledged:
-            let templateID: Int
-            let status: L18TemplateStatus
-            if let saved = coordinator.savedDraft {
-                templateID = saved.memberTemplateID.rawValue
-                status = .draft
-            } else if let published = coordinator.publishedReceipt {
-                templateID = published.memberTemplateID.rawValue
-                status = .review
-            } else {
-                return .unknown
-            }
-            let draft = coordinator.draft
+        visits[id]?.busy = false
+        switch answer {
+        case .saved(let templateID):
+            visits[id]?.unanswered = false
+            visits[id]?.templateID = templateID
+            let draft = visits[id]?.form ?? TemplateAuthoringDraft()
             let result = L18TemplateSaveResult.saved(id: templateID, title: draft.title, cover: draft.imgUrl ?? "",
-                                                     players: draft.players ?? "", minutes: draft.duration, status: status)
+                players: draft.players ?? "", minutes: draft.duration, status: write.path == "api/template/publish" ? .review : .draft)
             visits[id]?.saved = result
             return result
-        case .uncertain, .submitting:
-            return .unknown
-        case .blocked:
-            if coordinator.messageKey == "templateAuthor.rejected" {
-                return .rejected(message: coordinator.rejectionReason)
-            }
+        case .refused(let message):
+            visits[id]?.unanswered = false
+            visits[id]?.refused = true
+            return .rejected(message: message)
+        case .signedOut:
+            visits[id]?.unanswered = false
+            visits[id]?.write = nil
+            return .signedOut
+        case .notSent:
+            visits[id]?.unanswered = false
+            visits[id]?.write = nil
             return .notSent
-        case .editing, .reviewing, .idle, .simulated:
-            switch coordinator.messageKey {
-            case "templateAuthor.signIn":
-                return .signedOut
-            case "templateAuthor.rejected", "templateAuthor.duplicateName", "templateAuthor.contentRejected":
-                return .rejected(message: L18PublishLive.l18Text(coordinator.messageKey))
-            default:
-                return .notSent
-            }
+        case .noAnswer:
+            return .unknown
         }
     }
 }
@@ -1159,5 +1212,20 @@ extension L18PublishLive {
 
     func l18EndTemplateVisit(_ visit: UUID) {
         l18TemplateSaver.end(visit)
+    }
+
+    /// The approved, fenced sender for one template write (`MPFirstPublishApprovals.templateAuthoringSubmitPaths`).
+    func l18SendTemplate(_ write: L18TemplateWrite) async -> L18TemplateWrite.Answer {
+        guard let session = l18Session, session.isSignedIn, let context = session.currentRuntimeDependencyContext,
+              let approval = session.composition.templateAuthoringOriginalSubmitApproval(context),
+              let send = session.compositionTransport.makeL18TemplateWriteSend(context: context, approval: approval,
+                  path: write.path, currentRuntime: { [weak session] in session?.currentRuntimeDependencyContext }),
+              let request = try? write.urlRequest(baseURL: context.baseURL, token: context.session.token) else { return .notSent }
+        do {
+            let (data, status) = try await send(request)
+            return L18TemplateWrite.answer(data, status: status)
+        } catch {
+            return .noAnswer
+        }
     }
 }
