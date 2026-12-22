@@ -209,9 +209,9 @@ private struct L21ShopPage: View {
             if case .seeking = new { askCamera() }
         }
         .onChange(of: flow.deleteFailed) { _, failed in
-            if failed { toast = t("没有删掉，再试一次", "Not deleted. Try again."); flow.deleteFailed = false }
+            if failed { toast = t("删除失败，请重试", "Couldn't delete. Try again"); flow.deleteFailed = false }
         }
-        .cheinAlert(t("删除这条找到记录？", "Delete this find record?"),
+        .cheinAlert(t("删除收藏记录？", "Delete this record?"),
                     message: t("这条记录和记下的地点都会删掉", "The record and the kept place are deleted."),
                     isPresented: $flow.confirmingDelete,
                     actions: [CheinPopupAction(t("删除", "Delete"), role: .destructive) { Task { await flow.deleteNow() } }])
@@ -310,10 +310,10 @@ private struct L21ShopPage: View {
     @ViewBuilder private var menuContent: some View {
         ForEach(menuItems, id: \.self) { entry in
             switch entry {
-            case .code: Button(t("打柜台上的码", "Type the counter code")) { flow.openCode() }
-            case .wherePlace: Button(t("在哪找到的", "Where you found it")) { wherePlace = true }
-            case .directions: Button(t("导航过去", "Directions")) { maps = true }
-            case .delete: Button(t("删除找到记录", "Delete find record"), role: .destructive) { flow.askDelete() }
+            case .code: Button(t("输入店铺码", "Enter shop code")) { flow.openCode() }
+            case .wherePlace: Button(t("收藏地点", "Location")) { wherePlace = true }
+            case .directions: Button(t("导航", "Directions")) { maps = true }
+            case .delete: Button(t("删除记录", "Delete record"), role: .destructive) { flow.askDelete() }
             case .report: Button(t("举报", "Report")) { nav.open("report", params: ["id": flow.itemID]) }
             }
         }
@@ -326,29 +326,29 @@ private struct L21ShopPage: View {
         case .loading:
             ProgressView().accessibilityLabel(Text(t("正在载入", "Loading")))
         case .notOpen:
-            outline(nil, title: t("还没开放", "Not open yet"), line: t("收藏品还没上线", "Collectibles aren't live yet")) {
+            outline(nil, title: t("暂未开放", "Not available yet"), line: nil) {
                 if place == .find { primary(t("返回", "Back")) { close() } }
             }
         case .signedOut:
-            outline(nil, title: t("登录后才能收下", "Sign in to collect"), line: nil) {
+            outline(nil, title: t("未登录", "Not signed in"), line: nil) {
                 primary(t("登录", "Sign in")) { nav.open("login") }
             }
         case .offline:
-            outline(nil, title: t("没有网络", "No connection"), line: nil) { retryButton }
+            outline(nil, title: t("网络异常", "No connection"), line: nil) { retryButton }
         case .noAnswer:
-            outline(nil, title: t("没收到回答", "No answer yet"), line: nil) { retryButton }
+            outline(nil, title: t("未确认", "Not confirmed"), line: nil) { retryButton }
         case .gone:
-            outline(nil, title: t("这件东西不在了", "This one is gone"), line: nil) {
+            outline(nil, title: t("已下架", "No longer available"), line: nil) {
                 if place == .find { primary(t("返回", "Back")) { close() } }
             }
         case .noCamera:
-            outline(flow.item, title: t("没有相机权限", "No camera access"), line: t("可以打柜台上的码", "You can type the counter code")) {
-                primary(t("打柜台上的码", "Type the counter code")) { flow.openCode() }
-                textButton(t("去设置", "Settings")) { openSettings() }
+            outline(flow.item, title: t("没有相机权限", "No camera access"), line: nil) {
+                primary(t("输入店铺码", "Enter shop code")) { flow.openCode() }
+                textButton(t("设置", "Settings")) { openSettings() }
             }
         case .notHere:
             outline(flow.item, title: flow.item?.shopName ?? hiddenTitle, line: flow.item?.address) {
-                if flow.item?.canGo == true { primary(t("去这家店", "Go to this shop")) { maps = true } }
+                if flow.item?.canGo == true { primary(t("前往店铺", "Go to shop")) { maps = true } }
             }
         case .notNow:
             outline(flow.item, title: hiddenTitle, line: nil) { EmptyView() }
@@ -371,12 +371,12 @@ private struct L21ShopPage: View {
     }
 
     private var endedLine: String? {
-        guard let end = flow.item?.endsAt else { return t("已经结束了", "It has ended") }
+        guard let end = flow.item?.endsAt else { return t("已结束", "Ended") }
         let format = DateFormatter()
         format.timeZone = flow.item?.timeZone
         format.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
         format.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "Md")
-        return lang == .en ? "Ended \(format.string(from: end))" : "\(format.string(from: end))结束了"
+        return lang == .en ? "Ended \(format.string(from: end))" : "已于\(format.string(from: end))结束"
     }
 
     private func openSettings() {
@@ -457,7 +457,7 @@ private struct L21ShopPage: View {
                 Image(systemName: flow.recordPlace ? "checkmark.square.fill" : "square")
                     .font(.chein(.title3))
                     .accessibilityHidden(true)
-                Text(t("记下在哪找到的", "Keep where I found it"))
+                Text(t("记录地点", "Save location"))
                     .font(.chein(.subhead))
             }
             .foregroundStyle(palette.textPrimary)
@@ -497,13 +497,13 @@ private struct L21ShopPage: View {
     }
 
     private var retryButton: some View {
-        primary(flow.busy ? t("正在重试", "Trying again") : t("重试", "Try again"), enabled: !flow.busy) {
+        primary(flow.busy ? t("重试中", "Retrying") : t("重试", "Try again"), enabled: !flow.busy) {
             Task { await flow.retryNow(arSupported: L21ShopDevice.arSupported, position: { await readPosition() }) }
         }
     }
 
     private var takeButton: some View {
-        primary(flow.busy ? t("正在收下", "Collecting") : t("收下", "Collect"), enabled: flow.phase.canTake && !flow.busy && !taking) { take() }
+        primary(flow.busy ? t("收藏中", "Collecting") : t("收藏", "Collect"), enabled: flow.phase.canTake && !flow.busy && !taking) { take() }
     }
 
     // In the shop: the camera with the tip, the tick and 收下.
@@ -519,16 +519,19 @@ private struct L21ShopPage: View {
                 Spacer(minLength: 0)
             }
             VStack(spacing: 4) {
-                Text(shopTip)
-                    .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(palette.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .l21Wrap()
-                    .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-                    .accessibilityAddTraits(.updatesFrequently)
+                // While seeking the system's coaching says what to do; no line of our own.
+                if !shopTip.isEmpty {
+                    Text(shopTip)
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .l21Wrap()
+                        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
                 if flow.phase == .tooDark {
-                    primary(t("打柜台上的码", "Type the counter code")) { flow.openCode() }.padding(.top, 12)
-                    textButton(t("再找一次", "Look again")) { flow.seekAgain() }
+                    primary(t("输入店铺码", "Enter shop code")) { flow.openCode() }.padding(.top, 12)
+                    textButton(t("重试", "Try again")) { flow.seekAgain() }
                 } else {
                     tick
                     takeButton
@@ -541,9 +544,9 @@ private struct L21ShopPage: View {
 
     private var shopTip: String {
         switch flow.phase {
-        case .seeking(lowLight: false): t("对着桌面慢慢移动", "Move slowly over a table")
-        case .seeking(lowLight: true): t("光线暗，靠近灯一点", "Low light. Move closer to a lamp")
-        case .tooDark: t("太暗了，找不到桌面", "Too dark to find a table")
+        case .seeking(lowLight: false): ""
+        case .seeking(lowLight: true): t("光线不足", "Too dark")
+        case .tooDark: t("光线不足", "Too dark")
         default: flow.item?.name ?? ""
         }
     }
@@ -560,9 +563,9 @@ private struct L21ShopPage: View {
             tick
             takeButton
             if flow.phase == .stand(noAR: true) {
-                textButton(t("打柜台上的码", "Type the counter code")) { flow.openCode() }
+                textButton(t("输入店铺码", "Enter shop code")) { flow.openCode() }
             } else {
-                textButton(t("放回店里", "Put it back")) { flow.backToShop() }
+                textButton(t("返回相机", "Back to camera")) { flow.backToShop() }
             }
         }
     }
@@ -584,23 +587,23 @@ private struct L21ShopPage: View {
                     .frame(height: standHeight * 0.7)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: flow.codeLight)
             }
-            heading(t("柜台上有六位码", "Six characters on the counter")).padding(.top, 12)
+            heading(t("店铺码", "Shop code")).padding(.top, 12)
             L21ShopCodeField(code: $flow.code, wrong: why == .wrong).padding(.top, 18)
             switch why {
             case .wrong:
-                line(t("这个码不对，再看看柜台上的卡", "That code isn't right. Check the card on the counter.")).padding(.top, 12)
+                line(t("店铺码不正确", "Wrong shop code")).padding(.top, 12)
             case .noLocation:
-                line(t("没看清你的位置，打柜台上的码", "We couldn't see where you are. Type the counter code.")).padding(.top, 12)
+                line(t("无法确认位置", "Can't confirm location")).padding(.top, 12)
             case .asked:
                 EmptyView()
             }
         } bottom: {
-            primary(flow.busy ? t("正在收下", "Collecting") : t("收下", "Collect"), enabled: flow.codeReady) {
+            primary(flow.busy ? t("收藏中", "Collecting") : t("收藏", "Collect"), enabled: flow.codeReady) {
                 Task { await flow.takeWithCode() }
             }
             // A way back for someone who opened the code by mistake, while the camera can still be used.
             if place == .find, arActive, !cameraDenied {
-                textButton(t("用相机找", "Use the camera")) { flow.useCamera() }
+                textButton(t("使用相机", "Use camera")) { flow.useCamera() }
             }
         }
     }
@@ -620,7 +623,7 @@ private struct L21ShopPage: View {
                     onStand(item).padding(.top, 110)
                 }
                 heading(item.name ?? "").padding(.top, 20)
-                line(t("你是第 \(found.collectorNo) 个找到它的人", "You're number \(found.collectorNo) to find it")).padding(.top, 6)
+                line(t("第 \(found.collectorNo) 位收藏者", "Collector no. \(found.collectorNo)")).padding(.top, 6)
                 if let story = item.story, !story.isEmpty {
                     Text(story)
                         .font(.chein(.body))
@@ -630,10 +633,19 @@ private struct L21ShopPage: View {
                         .l21Wrap()
                         .padding(.top, 12)
                 }
+                if place == .item {
+                    // The one place this rule is written (owner copy rule, 22 Dec).
+                    Text(t("收藏品不能买卖或转让", "Collectibles can't be bought, sold or traded"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .l21Wrap()
+                        .padding(.top, 20)
+                }
             }
         } bottom: {
             if place == .find {
-                primary(t("看我的收藏", "My collection")) { nav.show("sc-collection") }
+                primary(t("我的收藏", "My collection")) { nav.show("sc-collection") }
             }
         }
     }
@@ -712,7 +724,7 @@ private struct L21ShopWhereSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(lang == .en ? "Where you found it" : "在哪找到的")
+            Text(lang == .en ? "Location" : "收藏地点")
                 .font(.chein(.title2, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
             if let item {
@@ -720,7 +732,7 @@ private struct L21ShopWhereSheet: View {
                     L21Row(title: item.shopName ?? "", subtitle: item.address) { L21RowIcon(symbol: "mappin") }
                 }
             }
-            Button(lang == .en ? "OK" : "好") { dismiss() }
+            Button(lang == .en ? "Done" : "完成") { dismiss() }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         }
         .padding(.horizontal, CheinSpace.side)
