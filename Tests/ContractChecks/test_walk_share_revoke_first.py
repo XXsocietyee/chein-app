@@ -3,7 +3,7 @@
 1. Every App call that makes a share link (`publisher.publish(`) goes through the shared revoke-first step
    (`RoamShareRevokeFirst.publish` or `SocialRoamCapabilities.walkShareFlow`, both Core `RoamWalkShareFlow`), so a
    failed 停止分享 is retried first and no new link is made while it still fails.
-2. The share sheet offers two audiences only (有链接的人 / 只有我): the route has no audience and the app cannot limit a
+2. The share sheet offers two audiences only (获得链接的人 / 仅自己): the route has no audience and the app cannot limit a
    link to Moments, so there is no 朋友 choice.
 """
 import pathlib, re, unittest
