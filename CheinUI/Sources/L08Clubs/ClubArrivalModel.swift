@@ -207,7 +207,7 @@ enum ClubArrivalClock {
     static let lead: TimeInterval = 30 * 60
     /// Without an end time the server closes 4 hours after the start.
     static let fallbackLength: TimeInterval = 4 * 3600
-    /// The clock for the time on the stamp and 几点起可以盖章: the event's own zone; without one the phone's,
+    /// The clock for the time on the stamp and the opening time: the event's own zone; without one the phone's,
     /// because the person is standing at the place.
     static func zone(event: TimeZone?) -> TimeZone { event ?? .current }
 
@@ -319,7 +319,7 @@ struct ClubArrivalRSVP: Equatable {
     private(set) var mine: Bool
     private(set) var queued: Bool
     private(set) var waiting = false
-    /// The last reply was refused: the page says 没成，再试一次 until the next tap.
+    /// The last reply was refused: the page says 未成功，请重试 until the next tap.
     private(set) var refused = false
     /// People on the waitlist, as the server said.
     private(set) var queue: Int
@@ -375,7 +375,7 @@ struct ClubArrivalWords: Equatable {
     static func of(_ answer: ClubArrivalAnswer?, place: CheinCopy, startLine: CheinCopy, zone: TimeZone) -> ClubArrivalWords {
         switch answer {
         case .none:
-            return ClubArrivalWords(title: CheinCopy(zh: "到了就按住", en: "Hold when you're here"),
+            return ClubArrivalWords(title: CheinCopy(zh: "按住盖章", en: "Hold to stamp"),
                                     detail: CheinCopy(zh: "只在按下时看一次位置，不保存", en: "Location is read once, while you hold. Not saved."), action: nil)
         case .some(.stamped(let stamp)):
             // Only what the server sent: the time, 第 N 次, both, or nothing.
@@ -384,44 +384,36 @@ struct ClubArrivalWords: Equatable {
             let en = [time, stamp.visits.map { "in person, time \($0)" }].compactMap { $0 }.joined(separator: " · ")
             return ClubArrivalWords(title: CheinCopy(zh: "你到了", en: "You're here"), detail: CheinCopy(zh: zh, en: en), action: nil)
         case .some(.tooFar(let metres)):
-            let title = metres.map { CheinCopy(zh: "还差 \(L08ArrivalOutcome.distance($0, zh: true))", en: "\(L08ArrivalOutcome.distance($0, zh: false)) to go") }
-                ?? CheinCopy(zh: "还没到集合点", en: "Not at the meeting point yet")
-            return ClubArrivalWords(title: title,
-                                    detail: CheinCopy(zh: "集合点在\(place.zh)", en: "Meeting point: \(place.en)"), action: .meetingPoint)
+            // The distance is its one line, only when the server sent it.
+            let detail = metres.map { CheinCopy(zh: "还差 \(L08ArrivalOutcome.distance($0, zh: true))", en: "\(L08ArrivalOutcome.distance($0, zh: false)) to go") }
+                ?? CheinCopy(zh: "", en: "")
+            return ClubArrivalWords(title: CheinCopy(zh: "未到集合点", en: "Not at the meeting point"), detail: detail, action: .meetingPoint)
         case .some(.tooEarly(let opensAt)):
-            let title = opensAt.map { CheinCopy(zh: "\(ClubArrivalClock.time($0, zone: zone)) 起可以盖章", en: "Stamping opens at \(ClubArrivalClock.time($0, zone: zone))") }
-                ?? CheinCopy(zh: "还没开始", en: "Not started yet")
-            return ClubArrivalWords(title: title, detail: CheinCopy(zh: "\(startLine.zh) 开始", en: "Starts \(startLine.en)"), action: nil)
+            let title = opensAt.map { CheinCopy(zh: "\(ClubArrivalClock.time($0, zone: zone)) 开放", en: "Opens at \(ClubArrivalClock.time($0, zone: zone))") }
+                ?? CheinCopy(zh: "未开始", en: "Not started")
+            return ClubArrivalWords(title: title, detail: CheinCopy(zh: "", en: ""), action: nil)
         case .some(.positionUnclear):
-            return ClubArrivalWords(title: CheinCopy(zh: "位置不准", en: "Location unclear"),
-                                    detail: CheinCopy(zh: "用领队手机上的码也能盖章", en: "The leader's code works too"), action: .code)
+            return ClubArrivalWords(title: CheinCopy(zh: "定位不准确", en: "Location inaccurate"), detail: CheinCopy(zh: "", en: ""), action: .code)
         case .some(.noPermission):
-            return ClubArrivalWords(title: CheinCopy(zh: "没有位置权限", en: "No location access"),
-                                    detail: CheinCopy(zh: "用领队手机上的码也能盖章", en: "The leader's code works too"), action: .code)
+            return ClubArrivalWords(title: CheinCopy(zh: "无位置权限", en: "No location access"), detail: CheinCopy(zh: "", en: ""), action: .code)
         case .some(.ended):
-            return ClubArrivalWords(title: CheinCopy(zh: "活动已经结束", en: "This event has ended"),
-                                    detail: CheinCopy(zh: "不能再盖章了", en: "Stamping is closed"), action: .nextEvent)
+            return ClubArrivalWords(title: CheinCopy(zh: "已结束", en: "Ended"), detail: CheinCopy(zh: "", en: ""), action: .nextEvent)
         case .some(.notSignedUp):
-            return ClubArrivalWords(title: CheinCopy(zh: "你还没报名", en: "You haven't signed up"),
-                                    detail: CheinCopy(zh: "报了名的人才能盖章", en: "Only people who signed up can stamp"), action: .invitation)
+            return ClubArrivalWords(title: CheinCopy(zh: "未报名", en: "Not signed up"), detail: CheinCopy(zh: "", en: ""), action: .invitation)
         case .some(.wrongCode):
-            return ClubArrivalWords(title: CheinCopy(zh: "码不对", en: "Wrong code"),
-                                    detail: CheinCopy(zh: "再看一眼领队的手机", en: "Check the leader's phone again"), action: nil)
+            return ClubArrivalWords(title: CheinCopy(zh: "签到码错误", en: "Wrong code"), detail: CheinCopy(zh: "", en: ""), action: nil)
         case .some(.offline):
-            return ClubArrivalWords(title: CheinCopy(zh: "没连上网", en: "No connection"),
-                                    detail: CheinCopy(zh: "还没盖章，有网了再按一次", en: "Not stamped yet. Hold again when you're online."), action: .retry)
+            return ClubArrivalWords(title: CheinCopy(zh: "网络异常", en: "No connection"),
+                                    detail: CheinCopy(zh: "未盖章", en: "Not stamped"), action: .retry)
         case .some(.signedOut):
-            return ClubArrivalWords(title: CheinCopy(zh: "登录后盖章", en: "Log in to stamp"),
-                                    detail: CheinCopy(zh: "盖章要知道是你", en: "The stamp needs to know it's you"), action: .login)
+            return ClubArrivalWords(title: CheinCopy(zh: "登录后盖章", en: "Log in to stamp"), detail: CheinCopy(zh: "", en: ""), action: .login)
         case .some(.notOpen):
-            return ClubArrivalWords(title: CheinCopy(zh: "这一场还不能盖章", en: "Stamping isn't open for this event"),
+            return ClubArrivalWords(title: CheinCopy(zh: "未开放", en: "Not open"),
                                     detail: CheinCopy(zh: "", en: ""), action: .invitation)
         case .some(.failed):
-            return ClubArrivalWords(title: CheinCopy(zh: "没盖上", en: "Not stamped"),
-                                    detail: CheinCopy(zh: "再按一次", en: "Hold again"), action: .retry)
+            return ClubArrivalWords(title: CheinCopy(zh: "未成功，请重试", en: "Failed. Try again"), detail: CheinCopy(zh: "", en: ""), action: .retry)
         case .some(.noAnswer):
-            return ClubArrivalWords(title: CheinCopy(zh: "没收到回答", en: "No answer yet"),
-                                    detail: CheinCopy(zh: "再按一次就知道", en: "Hold again to find out"), action: .retry)
+            return ClubArrivalWords(title: CheinCopy(zh: "未确认", en: "Not confirmed"), detail: CheinCopy(zh: "", en: ""), action: .retry)
         }
     }
 }
