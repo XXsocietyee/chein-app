@@ -130,18 +130,3 @@ struct OrderAmountHero: View {
     }
 }
 
-/// Label / value pair that stacks at accessibility sizes so neither side clips.
-struct OrderValueRow: View {
-    let label: LocalizedStringKey
-    let value: String
-    @Environment(\.dynamicTypeSize) private var size
-    var body: some View {
-        LabeledContent {
-            Text(verbatim: value)
-                .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
-        } label: {
-            Text(label)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}

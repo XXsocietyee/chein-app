@@ -74,7 +74,7 @@ final class L12PassesLive: L12PassesData {
             let active = holding?.active ?? false
             var memberLine: String?
             if active, let left = holding?.daysRemaining {
-                memberLine = "已开通 · 剩余 \(left) 天"
+                memberLine = cheinLiveText("chein.live.pass.activeDaysLeft \(left)")
             }
             return .loaded(L12LiveMarket(
                 signedIn: token != nil,
@@ -386,7 +386,7 @@ final class L12PassesLive: L12PassesData {
         default: kind = 0
         }
         var detail = card.data
-        if detail.isEmpty, let minutes = card.minuteCount { detail = "\(minutes) 分钟" }
+        if detail.isEmpty, let minutes = card.minuteCount { detail = cheinLiveText("chein.live.minutes \(minutes)") }
         return L12LiveTheme(
             id: card.id,
             title: card.title.isEmpty ? MPText.unknown : card.title,

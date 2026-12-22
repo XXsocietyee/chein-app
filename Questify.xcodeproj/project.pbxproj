@@ -1045,16 +1045,6 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "9B150B3ECEDCFD761CE98789";
 		};
-		"9C15FB5E7BDBAC997121C137" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/BundleMerchantStallView.swift";
-			"sourceTree" = "<group>";
-		};
-		"0ED999C1A3DE3DB65BC35CC4" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "9C15FB5E7BDBAC997121C137";
-		};
 		"F401B303D23068100505C31C" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1365,6 +1355,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "0BCE06B5952A42C2E8E2C50C";
 		};
+		"9DA9E8C2852130AD3CDC967D" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinAgeGateLive.swift";
+			"sourceTree" = "<group>";
+		};
+		"0B3589F1E7F85C1AADF65CB3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9DA9E8C2852130AD3CDC967D";
+		};
 		"4E31DB1F7E7A5315A364B024" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1374,6 +1374,16 @@
 		"2D41E1E341E288DAD4CD77E4" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "4E31DB1F7E7A5315A364B024";
+		};
+		"C2D1411E09487D19777D0989" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinDataFixtureWorld.swift";
+			"sourceTree" = "<group>";
+		};
+		"12804E261B0A923409AB8528" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C2D1411E09487D19777D0989";
 		};
 		"F51DF31C944780DB272AAC49" = {
 			"isa" = "PBXFileReference";
@@ -1575,6 +1585,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "9690E9005E69F0E4287D6607";
 		};
+		"16A60E341F98A38595218DA6" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinDataL13OrdersFixture.swift";
+			"sourceTree" = "<group>";
+		};
+		"05DD22ACA38D3DEA91733F27" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "16A60E341F98A38595218DA6";
+		};
 		"228169D058A0437D5139022C" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1694,6 +1714,26 @@
 		"53E14481E80822DE2D21557D" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "AD902E4306DA811A3EFCF125";
+		};
+		"F81D421BCC289AE616FBCA46" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinLiveCopy.swift";
+			"sourceTree" = "<group>";
+		};
+		"E07EE54E1B8A29506A32D5AC" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "F81D421BCC289AE616FBCA46";
+		};
+		"9A21B468E40D108E511742E8" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinPreviewLaunch.swift";
+			"sourceTree" = "<group>";
+		};
+		"7D1DF4289C26E4299BC25232" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9A21B468E40D108E511742E8";
 		};
 		"FB942C024E2D4FFDBC9DD6AE" = {
 			"isa" = "PBXFileReference";
@@ -22137,6 +22177,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "C6366800749B45AFDDC90A92";
 		};
+		"16DE1F0A5355B57AC5C68371" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/AgePolicy.swift";
+			"sourceTree" = "<group>";
+		};
+		"7E8E3BBEBF0A7DEB654DE829" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "16DE1F0A5355B57AC5C68371";
+		};
 		"E87222AD18212642786CD917" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -23136,6 +23186,16 @@
 		"823406D6C0808D96547FF457" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "95A9D8B0D8932AB74FC3F866";
+		};
+		"E97BB3FBDA04110F3A7B264C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/CheinDebugPageLink.swift";
+			"sourceTree" = "<group>";
+		};
+		"CEE39A3D41CC73FAC99E8691" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "E97BB3FBDA04110F3A7B264C";
 		};
 		"4C183E1355E59F2D82CBB28C" = {
 			"isa" = "PBXFileReference";
@@ -27746,6 +27806,16 @@
 		"5BE488AD090E8594E18C13DD" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "E1D2497A68A338454093E89A";
+		};
+		"D0051C66041C0A677C845C4E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/LocationPrivacyControl.swift";
+			"sourceTree" = "<group>";
+		};
+		"D410A695D6BBD441774626D9" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D0051C66041C0A677C845C4E";
 		};
 		"C529E6B5604862DF6C6BA61E" = {
 			"isa" = "PBXFileReference";
@@ -41127,6 +41197,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "2D79CE331AF47FEFD9F2ADE3";
 		};
+		"AFDC7813EEE3F43DC096C58C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/TicketEntryRefusal.swift";
+			"sourceTree" = "<group>";
+		};
+		"3D9F5E366C754A6C065A8CFD" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AFDC7813EEE3F43DC096C58C";
+		};
 		"F571F96CD84057519FA669D4" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -45197,6 +45277,86 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "3C40138BC02F5428DEEA2140";
 		};
+		"FD09DCA3454ECE4618FFBED9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-clubs-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"0013E4ECE7356CB36D53B848" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "FD09DCA3454ECE4618FFBED9";
+		};
+		"F6A55B0A205E4283D141D6F6" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-events-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"CF2B9B311B343409B676DD37" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "F6A55B0A205E4283D141D6F6";
+		};
+		"4D387ADCB9E57E40C647845A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-merchant-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"964AE0C88345A9EE0DE809F1" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "4D387ADCB9E57E40C647845A";
+		};
+		"7FFD91DD2E910127BE1822F2" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-notifications-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"0764E149C82169148E2AE317" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "7FFD91DD2E910127BE1822F2";
+		};
+		"D6D5183E8F91744C5D50160E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-orders-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"B7535A9EBD366203D07529B6" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D6D5183E8F91744C5D50160E";
+		};
+		"376446B099212C26AE15B867" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-passport-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"30B929A94EF8D92E3644D2BE" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "376446B099212C26AE15B867";
+		};
+		"ABE2C8525977348399DCEBC8" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-roam-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"1DC23FFA4A63E5C297E10A11" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "ABE2C8525977348399DCEBC8";
+		};
+		"69B545C6B6BF2E9E1D469080" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "handoff/fixtures/fixture-social-1224.json";
+			"sourceTree" = "<group>";
+		};
+		"A8D25E0B479CC70E52CB84BF" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "69B545C6B6BF2E9E1D469080";
+		};
 		"DC4E98E47965E3BD1B99155E" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.c.h";
@@ -45388,7 +45548,6 @@
 				"C126AB60F18100B94104798A",
 				"CB423F31BB94CE0C25F2CB87",
 				"9B150B3ECEDCFD761CE98789",
-				"9C15FB5E7BDBAC997121C137",
 				"F401B303D23068100505C31C",
 				"D3509B1FA8952A23C0F532E9",
 				"476D3FEBB49D98C0EFBC9CD0",
@@ -45420,7 +45579,9 @@
 				"7DAC323FC4E0161F6EB047F7",
 				"6DCB9FA8E8CDFB5181779662",
 				"0BCE06B5952A42C2E8E2C50C",
+				"9DA9E8C2852130AD3CDC967D",
 				"4E31DB1F7E7A5315A364B024",
+				"C2D1411E09487D19777D0989",
 				"F51DF31C944780DB272AAC49",
 				"8946F13DA7BD4347082816F0",
 				"FAE2D801EE12F0B5613AAC5C",
@@ -45441,6 +45602,7 @@
 				"E3AF0196BA92CE3D7502F164",
 				"9C9605D00DECD09A0B82F997",
 				"9690E9005E69F0E4287D6607",
+				"16A60E341F98A38595218DA6",
 				"228169D058A0437D5139022C",
 				"31A2CBBF318D00CDD1946975",
 				"F96A5BB8B0616318DA5ECF7C",
@@ -45453,6 +45615,8 @@
 				"D598BB27C2CEDFC2DC3CA928",
 				"6063C178DBB27DD7F98EB077",
 				"AD902E4306DA811A3EFCF125",
+				"F81D421BCC289AE616FBCA46",
+				"9A21B468E40D108E511742E8",
 				"FB942C024E2D4FFDBC9DD6AE",
 				"954D87F8CA05404BCD1C92AA",
 				"FFD81B92CAEB6E46D6B911BC",
@@ -47496,6 +47660,7 @@
 				"BD3F3EF65D30A5590A852912",
 				"8E602AE5A69EAB43BC767769",
 				"C6366800749B45AFDDC90A92",
+				"16DE1F0A5355B57AC5C68371",
 				"E87222AD18212642786CD917",
 				"B127B48DC9D6A1ECC5CB991C",
 				"D6FDBE85DB5FED3D177CABF9",
@@ -47596,6 +47761,7 @@
 				"DD8502E8CFB6C5AC306EEA72",
 				"347879C9196CC69427733BD9",
 				"95A9D8B0D8932AB74FC3F866",
+				"E97BB3FBDA04110F3A7B264C",
 				"4C183E1355E59F2D82CBB28C",
 				"1B52DDAC45FF7BB1FB7BF6EF",
 				"C7AA68C05F1C483BF30F1F22",
@@ -48057,6 +48223,7 @@
 				"BC8B30FF30811579CBDC17B0",
 				"A8DABCEAE2DC7D4C5B55AE26",
 				"E1D2497A68A338454093E89A",
+				"D0051C66041C0A677C845C4E",
 				"C529E6B5604862DF6C6BA61E",
 				"D9D0ED3447ECCCA547035FD3",
 				"94EDF17327EE8DF77A254212",
@@ -49395,6 +49562,7 @@
 				"143A42C17372534A8AD6DD65",
 				"D7DDF0909CF99BE0838BC3B9",
 				"2D79CE331AF47FEFD9F2ADE3",
+				"AFDC7813EEE3F43DC096C58C",
 				"F571F96CD84057519FA669D4",
 				"17891CA89A2E94D70524BC74",
 				"8B74361A925AF9B924AA56D1",
@@ -49802,6 +49970,14 @@
 				"874B88D69AE0A0F80633955E",
 				"50A5A3A2B1BEA16061508F0A",
 				"3C40138BC02F5428DEEA2140",
+				"FD09DCA3454ECE4618FFBED9",
+				"F6A55B0A205E4283D141D6F6",
+				"4D387ADCB9E57E40C647845A",
+				"7FFD91DD2E910127BE1822F2",
+				"D6D5183E8F91744C5D50160E",
+				"376446B099212C26AE15B867",
+				"ABE2C8525977348399DCEBC8",
+				"69B545C6B6BF2E9E1D469080",
 				"DC4E98E47965E3BD1B99155E",
 				"48DBEDB43F6099C3116B15BD",
 				"69F229BAC5B71B0FE2AC489B",
@@ -49819,7 +49995,9 @@
 				"A8C40F602FEF456437892032",
 				"1B7C150D2B71A8D73F2D7F12",
 				"D7BF3021926E81B5AEDBC2E4",
+				"88249F698906FB154470087A",
 				"49394545579FE6400A90A8A5",
+				"0F23DAEC2F909551391DDAEA",
 				"4A57125287F6AEF51C738309",
 				"B17A481181035FFB1FA47F46",
 				"29024BD8708826BB742D6B8A",
@@ -50752,7 +50930,6 @@
 				"7E5C7A65D412A4E7CD3E5FD2",
 				"7EE619C460957F8B69C4C095",
 				"0EA64F7A54327C0354D1DCD1",
-				"0ED999C1A3DE3DB65BC35CC4",
 				"FD39CCEEFAC2A12F7E95F23A",
 				"E38D168B468B652530F9EDB5",
 				"BC9ED8F17345B042B6C6A6E7",
@@ -50784,7 +50961,9 @@
 				"1CD535C0D24A1316840348A4",
 				"2D563A4687400D0FCA5EDB83",
 				"ADAA037C4B4AC87974605046",
+				"0B3589F1E7F85C1AADF65CB3",
 				"2D41E1E341E288DAD4CD77E4",
+				"12804E261B0A923409AB8528",
 				"A6D18ED917B6B90AF83B28BC",
 				"8875B427542807BE5CC812C0",
 				"9AF3218D329B8E2A69999E21",
@@ -50805,6 +50984,7 @@
 				"97D932692A8C5FB70C1DAA44",
 				"A809014BE6EAC76FBC704BF4",
 				"C59B4FED1169C70409C943A0",
+				"05DD22ACA38D3DEA91733F27",
 				"D98BCA0B3A0A0C0E29B6B995",
 				"39F78EAE53D67B7B4541D52D",
 				"60BC7840D22658559B3A5134",
@@ -50817,6 +50997,8 @@
 				"3EDFA54EE73F104492F77EF6",
 				"A55F6249012B584C4E5ACED7",
 				"53E14481E80822DE2D21557D",
+				"E07EE54E1B8A29506A32D5AC",
+				"7D1DF4289C26E4299BC25232",
 				"D603CA7D17430DD8661F363E",
 				"1EA66584CFD331AE4CA97DFF",
 				"DD6548464E0D529E5B59ADB3",
@@ -52860,6 +53042,7 @@
 				"D36E7448A0074261F8B7F59C",
 				"CC2471F589AFBD9E752F8F81",
 				"3A90CFE65D14A06A7B9FDCC0",
+				"7E8E3BBEBF0A7DEB654DE829",
 				"7EBC1D1E3F93AF3B580FE5FE",
 				"B9536298F3188D506A5840CA",
 				"22BF06B9316D9828E09DF4CE",
@@ -52960,6 +53143,7 @@
 				"36E035F02F92292E4B2712E6",
 				"94FF2A991D76E0152FA998DE",
 				"823406D6C0808D96547FF457",
+				"CEE39A3D41CC73FAC99E8691",
 				"569A2DAA07C9837B61F918D6",
 				"1FDB803BE3C76DBDE3894680",
 				"785925D760687360EF3B8683",
@@ -53421,6 +53605,7 @@
 				"0BB0F65F0A5B4CBFAADB9AD7",
 				"1FF240AF480F48CCC1829A5A",
 				"5BE488AD090E8594E18C13DD",
+				"D410A695D6BBD441774626D9",
 				"15F1445ADBB3F27CD89B99FB",
 				"10F285B07531EF9DBDB23113",
 				"5162E529672F31D59559025B",
@@ -54759,6 +54944,7 @@
 				"6A23F76303C2BA2E7D6EBAF1",
 				"9BC8002294C54407C8B1770C",
 				"D81FBD1F32412C4C82FE77B8",
+				"3D9F5E366C754A6C065A8CFD",
 				"9607856C8A4AFF5E3A077DDD",
 				"9C031D20742629980DE999B1",
 				"932CEDDFDBD84629B920B008",
@@ -55174,6 +55360,14 @@
 				"084779D8A7988763341722B7",
 				"CF97228AFCAA872EA325032B",
 				"A1523F989E292779D2BA966B",
+				"0013E4ECE7356CB36D53B848",
+				"CF2B9B311B343409B676DD37",
+				"964AE0C88345A9EE0DE809F1",
+				"0764E149C82169148E2AE317",
+				"B7535A9EBD366203D07529B6",
+				"30B929A94EF8D92E3644D2BE",
+				"1DC23FFA4A63E5C297E10A11",
+				"A8D25E0B479CC70E52CB84BF",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -55531,7 +55725,7 @@
 				"CODE_SIGN_ENTITLEMENTS" = "$(QUESTIFY_APP_ENTITLEMENTS_$(QUESTIFY_ASSOCIATED_DOMAINS))";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
 				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
-				"EXCLUDED_SOURCE_FILE_NAMES" = "$(inherited) AppStoreReviewDemoAccountAndFixtureSectionView.swift ActivityListEmptyFixture.swift AlbumFixtures.swift AppStoreScreenshotHarness.swift CarouselFixtures.swift ChannelCloud1209Fixtures.swift CityKitFixtures.swift ClubCardFixtures.swift CoopInviteDesignFixtures.swift CoopInviteDetailDesignFixtures.swift CoopListDesignFixtures.swift CoopNearbyDesignFixtures.swift CoopSettlementDesignFixtures.swift Cur3UITestFixtures.swift Cur4Fixtures.swift Cur7Fixtures.swift Cur9Fixtures.swift CurFixtures2.swift CurFixtures3.swift CurFixtures5.swift CurFixtures6.swift CurFixtures8.swift D2Fixtures.swift D4Fixtures.swift D6Fixtures.swift DesignFixtureRegistry.swift DesignFixtureReleaseExclusionAudit.swift DesignKitFixture.swift E1BundleFixtures.swift E1Fixtures.swift E1TicketFixtures.swift E2CityFixtures.swift E2Fixtures.swift E2PermissionPrimerFixtures.swift E3Fixtures.swift E3ShareFixtures.swift E4CelebrationFixtures.swift E4LoadingFixtures.swift E4PurchaseFixtures.swift E5Fixtures.swift E5bFixtures.swift E5cFixtures.swift FixR3PlayRoamBFixtures.swift GParityFixtures.swift GameplayPiecesFixtures.swift HomeActivityListFixtures.swift IAFixtures.swift IMRecipientPreviewFixtures.swift KitGalleryFixture.swift LiquidDarkGalleryFixture.swift MemberAreaPopupFixtures.swift MerchantAreaPopupCloseFixtures.swift MerchantAreaPopupFixtures.swift MerchantConsoleFixtures.swift MotionLabFixture.swift NewFeatureFixtures.swift OfficialDetailDesignFixtures.swift OfficialInboxDesignFixtures.swift OfficialOrganizerDesignFixtures.swift OfficialPublishedDesignFixtures.swift OnboardingFixtures.swift OrdersWalletFixtures.swift ParityShotsFixtures.swift PlayAreaPopupCloseFixtures.swift PlayAreaPopupFixtures.swift PopupsSocialFixtures.swift PremergeChineseFixtures.swift PublishDesignFixtures.swift QRScanFixtures.swift R3InPlaceKitFixtures.swift R4PlayFlowFixtures.swift RegistrationAppPayFixtures.swift RoamFixtures.swift RoamMapHomeFixture.swift RoamR3NearbyFixture.swift RoamR3PoiFixture.swift RoamR3RoutesFixture.swift RoamStampCollectedFixture.swift SnapshotGapFixtures.swift SquareDetailDesignFixtures.swift TeamDetailDesignFixtures.swift TeamJoinDesignFixtures.swift UGCSafetyFixtures.swift WaveFixtures.swift XmasHuntFixtures.swift gameplay-fixture-1220.json";
+				"EXCLUDED_SOURCE_FILE_NAMES" = "$(inherited) AppStoreReviewDemoAccountAndFixtureSectionView.swift ActivityListEmptyFixture.swift AlbumFixtures.swift AppStoreScreenshotHarness.swift CarouselFixtures.swift ChannelCloud1209Fixtures.swift CityKitFixtures.swift ClubCardFixtures.swift CoopInviteDesignFixtures.swift CoopInviteDetailDesignFixtures.swift CoopListDesignFixtures.swift CoopNearbyDesignFixtures.swift CoopSettlementDesignFixtures.swift Cur3UITestFixtures.swift Cur4Fixtures.swift Cur7Fixtures.swift Cur9Fixtures.swift CurFixtures2.swift CurFixtures3.swift CurFixtures5.swift CurFixtures6.swift CurFixtures8.swift D2Fixtures.swift D4Fixtures.swift D6Fixtures.swift DesignFixtureRegistry.swift DesignFixtureReleaseExclusionAudit.swift DesignKitFixture.swift E1BundleFixtures.swift E1Fixtures.swift E1TicketFixtures.swift E2CityFixtures.swift E2Fixtures.swift E2PermissionPrimerFixtures.swift E3Fixtures.swift E3ShareFixtures.swift E4CelebrationFixtures.swift E4LoadingFixtures.swift E4PurchaseFixtures.swift E5Fixtures.swift E5bFixtures.swift E5cFixtures.swift FixR3PlayRoamBFixtures.swift GParityFixtures.swift GameplayPiecesFixtures.swift HomeActivityListFixtures.swift IAFixtures.swift IMRecipientPreviewFixtures.swift KitGalleryFixture.swift LiquidDarkGalleryFixture.swift MemberAreaPopupFixtures.swift MerchantAreaPopupCloseFixtures.swift MerchantAreaPopupFixtures.swift MerchantConsoleFixtures.swift MotionLabFixture.swift NewFeatureFixtures.swift OfficialDetailDesignFixtures.swift OfficialInboxDesignFixtures.swift OfficialOrganizerDesignFixtures.swift OfficialPublishedDesignFixtures.swift OnboardingFixtures.swift OrdersWalletFixtures.swift ParityShotsFixtures.swift PlayAreaPopupCloseFixtures.swift PlayAreaPopupFixtures.swift PopupsSocialFixtures.swift PremergeChineseFixtures.swift PublishDesignFixtures.swift QRScanFixtures.swift R3InPlaceKitFixtures.swift R4PlayFlowFixtures.swift RegistrationAppPayFixtures.swift RoamFixtures.swift RoamMapHomeFixture.swift RoamR3NearbyFixture.swift RoamR3PoiFixture.swift RoamR3RoutesFixture.swift RoamStampCollectedFixture.swift SnapshotGapFixtures.swift SquareDetailDesignFixtures.swift TeamDetailDesignFixtures.swift TeamJoinDesignFixtures.swift UGCSafetyFixtures.swift WaveFixtures.swift XmasHuntFixtures.swift gameplay-fixture-1220.json fixture-clubs-1224.json fixture-events-1224.json fixture-merchant-1224.json fixture-notifications-1224.json fixture-orders-1224.json fixture-passport-1224.json fixture-roam-1224.json fixture-social-1224.json";
 			};
 			"baseConfigurationReference" = "2DE2C287CCE985622F66EC30";
 		};
@@ -55569,6 +55763,16 @@
 			"productReference" = "A8792157CB4F27FB949C035F";
 			"productType" = "com.apple.product-type.application";
 		};
+		"88249F698906FB154470087A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUITests/JourneyUITests.swift";
+			"sourceTree" = "<group>";
+		};
+		"33C6395826A4D294EFA0C868" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "88249F698906FB154470087A";
+		};
 		"49394545579FE6400A90A8A5" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -55578,6 +55782,16 @@
 		"8FAFD3E543C81095768AE07D" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "49394545579FE6400A90A8A5";
+		};
+		"0F23DAEC2F909551391DDAEA" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUITests/PerformanceBudgetUITests.swift";
+			"sourceTree" = "<group>";
+		};
+		"EC76B714649D8130D85E041D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0F23DAEC2F909551391DDAEA";
 		};
 		"93E46A602338E07A8524AEF6" = {
 			"isa" = "PBXFileReference";
@@ -55623,7 +55837,9 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
+				"33C6395826A4D294EFA0C868",
 				"8FAFD3E543C81095768AE07D",
+				"EC76B714649D8130D85E041D",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};

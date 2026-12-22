@@ -71,6 +71,14 @@ struct RoamNearbyPage: View {
         return live.teams.map { L03NearbyLive.team($0, around: live) }
     }
     private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
+    /// Each live team's own coordinate (the first team with an id wins, as `liveTeam`).
+    private var liveTeamCoordinates: [String: CLLocationCoordinate2D] {
+        var out: [String: CLLocationCoordinate2D] = [:]
+        for team in live?.teams ?? [] where out[team.id] == nil {
+            if let lat = team.latitude, let lng = team.longitude { out[team.id] = CLLocationCoordinate2D(latitude: lat, longitude: lng) }
+        }
+        return out
+    }
     /// The map centre: the live search point, else the lane's sample city centre (previews, CheinHost, tests).
     private var nearbyArea: CLLocationCoordinate2D {
         if let live { return CLLocationCoordinate2D(latitude: live.latitude, longitude: live.longitude) }
@@ -99,13 +107,13 @@ struct RoamNearbyPage: View {
                     showDot: shown != "no-permission" && shown != "signed-out",
                     systemDot: isLive,
                     teams: usesStrip ? stripTeams : (showTeams ? teams : []),
-                    liveCoordinate: { id in
-                        guard let team = liveTeam(id), let lat = team.latitude, let lng = team.longitude else { return nil }
-                        return CLLocationCoordinate2D(latitude: lat, longitude: lng)
-                    },
+                    liveCoordinates: liveTeamCoordinates,
                     onPin: { _ in openPlace(game: false, stage: "poi") },
                     onTeam: { sheet = .team($0.id) }
                 )
+                // O6: the dock drag changes this page's state every frame; the map (and every annotation) only
+                // re-renders when what it draws changes.
+                .equatable()
                 .ignoresSafeArea()
                 // QA-194: the street map is light; a short scrim under the status bar keeps the (player-dark) status bar
                 // and the back control legible over it.
@@ -464,9 +472,17 @@ struct RoamNearbyPage: View {
     }
 
     private var corners: some View {
-        HStack(spacing: L03Measure.tight) {
-            corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + rangeLabel) { sheet = .range }
-            // `.xcxn-head`: the result count beside the range control.
+        VStack(alignment: .leading, spacing: L03Measure.tight) {
+            HStack(spacing: L03Measure.tight) {
+                corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + rangeLabel) { sheet = .range }
+                Spacer(minLength: 0)
+                corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
+                Spacer(minLength: 0)
+                corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
+                    chrome.go(CheinLink.to("my-teams"))
+                }
+            }
+            // `.xcxn-head`: the result count on its own row under the corner buttons (reference roam-nearby@teams).
             Text(stripHeader)
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -474,12 +490,6 @@ struct RoamNearbyPage: View {
                 .padding(.horizontal, CheinRadius.s)
                 .frame(minHeight: 29)
                 .background(CheinColor.ground.opacity(0.88), in: Capsule())
-            Spacer(minLength: 0)
-            corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
-            Spacer(minLength: 0)
-            corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
-                chrome.go(CheinLink.to("my-teams"))
-            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -507,11 +517,8 @@ struct RoamNearbyPage: View {
     @ViewBuilder private var strip: some View {
         if stripTeams.isEmpty {
             VStack(spacing: 6) {
-                // Kit/asset request: empty_state_figure.svg is not in CheinAssets; a symbol stands in.
-                Image(systemName: "figure.walk.circle")
-                    .font(.chein(.largeTitle))
-                    .imageScale(.large)
-                    .foregroundStyle(CheinColor.textSecondary)
+                // Prototype `.xcxn-empty img`: assets/xcx/empty_state_figure.svg, rasterised into CheinAssets.
+                CheinPicture("empty/empty_state_figure.png", mode: .fit)
                     .frame(width: 132, height: 120)
                     .accessibilityHidden(true)
                 Text(L03Text.noNodes.text(lang))
@@ -546,15 +553,17 @@ struct RoamNearbyPage: View {
 
     private func teamCard(_ team: L03Team) -> some View {
         L03Picture(team.cover)
-            .frame(width: 320, height: 139)
+            .frame(width: 350, height: 139)
             .overlay {
                 LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: CheinColor.ground.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L03Text.themeTeam.text(lang))
+                    // Reference `.xcxn-card b`: the seats badge (3/4); a team without a known capacity keeps 主题队伍.
+                    Text(team.capacity.map { "\(team.faces)/\($0)" } ?? L03Text.themeTeam.text(lang))
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(L03MapInk.teamBadge)
+                        .monospacedDigit()
                     Text(team.name.text(lang))
                         .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -596,11 +605,14 @@ struct RoamNearbyPage: View {
                     Capsule()
                         .fill(CheinColor.textTertiary)
                         .frame(width: CheinSpace.sectionTop, height: L03Measure.tight / 2)
-                    Text(expanded ? L03Text.pullDown.text(lang) : L03Text.swipeUp.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .l03Fit()
+                    // Reference roam-nearby@list-empty: the open list shows the grabber only.
+                    if !expanded {
+                        Text(L03Text.swipeUp.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .l03Fit()
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
@@ -613,9 +625,18 @@ struct RoamNearbyPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
-        .padding(.horizontal, CheinRadius.s)
-        .padding(.bottom, CheinSpace.side)
+        .background {
+            // The open list is an opaque full-bleed panel (reference roam-nearby@list-empty); the peek stays glass.
+            if expanded {
+                UnevenRoundedRectangle(topLeadingRadius: CheinRadius.l, topTrailingRadius: CheinRadius.l, style: .continuous)
+                    .fill(CheinColor.ground)
+                    .ignoresSafeArea(edges: .bottom)
+            } else {
+                CheinRadius.continuous(CheinRadius.l).fill(.ultraThinMaterial)
+            }
+        }
+        .padding(.horizontal, expanded ? 0 : CheinRadius.s)
+        .padding(.bottom, expanded ? 0 : CheinSpace.side)
     }
 
     /// The dock follows the finger between 40 % and 62 % and snaps by velocity (prototype grabber).
@@ -991,6 +1012,7 @@ struct RoamNearbyPage: View {
         )
         if full {
             finder
+                .ignoresSafeArea()
         } else {
             finder
                 .frame(height: 360)
@@ -1259,7 +1281,7 @@ enum L03NearbyLive {
 
 /// `roam-nearby` ground: the system map around the viewer (standard style, light like the R4 street map),
 /// with the viewer's dot, the place pins and the team markers as map annotations so they follow pan and zoom.
-struct L03NearbyMap: View {
+struct L03NearbyMap: View, Equatable {
     /// Lane sample centre (人民广场, Shanghai) for previews, CheinHost and tests.
     static let sampleCentre = CLLocationCoordinate2D(latitude: 31.2304, longitude: 121.4737)
 
@@ -1273,8 +1295,8 @@ struct L03NearbyMap: View {
     /// fallback point), which is not where the viewer is. Previews keep the drawn dot at the sample centre.
     var systemDot = false
     var teams: [L03Team] = []
-    /// A live team's own coordinate; teams without one are placed from their drawing position.
-    var liveCoordinate: (String) -> CLLocationCoordinate2D? = { _ in nil }
+    /// Live teams' own coordinates by team id; teams without one are placed from their drawing position.
+    var liveCoordinates: [String: CLLocationCoordinate2D] = [:]
     var onPin: (L03POI) -> Void = { _ in }
     var onTeam: (L03Team) -> Void = { _ in }
     @Environment(\.cheinLang) private var lang
@@ -1298,7 +1320,7 @@ struct L03NearbyMap: View {
                 .annotationTitles(.hidden)
             }
             ForEach(teams) { team in
-                Annotation(team.name.text(lang), coordinate: liveCoordinate(team.id) ?? coordinate(team.x, team.y), anchor: .center) {
+                Annotation(team.name.text(lang), coordinate: liveCoordinates[team.id] ?? coordinate(team.x, team.y), anchor: .center) {
                     Button { onTeam(team) } label: {
                         ZStack {
                             Circle()
@@ -1338,7 +1360,28 @@ struct L03NearbyMap: View {
         .onChange(of: radiusMeters) { _, _ in position = .region(region) }
         .onChange(of: area.latitude) { _, _ in position = .region(region) }
         .onChange(of: area.longitude) { _, _ in position = .region(region) }
+        // O6 `map.open`: the map's first body → its camera settled on the search region.
+        .onMapCameraChange(frequency: .onEnd) { CheinPerf.endPendingAfterCommit(.openMap) }
+        .cheinPerfOpen(.openMap, endOnAppear: false)
+        .cheinFrameMeter(.map)
         .accessibilityElement(children: .contain)
+    }
+
+    /// Only what the map draws. The tap closures read the page's state through its storage, so a kept copy still acts
+    /// on the current page.
+    nonisolated static func == (lhs: L03NearbyMap, rhs: L03NearbyMap) -> Bool {
+        func same(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Bool {
+            a.latitude == b.latitude && a.longitude == b.longitude
+        }
+        func sameTeams(_ a: [L03Team], _ b: [L03Team]) -> Bool {
+            a.count == b.count && zip(a, b).allSatisfy { $0.id == $1.id && $0.name == $1.name && $0.faces == $1.faces && $0.x == $1.x && $0.y == $1.y }
+        }
+        return same(lhs.area, rhs.area) && lhs.radiusMeters == rhs.radiusMeters
+            && lhs.pins.map(\.id) == rhs.pins.map(\.id)
+            && lhs.showDot == rhs.showDot && lhs.systemDot == rhs.systemDot
+            && sameTeams(lhs.teams, rhs.teams)
+            && lhs.liveCoordinates.count == rhs.liveCoordinates.count
+            && lhs.liveCoordinates.allSatisfy { key, value in rhs.liveCoordinates[key].map { same($0, value) } ?? false }
     }
 
     /// The search circle fills about 80 % of the map width (prototype: radius = 40 % of the drawing).

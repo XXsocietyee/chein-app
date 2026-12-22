@@ -169,16 +169,19 @@ import XCTest
         let points = (0..<50).map { TeamTrailPoint(latitude: 31 + Double($0) / 1000, longitude: 121) }
         let firstTick = await trail.tick(points: points, done: 3)
         XCTAssertTrue(firstTick)
-        XCTAssertEqual((stub.lastJSON["pts"] as? [[Double]])?.count, 40)
+        // O9: one coarse area (the newest point's 500 m cell centre), never the walked route.
+        let area = CoarseArea.latest(of: points)
+        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], area.map { [[$0.centreLatitude, $0.centreLongitude]] })
         XCTAssertEqual(stub.lastJSON["done"] as? Int, 3)
         XCTAssertEqual(trail.teams.map(\.id), ["t1"])
         XCTAssertEqual(trail.teams.first?.initial, "F")
         let secondTick = await trail.tick(points: points, done: 3)
         XCTAssertTrue(secondTick)
-        XCTAssertEqual((stub.lastJSON["pts"] as? [[Double]])?.count, 0, "only points since the last success")
+        XCTAssertEqual((stub.lastJSON["pts"] as? [[Double]])?.count, 0, "the same area is not sent twice")
         await trail.finish()
         XCTAssertEqual(stub.lastJSON["finished"] as? Bool, true)
         XCTAssertTrue(trail.teams.isEmpty)
+        XCTAssertFalse(trail.showsSharingIndicator)
     }
 
     func testJoinInfoHostRequestAndPrecheck() async {

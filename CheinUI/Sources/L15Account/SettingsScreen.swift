@@ -175,7 +175,10 @@ struct SettingsScreen: View {
         } else if case .merchant(let inApp) = merchantEntry {
             // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
             // Without the in-app merchant side the intro says the back-office is in the mini-program.
-            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro")) })
+            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: {
+                guard CheinAgeGate.featureAllowed(.merchantSide) else { return } // AgePolicy: no-op for adults
+                hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
+            })
                 .accessibilityIdentifier("settings.switchToMerchant")
         } else {
             ZStack(alignment: .trailing) {

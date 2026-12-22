@@ -12,15 +12,29 @@ import UIKit
 // with ‹ 上一种 / 下一种 › and the 玩法 sheet (filter button). Every kit is live.
 
 struct PlayKitPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @EnvironmentObject private var session: L20Session
+
+    var body: some View {
+        // CheinHost `<kit>-denied` / `<kit>-ax5` (Debug fixtures): the refused-permission path and Dynamic Type AX5.
+        let host = KitHostState(session.state)
+        PlayKitGallery()
+            .environment(\.kitForcedDenied, host.denied)
+            .dynamicTypeSize(host.ax5 ? .accessibility5 : typeSize)
+    }
+}
+
+private struct PlayKitGallery: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        let known = PlayKits.isKnown(session.state)
-        let index = PlayKits.order.firstIndex(of: session.state) ?? 0
-        let id = known ? PlayKits.order[index] : session.state
+        let state = KitHostState(session.state).kit
+        let known = PlayKits.isKnown(state)
+        let index = PlayKits.order.firstIndex(of: state) ?? 0
+        let id = known ? PlayKits.order[index] : state
         PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
             // `lookWrap`: the gallery sits on the default 星尘 look, below the large title.
             VStack(alignment: .leading, spacing: 0) {
@@ -70,7 +84,7 @@ struct PlayKitPage: View {
 
     private func step(_ delta: Int) {
         let order = PlayKits.order
-        let index = order.firstIndex(of: session.state) ?? 0
+        let index = order.firstIndex(of: KitHostState(session.state).kit) ?? 0
         let next = (index + delta + order.count) % order.count
         session.setState(order[next])
     }
@@ -151,7 +165,7 @@ struct KitIndexSheet: View {
                     .padding(.top, CheinSpace.cardGap / 2)
                 Flow {
                     ForEach(PlayKits.order.filter { PlayKits.cat[$0] == cat }, id: \.self) { id in
-                        CheinChip(L20Copy.s(PlayKits.name[id] ?? id).text(lang), isOn: session.state == id) {
+                        CheinChip(L20Copy.s(PlayKits.name[id] ?? id).text(lang), isOn: KitHostState(session.state).kit == id) {
                             session.setState(id)
                             session.sheet = nil
                         }
@@ -253,6 +267,7 @@ struct KitVerdict: View {
     var nextTitle: String = "继续"
     var retry: (() -> Void)?
     let onContinue: () -> Void
+    @Environment(\.cheinLang) private var lang
     @State private var landed = 0
 
     @ViewBuilder var body: some View {
@@ -293,7 +308,13 @@ struct KitVerdict: View {
         .accessibilityElement(children: .contain)
         .fidAPop()
         .cheinHaptic(.light, trigger: ok ? landed : 0)
-        .onAppear { landed += 1 }
+        .onAppear {
+            landed += 1
+            // VoiceOver hears the result the moment it lands, not only when the player swipes to it.
+            let head = lang == .en ? (titleEn ?? L20Copy.s(title).en) : title
+            let tail = bodyText.isEmpty ? "" : (lang == .en ? (bodyEn ?? L20Copy.s(bodyText).en) : bodyText)
+            KitSpeak.say(tail.isEmpty ? head : head + (lang == .en ? ". " : "，") + tail)
+        }
     }
 }
 
@@ -489,6 +510,7 @@ private struct FidALetter: View {
 }
 
 struct HangmanKit: View {
+    @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var letter = ""
     @State private var verdict: (Bool, String, String)?
@@ -504,6 +526,10 @@ struct HangmanKit: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, CheinSpace.cardGap / 2)
+            // VoiceOver reads the sign as one word with the gap: 步、空、里.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(lang == .en ? "Sign: Bu, blank, Li" : "牌子：步，空格，里"))
+            .accessibilityValue(Text(letter.isEmpty ? "" : (lang == .en ? "Filled with \(letter)" : "填了 \(letter)")))
             Flow {
                 ForEach(letters, id: \.self) { item in
                     FidALetter(text: item) {
@@ -561,6 +587,13 @@ struct SortKit: View {
                 .padding(.trailing, CheinRadius.xs)
                 .frame(minHeight: CheinSpace.cta + CheinRadius.xs / 2)
                 .background(CheinColor.primaryFill.opacity(dropTarget == item ? 0.16 : 0.07), in: CheinRadius.continuous(CheinRadius.s))
+                // VoiceOver: one element per row, position + event, moved with the rotor's 上移 / 下移 actions.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(lang == .en ? "\(L20Copy.s(row.0).en) \(row.1)" : "\(row.0) \(row.1)"))
+                .accessibilityValue(Text(lang == .en ? "Position \(index + 1) of \(order.count)" : "第 \(index + 1) 位，共 \(order.count) 位"))
+                .accessibilityHint(Text(L20Copy.both("向上或向下轻扫选择上移、下移", "Swipe up or down to pick Move up or Move down").text(lang)))
+                .accessibilityAction(named: Text(L20Copy.s("上移").text(lang))) { move(index, -1) }
+                .accessibilityAction(named: Text(L20Copy.s("下移").text(lang))) { move(index, 1) }
                 .contentShape(.dragPreview, CheinRadius.continuous(CheinRadius.s))
                 // Long-press and drag a row onto another to reorder (system drag and drop); ↑ ↓ stay for one-step moves.
                 .draggable(String(item))
@@ -602,6 +635,9 @@ struct SortKit: View {
         let next = index + delta
         guard order.indices.contains(next) else { return }
         withAnimation(CheinMotion.push) { order.swapAt(index, next) }
+        if verdict?.0 == false { verdict = nil }
+        let row = items[order[next]]
+        KitSpeak.say(lang == .en ? "\(L20Copy.s(row.0).en), position \(next + 1)" : "\(row.0)，第 \(next + 1) 位")
     }
 
     private func drop(_ item: Int, onto target: Int) -> Bool {
@@ -622,6 +658,8 @@ struct SortKit: View {
 }
 
 struct MatchKit: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
     private let left = ["霞飞路", "福开森路", "贝当路"]
@@ -636,7 +674,11 @@ struct MatchKit: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "连线", title: "把旧路名和今天的路名配起来", system: "point.topleft.down.to.point.bottomright.curvepath")
-            HStack(alignment: .top, spacing: CheinSpace.cardGap / 2) {
+            // AX sizes: the two columns stack (old names, then today's) so long names never clip; tap-tap still pairs them.
+            let columns = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinSpace.cardGap))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: CheinSpace.cardGap / 2))
+            columns {
                 VStack(spacing: CheinSpace.cardGap / 2) {
                     ForEach(Array(left.enumerated()), id: \.offset) { index, name in
                         FidAOption(label: name, badge: numbers[index].map(String.init), mark: picked == index ? .selected : .idle) {
@@ -644,6 +686,8 @@ struct MatchKit: View {
                             picked = index
                         }
                         .opacity(pairs[index] != nil ? 0.6 : 1)
+                        .accessibilityValue(Text(pairs[index].map { key in pairedText(right.first(where: { $0.1 == key })?.0 ?? "") } ?? ""))
+                        .accessibilityHint(Text(L20Copy.both("选中后，再选今天的路名配对", "Select, then pick today's name to pair it").text(lang)))
                         // Drag a left name onto its match on the right (system drag and drop); tap-tap still works.
                         .draggable(String(index))
                     }
@@ -656,6 +700,7 @@ struct MatchKit: View {
                             link(picked, key)
                         }
                         .opacity(pairs.values.contains(key) ? 0.6 : 1)
+                        .accessibilityValue(Text(pairs.first(where: { $0.value == key }).map { pairedText(left[$0.key]) } ?? ""))
                         .dropDestination(for: String.self) { dropped, _ in
                             guard verdict == nil, !pairs.values.contains(key), let first = dropped.first, let from = Int(first), pairs[from] == nil else { return false }
                             link(from, key)
@@ -684,6 +729,10 @@ struct MatchKit: View {
         numbers[left] = nextPair
         picked = nil
         dropTarget = nil
+    }
+
+    private func pairedText(_ other: String) -> String {
+        lang == .en ? "Paired with \(L20Copy.s(other).en)" : "已配对 \(other)"
     }
 
     private func rightBadge(_ key: Int) -> Int? {
@@ -746,6 +795,7 @@ struct ClassifyKit: View {
 }
 
 struct AccusationKit: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
     private let people = [("周伯", "“顺路就是顺路。”", true), ("林眠", "“它答应过要来的。”", false), ("小苏", "“我只是来送猫粮。”", false)]
@@ -756,7 +806,11 @@ struct AccusationKit: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "指认结案", title: "三张启事，是谁先贴的？", system: "person")
-            HStack(alignment: .top, spacing: CheinSpace.cardGap / 2) {
+            // AX sizes: the three suspects stack instead of sharing one row.
+            let suspects = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CheinSpace.cardGap / 2))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: CheinSpace.cardGap / 2))
+            suspects {
                 ForEach(Array(people.enumerated()), id: \.offset) { index, person in
                     Tap(action: {
                         guard verdict == nil else { return }
@@ -865,6 +919,7 @@ struct EstimateKit: View {
 
 struct RandomKit: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     var onContinue: () -> Void
     @State private var count = 0
     @State private var flipped = false
@@ -884,10 +939,12 @@ struct RandomKit: View {
                     .opacity(flipped ? 0 : 1)
                 back
                     .opacity(flipped ? 1 : 0)
-                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                    .rotation3DEffect(.degrees(reduce ? 0 : 180), axis: (x: 0, y: 1, z: 0))
             }
-            .frame(height: PlayMeasure.tile + CheinSpace.rowHeight - CheinRadius.xs)
-            .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+            .frame(minHeight: PlayMeasure.tile + CheinSpace.rowHeight - CheinRadius.xs)
+            .frame(height: typeSize.isAccessibilitySize ? nil : PlayMeasure.tile + CheinSpace.rowHeight - CheinRadius.xs)
+            // Reduce Motion: the card cross-fades to its back instead of turning over.
+            .rotation3DEffect(.degrees(flipped && !reduce ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .accessibilityElement(children: .combine)
             PButton(count >= 2 ? "完成" : "翻开一张", haptic: .rigid) { draw() }
                 .padding(.top, CheinSpace.cardGap / 2)
@@ -940,6 +997,7 @@ struct RandomKit: View {
 }
 
 struct BingoKit: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var onContinue: () -> Void
     private let names = ["永嘉路", "慎成里", "嘉澜庭", "襄阳南路", "步高里", "建国西路", "陕西南路", "衡山路", "复兴中路"]
     @State private var on: Set<Int> = [0, 1, 4]
@@ -964,7 +1022,7 @@ struct BingoKit: View {
                         }
                         .padding(CheinSpace.cardGap / 2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .aspectRatio(1, contentMode: .fit)
+                        .modifier(KitSquare(on: !typeSize.isAccessibilitySize))
                         .background(lit ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(FidABingoPress())
@@ -1223,6 +1281,7 @@ struct BoardKit: View {
 /// `reject` mirrors `data-reject="1"`: the first photo is turned down, the retake passes.
 struct PhotoKit: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.kitForcedDenied) private var forcedDenied
     let title: String
     let note: String
     let requirement: String
@@ -1278,11 +1337,15 @@ struct PhotoKit: View {
             }
             .frame(height: PlayMeasure.tile + CheinSpace.side + CheinRadius.xs / 2)
             .animation(CheinMotion.glass, value: shots)
-            VStack(spacing: CheinSpace.cardGap / 2) {
+            PhotoKitActions {
                 FidABusyButton(title: shots > 0 ? "重新拍摄" : "拍照上传", kind: .secondary, busy: taking, enabled: !sending && verdict?.0 != true) { take() }
                 FidABusyButton(title: "提交", busy: sending, enabled: shots > 0 && !taking && verdict?.0 != true) { submit() }
             }
             .padding(.top, CheinSpace.cardGap / 4)
+            if cameraOff && shots == 0 {
+                // Camera refused: the library photo is judged by the same requirement, so it is not an easier path.
+                Txt("相机未开启 · 可以从相册选一张在这里拍的照片，审核标准相同", en: "Camera is off · Choose a photo you took here; it's checked the same way", style: .footnote, role: .secondary)
+            }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, item: verdict.0 ? "获得 街角明信片" : nil, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(shots * 10 + (verdict.0 ? 1 : 0))
@@ -1291,7 +1354,7 @@ struct PhotoKit: View {
         // 拍照上传: the system camera when the device has one, the photo library otherwise; the prototype's
         // scripted shot remains only as the CheinHost fixture.
         .confirmationDialog(L20Copy.s("拍照上传").text(lang), isPresented: $choosing, titleVisibility: .hidden) {
-            if KitSensors.cameraAvailable {
+            if KitSensors.cameraAvailable && !cameraOff {
                 Button(L20Copy.both("拍照", "Take photo").text(lang)) { camera = true }
             }
             Button(L20Copy.both("从相册选择", "Choose from library").text(lang)) { library = true }
@@ -1323,6 +1386,9 @@ struct PhotoKit: View {
         }
         #endif
     }
+
+    /// Camera refused in Settings (or CheinHost `photo-denied`): 拍照上传 offers the library only.
+    private var cameraOff: Bool { forcedDenied || KitSensors.cameraDenied }
 
     private func take() {
         guard !taking else { return }
@@ -1371,6 +1437,8 @@ struct PhotoKit: View {
 
 struct ScanKit: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.kitForcedDenied) private var forcedDenied
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
     @State private var scanning = false
@@ -1378,53 +1446,124 @@ struct ScanKit: View {
     @State private var sweep = false
     /// VisionKit is running inside the viewfinder (device with a camera and DataScanner support).
     @State private var live = false
+    /// The camera prompt was refused in this session.
+    @State private var refused = false
+    /// 手动输入: the 6 digits printed under the code (`play-scan` `manual`), the equal path without a camera.
+    @State private var manual = false
+    @State private var code = ""
+
+    /// No camera to scan with: refused, restricted, or a device without DataScanner (CheinHost `scan-denied`).
+    private var cameraOff: Bool { forcedDenied || refused || KitSensors.cameraDenied }
+    private var noScanner: Bool { !KitSensors.scannerAvailable && !KitSensors.scriptedFallback }
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            KitHead(kicker: "扫码参与", title: "扫描现场的二维码", system: "qrcode")
-            ZStack {
-                CheinColor.ground
-                #if os(iOS)
-                if live {
-                    KitQRScanner { _ in
-                        live = false
-                        scanning = false
-                        done = true
-                    }
-                    .transition(.opacity)
+            KitHead(kicker: "扫码参与", title: manual ? "输入现场编号" : "扫描现场的二维码", system: "qrcode")
+            if manual {
+                if !done { manualEntry }
+            } else if cameraOff || noScanner {
+                if !done { blocked }
+            } else {
+                viewfinder
+                Txt("扫完即完成，没有限时、没有次数。", style: .footnote, role: .secondary)
+                if !done {
+                    FidABusyButton(title: scanning ? "扫描中…" : "扫码", busy: scanning && !live, haptic: .rigid) { scan() }
                 }
-                #endif
-                CheinRadius.continuous(CheinRadius.card)
-                    .stroke(CheinColor.textPrimary.opacity(0.8), lineWidth: CheinRadius.xs * 0.375)
-                    .frame(width: PlayMeasure.tile - CheinRadius.xs * 2, height: PlayMeasure.tile - CheinRadius.xs * 2)
-                GeometryReader { proxy in
-                    Rectangle()
-                        .fill(CheinColor.success)
-                        .frame(width: proxy.size.width * 0.6, height: CheinRadius.xs / 4)
-                        .position(x: proxy.size.width / 2, y: proxy.size.height * (sweep ? 0.72 : 0.3))
-                }
-                .allowsHitTesting(false)
-                if scanning && !live {
-                    Txt("扫描中…", weight: .semibold, role: .success)
-                }
-            }
-            .frame(height: PlayMeasure.tile + CheinSpace.rowHeight - CheinSpace.cardGap)
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .onAppear {
-                guard !reduce else { return }
-                withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { sweep = true }
-            }
-            .accessibilityHidden(true)
-            .cheinHaptic(.success, trigger: done)
-            Txt("扫完即完成，没有限时、没有次数。", style: .footnote, role: .secondary)
-            if !done {
-                FidABusyButton(title: scanning ? "扫描中…" : "扫码", busy: scanning && !live, haptic: .rigid) { scan() }
             }
             if done {
-                KitVerdict(ok: true, title: "已到达", bodyText: "扫到了这一站的二维码", points: "+20 解谜分", onContinue: onContinue)
+                KitVerdict(ok: true, title: "已到达", bodyText: manual ? "现场编号对上了" : "扫到了这一站的二维码", bodyEn: manual ? "The on-site number matches" : nil, points: "+20 解谜分", onContinue: onContinue)
             }
         }
+        .cheinHaptic(.success, trigger: done)
         .animation(CheinMotion.glass, value: live)
+        .animation(CheinMotion.glass, value: manual)
+    }
+
+    private var viewfinder: some View {
+        ZStack {
+            CheinColor.ground
+            #if os(iOS)
+            if live {
+                KitQRScanner { _ in
+                    live = false
+                    scanning = false
+                    done = true
+                }
+                .transition(.opacity)
+            }
+            #endif
+            CheinRadius.continuous(CheinRadius.card)
+                .stroke(CheinColor.textPrimary.opacity(0.8), lineWidth: CheinRadius.xs * 0.375)
+                .frame(width: PlayMeasure.tile - CheinRadius.xs * 2, height: PlayMeasure.tile - CheinRadius.xs * 2)
+            GeometryReader { proxy in
+                Rectangle()
+                    .fill(CheinColor.success)
+                    .frame(width: proxy.size.width * 0.6, height: CheinRadius.xs / 4)
+                    .position(x: proxy.size.width / 2, y: proxy.size.height * (sweep ? 0.72 : 0.3))
+            }
+            .allowsHitTesting(false)
+            if scanning && !live {
+                Txt("扫描中…", weight: .semibold, role: .success)
+            }
+        }
+        .frame(height: PlayMeasure.tile + CheinSpace.rowHeight - CheinSpace.cardGap)
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .onAppear {
+            guard !reduce else { return }
+            withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { sweep = true }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// `play-scan` `denied`: lock, why, 手动输入 (and 去设置开启 when the camera was refused rather than missing).
+    private var blocked: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            Image(systemName: "lock.fill")
+                .font(.chein(.title3))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+            Txt(cameraOff ? "需要相机权限" : "这台设备不能扫码", en: cameraOff ? "Camera permission needed" : "This device can't scan codes", style: .title3, weight: .bold, align: .center)
+                .accessibilityAddTraits(.isHeader)
+            Txt("扫码要用相机。你也可以手动输入码下方的 6 位数字。", en: "Scanning needs the camera. You can also enter the 6 digits below the code.", style: .subhead, role: .secondary, align: .center)
+            PButton("手动输入", en: "Enter manually") { manual = true }
+            if cameraOff {
+                PButton("去设置开启", en: "Turn on in Settings", kind: .secondary) { KitSettings.open() }
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .background(CheinColor.primaryFill.opacity(0.07), in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    /// `play-scan` `manual`: the same six digits a scan would read, so it is as hard as finding the code.
+    private var manualEntry: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+            Txt("码牌下方有 6 位数字，比如 380 512。", en: "There are 6 digits below the code, e.g. 380 512.", style: .subhead, role: .secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Txt("现场编号", en: "On-site number", style: .caption, weight: .semibold, role: .secondary)
+                    .accessibilityHidden(true)
+                TextField(lang == .zh ? "例如：380512" : "e.g. 380512", text: $code)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minHeight: CheinHit.minimum)
+                    .modifier(FidBNumberPad())
+                    .onChange(of: code) { _, next in
+                        let digits = String(next.filter(\.isNumber).prefix(6))
+                        if digits != next { code = digits }
+                    }
+                    .accessibilityLabel(Text(L20Copy.both("现场编号", "On-site number").text(lang)))
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            PButton("确认到达", en: "Confirm arrival", enabled: code.count == 6, reason: code.count == 6 ? nil : "先输入 6 位现场编号") { done = true }
+                .padding(.top, CheinSpace.cardGap / 4)
+            if !cameraOff && !noScanner {
+                PButton("改用扫码", en: "Scan instead", kind: .secondary) { manual = false }
+            }
+        }
     }
 
     private func scan() {
@@ -1434,8 +1573,15 @@ struct ScanKit: View {
             return
         }
         if KitSensors.scannerAvailable {
-            scanning = true
-            live = true
+            // Ask for the camera first, so a refusal lands on 手动输入 instead of a black viewfinder.
+            Task {
+                if await KitSensors.requestCamera() {
+                    scanning = true
+                    live = true
+                } else {
+                    refused = true
+                }
+            }
         } else if KitSensors.scriptedFallback {
             // CheinHost / simulator fixture (and Debug `--fixture-world`): the prototype's 1 s `scan-go`.
             scanning = true
@@ -1445,7 +1591,7 @@ struct ScanKit: View {
                 done = true
             }
         } else {
-            session.report(L20Copy.both("这台设备不能扫码", "This device can't scan codes"), haptic: .warning)
+            manual = true
         }
     }
 }
@@ -1508,6 +1654,7 @@ struct ReactionKit: View {
                 phase = "go"
                 label = "点！"
                 labelEn = "Tap!"
+                KitSpeak.say(lang == .en ? "Tap!" : "点！")
             }
         } else if phase == "wait" {
             wait?.cancel()
@@ -1645,16 +1792,28 @@ struct CountdownKit: View {
 }
 
 struct WalkKit: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.kitForcedDenied) private var forcedDenied
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
     private static let goal = 1200
+    /// One step ≈ 0.75 m: the distance path asks for the same walk, 900 m.
+    private static let stride = 0.75
     @StateObject private var pedometer = KitPedometer()
-    /// Fixture steps (prototype `walk-go`: −400 per sync) when the device has no pedometer.
+    @StateObject private var distance = KitDistance()
+    /// Fixture steps (prototype `walk-go`: −400 per sync) in CheinHost / previews only.
     @State private var fixtureSteps = 0
     @State private var done = false
 
-    private var live: Bool { pedometer.running }
-    private var walked: Int { live ? pedometer.steps : fixtureSteps }
+    /// Motion & Fitness refused or no pedometer: the walk is measured by location instead (equal distance).
+    private var motionOff: Bool {
+        forcedDenied || pedometer.denied || (!KitSensors.fixture && (KitSensors.motionDenied || !KitSensors.stepsAvailable))
+    }
+    private var live: Bool { pedometer.running || distance.running }
+    private var walked: Int {
+        if distance.running || distance.meters > 0 { return Int(distance.meters / Self.stride) }
+        return pedometer.running ? pedometer.steps : fixtureSteps
+    }
     private var left: Int { max(0, Self.goal - walked) }
 
     @ViewBuilder var body: some View {
@@ -1665,39 +1824,63 @@ struct WalkKit: View {
                 .animation(CheinMotion.push, value: left)
                 .shadow(color: CheinColor.warning.opacity(0.8), radius: CheinSpace.cardGap * 0.75)
                 .background(KitPaint.stepsGround, in: CheinRadius.continuous(CheinRadius.m))
+                .accessibilityLabel(Text(lang == .en ? "\(left) steps to go" : "还差 \(left) 步"))
             Txt("目标是商家配的，玩家改不得 · 低碳 +12 g", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
                 KitVerdict(ok: true, title: "走够了", bodyText: "一共走了 1200 步", onContinue: onContinue)
+            } else if motionOff && distance.denied {
+                // Both refused: nothing can measure the walk, so the only way on is to turn one of them on.
+                Txt("计步要用运动与健身权限，或用定位按距离算（900 米）。在设置里开启任一项即可。", en: "Counting needs Motion & Fitness, or Location to measure the distance (900 m). Turn on either in Settings.", style: .footnote, role: .warning)
+                PButton("去设置开启", en: "Turn on in Settings") { KitSettings.open() }
             } else {
-                PButton(live ? "计步中 · 走起来" : "同步微信运动", en: live ? "Counting steps · keep walking" : nil, enabled: left > 0 && !live) { sync() }
+                if motionOff {
+                    Txt("运动与健身未开启 · 改用定位按距离算，走 900 米同样完成", en: "Motion & Fitness is off · Location measures the distance instead; walking 900 m counts the same", style: .footnote, role: .secondary)
+                }
+                PButton(live ? "计步中 · 走起来" : (motionOff ? "开始按距离计步" : "同步微信运动"), en: live ? "Counting steps · keep walking" : (motionOff ? "Start counting by distance" : nil), enabled: left > 0 && !live) { sync() }
             }
         }
         .onChange(of: left) { _, next in
             guard next == 0, !done else { return }
             pedometer.stop()
+            distance.stop()
             Task {
                 try? await Task.sleep(nanoseconds: 650_000_000)
                 done = true
             }
         }
-        .onDisappear { pedometer.stop() }
+        // Motion refused at the prompt: carry on by distance without a second tap.
+        .onChange(of: pedometer.denied) { _, denied in
+            if denied, !KitSensors.fixture { distance.start() }
+        }
+        .onDisappear {
+            pedometer.stop()
+            distance.stop()
+        }
     }
 
     private func sync() {
-        if KitSensors.stepsAvailable && !KitSensors.fixture {
-            // CoreMotion: count real steps from now until the merchant's goal is reached.
-            pedometer.start()
-        } else {
+        if KitSensors.fixture {
+            // CheinHost / previews: the prototype's scripted sync. `walk-denied` shows the distance path only.
+            guard !forcedDenied else { return }
             let next = min(Self.goal, fixtureSteps + 400)
             withAnimation(CheinMotion.push) { fixtureSteps = next }
             if next < Self.goal { session.report("又走了 400 步") }
+        } else if !motionOff {
+            // CoreMotion: count real steps from now until the merchant's goal is reached.
+            pedometer.start()
+        } else {
+            // No pedometer or Motion & Fitness refused: the same walk, measured by location.
+            distance.start()
         }
     }
 }
 
 struct CompassKit: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.kitForcedDenied) private var forcedDenied
+    @Environment(\.dynamicTypeSize) private var typeSize
     var onContinue: () -> Void
     @StateObject private var heading = KitHeading()
     /// Fixture needle (prototype `compass-go`: +40° per tap, aligned at 120°).
@@ -1705,15 +1888,24 @@ struct CompassKit: View {
     @State private var started = false
     @State private var done = false
     @State private var heldSince: Date?
+    /// The compass gave no reading within 3 s of 开始 (no magnetometer, interference, refused).
+    @State private var silent = false
+    /// Manual dial (`play-sensor` compass: 向左转 / 向右转): the way the player says they face, starting at 130°.
+    @State private var manualHeading = 130.0
 
     /// 永嘉路 (the kit's station) → 外滩.
     private static let target = KitBearing.bearing(fromLat: 31.2079, lon: 121.4537, toLat: KitBearing.bund.lat, lon: KitBearing.bund.lon)
+    private static let window = 15.0
     private var live: Bool { heading.degrees != nil }
+    /// No usable compass: the dial is turned by hand to the same ±15° window (CheinHost `compass-denied`).
+    private var manual: Bool { forcedDenied || silent || (!KitSensors.fixture && !KitSensors.headingAvailable) }
+    private var facing: Double? { manual ? manualHeading : heading.degrees }
     /// Needle angle on screen: where 外滩 is relative to the way the phone points.
     private var needle: Double {
-        if let degrees = heading.degrees { return KitBearing.delta(Self.target, degrees) }
+        if let facing { return KitBearing.delta(Self.target, facing) }
         return fixtureAngle
     }
+    private var aligned: Bool { (live || manual) && abs(needle) <= Self.window }
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
@@ -1725,7 +1917,8 @@ struct CompassKit: View {
                     Txt("N", en: "N", weight: .bold)
                         .padding(.top, CheinRadius.xs)
                 }
-                .rotationEffect(.degrees(-(heading.degrees ?? 0)))
+                .rotationEffect(.degrees(-(facing ?? 0)))
+                .animation(reduce || !manual ? nil : CheinMotion.pop, value: manualHeading)
                 VStack(spacing: 0) {
                     Rectangle().fill(CheinColor.sealInk)
                     Rectangle().fill(CheinColor.textPrimary)
@@ -1740,17 +1933,45 @@ struct CompassKit: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, CheinSpace.cardGap / 2)
             .accessibilityElement()
-            .accessibilityLabel(Text(verbatim: live ? "外滩在 \(Int(needle.rounded())) 度方向" : "罗盘"))
-            Txt("转动手机 · 注意脚下和车辆", style: .footnote, role: .secondary, align: .center).frame(maxWidth: .infinity)
-            PButton(started ? (live ? "转向红色指针" : "再转一点") : "开始", en: started ? (live ? "Turn toward the red needle" : nil) : nil, enabled: !done && !(started && live), haptic: .rigid) { tap() }
+            .accessibilityLabel(Text(L20Copy.both("罗盘", "Compass").text(lang)))
+            .accessibilityValue(Text(reading))
+            // VoiceOver: swipe up / down turns the manual dial 15°, like 向右转 / 向左转.
+            .accessibilityAdjustableAction { direction in
+                guard manual, !done else { return }
+                switch direction {
+                case .increment: turn(Self.window)
+                case .decrement: turn(-Self.window)
+                @unknown default: break
+                }
+            }
+            .cheinHaptic(.selection, trigger: aligned)
+            if manual {
+                Txt(reading, style: .subhead, weight: .semibold, align: .center)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+                Txt("指南针用不了 · 按左右转动表盘，对准外滩的方向", en: "Compass unavailable · Turn the dial left or right until it points to the Bund", style: .footnote, role: .secondary, align: .center)
+                    .frame(maxWidth: .infinity)
+                if !done {
+                    let turns = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                        : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+                    turns {
+                        PButton("向左转", en: "Turn left", kind: .secondary, haptic: .selection) { turn(-Self.window) }
+                        PButton("向右转", en: "Turn right", kind: .secondary, haptic: .selection) { turn(Self.window) }
+                    }
+                }
+            } else {
+                Txt("转动手机 · 注意脚下和车辆", style: .footnote, role: .secondary, align: .center).frame(maxWidth: .infinity)
+                PButton(started ? (live ? "转向红色指针" : "再转一点") : "开始", en: started ? (live ? "Turn toward the red needle" : nil) : nil, enabled: !done && !(started && live), haptic: .rigid) { tap() }
+            }
             if done {
                 KitVerdict(ok: true, title: "已对准", bodyText: "你已经对准过这个方向了", onContinue: onContinue)
             }
         }
         // CoreLocation heading: aligned once the needle stays within ±15° for a second.
         .onChange(of: heading.degrees) { _, _ in
-            guard live, !done else { return }
-            if abs(needle) <= 15 {
+            guard live, !manual, !done else { return }
+            if abs(needle) <= Self.window {
                 if let since = heldSince {
                     if Date().timeIntervalSince(since) >= 1 { align() }
                 } else {
@@ -1763,11 +1984,40 @@ struct CompassKit: View {
         .onDisappear { heading.stop() }
     }
 
+    /// `朝向 230° · 离目标还差 130°` (play-sensor), with 外滩 as the target.
+    private var reading: String {
+        guard let facing else { return L20Copy.both("罗盘", "Compass").text(lang) }
+        let face = Int((facing.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360).rounded())
+        let off = Int(abs(needle).rounded())
+        if aligned { return lang == .en ? "Facing \(face)° · on the Bund" : "朝向 \(face)° · 对准外滩了" }
+        return lang == .en ? "Facing \(face)° · \(off)° from the Bund" : "朝向 \(face)° · 离外滩还差 \(off)°"
+    }
+
+    private func turn(_ delta: Double) {
+        guard !done else { return }
+        manualHeading = (manualHeading + delta + 360).truncatingRemainder(dividingBy: 360)
+        KitSpeak.say(reading)
+        if aligned {
+            Task {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                if aligned { align() }
+            }
+        }
+    }
+
     private func tap() {
         if !started {
             started = true
             if KitSensors.headingAvailable && !KitSensors.fixture {
                 heading.start()
+                // No reading in 3 s: fall back to the manual dial instead of a dead needle.
+                Task {
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    if heading.degrees == nil {
+                        heading.stop()
+                        silent = true
+                    }
+                }
                 return
             }
         }
@@ -1776,6 +2026,7 @@ struct CompassKit: View {
     }
 
     private func align() {
+        guard !done else { return }
         heading.stop()
         done = true
     }
@@ -1829,6 +2080,7 @@ struct D20Kit: View {
     @State private var roll: Int?
     @State private var rolling = false
     @State private var verdict: (Bool, String, String, Int)?
+    @State private var detailEn: String?
     @State private var throwID = 0
     @State private var landed = 0
 
@@ -1866,7 +2118,7 @@ struct D20Kit: View {
             .cheinHaptic(verdict?.0 == false ? .warning : .heavy, trigger: landed)
             PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: roll.map { $0 == 20 ? "Natural 20, automatic success" : $0 == 1 ? "Natural 1, automatic failure" : "Rolled \($0), needs at least \(verdict.3)" }, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: detailEn, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(roll ?? 0)
             }
         }
@@ -1916,14 +2168,22 @@ struct D20Kit: View {
         rolling = true
         throwID += 1
         let dc = levels[picked].1
-        let value = Int.random(in: 1...20)
+        // The story rule (L19StoryRules): seeded, reproducible, with the backpack's and role's bonuses; owner decision
+        // 19: a natural 20 always succeeds and a natural 1 always fails.
+        let result = L19KitDice.roll(checkID: "kit.d20.\(dc)", target: dc)
+        let bonus = L19KitDice.bonusLine(result, lang: .zh)
+        let bonusEn = L19KitDice.bonusLine(result, lang: .en)
         Task {
             try? await Task.sleep(nanoseconds: reduce ? 150_000_000 : 1_200_000_000)
             rolling = false
+            let value = result.natural
             roll = value
-            // Owner decision 19: a natural 20 always succeeds and a natural 1 always fails.
-            let ok = value == 20 || (value != 1 && value >= dc)
-            let detail = value == 20 ? "天然 20，自动成功" : value == 1 ? "天然 1，自动失败" : "掷出 \(value)，需要 ≥ \(dc)"
+            let ok = result.outcome.passed
+            let signed = result.bonus < 0 ? "− \(-result.bonus)" : "+ \(result.bonus)"
+            let rolled = result.bonus == 0 ? "掷出 \(value)" : "掷出 \(value) \(signed)\(bonus.map { "（\($0)）" } ?? "")"
+            let rolledEn = result.bonus == 0 ? "Rolled \(value)" : "Rolled \(value) \(signed)\(bonusEn.map { " (\($0))" } ?? "")"
+            let detail = value == 20 ? "天然 20，自动成功" : value == 1 ? "天然 1，自动失败" : "\(rolled)，需要 ≥ \(dc)"
+            detailEn = value == 20 ? "Natural 20, automatic success" : value == 1 ? "Natural 1, automatic failure" : "\(rolledEn), needs at least \(dc)"
             verdict = (ok, ok ? "成了" : "没过", detail, dc)
             landed += 1
         }
@@ -1954,6 +2214,8 @@ private struct FidADie: View {
 
 struct DiceKit: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var faces = (3, 4)
     @State private var rolled = false
@@ -1977,7 +2239,10 @@ struct DiceKit: View {
             .buttonStyle(PlayPressStyle())
             .cheinHaptic(.rigid, trigger: throwID)
             .cheinHaptic(.heavy, trigger: landed)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap / 2), count: 3), spacing: CheinSpace.cardGap / 2) {
+            .accessibilityLabel(Text(L20Copy.both("掷骰子", "Roll the dice").text(lang)))
+            .accessibilityValue(Text(rolled ? (lang == .en ? "\(faces.0) and \(faces.1)" : "\(faces.0) 和 \(faces.1)") : ""))
+            // AX sizes: the table reads as one column instead of three cramped ones.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap / 2), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinSpace.cardGap / 2) {
                 ForEach(table, id: \.self) { item in
                     Txt(item, style: .caption)
                         .padding(CheinSpace.cardGap / 2)
@@ -2012,6 +2277,8 @@ struct DiceKit: View {
 
 struct CoinKit: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var face: String?
     @State private var spin = 0.0
@@ -2040,7 +2307,12 @@ struct CoinKit: View {
             .buttonStyle(PlayPressStyle())
             .cheinHaptic(.rigid, trigger: tosses)
             .cheinHaptic(.medium, trigger: landed)
-            HStack(spacing: CheinSpace.cardGap / 2) {
+            .accessibilityLabel(Text(L20Copy.both("抛硬币", "Toss the coin").text(lang)))
+            .accessibilityValue(Text(face.map { $0 == "正" ? L20Copy.both("正面", "Heads").text(lang) : L20Copy.both("反面", "Tails").text(lang) } ?? ""))
+            let sides = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CheinSpace.cardGap / 2))
+                : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap / 2))
+            sides {
                 side("正面 · 左转去慎成里")
                 side("反面 · 右转去嘉澜庭")
             }
@@ -2081,6 +2353,19 @@ struct CoinKit: View {
             face = heads ? "正" : "反"
             flipping = false
             landed += 1
+        }
+    }
+}
+
+/// A square cell below the accessibility text sizes; at AX sizes the cell grows with its text instead of clipping.
+struct KitSquare: ViewModifier {
+    let on: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if on {
+            content.aspectRatio(1, contentMode: .fit)
+        } else {
+            content.frame(minHeight: CheinSpace.rowHeight * 2)
         }
     }
 }
@@ -2128,5 +2413,37 @@ struct PoiStripes: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// 拍照上传 + 提交 under the photo kit: stacked in the kit gallery (prototype `play-kit` photo), side by side on the
+/// place challenge (`poi-challenge` photo, `photoKitInlineActions`); stacked again at accessibility text sizes.
+struct PhotoKitActions<Content: View>: View {
+    @Environment(\.photoKitInlineActions) private var inline
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        if inline && !typeSize.isAccessibilitySize {
+            HStack(spacing: CheinSpace.cardGap / 2) { content }
+        } else {
+            VStack(spacing: CheinSpace.cardGap / 2) { content }
+        }
+    }
+}
+
+private struct PhotoKitInlineActionsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The photo kit's two actions sit side by side (poi-challenge) instead of stacked (play-kit).
+    var photoKitInlineActions: Bool {
+        get { self[PhotoKitInlineActionsKey.self] }
+        set { self[PhotoKitInlineActionsKey.self] = newValue }
     }
 }

@@ -26,16 +26,10 @@ public enum CheinPostTime {
         if let seconds = Double(text), seconds > 0 {
             return Date(timeIntervalSince1970: seconds > 10_000_000_000 ? seconds / 1000 : seconds)
         }
-        let iso = ISO8601DateFormatter()
-        if let value = iso.date(from: text) { return value }
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let value = iso.date(from: text) { return value }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        for format in ["yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm",
-                       "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy/MM/dd HH:mm:ss"] {
-            formatter.dateFormat = format
+        // O6: the feeds label every post on each body; the formatters are built once (same parsing, same output).
+        if let value = Formatters.iso.date(from: text) { return value }
+        if let value = Formatters.isoFractional.date(from: text) { return value }
+        for formatter in Formatters.server {
             if let value = formatter.date(from: text) { return value }
         }
         return nil
@@ -57,18 +51,46 @@ public enum CheinPostTime {
     }
 
     private static func relative(_ date: Date, now: Date, locale: String) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: locale)
-        formatter.unitsStyle = .full
-        formatter.dateTimeStyle = .numeric
+        let formatter = Formatters.relative[locale] ?? Formatters.makeRelative(locale)
         return formatter.localizedString(for: date, relativeTo: now)
     }
 
     private static func day(_ date: Date, template: String, locale: String, timeZone: TimeZone) -> String {
+        let key = "\(locale)|\(template)|\(timeZone.identifier)" as NSString
+        if let formatter = Formatters.days.object(forKey: key) { return formatter.string(from: date) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: locale)
         formatter.timeZone = timeZone
         formatter.setLocalizedDateFormatFromTemplate(template)
+        Formatters.days.setObject(formatter, forKey: key)
         return formatter.string(from: date)
+    }
+
+    /// Configured once and only read afterwards (formatting and parsing are thread-safe on configured formatters).
+    private enum Formatters {
+        static let iso = ISO8601DateFormatter()
+        static let isoFractional: ISO8601DateFormatter = {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return formatter
+        }()
+        static let server: [DateFormatter] = ["yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm",
+                                              "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy/MM/dd HH:mm:ss"].map { format in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
+            formatter.dateFormat = format
+            return formatter
+        }
+        static let relative: [String: RelativeDateTimeFormatter] = ["zh-Hans": makeRelative("zh-Hans"), "en": makeRelative("en")]
+        static let days = NSCache<NSString, DateFormatter>()
+
+        static func makeRelative(_ locale: String) -> RelativeDateTimeFormatter {
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = Locale(identifier: locale)
+            formatter.unitsStyle = .full
+            formatter.dateTimeStyle = .numeric
+            return formatter
+        }
     }
 }

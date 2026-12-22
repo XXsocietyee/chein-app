@@ -520,7 +520,7 @@ import FoundationNetworking
         XCTAssertEqual(Set(body.keys), ["activityId", "pts", "done"])
         XCTAssertEqual(body["activityId"] as? String, "88")
         XCTAssertEqual(body["done"] as? Int, 3)
-        XCTAssertEqual((body["pts"] as? [[Double]])?.count, 2)
+        XCTAssertEqual((body["pts"] as? [[Double]])?.count, 1, "O9: one coarse area, not the route")
         XCTAssertTrue(synced)
         XCTAssertEqual(trail.teams.map(\.id), ["t1", "t2"])
         XCTAssertEqual(trail.teams[0].name, "Fox")

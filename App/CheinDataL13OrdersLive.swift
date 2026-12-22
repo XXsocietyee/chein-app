@@ -142,7 +142,11 @@ final class L13OrdersLive: L13OrdersData {
         case .login:
             return .needsSignIn
         default:
-            return .failed(message: coordinator.serverMessage ?? L13LiveText.codeFailed)
+            // O8: an already-scanned ticket shows 已签到, not a retryable error (duplicate check-in refused).
+            switch TicketEntryRefusal.classify(message: coordinator.serverMessage, seatVerified: coordinator.seatVerified) {
+            case .alreadyUsed: return .alreadyUsed
+            case .retryable(let message): return .failed(message: message ?? L13LiveText.codeFailed)
+            }
         }
     }
 
@@ -340,12 +344,16 @@ enum L13LiveMap {
         let facts = L13OrderFacts(
             paidAt: row.paymentTime,
             registrant: row.realName,
-            phone: row.phone,
+            // O8: contact is shown masked even to the order owner (proto 138****0000); the server masks, this guards.
+            phone: ContactPhoneMask.display(row.phone),
             signupDate: row.createTime,
             redeemedAt: row.verificationTime,
             validUntil: row.expiresAt ?? row.endDate,
             refundDeadline: row.refundDeadlineDisplay)
-        let reason: CheinCopy? = row.detailFacts.refundReason.map { CheinCopy(zh: $0, en: $0) }
+        // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
+        // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
+        // so live leaves 原因 to the reason the player just picked (RefundView writes it after submit).
+        let reason: CheinCopy? = nil
         return L13Order(
             id: String(row.id),
             title: text(row.title),
@@ -425,8 +433,10 @@ enum L13LiveMap {
             let line = row.shopAddress.map { "\(name) · \($0)" } ?? name
             shop = CheinCopy(zh: line, en: line)
         }
-        let endDay = row.endTime.map { String($0.prefix(10)) }
-        let date = endDay.map { CheinCopy(zh: "有效期至 \($0)", en: "Valid until \($0)") } ?? text(nil)
+        // O8: the prototype's 有效期至 12月31日 / Valid until Dec 31 (China time, no time of day).
+        let endDay = CouponValidityTime.untilDay(row.endTime, now: now)
+            ?? row.endTime.map { (zh: String($0.prefix(10)), en: String($0.prefix(10))) }
+        let date = endDay.map { CheinCopy(zh: "有效期至 \($0.zh)", en: "Valid until \($0.en)") } ?? text(nil)
         // QA-255: the redeemed time to the minute (the source is `yyyy-MM-dd HH:mm:ss`), never seconds.
         let used: CheinCopy? = row.usedTime.map { raw in
             let minute = raw.count == 19 && raw.dropFirst(16).first == ":" ? String(raw.prefix(16)) : raw

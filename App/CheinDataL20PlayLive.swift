@@ -84,7 +84,7 @@ import QuestifyCore
             return .uploaded(url: uploaded.url.absoluteString)
         } catch {
             // MP: 照片没有上传成功，请重拍
-            return .failed(message: "照片没有上传成功，请重拍")
+            return .failed(message: cheinLiveText("chein.live.play.photoUploadFailed"))
         }
     }
 

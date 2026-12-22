@@ -396,10 +396,9 @@ import UIKit
             let owner = club.isOwner || ownedIDs.contains(club.id)
             guard owner || adminIDs.contains(club.id) else { continue }
             let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let shown = name.isEmpty ? "俱乐部" : "俱乐部「\(name)」"
             reasons.append(owner
-                ? "你是\(shown)的主理人，请先转让俱乐部后再申请注销"
-                : "你是\(shown)的管理员，请先卸任管理员后再申请注销")
+                ? (name.isEmpty ? cheinLiveText("chein.live.deregister.host") : cheinLiveText("chein.live.deregister.hostNamed \(name)"))
+                : (name.isEmpty ? cheinLiveText("chein.live.deregister.admin") : cheinLiveText("chein.live.deregister.adminNamed \(name)")))
         }
         return reasons
     }

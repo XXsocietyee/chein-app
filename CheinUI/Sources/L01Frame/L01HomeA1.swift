@@ -38,7 +38,8 @@ struct HomePage: View {
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                        largeGlyph: true
                     ) { retry() }
                 } else if phase == "loading" {
                     // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).

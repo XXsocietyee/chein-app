@@ -95,7 +95,10 @@ public enum CheinLane: String, CaseIterable, Sendable {
             ))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
-        case .growth: AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"]))
+        case .growth:
+            // QA-256: a live profile's 举报 carries the server member id; the report page submits against it.
+            AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"],
+                              memberID: id == "report" ? params["memberID"].flatMap { Int($0) } : nil))
         case .topics:
             AnyView(L17TopicsScreen(
                 pageID: id,
@@ -161,19 +164,27 @@ enum L18RootParams {
 
 @MainActor
 public enum CheinApp {
+    /// True only under `CheinAppRoot(previewPage:)` (CheinHost and #Preview): no live session, fixture pages.
+    static var previewHost = false
+
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
+        CheinPerf.launchBegan()
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
             guard let lane = CheinLane.owner[id] else { return nil }
+            // The review host / previews have no notification behind a bare ticket link: they open the entry code itself.
+            if CheinApp.previewHost, id == "ticket-detail" {
+                return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
+            }
             // Legacy notifications use k1 or omit the ID. Let the user select a ticket.
             if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
-                return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary())
+                return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary().cheinPageMarker("ticket-wallet"))
             }
             // U10d: every routed page is a role boundary; while it is on screen its role sets the presentation's scheme.
-            return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
+            return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary().cheinPageMarker(id))
         }
     }
 }
@@ -215,6 +226,7 @@ public struct CheinAppRoot: View {
         self.open = nil
         self.destination = nil
         self.login = .preview
+        CheinApp.previewHost = true
         CheinApp.install(lang: lang)
     }
 
@@ -229,6 +241,8 @@ public struct CheinAppRoot: View {
                 .l11CheckoutOrders {
                     AnyView(CheinOrdersSheet(destination: destination))
                 }
+                // O1-1224: warm the 开始漫游 route list once signed in, so the roam start opens on the form.
+                .task(id: account?.id) { L03RoamLive.prefetchStart() }
         } else {
             shell.cheinMessagesPreview(true).l11CheckoutPreview(true)
         }
@@ -236,6 +250,13 @@ public struct CheinAppRoot: View {
 
     private var shell: some View {
         L01FrameShell(page: page, state: state)
+            .onAppear {
+                CheinPerf.launchInteractive()
+                #if canImport(WebKit)
+                // O6: WebKit's processes come up after launch settles, not on the first game's tap.
+                L19GameWarmup.schedule()
+                #endif
+            }
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
             // U10d (QA-193 / QA-182): the window's scheme follows the role of the page on screen (player dark, merchant

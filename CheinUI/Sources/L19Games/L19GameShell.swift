@@ -6,7 +6,26 @@ import WebKit
 #endif
 
 enum L19GameFile {
+    /// O6: the game body asks for its file on every render (twice: the web box and the run-close guard). The bundle does
+    /// not change at run time, so each page's answer is looked up on disk once.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var resolved: [String: URL?] = [:]
+
     static func url(for pageID: String) -> URL? {
+        lock.lock()
+        if let hit = resolved[pageID] {
+            lock.unlock()
+            return hit
+        }
+        lock.unlock()
+        let found = lookUp(pageID)
+        lock.lock()
+        resolved[pageID] = .some(found)
+        lock.unlock()
+        return found
+    }
+
+    private static func lookUp(_ pageID: String) -> URL? {
         let relative: String
         switch pageID {
         case "monopoly": relative = "proto/games/monopoly.html"
@@ -105,11 +124,13 @@ struct L19GameShell: View {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID) {
-                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 })
+                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
+                          onFailure: { model.webGameFailed() })
                     // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
-                    .id(model.pageID + ":" + (monopolyNav ?? ""))
+                    .cheinFrameMeter(.web)
+                    .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
             } else {
                 missing
             }
@@ -310,13 +331,45 @@ final class L19WebCommand {
 
 #if canImport(WebKit)
 @MainActor
-final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
+final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var play: (CheinHaptic) -> Void
     var nav: (L19NavLive?) -> Void
+    /// O5: the game's web content crashed or the game file failed to load. Called once per load.
+    var failed: () -> Void = {}
+    private var reported = false
+    /// O6 `game.start`: the web box is made → the game page finished loading.
+    var started: CheinPerfInterval?
 
     init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
         self.play = play
         self.nav = nav
+    }
+
+    private func fail(_ error: Error?) {
+        if let error = error as NSError?, error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
+        guard !reported else { return }
+        reported = true
+        failed()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        reported = false
+        started?.end()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
+        fail(error)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
+        fail(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // A crashed game is never left as a black screen: the shell offers reload or save and exit.
+        fail(nil)
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -334,6 +387,30 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
             values = []
         }
         if let haptic = L19GameHaptic.haptic(for: values) { play(haptic) }
+    }
+}
+
+/// O6: the first embedded game paid for WebKit's process launch (web content, networking, GPU) and a cold read of the
+/// 1.5 MB game page. After launch settles, one off-screen web view loads an empty page so those processes are up, and
+/// the game files are read once off the main thread so they are in the file cache. Nothing is shown or changed.
+public enum L19GameWarmup {
+    @MainActor private static var warm: WKWebView?
+
+    @MainActor
+    public static func schedule(after delay: TimeInterval = 1.5) {
+        guard warm == nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            MainActor.assumeIsolated {
+                guard warm == nil else { return }
+                let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+                web.loadHTMLString("<html></html>", baseURL: nil)
+                warm = web
+            }
+            let files = ["play-session", "monopoly", "city-fog"].compactMap { L19GameFile.url(for: $0) }
+            DispatchQueue.global(qos: .utility).async {
+                for file in files { _ = try? Data(contentsOf: file, options: .mappedIfSafe).count }
+            }
+        }
     }
 }
 
@@ -362,13 +439,18 @@ private struct L19WebBox: UIViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onFailure: () -> Void = {}
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic, nav: onNav)
+        let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
+        relay.failed = onFailure
+        return relay
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        context.coordinator.started = CheinPerf.begin(.startGame)
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
+        web.navigationDelegate = context.coordinator
         web.isOpaque = false
         web.backgroundColor = .black
         web.scrollView.backgroundColor = .black
@@ -376,6 +458,7 @@ private struct L19WebBox: UIViewRepresentable {
         // the iframe never rubber-bands; the games scroll their own panels
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false
+        web.navigationDelegate = context.coordinator
         l19LoadGame(web, url: url, navPhase: navPhase)
         l19Bind(web, command: command)
         return web
@@ -384,10 +467,12 @@ private struct L19WebBox: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
         context.coordinator.nav = onNav
+        context.coordinator.failed = onFailure
         l19Bind(uiView, command: command)
     }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: L19GameHapticRelay) {
+        coordinator.started?.end(record: false)
         // leaving the page removes the iframe in the prototype: sound and timers stop with it
         uiView.pauseAllMediaPlayback(completionHandler: nil)
         uiView.stopLoading()
@@ -404,15 +489,19 @@ private struct L19WebBox: NSViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onFailure: () -> Void = {}
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic, nav: onNav)
+        let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
+        relay.failed = onFailure
+        return relay
     }
 
     func makeNSView(context: Context) -> WKWebView {
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
         web.setValue(false, forKey: "drawsBackground")
         web.allowsBackForwardNavigationGestures = false
+        web.navigationDelegate = context.coordinator
         l19LoadGame(web, url: url, navPhase: navPhase)
         l19Bind(web, command: command)
         return web
@@ -421,6 +510,7 @@ private struct L19WebBox: NSViewRepresentable {
     func updateNSView(_ nsView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
         context.coordinator.nav = onNav
+        context.coordinator.failed = onFailure
         l19Bind(nsView, command: command)
     }
 

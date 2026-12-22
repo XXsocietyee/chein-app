@@ -247,30 +247,3 @@ extension View {
     }
 }
 
-/// Sign-in surfaces require the current agreement first; reopening the gate is always explicit.
-struct UsageConsentSignInRequirement: View {
-    let market: RegionalMarket?
-    var policy: UsageConsentPolicy = UsageConsentEnvironment.policy
-    @Binding var granted: Bool
-    @State private var presented = false
-
-    var body: some View {
-        Section {
-            Text("authEntry.gate.requiredForSignIn", tableName: "AuthEntry")
-                .accessibilityIdentifier("authEntry.gate.requiredForSignIn")
-            Button { presented = true } label: { Text("authEntry.gate.review", tableName: "AuthEntry") }
-                .accessibilityIdentifier("authEntry.gate.review")
-                .accessibilityLabel(Text("authEntry.gate.review", tableName: "AuthEntry"))
-                .accessibilityValue(Text("authEntry.gate.requiredForSignIn", tableName: "AuthEntry"))
-                .accessibilityHint(Text("authEntry.gate.lead", tableName: "AuthEntry"))
-        }
-        .cySheet(isPresented: $presented) { Group {
-            UsageConsentGateView(market: market, onAgree: {
-                try? policy.agree(agreementChecked: true); granted = policy.granted; presented = false
-            }, onDecline: { policy.decline(); granted = false; presented = false })
-            }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.hidden)
-        }
-    }
-}
