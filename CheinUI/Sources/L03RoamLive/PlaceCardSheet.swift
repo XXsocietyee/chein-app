@@ -83,13 +83,6 @@ public struct PlaceCardSheet: View {
         .presentationDetents([.fraction(PlaceCardMetric.detent), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(PlaceCardInk.sheet)
-        .confirmationDialog(PlaceCardText.routeMenu.text(lang), isPresented: $routeMenu, titleVisibility: .hidden) {
-            Button(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }
-            if amapInstalled, let url = place.amapURL {
-                Button(PlaceCardText.amap.text(lang)) { openURL(url) }
-            }
-            Button(PlaceCardText.cancel.text(lang), role: .cancel) {}
-        }
         .cheinHaptic(.success, trigger: favouriteHaptic)
         .cheinHaptic(.error, trigger: favouriteFailed)
         .task { await start() }
@@ -162,6 +155,13 @@ public struct PlaceCardSheet: View {
         stackLayout {
             Button { routeMenu = true } label: {
                 PlaceCardButtonLabel(symbol: "arrow.turn.up.right", title: PlaceCardText.route.text(lang), primary: true)
+            }
+            .confirmationDialog(PlaceCardText.routeMenu.text(lang), isPresented: $routeMenu, titleVisibility: .hidden) {
+                Button(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }
+                if amapInstalled, let url = place.amapURL {
+                    Button(PlaceCardText.amap.text(lang)) { openURL(url) }
+                }
+                Button(PlaceCardText.cancel.text(lang), role: .cancel) {}
             }
             if let url = place.phoneURL {
                 Button { openURL(url) } label: {

@@ -517,7 +517,7 @@ struct PrivacyScreen: View {
                             hub.say(C("已打开 3D 模型预览，可转动模型", "3D model preview opened — you can rotate it"), haptic: .light)
                         } else if let picture = item.picture {
                             hub.pulse(.light)
-                            deck.sheet { MediaPreviewSheet(picture: picture) }
+                            deck.sheet(.medium) { MediaPreviewSheet(picture: picture) }
                         } else {
                             hub.say(C("正在播放音频预览", "Playing audio preview"), haptic: .light)
                         }
@@ -895,7 +895,6 @@ private struct MediaPreviewSheet: View {
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
-            LaneSheetTitle(title: C("本人预览", "Your preview"))
             PrivacyPhoto(id: picture)
                 .frame(maxWidth: .infinity)
                 .frame(height: AccountMetrics.hero)
@@ -921,9 +920,10 @@ private struct MediaPreviewSheet: View {
             }
             .buttonStyle(LanePressStyle())
             .padding(.horizontal, CheinSpace.side)
-            Spacer(minLength: 0)
         }
-        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .cheinSheetBody()
+        .cheinSheetBar(hub.text(C("本人预览", "Your preview")), close: dismiss)
     }
 }
 

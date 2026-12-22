@@ -401,12 +401,6 @@ struct GuardianAuthScreen: View {
         }
         .animation(CheinMotion.push, value: phase)
         .task { await loadRecord() }
-        .confirmationDialog(hub.text(C("你与孩子的关系", "Your relationship")), isPresented: $choosingRelation, titleVisibility: .visible) {
-            ForEach(["父母", "祖父母", "其他法定监护人"], id: \.self) { item in
-                Button(relationText(item)) { relation = item; hub.pulse(.selection) }
-            }
-            Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
-        }
         .alert(hub.text(C("撤销监护授权？", "Revoke the authorisation?")), isPresented: $confirmRevoke) {
             Button(hub.text(C("撤销", "Revoke")), role: .destructive) { revoke() }
             Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
@@ -489,6 +483,12 @@ struct GuardianAuthScreen: View {
             )
             CheinPickerField(hub.text(C("你与孩子的关系", "Your relationship")), value: relation.isEmpty ? nil : relationText(relation)) {
                 choosingRelation = true
+            }
+            .confirmationDialog(hub.text(C("你与孩子的关系", "Your relationship")), isPresented: $choosingRelation, titleVisibility: .visible) {
+                ForEach(["父母", "祖父母", "其他法定监护人"], id: \.self) { item in
+                    Button(relationText(item)) { relation = item; hub.pulse(.selection) }
+                }
+                Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
             }
         }
         .padding(.horizontal, CheinSpace.side)

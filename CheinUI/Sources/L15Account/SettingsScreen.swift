@@ -92,6 +92,12 @@ struct SettingsScreen: View {
                     AccountSectionTitle(title: C("通用", "General"), top: 28, bottom: 10)
                     AccountGroup(rise: 3) {
                         AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", tint: CheinPaper.discBlue, action: language)
+                            // At the row, so the dialog points at it (QA-378).
+                            .confirmationDialog(hub.text(C("选择语言", "Choose language")), isPresented: $choosingLanguage, titleVisibility: .visible) {
+                                Button(hub.text(C("简体中文", "简体中文"))) { choose(.zh) }
+                                Button(hub.text(C("English", "English"))) { choose(.en) }
+                                Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
+                            }
                         AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: .gray, action: clearCache)
                     }
                     AccountGroup(rise: 4) {
@@ -159,16 +165,14 @@ struct SettingsScreen: View {
             refreshingPermission = false
             hub.say(C("已刷新", "Refreshed"))
         }
-        .confirmationDialog(hub.text(C("选择语言", "Choose language")), isPresented: $choosingLanguage, titleVisibility: .visible) {
-            Button(hub.text(C("简体中文", "简体中文"))) { choose(.zh) }
-            Button(hub.text(C("English", "English"))) { choose(.en) }
-            Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
-        }
         .modifier(LaneChrome())
         .environmentObject(deck)
         .u3WidgetHowtoSheet(isPresented: $widgetHowtoShown)
         .onAppear(perform: presentAuditIfNeeded)
-        .onAppear { if state == "widget-howto" { widgetHowtoShown = true } }
+        .onAppear {
+            if state == "widget-howto" { widgetHowtoShown = true }
+            if state == "howto" { howto() }
+        }
         .animation(CheinMotion.push, value: phase)
     }
 
@@ -285,7 +289,7 @@ struct SettingsScreen: View {
 
     private func howto() {
         hub.pulse(.light)
-        deck.sheet { HowToSheet() }
+        deck.sheet(.medium) { HowToSheet() }
     }
 
     private func language() {
@@ -428,52 +432,51 @@ private struct HowToSheet: View {
         ]
     }
 
+    /// proto member/settings.js sheet `howto`: four 40 pt tiles with a title and one line, then the primary.
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                LaneSheetTitle(title: C("城瘾玩法", "How CHEIN works"))
-                ForEach(steps.indices, id: \.self) { index in
-                    let step = steps[index]
-                    Button {
-                        dismiss()
-                        hub.say(stepToasts[index])
-                    } label: {
-                        HStack(alignment: .top, spacing: AccountMetrics.tight) {
-                            Image(systemName: step.0)
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .background(CheinColor.secondaryFill, in: Circle())
-                            VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                                Text(hub.text(step.1))
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(hub.text(step.2))
-                                    .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .frame(minHeight: CheinSpace.rowHeight)
-                    }
-                    .buttonStyle(LanePressStyle())
-                }
-                CheinButton(hub.text(C("开始探索", "Start exploring"))) {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(steps.indices, id: \.self) { index in
+                let step = steps[index]
+                Button {
                     dismiss()
-                    hub.go(CheinLink.to("roam"))
+                    hub.say(stepToasts[index])
+                } label: {
+                    HStack(spacing: 12) {
+                        CheinPaperLeadIcon(step.0, tint: CheinPaper.ink2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(hub.text(step.1))
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(CheinPaper.ink)
+                            Text(hub.text(step.2))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinPaper.ink2)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(12)
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .buttonStyle(LanePressStyle())
+                .padding(.horizontal, 8)
             }
-            .padding(.top, CheinSpace.side)
+            CheinButton(hub.text(C("开始探索", "Start exploring"))) {
+                dismiss()
+                hub.go(CheinLink.to("roam"))
+            }
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .cheinSheetBody()
+        .cheinSheetBar(hub.text(C("城瘾玩法", "How CHEIN works")), close: dismiss)
     }
 }
 
 private struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var deck: LaneDeck
+    @Environment(\.laneDismiss) private var dismiss
 
     private var rows: [(CheinCopy, CheinCopy, CheinCopy)] {
         [
@@ -486,7 +489,6 @@ private struct AIHistorySheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                LaneSheetTitle(title: C("AI 对话记录", "AI chat history"))
                 if hub.aiCleared {
                     AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
                 } else {
@@ -524,8 +526,9 @@ private struct AIHistorySheet: View {
                     .padding(.horizontal, CheinSpace.side)
                 }
             }
-            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
         }
+        .cheinSheetBar(hub.text(C("AI 对话记录", "AI chat history")), close: dismiss)
     }
 
     private func exportChats() {
@@ -665,7 +668,6 @@ private struct GovernanceSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                LaneSheetTitle(title: C("帖文处置与申诉", "Post actions & appeals"))
                 Text(hub.text(C("复核前的处置不是最终结论", "An action is not final until it has been reviewed")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -678,7 +680,7 @@ private struct GovernanceSheet: View {
                             record(row)
                         }
                     }
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
                     if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
                         CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
@@ -689,9 +691,9 @@ private struct GovernanceSheet: View {
                     }
                 }
             }
-            .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
         }
+        .cheinSheetBar(hub.text(C("帖文处置与申诉", "Post actions & appeals")), close: dismiss)
         .task { await loadLive() }
     }
 
@@ -907,7 +909,6 @@ private struct PrivacyLocationSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                LaneSheetTitle(title: C("隐私与定位", "Privacy and location"))
                 Text(hub.text(C("位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到。照片、文字和录音只在你单独同意后才会交给第三方模型处理。", "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing. Photos, text and recordings go to third-party models only after your separate consent.")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -990,9 +991,9 @@ private struct PrivacyLocationSheet: View {
                     }
                 }
             }
-            .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .cheinSheetBar(hub.text(C("隐私与定位", "Privacy and location")), close: dismiss)
     }
 
     private func sheetButton(_ title: CheinCopy, id: String, action: @escaping () -> Void) -> some View {

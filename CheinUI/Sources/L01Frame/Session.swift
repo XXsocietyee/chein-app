@@ -884,11 +884,13 @@ struct L01IconButton: View {
         } label: {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
+                .cheinBarText()
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L01PressStyle(scale: 0.9))
         .foregroundStyle(CheinColor.textPrimary)
+        .accessibilityShowsLargeContentViewer { Label(label.text(lang), systemImage: system) }
         .accessibilityLabel(Text(label.text(lang)))
         .modifier(L01OptionalIdentifier(id: identifier))
         .cheinHaptic(haptic, trigger: taps)
