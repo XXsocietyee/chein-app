@@ -50,4 +50,23 @@ final class NativeCorridorBeatsAuthorDraftTests: XCTestCase {
         XCTAssertThrowsError(try editor.applying(to: changed)) { XCTAssertEqual($0 as? NativeCorridorBeatsAuthorDraft.Failure, .changed) }
         XCTAssertNoThrow(try editor.applying(to: d))
     }
+
+    func testL29ShapedBeatsSurviveARoundTrip() throws {
+        // Self-check 2026-12-22: same as the mini program story-corridor test; nothing L29 wrote is lost or rewritten.
+        let progress: [String: ProjectEditJSON] = ["id": .string("l29-9913022-enroute1"), "nodeId": .number(9913022), "chapterId": .number(9913011),
+            "phase": .string("enroute"), "castId": .string("zhongbo"), "speaker": .string("钟伯"), "text": .string("穿城洞靠边走。"),
+            "triggerType": .string("PROGRESS"), "cooldownSec": .number(120), "minAccuracyM": .number(60), "progressMin": .number(Decimal(string: "0.5")!)]
+        let approach: [String: ProjectEditJSON] = ["id": .string("l29-9913022-approach"), "nodeId": .number(9913022), "chapterId": .number(9913011),
+            "phase": .string("approach"), "castId": .string("host"), "speaker": .string("主播"), "text": .string("赖府巷到了。"),
+            "triggerType": .string("APPROACH"), "radiusM": .number(150), "cooldownSec": .number(90), "minAccuracyM": .number(80)]
+        let d = try draft(story: ["schemaVersion": .number(1), "corridorBeats": .array([.object(progress), .object(approach)])])
+        var editor = try NativeCorridorBeatsAuthorDraft(draft: d)
+        XCTAssertTrue(editor.canApply, "PROGRESS needs no point; station-bound beats take the station's coordinates")
+        XCTAssertEqual(editor.beats[1].phase, .approach); XCTAssertEqual(editor.beats[1].phase?.canonical, .enroute)
+        XCTAssertEqual(NativeCorridorBeatsAuthorDraft.Phase.pickable, [.enroute, .station, .after])
+        editor.beats[0].text = "穿城洞靠边走。 "
+        let rows = try XCTUnwrap(try story(try editor.applying(to: d))["corridorBeats"]?.array)
+        XCTAssertEqual(rows[0].object, progress)
+        XCTAssertEqual(rows[1].object, approach)
+    }
 }

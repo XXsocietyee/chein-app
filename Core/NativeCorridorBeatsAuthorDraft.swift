@@ -5,9 +5,17 @@ import Foundation
 /// journeyStory key (call / stages / ending / lines …) is carried over byte-for-byte. The server validates
 /// with the same rules (CorridorBeatRules / JourneyStoryValidator); this only stops obvious mistakes.
 public struct NativeCorridorBeatsAuthorDraft {
-    public enum Phase: String, CaseIterable, Sendable { case enroute, station, after }
+    /// `approach` / `arrival` are L29's content-draft names (= enroute / station); kept as written so a round trip changes nothing.
+    public enum Phase: String, CaseIterable, Sendable {
+        case enroute, station, after, approach, arrival
+        /// The three the picker offers; L29 names show as their equivalent until the author picks another.
+        public static let pickable: [Phase] = [.enroute, .station, .after]
+        public var canonical: Phase { self == .approach ? .enroute : (self == .arrival ? .station : self) }
+    }
     public struct Beat: Identifiable, Equatable {
         public let id: String
+        /// Kept as stored (LANDMARK / APPROACH / PROGRESS …); new beats are LANDMARK.
+        public var triggerType = "LANDMARK"
         public var nodeID: Int?
         public var phase: Phase?
         public var latitude = ""
@@ -21,6 +29,9 @@ public struct NativeCorridorBeatsAuthorDraft {
         /// Original keys this editor does not show (bearing, fallbackText, …) survive untouched.
         fileprivate var extra: [String: ProjectEditJSON] = [:]
         public init(id: String) { self.id = id }
+        var isProgress: Bool { triggerType.uppercased() == "PROGRESS" }
+        /// Distance triggers need a point or a station (coordinates come from the station when stored); PROGRESS needs neither.
+        var needsPoint: Bool { !isProgress && !((nodeID ?? 0) > 0) }
     }
     public enum Failure: Error, Equatable { case unsupported, changed, invalid }
     public enum Issue: String, CaseIterable, Sendable { case textMissing, textTooLong, pointMissing, radiusOutOfRange, tooMany }
@@ -46,20 +57,25 @@ public struct NativeCorridorBeatsAuthorDraft {
         for (index, value) in rows.enumerated() {
             guard let row = value.object else { throw Failure.unsupported }
             var beat = Beat(id: row["id"]?.text ?? "beat_\(index)")
+            if let trigger = row["triggerType"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !trigger.isEmpty { beat.triggerType = trigger }
             beat.nodeID = row["nodeId"]?.integer
             beat.phase = (row["phase"]?.text).flatMap(Phase.init(rawValue:))
             beat.latitude = Self.decimalText(row["lat"]); beat.longitude = Self.decimalText(row["lng"])
-            beat.radius = Self.decimalText(row["radiusM"]).isEmpty ? "35" : Self.decimalText(row["radiusM"])
+            let storedRadius = Self.decimalText(row["radiusM"])
+            beat.radius = storedRadius.isEmpty ? (beat.isProgress ? "" : "35") : storedRadius
             beat.dwell = Self.decimalText(row["dwellSec"])
             beat.text = row["text"]?.text ?? ""
             beat.castID = row["castId"]?.text ?? ""
             beat.audioURL = row["audioUrl"]?.text ?? ""
             beat.aiVoice = row["aiVoice"] == .bool(true)
             beat.extra = row.filter { !Self.shown.contains($0.key) }
-            if let speaker = row["speaker"], beat.castID.isEmpty { beat.extra["speaker"] = speaker }
+            // Cast-table ids show the Cast name; L29 proposals (host, zhongbo …) have no Cast yet, so their speaker stays.
+            if let speaker = row["speaker"], !Self.isCastTableID(beat.castID) { beat.extra["speaker"] = speaker }
             beats.append(beat)
         }
     }
+
+    static func isCastTableID(_ id: String) -> Bool { id.range(of: "^c_[a-z0-9]{6,12}$", options: .regularExpression) != nil }
 
     private static func decimalText(_ value: ProjectEditJSON?) -> String {
         if case .number(let n)? = value { return NSDecimalNumber(decimal: n).stringValue }
@@ -78,7 +94,7 @@ public struct NativeCorridorBeatsAuthorDraft {
         var out: [Issue] = []
         let text = beat.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { out.append(.textMissing) } else if text.count > Self.maxText { out.append(.textTooLong) }
-        if Double(beat.latitude) == nil || Double(beat.longitude) == nil { out.append(.pointMissing) }
+        if beat.needsPoint, Double(beat.latitude) == nil || Double(beat.longitude) == nil { out.append(.pointMissing) }
         if let r = Double(beat.radius), !(5...1000).contains(r) { out.append(.radiusOutOfRange) }
         return out
     }
@@ -94,13 +110,13 @@ public struct NativeCorridorBeatsAuthorDraft {
         var rows: [ProjectEditJSON] = []
         for beat in beats {
             var row = beat.extra
-            row["id"] = .string(beat.id); row["triggerType"] = .string("LANDMARK")
-            row["lat"] = try number(beat.latitude); row["lng"] = try number(beat.longitude)
-            row["radiusM"] = try number(beat.radius.isEmpty ? "35" : beat.radius)
+            row["id"] = .string(beat.id); row["triggerType"] = .string(beat.triggerType)
+            if Double(beat.latitude) != nil, Double(beat.longitude) != nil { row["lat"] = try number(beat.latitude); row["lng"] = try number(beat.longitude) }
+            if !(beat.isProgress && beat.radius.isEmpty) { row["radiusM"] = try number(beat.radius.isEmpty ? "35" : beat.radius) }
             if let id = beat.nodeID, id > 0 { row["nodeId"] = .number(Decimal(id)); if let phase = beat.phase { row["phase"] = .string(phase.rawValue) } }
             if let d = Double(beat.dwell), d > 0 { row["dwellSec"] = try number(beat.dwell) }
             row["text"] = .string(beat.text.trimmingCharacters(in: .whitespacesAndNewlines))
-            if !beat.castID.isEmpty { row["castId"] = .string(beat.castID); row["speaker"] = nil }
+            if !beat.castID.isEmpty { row["castId"] = .string(beat.castID); if Self.isCastTableID(beat.castID) { row["speaker"] = nil } }
             if !beat.audioURL.isEmpty { row["audioUrl"] = .string(beat.audioURL); if beat.aiVoice { row["aiVoice"] = .bool(true) } }
             rows.append(.object(row))
         }

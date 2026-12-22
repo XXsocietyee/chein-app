@@ -103,8 +103,8 @@ private func corridorAuthorText(_ key: String, locale: Locale) -> String {
                 TextField(text("radius"), text: binding(beat.id, \.radius)).keyboardType(.numberPad)
                 TextField(text("dwell"), text: binding(beat.id, \.dwell)).keyboardType(.numberPad)
                 if beat.nodeID != nil {
-                    Picker(text("phase"), selection: Binding(get: { beat.phase ?? .enroute }, set: { value in mutate(beat.id, token) { $0.phase = value } })) {
-                        ForEach(NativeCorridorBeatsAuthorDraft.Phase.allCases, id: \.self) { p in Text(text("phase." + p.rawValue)).tag(p) }
+                    Picker(text("phase"), selection: Binding(get: { beat.phase?.canonical ?? .enroute }, set: { value in mutate(beat.id, token) { if $0.phase?.canonical != value { $0.phase = value } } })) {
+                        ForEach(NativeCorridorBeatsAuthorDraft.Phase.pickable, id: \.self) { p in Text(text("phase." + p.rawValue)).tag(p) }
                     }
                 }
                 Button(text("remove"), role: .destructive) { mutateAll(token) { $0.beats.removeAll { $0.id == beat.id } } }
