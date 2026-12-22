@@ -236,6 +236,8 @@ final class L14Session: ObservableObject {
     @Published var routes: [L14Route]
     // Only while adding a title from the current title list. Never cache the tax ID.
     var newTitleDraft: (name: String, company: Bool, isDefault: Bool)?
+    /// The server refused the tax ID on the last title save (`INVOICE_TAX_NO_INVALID`): 税号 shows its inline error.
+    @Published var titleTaxRejected = false
     @Published var titles: [L14Title]
     @Published var invoices: [L14Invoice]
     @Published var selectedTitleID: String
@@ -467,8 +469,11 @@ final class L14Session: ObservableObject {
         case "invoice-apply": return t(L14Copy.requestInvoice)
         case "invoice-detail": return t(L14Copy.invoiceDetails)
         case "invoice-titles": return t(L14Copy.invoiceTitles)
-        // proto nav: 编辑抬头 when editing, 新增抬头 otherwise (every state, incl. loading / error / signed-out).
-        case "invoice-title-edit": return t(editingTitle ? L14Copy.editTitleShort : L14Copy.addTitleShort)
+        // proto forms-1219g: the form (kit states and normal / edit, which map onto them) is headed 发票抬头; the
+        // other states keep the nav title 编辑抬头 when editing, 新增抬头 otherwise.
+        case "invoice-title-edit":
+            if L14InvoiceTitleEdit.formStates.contains(route.state) { return t(L14Copy.titleFormHeading) }
+            return t(editingTitle ? L14Copy.editTitleShort : L14Copy.addTitleShort)
         case "points-history": return t(L14Copy.pointsHistory)
         case "withdraw-history": return t(L14Copy.withdrawHistory)
         case "withdraw-apply": return t(L14Copy.withdraw)
