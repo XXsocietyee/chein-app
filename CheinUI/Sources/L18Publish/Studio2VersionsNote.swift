@@ -248,6 +248,7 @@ struct Studio2VersionsNoteView: View {
         let chapters = version.chapters ?? []
         if let index = Studio2VersionsLogic.editTarget(layout), chapters.indices.contains(index), let note = layout.notes[index] {
             params["chapterID"] = chapters[index].id
+            // start and length count Unicode code points (unicodeScalars), not UTF-16 units.
             if let start = note.start { params["start"] = String(start) }
             if let length = note.length { params["length"] = String(length) }
             if let quote = note.quote { params["quote"] = quote }
@@ -301,6 +302,7 @@ struct Studio2VersionsAppealSheet: View {
             }
         }
         .presentationDetents([.large])
+        .onAppear { store.clearAppealError() }
         .interactiveDismissDisabled(store.appealBusy)
         .sensoryFeedback(.success, trigger: sentTick)
         .alert(t("撤回申诉？", "Withdraw appeal?"), isPresented: $confirmWithdraw) {

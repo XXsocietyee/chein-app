@@ -29,6 +29,10 @@ final class Studio2VersionsStore: ObservableObject {
     @Published private(set) var appealBusy = false
     @Published private(set) var appealFailed = false
 
+    /// A sheet opens clean: no error line from an earlier try.
+    func clearRestoreError() { restoreFailed = false }
+    func clearAppealError() { appealFailed = false }
+
     init(draftID: String, source: Studio2VersionsSource) {
         self.draftID = draftID
         self.source = source

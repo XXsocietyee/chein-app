@@ -77,7 +77,7 @@ struct Studio2VersionsScreen: View {
                         action: t("返回", "Back")) { leave() }
         case .signedOut:
             unavailable(title: t("请先登录", "Sign in first"), symbol: "person.crop.circle", detail: nil,
-                        action: t("返回", "Back")) { leave() }
+                        action: t("登录", "Sign in")) { route = L18Route("login") }
         case .empty:
             unavailable(title: t("还没有版本", "No versions yet"), symbol: "square.stack", detail: nil,
                         action: t("返回", "Back")) { leave() }
@@ -380,13 +380,19 @@ struct Studio2VersionsRestoreSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @State private var reason: Studio2VersionsReason?
+    /// The live version when the sheet opened. After a successful restore the store already has the new one,
+    /// and the closing sheet must not read 「正在玩的队伍继续玩完第 2 版」 next to 「换回第 2 版」.
+    @State private var liveAtOpen: Int?
+    @State private var opened = false
+
+    private var live: Int? { opened ? liveAtOpen : store.liveNumber }
 
     private var en: Bool { lang == .en }
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
     private var number: Int { store.version(versionID)?.number ?? 0 }
 
     private var fact: String {
-        if let live = store.liveNumber {
+        if let live {
             return t("新开局的队伍玩第 \(number) 版。正在玩的队伍继续玩完第 \(live) 版。",
                      "New groups play version \(number). Groups already playing finish version \(live).")
         }
@@ -403,7 +409,7 @@ struct Studio2VersionsRestoreSheet: View {
                 Section {
                     Picker(t("原因", "Reason"), selection: $reason) {
                         ForEach(Studio2VersionsReason.allCases) { item in
-                            Text(item.title(live: store.liveNumber, en: en)).tag(Optional(item))
+                            Text(item.title(live: live, en: en)).tag(Optional(item))
                         }
                     }
                     .pickerStyle(.inline)
@@ -435,6 +441,12 @@ struct Studio2VersionsRestoreSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .onAppear {
+            guard !opened else { return }
+            liveAtOpen = store.liveNumber
+            opened = true
+            store.clearRestoreError()
+        }
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(store.restoring)
         .sensoryFeedback(.error, trigger: store.restoreFailed) { _, failed in failed }
