@@ -28,6 +28,15 @@ public enum CheinPhoneLinkText {
     public static func signInAgain(_ masked: String) -> CheinCopy {
         CheinCopy(zh: "没有收到合并结果。请用 \(masked) 重新登录，会进入正确的账号。", en: "We didn't get the result. Sign in again with \(masked) to reach the right account.")
     }
+    public static let phone = CheinCopy(zh: "手机号", en: "Phone")
+    public static let linkRow = CheinCopy(zh: "绑定手机号", en: "Link a phone number")
+    public static let alreadyPurchased = CheinCopy(zh: "已购买本主题", en: "Already purchased")
+    public static let keepPlaying = CheinCopy(zh: "继续游玩", en: "Keep playing")
+    public static let supportHours = CheinCopy(zh: "客服时间 9:00–21:00", en: "Support hours 9:00–21:00")
+    public static func call(_ number: String) -> CheinCopy { CheinCopy(zh: "拨打 \(number)", en: "Call \(number)") }
+    public static let copyNumber = CheinCopy(zh: "复制客服电话", en: "Copy support number")
+    public static let copied = CheinCopy(zh: "已复制", en: "Copied")
+    public static let feedback = CheinCopy(zh: "投诉建议", en: "Feedback")
     public static let gotIt = CheinCopy(zh: "知道了", en: "Got it")
 
     /// VoiceOver reads a masked number digit by digit in two groups: 138****8001 → "1 3 8, 8 0 0 1".
