@@ -291,10 +291,17 @@ struct Studio2ResultsScreen: View {
         }
     }
 
+    /// 故事 opens the chapter's text, 玩法 the chapter with the template picker, 地点 the place page.
     private func editorRoute(chapterIndex i: Int, change: Studio2ResultsChange) -> L18Route {
-        var p = ["draftID": store.draftID, "focus": change.rawValue]
+        var p = ["draftID": store.draftID]
         if store.draft.chapters.indices.contains(i) { p["chapterID"] = store.draft.chapters[i].id }
-        return L18Route("studio2-editor", params: p)
+        switch change {
+        case .place:
+            return L18Route("studio2-place", params: p)
+        case .story, .game:
+            p["focus"] = change.rawValue
+            return L18Route("studio2-editor", params: p)
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -607,31 +614,11 @@ private struct Studio2ResultsChapterSheet: View {
 
     private var en: Bool { lang == .en }
 
-    private var question: String {
-        guard store.draft.chapters.indices.contains(index) else { return "" }
-        return Studio2ResultsChange.question.text(in: store.draft.chapters[index], en: en)
-    }
-
     var body: some View {
         let id = store.chapterIDs.indices.contains(index) ? store.chapterIDs[index] : ""
         CheinNavigationRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !question.isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s2r("谜题", "Puzzle").text(lang))
-                                .font(.chein(.caption))
-                                .foregroundStyle(.secondary)
-                            Text(question)
-                                .font(.chein(.body, weight: .semibold))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .accessibilityElement(children: .combine)
-                    }
                     VStack(spacing: 0) {
                         // A game nobody can get wrong (a sealed note, a coin flip) has no 答错过 row.
                         if let wrong = Studio2Results.wrong(store.week, chapterID: id) {

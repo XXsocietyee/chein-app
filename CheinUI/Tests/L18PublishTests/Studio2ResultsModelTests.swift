@@ -171,14 +171,34 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
 
 // MARK: change text and plans
 
-@Test func changeTextReadsTheChapter() {
+@Test func changeTextReadsTheChapterWithoutTemplateInsides() {
     let chapter = Studio2Chapter(id: "c3", title: "靠窗的位子", place: Studio2Place(name: "和平饭店", latitude: 31.24, longitude: 121.49),
-                                 blocks: [.puzzle(Studio2Puzzle(kind: .text, question: "票根是几点的？", hints: ["再看看桌上。"]))])
-    #expect(Studio2ResultsChange.question.text(in: chapter, en: false) == "票根是几点的？")
-    #expect(Studio2ResultsChange.hint.text(in: chapter, en: false) == "再看看桌上。")
+                                 blocks: [.text(Studio2Paragraph(runs: [Studio2Run("二楼靠窗的位子上，"), Studio2Run("有人留了一杯茶。")])),
+                                          .puzzle(Studio2Puzzle(kind: .text, question: "票根是几点的？", hints: ["再看看桌上。"]))])
+    #expect(Studio2ResultsChange.allCases == [.story, .game, .place])
+    #expect(Studio2ResultsChange.story.text(in: chapter, en: false) == "二楼靠窗的位子上，有人留了一杯茶。")
     #expect(Studio2ResultsChange.place.text(in: chapter, en: false) == "和平饭店")
+    // 玩法 is the template's name only: never its question or hints.
     #expect(Studio2ResultsChange.game.text(in: chapter, en: false) == "文字作答")
-    #expect(Studio2ResultsChange.hint.text(in: nil, en: false) == "")
+    for change in Studio2ResultsChange.allCases {
+        #expect(!change.text(in: chapter, en: false).contains("票根是几点的"))
+        #expect(!change.text(in: chapter, en: false).contains("再看看桌上"))
+    }
+    #expect(Studio2ResultsChange.story.text(in: nil, en: false) == "")
+    #expect(Studio2ResultsChange.story.word(en: false) == "故事")
+    #expect(Studio2ResultsChange.game.word(en: true) == "Gameplay")
+}
+
+@Test func oldPlansReadAsGameplay() throws {
+    let json = #"[{"id":"p1","chapterID":"c3","observedVersion":2,"observed":"few","change":"hint","beforeText":"再看看桌上。","afterText":"票根压在杯子下面","targetVersion":3,"goal":"half","resolved":false},{"id":"p2","chapterID":"c1","observedVersion":2,"observed":"few","change":"place","beforeText":"外滩源","targetVersion":3,"goal":"half","resolved":true}]"#
+    let plans = try JSONDecoder().decode([Studio2ResultsPlan].self, from: Data(json.utf8))
+    #expect(plans[0].change == .game)
+    #expect(plans[0].beforeText.isEmpty)
+    #expect(plans[0].afterText == nil)
+    #expect(plans[1].change == .place)
+    #expect(plans[1].beforeText == "外滩源")
+    let again = try JSONDecoder().decode([Studio2ResultsPlan].self, from: JSONEncoder().encode(plans))
+    #expect(again == plans)
 }
 
 @Test func planStoreKeepsPlansPerDraft() throws {
@@ -186,7 +206,7 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
     defer { try? FileManager.default.removeItem(at: root) }
     let store = try Studio2ResultsPlanStore(accountID: "a1", root: root)
     #expect(try store.plans(draftID: "d1").isEmpty)
-    var plan = Studio2ResultsPlan(id: "p1", chapterID: "c3", observedVersion: 2, observed: .few, change: .hint, beforeText: "再看看桌上。", targetVersion: 3, goal: .half)
+    var plan = Studio2ResultsPlan(id: "p1", chapterID: "c3", observedVersion: 2, observed: .few, change: .game, beforeText: "文字作答", targetVersion: 3, goal: .half)
     try store.save(plan, draftID: "d1")
     plan.resolved = true
     try store.save(plan, draftID: "d1")

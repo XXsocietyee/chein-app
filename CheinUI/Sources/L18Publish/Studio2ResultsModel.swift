@@ -129,47 +129,62 @@ public struct Studio2ResultsWeek: Codable, Equatable, Sendable {
     }
 }
 
-/// The four things an author may change, one at a time.
+/// The three things an author may change in a chapter, one at a time. A gameplay template is never edited inside a
+/// story (owner, 22 Dec): 玩法 swaps the chapter's template, it never touches the question or hints inside it.
 public enum Studio2ResultsChange: String, Codable, Sendable, CaseIterable, Identifiable {
-    case question, hint, place, game
+    case story, game, place
 
     public var id: String { rawValue }
 
+    /// Plans saved before 22 Dec may hold `question` or `hint`: they read as 玩法.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = Studio2ResultsChange(rawValue: raw) ?? .game
+    }
+
+    /// Whether `raw` is a choice from before 22 Dec (question, hint).
+    static func isLegacy(_ raw: String) -> Bool { Studio2ResultsChange(rawValue: raw) == nil }
+
     public func word(en: Bool) -> String {
         switch self {
-        case .question: return en ? "Question" : "问题"
-        case .hint: return en ? "Hint" : "提示"
+        case .story: return en ? "Story" : "故事"
+        case .game: return en ? "Gameplay" : "玩法"
         case .place: return en ? "Place" : "地点"
-        case .game: return en ? "Game" : "玩法"
         }
     }
 
     public var symbol: String {
         switch self {
-        case .question: return "questionmark.circle"
-        case .hint: return "lightbulb"
-        case .place: return "mappin.and.ellipse"
+        case .story: return "text.alignleft"
         case .game: return "dice"
+        case .place: return "mappin.and.ellipse"
         }
     }
 
-    /// The text this change touches in a chapter of the draft, for the struck-out / new pair.
+    /// What this change touches in a chapter, for the before / after pair: the chapter's text, the place's name,
+    /// or the gameplay template's name (only its name: nothing from inside the template).
     public func text(in chapter: Studio2Chapter?, en: Bool) -> String {
         guard let chapter else { return "" }
-        let puzzle = chapter.blocks.lazy.compactMap { block -> Studio2Puzzle? in
-            if case .puzzle(let p) = block { return p }
-            return nil
-        }.first
         switch self {
-        case .question: return puzzle?.question ?? ""
-        case .hint: return puzzle?.hints.filter { !$0.isEmpty }.joined(separator: "\n") ?? ""
-        case .place: return chapter.place?.name ?? ""
+        case .story:
+            return chapter.blocks.compactMap { block -> String? in
+                if case .text(let paragraph) = block { return paragraph.runs.map(\.text).joined() }
+                return nil
+            }.filter { !$0.isEmpty }.joined(separator: "\n")
+        case .place:
+            return chapter.place?.name ?? ""
         case .game:
-            switch puzzle?.kind {
-            case .text?: return en ? "Type the answer" : "文字作答"
-            case .choice?: return en ? "Pick an option" : "选择题"
-            case .photo?: return en ? "Take a photo" : "拍照"
-            case .scan?: return en ? "Scan a code" : "扫码"
+            // The template's name. Until `Studio2Block.game(Studio2GameRef)` lands with #670, the name is the
+            // gameplay kind of the chapter's game block.
+            let kind = chapter.blocks.lazy.compactMap { block -> Studio2Puzzle.Kind? in
+                if case .puzzle(let p) = block { return p.kind }
+                return nil
+            }.first
+            switch kind {
+            case .text?: return en ? "Text answer" : "文字作答"
+            case .choice?: return en ? "Multiple choice" : "选择题"
+            case .photo?: return en ? "Photo" : "拍照"
+            case .scan?: return en ? "Scan" : "扫码"
             case nil: return ""
             }
         }
@@ -203,6 +218,27 @@ public struct Studio2ResultsPlan: Codable, Equatable, Sendable, Identifiable {
         self.targetVersion = targetVersion
         self.goal = goal
         self.resolved = resolved
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, chapterID, observedVersion, observed, change, beforeText, afterText, targetVersion, goal, resolved
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        chapterID = try c.decode(String.self, forKey: .chapterID)
+        observedVersion = try c.decode(Int.self, forKey: .observedVersion)
+        observed = try c.decode(Studio2ResultsShare.self, forKey: .observed)
+        let raw = try c.decode(String.self, forKey: .change)
+        change = Studio2ResultsChange(rawValue: raw) ?? .game
+        // An old question / hint text came from inside a template: it is not shown as a 玩法 before / after.
+        let legacy = Studio2ResultsChange.isLegacy(raw)
+        beforeText = try legacy ? "" : c.decode(String.self, forKey: .beforeText)
+        afterText = try legacy ? nil : c.decodeIfPresent(String.self, forKey: .afterText)
+        targetVersion = try c.decode(Int.self, forKey: .targetVersion)
+        goal = try c.decode(Studio2ResultsShare.self, forKey: .goal)
+        resolved = try c.decode(Bool.self, forKey: .resolved)
     }
 }
 
