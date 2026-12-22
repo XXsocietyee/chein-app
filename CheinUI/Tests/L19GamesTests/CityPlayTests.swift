@@ -444,6 +444,89 @@ final class CityPlayTests: XCTestCase {
         XCTAssertEqual(play.people, [])
     }
 
+    // MARK: - Review #758 (4ab1677f4): before the switch is turned on
+
+    func testQuickSwitchChangesGoOneAtATimeAndTheLastChoiceWins() async {
+        let data = L19CityFakeData()
+        data.echoVisible = true
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertTrue(play.visible)
+        data.gated = true
+        play.setVisible(false)
+        await settle()
+        play.setVisible(true)
+        play.setVisible(false)
+        await settle()
+        XCTAssertEqual(data.inFlight, 1, "one presence call at a time")
+        data.release()
+        await settle()
+        XCTAssertFalse(play.visible, "an older answer does not put the switch back")
+        data.gated = false
+        data.release()
+        await settle()
+        XCTAssertEqual(data.maxInFlight, 1)
+        XCTAssertEqual(Array(data.visibleSent.suffix(2)), [false, false], "the follow-up carries the newest choice")
+        XCTAssertFalse(data.serverVisible, "the server ends with the last choice")
+        XCTAssertFalse(play.visible)
+    }
+
+    func testAcceptWhileInATeamChecksTheInviteBeforeLeaving() async {
+        let data = L19CityFakeData()
+        let invite = L19CityInvite(inviteID: "41", fromNickname: "木木", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(600))
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 0, people: [], invites: [invite]))
+        data.status = .success(teamOf(2))
+        data.lists = .success(L19CityInviteLists(received: [], sent: []))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertNotNil(play.team)
+        play.accept(invite, leavingCurrent: true)
+        await settle()
+        XCTAssertEqual(data.crewLeaves, 0, "a withdrawn invite never makes the player leave")
+        XCTAssertNotNil(play.team, "the old team is kept")
+        XCTAssertEqual(play.notice, .inviteGone)
+
+        let expired = L19CityInvite(inviteID: "42", fromNickname: "阿树", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(-1))
+        play.accept(expired, leavingCurrent: true)
+        await settle()
+        XCTAssertEqual(data.crewLeaves, 0, "an invite that ran out never makes the player leave")
+
+        data.lists = .success(L19CityInviteLists(received: [invite], sent: []))
+        data.accept = .success(L19CityTeam(teamID: 9, conversationID: 90, isLeader: false, count: 3, code: nil,
+                                           expiresAt: Date().addingTimeInterval(3_600)))
+        play.accept(invite, leavingCurrent: true)
+        await settle()
+        XCTAssertEqual(data.crewLeaves, 1)
+        XCTAssertEqual(play.team?.teamID, 9)
+        XCTAssertNil(play.notice, "leaving for an accepted invite shows no 'team ended' line")
+    }
+
+    func testNoAnswerInTimeSaysNotConfirmed() async {
+        let data = L19CityFakeData()
+        let invite = L19CityInvite(inviteID: "41", fromNickname: "木木", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(600))
+        data.accept = .failure(.timeout)
+        data.join = .failure(.timeout)
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        play.accept(invite)
+        await settle()
+        XCTAssertNil(play.team)
+        XCTAssertEqual(play.notice, .unsure, "accept: 还没确认 instead of nothing")
+        XCTAssertTrue(play.join(code: "7K2M9QX4HB"))
+        await settle()
+        XCTAssertEqual(play.notice, .unsure, "join: 还没确认 instead of nothing")
+        data.status = .success(teamOf(2, leader: false))
+        play.accept(invite)
+        await settle()
+        XCTAssertEqual(play.team?.count, 2, "when the read finds the team, it is shown")
+    }
+
     func testSignOutForgetsEverything() async {
         let data = L19CityFakeData()
         data.status = .success(L19CityTeam(teamID: 7, conversationID: 70, isLeader: false, count: 2, code: nil,
@@ -472,6 +555,22 @@ final class L19CityFakeData: L19CityPlayData {
     var lists: L19CityResult<L19CityInviteLists> = .success(L19CityInviteLists(received: [], sent: []))
     var accept: L19CityResult<L19CityTeam> = .failure(.failed)
     var report: L19CityResult<Bool> = .success(true)
+    var join: L19CityResult<L19CityTeam> = .failure(.gone)
+    /// Holds presence calls open until `release()`, to see what happens while one is out.
+    var gated = false
+    /// The server's own record of the switch: the answer says what the last call that carried `visible` set.
+    var echoVisible = false
+    private(set) var serverVisible = true
+    private(set) var inFlight = 0
+    private(set) var maxInFlight = 0
+    private(set) var crewLeaves = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func release() {
+        let held = waiting
+        waiting = []
+        held.forEach { $0.resume() }
+    }
 
     private(set) var visibleSent: [Bool?] = []
     private(set) var createRequests: [UUID] = []
@@ -486,18 +585,26 @@ final class L19CityFakeData: L19CityPlayData {
         if case .success(let team) = create { status = .success(team) }
         return create
     }
-    func l19CrewJoin(code: String) async -> L19CityResult<L19CityTeam> { .failure(.gone) }
+    func l19CrewJoin(code: String) async -> L19CityResult<L19CityTeam> { join }
     func l19CrewStatus(teamID: Int) async -> L19CityResult<L19CityTeam?> {
         statusReads += 1
         return status
     }
     func l19CrewLeave(teamID: Int) async -> L19CityResult<Bool> {
+        crewLeaves += 1
         status = .success(nil)
         return .success(true)
     }
     func l19Presence(scope: L19CityScope, visible: Bool?) async -> L19CityResult<L19CityPresence> {
         visibleSent.append(visible)
-        return presence
+        inFlight += 1
+        maxInFlight = max(maxInFlight, inFlight)
+        if gated { await withCheckedContinuation { waiting.append($0) } }
+        inFlight -= 1
+        if let visible { serverVisible = visible }
+        guard echoVisible, case .success(let answer) = presence else { return presence }
+        return .success(L19CityPresence(asked: true, visible: serverVisible, nextInSeconds: answer.nextInSeconds, count: answer.count,
+                                        people: answer.people, invites: answer.invites))
     }
     func l19PresenceLeave(scope: L19CityScope) async { leaves += 1 }
     func l19InviteSend(requestID: UUID, scope: L19CityScope, personRef: String) async -> L19CityResult<L19CitySentInvite> {
