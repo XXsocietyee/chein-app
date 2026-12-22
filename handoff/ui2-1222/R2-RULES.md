@@ -38,4 +38,12 @@ Every type, page id and string key starts with the page name. `Studio2Draft`, `S
 
 ## Album take-down: approved rule (12-22, 11:01 UTC)
 
+**Correction (12-22, 11:25 UTC): there is no 全部存到手机 button.** Phone 1 in the spec shows a download button next to the share button; leave it out. Other people's photos can only be looked at. A photographer can save their own photo, one at a time, from ⋯ in the viewer. The share link opens only for people who took part.
+
 When a person in a photo asks for it to be taken down, the photo is hidden from everyone at once. The photographer is told that it was hidden, never who asked. New: the photographer can appeal through support. In the photographer's notice show one text button, 「联系客服申诉」, that opens the app's existing support or report page with the photo's id. Do not build a new support page. If no such page exists, say so in the PR and leave the button out. The photo stays hidden while support looks at it.
+
+## One account source and one distance (12-22, 11:25 UTC)
+
+`Studio2Account.swift` in this folder goes to `CheinUI/Sources/CheinRoute/Studio2Account.swift`, byte-identical on every branch that needs it.
+It holds the signed-in account, the location agreement and the only distance and route-length functions. Do not declare a page-specific
+account type or a second great-circle formula. The app registers one `Studio2Account`.
