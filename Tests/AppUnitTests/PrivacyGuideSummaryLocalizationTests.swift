@@ -8,7 +8,7 @@ final class PrivacyGuideSummaryLocalizationTests: XCTestCase {
     }
     func testChineseResourcesPreserveEveryOriginalSummaryWord() throws {
         let bundle = try languageBundle("zh-Hans")
-        XCTAssertEqual(PrivacyGuideSummaryPresentation.defaultItems.count, 3)
+        XCTAssertEqual(PrivacyGuideSummaryPresentation.defaultItems.count, 4)
         for item in PrivacyGuideSummaryPresentation.defaultItems {
             XCTAssertEqual(bundle.localizedString(forKey: item.id + ".title", value: nil, table: "PrivacyGuideSummary"), item.title)
             XCTAssertEqual(bundle.localizedString(forKey: item.id + ".detail", value: nil, table: "PrivacyGuideSummary"), item.detail)
@@ -17,7 +17,8 @@ final class PrivacyGuideSummaryLocalizationTests: XCTestCase {
     func testEnglishSummaryResourcesAreCompleteAndDoNotFallBackToChineseOrKeys() throws {
         let bundle = try languageBundle("en")
         let titles = ["collection_scope": "Information collected", "permission_usage": "How permissions are used",
-                      "revoke_and_deregister": "Withdraw consent or request account deletion"]
+                      "revoke_and_deregister": "Withdraw consent or request account deletion",
+                      "play_records": "Play records and error reports"]
         for item in PrivacyGuideSummaryPresentation.defaultItems {
             XCTAssertEqual(bundle.localizedString(forKey: item.id + ".title", value: nil, table: "PrivacyGuideSummary"), titles[item.id])
             let key = item.id + ".detail"

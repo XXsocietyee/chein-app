@@ -85,14 +85,19 @@ public struct PlayExperienceService {
     @MainActor func checkReadLifetime() throws { try readLifetime?.check() }
     @MainActor private func checkReturnedMode(_ value: Int?) throws { try readLifetime?.checkReturnedMode(value) }
     public func nodes(scope: PlaySessionScope, token: String) async throws -> PlayExperienceDocument {
+        try await nodesWithRaw(scope: scope, token: token).document
+    }
+    /// Same single read as `nodes`, also returning the accepted payload so city orientation can keep an offline copy (r17-L16 §8).
+    public func nodesWithRaw(scope: PlaySessionScope, token: String) async throws -> (document: PlayExperienceDocument, raw: PlayWireValue) {
         var query = try scopeFields(scope)
         if enabled.contains(.capabilityDeclaration) {
             query.merge(PlayClientCapabilities.nodesQuery(clientVersion: PlayClientCapabilities.bundleVersion)) { current, _ in current }
         }
-        let document: PlayExperienceDocument = try await request("api/play/nodes", query: query, capability: .reads, token: token).decoded()
+        let raw = try await request("api/play/nodes", query: query, capability: .reads, token: token)
+        let document: PlayExperienceDocument = try raw.decoded()
         try await checkReturnedMode(document.base.mode)
         if case .topic(let id) = scope, let returnedID = document.base.topicID, returnedID != id { throw PlayExperienceError.malformed }
-        return document
+        return (document, raw)
     }
     /// Expired free-exploration ticket: read-only visited chapters. Same reads capability as nodes.
     public func freeExplorationHistory(topicID: Int, activityID: Int?, token: String) async throws -> FreeExplorationHistoryDocument {
@@ -381,6 +386,9 @@ public struct PlayExperienceService {
         // WP-02: a chapter release refused with `intentNotExecuted` keeps that proof for the leader.
         let chapterCommand = configuration.baseURL.appendingPathComponent("api/club/lead/unlock-chapter") == route.url
         if code != 200, basicCommand || chapterCommand, let envelope, let refusal = PlayCommandRefusal(envelope: envelope), refusal.carriesContract { throw refusal }
+        // r17 #8: an advanced action refused for entitlement / run end keeps its machine code for the full-screen state.
+        if code != 200, configuration.baseURL.appendingPathComponent("api/play/advanced/action") == route.url, let envelope,
+           let refusal = PlayCommandRefusal(envelope: envelope), PlayBusinessRefusal.codes.contains(refusal.errorCode ?? "") { throw refusal }
         guard code == 200 else { throw PlayExperienceError.rejected(code, envelope?["msg"].text) }
         return envelope?["data"] ?? .null
     }
@@ -456,6 +464,8 @@ extension PlayExperienceService {
 /// UG-05…UG-09 hint ladder routes. View and receipt are reads; use and skip spend through the reviewed hint grant.
 public enum PlayHelpRoute: Sendable {
     case view, use(level: Int, requestID: String), skip(requestID: String), receipt
+    /// r17 #10: the ANSWER level after the player confirmed "this stop scores 0".
+    case useConfirmed(level: Int, requestID: String)
 }
 
 extension PlayExperienceService {
@@ -472,11 +482,13 @@ extension PlayExperienceService {
             case .receipt:
                 capability = .reads
                 request = try makeRequest("api/play/help/receipt", query: ["runId": String(runID), "nodeId": String(nodeID)], token: token)
-            case .use(let level, let requestID):
+            case .use(let level, let requestID), .useConfirmed(let level, let requestID):
                 guard level > 0, PlayHelpRequestID.valid(requestID) else { return .unknown }
                 capability = .hints
-                request = try makeRequest("api/play/help/use", json: ["runId": .int(runID), "nodeId": .int(nodeID), "level": .int(level),
-                                                                       "action": .string("HELP"), "requestId": .string(requestID)], token: token)
+                var body: [String: PlayWireValue] = ["runId": .int(runID), "nodeId": .int(nodeID), "level": .int(level),
+                                                     "action": .string("HELP"), "requestId": .string(requestID)]
+                if case .useConfirmed = route { body["confirmZeroScore"] = .bool(true) }
+                request = try makeRequest("api/play/help/use", json: body, token: token)
             case .skip(let requestID):
                 guard PlayHelpRequestID.valid(requestID) else { return .unknown }
                 capability = .hints

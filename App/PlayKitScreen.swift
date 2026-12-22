@@ -66,6 +66,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     }
     var projection: PlayKitScreenProjection { .init(kind: kind, segment: segment) }
     var raw: PlayWireValue { segment }
+    /// r17-L19 现场观察 / 知识题 / 线索推理, when the author set it.
+    var answerSource: PlayKitAnswerSource? { PlayKitAnswerSource.resolve(segment: segment, playKit: model.state?.playKit ?? .null) }
     var runtimeIdentity: String { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" }
     var enabled: Bool { model.canInteract && !projection.complete && review == nil }
     var body: some View {
@@ -242,6 +244,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             Text(verbatim: eyebrow).cyText(.meta).foregroundStyle(.secondary)
                 .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
         }
+        if let source = answerSource { PlayKitAnswerSourceLabel(source: source, kind: kind) }
         if !projection.title.isEmpty { Text(verbatim: projection.title).cyText(.pageTitle).fixedSize(horizontal: false, vertical: true) }
         ForEach(["lead", "prompt", "hint", "sub"], id: \.self) { key in
             if let value = segment[key].text, !value.isEmpty { Text(verbatim: value).foregroundStyle(.secondary) }
@@ -315,9 +318,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     var accusationWrite: PlayKitAccusationWrite? {
         if let ugAccusationWrite { return ugAccusationWrite }
         guard UGGameplay.accusationPublishable else { return nil }
-        return { id in
-            if usesNativeGame { nativePrepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
-            else { prepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+        return { id, slots in
+            let write = PlayKitPublishedWrites.accusation(suspectID: id, slots: slots)
+            if usesNativeGame { nativePrepare(write.action, write.detail) }
+            else { prepare(write.action, write.detail) }
         }
     }
     /// UG-03: a PICK qa whose node turned accusation on. Its end screen reads the server verdict itself.
@@ -338,6 +342,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 PlayGameResultLine(outcome: outcome, open: !projection.complete)
             }
             if let feedback = projection.feedback, !feedback.isEmpty { Text(verbatim: feedback) }
+            PlayKitCloseHintLine(count: projection.closeHint)
             if presentation != .inline,
                PlayGameOutcome.showsContinue(complete: projection.complete, pending: model.pending != nil, phase: model.phase) {
                 CYPillButton("playkit.story.continue") { dismiss() }
@@ -538,5 +543,20 @@ private struct PlayKitScreenChrome: ViewModifier {
     var body: some View {
         PlayKitScreen(model: model, kind: kind, presentation: .inline, reportDirty: reportDirty,
             device: device, mediaScope: mediaScope, makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval)
+    }
+}
+
+/// r17-L19: a small secondary label under the kit's kicker, so the player knows before answering whether
+/// to look around, think back to the story, or just answer from what they know.
+struct PlayKitAnswerSourceLabel: View {
+    let source: PlayKitAnswerSource
+    let kind: PlayKitScreenKind
+    var body: some View {
+        Label(source.title, systemImage: source.systemImage)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(verbatim: source.accessibilityHint))
+            .accessibilityIdentifier("playkit.answerSource." + kind.rawValue)
     }
 }

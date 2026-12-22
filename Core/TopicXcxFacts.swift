@@ -10,6 +10,8 @@ public enum TopicXcxFacts {
         case open(start: String, end: String)
         case mileage(text: String)
         case merchants(Int)
+        /// c1-P1-3: easy / medium / hard (MP `难度` cell: 轻松 / 适中 / 烧脑).
+        case difficulty(String)
     }
     public static func statBar(_ topic: TopicDetail) -> [StatCell] {
         var cells: [StatCell] = []
@@ -23,10 +25,17 @@ public enum TopicXcxFacts {
         }
         if let start = monthDay(topic.startDate), let end = monthDay(topic.endDate) { cells.append(.open(start: start, end: end)) }
         if let mileage = topic.totalMileage, mileage.isFinite, mileage > 0 {
-            cells.append(.mileage(text: mileage == mileage.rounded() ? String(Int(mileage)) : String(mileage)))
+            cells.append(.mileage(text: mileageText(mileage)))
         }
+        if let level = topic.difficulty { cells.append(.difficulty(level)) }
         if let merchants = topic.merchantCount, merchants > 0 { cells.append(.merchants(merchants)) }
         return cells
+    }
+
+    /// r17-L31: the route's kilometres exactly as the mini program prints them (`String(Number(totalMileage))`:
+    /// "0.85", "3.9", "2"), so the stat bar and the route note show the same number on both clients.
+    public static func mileageText(_ km: Double) -> String {
+        km == km.rounded() ? String(Int(km)) : String(km)
     }
 
     /// Source `M.D` in China time from `yyyy-MM-dd[ HH:mm:ss]`.

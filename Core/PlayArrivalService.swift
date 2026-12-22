@@ -103,6 +103,8 @@ enum PlayArrivalProjection {
     private let location: (any RoamDeviceLocationProviding)?
     private let now: () -> Date
     @ObservationIgnored private var generation: UInt64 = 0
+    /// r17 #6: distance of the fix sent with the last start arrival, so a server TOO_FAR still shows the real distance.
+    @ObservationIgnored private var startDistance: Double?
 
     public init(runtime: PlayExperienceCoordinator, location: (any RoamDeviceLocationProviding)?, now: @escaping () -> Date = Date.init) {
         self.runtime = runtime
@@ -153,6 +155,7 @@ enum PlayArrivalProjection {
         generation &+= 1
         let request = generation
         self.nodeID = nodeID
+        startDistance = nil
         guard runtime.canSubmitArrival else { phase = .unavailable; return }
         let evidence: PlayCompletionEvidence
         if kind == .stationTap || start?.mode == .desk {
@@ -164,7 +167,7 @@ enum PlayArrivalProjection {
                                   simulatedBySoftware: located.simulatedBySoftware)
         }
         guard request == generation, offer(for: nodeID) == kind else { phase = .idle; return }
-        await complete(nodeID: nodeID, evidence: evidence, context: context, start: start, request: request)
+        await complete(nodeID: nodeID, evidence: evidence, context: context, start: start, request: request, kind: kind)
     }
 
     /// MP fe-story-gate.js:34, :76-86: a story-locked free-exploration place unlocks by scanning its code
@@ -189,7 +192,7 @@ enum PlayArrivalProjection {
     }
 
     private func complete(nodeID: Int, evidence: PlayCompletionEvidence, context: PlayInteractionContext?,
-                          start: PlayRunStartRequest?, request: UInt64) async {
+                          start: PlayRunStartRequest?, request: UInt64, kind: Kind? = nil) async {
         let review: PlayCompletionReview
         do { review = try runtime.review(nodeID: nodeID, evidence: evidence, context: context, start: start) }
         catch { phase = .unavailable; return }
@@ -198,7 +201,7 @@ enum PlayArrivalProjection {
         if runtime.phase == .reviewing { runtime.cancelReview() }
         guard request == generation else { return }
         if let failure = runtime.arrivalFailure, failure.nodeID == nodeID {
-            phase = .rejected(Self.rejection(from: failure))
+            phase = .rejected(Self.rejection(from: failure, startDistance: kind == .start ? startDistance : nil))
             return
         }
         if runtime.unresolved || runtime.phase == .unknown || runtime.phase == .failed {
@@ -258,6 +261,7 @@ enum PlayArrivalProjection {
             let verdict = kind == .start
                 ? PlayArrivalPolicy.start(distanceMeters: distance, accuracyMeters: fix.accuracyMeters)
                 : PlayArrivalPolicy.visit(distanceMeters: distance, accuracyMeters: fix.accuracyMeters, configuredRadiusMeters: node.visitRadius)
+            if kind == .start { startDistance = distance }
             switch verdict {
             case .pass: break
             case .tooFar: phase = .rejected(.init(local: .tooFar, distance: distance)); return nil
@@ -268,7 +272,8 @@ enum PlayArrivalProjection {
         catch { phase = .locationUnavailable; return nil }
     }
 
-    static func rejection(from failure: PlayArrivalFailure) -> PlayArrivalRejection {
+    /// `startDistance`: the local start fix's distance (r17 #6, c1 P0-2); only a TOO_FAR refusal shows it.
+    static func rejection(from failure: PlayArrivalFailure, startDistance: Double? = nil) -> PlayArrivalRejection {
         let reason: PlayArrivalRejection.Reason
         switch failure.reason {
         case .tooFar: reason = .tooFar
@@ -277,6 +282,7 @@ enum PlayArrivalProjection {
         case .methodUnavailable: reason = .scanRequired
         default: reason = .server(failure.reason?.rawValue ?? "UNKNOWN")
         }
-        return PlayArrivalRejection(server: reason, message: failure.message, distanceMeters: nil)
+        let distance = reason == .tooFar ? startDistance.flatMap(PlayArrivalPolicy.roundedDistanceMeters) : nil
+        return PlayArrivalRejection(server: reason, message: failure.message, distanceMeters: distance)
     }
 }

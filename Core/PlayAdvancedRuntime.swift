@@ -6,6 +6,10 @@ public struct PlayAdvancedState: Equatable {
     public let status: String; public let version: Int; public let score: Int?
     public let ownerType: Int?
     public let readyForBase: Bool; public let deadlineAt: Int64?; public let inline: Bool
+    /// r17 L23 / c7-P2-12: server clock at the moment the view was produced (additive backend field).
+    public let serverNow: Int64?
+    /// Device clock when this view was decoded. Not part of equality: two decodes of one view are the same state.
+    let receivedAt: PlayAdvancedReceivedAt
     public let config: PlayWireValue; public let draws: [PlayWireValue]; public let branch: PlayWireValue
     public let playKit: PlayWireValue; public let multiplayer: PlayWireValue
     public let storyVariables: [String: PlayWireValue]
@@ -25,7 +29,8 @@ public struct PlayAdvancedState: Equatable {
     let modInstallationReceipt: PlayWireValue
     public var isMultiplayer: Bool { config["multiplayer"]["enabled"].bool == true }
     public var needsUnverifiedSteps: Bool { playKit["steps"].object != nil && playKit["steps"]["reached"].bool != true }
-    public init(_ raw: PlayWireValue) throws {
+    public init(_ raw: PlayWireValue) throws { try self.init(raw, receivedAtMilliseconds: nil) }
+    public init(_ raw: PlayWireValue, receivedAtMilliseconds: Int64?) throws {
         guard let session = raw["sessionId"].integer, session > 0, let node = raw["nodeId"].integer, node > 0,
               let version = raw["version"].integer, version >= 0,
               let activity = raw["activityId"].integer, activity >= 0,
@@ -35,6 +40,8 @@ public struct PlayAdvancedState: Equatable {
         ownerType = raw["ownerType"].integer
         score = raw["score"].integer; readyForBase = raw["readyForBase"].bool == true
         deadlineAt = raw["deadlineAt"].integer.flatMap { $0 > 0 ? Int64($0) : nil }
+        serverNow = raw["serverNow"].integer.flatMap { $0 > 0 ? Int64($0) : nil }
+        receivedAt = PlayAdvancedReceivedAt(milliseconds: receivedAtMilliseconds ?? Int64(Date().timeIntervalSince1970 * 1000))
         inline = raw["present"].text == "inline"; config = raw["config"]; draws = raw["draws"].array ?? []
         branch = raw["branch"]; playKit = raw["playKit"]; multiplayer = raw["multiplayer"]
         storyVariables = raw["vars"].object ?? [:]
@@ -47,12 +54,41 @@ public struct PlayAdvancedState: Equatable {
         retrySourceSessionID = raw["retrySourceSessionId"].integer
         modInstallationReceipt = modInstallationRuntime == .null ? .null : raw
     }
-    /// `deadlineAt` is a server deadline. This payload has no server clock (`serverNow` is not a field here),
-    /// so remaining time is unknown. The device clock must not fill it in.
+    /// `deadlineAt` is a server deadline. r17 L23 / c7-P2-12: when the view carries `serverNow`, remaining time is
+    /// measured on the server clock (serverNow + device time elapsed since decode), so a fast or slow phone clock does
+    /// not change it. Without `serverNow` (older backend) remaining time stays unknown; the device clock never fills it in.
     public func remainingSeconds(nowMilliseconds: Int64) -> Int? {
-        _ = nowMilliseconds
-        return nil
+        guard let deadlineAt, let serverNow else { return nil }
+        let elapsed = max(0, nowMilliseconds - receivedAt.milliseconds)
+        let left = deadlineAt - (serverNow + elapsed)
+        return left <= 0 ? 0 : Int((left + 999) / 1000)
     }
+}
+
+/// r17 L23 self-check P1: the server keeps a 5 s receipt grace after a timed station's deadline, so one read at
+/// zero can still say RUNNING. The client reads once at the deadline, then again every 2 s (at most 3 more) while the
+/// same deadline is still RUNNING; it stops as soon as the server returns the end state. Mirrors the mini program.
+public enum PlayAdvancedDeadlineCheck {
+    public static let retryIntervalMilliseconds: Int64 = 2_000
+    public static let maxRetries = 3
+    /// Milliseconds until the deadline (server clock when the view carries `serverNow`), 0 when already past;
+    /// nil when there is nothing to watch.
+    public static func firstDelayMilliseconds(_ state: PlayAdvancedState, nowMilliseconds: Int64) -> Int64? {
+        guard state.status.uppercased() == "RUNNING", let deadlineAt = state.deadlineAt else { return nil }
+        let serverNow = state.serverNow.map { $0 + max(0, nowMilliseconds - state.receivedAt.milliseconds) } ?? nowMilliseconds
+        return max(0, deadlineAt - serverNow)
+    }
+    /// True while the latest view is still the same session and deadline, and still RUNNING.
+    public static func needsRead(watched: PlayAdvancedState, latest: PlayAdvancedState?) -> Bool {
+        guard let latest else { return false }
+        return latest.sessionID == watched.sessionID && latest.deadlineAt == watched.deadlineAt && latest.status.uppercased() == "RUNNING"
+    }
+}
+
+/// Decode-time device clock; always equal so it never affects state comparisons.
+struct PlayAdvancedReceivedAt: Equatable {
+    let milliseconds: Int64
+    static func == (lhs: Self, rhs: Self) -> Bool { true }
 }
 public enum PlayKitActionCatalog {
     /// Source: Flutter playkit_host.dart plus the newer mini-program playkit-view action catalog.
@@ -64,7 +100,8 @@ public enum PlayKitActionCatalog {
         "barter": ["SUBMIT_BARTER"], "mixer": ["SUBMIT_MIXER"],
         "compass": ["START_CHALLENGE", "SUBMIT_COMPASS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "shout": ["START_CHALLENGE", "SUBMIT_SHOUT", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
-        "qa": ["SUBMIT_QA"], "branch": ["CHOOSE"], "estimate": ["SUBMIT_ESTIMATE"],
+        // r17 #12: multi-slot accusation (SUBMIT_ACCUSATION) is judged on the qa segment.
+        "qa": ["SUBMIT_QA", "SUBMIT_ACCUSATION"], "branch": ["CHOOSE"], "estimate": ["SUBMIT_ESTIMATE"],
         "pricePair": ["SUBMIT_PRICE_PAIR"], "hiddenObject": ["SUBMIT_HIDDEN_OBJECT"],
         "countdown": ["START_CHALLENGE", "SUBMIT_COUNTDOWN"], "stopwatch": ["START_CHALLENGE", "SUBMIT_STOPWATCH"],
         "blindTaste": ["SUBMIT_BLIND_TASTE"], "diyName": ["SUBMIT_DIY_NAME"], "steps": ["SUBMIT_STEPS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
@@ -79,7 +116,9 @@ public enum PlayKitActionCatalog {
         // UG-01 and the album completion are play actions. Album carries image URLs, not a price or payment.
         "hangman": ["SUBMIT_HANGMAN"], "album": ["SUBMIT_ALBUM"],
         "trueFalse": ["SUBMIT_TRUE_FALSE"], "imageGuess": ["SUBMIT_IMAGE_GUESS"],
-        "jigsaw": ["SUBMIT_JIGSAW"], "scratchCard": ["SUBMIT_SCRATCH_CARD"]
+        "jigsaw": ["SUBMIT_JIGSAW"], "scratchCard": ["SUBMIT_SCRATCH_CARD"],
+        // r17 #18 deduction kits (DeductionKits.swift): the server judges; answers never reach the device.
+        "casebook": ["SUBMIT_CASEBOOK"], "testimony": ["PRESS_TESTIMONY", "SUBMIT_TESTIMONY"], "streetSeq": ["SUBMIT_STREET_SEQ"]
     ]
     public static func payload(kind: String, action: String, detail: [String: PlayWireValue]) throws -> [String: PlayWireValue] {
         guard actions[kind]?.contains(action) == true else { throw PlayExperienceError.unsupported }
@@ -237,6 +276,8 @@ extension PlayExperienceService {
     public private(set) var pending: PlayAdvancedPending?
     public private(set) var phase = "idle"
     public private(set) var issue: PlayExperienceError?
+    /// r17 #8: entitlement lost / run ended on this station. The screen shows a full-screen state, no retry.
+    public private(set) var refusal: PlayBusinessRefusal?
     public private(set) var leaderboard: [PlayWireValue] = []
     public private(set) var leaderboardPhase = "idle"
     public private(set) var playKitPresentation = AdvancedPlayKitPresentation(advancedOpen: true, playKitOpen: false)
@@ -247,7 +288,12 @@ extension PlayExperienceService {
     private let defaultTeamSurfaceID = UUID()
     private var teamSurfaceOwner: UUID?
     public var canTeamInteract: Bool {
-        canInteract && (state?.deadlineAt.map { $0 > Int64(Date().timeIntervalSince1970 * 1000) } ?? true)
+        canInteract && (state.map { state in
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            // r17 L23 / c7-P2-12: server clock when the view carries one; the old device-clock check otherwise.
+            if let left = state.remainingSeconds(nowMilliseconds: now) { return left > 0 }
+            return state.deadlineAt.map { $0 > now } ?? true
+        } ?? true)
     }
     public var teamProjection: PlayAdvancedTeamProjection? {
         guard isCurrent, !["stale", "disabled"].contains(phase), let state, let owner else { return nil }
@@ -519,6 +565,20 @@ extension PlayExperienceService {
         } catch { failure(error, session: session, generation: generation, preservePending: true) }
     }
     public func retryExact() async { guard phase == "retryable" else { return }; await sendPending() }
+    /// Test seam for `settleDeadline`; production sleeps for real and stops when the task is cancelled.
+    var deadlineSleep: (Int64) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64(max(0, $0)) * 1_000_000) }
+    /// r17 L23 self-check P1: when a timed station's deadline passes, read the server until it reports the end
+    /// state (see `PlayAdvancedDeadlineCheck`). Without this the view stayed RUNNING until the player tapped refresh.
+    public func settleDeadline() async {
+        guard let watched = state,
+              var delay = PlayAdvancedDeadlineCheck.firstDelayMilliseconds(watched, nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000)) else { return }
+        for _ in 0...PlayAdvancedDeadlineCheck.maxRetries {
+            if delay > 0 { do { try await deadlineSleep(delay) } catch { return } }
+            guard !Task.isCancelled, PlayAdvancedDeadlineCheck.needsRead(watched: watched, latest: state) else { return }
+            await refreshAuthoritative()
+            delay = PlayAdvancedDeadlineCheck.retryIntervalMilliseconds
+        }
+    }
     public func refreshAuthoritative() async {
         if pending != nil || modInstallationRecoveryRequired { if phase == "unknown" { await recover() }; return }
         guard phase != "submitting", let state, let session = owner, session == currentSession() else { return }
@@ -535,7 +595,7 @@ extension PlayExperienceService {
     }
     private func durableFailure(_ error: Error, session: PlayExperienceSession, generation: UInt64) {
         failure(error, session: session, generation: generation, preservePending: true)
-        if self.generation == generation, currentSession() == session, phase != "stale",
+        if self.generation == generation, currentSession() == session, phase != "stale", phase != "refused",
            recoverySnapshot != nil || startOutcomeUnknown { phase = "unknown" }
     }
     private func startDurably() async {
@@ -833,7 +893,7 @@ extension PlayExperienceService {
             guard state.version >= (self.state?.version ?? state.version) else { throw PlayExperienceError.malformed }
         }
         if self.state?.version != state.version { clearAdvancedLeaderboard() }
-        self.state = state; issue = nil
+        self.state = state; issue = nil; refusal = nil
         if state.modInstallationRuntime != .null { modProofRequired = true }
         if modProofRequired && (modJournal == nil || (try? ModInstallationNativeRuntimeProof(state: state)) == nil) { issue = .persistenceUnavailable }
         if let record = modRecord, record.settled, (try? ModInstallationNativeRuntimeProof(state: state)) == record.proof {
@@ -847,6 +907,13 @@ extension PlayExperienceService {
     private func failure(_ error: Error, session: PlayExperienceSession, generation: UInt64, preservePending: Bool = false) {
         guard self.generation == generation else { return }
         guard currentSession() == session else { clearAdvancedLeaderboard(); self.state = nil; clearObjectCardReceipt(); phase = "stale"; return }
+        // r17 #8: the server rolled the whole action back (4xx inside its transaction) and retrying cannot pass.
+        if let refused = error as? PlayCommandRefusal,
+           let shown = PlayBusinessRefusal.state(errorCode: refused.errorCode, message: refused.message, selfPlay: (state?.activityID ?? 0) == 0) {
+            refusal = shown; issue = .rejected(refused.code, refused.message)
+            pending = nil; clearObjectCardReceipt(); clearAdvancedLeaderboard(); phase = "refused"
+            return
+        }
         issue = error as? PlayExperienceError ?? .unknownResult
         if modInstallationRecoveryRequired {
             clearAdvancedLeaderboard()

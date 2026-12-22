@@ -405,6 +405,7 @@ struct TopicXcxStatBar: View {
     /// MP `validDays` (free exploration only); 0 hides the cell.
     var validDays: Int = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     private struct Tile: Identifiable {
         let id: String
@@ -441,6 +442,8 @@ struct TopicXcxStatBar: View {
             case .open(let start, let end): out.append(Tile(id: "open", value: Text(verbatim: start + "\u{2013}" + end), label: Text("topicXcx.stat.open")))
             case .mileage(let text): out.append(Tile(id: "mileage", value: Text(verbatim: text), label: Text("topicXcx.stat.mileage"), unit: Text("topicXcx.stat.mileageUnit")))
             case .merchants(let count): out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit"), numericValue: Double(count)))
+            case .difficulty(let level):
+                out.append(Tile(id: "difficulty", value: Text(verbatim: appLocalized(String.LocalizationValue("topicXcx.difficulty." + level), locale: locale)), label: Text("topicXcx.stat.difficulty")))
             }
         }
         return out
@@ -988,7 +991,7 @@ struct TopicXcxRouteSection: View {
         let stops = topic.chapters.reduce(0) { $0 + $1.nodes.count }
         if stops > 0 { parts.append(appLocalized("topicXcx.routeNote.stops \(stops)", locale: locale)) }
         if let km = topic.totalMileage, km > 0 {
-            let value = km.formatted(.number.precision(.fractionLength(0...1)))
+            let value = TopicXcxFacts.mileageText(km)   // r17-L31: same digits as the mini program's「步行约 0.85 公里」
             let walk = LocaleDisplay.distanceArgument(meters: km * 1000, zhText: appLocalized("playx.finishRoute.km \(value)", locale: locale), locale: locale)
             parts.append(appLocalized("topicXcx.routeNote.walkDistance \(walk)", locale: locale))
         }
@@ -1053,9 +1056,9 @@ struct TopicXcxRouteSection: View {
                     Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "map") }
                         .accessibilityIdentifier("topic.route.empty")
                 } actions: { CYStateActions {
-                    // R7-PC-B1-17 (MP index.wxml:358, js:1120 `goTopicList` → pages/template/index, the 发布/模板 tab).
+                    // R7-PC-B1-17 / r17-L05 ④: MP `goTopicList` now switchTabs to the home tab (players' route entry), not 发布/模板.
                     if rootTabSwitch.isAvailable {
-                        Button { rootTabSwitch(.publish) } label: {
+                        Button { rootTabSwitch(.home) } label: {
                             Text("topicXcx.route.browseOthers")
                         }
                         .buttonStyle(.cy(.secondary, fullWidth: false))

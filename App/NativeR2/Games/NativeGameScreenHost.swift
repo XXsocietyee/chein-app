@@ -44,7 +44,10 @@ enum NativeGameKits {
         .mixer: ["SUBMIT_MIXER"]
     ]
     static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
-        if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
+        // r17 #12: the multi-slot accusation (SUBMIT_ACCUSATION) is confirmed by the same 这是最终指认 sheet.
+        if accusation {
+            return kind == .qa && (action == PlayKitPublishedWrites.accusationAction || action == PlayKitPublishedWrites.accusationSlotsAction)
+        }
         return directActions[kind]?.contains(action) == true
     }
     /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
@@ -68,6 +71,7 @@ extension PlayKitScreen {
             close: presentation == .sheet ? { if dirty { leaveReview = true } else { dismiss() } } : nil,
             progress: nativeProgress,
             wrongReply: nativeWrongReply,
+            wrongReplyKeepGoing: nativeWrongReply != nil && PlayKitWrongReply.isKeepGoing(segment: raw),
             submit: nativeBottomAction,
             verdict: nativeVerdict,
             score: nativeScore,
@@ -302,6 +306,8 @@ extension PlayKitScreen {
                     Text(fallback).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
                 }
+                // r17-L19: 现场观察 / 知识题 / 线索推理 under the kicker, when the author set it.
+                if let source = answerSource { PlayKitAnswerSourceLabel(source: source, kind: kind) }
                 if !projection.title.isEmpty, !nativeQAHidesHeaderTitle {
                     nativeTitleText.cyText(.pageTitle)
                         .foregroundStyle(CYDS.Tone.text)
@@ -623,6 +629,7 @@ extension PlayKitScreen {
                     verdictTitle: nativeVerdictTitle,
                     feedback: (nativeWrongReply == nil) ? projection.feedback : nil
                 ) {
+                    PlayKitCloseHintLine(count: projection.closeHint)
                     nativeOutcomeExtras
                 }
                 .listRowBackground(Color.clear)

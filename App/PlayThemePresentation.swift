@@ -12,6 +12,8 @@ struct PlayThemePresentationFacts: Equatable {
     var productType: Int?
     /// Cover behind the opening title card (`topicCover || chapter.cover`).
     var coverURL: URL?
+    /// The whole normalized `look_json` (story readings, per-chapter time, skins). Nil = legacy look.
+    var lookTokens: PlayThemeLookTokens? = nil
 
     /// Mini-program `skipPack = d.productType !== undefined && d.productType !== 2`.
     var skipsCardPack: Bool { productType.map { $0 != 2 } ?? false }
@@ -29,7 +31,7 @@ extension PlayThemePresentationFacts {
     /// Facts of one `/api/play/nodes` response.
     init(server: PlayThemeServerFacts) {
         self.init(look: server.look.flatMap { CYThemeLook(tokens: $0) }, aiGenerated: server.aiGenerated,
-                  productType: server.productType, coverURL: server.coverURL)
+                  productType: server.productType, coverURL: server.coverURL, lookTokens: server.look)
     }
 
     /// G10-looks: the play page paints with the look of the response it is showing (MP index.js `_applyLook(d.look)`

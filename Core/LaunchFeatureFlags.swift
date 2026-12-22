@@ -14,11 +14,23 @@ public struct LaunchFeatureFlags: Equatable {
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
                                    "userInvoice", "freeExploreBundle", "merchantDeskProducts",
                                    // be-platform: chengyin #423 (MetricKit upload) and #416 (analytics batch attribution).
-                                   "appDiagnostics", "platformMetrics"]
+                                   "appDiagnostics", "platformMetrics",
+                                   // r17-L12 / L25: default-on 完成页「下一条路线」 kill switch.
+                                   "finishNextRoute"]
+    /// Default-on flags (r17-L12): on unless the server sends an exact JSON `false`
+    /// (mini-program `finish-route-recommendation.isEnabled`: `!(features && features.finishNextRoute === false)`).
+    public static let defaultOnKeys: Set<String> = ["finishNextRoute"]
     public let enabled: Set<String>
+    /// Known keys the server sent as an exact JSON `false`. Only default-on flags read it.
+    public let explicitlyOff: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
-    public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }
+    public init(enabled: Set<String>, explicitlyOff: Set<String> = []) {
+        self.enabled = enabled.intersection(Self.knownKeys)
+        self.explicitlyOff = explicitlyOff.intersection(Self.knownKeys).subtracting(self.enabled)
+    }
     public func isOn(_ key: String) -> Bool { enabled.contains(key) }
+    /// A default-on flag: true unless the server explicitly switched it off.
+    public func isNotSwitchedOff(_ key: String) -> Bool { !explicitlyOff.contains(key) }
 
     public static func decode(_ data: Data) throws -> LaunchFeatureFlags {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -30,7 +42,11 @@ public struct LaunchFeatureFlags: Equatable {
             guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID(), number.boolValue else { return nil }
             return key
         }
-        return LaunchFeatureFlags(enabled: Set(on))
+        let off = values.compactMap { key, value -> String? in
+            guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID(), !number.boolValue else { return nil }
+            return key
+        }
+        return LaunchFeatureFlags(enabled: Set(on), explicitlyOff: Set(off))
     }
 }
 
@@ -106,6 +122,11 @@ public struct PrivacyGuideSummaryPresentation: Equatable {
             id: "revoke_and_deregister",
             title: "撤回同意与注销入口",
             detail: "可随时在设置与隐私保护页面撤回位置、营销授权或发起账号注销申请。"
+        ),
+        PrivacyGuideSummaryItem(
+            id: "play_records",
+            title: "游玩记录与报错",
+            detail: "游玩中的章节进度、答题与提示次数、问题反馈和报错只用于修复与改进玩法；结局占比只按全城汇总展示；到点角色语音只在亮屏游玩时触发，角色消息与来电卡均为预设台词，合成配音会标注「AI 合成」。"
         )
     ]
 
@@ -149,5 +170,15 @@ public final class LaunchFeatureFlagsReader {
             guard status == 200, currentIdentity() == identity else { return .unavailable }
             return .loaded(try LaunchFeatureFlags.decode(data))
         } catch { return .unavailable }
+    }
+}
+
+/// r17-L12 完成页「下一条路线」 remote kill switch (`feature.flag.finishNextRoute`). Default on: a missing flag, a
+/// failed or unavailable flag read, or anything but an exact `false` keeps the server `nextRoute` card. The card itself
+/// is still only what the run report sends; this gate never invents one.
+public enum PlayFinishNextRouteGate {
+    public static func allows(_ outcome: LaunchFeatureFlagsOutcome?) -> Bool {
+        guard case .loaded(let flags)? = outcome else { return true }
+        return flags.isNotSwitchedOff("finishNextRoute")
     }
 }

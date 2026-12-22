@@ -50,6 +50,10 @@ extension PlayKitScreen {
         if let echo = CastBranchEcho(branch: raw) {
             CastBranchEchoLabel(echo: echo, config: castContext?.config)
         }
+        if let name = PlayKitBranchRemember.name(raw) {
+            Text("cast.branch.remembers \(name)").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                .accessibilityIdentifier("playkit.branch.remember")
+        }
         if let title = raw["currentStep"]["title"].text { Text(verbatim: title).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader) }
         if let body = raw["currentStep"]["body"].text { Text(verbatim: body).cyText(.body).foregroundStyle(CYColor.textSecondary) }
         if projection.options.isEmpty, !projection.complete {
@@ -63,8 +67,19 @@ extension PlayKitScreen {
     }
     @ViewBuilder var wrongReply: some View {
         if let reply = PlayKitWrongReply.text(segment: raw) {
-            Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
-                .accessibilityIdentifier("playkit.qa.wrongReply")
+            if PlayKitWrongReply.isKeepGoing(segment: raw) {
+                // r17-L18: an intermediate answer, neutral "on the right track" arrow instead of a miss
+                Label { Text(verbatim: reply) } icon: { Image(systemName: "arrow.right") }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("playkit.qa.keepGoing") + Text(verbatim: " \(reply)"))
+                    .accessibilityIdentifier("playkit.qa.keepGoing")
+            } else {
+                // r17-L32: outdoors the reply must read in sunlight and not rely on grey alone. Same ✗ cue as
+                // the mini program's gk-mark; CY text token (AA) instead of system secondary; body size scales with Dynamic Type.
+                Label { Text(verbatim: reply) } icon: { Image(systemName: "xmark.circle").accessibilityHidden(true) }
+                    .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                    .accessibilityIdentifier("playkit.qa.wrongReply")
+            }
         }
     }
     @ViewBuilder var estimateForm: some View {
@@ -280,11 +295,8 @@ extension PlayKitScreen {
 
     @ViewBuilder private var picture: some View {
         if let url = QuestifyCardArtwork.safeURL(option.image), let host = url.host, approvedHosts.contains(host) {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() }
-                else if phase.error != nil { keyPlaceholder }
-                else { ZStack { CYColor.bgRaised; ProgressView() } }
-            }
+            // r17-L21 (cloud-5 P2-1): grid tiles decode a bounded thumbnail (half width at 3x) instead of the full original.
+            PlayerFeedRemoteImage(url: url, maxPixel: 540, placeholder: { ZStack { CYColor.bgRaised; ProgressView() } }, failure: { keyPlaceholder })
         } else { keyPlaceholder }
     }
 

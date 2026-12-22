@@ -5,15 +5,14 @@ import SwiftUI
     @Published var revision = 0
     init(_ flow: TopicSelfPlayFlow) { self.flow = flow; flow.onChange = { [weak self] in self?.revision += 1 } }
 }
-private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play; var id: Self { self } }
+private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var id: Self { self } }
 @MainActor struct TopicSelfPlaySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @StateObject private var model: TopicSelfPlayModel
     var orders: (() -> AnyView)? = nil
+    /// The ticket wallet; after paying it opens on the new registration (r17-L05 ③, MP `signup?regId=`).
     var tickets: (() -> AnyView)? = nil
-    /// R7-PC-B1-12: 开始游戏 on the pass reveal (MP onRevealPlay → pages/play).
-    var play: (() -> AnyView)? = nil
     /// R7-PC-B1-12: marketing-consent reads / opt-in (MP pages/topic/index/index.js:2083-2139). Nil hides the row.
     var consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil
     var loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil
@@ -21,13 +20,13 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
     var loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil
     var onBindPhone: (@MainActor () -> Void)? = nil
     @State private var revealDestination: TopicRevealDestination?
-    init(flow: TopicSelfPlayFlow, orders: (() -> AnyView)? = nil, tickets: (() -> AnyView)? = nil, play: (() -> AnyView)? = nil,
+    init(flow: TopicSelfPlayFlow, orders: (() -> AnyView)? = nil, tickets: (() -> AnyView)? = nil,
          consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil,
          loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil,
          loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil,
          loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil,
          onBindPhone: (@MainActor () -> Void)? = nil) {
-        _model = StateObject(wrappedValue: TopicSelfPlayModel(flow)); self.orders = orders; self.tickets = tickets; self.play = play
+        _model = StateObject(wrappedValue: TopicSelfPlayModel(flow)); self.orders = orders; self.tickets = tickets
         self.consentService = consentService
         self.loadQuote = loadQuote
         self.loadProducts = loadProducts
@@ -51,8 +50,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                         Section {
                             if MPCommerceGate.purchasesEnabled {
                             TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
-                                onWallet: { if tickets != nil { revealDestination = .wallet } },
-                                onPlay: { if play != nil { revealDestination = .play } else if tickets != nil { revealDestination = .wallet } })
+                                onWallet: { if tickets != nil { revealDestination = .wallet } })
                                 .listRowInsets(EdgeInsets())
                             }
                             // R7-PC-B1-12: after the reveal shows, offer the topic owner's merchant opt-in (owner = topic.memberId).
@@ -151,7 +149,6 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
             .navigationDestination(item: $revealDestination) { destination in
                 switch destination {
                 case .wallet: if let tickets { tickets() }
-                case .play: if let play { play() }
                 }
             }
             .navigationTitle("contextSelfPlay.checkoutTitle").navigationBarTitleDisplayMode(.inline)

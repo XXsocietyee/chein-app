@@ -11,6 +11,9 @@ import SwiftUI
     var onExplore: (() -> Void)? = nil
     /// Topic page opens the wallet on this topic's ticket (`topicId` query). Nil keeps the first row.
     var focusTopicID: Int? = nil
+    /// r17-L05 ③ (MP `signup?regId=`, sent by the purchase reveal's 查看票夹): with `focusTopicID`, land on this exact
+    /// registration when it is a topic ticket in the list; otherwise the topic ticket. Never the 未定位 error state.
+    var preferRegistrationID: Int? = nil
     /// MP `signup/index?focusId=` (exact registration id): open that ticket. Not in the usable list → the
     /// registration read decides; still nothing → 未定位到原报名凭证 + 重试 (index.js:158-219).
     var focusRegistrationID: Int? = nil
@@ -415,7 +418,7 @@ import SwiftUI
     }
     private func focusTopic(_ proxy: ScrollViewProxy) {
         guard !didFocusTopic, let focusTopicID, let tickets = model.value(owner: key)?.tickets,
-              let index = TicketWalletTopicFocus.index(in: tickets, topicID: focusTopicID) else { return }
+              let index = TicketWalletTopicFocus.index(in: tickets, topicID: focusTopicID, registrationID: preferRegistrationID) else { return }
         didFocusTopic = true
         walletCentreID = tickets[index].id
         proxy.scrollTo(index, anchor: .center)

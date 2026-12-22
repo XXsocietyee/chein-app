@@ -234,6 +234,11 @@ import XCTest
         XCTAssertNil(PlayKitWrongReply.text(segment: wire(#"{"attempts":2,"passed":true,"lastFeedback":"x"}"#)))
         XCTAssertNil(PlayKitWrongReply.text(segment: wire(#"{"attempts":2,"finished":true,"passed":false,"lastFeedback":"已结束"}"#)))
         XCTAssertNil(PlayKitWrongReply.text(segment: wire(#"{"attempts":2,"passed":false,"lastFeedback":"  "}"#)))
+        // r17-L18 G2 #8: an intermediate answer is not counted, yet its reply still shows
+        XCTAssertEqual(PlayKitWrongReply.text(segment: wire(#"{"attempts":0,"lastKeepGoing":true,"lastFeedback":"年份对了"}"#)), "年份对了")
+        XCTAssertTrue(PlayKitWrongReply.isKeepGoing(segment: wire(#"{"attempts":0,"lastKeepGoing":true}"#)))
+        XCTAssertFalse(PlayKitWrongReply.isKeepGoing(segment: wire(#"{"attempts":1,"lastFeedback":"x"}"#)))
+        XCTAssertFalse(PlayKitWrongReply.isKeepGoing(segment: wire(#"{"lastKeepGoing":true,"passed":true}"#)))
         XCTAssertTrue(PlayKitNoRightAnswer.applies(kind: .qa, segment: wire(#"{"mode":"PICK","judge":false}"#)))
         XCTAssertFalse(PlayKitNoRightAnswer.applies(kind: .qa, segment: wire(#"{"mode":"PICK"}"#)))
         XCTAssertFalse(PlayKitNoRightAnswer.applies(kind: .qa, segment: wire(#"{"mode":"TYPE","judge":false}"#)))
