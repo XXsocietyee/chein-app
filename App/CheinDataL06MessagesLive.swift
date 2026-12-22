@@ -617,22 +617,9 @@ final class U3SendToChatLive: U3SendToChatData {
             case (.none, .none): return a.offset < b.offset
             }
         }.map(\.element).prefix(max(0, limit))
-        // The list carries no block flag: the newest page of each listed chat does. A chat whose page cannot be read
-        // stays listed; its send reads the page again and goes nowhere if it is blocked.
-        let blocked: Set<Int> = await withTaskGroup(of: Int?.self) { group in
-            for row in newest {
-                let id = row.id
-                group.addTask { @MainActor in
-                    guard let page = try? await reader.messagingMessages(conversationID: id, cursor: 0) else { return nil }
-                    return page.blocked == true || page.blockedByMe == true ? id : nil
-                }
-            }
-            var out = Set<Int>()
-            for await id in group { if let id { out.insert(id) } }
-            return out
-        }
-        guard still(captured) else { throw APIError.unauthorized }
-        return newest.filter { !blocked.contains($0.id) }.map(Self.chat)
+        // Listed at once. The list carries no block flag: `send` reads that chat's newest page anyway and refuses a
+        // blocked one, with nothing sent.
+        return newest.map(Self.chat)
     }
 
     func searchChats(_ query: String) async throws -> [U3SendToChatChat] { [] }
