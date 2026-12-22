@@ -3,7 +3,7 @@ import CheinDesign
 import CheinAssets
 
 // The group is these people: the group picture in the middle, up to ten members in fixed slots around it.
-// Whoever talked most recently takes the largest slot. Fewer than ten: the inner slots fill first.
+// Whoever talked most recently takes the largest slot. Small groups get hand-picked slots.
 
 /// A slot on the drawing's 320 × 262 board: top-left corner and diameter (30 … 66 pt).
 struct U3ChannelInfoSlot: Equatable {
@@ -22,15 +22,12 @@ struct U3ChannelInfoSlot: Equatable {
         U3ChannelInfoSlot(x: 6, y: 112, size: 32), U3ChannelInfoSlot(x: 290, y: 112, size: 30)
     ]
 
-    /// The slots for `count` people (≤ 10): all ten, or the innermost ones in rank order.
+    /// The slots for `count` people (≤ 10). Up to five people get hand-picked slots, so the faces sit around
+    /// the photo and never bunch up on one side; six and more fill in rank order.
     static func slots(for count: Int) -> [U3ChannelInfoSlot] {
-        let n = min(count, all.count)
-        guard n < all.count else { return all }
-        let hub = U3ChannelInfoMetric.hubCentre
-        let inner = all.indices.sorted { a, b in
-            hypot(all[a].centre.x - hub.x, all[a].centre.y - hub.y) < hypot(all[b].centre.x - hub.x, all[b].centre.y - hub.y)
-        }
-        return inner.prefix(n).sorted().map { all[$0] }
+        let few: [Int: [Int]] = [1: [0], 2: [0, 1], 3: [0, 1, 4], 4: [0, 1, 2, 4], 5: [0, 1, 2, 3, 6]]
+        if let picked = few[count] { return picked.map { all[$0] } }
+        return Array(all.prefix(max(0, count)))
     }
 }
 
