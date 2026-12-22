@@ -36,6 +36,9 @@ enum L05Entry: Equatable {
         // journey-xmas-city opens from the live city grid with a catalogue city id (never from a link's params).
         if live && (id == "journey-xmas" || id == "journey-xmas-city" || id == "p3-badge-wall") { return .local }
         if live && id == "p3-badge-3d" && !L05JourneyLiveCache.badges.isEmpty { return .local }
+        // ui-1 live-report: with the report provider the new 本局战报 page reads the run itself (its own
+        // missing-param / signed-out states cover a link without ids or a signed-out account).
+        if id == "journey-report" && CheinData.resolve(JourneyReportData.self) != nil { return .local }
         switch id {
         case "journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d":
             return .missing("missing-param")
@@ -60,8 +63,9 @@ public struct L05JourneyFlow: View {
     @State private var badgeIndex: Int
     @State private var toast: CheinCopy?
 
-    public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0) {
-        _stack = State(initialValue: [L05Frame(pageID: pageID, state: state)])
+    /// `params`: the root page's link params. Only `journey-report` reads them (`JourneyReportAsk.paramKeys`).
+    public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0, params: [String: String] = [:]) {
+        _stack = State(initialValue: [L05Frame(pageID: pageID, state: state, params: pageID == "journey-report" ? JourneyReportAsk.params(params) : [:])])
         _cityID = State(initialValue: cityID)
         _badgeIndex = State(initialValue: badgeIndex)
     }
@@ -162,7 +166,7 @@ public struct L05JourneyFlow: View {
     @ViewBuilder
     private func localPage(_ id: String, params: [String: String], state: Binding<String>) -> some View {
         switch id {
-        case "journey-report": JourneyReportPage(state: state)
+        case "journey-report": JourneyReportPage(state: state, params: JourneyReportAsk.params(params))
         case "journey-landing": JourneyLandingPage(state: state)
         case "journey-seats": JourneySeatsPage(state: state)
         case "journey-promo": JourneyPromoPage(state: state)
