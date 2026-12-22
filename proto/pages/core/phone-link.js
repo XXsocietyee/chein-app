@@ -22,11 +22,11 @@
     joinApp: (m) => L(`${m} 已有一个城瘾账号。两个账号会合并成一个：有内容的账号保留，空账号停用。`, `${m} already has an account. The two become one: the account with content is kept, the empty one is closed.`),
     joinMp: (m) => L(`${m} 已有一个城瘾账号。验证短信后，两个账号合并成一个：有内容的账号保留，空账号停用。`, `${m} already has an account. After an SMS code, the two become one: the account with content is kept, the empty one is closed.`),
     join: () => L('合并账号', 'Join accounts'),
-    bothTitle: () => L('两个账号都有内容', 'Both accounts have content'),
-    both: (m, pay) => (pay
-      ? L(`${m} 的账号里也有票或印章。先付款，合并交给客服，两边都会保留。`, `The account for ${m} also has tickets or stamps. Pay now; support will join them. Both are kept.`)
-      : L(`${m} 的账号里也有票或印章。合并交给客服，两边都会保留。`, `The account for ${m} also has tickets or stamps. Support will join them. Both are kept.`)),
-    frozen: () => L('这个号码需要客服处理', 'Support needs to look at this number'),
+    /* One title and message for 'both have content' and 'frozen or conflicting': the screen never says which case it is. */
+    review: () => L('这个号码需要客服处理', 'Support needs to look at this number'),
+    reviewMsg: (pay) => (pay
+      ? L('先付款，合并交给客服，两边都会保留。', 'Pay now; support will join the accounts. Both are kept.')
+      : L('合并交给客服，两边都会保留。', 'Support will join the accounts. Both are kept.')),
     payOn: () => L('继续支付', 'Continue to pay'),
     support: () => L('联系客服', 'Contact support'),
     cancel: () => L('取消', 'Cancel'),
@@ -256,7 +256,7 @@ button.lk-f{cursor:pointer}.lk-f.on{background:rgba(255,255,255,.14)}.lk-f.bad,.
   }
   function askSupport(host, number, frozen) {
     const support = () => { S.joining = true; S.changed(); host.close(); setTimeout(() => host.contact(), 380); };
-    const cfg = { title: frozen ? T.frozen() : T.bothTitle(), msg: frozen ? '' : T.both(mask(number), host.pays) };
+    const cfg = { title: T.review(), msg: T.reviewMsg(host.pays) };
     if (host.pays) dialog(Object.assign(cfg, { ok: T.payOn(), more: T.support() }), () => { S.orderPhone = number; S.changed(); host.close(true); }, () => host.close(), support);
     else dialog(Object.assign(cfg, { ok: T.support() }), support, () => host.close());
   }
@@ -310,7 +310,7 @@ button.lk-f{cursor:pointer}.lk-f.on{background:rgba(255,255,255,.14)}.lk-f.bad,.
   });
 
   /* ---------------- companion A (app): the privacy half sheet ---------------- */
-  P.sheets['usage-consent'] = () => ({ fit: true, html: `<div class="lk-gate" data-close-own data-lk-scope><span class="ic">${P.icon('lock', 20)}</span><h3>${L('隐私保护', 'Privacy protection')}</h3><ul><li>${L('仅在你使用对应功能时收集必要信息', 'We only collect what a feature needs, when you use it.')}</li><li>${L('位置仅用于确定首页城市与漫游记录，不作他用', 'Location is only used to set your home city and roaming record.')}</li><li>${L('可随时在「设置 · 隐私与定位」中撤回授权', 'You can withdraw this any time in Settings · Privacy and location.')}</li></ul><p class="lk-legal">${L('继续即表示同意', 'Continuing means you agree')} <button data-lk="legal">${L('《用户服务协议》', 'Terms of Service')}</button> <button data-lk="legal">${L('《隐私保护指引》', 'Privacy Policy')}</button></p><button class="lk-btn" data-lk="agree">${L('同意并继续', 'Agree and continue')}</button><button class="no" data-lk="decline">${L('暂不同意', 'Not now')}</button></div>` });
+  P.sheets['usage-consent'] = () => ({ fit: true, html: `<div class="lk-gate" data-close-own data-lk-scope><span class="ic">${P.icon('lock', 20)}</span><h3>${L('隐私保护', 'Privacy protection')}</h3><ul><li>${L('仅在你使用对应功能时收集必要信息', 'We only collect what a feature needs, when you use it.')}</li><li>${L('位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到', 'Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing.')}</li><li>${L('可随时在「设置 · 隐私与定位」中撤回授权', 'You can withdraw this any time in Settings · Privacy and location.')}</li></ul><p class="lk-legal">${L('继续即表示同意', 'Continuing means you agree')} <button data-lk="legal">${L('《用户服务协议》', 'Terms of Service')}</button> <button data-lk="legal">${L('《隐私保护指引》', 'Privacy Policy')}</button></p><button class="lk-btn" data-lk="agree">${L('同意并继续', 'Agree and continue')}</button><button class="no" data-lk="decline">${L('暂不同意', 'Not now')}</button></div>` });
   S.askConsent = (then) => { S.afterAgree = then || null; P.openSheet('usage-consent'); };
 
   /* ---------------- companion B (app): sign-in expired while typing ---------------- */

@@ -213,7 +213,7 @@
   }
   function both(frozen, first) {
     const pay = host === 'checkout' && !first;
-    modal({ title: frozen ? T.frozen() : T.bothTitle(), msg: frozen ? '' : T.both(mask(SAMPLE), pay), contact: true, ok: pay ? T.payOn() : T.gotIt(), no: pay ? undefined : false, onNo: () => back(), onOk: () => { if (pay) S.orderPhone = SAMPLE; ck.alert = false; S.changed(); back(); } });
+    modal({ title: T.review(), msg: T.reviewMsg(pay), contact: true, ok: pay ? T.payOn() : T.gotIt(), no: pay ? undefined : false, onNo: () => back(), onOk: () => { if (pay) S.orderPhone = SAMPLE; ck.alert = false; S.changed(); back(); } });
   }
   function support() { S.joining = true; S.changed(); acts = { leave: () => back() }; standIn(L('客服会话', 'Support chat'), [[L('返回', 'Back'), 'leave']]); }
   function pay() {
@@ -283,7 +283,7 @@
   page('mp-profile', 'profile', '小程序 · 个人资料', '/pages/gerenziliao/gerenziliao', { normal: 'A52-gerenziliao-default' });
 
   /* companion A: first launch, the privacy half sheet over the home page */
-  const gate = () => over(`<div class="pg" role="dialog"><u></u><h3>${L('你的数据，你说了算', 'Your data, your call')}</h3><div class="t"><span>${L('仅在你使用对应功能时收集必要信息', 'We only collect what a feature needs, when you use it.')}</span><span>${L('位置仅用于确定首页城市与漫游记录，不作他用', 'Location is only used to set your home city and roaming record.')}</span><span>${L('可随时在「设置 · 隐私与定位」中撤回授权', 'You can withdraw this any time in Settings · Privacy and location.')}</span></div><div class="d"><button data-mp="other">${L('《用户服务协议》', 'Terms of Service')}</button><button data-mp="other">${L('《隐私保护指引》', 'Privacy Policy')}</button></div><button class="a" data-mp="agree">${L('同意并继续', 'Agree and continue')}</button><button class="n" data-mp="decline">${L('暂不同意', 'Not now')}</button></div>`, 'bot');
+  const gate = () => over(`<div class="pg" role="dialog"><u></u><h3>${L('你的数据，你说了算', 'Your data, your call')}</h3><div class="t"><span>${L('仅在你使用对应功能时收集必要信息', 'We only collect what a feature needs, when you use it.')}</span><span>${L('位置用于首页城市、附近内容、打卡、玩法和漫游记录', 'Location is used for your home city, nearby results, check-ins, play and roam records.')}</span><span>${L('可随时在「设置 · 隐私与定位」中撤回授权', 'You can withdraw this any time in Settings · Privacy and location.')}</span></div><div class="d"><button data-mp="other">${L('《用户服务协议》', 'Terms of Service')}</button><button data-mp="other">${L('《隐私保护指引》', 'Privacy Policy')}</button></div><button class="a" data-mp="agree">${L('同意并继续', 'Agree and continue')}</button><button class="n" data-mp="decline">${L('暂不同意', 'Not now')}</button></div>`, 'bot');
   const openGate = (then) => { acts = { agree: () => { S.agreed = true; shut(); if (then) then(); }, decline: () => { S.agreed = false; shut(); } }; gate(); };
   P.stateNames['mp-gate'] = 'A 隐私保护'; P.stateNames['mp-guest'] = 'A 再次打开';
   P.page({
