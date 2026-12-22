@@ -47,6 +47,30 @@ public final class URLSessionTransport: HTTPMetadataTransport {
     public func sendWithHeaders(_ request: URLRequest) async throws -> (data: Data, status: Int, headers: [String: String]) {
         let outgoing = ChinaReviewedRouteAdaptation.adapt(request) ?? request
         try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(outgoing)
+        // PERF-1224: identical GETs share one in-flight request and a 2 s memory copy; any write drops the copies.
+        guard let key = HTTPGetCoalescer.Key(outgoing) else {
+            await HTTPGetCoalescer.shared.invalidate()
+            do {
+                let result = try await perform(outgoing)
+                await HTTPGetCoalescer.shared.invalidate()
+                return result
+            } catch {
+                await HTTPGetCoalescer.shared.invalidate()
+                throw error
+            }
+        }
+        let shared = try await HTTPGetCoalescer.shared.response(
+            for: key, reuseRecent: outgoing.cachePolicy == .useProtocolCachePolicy
+        ) { [self] in
+            let (data, status, headers) = try await self.perform(outgoing)
+            return HTTPGetCoalescer.Response(data: data, status: status, headers: headers)
+        }
+        // A caller cancelled while sharing another's request still sees the cancellation it would have seen before.
+        if Task.isCancelled { throw URLError(.cancelled) }
+        return (shared.data, shared.status, shared.headers)
+    }
+
+    private func perform(_ outgoing: URLRequest) async throws -> (data: Data, status: Int, headers: [String: String]) {
         let (data, response) = try await session.data(for: outgoing)
         guard let http = response as? HTTPURLResponse else { throw APIError.malformedResponse }
         RequestReferenceLedger.shared.record(http) // OWN-OPT-072: id and path only.
