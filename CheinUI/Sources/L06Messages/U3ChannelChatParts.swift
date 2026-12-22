@@ -541,7 +541,11 @@ struct U3ChannelChatPollView: View {
     private var footer: String? {
         let count = lang == .en ? "\(poll.total) votes" : "\(poll.total) 人投票"
         if closed { return (lang == .en ? "Closed · " : "已截止 · ") + count }
-        let until = poll.deadline.map { (lang == .en ? "Closes " : "") + $0.formatted(Calendar.current.isDateInToday($0) ? Date.FormatStyle.dateTime.hour().minute() : Date.FormatStyle.dateTime.month().day().hour().minute()) + (lang == .en ? "" : " 截止") }
+        let until = poll.deadline.map { (deadline: Date) -> String in
+            let style: Date.FormatStyle = Calendar.current.isDateInToday(deadline) ? .dateTime.hour().minute() : .dateTime.month().day().hour().minute()
+            let time = deadline.formatted(style)
+            return lang == .en ? "Closes \(time)" : "\(time) 截止"
+        }
         let parts = [voted ? count : nil, until].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

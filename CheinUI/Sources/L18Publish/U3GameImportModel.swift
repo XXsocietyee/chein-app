@@ -254,7 +254,7 @@ enum U3GameImportCopy {
     static let scan = CheinCopy(zh: "扫二维码", en: "Scan a QR code")
     static let file = CheinCopy(zh: "选择文件", en: "Choose a file")
     static let rights = CheinCopy(zh: "只能导入你有权发布的游戏", en: "Only import games you have the rights to")
-    static let app = CheinCopy(zh: "城瘾", en: "城瘾")
+    static let app = CheinCopy(zh: "城瘾", en: "Chein")
     static let linkField = CheinCopy(zh: "游戏链接", en: "Game link")
     static let notLink = CheinCopy(zh: "这不像是一个链接", en: "That doesn't look like a link")
     static let read = CheinCopy(zh: "读取", en: "Read")

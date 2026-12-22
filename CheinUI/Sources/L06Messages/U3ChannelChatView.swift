@@ -265,7 +265,7 @@ struct U3ChannelChatView: View {
             if var poll = U3ChannelChatPoll.closedSample() {
                 poll.after = model.messages.last?.id
                 polls = [poll]
-                model.messages.append(L06Bubble(id: "u3-poll-end", author: "lin", kind: .system, text: CheinCopy(zh: "林野结束了投票", en: "林野 ended the poll")))
+                model.messages.append(L06Bubble(id: "u3-poll-end", author: "lin", kind: .system, text: CheinCopy(zh: "林野结束了投票", en: "Lin Ye ended the poll")))
                 model.messages.append(L06Bubble(id: "u3-poll-after", author: "host", kind: .text, text: CheinCopy(zh: "那就生煎，走完直接去", en: "Pan-fried buns it is, straight after")))
             }
         default:
