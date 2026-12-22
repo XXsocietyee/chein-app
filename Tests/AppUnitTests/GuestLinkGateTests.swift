@@ -92,4 +92,21 @@ import CheinRoute
         XCTAssertFalse(SessionMessagingHome.showsMoreMenu(signedIn: false))
         XCTAssertTrue(SessionMessagingHome.showsMoreMenu(signedIn: true))
     }
+
+    // MARK: QA-313
+
+    func testSearchMapOpensOnTheHomeCityCentre() throws {
+        let area = try XCTUnwrap(SearchMapStartArea.resolve(homeCity: "北京", roamArea: nil))
+        XCTAssertEqual(area.label, "北京")
+        XCTAssertEqual(area.coordinate, HomeCityCentre.coordinate(for: "北京"))
+    }
+
+    func testSearchMapFallsBackToTheRoamAreaThenShanghai() throws {
+        let roam = RoamSearchArea(coordinate: try XCTUnwrap(RoamCoordinate(latitude: 30.27, longitude: 120.15)), label: "西湖")
+        XCTAssertEqual(SearchMapStartArea.resolve(homeCity: nil, roamArea: roam), roam)
+        XCTAssertEqual(SearchMapStartArea.resolve(homeCity: "不存在的城市", roamArea: roam), roam)
+        let fallback = try XCTUnwrap(SearchMapStartArea.resolve(homeCity: "  ", roamArea: nil))
+        XCTAssertEqual(fallback.label, "上海")
+        XCTAssertEqual(fallback.coordinate, HomeCityCentre.coordinate(for: "上海"))
+    }
 }

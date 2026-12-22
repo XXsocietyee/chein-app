@@ -971,6 +971,15 @@
       "deletion": "Removed with the app; overwritten by the next manual pick"
     },
     {
+      "file": "App/SearchMapStartArea.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Reads (never writes) the 首页 city label (key homeIndex.manualCity) to centre the search map on that city's public centre; no device location",
+      "retention": "n/a (reads the SessionHomeFeedView / CheinUI home key)",
+      "deletion": "n/a (no own key)"
+    },
+    {
       "file": "App/TemplateAuthoringView.swift",
       "kinds": [
         "userDefaults"

@@ -698,7 +698,10 @@ import SwiftUI
             // PC-A-3-2: the MP keyword / filters run the search at once.
             SessionLinkedSearchView(initialQuery: MPSearchLinkQuery.query(query), onSignIn: signIn).environmentObject(session)
         case "pages/searchmap/index":
-            SessionLinkedSearchView(initialQuery: MPSearchLinkQuery.mapQuery(query["params"]), startsOnMap: true, onSignIn: signIn).environmentObject(session)
+            // QA-313: opens centred on the 首页 city (no 请先选择搜索中心, no typed coordinates, no GPS).
+            SessionLinkedSearchView(initialQuery: MPSearchLinkQuery.mapQuery(query["params"]), startsOnMap: true,
+                                    initialArea: SearchMapStartArea.resolve(homeCity: SearchMapStartArea.storedHomeCity(), roamArea: session.roamArea),
+                                    onSignIn: signIn).environmentObject(session)
         // Parity X2 / batch A #10 / batch D #6: merchant and coop MP paths open their native screens instead of
         // 该页面暂未开放 (query-free forms; the link rules still reject unknown keys).
         case "pages/merchant/profile/index":
