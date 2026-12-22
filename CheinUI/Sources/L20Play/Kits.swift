@@ -2352,7 +2352,7 @@ struct CoinKit: View {
 struct KitSquare: ViewModifier {
     let on: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
         if on {
             content.aspectRatio(1, contentMode: .fit)
         } else {
