@@ -285,6 +285,46 @@ class Check(unittest.TestCase):
         self.assertEqual(self.errors(self.make(self.SERVED, app=app, baseline=3)), [])
         self.assertEqual(self.errors(self.make(self.SERVED, app=app, baseline=5)), [])
 
+    CAPABILITY = '''
+public enum ChinaReviewedRouteCapability {
+    public static let backendAbsentGrantPaths: Set<String> = [
+        "/api/family/", "/api/one/{}/thing"
+    ]
+    static let marks: [String: ChinaReviewedRouteMark] = [
+        "/api/gone": .missing, // no controller
+        "/api/family/kept": .liveInProduction,
+    ]
+}
+'''
+
+    def refused_tree(self, app, known=None):
+        root = self.make(self.SERVED, app=app, baseline=50)
+        (root / check.CAPABILITY).write_text(self.CAPABILITY)
+        if known is not None:
+            (root / check.KNOWN_REFUSED).write_text(json.dumps(known))
+        return root
+
+    def test_a_shipped_call_the_release_table_refuses_must_be_known(self):
+        app = 'let a = "api/gone"\nlet b = "api/family/x/y"\nlet c = "api/one/\\(id)/thing"\nlet d = "api/family/kept"\n'
+        errors = self.errors(self.refused_tree(app))
+        for path in ('/api/gone', '/api/family/x/y', '/api/one/{}/thing'):
+            self.assertTrue(any('Release route table refuses' in e and path in e for e in errors), (path, errors))
+        self.assertFalse(any('/api/family/kept' in e for e in errors), errors)
+        known = {p: ['App/Feature.swift'] for p in ('/api/gone', '/api/family/x/y', '/api/one/{}/thing')}
+        self.assertEqual(self.errors(self.refused_tree(app, known)), [])
+        # DEBUG-only code is not a shipped call.
+        debug = '#if DEBUG\nlet a = "api/gone"\n#endif\n'
+        self.assertEqual(self.errors(self.refused_tree(debug, {})), [])
+
+    def test_the_known_refused_list_may_only_get_shorter(self):
+        known = {'/api/gone': ['App/Feature.swift']}
+        errors = self.errors(self.refused_tree('let a = 1\n', known))
+        self.assertTrue(any('no longer a refused Release call' in e for e in errors), errors)
+        root = self.refused_tree('let a = "api/gone"\n', {})
+        self.assertTrue(self.errors(root))
+        check.run(root, update_known=True)
+        self.assertEqual(json.loads((root / check.KNOWN_REFUSED).read_text()), known)
+
     def test_the_server_file_holds_nothing_else(self):
         errors = self.errors(self.make(self.SERVED, extra_json={'host': 'example.invalid'}))
         self.assertTrue(any('expected exactly' in e for e in errors), errors)

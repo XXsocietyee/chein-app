@@ -82,8 +82,9 @@ public enum ReleaseReviewedRouteAdmission {
         "POST /api/merchant/npc/voice/status",
         "POST /api/merchant/city-node/list",
         "POST /api/merchant/predict/inbox",
-        // QA-175 game import (ApiExternalGameController @RequestMapping("/api/external-game")). Monetization stays NONE
-        // (`ReviewedProductionFormMutationRoute.admitsExternalGame`); catalog/{gameId} detail and package use the owner grant.
+        // QA-175 game import (ApiExternalGameController @RequestMapping("/api/external-game")). These exact routes skip
+        // `ReviewedProductionFormMutationRoute.admitsExternalGame`, so the server and the import form decide monetization,
+        // not that gate. catalog/{gameId} detail and package use the owner grant.
         "POST /api/external-game/submissions",
         "GET /api/external-game/submissions/mine",
         "GET /api/external-game/submissions/{}",
@@ -145,13 +146,15 @@ public enum ReleaseReviewedRouteAdmission {
 
     /// The viewer role the composition must hold for `request` in Release (it also needs the reviewed production gates,
     /// player writes on, and a complete signed-in viewer): the merchant workbench reads need a merchant viewer, every
-    /// other route a player, club or merchant viewer. The TEST-host admission never had this check.
+    /// other route a player, club or merchant viewer. `api/merchant/access/me` asks "what may I do for this shop?" and
+    /// the server answers for every member, so a player or club account that checks tickets for a shop
+    /// (`.directVerification`) reaches it too (review of #823).
     public static func admitsViewer(role: String?, request: URLRequest, baseURL: URL) -> Bool {
         guard let role, ["player", "club", "merchant"].contains(role), let url = request.url else { return false }
         let base = baseURL.path.hasSuffix("/") ? String(baseURL.path.dropLast()) : baseURL.path
         guard url.path.hasPrefix(base + "/") else { return false }
         let relative = String(url.path.dropFirst(base.count + 1))
-        return !relative.hasPrefix("api/merchant/") || role == "merchant"
+        return !relative.hasPrefix("api/merchant/") || relative == "api/merchant/access/me" || role == "merchant"
     }
 
     /// The request as the app sends it against the API base. Needs a non-empty Authorization header; the composition

@@ -17,7 +17,12 @@ Fails when
   3. a TEST-only route is named by code that ships in Release (App, Core, CheinUI/Sources outside `#if DEBUG`, and not
      in the Release `EXCLUDED_SOURCE_FILE_NAMES`),
      outside the route tables, and is not on the allow list (or an allow-list entry is no longer needed);
-  4. the number of app route literals master does not serve is above the baseline (it may only go down).
+  4. code that ships in Release names a route the Release route table refuses (a `.missing` row or a
+     `backendAbsentGrantPaths` row in Core/ChinaReviewedRouteCapability.swift) and that route and file are not in
+     release-refused-known.json; or a known entry is gone (the list may only get shorter: remove it);
+  5. the number of app route literals master does not serve is above the baseline (it may only go down).
+
+`--update-known` rewrites release-refused-known.json from the current tree; use it only to drop entries.
 """
 import argparse
 import json
@@ -30,6 +35,8 @@ CHECKS = 'Tests/ContractChecks'
 SERVER = f'{CHECKS}/server-routes-master.json'
 ALLOWLIST = f'{CHECKS}/release-routes-allowlist.json'
 BASELINE = f'{CHECKS}/release-routes-baseline.json'
+KNOWN_REFUSED = f'{CHECKS}/release-refused-known.json'
+CAPABILITY = 'Core/ChinaReviewedRouteCapability.swift'
 TEST_ONLY = 'Core/TestHostOnlyRouteAdmission.swift'
 REVIEWED = 'Core/ReleaseReviewedRouteAdmission.swift'
 RELEASE_DIRS = ('App', 'Core', 'CheinUI/Sources')
@@ -207,7 +214,32 @@ def reviewed_routes(root):
     return routes
 
 
-def run(root, update_baseline=False, list_missing=False):
+class RefusedTable:
+    """`ChinaReviewedRouteCapability.isBackendMissing`: an exact `.missing` row, else (unless the exact row is live) a
+    `.missing` or `backendAbsentGrantPaths` row where `{}` matches one segment and a trailing `/` covers every child."""
+    def __init__(self, text):
+        self.marks = dict(re.findall(r'^\s*"(/api/[^"]*)": \.(liveInProduction|missing|newBackendOnly)', text, re.M))
+        block = re.search(r'backendAbsentGrantPaths: Set<String> = \[(.*?)\n    \]', text, re.S)
+        absent = re.findall(r'"([^"]+)"', strip_comments(block.group(1))) if block else []
+        self.patterns = []
+        for key in [k for k, v in self.marks.items() if v == 'missing'] + sorted(absent):
+            prefix = len(key) > 1 and key.endswith('/')
+            self.patterns.append(((key[:-1] if prefix else key).split('/'), prefix))
+
+    def refuses(self, path):
+        if self.marks.get(path) == 'missing':
+            return True
+        if self.marks.get(path) == 'liveInProduction':
+            return False
+        parts = path.split('/')
+        for segments, prefix in self.patterns:
+            if (len(parts) > len(segments)) if prefix else (len(parts) == len(segments)):
+                if all(a == '{}' or a == b for a, b in zip(segments, parts)):
+                    return True
+        return False
+
+
+def run(root, update_baseline=False, list_missing=False, update_known=False):
     root = pathlib.Path(root)
     errors = []
     data = json.loads((root / SERVER).read_text())
@@ -229,6 +261,8 @@ def run(root, update_baseline=False, list_missing=False):
     allow = json.loads((root / ALLOWLIST).read_text())
     test_paths = {path for _, path in test_only_routes(root)}
     users = {}
+    refused_users = {}
+    table = RefusedTable((root / CAPABILITY).read_text()) if (root / CAPABILITY).exists() else None
     not_served = {}
     excluded = release_excluded_names(root)
     for file in swift_files(root):
@@ -238,6 +272,8 @@ def run(root, update_baseline=False, list_missing=False):
         for path, line in route_literals(shipped):
             if path in test_paths and rel not in ROUTE_TABLES:
                 users.setdefault(path, set()).add(rel)
+            elif table and rel not in ROUTE_TABLES and table.refuses(path):
+                refused_users.setdefault(path, set()).add(rel)
         for path, line in route_literals(text):
             if not server.methods(path):
                 not_served.setdefault(path, []).append(f'{rel}:{line}')
@@ -254,6 +290,21 @@ def run(root, update_baseline=False, list_missing=False):
         errors.append(f'{ALLOWLIST}: {path} is no longer named by Release code (or no longer TEST-only); remove it')
 
     # 4
+    known_file = root / KNOWN_REFUSED
+    if update_known:
+        known_file.write_text(json.dumps({p: sorted(f) for p, f in sorted(refused_users.items())}, indent=1) + '\n')
+    known = json.loads(known_file.read_text()) if known_file.exists() else {}
+    for path, files in sorted(refused_users.items()):
+        extra = files - set(known.get(path, []))
+        if extra:
+            errors.append(f'Release code {sorted(extra)} names {path}, which the Release route table refuses; '
+                          f'not in {KNOWN_REFUSED} (the list may only get shorter)')
+    for path, files in sorted(known.items()):
+        gone = set(files) - refused_users.get(path, set())
+        if gone:
+            errors.append(f'{KNOWN_REFUSED}: {path} in {sorted(gone)} is no longer a refused Release call; remove it')
+
+    # 5
     count = len(not_served)
     baseline_file = root / BASELINE
     baseline = json.loads(baseline_file.read_text())['app_route_literals_not_on_master'] if baseline_file.exists() else None
@@ -276,8 +327,9 @@ def main(argv=None):
     parser.add_argument('--root', default=str(ROOT))
     parser.add_argument('--update-baseline', action='store_true')
     parser.add_argument('--list-missing', action='store_true')
+    parser.add_argument('--update-known', action='store_true')
     args = parser.parse_args(argv)
-    errors, count, baseline = run(args.root, args.update_baseline, args.list_missing)
+    errors, count, baseline = run(args.root, args.update_baseline, args.list_missing, args.update_known)
     for error in errors:
         print('FAIL:', error)
     if not errors:

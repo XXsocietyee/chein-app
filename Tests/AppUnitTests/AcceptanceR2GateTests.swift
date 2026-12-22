@@ -206,6 +206,12 @@ import Core
             _ = try await transport.send(try reviewedRequest(entry, token: Self.token))
         }
         XCTAssertEqual(wire.requests.count, entries.count)
+        // Review of #823: a club or player account that checks tickets for a shop asks the shop access question too.
+        for role in ["player", "club"] {
+            transport.current = { .init(epoch: 1, accountID: 7, role: role, token: Self.token, viewerRevision: 1) }
+            _ = try await transport.send(try reviewedRequest("POST /api/merchant/access/me", token: Self.token))
+        }
+        XCTAssertEqual(wire.requests.count, entries.count + 2)
         transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
         do {
             _ = try await transport.send(try reviewedRequest("POST /api/im/send", token: "someone-else"))
@@ -216,13 +222,36 @@ import Core
             _ = try await transport.send(try reviewedRequest("POST /api/im/send", token: nil))
             XCTFail("a guest has no signed-in route")
         } catch {}
-        XCTAssertEqual(wire.requests.count, entries.count)
+        XCTAssertEqual(wire.requests.count, entries.count + 2)
         // What chengyin master does not serve stays closed without the TEST host.
         transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
         for path in TestHostOnlyRouteAdmission.rawPaths {
             do { _ = try await transport.send(try reviewedRequest("POST " + path, token: Self.token)); XCTFail(path) } catch {}
         }
-        XCTAssertEqual(wire.requests.count, entries.count)
+        XCTAssertEqual(wire.requests.count, entries.count + 2)
+    }
+
+    /// Review of #823: a transport cut down to one task (here the merchant overview) never sends a release-reviewed route.
+    func testANarrowedMerchantOverviewTransportRefusesTheReleaseReviewedRoutes() async throws {
+        TestHostOnlyRouteAdmission.testHostActive = false
+        let wire = Wire()
+        let root = try shippedChinaComposition(wire: wire)
+        let transport = root.transport()
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
+        let context = RuntimeDependencyContext(market: .china, baseURL: base, role: "player",
+            session: try PlayExperienceSession(accountID: 7, epoch: 1, namespace: root.reviewed?.storageScope.service ?? "unconfigured",
+                token: Self.token, role: "player"))
+        let narrowed = transport.scopedForMerchantOverview(approval: try .init(market: .china, baseURL: base,
+            namespace: root.reviewed?.storageScope.service ?? "unconfigured", accountID: 7), context: context, approved: { true })
+        narrowed.current = transport.current
+        for entry in ["POST /api/im/send", "POST /api/user/update", "GET /api/v1/community/feeds/LATEST"] {
+            do { _ = try await narrowed.send(try reviewedRequest(entry, token: Self.token)); XCTFail(entry) } catch {}
+        }
+        XCTAssertTrue(wire.requests.isEmpty)
+        // The same request on the full transport goes out.
+        _ = try await transport.send(try reviewedRequest("POST /api/im/send", token: Self.token))
+        XCTAssertEqual(wire.requests.count, 1)
     }
 
     // MARK: F-16 merchant workbench reads

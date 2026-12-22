@@ -109,6 +109,13 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsViewer(role: "merchant", request: dashboard, baseURL: base))
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsViewer(role: "player", request: dashboard, baseURL: base))
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsViewer(role: nil, request: dashboard, baseURL: base))
+        // Review of #823: the shop access question is open to every signed-in role (ticket checking for a shop).
+        let access = try request("POST /api/merchant/access/me")
+        for role in ["player", "club", "merchant"] {
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsViewer(role: role, request: access, baseURL: base), role)
+        }
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsViewer(role: nil, request: access, baseURL: base))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsViewer(role: "player", request: try request("POST /api/merchant/access/me/extra"), baseURL: base))
         let send = try request("POST /api/im/send")
         for role in ["player", "club", "merchant"] {
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsViewer(role: role, request: send, baseURL: base), role)
