@@ -121,6 +121,8 @@ struct U3TopicRecordsScript: Sendable {
     let source: U3TopicRecordsSource
     /// Previews of the loading state stay on the skeleton.
     private let frozen: Bool
+    /// Raised by `reload()`: an answer to a read started before it (the previous account's) is dropped.
+    private var epoch = 0
 
     init(topicID: Int, source: U3TopicRecordsSource, frozen: Bool = false) {
         self.topicID = topicID
@@ -139,9 +141,11 @@ struct U3TopicRecordsScript: Sendable {
     func reload() async {
         guard topicID > 0, !frozen else { return }
         if case .unavailable = source { return }
+        epoch += 1
         list = U3TopicRecordsList()
         offline = false
         moreFailed = false
+        loadingMore = false
         phase = .loading
         await loadFirst()
     }
@@ -153,8 +157,10 @@ struct U3TopicRecordsScript: Sendable {
 
     /// Pull to refresh: the first page again; on failure the loaded runs stay.
     func refresh() async {
+        let started = epoch
         do {
             let page = try await source.history(topicID: topicID, before: nil)
+            guard started == epoch else { return }
             var fresh = U3TopicRecordsList()
             fresh.apply(page)
             list = fresh
@@ -164,6 +170,7 @@ struct U3TopicRecordsScript: Sendable {
         } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
+            guard started == epoch else { return }
             take(U3TopicRecordsSource.failure(error), first: list.isEmpty)
         }
     }
@@ -175,23 +182,28 @@ struct U3TopicRecordsScript: Sendable {
 
     func loadMore() async {
         guard list.canLoadMore, !loadingMore, !offline else { return }
+        let started = epoch
         loadingMore = true
         moreFailed = false
-        defer { loadingMore = false }
+        defer { if started == epoch { loadingMore = false } }
         do {
             let page = try await source.history(topicID: topicID, before: list.cursor)
+            guard started == epoch else { return }
             list.apply(page)
         } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
+            guard started == epoch else { return }
             take(U3TopicRecordsSource.failure(error), first: false)
         }
     }
 
     private func loadFirst() async {
         guard topicID > 0 else { phase = .unavailable; return }
+        let started = epoch
         do {
             let page = try await source.history(topicID: topicID, before: nil)
+            guard started == epoch else { return }
             var fresh = U3TopicRecordsList()
             fresh.apply(page)
             list = fresh
@@ -200,6 +212,7 @@ struct U3TopicRecordsScript: Sendable {
         } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
+            guard started == epoch else { return }
             take(U3TopicRecordsSource.failure(error), first: true)
         }
     }
@@ -248,6 +261,8 @@ struct U3TopicRecordsScript: Sendable {
     let sessionID: Int
     let source: U3TopicRecordsSource
     private let frozen: Bool
+    /// Raised by every `load()`: only the newest read (the current account's) may fill the page.
+    private var epoch = 0
 
     init(topicID: Int, sessionID: Int, source: U3TopicRecordsSource, frozen: Bool = false) {
         self.topicID = topicID
@@ -267,15 +282,20 @@ struct U3TopicRecordsScript: Sendable {
         guard sessionID > 0 else { phase = .unavailable; return }
         if case .unavailable = source { phase = .unavailable; return }
         guard !frozen else { return }
+        epoch += 1
+        let started = epoch
         phase = .loading
         card = nil
         replay = .hidden
         do {
-            card = try await source.card(sessionID: sessionID)
+            let value = try await source.card(sessionID: sessionID)
+            guard started == epoch else { return }
+            card = value
             phase = .loaded
         } catch where U3TopicRecordsSource.isCancellation(error) {
             return
         } catch {
+            guard started == epoch else { return }
             switch U3TopicRecordsSource.failure(error) {
             case .signedOut: phase = .signedOut
             case .unavailable: phase = .unavailable
@@ -283,7 +303,9 @@ struct U3TopicRecordsScript: Sendable {
             }
             return
         }
-        if topicID > 0, await source.replayAllowed(topicID: topicID, sessionID: sessionID) { replay = .ready }
+        guard topicID > 0 else { return }
+        let allowed = await source.replayAllowed(topicID: topicID, sessionID: sessionID)
+        if allowed, started == epoch { replay = .ready }
     }
 
     /// The server's replay. True → open the game.
