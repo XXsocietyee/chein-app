@@ -44,6 +44,7 @@
         "Adapt6PublisherCancelTests",
         "AppCompositionRootTests",
         "AppSecKeychainClearTests",
+        "AppSessionPhoneLinkTests",
         "AppStoreSubmissionReadinessSectionViewTests",
         "ApprovedReleaseAuthorPresentationTests",
         "ApprovedReleaseCompositionTests",
