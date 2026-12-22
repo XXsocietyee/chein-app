@@ -184,6 +184,9 @@ public enum CheinApp {
         }
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinGameReportEntry.sheet = { pageID, lang in L19GameReport.sheet(pageID: pageID, lang: lang) } // G6
+        #if DEBUG
+        CheinPhoneLinkSample.form = L01PhoneLinkSampleHost.form
+        #endif
         CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
