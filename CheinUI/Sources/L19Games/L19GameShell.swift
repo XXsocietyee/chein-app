@@ -137,13 +137,10 @@ struct L19GameShell: View {
         #endif
     }
 
-    /// Room for the navigation bar above a page that draws its own first row there: both maps their first counter, 城市定向 its
-    /// title row with sound, music and the bag. Under the bar that row is dimmed.
+    /// Both maps draw their name and first counter where the back button is, so they start below it. 城市定向 fills the screen as
+    /// in the approved page: its title row is made for a back button at its left.
     private var barInset: CGFloat {
-        switch model.pageID {
-        case "city-fog", "monopoly": return CheinHit.minimum + CheinRadius.s
-        default: return CheinCityShellRules.hosts(model.pageID) ? CheinHit.minimum + CheinRadius.s : 0
-        }
+        model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0
     }
 
     private var frame: some View {
@@ -151,7 +148,8 @@ struct L19GameShell: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .cheinGround(.settings)
             .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
-                                  asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
+                                  asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav),
+                                  showsBack: true))
             // zzz-1219c-play-menu.js: team-pos / board / station open their sheet on arrival (the 队伍 sheet owns the rest).
             .task(id: model.state) { model.openPlayMenuState() }
             // A game that gave up must not keep the next game of the same shell on the "missing" page.
@@ -175,6 +173,8 @@ struct L19GameShell: View {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID), !gaveUp {
+                // Behind the status bar: the games' own black, so no strip shows above the maps.
+                Color.black.ignoresSafeArea()
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
                           onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID,
                           pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
@@ -216,8 +216,6 @@ struct L19GameShell: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.leading, CheinRadius.s)
-                    // 城市定向: below the game's own title row.
-                    .padding(.top, CheinCityShellRules.hosts(model.pageID) ? barInset : 0)
                     .allowsHitTesting(false)
             }
         }
@@ -481,6 +479,8 @@ private struct L19WebBox: UIViewRepresentable {
         web.backgroundColor = .black
         web.scrollView.backgroundColor = .black
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        // The bar would dim the game's own first row (title, sound, music, bag).
+        if #available(iOS 26.0, *) { web.scrollView.topEdgeEffect.isHidden = true }
         // the iframe never rubber-bands; the games scroll their own panels
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false

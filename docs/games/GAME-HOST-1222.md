@@ -115,6 +115,8 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 - The channel hears "game opened" and "game closed" from `L19CityVisitMark`, not from onAppear / onDisappear: the full page may
   count as the button disappearing, and leaving the game ends the player's open invites on the server.
 - An arriving invite is drawn under the bar over the game (`L19CityInviteNotice`).
-- The game starts below the bar, like Monopoly and Mist: under the bar its own title row was dimmed.
+- The frame is the approved page (`proto/pages/core/zz-games.js`): the game fills the screen and one round back button lies over
+  it. The bar's dimming is off, so the game's own title row stays clear. Monopoly and Mist start below the button, because it
+  would cover their name and first counter.
 - To check on an iPhone: the game is not reloaded when the page opens and closes, sound stops and returns, an invite that was sent
-  stays open while the page is open, the title row is free of the bar.
+  stays open while the page is open, the buttons in the title row react.

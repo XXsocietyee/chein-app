@@ -464,6 +464,8 @@ struct L19RunClose: ViewModifier {
     var message: CheinCopy?
     /// G3: false for a city game that pauses on close (L19GameKeep.asksBeforeClose): nothing is lost, so no question.
     var asks = true
+    /// The city games: the approved page (zz-games.js, `.gm-back`) has a round back button, not an X.
+    var showsBack = false
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @State private var asking = false
@@ -485,9 +487,12 @@ struct L19RunClose: ViewModifier {
     }
 
     /// The reference's glass back circle is ink, not the accent: the system Close keeps its glass, tinted ink.
+    /// The system's own back button is not used over a game: its swipe would close the game when a map is dragged.
     @ViewBuilder private var close: some View {
         Group {
-            if #available(iOS 26.0, macOS 26.0, *) {
+            if showsBack {
+                Button { ask() } label: { Label(L19Copy.back.text(lang), systemImage: "chevron.backward").labelStyle(.iconOnly) }
+            } else if #available(iOS 26.0, macOS 26.0, *) {
                 Button(role: .close) { ask() }
             } else {
                 Button(L19Copy.close.text(lang)) { ask() }

@@ -92,11 +92,18 @@ class CityShell(unittest.TestCase):
         self.assertIn('gameClosed()', body(ios, 'static func dismantleUIView('))
         self.assertNotIn('gameClosed', body(code(BUTTON), 'struct L19CityChannelButton: View'))
 
-    def test_the_games_own_first_row_stays_below_the_bar(self):
-        inset = body(code(SHELL), 'private var barInset: CGFloat')
-        self.assertIn('CheinCityShellRules.hosts(model.pageID) ? CheinHit.minimum + CheinRadius.s : 0', inset)
-        self.assertIn('case "city-fog", "monopoly": return CheinHit.minimum + CheinRadius.s', inset)
-        self.assertEqual(code(SHELL).count('.padding(.top, barInset)'), 1)
+    def test_the_frame_is_the_approved_one(self):
+        # proto/pages/core/zz-games.js: the game fills the screen, with one round back button over it
+        shell = code(SHELL)
+        inset = body(shell, 'private var barInset: CGFloat')
+        self.assertIn('model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0', inset)
+        self.assertEqual(shell.count('.padding(.top, barInset)'), 1)
+        self.assertIn('web.scrollView.topEdgeEffect.isHidden = true', shell)
+        self.assertIn('showsBack: true', body(shell, 'private var frame: some View'))
+        close = body(code('CheinUI/Sources/L19Games/L19Chrome.swift'), 'struct L19RunClose: ViewModifier')
+        self.assertIn('systemImage: "chevron.backward"', close)
+        # the system's back swipe would close the game when a map is dragged
+        self.assertIn('.navigationBarBackButtonHidden(running)', close)
 
     def test_the_close_rules_survive(self):
         shell = code(SHELL)
