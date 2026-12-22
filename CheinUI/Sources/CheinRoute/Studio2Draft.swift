@@ -55,12 +55,48 @@ public enum Studio2Block: Codable, Equatable, Sendable {
     case text(Studio2Paragraph)
     /// The story continues only after the player reaches the chapter's place.
     case placeGate
+    /// Read only (older drafts); new chapters use `.game`.
     case puzzle(Studio2Puzzle)
     case fork([Studio2Choice])
     case dialogue(speaker: String, line: String)
     case clue(title: String, body: String)
     /// File name inside the draft's own media folder.
     case image(file: String, caption: String)
+    /// A gameplay template the chapter uses. Templates are made in the games section; a story only refers to one.
+    case game(Studio2GameRef)
+}
+
+/// A chapter's reference to a gameplay template, with what its card shows. The template itself is never edited
+/// inside a story.
+public struct Studio2GameRef: Codable, Equatable, Hashable, Sendable {
+    public enum Status: String, Codable, Sendable, CaseIterable {
+        /// Approved and usable.
+        case ready
+        /// Saved by its author, not sent for review yet (草稿).
+        case draft
+        /// Sent for review (审核中).
+        case review
+    }
+
+    /// The server's template id.
+    public var templateID: Int
+    public var title: String
+    /// Picture URL, nil when the template has none.
+    public var cover: String?
+    /// `2–4 人` as the server gives it, nil when unknown.
+    public var players: String?
+    /// Typical length, nil when unknown.
+    public var minutes: Int?
+    public var status: Status
+
+    public init(templateID: Int, title: String, cover: String? = nil, players: String? = nil, minutes: Int? = nil, status: Status = .ready) {
+        self.templateID = templateID
+        self.title = title
+        self.cover = cover
+        self.players = players
+        self.minutes = minutes
+        self.status = status
+    }
 }
 
 public struct Studio2Paragraph: Codable, Equatable, Sendable {
@@ -91,6 +127,8 @@ public struct Studio2Run: Codable, Equatable, Sendable {
     }
 }
 
+/// Read only: drafts saved before 22 Dec may still hold a puzzle. Nothing writes one any more (a story picks a
+/// gameplay template instead, `Studio2Block.game`).
 public struct Studio2Puzzle: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable, CaseIterable {
         case text, choice, photo, scan
