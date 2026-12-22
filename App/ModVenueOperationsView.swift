@@ -46,7 +46,7 @@ import CoreImage.CIFilterBuiltins
                     .foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                CYPillButton(verbatim: t("只读刷新及查询原请求", "Refresh and read original receipt"), style: (reviewShown || retryShown) ? .secondary : .primary, systemImage: "arrow.clockwise") {
+                CYPillButton(verbatim: t("刷新并查询结果", "Refresh and check result"), style: (reviewShown || retryShown) ? .secondary : .primary, systemImage: "arrow.clockwise") {
                     clearReview(); run { await model.load() }
                 }
                 .disabled(model.busy || !model.isCurrent)
@@ -84,7 +84,7 @@ import CoreImage.CIFilterBuiltins
                         .foregroundStyle(CYColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if model.originalUnknown {
-                        Text(t("本次原请求回读未确认；下方已知回执仅为历史，不能以当前同意替代。", "The original reread is unconfirmed. Any saved receipt below is historical; current consent cannot replace it."))
+                        Text(t("本次查询未确认结果；下方为之前的结果，不能以当前同意替代。", "This check didn't confirm the result. The result below is from before; current consent can't replace it."))
                             .cyText(.bodyCompact)
                             .foregroundStyle(CYColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -104,22 +104,22 @@ import CoreImage.CIFilterBuiltins
                                 .foregroundStyle(CYColor.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(t("回执不代表发布、启用或现场通关。", "A receipt does not publish, enable, or complete venue play."))
+                        Text(t("此结果不代表发布、启用或现场通关。", "This result doesn't publish, enable, or complete venue play."))
                             .cyText(.meta)
                             .foregroundStyle(CYColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text(t("UNKNOWN：原请求已持久保留，不会自动重发或删除。", "UNKNOWN: the exact request is durably retained, never automatically resent or deleted."))
+                        Text(t("结果待确认：请求已保留，不会自动重复提交或删除。", "Not confirmed yet: the request is kept and never resent or deleted automatically."))
                             .cyText(.body)
                             .foregroundStyle(CYColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        CYPillButton(verbatim: t("明确重试同一请求", "Retry the exact original request"), style: reviewShown ? .secondary : .primary, systemImage: "arrow.clockwise") {
+                        CYPillButton(verbatim: t("重新提交", "Submit again"), style: reviewShown ? .secondary : .primary, systemImage: "arrow.clockwise") {
                             run { await model.retryExact() }
                         }
                         .disabled(!model.canRetryExact)
                         .e1ActionRow()
                     }
-                } header: { venueHeader(t("原请求回执", "Original request receipt")) }
+                } header: { venueHeader(t("请求结果", "Request result")) }
             }
             if let w = model.workspace {
                 Section {

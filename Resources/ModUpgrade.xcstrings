@@ -582,13 +582,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求 ID"
+            "value": "编号"
           }
         }
       }
@@ -598,13 +598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue / read original upgrade receipt"
+            "value": "Continue / check upgrade result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续 / 读取原升级回执"
+            "value": "继续 / 查询升级结果"
           }
         }
       }
@@ -614,13 +614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue the same saved selection and original request. Unknown outcomes do not create another request. The old draft remains unchanged."
+            "value": "Continues with the same saved selection and request. While it isn't confirmed, no new request is created. The old draft stays unchanged."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续同一已保存选择与原请求。结果未知时不会创建另一个请求，旧草稿保持不变。"
+            "value": "继续使用已保存的选择与请求。结果待确认时不会创建新请求，旧草稿保持不变。"
           }
         }
       }
@@ -710,13 +710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify canceled / failed original and choose again"
+            "value": "Confirm it was canceled or failed, then choose again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核验原请求已取消 / 失败后重新选择"
+            "value": "确认已取消或失败后重新选择"
           }
         }
       }
@@ -726,13 +726,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is still prepared or has installed successfully. Continue its original receipt; only canceled or failed requests can be cleared here."
+            "value": "The request is still being prepared or was installed. Keep checking its result; only canceled or failed requests can be cleared here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求仍在准备中或已成功安装。请继续查看原回执；这里只能清理已取消或失败的请求。"
+            "value": "请求仍在准备中或已安装成功。请继续查看结果；这里只能清理已取消或失败的请求。"
           }
         }
       }

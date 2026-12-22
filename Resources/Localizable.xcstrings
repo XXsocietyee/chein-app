@@ -187771,7 +187771,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完整冻结条款比较暂不可知。旧响应或旧记录没有这些详情，不代表权益相同或全权；不能据此确认新的升级。已存在的原请求仍可只读恢复。"
+            "value": "完整条款比较暂不可用。旧记录没有这些详情，不代表权益相同或全权；不能据此确认新的升级。已有的请求仍可查看。"
           }
         }
       }
@@ -415417,13 +415417,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The full comparison for a single version exceeds what can be saved; terms were not truncated and no difference is falsely claimed. This upgrade cannot be confirmed now, and the original selection and request are kept."
+            "value": "The full comparison for this version is too large to save. Terms weren't cut, and no difference is assumed. This upgrade can't be confirmed now; your earlier selection and request are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "单个版本的完整比较超出可保存范围，未截断条款或冒认无差异；当前无法确认此升级，原选择与原请求仍保留。"
+            "value": "单个版本的完整比较过大，无法保存；条款未被截断，也不视为无差异。当前无法确认此升级，之前的选择与请求仍保留。"
           }
         }
       }
@@ -425379,13 +425379,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the comparison saved at the original selection, not current authorization or proof of a successful install. Continuing uses only the original selection and original request."
+            "value": "This is the comparison saved when you chose, not current authorization or proof of a successful install. Continuing uses only that selection and request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里是原选择时保存的比较，不是当前授权或安装成功证明。继续只使用原选择与原请求。"
+            "value": "这里是选择时保存的比较，不代表当前授权或安装成功。继续时只使用当时的选择与请求。"
           }
         }
       }

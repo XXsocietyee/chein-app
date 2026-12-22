@@ -373,13 +373,13 @@ import SwiftUI
             if controller.busy { CYSkeleton(label: "cy.state.loading") }
             if controller.messageKey == "error.readCapacity" {
                 CYNoteBanner(text: Text(verbatim: phrase(
-                    "原选项或安装历史尚未完整读取，超过本次安全读取容量。不能据此认定没有在途请求或新建安装；原请求和回执保留，请重试原回查。",
-                    "The original options or history exceeded the safe read capacity and are incomplete. No absence of pending requests is assumed and no new installation is enabled. Original requests and receipts are retained.")),
+                    "选项或安装历史过多，未能完整加载。这不代表没有进行中的请求，也不会开放新的安装；请求和结果均已保留，请重新查询。",
+                    "The options or installation history are too long to load completely. That doesn't mean nothing is in progress, and no new installation is opened. Requests and results are kept; check again.")),
                     symbol: "exclamationmark.triangle", tone: .warning)
             } else if controller.messageKey == "originalRecovered" {
                 CYNoteBanner(text: Text(verbatim: phrase(
-                    "已找到并恢复原在途安装请求；没有创建新请求。",
-                    "An original pending installation was found and restored; no new request was created.")),
+                    "已找到进行中的安装请求；没有创建新请求。",
+                    "Found the installation in progress; no new request was created.")),
                     symbol: "arrow.uturn.backward", tone: .info)
             } else if let key = controller.messageKey {
                 CYNoteBanner(text: installationText(key), symbol: "info.circle", tone: .info)
