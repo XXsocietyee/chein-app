@@ -139,6 +139,8 @@ extension PlayerGapService {
     public private(set) var failure: String?
     /// The phrase the server accepted last (the panel ticks that row).
     public private(set) var sentPhraseID: String?
+    /// The server said there is no teammate here (and no ended run to thank for): the host stops polling.
+    public private(set) var alone = false
     private var seenID: String?
     private var loaded = false
     private var pending: (key: String, id: String)?
@@ -208,7 +210,7 @@ extension PlayerGapService {
 
     private func apply(_ reply: PlayerGapReply) {
         guard case .ok(let data, _) = reply, let next = TeamSignalState(data) else { return }
-        state = next
+        state = next; alone = !next.available
         // Signals from before this page opened are in the list; they do not light the chip.
         if !loaded { loaded = true; markSeen() }
     }

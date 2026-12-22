@@ -304,13 +304,16 @@ extension PlayerGapService {
 
 // MARK: coordinator
 
-/// Memory-only team state for one activity. The host polls `refresh()` every 6 s while the scene is active.
+/// Memory-only team state for one activity. The host polls `refresh()` every 6 s while the scene is active and the
+/// player has a teammate.
 @MainActor @Observable public final class TeamSocialCoordinator {
     public let activityID: Int
     public private(set) var state: TeamSocialState = .unavailable
     public private(set) var busy = false
     /// Server refusal text (or nil); the view shows it once.
     public private(set) var message: String?
+    /// The server said this player has no team here (or is alone in it): the host stops polling.
+    public private(set) var alone = false
     /// The pause this member plays through on this phone. Kept across re-entry; a new pause has a new id.
     private var playOn: String?
     private let service: PlayerGapService
@@ -362,7 +365,7 @@ extension PlayerGapService {
     private func apply(_ reply: PlayerGapReply, write: Bool) {
         switch reply {
         case .ok(let data, _):
-            if let next = TeamSocialState(data) { state = next }
+            if let next = TeamSocialState(data) { state = next; alone = !next.available }
         case .refused(_, let text):
             if write { message = text }
         case .retryable(let text):

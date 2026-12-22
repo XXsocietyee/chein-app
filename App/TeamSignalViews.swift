@@ -50,11 +50,14 @@ extension EnvironmentValues {
 /// The compact team chip on the play screen: 找队友, or the newest signal a teammate sent.
 @MainActor struct TeamSignalHostModifier: ViewModifier {
     let activityID: Int?
+    var nodeID: Int? = nil
     @Environment(\.playerGapService) private var service
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @State private var model: TeamSignalCoordinator?
     @State private var panel = false
+    /// Bumped when a stop opens after polling stopped for a lone player.
+    @State private var round = 0
 
     private var live: TeamSignalCoordinator? { model?.state.available == true ? model : nil }
 
@@ -74,7 +77,7 @@ extension EnvironmentValues {
         content
             .environment(\.teamSignalChip, live.map { AnyView(chip($0)) })
             .sheet(isPresented: $panel) { if let model { TeamSignalPanel(model: model) } }
-            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)") {
+            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)|\(round)") {
                 guard let activityID, activityID > 0, let service else { model = nil; return }
                 guard scenePhase == .active else { return }
                 let coordinator: TeamSignalCoordinator
@@ -83,10 +86,12 @@ extension EnvironmentValues {
                 model = coordinator
                 while !Task.isCancelled {
                     await coordinator.refresh()
+                    if coordinator.alone { return }
                     if panel { coordinator.markSeen() }
                     try? await Task.sleep(nanoseconds: PlayerGapService.teamSignalPollSeconds * 1_000_000_000)
                 }
             }
+            .onChange(of: nodeID) { _, id in if id != nil, model?.alone == true { round += 1 } }
     }
 }
 

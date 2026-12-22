@@ -23,6 +23,8 @@ extension EnvironmentValues {
     @Environment(\.teamSignalChip) private var signalChip
     @State private var model: TeamSocialCoordinator?
     @State private var panel = false
+    /// Bumped when a stop opens after polling stopped for a lone player.
+    @State private var round = 0
 
     private var live: TeamSocialCoordinator? { model?.state.available == true ? model : nil }
 
@@ -74,17 +76,20 @@ extension EnvironmentValues {
             .fullScreenCover(isPresented: Binding(get: { model?.showsPauseCover == true }, set: { _ in })) {
                 if let model { TeamSocialPauseCover(model: model) }
             }
-            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)") {
+            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)|\(round)") {
                 guard let activityID, activityID > 0, let service, scenePhase == .active else { return }
                 let coordinator = model?.activityID == activityID ? model! : TeamSocialCoordinator(service: service, activityID: activityID)
                 model = coordinator
                 while !Task.isCancelled {
                     await coordinator.refresh()
+                    if coordinator.alone { return }
                     await coordinator.reportLeaderNode(nodeID)
                     try? await Task.sleep(nanoseconds: PlayerGapService.teamSocialPollSeconds * 1_000_000_000)
                 }
             }
-            .onChange(of: nodeID) { _, id in Task { await model?.reportLeaderNode(id) } }
+            .onChange(of: nodeID) { _, id in
+                if id != nil, model?.alone == true { round += 1 } else { Task { await model?.reportLeaderNode(id) } }
+            }
     }
 }
 

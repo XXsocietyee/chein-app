@@ -148,4 +148,14 @@ import XCTest
         stub.replies["/state"] = (#"{"code":200,"data":\#(paused("p2"))}"#, 200)
         await reentered.refresh(); XCTAssertTrue(reentered.showsPauseCover)
     }
+
+    func testLonePlayerStopsPollingButAFailedReadDoesNot() async throws {
+        let stub = Stub()
+        let model = TeamSocialCoordinator(service: make(stub), activityID: 9)
+        await model.refresh(); XCTAssertFalse(model.alone, "offline is not alone")
+        stub.replies["/state"] = (#"{"code":200,"data":{"available":false}}"#, 200)
+        await model.refresh(); XCTAssertTrue(model.alone)
+        stub.replies["/state"] = (#"{"code":200,"data":\#(paused("p1"))}"#, 200)
+        await model.refresh(); XCTAssertFalse(model.alone)
+    }
 }
