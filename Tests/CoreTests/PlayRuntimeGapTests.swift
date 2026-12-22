@@ -123,6 +123,43 @@ private final class PlayRuntimeStubHTTP: HTTPTransport {
         XCTAssertEqual(runtime.disabledReason, "busy")
     }
 
+    // r17 #8: a check that never reached the server used to stay "待确认" forever on this device.
+    func testReceipt404ResendsTheSameOriginalAndAReceiptReleasesIt() async throws {
+        let http = PlayRuntimeStubHTTP(); http.fail = true
+        let store = PlayCheckMemoryPendingStore(), client = try client(http)
+        let runtime = PlayCheckRuntime(original: try original(), problem: try problem(), store: store, client: { client })
+        await runtime.perform(.roll)
+        XCTAssertTrue(runtime.unknown)
+        http.fail = false
+        http.replies = [(#"{"code":404,"msg":"尚未查到原检定回执"}"#, 200), (receipt("roll"), 200)]
+        await runtime.perform(.recover)
+        XCTAssertEqual(http.requests.map(\.url?.path), ["/api/play/check/roll", "/api/play/check/receipt", "/api/play/check/roll"])
+        XCTAssertEqual(http.requests.last?.httpMethod, "POST")
+        XCTAssertEqual(http.lastForm, ["topicId": "12", "activityId": "0", "sessionId": "41", "nodeId": "34", "checkId": "c_1"])
+        XCTAssertFalse(runtime.unknown); XCTAssertEqual(runtime.receipt?.total, 16)
+        XCTAssertTrue(store.values.isEmpty)
+    }
+
+    func testIntentNotExecutedResendsThenReleasesAfterTheCap() async throws {
+        let http = PlayRuntimeStubHTTP()
+        let notRun = #"{"code":503,"msg":"busy","data":{"intentNotExecuted":true}}"#
+        http.replies = Array(repeating: (notRun, 200), count: 4)
+        let store = PlayCheckMemoryPendingStore(), client = try client(http)
+        let runtime = PlayCheckRuntime(original: try original(), problem: try problem(), store: store, client: { client })
+        await runtime.perform(.roll)
+        XCTAssertEqual(http.requests.count, 1 + PlayCheckRuntime.maxResends)
+        XCTAssertTrue(http.requests.allSatisfy { $0.url?.path == "/api/play/check/roll" })
+        XCTAssertFalse(runtime.unknown); XCTAssertEqual(runtime.disabledReason, "检定没有送达，请重新操作")
+        XCTAssertTrue(store.values.isEmpty, "released: the player can redo the check")
+        XCTAssertTrue(runtime.canRoll)
+    }
+
+    func testLegacyPendingWithoutResendsStillDecodes() throws {
+        let json = #"{"scope":{"owner":7,"sessionID":41,"nodeID":34,"checkID":"c_1","topicID":12,"activityID":0},"action":"roll","actionID":"check:34:c_1:roll"}"#
+        let pending = try JSONDecoder().decode(PlayCheckPending.self, from: Data(json.utf8))
+        XCTAssertEqual(pending.resends, 0); XCTAssertEqual(pending.actionID, "check:34:c_1:roll")
+    }
+
     func testUnreadableStoreNeverSends() async throws {
         let http = PlayRuntimeStubHTTP(); let store = PlayCheckMemoryPendingStore(); store.failing = true
         let client = try client(http)

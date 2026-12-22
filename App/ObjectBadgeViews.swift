@@ -213,6 +213,8 @@ struct ObjectBadgeAlbumItem: Identifiable {
         case .identity(let value): return value.badgeCode.isEmpty ? "" : "identity.\(value.badgeCode)"
         case .medal(let value):
             if let template = value.templateID { return "medal.\(template)" }
+            // r17 #8: story badges are one per (code, topic); two topics may reuse a code, so each keeps its own "seen".
+            if value.isStory, let topic = value.topicID, !value.badgeCode.isEmpty { return "medal.\(value.badgeCode)@\(topic)" }
             return value.badgeCode.isEmpty ? "" : "medal.\(value.badgeCode)"
         }
     }
@@ -353,7 +355,8 @@ struct ObjectBadgeWallBadgeLabel: View {
             let name = names[names.indices.contains(track) ? track : 0]
             return ChannelCopy.text(name.0, name.1, locale: locale)
         case .medal(let value):
-            return value.isAchievement ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
+            return value.isStory ? ChannelCopy.text("剧情徽章", "Story badge", locale: locale)
+                : value.isAchievement ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
                 : ChannelCopy.text("城市纪念章", "City medal", locale: locale)
         }
     }

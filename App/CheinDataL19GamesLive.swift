@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 import CheinRoute
@@ -149,6 +150,39 @@ import QuestifyCore
         return team
     }
 
+    // MARK: r17 L06 first arrival
+
+    private func located(_ scope: L19PlayScope, _ stationID: Int) -> PlayNode? {
+        session?.playExperience(for: Self.core(scope))?.snapshot?.visibleNodes.first { $0.id == stationID }
+            .flatMap { PlayFirstArrival.hasCoordinates($0) ? $0 : nil }
+    }
+
+    /// The run map's own location session: listed on the privacy page, foreground here, never asks for permission.
+    func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> {
+        guard let node = located(scope, stationID), let latitude = node.latitude, let longitude = node.longitude else {
+            return AsyncStream { $0.finish() }
+        }
+        let observer = CityOrientationLocationObserver()
+        return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let watch = observer.$fix.sink { fix in
+                guard let fix else { return }
+                continuation.yield(PlayArrivalPolicy.distanceMeters(latitude: fix.latitude, longitude: fix.longitude,
+                                                                    toLatitude: latitude, toLongitude: longitude))
+            }
+            continuation.onTermination = { _ in
+                Task { @MainActor in watch.cancel(); observer.stop() }
+            }
+            observer.start()
+        }
+    }
+
+    func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView? {
+        guard let session, let node = located(scope, stationID), let make = session.platformConsumers.mapsFactory else { return nil }
+        return AnyView(PlatformExternalMapHost(destination: .init(name: PlayFirstArrival.stopName(node.name), address: node.address,
+                                                                  latitude: node.latitude, longitude: node.longitude),
+                                               scope: session.platformConsumers.scope, makeModel: make))
+    }
+
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
@@ -228,6 +262,7 @@ import QuestifyCore
 
     private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
         let result: PlayNodesResult = snapshot.result
+        let startID: Int? = PlayFirstArrival.startStop(snapshot: snapshot)?.id
         let stations: [L19PlayStation] = snapshot.visibleNodes.map { (node: PlayNode) -> L19PlayStation in
             // MP utils/game-shell.js lead: the station's hook before its description.
             let story: String = Self.trimmed(node.storyText) ?? Self.trimmed(node.hookText) ?? Self.trimmed(node.description) ?? ""
@@ -251,7 +286,9 @@ import QuestifyCore
                 arrived: node.arrived == true,
                 kit: Self.needsStationPage(node, task: task, mode: result.mode),
                 closed: Self.closedReason(node) != nil,
-                closedReason: Self.closedReason(node) ?? ""
+                closedReason: Self.closedReason(node) ?? "",
+                start: node.id == startID,
+                located: PlayFirstArrival.hasCoordinates(node)
             )
         }
         let mode: L19PlayMode
@@ -322,6 +359,8 @@ import QuestifyCore
     }
 
     private static func refusal(_ rejection: PlayArrivalRejection) -> L19Refusal {
+        // r17 L06: how far off beats a bare "too far" sentence.
+        if rejection.reason == .tooFar, let meters = rejection.distanceMeters { return .tooFar(meters: meters) }
         if let message = rejection.message, !message.isEmpty { return .server(message) }
         switch rejection.reason {
         case .tooFar: return .tooFar(meters: rejection.distanceMeters)

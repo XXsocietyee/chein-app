@@ -104,7 +104,7 @@ import L05Journey
         for (index, medal) in (wall.medals ?? []).enumerated() {
             badges.append(L05JourneyBadgeLive(
                 id: "medal.\(index).\(medal.badgeCode)", code: medal.badgeCode,
-                family: medal.isAchievement ? .achievement : .city,
+                family: medal.isStory ? .story : medal.isAchievement ? .achievement : .city,
                 name: medal.medalName, nameEn: "", track: 0, statement: "",
                 condition: medal.displayCondition, obtained: medal.getTime, locked: false,
                 image: Self.approved(medal.medalImage, origins: origins)))

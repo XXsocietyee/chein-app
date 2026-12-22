@@ -8,6 +8,7 @@ import SwiftUI
 struct L19LivePlay: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         if let read = model.livePlay {
@@ -47,6 +48,15 @@ struct L19LivePlay: View {
             }
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
+            // r17 L06: distance and 「你到了：X」 only while this page is in front.
+            .task(id: "\(model.liveTarget?.id ?? 0)|\(scenePhase == .active)") {
+                if scenePhase == .active { await model.watchLiveTarget() }
+            }
+            .onChange(of: model.liveCue) { _, id in
+                if let id, let station = model.liveStation(id) {
+                    AccessibilityNotification.Announcement(L19LiveCopy.youAreHere(station.name).text(lang)).post()
+                }
+            }
             .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
                 if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
                     L19LiveKitSheet(page: page)
@@ -112,6 +122,7 @@ struct L19LivePlay: View {
                     if !station.address.isEmpty {
                         L19Text(text: station.address, style: .footnote, color: CheinColor.textSecondary, lines: 2)
                     }
+                    if station.start { L19WalkToStart(stationID: station.id) }
                     L19Text(text: status(station, submission: submission), style: .caption, weight: .semibold,
                             color: station.done ? CheinColor.success : CheinColor.textSecondary)
                 }
@@ -141,6 +152,20 @@ struct L19LivePlay: View {
     }
 }
 
+/// r17 L06: how far the start is, once the phone knows where it is.
+private struct L19WalkToStart: View {
+    let stationID: Int
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        if let distance = model.liveDistance, distance.stationID == stationID {
+            L19Text(text: L19LiveCopy.walk(distance.meters).text(lang), style: .footnote)
+                .accessibilityIdentifier("play.live.toStart")
+        }
+    }
+}
+
 /// One live station: arrive (located or by its code), then the server's question. Every button sends one
 /// journaled command and waits for the receipt; the page never marks the station itself.
 struct L19LiveStopSheet: View {
@@ -164,6 +189,7 @@ struct L19LiveStopSheet: View {
                     if !station.address.isEmpty {
                         L19Text(text: station.address, style: .footnote, color: CheinColor.textSecondary)
                     }
+                    if station.start { L19WalkToStart(stationID: station.id) }
                     if !station.story.isEmpty {
                         L19Text(text: station.story)
                     }
@@ -229,6 +255,7 @@ struct L19LiveStopSheet: View {
             CheinButton(L19LiveCopy.arrive.text(lang), enabled: !busy, haptic: .light, identifier: "play.live.arrive") {
                 Task { await model.liveArrive(station.id) }
             }
+            if station.start, let maps = model.liveDirections(station.id) { maps }
             codeEntry(station)
         }
     }

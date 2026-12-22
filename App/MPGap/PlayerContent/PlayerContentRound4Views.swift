@@ -333,19 +333,17 @@ private struct MerchantLocationMapPickerSheet: View {
 public struct TopicPostPurchaseRevealView: View {
     public let model: TopicPurchaseRevealCardModel
     @Binding public var marketingOptIn: Bool
+    /// The reveal has one button, 查看票夹 (owner 2026-12-16); the ticket itself carries 开始游戏.
     public var onWallet: () -> Void
-    public var onPlay: () -> Void
 
     public init(
         model: TopicPurchaseRevealCardModel,
         marketingOptIn: Binding<Bool> = .constant(false),
-        onWallet: @escaping () -> Void,
-        onPlay: @escaping () -> Void
+        onWallet: @escaping () -> Void
     ) {
         self.model = model
         self._marketingOptIn = marketingOptIn
         self.onWallet = onWallet
-        self.onPlay = onPlay
     }
 
     public var body: some View {
@@ -404,13 +402,8 @@ public struct TopicPostPurchaseRevealView: View {
                     .padding(.horizontal, CYSpacing.md)
             }
 
-            // i18n r1: "Add to ticket wallet" / "Start game" stack when they don't fit side by side.
-            CYAdaptiveButtonRow(spacing: CYSpacing.sm) {
-                Button("topicReveal.addToWallet", action: onWallet)
-                    .buttonStyle(.cy(.secondary))
-                Button("topicReveal.startGame", action: onPlay)
-                    .buttonStyle(.cy(.primary))
-            }
+            Button("topicReveal.viewWallet", action: onWallet)
+                .buttonStyle(.cy(.primary))
         }
         .padding(CYSpacing.lg)
         .background(CYColor.bgElevated)

@@ -140,7 +140,7 @@ import L16Growth
                     earnedAt: Self.plainDay(medal.getTime) ?? "",
                     about: nil,
                     condition: GrowthCenterFormatting.nonempty(medal.displayCondition),
-                    group: "medal"
+                    group: medal.isStory ? "story" : "medal"
                 ))
             }
             return .loaded(L16LiveBadgeWall(badges: badges, partial: wall.isPartial))
