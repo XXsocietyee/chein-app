@@ -338,6 +338,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     /// The engine's history reducer per conversation (validates pages and keeps the cursor).
     private var histories: [Int: MessagingHistory] = [:]
     private var rows: [Int: MessagingConversation] = [:]
+    /// When `rows` was read. One list read serves `U3ChatLiveEntry` and the store's `open()` together, no longer.
+    private var rowsReadAt: Date?
+    static let rowsFreshFor: TimeInterval = 5
     /// Client message ids still waiting for an answer (`IMSendRecoveryLedger`): a retry may only use one stored here.
     private var ledger = IMSendRecoveryLedger()
     private var key: String?
@@ -356,6 +359,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         key = now
         histories = [:]
         rows = [:]
+        rowsReadAt = nil
         ledger.invalidate()
         ledger = IMSendRecoveryLedger()
     }
@@ -369,10 +373,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func conversation(id: Int) async -> U3ChatLiveConversation? {
         sync()
         guard id > 0, let session, session.account != nil else { return nil }
-        if let row = rows[id] { return Self.conversation(row) }
+        // Unread and muted change while the app runs: read the list again unless it was read a moment ago.
+        if let at = rowsReadAt, Date().timeIntervalSince(at) < Self.rowsFreshFor, let row = rows[id] { return Self.conversation(row) }
         let captured = sessionKey
-        guard let list = try? await session.messagingReader.messagingConversations(), still(captured) else { return nil }
-        for row in list { rows[row.id] = row }
+        guard let list = try? await session.messagingReader.messagingConversations(), still(captured) else {
+            return nil
+        }
+        rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        rowsReadAt = Date()
         guard let row = rows[id] else { return nil }
         return Self.conversation(row)
     }

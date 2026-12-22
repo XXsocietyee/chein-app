@@ -25,7 +25,11 @@ private final class FakeChatData: U3ChatLiveData {
     private(set) var muteCalls = 0
     private(set) var latestCalls: [Bool] = []
 
-    func conversation(id: Int) async -> U3ChatLiveConversation? { row }
+    private(set) var conversationReads = 0
+    func conversation(id: Int) async -> U3ChatLiveConversation? {
+        conversationReads += 1
+        return row
+    }
 
     func latest(conversationID: Int, fresh: Bool) async -> U3ChatLiveRead {
         latestCalls.append(fresh)
@@ -480,4 +484,16 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     await store.retry(store.pending[0].localID)
     #expect(data.retriedIDs == ["k1"])
     #expect(store.pending[0].clientID == "k1")
+}
+
+@MainActor
+@Test func everyOpenReadsTheConversationAgain() async {
+    let data = FakeChatData()
+    data.latestPages = [page([]), page([])]
+    let (store, _) = await openStore(data)
+    #expect(store.muted == false)
+    data.row = U3ChatLiveConversation(id: 7, kind: .direct, title: "阿柚", peerID: 42, muted: true)
+    await store.open()
+    #expect(data.conversationReads == 2)
+    #expect(store.muted == true)
 }

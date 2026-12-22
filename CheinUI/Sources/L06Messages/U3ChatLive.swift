@@ -501,8 +501,10 @@ final class U3ChatLiveStore: ObservableObject {
         phase = .loading
         olderFailed = false
         push()
-        if conversation == nil { conversation = await data.conversation(id: conversationID) }
+        // Read on every open: unread and muted are the list's current values, not the ones from an earlier visit.
+        let row = await data.conversation(id: conversationID)
         guard current() else { return }
+        if let row { conversation = row }
         if let value = conversation?.muted { muted = value }
         allowed = data.allowed(conversationID: conversationID, kind: kind)
         let read = await data.latest(conversationID: conversationID, fresh: true)
