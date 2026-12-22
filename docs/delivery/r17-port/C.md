@@ -86,6 +86,7 @@ If b18 has these only on the old play page, the choice for rows 18 and 21 is **b
 | Round 3, run 51122713090 | one compile error in C (`ProjectsFidSheets.swift`, missing import): fixed |
 | Round 5, run 51134464431, `core` | ran to the end. One C failure, `R17L23DeadlineSettleTests.testRunningReadInsideGraceIsReadAgainUntilTheEndState`: the code waited 2 s more after the end state; fixed in the code, not the test. The other failure (`WP04OwnerDecisionGuardTests`, `Core/AgePolicy.swift`) is in a file C did not touch |
 | Round 5, `appunit (04)` | `CheinRunLayerLiveTests` (lane C) passed. The shard failed on 17 tests in 7 classes C did not touch (design tokens, friend directory, profile favorites and avatar, roam hosts); six of the seven are in `TEST-TRIAGE.md`, `ProfileFavoritesReadTests` is not |
+| Round 5, `appunit (02)`, `(03)` | failed on 14 and 22 tests; no lane C test and no code C changed. 02: profile favorites, roam. 03: favorite detail, roam history, branch history fixture host, and `ReleasePlayerServiceAuditTests` (the signup document provider for `activity_host_data_sharing` is on; the provider is already in `ef699b748`) |
 | Round 5, `cheinui` | failed on `RoutingTests` (three `official-*` pages owned by L02 and L11, same as at `ef699b748`). Its Swift Testing results are only in the artifact, which this session cannot download |
 
 Tests to run there: `cheinui`, `core`, and AppUnit shards 01, 03 and 04 (`CheinRunLayerLiveTests` is in 04, `CheinUsageLiveTests` in 01).
