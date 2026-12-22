@@ -104,7 +104,7 @@ func fiveObjectsToARow(count: Int, rows: Int) {
     #expect(covered.hint == "周五晚上")
     #expect(L21Cabinet.foundLine(covered, english: false) == nil)
     let label = L21Cabinet.label(covered, english: false)
-    #expect(label == "盖着的一件，周五晚上")
+    #expect(label == "隐藏收藏品，周五晚上")
     #expect(!label.contains("唱片行") && !label.contains("夜场唱片"))
 }
 
@@ -130,7 +130,7 @@ func fiveObjectsToARow(count: Int, rows: Int) {
     #expect(covered.look == .covered)
     #expect(covered.districtName == "徐汇")
     #expect(covered.shopName == nil && covered.merchantID == nil && covered.thumbnailURL == nil)
-    #expect(L21Cabinet.label(covered, english: false) == "盖着的一件，周五晚上")
+    #expect(L21Cabinet.label(covered, english: false) == "隐藏收藏品，周五晚上")
 }
 
 @Test func aFoundHiddenItemIsShownLikeAnyFoundOne() {
@@ -144,7 +144,7 @@ func fiveObjectsToARow(count: Int, rows: Int) {
 @Test func notFoundSaysItInWords() {
     let outline = entry("u", "黄浦", shop: "田子坊伞铺")
     #expect(outline.look == .outline)
-    #expect(L21Cabinet.label(outline, english: false) == "还没找到，在田子坊伞铺")
+    #expect(L21Cabinet.label(outline, english: false) == "未收藏，田子坊伞铺")
     #expect(L21Cabinet.foundLine(outline, english: false) == nil)
     #expect(!L21Cabinet.lampUp(outline))
 }
@@ -152,8 +152,8 @@ func fiveObjectsToARow(count: Int, rows: Int) {
 @Test func theFoundLineComesFromTheFindInTheShopsTimeZone() {
     let found = entry("a", "静安", found: 23, shop: "河畔咖啡")
     // 07:42 UTC on 12-18 is 15:42 in Shanghai: still 12月18日.
-    #expect(L21Cabinet.foundLine(found, english: false) == "河畔咖啡 · 第 23 个 · 12月18日")
-    #expect(L21Cabinet.label(found, english: false).hasPrefix("物件a，河畔咖啡 · 第 23 个"))
+    #expect(L21Cabinet.foundLine(found, english: false) == "河畔咖啡 · 编号 23 · 12月18日")
+    #expect(L21Cabinet.label(found, english: false).hasPrefix("物件a，河畔咖啡 · 编号 23"))
 }
 
 // MARK: the first object and the empty city

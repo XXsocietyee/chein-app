@@ -7,10 +7,10 @@ import UIKit
 
 // sc-collection drawn again (handoff/ui2-1222/r5-phones.html #co; HTML proto/pages/scan-collectible/zzzzzz-sc-collection.js).
 // 1 A dark cabinet. One object stands under the lamp on the same stand as sc-find (L21ShopStand / L21ShopPedestal);
-//   drag turns it. Under it the name (opens sc-item), then shop · 第 N 个 · day. Below one shelf per district with
+//   drag turns it. Under it the name (opens sc-item), then shop · 编号 N · day. Below one shelf per district with
 //   found / total, objects standing on it. Tap one: the old object goes, the new one comes in, a white line marks it.
-// 2 Not found: the lamp goes down, only the outline, 还没找到 and 在<shop>. Hidden: the cloth, 盖着的一件 and the hint.
-// 3 Nothing found: the lamp on an empty stand, 还没有收藏, one button 去附近的店里找.
+// 2 Not found: the lamp goes down, only the outline, 未收藏 and the shop. Hidden: the cloth, 隐藏收藏品 and the hint.
+// 3 Nothing found: the lamp on an empty stand, 暂无收藏, one button 查找附近店铺.
 // 4 The city name is a system menu with found / total; the i opens the about sheet. The shelves replace the chips.
 // Black, white and grey: only a found object has colour, and the words always say the same.
 
@@ -130,7 +130,7 @@ private struct L21CabinetPage: View {
             }
         }
         .cheinSheet(isPresented: $about) { L21AboutSheet() }
-        .confirmationDialog(t("换城市", "Change city"), isPresented: $pickingCity, titleVisibility: .visible) {
+        .confirmationDialog(t("切换城市", "Change city"), isPresented: $pickingCity, titleVisibility: .visible) {
             cityButtons
         }
         .cheinHaptic(.selection, trigger: flow.selectedID)
@@ -151,7 +151,7 @@ private struct L21CabinetPage: View {
             if flow.cities.count > 1 {
                 Menu { cityButtons } label: { cityLabel(city, menu: true) }
                     .disabled(flow.phase == .loading)
-                    .accessibilityLabel(Text(cityAccessibility(city) + t("，换城市", ", change city")))
+                    .accessibilityLabel(Text(cityAccessibility(city) + t("，切换城市", ", change city")))
             } else {
                 cityLabel(city, menu: false)
                     .accessibilityElement(children: .ignore)
@@ -266,25 +266,20 @@ private struct L21CabinetPage: View {
             case .loading:
                 Color.clear.frame(height: 1).accessibilityHidden(true)
             case .failed:
-                heading(t("没有加载出来", "Couldn't load"))
+                heading(t("加载失败", "Couldn't load"))
             case .offline:
-                heading(t("没有加载出来", "Couldn't load"))
-                line(t("检查网络后再试", "Check the network and try again"))
+                heading(t("网络异常", "No connection"))
             case .signedOut:
-                heading(t("登录后看收藏", "Sign in to see your collection"))
-                line(t("在店里收下的东西都站在这里", "What you collect in shops stands here"))
+                heading(t("登录后查看收藏", "Sign in to view your collection"))
             case .notOpen:
-                heading(t("还没开放", "Not open yet"))
-                line(t("收藏品还没上线", "Collectibles aren't live yet"))
+                heading(t("暂未开放", "Not available yet"))
             case let .loaded(collection):
                 if L21Cabinet.hasNoShops(collection) {
-                    heading(t("这里还没有收藏品", "No collectibles here yet"))
-                    line(t("\(collection.cityName)还没有店参加", "No shops in \(collection.cityName) yet"))
+                    heading(t("该城市暂无收藏品", "No collectibles in this city"))
                 } else if let entry = flow.selected {
                     entryWords(entry)
                 } else {
-                    heading(t("还没有收藏", "Nothing collected yet"))
-                    line(t("找到第一件，它就站在这里", "Find the first one and it stands here"))
+                    heading(t("暂无收藏", "No collectibles yet"))
                 }
             }
         }
@@ -318,14 +313,14 @@ private struct L21CabinetPage: View {
                 line(found).monospacedDigit()
             }
         case .outline:
-            heading(t("还没找到", "Not found yet"))
+            heading(t("未收藏", "Not collected"))
             if let shop = entry.shopName {
                 if let merchant = entry.merchantID {
                     Button {
                         nav.open("poi-detail", params: ["id": merchant])
                     } label: {
                         HStack(spacing: 4) {
-                            Text(t("在\(shop)", "At \(shop)"))
+                            Text(shop)
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(L21CabinetInk.text)
                                 .l21Wrap()
@@ -339,11 +334,11 @@ private struct L21CabinetPage: View {
                     }
                     .buttonStyle(.cheinCard)
                 } else {
-                    line(t("在\(shop)", "At \(shop)"))
+                    line(shop)
                 }
             }
         case .covered:
-            heading(t("盖着的一件", "Covered"))
+            heading(t("隐藏收藏品", "Hidden collectible"))
             if let hint = entry.hint, !hint.isEmpty { line(hint) }
         }
     }
@@ -398,10 +393,10 @@ private struct L21CabinetPage: View {
         case let .loaded(collection):
             if L21Cabinet.hasNoShops(collection) {
                 if flow.cities.count > 1 {
-                    primary(t("换城市", "Change city")) { pickingCity = true }
+                    primary(t("切换城市", "Change city")) { pickingCity = true }
                 }
             } else if collection.found == 0 && flow.selectedID == nil {
-                primary(t("去附近的店里找", "Look in shops nearby")) { nav.open("search-map") }
+                primary(t("查找附近店铺", "Find nearby shops")) { nav.open("search-map") }
             }
         case .loading:
             EmptyView()

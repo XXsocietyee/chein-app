@@ -211,11 +211,11 @@ enum L21Cabinet {
         return format.string(from: date)
     }
 
-    /// The line under the name: shop · 第 N 个 · day. Only for a found object, only from its find.
+    /// The line under the name: shop · 编号 N · day. Only for a found object, only from its find.
     static func foundLine(_ entry: L21CabinetEntry, english: Bool) -> String? {
         guard let found = entry.found else { return nil }
         let day = day(found.foundAt, timeZone: entry.timeZone, english: english)
-        let number = english ? "No. \(found.collectorNo)" : "第 \(found.collectorNo) 个"
+        let number = english ? "No. \(found.collectorNo)" : "编号 \(found.collectorNo)"
         return [entry.shopName, number, day].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -225,10 +225,10 @@ enum L21Cabinet {
         case .found:
             return [entry.name, foundLine(entry, english: english)].compactMap { $0 }.joined(separator: english ? ", " : "，")
         case .outline:
-            guard let shop = entry.shopName else { return english ? "Not found yet" : "还没找到" }
-            return english ? "Not found yet, at \(shop)" : "还没找到，在\(shop)"
+            guard let shop = entry.shopName else { return english ? "Not collected" : "未收藏" }
+            return english ? "Not collected, \(shop)" : "未收藏，\(shop)"
         case .covered:
-            let head = english ? "Covered" : "盖着的一件"
+            let head = english ? "Hidden collectible" : "隐藏收藏品"
             guard let hint = entry.hint, !hint.isEmpty else { return head }
             return head + (english ? ", " : "，") + hint
         }
