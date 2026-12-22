@@ -342,7 +342,13 @@ struct PostComposeView: View {
     private var moreActions: [CheinPopupAction] {
         guard showsExtras else { return [] }
         return [
-            CheinPopupAction(CheinCopy(zh: "添加地点", en: "Add a place").text(lang)) { placePicker = true },
+            CheinPopupAction(CheinCopy(zh: "添加地点", en: "Add a place").text(lang)) {
+                // The ⋯ sheet closes first; the place sheet opens after it.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    placePicker = true
+                }
+            },
             CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an activity").text(lang)) { sheet = .activity },
             CheinPopupAction(CheinCopy(zh: "发到俱乐部", en: "Post to a club").text(lang)) { sheet = .club }
         ]
