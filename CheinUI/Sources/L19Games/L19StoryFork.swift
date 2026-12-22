@@ -60,6 +60,28 @@ public enum L19StoryForkOutcome: Sendable, Equatable {
     case refused(String)
     /// Nothing was sent (signed out, no write grant, not this build).
     case unavailable
+
+    /// One reading of the playkit runtime after a CHOOSE or its exact retry. A server refusal is shown in the
+    /// server's words even when the durable store keeps the command (and its key) for an exact retry.
+    public static func settle(sent: Bool, refusal: String?, stale: Bool, unavailable: Bool, unsettled: Bool) -> Self {
+        if sent { return .moved }
+        if let refusal { return .refused(refusal) }
+        if stale { return .conflict }
+        if unsettled { return .unknown }
+        return unavailable ? .unavailable : .unknown
+    }
+}
+
+/// How the fork sheet shows a read (pure, so it is testable).
+public enum L19StoryForkPresentation: Equatable {
+    /// The branch has ended: the station's own page follows (its base task is still open).
+    case stationPage
+    /// The card. `locked`: an earlier choice is unsettled, so no option can be picked; only the exact retry is offered.
+    case card(locked: Bool)
+
+    public static func of(_ read: L19StoryForkRead) -> Self {
+        read.ended ? .stationPage : .card(locked: read.unsettled)
+    }
 }
 
 /// One row of the server's decision log (`PlayRouteState.decisionLog`), as plain data for the run report.
@@ -87,12 +109,22 @@ struct L19StoryForkSheet: View {
     @State private var busy = false
     @State private var note: Note?
     @State private var moved = 0
+    @State private var stationPage: AnyView?
 
     enum Note: Equatable {
         case unknown, conflict, refused(String), unavailable
     }
 
     var body: some View {
+        if let stationPage {
+            // The branch ended; the station's page (base task) takes over in this same sheet.
+            L19LiveKitSheet(page: stationPage)
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         CheinNavigationRoot {
             ScrollView {
                 content
@@ -134,6 +166,12 @@ struct L19StoryForkSheet: View {
         }
     }
 
+    private var locked: Bool {
+        if note == .unknown { return true }
+        if case .loaded(let read) = load, case .card(locked: true) = L19StoryForkPresentation.of(read) { return true }
+        return false
+    }
+
     private func fork(_ read: L19StoryForkRead) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if !read.body.isEmpty {
@@ -150,7 +188,7 @@ struct L19StoryForkSheet: View {
                     L19Text(text: L19StoryForkCopy.sending.text(lang), style: .footnote, color: CheinColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            } else if note == .unknown || read.unsettled {
+            } else if locked {
                 CheinButton(L19StoryForkCopy.retry.text(lang), haptic: .light, identifier: "play.story.fork.retry") { retry() }
             } else {
                 CheinButton(L19StoryForkCopy.go.text(lang), enabled: pick != nil, haptic: .light, identifier: "play.story.fork.go") { choose() }
@@ -172,7 +210,7 @@ struct L19StoryForkSheet: View {
         let selected = pick == option.id
         let locked = option.lockReason != nil
         return Button {
-            guard !locked, !busy, note != .unknown else { return }
+            guard !locked, !busy, !self.locked else { return }
             if reduceMotion { pick = option.id } else { withAnimation(.easeOut(duration: 0.2)) { pick = option.id } }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
@@ -202,10 +240,10 @@ struct L19StoryForkSheet: View {
             .background(CheinColor.raised, in: CheinRadius.continuous(18))
             .clipShape(CheinRadius.continuous(18))
             .overlay(CheinRadius.continuous(18).strokeBorder(CheinColor.textPrimary, lineWidth: selected ? 3 : 0))
-            .opacity(locked ? 0.45 : (picked && !selected ? 0.5 : 1))
+            .opacity(locked || (self.locked && !selected) ? 0.45 : (picked && !selected ? 0.5 : 1))
         }
         .buttonStyle(.plain)
-        .disabled(locked || busy)
+        .disabled(locked || busy || self.locked)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(option.lockReason ?? "")
         .sensoryFeedback(.selection, trigger: selected)
@@ -227,8 +265,16 @@ struct L19StoryForkSheet: View {
         guard let data = CheinData.resolve(L19GamesData.self), let scope = model.livePlay?.scope else { load = .empty; return }
         let next = await data.l19StoryFork(scope: scope, stationID: stationID)
         if case .loaded(let read) = next {
-            if read.ended { dismiss(); return }
-            if let pick, !read.options.contains(where: { $0.id == pick && $0.lockReason == nil }) { self.pick = nil }
+            switch L19StoryForkPresentation.of(read) {
+            case .stationPage:
+                if let page = model.liveStationPage(stationID) { stationPage = page } else { dismiss() }
+                return
+            case .card(locked: true):
+                // An earlier choice is unsettled: show why, keep the options locked, offer only the exact retry.
+                if note == nil { note = .unknown }
+            case .card(locked: false):
+                if let pick, !read.options.contains(where: { $0.id == pick && $0.lockReason == nil }) { self.pick = nil }
+            }
         }
         load = next
     }

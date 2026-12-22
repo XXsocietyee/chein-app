@@ -44,7 +44,11 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     let narration: L19ChapterNarration
     private var player: AVPlayer?
     private var timeObserver: Any?
-    private var observers: [NSObjectProtocol] = []
+    /// Observers of the current item; dropped with it.
+    private var itemObservers: [NSObjectProtocol] = []
+    private var statusObservation: NSKeyValueObservation?
+    /// The audio session interruption observer and the lock screen commands; kept until `stop`.
+    private var sessionObservers: [NSObjectProtocol] = []
     private var commandTargets: [Any] = []
 
     init(narration: L19ChapterNarration) {
@@ -58,6 +62,9 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         Self.current = self
         failed = false
         activateSession()
+        // A failed item never plays again: start over with a new one.
+        if player?.currentItem?.status == .failed { discardPlayer() }
+        installSessionObservers()
         let player = self.player ?? makePlayer()
         player.playImmediately(atRate: rate)
         playing = true
@@ -86,14 +93,11 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
 
     /// The chapter closed: release everything, the lock screen controls included.
     func stop() {
-        player?.pause()
-        if let timeObserver { player?.removeTimeObserver(timeObserver) }
-        timeObserver = nil
-        player = nil
+        discardPlayer()
         playing = false
         position = 0
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers.removeAll()
+        sessionObservers.forEach(NotificationCenter.default.removeObserver)
+        sessionObservers.removeAll()
         removeRemoteCommands()
         #if os(iOS)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -107,30 +111,57 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         let player = AVPlayer(playerItem: item)
         self.player = player
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
-            MainActor.assumeIsolated { self?.tick(time, item: item) }
+            Task { @MainActor in self?.tick(time, item: item) }
         }
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
+        itemObservers.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in
                 self?.playing = false
                 self?.seek(to: 0)
             }
         })
-        observers.append(center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.failed = true
-                self?.pause()
-            }
+        itemObservers.append(center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.fail() }
         })
+        // An item that never loads (404, unreadable file) only reports through its status.
+        statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in self?.fail() }
+        }
+        return player
+    }
+
+    private func fail() {
+        failed = true
+        playing = false
+        player?.pause()
+        publishNowPlaying()
+    }
+
+    /// Drops the player and its item (and their observers); the next `play` builds a new item.
+    private func discardPlayer() {
+        player?.pause()
+        if let timeObserver { player?.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        statusObservation?.invalidate()
+        statusObservation = nil
+        itemObservers.forEach(NotificationCenter.default.removeObserver)
+        itemObservers.removeAll()
+        player = nil
+        duration = nil
+    }
+
+    private func installSessionObservers() {
+        guard sessionObservers.isEmpty else { return }
         #if os(iOS)
         // An interruption (a call, another app) pauses. We never resume by ourselves, even with `.shouldResume`.
-        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+        sessionObservers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
-            MainActor.assumeIsolated { if began { self?.pause() } }
+            guard began else { return }
+            Task { @MainActor in self?.pause() }
         })
         #endif
-        installRemoteCommands()
-        return player
+        if commandTargets.isEmpty { installRemoteCommands() }
     }
 
     private func tick(_ time: CMTime, item: AVPlayerItem) {
@@ -156,20 +187,21 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         #if os(iOS)
         let center = MPRemoteCommandCenter.shared()
         commandTargets.append(center.playCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.play() }
+            Task { @MainActor in self?.play() }
             return .success
         })
         commandTargets.append(center.pauseCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.pause() }
+            Task { @MainActor in self?.pause() }
             return .success
         })
         commandTargets.append(center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.toggle() }
+            Task { @MainActor in self?.toggle() }
             return .success
         })
         commandTargets.append(center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            MainActor.assumeIsolated { self?.seek(to: event.positionTime) }
+            let target = event.positionTime
+            Task { @MainActor in self?.seek(to: target) }
             return .success
         })
         #endif

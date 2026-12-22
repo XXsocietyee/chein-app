@@ -30,4 +30,29 @@ import Testing
         #expect(L19NarrationBar.clock(160) == "2:40")
         #expect(L19NarrationBar.clock(5) == "0:05")
     }
+
+    // Review of a0cf510aa, must-fix 1: an ended branch hands over to the station page (base task still open).
+    @Test func endedBranchOpensStationPage() {
+        let ended = L19StoryForkRead(stationID: 1, title: "", body: "", options: [], ended: true)
+        #expect(L19StoryForkPresentation.of(ended) == .stationPage)
+        let station = L19PlayStation(id: 1, name: "", address: "", story: "", passed: "", done: false, locked: false, lockReason: nil, kit: true, fork: true, chapterID: 4)
+        let closed = station.withoutFork()
+        #expect(closed.fork == false && closed.kit && closed.chapterID == 4 && closed.id == 1)
+    }
+
+    // Must-fix 2: an unsettled choice locks the options; only the exact retry is offered.
+    @Test func unsettledLocksOptions() {
+        let options = [L19StoryForkOption(id: "a", text: "A"), L19StoryForkOption(id: "b", text: "B")]
+        #expect(L19StoryForkPresentation.of(L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true)) == .card(locked: true))
+        #expect(L19StoryForkPresentation.of(L19StoryForkRead(stationID: 1, title: "", body: "", options: options)) == .card(locked: false))
+    }
+
+    // Must-fix 3: a refusal shows the server's words even while the command stays pending for an exact retry.
+    @Test func refusalWinsOverUnsettled() {
+        #expect(L19StoryForkOutcome.settle(sent: false, refusal: "这条路还没开", stale: false, unavailable: false, unsettled: true) == .refused("这条路还没开"))
+        #expect(L19StoryForkOutcome.settle(sent: false, refusal: nil, stale: false, unavailable: false, unsettled: true) == .unknown)
+        #expect(L19StoryForkOutcome.settle(sent: false, refusal: nil, stale: true, unavailable: false, unsettled: false) == .conflict)
+        #expect(L19StoryForkOutcome.settle(sent: true, refusal: nil, stale: false, unavailable: false, unsettled: false) == .moved)
+        #expect(L19StoryForkOutcome.settle(sent: false, refusal: nil, stale: false, unavailable: true, unsettled: false) == .unavailable)
+    }
 }

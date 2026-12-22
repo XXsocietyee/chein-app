@@ -123,6 +123,13 @@ public struct L19PlayStation: Sendable, Equatable {
         self.fork = fork
         self.chapterID = chapterID
     }
+
+    /// The same station once its branch kit has ended (no fork card, no entry card).
+    public func withoutFork() -> L19PlayStation {
+        L19PlayStation(id: id, name: name, address: address, story: story, passed: passed, done: done, locked: locked, lockReason: lockReason,
+                       task: task, question: question, options: options, needsArrival: needsArrival, arrived: arrived, kit: kit,
+                       fork: false, chapterID: chapterID)
+    }
 }
 
 /// The last command of this run that the server has not settled for the page yet (journal + original receipt).
@@ -211,6 +218,13 @@ public struct L19PlayRead: Sendable, Equatable {
         self.submission = submission
         self.narrations = narrations
         self.decisions = decisions
+    }
+
+    /// The same read with other stations (used by the live side to close ended forks).
+    public func replacingStations(_ stations: [L19PlayStation]) -> L19PlayRead {
+        L19PlayRead(scope: scope, title: title, summary: summary, mode: mode, availability: availability, stations: stations,
+                    doneCount: doneCount, activityID: activityID, canSubmit: canSubmit, submission: submission,
+                    narrations: narrations, decisions: decisions)
     }
 
     /// The narration of a station's chapter, when that chapter has one.

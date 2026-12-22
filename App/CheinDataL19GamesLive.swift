@@ -14,6 +14,8 @@ import QuestifyCore
 @MainActor final class L19GamesLive: L19GamesData {
     private weak var session: AppSession?
     private var arrivals: [ObjectIdentifier: PlayArrivalService] = [:]
+    /// ui-1 play-story: branch kits read as ended (per scope and station). Memory only.
+    private var endedForks: Set<String> = []
 
     init(session: AppSession) {
         self.session = session
@@ -27,7 +29,7 @@ import QuestifyCore
         if let runtime = session.playExperience(for: core) {
             await runtime.load()
             if let snapshot = runtime.snapshot {
-                return .loaded(Self.read(snapshot, scope: scope, runtime: runtime))
+                return .loaded(withoutEndedForks(Self.read(snapshot, scope: scope, runtime: runtime)))
             }
         }
         let reader: PlaySessionReader = session.playReader(for: core)
@@ -117,6 +119,14 @@ import QuestifyCore
         let segment = Self.branchSegment(state)
         guard segment.object != nil else { return .empty }
         let projection = PlayKitScreenProjection(kind: .branch, segment: segment)
+        if projection.complete {
+            // As PlayExperienceNodeView: hand the final kit state to the run so the base task can be passed, and
+            // stop treating the station as an open fork (no entry card, the station page opens).
+            if let runtime = session?.playExperience(for: Self.core(scope)) {
+                try? runtime.acceptAdvanced(state, context: runtime.interactionContext)
+            }
+            endedForks.insert(Self.forkKey(scope, stationID))
+        }
         let step = segment["currentStep"]
         let options = projection.options.map { option in
             L19StoryForkOption(
@@ -168,20 +178,26 @@ import QuestifyCore
         return session.playAdvanced(scope: core, nodeID: stationID, topicID: runtime.snapshot?.result.topicID, lifetime: runtime.makeInteractionLifetime())
     }
 
+    /// The refusal is read before the unsettled check: with the durable store a refused CHOOSE keeps its pending
+    /// command (same key, exact retry only), but the player must still read the server's words.
     private static func forkOutcome(_ advanced: PlayAdvancedCoordinator, sent: Bool) async -> L19StoryForkOutcome {
-        if sent { return .moved }
-        if advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase) { return .unknown }
-        switch advanced.issue {
-        case .staleSession?:
-            await advanced.refreshAuthoritative()
-            return .conflict
-        case .rejected(_, let message)?:
-            return .refused(trimmed(message) ?? "")
-        case .disabled?, .unauthorized?, .unsupported?:
-            return .unavailable
-        default:
-            return .unknown
-        }
+        var refusal: String?
+        if case .rejected(_, let message)? = advanced.issue { refusal = trimmed(message) ?? "" }
+        let stale = advanced.issue == .staleSession
+        let outcome = L19StoryForkOutcome.settle(
+            sent: sent, refusal: refusal, stale: stale,
+            unavailable: advanced.issue.map { [PlayExperienceError.disabled, .unauthorized, .unsupported].contains($0) } ?? false,
+            unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase))
+        if outcome == .conflict { await advanced.refreshAuthoritative() }
+        return outcome
+    }
+
+    private static func forkKey(_ scope: L19PlayScope, _ stationID: Int) -> String { "\(scope):\(stationID)" }
+
+    /// Stations whose branch ended this launch are no longer open forks (the station page and base task follow).
+    private func withoutEndedForks(_ read: L19PlayRead) -> L19PlayRead {
+        guard read.stations.contains(where: { $0.fork && endedForks.contains(Self.forkKey(read.scope, $0.id)) }) else { return read }
+        return read.replacingStations(read.stations.map { endedForks.contains(Self.forkKey(read.scope, $0.id)) ? $0.withoutFork() : $0 })
     }
 
     /// Same segment choice as `PlayAdvancedCoordinator.review`: the playkit copy first, else the mechanical branch.
