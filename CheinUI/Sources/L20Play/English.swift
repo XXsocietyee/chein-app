@@ -56,7 +56,6 @@ enum L20EN {
         "已打开发帖": "Compose is open",
         "已打开下一页": "The next page is open",
         "已返回": "Went back",
-        "已记在你的收藏里": "Saved to your collection",
         "先选一个选项": "Pick an option first",
         // QA r17 play kits: 偏好题组 answers per question, D20 title without a fixed DC, 倒计时, 计步挑战.
         "林荫小路": "A shady side street",

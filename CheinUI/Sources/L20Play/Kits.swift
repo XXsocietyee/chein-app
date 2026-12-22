@@ -48,9 +48,8 @@ private struct PlayKitGallery: View {
                     } else if L20Play.needsStation(id, hosted: sessionPage != nil) {
                         StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
                     } else {
-                        KitHost(id: id, onContinue: {
-                            if sessionPage != nil { step(1) } else { session.report("已记在你的收藏里") }
-                        })
+                        // 继续 goes on to the next kit, in the app and in CheinHost alike: nothing is saved here.
+                        KitHost(id: id, onContinue: { step(1) })
                     }
                 }
                 .id(id)

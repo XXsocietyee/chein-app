@@ -475,10 +475,8 @@ struct MerchantGameSheet: View {
                     ("1966 年", false, "再想想，答案就在店里。")
                 ],
                 hints: ["照片右下角有一行小字。"],
-                onContinue: {
-                    laneClose(session, laneNav)
-                    session.report("已记在你的收藏里")
-                }
+                // Nothing is saved to a collection here, so closing the task is the whole outcome.
+                onContinue: { laneClose(session, laneNav) }
             )
         }
     }

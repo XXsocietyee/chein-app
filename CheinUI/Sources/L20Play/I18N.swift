@@ -301,7 +301,6 @@ enum L20I18N {
         "已添加到 Apple 钱包": "Added to Apple Wallet",
         "已确认到达": "Arrival confirmed",
         "已获证词 3 条 · 指认后不能更改": "3 testimonies collected · Can't be changed after accusing",
-        "已记在你的收藏里": "Saved to your collection",
         "已记录到店": "Store visit logged",
         "已豁免取消": "Cancellation waived",
         "已通过": "Approved",
