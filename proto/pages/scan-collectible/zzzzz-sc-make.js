@@ -30,7 +30,7 @@
   if (!Array.isArray(D.h) || D.h.length !== 2) D.h = SAMPLE.h.slice();
   D.h = [Math.max(0, Math.min(23, +D.h[0] || 0)), Math.max(1, Math.min(24, +D.h[1] || 24))];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* private window: the page still works */ } };
-  const S = { pass: 1, code: 'AB3C9D', flag: '', reason: '', shots: 0, prog: 0 };
+  const S = { pass: 1, code: 'AB3C9D', flags: { name: false, story: false, hint: false }, real: false, msg: '', shots: 0, prog: 0 };
 
   /* ---------- icons from the drawing ---------- */
   const PATH = {
@@ -108,7 +108,7 @@
 .sc-make [contenteditable]:empty:before{content:attr(data-ph);color:#8a8a8a}
 .sc-make .mk-nm{font-size:33px;font-weight:800;letter-spacing:-.015em;line-height:1.14;text-align:center;padding:6px 4px 0}
 .sc-make .mk-story{font-size:16.5px;line-height:1.6;color:#2b2b2b;text-align:center;padding:8px 14px 0;min-height:62px;white-space:pre-wrap}
-.sc-make .mk-story mark,.sc-make .mk-hint mark{background:#dcdddd;color:#000;border-radius:4px;box-shadow:0 2px 0 #111;padding:0 1px}
+.sc-make .mk-nm mark,.sc-make .mk-story mark,.sc-make .mk-hint mark{background:#dcdddd;color:#000;border-radius:4px;box-shadow:0 2px 0 #111;padding:0 1px}
 .sc-make .mk-ct{text-align:center;font-size:13px;color:#6b6b6b;min-height:20px;font-variant-numeric:tabular-nums}
 .sc-make .mk-note{background:#fff;border-radius:20px;padding:13px 16px;margin:10px 0 2px;font-size:14.5px;line-height:1.45;color:#2b2b2b}
 .sc-make .mk-note b{display:block;font-size:15.5px;color:#111;margin-bottom:2px}
@@ -286,7 +286,10 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     return { ok: true, t: '' };
   }
   // the sentence the server sent back, marked; plain text everywhere else
-  const marked = (txt) => { const s = sentences(txt); if (!S.flag) return esc(txt); return s.map((x) => (PROMO.test(x) ? `<mark>${esc(x)}</mark>` : esc(x))).join(''); };
+  // the field the price / offer really stands in; the other fields stay plain
+  const flagsOf = () => ({ name: PROMO.test(D.name), story: PROMO.test(D.story), hint: D.when === 'c' && PROMO.test(D.hint) });
+  const anyFlag = () => S.flags.name || S.flags.story || S.flags.hint;
+  const marked = (txt, field) => { if (!S.flags[field]) return esc(txt); return sentences(txt).map((x) => (PROMO.test(x) ? `<mark>${esc(x)}</mark>` : esc(x))).join(''); };
 
   /* ---------- 1 · walk around it (dark) ---------- */
   const R1 = {
@@ -323,14 +326,15 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const st = state || 'details';
     const loading = st === 'f-loading';
     const name = D.name; const story = D.story;
-    const reason = st === 'rejected' ? `<div class="mk-note" role="alert"><b>没通过</b>${esc(S.reason || '故事里有优惠信息')}</div>` : st === 'f-error' ? `<div class="mk-note" role="alert"><b>改一下标出来的那句</b>${esc(REJECT_MSG)}</div>` : '';
+    // 没通过 with the server's words; 改一下标出来的那句 only when a sentence was found and marked
+    const reason = st === 'rejected' || st === 'f-error' ? `<div class="mk-note" role="alert"><b>${st === 'f-error' && anyFlag() ? '改一下标出来的那句' : '没通过'}</b>${esc(S.msg)}</div>` : '';
     const ok = canSend() && !loading;
     return `<div class="sc-make mk-lt" data-sc-make data-st="${st}"><div class="mk-scroll"><div class="mk-in">${top(backBtn, `<button class="mk-rb" aria-label="更多" data-mk="more">${ic('dots')}</button>`)}
       ${reason}
       ${hasModel() ? obj('铜壶，左右拖可以转') : '<div class="mk-none"><span>还没有模型</span><button class="mk-kb" data-mk="rescan">去扫</button></div>'}
-      <div class="mk-nm" contenteditable="plaintext-only" role="textbox" aria-label="名字" data-ph="它叫什么" data-f="name" spellcheck="false">${esc(name)}</div>
+      <div class="mk-nm" contenteditable="plaintext-only" role="textbox" aria-label="名字" data-ph="它叫什么" data-f="name" spellcheck="false">${marked(name, 'name')}</div>
       <div class="mk-ct" data-ct="name" aria-live="polite"></div>
-      <div class="mk-story" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="它的故事" data-ph="它是怎么来的" data-f="story" spellcheck="false">${marked(story)}</div>
+      <div class="mk-story" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="它的故事" data-ph="它是怎么来的" data-f="story" spellcheck="false">${marked(story, 'story')}</div>
       <div class="mk-ct" data-ct="story" aria-live="polite"></div>
       <div class="mk-sgm" role="radiogroup" aria-label="什么时候能找到"><i></i>${SEG.map(([k, t]) => `<button role="radio" aria-checked="${D.when === k}" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="mk-when"></div></div></div>
@@ -339,7 +343,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   const WHEN = {
     a: () => '<p>开着门就能找到</p>',
     b: () => `<div class="mk-dts"><label><small>从</small><b data-d="from">${md(D.from)}</b><input type="date" aria-label="从哪天" value="${esc(D.from)}" data-date="from"></label><label><small>到</small><b data-d="to">${md(D.to)}</b><input type="date" aria-label="到哪天" value="${esc(D.to)}" data-date="to"></label></div><div class="mk-wl" aria-live="polite"></div>`,
-    c: () => `<div class="mk-hr"><b class="mk-tt" aria-live="polite"></b><div class="mk-trk"><i></i><i></i><button class="mk-h1" role="slider" aria-label="从几点" aria-valuemin="0" aria-valuemax="23"></button><button class="mk-h2" role="slider" aria-label="到几点" aria-valuemin="1" aria-valuemax="24"></button></div></div><div class="mk-wl" aria-live="polite"></div><div class="mk-hint" contenteditable="plaintext-only" role="textbox" aria-label="给玩家的提示" data-ph="给玩家一句提示" data-f="hint" spellcheck="false">${esc(D.hint)}</div><div class="mk-ct" data-ct="hint" aria-live="polite"></div>`,
+    c: () => `<div class="mk-hr"><b class="mk-tt" aria-live="polite"></b><div class="mk-trk"><i></i><i></i><button class="mk-h1" role="slider" aria-label="从几点" aria-valuemin="0" aria-valuemax="23"></button><button class="mk-h2" role="slider" aria-label="到几点" aria-valuemin="1" aria-valuemax="24"></button></div></div><div class="mk-wl" aria-live="polite"></div><div class="mk-hint" contenteditable="plaintext-only" role="textbox" aria-label="给玩家的提示" data-ph="给玩家一句提示" data-f="hint" spellcheck="false">${marked(D.hint, 'hint')}</div><div class="mk-ct" data-ct="hint" aria-live="polite"></div>`,
   };
 
   /* ---------- 3 · on the counter (light) ---------- */
@@ -347,7 +351,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const live = st === 'counter'; const paused = st === 'paused'; const retired = st === 'retired'; const review = st === 'submitted' || st === 'preview-review';
     const code = live || paused;
     const more = live || paused ? `<button class="mk-rb" aria-label="更多" data-mk="cmore">${ic('dots')}</button>` : '';
-    const row = review ? '<div class="mk-rw"><b class="mk-stt">审核中</b><small>通常 1 个工作日</small></div>'
+    const row = review ? '<div class="mk-rw"><b class="mk-stt">审核中</b></div>'
       : retired ? '<div class="mk-rw"><b class="mk-stt">已下架</b><small>收下的人还留着</small></div>'
         : `<div class="mk-rw"><b class="mk-stt" aria-live="polite">${live ? '正在店里展示' : '先收起来了'}</b><button class="mk-sw" role="switch" aria-checked="${live}" aria-label="在店里展示" data-mk="sw"></button></div>`;
     const nums = code || retired ? `<div class="mk-nn"><div><b>${S.week}</b><small>这周找到它的人</small></div><div><b>${S.all}</b><small>一共</small></div></div>` : '';
@@ -361,29 +365,36 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   S.week = 23; S.all = 118;
 
   /* ---------- the honest pages ---------- */
-  const honest = (h, p, btn) => `<div class="sc-make mk-lt" data-sc-make><div class="mk-scroll"><div class="mk-in">${top(backBtn)}</div></div><div class="mk-hon"><h2>${h}</h2><p>${p}</p>${btn}</div></div>`;
+  const honest = (h, p, btn) => `<div class="sc-make mk-lt" data-sc-make><div class="mk-scroll"><div class="mk-in">${top(backBtn)}</div></div><div class="mk-hon"><h2>${h}</h2>${p ? `<p>${p}</p>` : ''}${btn}</div></div>`;
   const R3 = {
     'not-open': () => honest('招牌收藏品', '还没开放', `<button class="mk-kb"${at({ back: '' })}>返回</button>`),
-    'signed-out': () => honest('先登录', '登录店主的账号才能做', `<button class="mk-kb"${at({ push: 'login' })}>登录</button>`),
-    'no-permission': () => honest('只有店主能做', '店长和店主可以改收藏品', `<button class="mk-kb"${at({ back: '' })}>返回</button>`),
+    'signed-out': () => honest('先登录', '', `<button class="mk-kb"${at({ push: 'login' })}>登录</button>`),
+    'no-permission': () => honest('只有店主和店长能做', '', `<button class="mk-kb"${at({ back: '' })}>返回</button>`),
+    // COLLECTIBLE_LIMIT_REACHED: six objects per shop that are not taken down
+    limit: () => honest('一家店最多 6 个', '', `<button class="mk-kb"${at({ back: '' })}>去下架一个</button>`),
     loading: () => `<div class="sc-make mk-lt" data-sc-make aria-busy="true"><div class="mk-scroll"><div class="mk-in">${top(backBtn)}<div class="mk-stand"><div class="mk-sk" style="width:238px;height:312px;border-radius:26px"></div></div><div class="mk-sk" style="height:60px;margin-top:20px"></div><div class="mk-nn"><div class="mk-sk" style="height:84px"></div><div class="mk-sk" style="height:84px"></div></div></div></div></div>`,
   };
 
   const STATES = ['intro', 'no-lidar', 'ready', 'capturing', 'low-light', 'flip', 'processing', 'process-error', 'import', 'heavy', 'blocked', 'details', 'rejected', 'preview', 'submitted',
-    'counter', 'paused', 'retired', 'not-open', 'loading', 'signed-out', 'no-permission', 'f-empty', 'f-focused', 'f-filled', 'f-error', 'f-loading'];
+    'counter', 'paused', 'retired', 'not-open', 'loading', 'signed-out', 'no-permission', 'limit', 'f-empty', 'f-focused', 'f-filled', 'f-error', 'f-loading'];
   const WRITE = ['details', 'f-filled', 'f-focused', 'f-empty', 'f-loading'];
   const CAM = ['intro', 'ready', 'capturing', 'low-light', 'flip', 'processing', 'process-error'];
 
   function render({ state }) {
-    // review states: show a story the server would send back, without touching the kept draft
-    if (state === 'f-error' || state === 'rejected') { S.flag = 'story'; if (!PROMO.test(D.story)) { S.kept = D.story; D.story = (D.story || SAMPLE.story) + '今天 8 折。'; S.demo = D.story; } }
-    else if (WRITE.indexOf(state) >= 0) {
+    if (state === 'f-error' || state === 'rejected') {
+      // Opened from the state list: a sample answer on top of the draft (never after a real check).
+      if (!S.real) {
+        S.msg = state === 'rejected' ? '故事里有优惠信息' : REJECT_MSG;
+        if (!PROMO.test(D.story)) { S.kept = D.story; D.story = (D.story || SAMPLE.story) + '今天 8 折。'; S.demo = D.story; }
+        S.flags = flagsOf();
+      }
+      S.real = false;
+    } else if (WRITE.indexOf(state) >= 0) {
       if (S.demo && D.story === S.demo) { D.story = S.kept; S.demo = ''; }
       if (state === 'f-empty') { D.name = ''; D.story = ''; save(); }
       else if (state !== 'details' && !count(D.name) && !count(D.story)) { D.name = SAMPLE.name; D.story = SAMPLE.story; save(); }
-      if (S.flag && !PROMO.test(D.story)) S.flag = '';
+      const now = flagsOf(); S.flags = { name: S.flags.name && now.name, story: S.flags.story && now.story, hint: S.flags.hint && now.hint };
     }
-    if (state === 'rejected') S.reason = '故事里有优惠信息';
     if (state === 'capturing' || state === 'low-light') { if (S.from !== 'pass2') S.pass = 1; }
     S.from = '';
     if (R1[state]) return R1[state]();
@@ -412,14 +423,17 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const f = el.dataset.f; const max = LIMIT[f]; const ct = root.querySelector(`[data-ct="${f}"]`);
     const near = { name: 16, story: 90, hint: 32 }[f];
     const show = () => { const n = count(el.textContent); ct.textContent = n > near ? `还能写 ${Math.max(0, max - n)} 字` : ''; };
-    el.addEventListener('input', () => {
+    // Chinese input: nothing is rewritten while pinyin is being composed; the check runs when the word is chosen
+    const check = () => {
       let t = el.textContent;
       if (f === 'name') t = t.replace(/\n/g, '');
       if (count(t) > max) { const cps = [...t.replace(/^\s+/, '')]; t = cps.slice(0, max).join(''); el.textContent = t; toEnd(el); }
       if (el.children.length) { const sel = getSelection(); const off = sel && sel.rangeCount ? (() => { const r = sel.getRangeAt(0).cloneRange(); r.selectNodeContents(el); r.setEnd(sel.getRangeAt(0).endContainer, sel.getRangeAt(0).endOffset); return r.toString().length; })() : t.length; el.textContent = t; try { const r = document.createRange(); r.setStart(el.firstChild || el, Math.min(off, t.length)); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); } catch (e) { toEnd(el); } }
-      if (f === 'story' && S.flag && !PROMO.test(t)) S.flag = '';
+      if (S.flags[f] && !PROMO.test(t)) S.flags[f] = false;
       D[f] = t; save(); show(); sendState(root);
-    });
+    };
+    el.addEventListener('input', (e) => { if (e.isComposing) return; check(); });
+    el.addEventListener('compositionend', check);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && f !== 'story') { e.preventDefault(); el.blur(); } });
     el.addEventListener('paste', (e) => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text').replace(f === 'story' ? /\r/g : /[\r\n]+/g, ' '); document.execCommand('insertText', false, t); });
     show();
@@ -472,7 +486,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     root.querySelectorAll('.mk-nm,.mk-story').forEach((el) => textField(el, root));
     seg(root);
     if (state === 'f-focused') { const n = root.querySelector('.mk-nm'); setTimeout(() => { n.focus(); toEnd(n); }, 60); }
-    if (state === 'f-error' || state === 'rejected') { const m = root.querySelector('.mk-story mark'); if (m) setTimeout(() => { const sc = root.querySelector('.mk-scroll'); const y = m.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight / 2; if (m.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom - 130 && y > 0) sc.scrollTo({ top: y, behavior: reduce() ? 'auto' : 'smooth' }); }, 120); }
+    if (state === 'f-error' || state === 'rejected') { const m = root.querySelector('[data-f] mark'); if (m) setTimeout(() => { const sc = root.querySelector('.mk-scroll'); const y = m.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight / 2; if (m.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom - 130 && y > 0) sc.scrollTo({ top: y, behavior: reduce() ? 'auto' : 'smooth' }); }, 120); }
     sendState(root);
   }
 
@@ -583,7 +597,8 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const joined = [D.name, D.story, D.when === 'c' ? D.hint : ''].join(' ');
     go('f-loading');
     setTimeout(() => {
-      if (PROMO.test(joined)) { S.flag = 'story'; hap('error'); go('f-error'); return; }
+      // the prototype's stand-in for the server: 422 COLLECTIBLE_TEXT_REJECTED with its msg; mark the field that has it
+      if (PROMO.test(joined)) { S.flags = flagsOf(); S.msg = REJECT_MSG; S.real = true; hap('error'); go('f-error'); return; }
       hap('success'); try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } go('submitted');
     }, reduce() ? 200 : 900);
     void root;
