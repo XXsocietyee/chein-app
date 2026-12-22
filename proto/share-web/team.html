@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex,nofollow">
+<title>{{^is_full}}{{inviter_first_name}}叫你一起走{{/is_full}}{{#is_full}}这个小队满了{{/is_full}} · 城瘾</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="城瘾">
+<meta property="og:title" content="{{inviter_first_name}}叫你一起走">
+<meta property="og:description" content="{{theme_title}}{{#start_time}} · {{start_time}}{{/start_time}}">
+{{#cover_url}}<meta property="og:image" content="{{cover_url}}">
+<meta name="twitter:card" content="summary_large_image">
+{{/cover_url}}<style>
+/* shared by theme.html, team.html, expired.html: keep the three copies identical */
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#000;color:#fff;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;line-height:1.4;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.pg{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding-top:max(180px,calc(100vh - 340px));overflow:hidden}
+.cv{position:absolute;left:0;right:0;top:0;height:max(300px,calc(100vh - 218px));background:#1c1c1e}
+.cv img{display:block;width:100%;height:100%;object-fit:cover}
+.cv:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 30%,rgba(0,0,0,0) 45%,#000 98%)}
+.bd{position:relative;z-index:1;padding:0 20px calc(36px + env(safe-area-inset-bottom))}
+.c{text-align:center}
+h1{font-size:2rem;font-weight:800;letter-spacing:-.02em;line-height:1.12;overflow-wrap:anywhere;text-shadow:0 1px 14px rgba(0,0,0,.45)}
+.c h1{font-size:1.75rem}
+h1+.btn{margin-top:18px}
+.m{font-size:.9375rem;color:#c7c7cc;margin:8px 0 18px;overflow-wrap:anywhere}
+.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:26px;padding:12px 20px;background:#fff;color:#000;font-size:1rem;font-weight:600;line-height:1.2;text-align:center}
+.btn.g{background:#2c2c2e;color:#fff}
+.gt{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:3px;font-size:.9375rem;color:#c7c7cc;text-align:center}
+.btn:focus-visible,.gt:focus-visible,.wx a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.btn:active{transform:scale(.97)}
+.seat{display:flex;justify-content:center;margin:0 0 22px}
+.seat>*{width:74px;height:74px;margin:0 -7px;border-radius:50%;box-shadow:0 0 0 4px #000;flex:0 0 auto}
+.seat img{display:block;object-fit:cover;background:#2c2c2e}
+.seat .ini{display:flex;align-items:center;justify-content:center;background:#2c2c2e;color:#fff;font-size:28px;font-weight:600}
+.seat .me{display:flex;align-items:center;justify-content:center;background:#000;border:2px dashed #fff;font-size:22px;font-weight:700;animation:seat 2.2s ease-in-out infinite}
+@keyframes seat{50%{transform:scale(1.07)}}
+.wx{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.86)}
+.wx:target{display:block}
+.wx svg{position:absolute;top:10px;right:22px;width:92px;height:120px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.wx p{position:absolute;top:140px;left:24px;right:24px;text-align:right;font-size:1.375rem;font-weight:700;line-height:1.3}
+.wx a{position:absolute;left:20px;right:20px;bottom:calc(36px + env(safe-area-inset-bottom))}
+/* expired / unknown / private: one page for all */
+.ex{padding-top:0}
+.ex .mid{flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:96px 20px 64px}
+.ex .seat{opacity:.38;filter:grayscale(1)}
+.ex .seat .ini{background:#c7c7cc}
+.ex .seat .me{animation:none}
+@media (prefers-reduced-motion:reduce){.seat .me{animation:none}.btn:active{transform:none}}
+@media (min-width:760px){
+.pg{flex-direction:row;align-items:center;justify-content:flex-end;padding:48px 0}
+.cv{right:auto;bottom:0;width:52%;height:auto;min-height:0}
+.cv:after{background:linear-gradient(90deg,rgba(0,0,0,0) 55%,#000)}
+.bd{width:48%;padding:0 56px}
+.bd>*{max-width:400px}
+.c>*{margin-left:auto;margin-right:auto}
+.wx{display:none!important}
+.ex{flex-direction:column;justify-content:center}
+.ex .mid{flex:0 0 auto;padding:48px 20px 40px}
+.ex .bd{width:100%;max-width:440px;padding:0 20px}
+}
+</style>
+</head>
+<body>
+<main class="pg">
+{{#cover_url}}<div class="cv"><img src="{{cover_url}}" alt=""></div>{{/cover_url}}
+<div class="bd c">
+<div class="seat" aria-hidden="true">{{#members}}{{#photo_url}}<img src="{{photo_url}}" alt="">{{/photo_url}}{{^photo_url}}<span class="ini">{{initial}}</span>{{/photo_url}}{{/members}}{{^is_full}}<span class="me">你</span>{{/is_full}}</div>
+{{^is_full}}<h1>{{inviter_first_name}}叫你一起走</h1>{{/is_full}}{{#is_full}}<h1>这个小队满了</h1>{{/is_full}}
+<p class="m">{{theme_title}}{{#start_time}} · {{start_time}}{{/start_time}}</p>
+{{^is_full}}<a class="btn" href="{{join_url}}">加入小队</a>{{/is_full}}{{#is_full}}<a class="btn" href="{{open_url}}">在城瘾里打开</a>{{/is_full}}
+<a class="gt" href="{{download_url}}">下载城瘾</a>
+</div>
+</main>
+<div class="wx" id="wx" role="dialog" aria-label="在浏览器打开"><svg viewBox="0 0 92 120" aria-hidden="true"><path d="M8 114C44 104 72 72 76 14"/><path d="M62 28L76 12 88 30"/></svg><p>右上角 → 在浏览器打开</p><a class="btn g" href="#">知道了</a></div>
+</body>
+</html>
