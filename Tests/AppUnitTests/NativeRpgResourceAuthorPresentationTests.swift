@@ -7,7 +7,8 @@ final class NativeRpgResourceAuthorPresentationTests: XCTestCase {
     private let zh = NativeRpgResourceAuthorPresentation(locale: Locale(identifier: "zh-Hans"))
     func testEveryKnownDiagnosticHasEnglishAndOriginalChinese() {
         for (source, key) in NativeRpgResourceAuthorPresentation.keys {
-            XCTAssertEqual(zh.message(source), source)
+            XCTAssertEqual(zh.message(source), zh.text(key))
+            XCTAssertNotEqual(zh.text(key), key)
             XCTAssertNotEqual(en.message(source), source)
             XCTAssertNotEqual(en.message(source), key)
         }
@@ -34,7 +35,8 @@ final class NativeRpgResourceAuthorPresentationTests: XCTestCase {
             XCTAssertFalse(draft.issues.isEmpty)
             for issue in draft.issues {
                 XCTAssertNotEqual(en.message(issue), issue)
-                XCTAssertEqual(zh.message(issue), issue)
+                XCTAssertFalse(zh.message(issue).isEmpty)
+                XCTAssertFalse(zh.message(issue).hasPrefix("rpgResource."))
             }
             XCTAssertEqual(draft, before)
             XCTAssertThrowsError(try draft.applying(to: original))

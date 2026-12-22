@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original syntax is preserved for review. Editing requires a compatible author contract."
+            "value": "The original setup is kept for viewing. Editing isn’t supported yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留原语法供查看；编辑需要兼容的作者合同。"
+            "value": "原有写法保留供查看，暂不支持编辑。"
           }
         }
       }
@@ -2006,13 +2006,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The route exceeds the original expression budget."
+            "value": "The route has too many expressions."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "路线表达式总量超过原后端上限。"
+            "value": "路线表达式总量超过上限。"
           }
         }
       }
@@ -2022,13 +2022,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Variable declarations exceed the original shape or size limit."
+            "value": "Variable declarations exceed the allowed format or number."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "变量声明结构或数量不符合原后端合同。"
+            "value": "变量声明的结构或数量超出限制。"
           }
         }
       }
@@ -2054,13 +2054,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This fact is read-only. Do not declare an initial value or write an effect."
+            "value": "This system value can’t be changed. Don’t set an initial value or an effect for it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此系统事实只读，不能声明初值或配置写入。"
+            "value": "此系统数据不可修改，不能设置初始值或写入效果。"
           }
         }
       }
@@ -2150,13 +2150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The condition tree exceeds the original depth or node limit."
+            "value": "The condition tree exceeds the depth or node limit."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "条件树深度或节点数超过原后端上限。"
+            "value": "条件树层级或节点数超过上限。"
           }
         }
       }
@@ -2166,13 +2166,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original backend still lacks this operation’s authority adapter."
+            "value": "This operation isn’t supported yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原后端仍缺此操作的权威适配合同。"
+            "value": "暂不支持此操作。"
           }
         }
       }
@@ -2326,13 +2326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The consumption plan count exceeds the original limit."
+            "value": "Too many consumption plans."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "消耗方案数量超过原后端上限。"
+            "value": "消耗方案数量超过上限。"
           }
         }
       }
@@ -2342,13 +2342,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The effect tree exceeds the original depth or node limit."
+            "value": "The effect tree exceeds the depth or node limit."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "效果树深度或节点数超过原后端上限。"
+            "value": "效果树层级或节点数超过上限。"
           }
         }
       }
@@ -2422,13 +2422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The recursive template consumer and private author readback contract are missing."
+            "value": "Nested templates aren’t supported yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缺少原模板递归语法与私有作者回读合同。"
+            "value": "暂不支持嵌套模板。"
           }
         }
       }
@@ -2470,13 +2470,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original RPG author registry projection is required."
+            "value": "RPG attribute registration isn’t supported yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未接入原 RPG registry 的作者投影。"
+            "value": "暂不支持 RPG 属性登记。"
           }
         }
       }
@@ -2646,13 +2646,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uncommitted edits in this condition editor will be discarded. Changes already saved to the original project draft are retained."
+            "value": "Unsaved edits in this condition editor will be discarded. Changes already saved to the project draft are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前条件编辑器中尚未保存的修改将丢弃；已保存到原项目草稿的内容会保留。"
+            "value": "条件编辑器中未保存的修改将被丢弃；已保存到项目草稿的内容会保留。"
           }
         }
       }
@@ -2710,13 +2710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the original project again"
+            "value": "Reload project"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取原项目"
+            "value": "重新加载项目"
           }
         }
       }
@@ -2742,13 +2742,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original personal node or check outcome only. Executes the frozen CUSTOM rules in this action; no event payload, external recipient or timer. Shared owners are not supported."
+            "value": "Personal nodes or check outcomes only. Runs the custom attribute rules you set in the same action; no event data, external recipients or timers. Shared owners aren’t supported yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅限原个人节点或检定结果，在同一动作内执行冻结的 CUSTOM 属性规则。无载荷、外部收件人或定时触发；暂不支持共享主体。"
+            "value": "仅限个人节点或检定结果，在同一操作中执行已设定的自定义属性规则。不支持附带数据、外部接收者或定时触发，暂不支持共享对象。"
           }
         }
       }

@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The latest status check failed. The saved server receipt is retained; current approval has not been refreshed."
+            "value": "Couldn't refresh the status. The saved result is kept; the review status hasn't been updated."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次状态查询失败。已保留原服务端回执，但尚未刷新当前审核状态。"
+            "value": "状态刷新失败。已保存的结果仍保留，审核状态尚未更新。"
           }
         }
       }
