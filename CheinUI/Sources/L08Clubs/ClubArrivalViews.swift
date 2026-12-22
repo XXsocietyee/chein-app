@@ -25,6 +25,9 @@ struct ClubArrivalInvite: Equatable {
     var refundLine: CheinCopy?
     var full: Bool = false
     var over: Over?
+    /// 去过: how many people the server stamped (never the sign-ups). nil: not known, no number shown.
+    var went: Int?
+    /// Signed out (the link can be forwarded): only the number, no faces, and the row does not open the names.
     var signedIn: Bool = true
     /// The text the system share sheet sends (title and the existing share link).
     var share: String
@@ -125,28 +128,41 @@ struct ClubArrivalInvitationView: View {
 
     // MARK: who is going (count, free places and faces as the server gave them)
 
-    private var who: some View {
-        Button { act(.guests) } label: {
-            HStack(spacing: 11) {
-                faces
-                VStack(alignment: .leading, spacing: 1) {
-                    if let going = rsvp.going {
-                        Text(countLine(going).text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.white)
-                    }
-                    Text(subLine.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(Color.white.opacity(0.78))
+    @ViewBuilder private var who: some View {
+        if invite.signedIn {
+            Button { act(.guests) } label: {
+                HStack(spacing: 11) {
+                    faces
+                    counts
                 }
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(CheinCopy(zh: "看谁会去", en: "See who's going").text(lang)))
+        } else {
+            counts
+                .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text(CheinCopy(zh: "看谁会去", en: "See who's going").text(lang)))
     }
+
+    private var counts: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let count = shownCount {
+                Text(countLine(count).text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white)
+            }
+            Text(subLine.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(Color.white.opacity(0.78))
+        }
+    }
+
+    /// 去过 is the stamped count; everything else is the server's sign-up count.
+    private var shownCount: Int? { invite.over == .ended ? invite.went : rsvp.going }
 
     private var faces: some View {
         HStack(spacing: -11) {
@@ -194,7 +210,9 @@ struct ClubArrivalInvitationView: View {
         }
         if rsvp.mine { return CheinCopy(zh: "有你", en: "Including you") }
         if invite.full || rsvp.free(cap: invite.cap) == 0 {
-            return rsvp.queued ? CheinCopy(zh: "满了 · 你在排队", en: "Full · you're on the waitlist") : CheinCopy(zh: "满了", en: "Full")
+            if rsvp.queued { return CheinCopy(zh: "满了 · 你排第 \(rsvp.queue + 1)", en: "Full · you're #\(rsvp.queue + 1) on the waitlist") }
+            if rsvp.queue > 0 { return CheinCopy(zh: "满了 · \(rsvp.queue) 人在排队", en: "Full · \(rsvp.queue) waiting") }
+            return CheinCopy(zh: "满了", en: "Full")
         }
         if let free = rsvp.free(cap: invite.cap) { return CheinCopy(zh: "还有 \(free) 个位子", en: "\(free) places left") }
         return CheinCopy(zh: "", en: "")
@@ -778,6 +796,7 @@ struct ClubArrivalClose: ToolbarContent {
 
 // MARK: - Previews (the round 4 states)
 
+#Preview("club-event going-full") { L08Screen(pageID: "club-event", state: "going-full") }
 #Preview("club-event arrive") { L08Screen(pageID: "club-event", state: "arrive") }
 #Preview("club-event stamped") { L08Screen(pageID: "club-event", state: "stamped") }
 #Preview("club-event too-far") { L08Screen(pageID: "club-event", state: "too-far") }

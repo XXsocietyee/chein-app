@@ -176,3 +176,36 @@ private func sh(_ text: String) -> Date {
     #expect(ClubArrivalRSVP(going: 25, mine: false).free(cap: 20) == 0)
     #expect(ClubArrivalRSVP(going: nil, mine: false).free(cap: 20) == nil)
 }
+
+// MARK: review on #770
+
+@Test func notGoingAsksFirstWhenItCantBeTakenBack() {
+    let free = ClubArrivalRSVP(going: 13, mine: true)
+    #expect(free.undoNeedsAsking(paid: false) == false)
+    #expect(free.undoNeedsAsking(paid: true))
+    // Free event, full, people waiting: the place goes to the first of them for good.
+    let waiting = ClubArrivalRSVP(going: 20, mine: true, queue: 2)
+    #expect(waiting.undoNeedsAsking(paid: false))
+    // Not going yourself: nothing to give away.
+    #expect(ClubArrivalRSVP(going: 20, mine: false, queue: 2).undoNeedsAsking(paid: true) == false)
+}
+
+@Test func waitlistComesFromTheAnswer() {
+    var rsvp = ClubArrivalRSVP(going: 20, mine: true, queue: 2)
+    _ = rsvp.ask()
+    #expect(rsvp.queue == 2)
+    rsvp.apply(.accepted(going: 20, mine: false, queued: false, waiting: 1))
+    #expect(rsvp.going == 20)
+    #expect(rsvp.queue == 1)
+    #expect(rsvp.mine == false)
+}
+
+#if DEBUG
+@MainActor
+@Test func sampleGivesThePlaceToTheFirstWaiting() async {
+    let reply = await ClubArrivalSampleRSVP.answer(.undo, to: ClubArrivalRSVP(going: 20, mine: true, queue: 2))
+    #expect(reply == .accepted(going: 20, mine: false, queued: false, waiting: 1))
+    let free = await ClubArrivalSampleRSVP.answer(.undo, to: ClubArrivalRSVP(going: 13, mine: true))
+    #expect(free == .accepted(going: 12, mine: false, queued: false, waiting: 0))
+}
+#endif

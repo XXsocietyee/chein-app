@@ -34,6 +34,7 @@ struct ClubEventPage: View {
     @State private var guestsShown = false
     @State private var payAsked = false
     @State private var undoAsked = false
+    @State private var giveAwayAsked = false
     @State private var calendar: L08CalendarDraft?
     /// What the server last said about 我去 (nil: what the page loaded). Nothing changes before its answer.
     @State private var rsvp: ClubArrivalRSVP?
@@ -73,6 +74,12 @@ struct ClubEventPage: View {
                 Button(CheinCopy(zh: "不去了", en: "Not going").text(lang), role: .destructive) { reply(.undo) }
             } message: {
                 Text(CheinCopy(zh: "\(price) 原路退回", en: "\(price) goes back the way you paid").text(lang))
+            }
+            .alert(CheinCopy(zh: "不去了？", en: "Not going?").text(lang), isPresented: $giveAwayAsked) {
+                Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
+                Button(CheinCopy(zh: "不去了", en: "Not going").text(lang), role: .destructive) { reply(.undo) }
+            } message: {
+                Text(CheinCopy(zh: "位子会给排队的第一个人，不能再要回来", en: "Your place goes to the first person waiting. You can't get it back.").text(lang))
             }
             .l08CalendarEditor($calendar)
             .environment(\.colorScheme, .dark)
@@ -186,8 +193,11 @@ struct ClubEventPage: View {
     // MARK: invitation (phone 1)
 
     private func baseRSVP(_ event: L08MeetEvent, state: String) -> ClubArrivalRSVP {
-        let going: Int? = state == "full" ? (event.cap ?? event.going) : event.going.map { $0 + (state == "going" ? 1 : 0) }
-        return ClubArrivalRSVP(going: going, mine: state == "going" || event.reply == .going)
+        let full = state == "full" || state == "going-full"
+        let going: Int? = full ? (event.cap ?? event.going) : event.going.map { $0 + (state == "going" ? 1 : 0) }
+        // The waitlist length is a sample number: the data layer has no waitlist field yet.
+        return ClubArrivalRSVP(going: going, mine: state == "going" || state == "going-full" || event.reply == .going,
+                               queue: isSample && full ? 2 : 0)
     }
 
     private var refundLine: CheinCopy {
@@ -216,8 +226,10 @@ struct ClubEventPage: View {
             cap: event.cap,
             price: paidEvent ? price : nil,
             refundLine: paidEvent ? refundLine : nil,
-            full: state == "full",
+            full: state == "full" || state == "going-full",
             over: state == "cancelled" ? .cancelled : (over ? .ended : nil),
+            // 去过 needs the server's stamped count; only the sample has one.
+            went: isSample ? 11 : nil,
             signedIn: state != "signed-out",
             share: shareText(event)
         )
@@ -236,7 +248,15 @@ struct ClubEventPage: View {
                 reply(action)
             }
         case .pay: payAsked = true
-        case .undo: if paid { undoAsked = true } else { reply(.undo) }
+        case .undo:
+            let now = rsvp ?? baseRSVP(event, state: state)
+            if paid {
+                undoAsked = true
+            } else if now.undoNeedsAsking(paid: false) {
+                giveAwayAsked = true
+            } else {
+                reply(.undo)
+            }
         case .unqueue: reply(.unqueue)
         case .calendar: addToCalendar(event)
         case .maps: openMaps(event)

@@ -235,7 +235,8 @@ enum ClubArrivalCode {
 struct ClubArrivalRSVP: Equatable {
     enum Reply: Equatable {
         /// The server's own numbers after the change.
-        case accepted(going: Int?, mine: Bool, queued: Bool)
+        /// `waiting`: how many people are on the waitlist.
+        case accepted(going: Int?, mine: Bool, queued: Bool, waiting: Int = 0)
         case refused
     }
 
@@ -243,11 +244,19 @@ struct ClubArrivalRSVP: Equatable {
     private(set) var mine: Bool
     private(set) var queued: Bool
     private(set) var waiting = false
+    /// People on the waitlist, as the server said.
+    private(set) var queue: Int
 
-    init(going: Int?, mine: Bool, queued: Bool = false) {
+    init(going: Int?, mine: Bool, queued: Bool = false, queue: Int = 0) {
         self.going = going
         self.mine = mine
         self.queued = queued
+        self.queue = queue
+    }
+
+    /// 不去了 asks first when it can't be taken back: the money goes back, or the place goes to the first one waiting.
+    func undoNeedsAsking(paid: Bool) -> Bool {
+        mine && (paid || queue > 0)
     }
 
     /// A tap: marks the request as open and changes nothing that is shown. False while one is open.
@@ -259,10 +268,11 @@ struct ClubArrivalRSVP: Equatable {
 
     mutating func apply(_ reply: Reply) {
         waiting = false
-        guard case .accepted(let going, let mine, let queued) = reply else { return }
+        guard case .accepted(let going, let mine, let queued, let queue) = reply else { return }
         self.going = going
         self.mine = mine
         self.queued = queued
+        self.queue = queue
     }
 
     func free(cap: Int?) -> Int? {
@@ -447,11 +457,14 @@ enum ClubArrivalSampleRSVP {
     static func answer(_ kind: ClubArrivalInviteAction, to rsvp: ClubArrivalRSVP) async -> ClubArrivalRSVP.Reply {
         try? await Task.sleep(for: .milliseconds(700))
         let going = rsvp.going ?? 0
+        let queue = rsvp.queue
         switch kind {
-        case .going, .pay: return .accepted(going: going + 1, mine: true, queued: false)
-        case .undo: return .accepted(going: max(0, going - 1), mine: false, queued: false)
-        case .queue: return .accepted(going: going, mine: false, queued: true)
-        case .unqueue: return .accepted(going: going, mine: false, queued: false)
+        case .going, .pay: return .accepted(going: going + 1, mine: true, queued: false, waiting: queue)
+        // With people waiting the place goes to the first of them: the count stays, the waitlist shrinks.
+        case .undo where queue > 0: return .accepted(going: going, mine: false, queued: false, waiting: queue - 1)
+        case .undo: return .accepted(going: max(0, going - 1), mine: false, queued: false, waiting: 0)
+        case .queue: return .accepted(going: going, mine: false, queued: true, waiting: queue)
+        case .unqueue: return .accepted(going: going, mine: false, queued: false, waiting: queue)
         default: return .refused
         }
     }
