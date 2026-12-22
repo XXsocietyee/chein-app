@@ -474,29 +474,9 @@ struct L21CabinetPicture: View {
             if let name = entry.sampleArt {
                 art(name, outline: entry.look == .outline)
             } else if let url = entry.thumbnailURL {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        styled(image, outline: entry.look == .outline)
-                    } else {
-                        blank
-                    }
-                }
+                L21CabinetRemotePicture(url: url, outline: entry.look == .outline, size: size)
             } else {
-                blank
-            }
-        }
-    }
-
-    private func styled(_ image: Image, outline: Bool) -> some View {
-        Group {
-            if outline {
-                image.renderingMode(.template).resizable().scaledToFit()
-                    .foregroundStyle(L21CabinetInk.outline)
-                    .shadow(color: L21CabinetInk.outlineEdge, radius: 0.7)
-                    .shadow(color: L21CabinetInk.outlineEdge.opacity(0.5), radius: 0.7)
-            } else {
-                image.resizable().scaledToFit()
-                    .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 6)
+                L21CabinetDraw.blank(size: size, outline: entry.look == .outline)
             }
         }
     }
@@ -504,19 +484,63 @@ struct L21CabinetPicture: View {
     @ViewBuilder private func art(_ name: String, outline: Bool) -> some View {
         #if canImport(UIKit)
         if let picture = L21Art.image(name) {
-            styled(Image(uiImage: picture), outline: outline)
+            L21CabinetDraw.styled(Image(uiImage: picture), outline: outline)
         } else {
-            blank
+            L21CabinetDraw.blank(size: size, outline: outline)
         }
         #else
-        blank
+        L21CabinetDraw.blank(size: size, outline: outline)
         #endif
     }
+}
 
-    private var blank: some View {
+/// How a picture is drawn on the shelf and under the lamp.
+enum L21CabinetDraw {
+    @ViewBuilder static func styled(_ image: Image, outline: Bool) -> some View {
+        if outline {
+            image.renderingMode(.template).resizable().scaledToFit()
+                .foregroundStyle(L21CabinetInk.outline)
+                .shadow(color: L21CabinetInk.outlineEdge, radius: 0.7)
+                .shadow(color: L21CabinetInk.outlineEdge.opacity(0.5), radius: 0.7)
+        } else {
+            image.resizable().scaledToFit()
+                .shadow(color: .black.opacity(0.45), radius: 5, x: 0, y: 6)
+        }
+    }
+
+    /// The neutral shape: while a picture loads, when it cannot, and for an outline whose picture has no clear ground
+    /// (drawn as a template it would be a black square).
+    static func blank(size: CGFloat, outline: Bool) -> some View {
         Ellipse()
-            .fill(L21CabinetInk.skeleton)
+            .fill(outline ? L21CabinetInk.outline : L21CabinetInk.skeleton)
+            .overlay { if outline { Ellipse().stroke(L21CabinetInk.outlineEdge, lineWidth: 1) } }
             .frame(width: size * 0.5, height: size * 0.6)
+    }
+}
+
+/// The list's `thumbnailUrl`, read once per address. A not-found picture is drawn as a template only when it has an
+/// alpha channel; otherwise the neutral shape stands in.
+struct L21CabinetRemotePicture: View {
+    let url: URL
+    let outline: Bool
+    let size: CGFloat
+    #if canImport(UIKit)
+    @State private var loaded: L21CabinetThumbnail?
+    #endif
+
+    var body: some View {
+        #if canImport(UIKit)
+        Group {
+            if let loaded, !outline || loaded.hasAlpha {
+                L21CabinetDraw.styled(Image(uiImage: loaded.image), outline: outline)
+            } else {
+                L21CabinetDraw.blank(size: size, outline: outline)
+            }
+        }
+        .task(id: url) { loaded = await L21CabinetThumbnail.load(url) }
+        #else
+        L21CabinetDraw.blank(size: size, outline: outline)
+        #endif
     }
 }
 
