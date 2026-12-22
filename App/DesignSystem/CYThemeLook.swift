@@ -78,7 +78,7 @@ struct CYThemeLook: Equatable, Hashable {
         case (.stardust, .yellow): return .init(bg: 0x2A2208, ink: 0xFFFBEF, mute: 0xDFCD9A, a: 0xF2D58A, b: 0xDFCD9A, card: 0x3B331A, pop: 0x484028, ctl: 0x504932, dim: 0xC3BEAE)
         case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x515764, a: 0x111318, b: 0x565D6B, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
         case (.paper, .black): return .init(bg: 0x1C1A18, ink: 0xEEE6D2, mute: 0xBDB299, a: 0xD9A93F, b: 0xA89C80, card: 0x2A2724, pop: 0x302C28, ctl: 0x3A3631, dim: 0xC8BFA8)
-        case (.paper, .blue): return .init(bg: 0xB08C62, ink: 0x2A1E12, mute: 0x2A1E12, a: 0x521811, b: 0x2A1E12, card: 0xBC9A70, pop: 0xC2A27A, ctl: 0xA5845C, dim: 0x2A1E12)
+        case (.paper, .blue): return .init(bg: 0xB08C62, ink: 0x2A1E12, mute: 0x2A1E12, a: 0x651E15, b: 0x2A1E12, card: 0xBC9A70, pop: 0xC2A27A, ctl: 0xA5845C, dim: 0x2A1E12)
         case (.paper, .red): return .init(bg: 0xF2EAD8, ink: 0x2A2420, mute: 0x5D524C, a: 0xB02C24, b: 0x5D524C, card: 0xF6F0E2, pop: 0xF7F1E4, ctl: 0xE4DCCB, dim: 0x5E554E)
         case (.paper, .yellow): return .init(bg: 0xE4D0A6, ink: 0x2E2416, mute: 0x47381F, a: 0x8A2B1C, b: 0x55442B, card: 0xEAD8B2, pop: 0xEDDDBA, ctl: 0xD6C196, dim: 0x55462E)
         case (.paper, .white): return .init(bg: 0xF4F0E6, ink: 0x1F1C18, mute: 0x5F5950, a: 0xB0302A, b: 0x5F5950, card: 0xF8F5EE, pop: 0xFAF7F1, ctl: 0xE6E1D6, dim: 0x5A554D)
