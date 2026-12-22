@@ -168,7 +168,7 @@ ${PG} .u3-gi-fine{text-align:center;color:#8e8e93;font-size:13px}
 ${PG} .u3-gi-done{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 24px 0}
 ${PG} .u3-gi-done .tile{width:150px;height:150px;border-radius:36px;background:#2c2c2e center/cover;box-shadow:0 16px 34px rgba(0,0,0,.6),inset 0 0 0 .5px rgba(255,255,255,.2);animation:u3gipop .6s cubic-bezier(.2,.9,.3,1.25) both}
 ${PG} .u3-gi-done h2{font-size:28px;font-weight:700;margin-top:26px;line-height:1.2}
-${PG} .u3-gi-done p{color:#8e8e93;font-size:17px;margin-top:6px}
+${PG} .u3-gi-done p{color:#8e8e93;font-size:17px;margin:6px 0 0}
 @keyframes u3gipop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
 ${PG} .u3-gi-g .st{display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 18px;position:relative;text-align:left}
 ${PG} .u3-gi-g .st+.st:before{content:"";position:absolute;left:54px;right:0;top:0;height:.5px;background:#38383a}
