@@ -1,0 +1,30 @@
+# Round 4 appunit 04: 17 failures, R17 or OLD
+
+Run 51134464431 (old branch `ui/batch-r17-1222` @ `783728bf5`, Intel runners), log `/tmp/claude-501/au04.log`. None of these test files
+changed in r17, and the launch line has the same versions.
+
+Method: for each class, the production code it exercises, compared between merge base `595e0c579`, `ui/batch-r17-1222` and
+`ui/batch-r17-launch-1222`. r17 changed 145 App / Core / CheinUI files; for each class I checked whether any r17 line is on the
+tested code path, not only whether the file appears. The files that do appear are large shared ones (`AppCompositionRoot`,
+`AppSession`, `ReviewedPlayerWriteLeases`), and r17's lines in them are:
+- `AppCompositionRoot`: the L16 `CityRetentionRoute` branch (city festival / streak / daily question / funnel only).
+- `AppSession`: `coordinator.nodesOfflineCache = PlayNodesFileCache.shared` (play runs only).
+- `ReviewedPlayerWriteLeases`: added L15 team-social and L13 reactive / companion line routes. Nothing removed; no code checks
+  these lists for overlap or exact size, so an added route cannot switch other reads off.
+- `CheinDataL04PassportLive`: `session` from `private` to `private(set)`.
+
+| Class (failures) | What fails | Production code under test | r17 lines on that path | Verdict |
+|---|---|---|---|---|
+| DesignSystemTokenMappingTests (2) | token colour values (merchant light / player dark, disabled surfaces) differ from the expected numbers | `CYDS` / design tokens | none: r17 changed `CYThemeLook` (look palettes), not the domain tokens | **OLD** |
+| NativeFriendDirectoryNavigationHostingTests (3) | `InvalidTransition` from the hosted navigation, then "metadata" asserts | friend directory host and its navigation | none (only the shared-file lines above) | **OLD**; same `InvalidTransition` as two other OLD classes |
+| ProfileFavoritesReadTests (6) | reader `notConfigured`; rows empty; 401 handling | profile favourites reader and its composition grant | none: no favourites route or reader code changed | **OLD** |
+| ProfileSavedMediaLifetimeTests (2) | `NativeSessionAvatar` nil | native root avatar lease | none | **OLD** |
+| RoamAnniversaryHostRestorationTests (2) | `InvalidTransition` | roam passport anniversary host | none (the passport adapter's only r17 line is the `private(set)` above, not used by this host) | **OLD** |
+| RoamEnrolledTopicsLifetimeTests (1) | `InvalidTransition` | roam enrolled topics host | none | **OLD** |
+| RoamOfficialTasksLifetimeTests (1) | "original accepted detail must not lose its snapshot" after a push and back (10 s) | roam official tasks host | none | **OLD** |
+
+Nothing to fix on `ui/batch-r17-launch-1222`; no test was edited.
+
+Not proven, only likely: four classes fail with the same UIKit `InvalidTransition` and the favourites / avatar ones with
+`notConfigured`. That pattern fits the runner (first all-Intel run, x86 simulator) or launch-line state, not r17. A run of the
+same shard on the launch line itself (b19) would settle it; its runs so far stopped at core-linux, so they give no appunit answer.
