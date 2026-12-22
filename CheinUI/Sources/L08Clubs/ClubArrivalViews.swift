@@ -31,6 +31,8 @@ struct ClubArrivalInvite: Equatable {
     var signedIn: Bool = true
     /// 看相册 under an ended event (batch 10, meetup-album): only when there is an album source.
     var album: Bool = false
+    /// A guest list this page can open (谁会去). Without one the row is plain text, not a button.
+    var guestList: Bool = false
     /// Where 我去 is answered; the terms line shows only when it is this page.
     var replyPlace: ClubArrivalReplyPlace = .here
     /// The text the system share sheet sends (title and the existing share link).
@@ -133,7 +135,7 @@ struct ClubArrivalInvitationView: View {
     // MARK: who is going (count, free places and faces as the server gave them)
 
     @ViewBuilder private var who: some View {
-        if invite.signedIn {
+        if invite.signedIn && invite.guestList {
             Button { act(.guests) } label: {
                 HStack(spacing: 11) {
                     faces
@@ -159,9 +161,11 @@ struct ClubArrivalInvitationView: View {
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
             }
-            Text(subLine.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(Color.white.opacity(0.78))
+            if !subLine.text(lang).isEmpty {
+                Text(subLine.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(Color.white.opacity(0.78))
+            }
         }
     }
 
@@ -208,7 +212,7 @@ struct ClubArrivalInvitationView: View {
 
     private var subLine: CheinCopy {
         switch invite.over {
-        case .ended: return CheinCopy(zh: "照片只给去过的人看", en: "Photos are for people who went")
+        case .ended: return invite.album ? CheinCopy(zh: "照片只给去过的人看", en: "Photos are for people who went") : CheinCopy(zh: "", en: "")
         case .cancelled: return CheinCopy(zh: "这场不办了", en: "This event is off")
         case nil: break
         }
@@ -240,7 +244,12 @@ struct ClubArrivalInvitationView: View {
                         .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                         .padding(.top, 9)
                 }
-                foot(invite.over == .ended ? CheinCopy(zh: "这场已经结束", en: "This event has ended") : CheinCopy(zh: "已付的钱原路退回", en: "Payments go back the way they came"))
+                if invite.over == .ended {
+                    foot(CheinCopy(zh: "这场已经结束", en: "This event has ended"))
+                } else if invite.price != nil {
+                    // Only an event that had a price has money to give back.
+                    foot(CheinCopy(zh: "已付的钱原路退回", en: "Payments go back the way they came"))
+                }
             } else if rsvp.mine {
                 HStack(spacing: 9) {
                     Button { act(.calendar) } label: {

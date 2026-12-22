@@ -233,6 +233,8 @@ struct ClubEventPage: View {
             signedIn: state != "signed-out",
             // Only when there is an album source: until the server routes are on, a real build would only reach "not open yet".
             album: CheinData.resolve(MeetupAlbumSource.self) != nil || CheinData.samplesAllowed,
+            // The guest list (谁会去) exists only in the sample until the RSVP summary is wired here.
+            guestList: isSample,
             replyPlace: replyPlace,
             share: shareText(event)
         )
