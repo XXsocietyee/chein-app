@@ -135,9 +135,7 @@ struct L17TopicTeamCard: View {
         HStack(spacing: 12) {
             Group {
                 if let url = member.avatar {
-                    CheinAsyncImage(url: url) { phase in
-                        if case .success(let image) = phase { image.resizable().scaledToFill() } else { initial(member) }
-                    }
+                    CheinRemotePicture(url: url) { _ in initial(member) }
                 } else {
                     initial(member)
                 }

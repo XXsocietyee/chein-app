@@ -602,13 +602,7 @@ struct L10TeamCoverBackdrop: View {
 
     var body: some View {
         GeometryReader { proxy in
-            CheinAsyncImage(url: url) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().scaledToFill()
-                } else {
-                    CheinPaper.ground
-                }
-            }
+            CheinRemotePicture(url: url) { _ in CheinPaper.ground }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .blur(radius: 3)
             .scaleEffect(1.03)
@@ -641,9 +635,7 @@ struct L10TeamMemberLine: View {
         HStack(spacing: 14) {
             Group {
                 if let url = member.avatar {
-                    CheinAsyncImage(url: url) { phase in
-                        if case .success(let image) = phase { image.resizable().scaledToFill() } else { L10Avatar(name: member.name, diameter: 38) }
-                    }
+                    CheinRemotePicture(url: url) { _ in L10Avatar(name: member.name, diameter: 38) }
                 } else {
                     L10Avatar(name: member.name, diameter: 38)
                 }
@@ -725,13 +717,11 @@ struct L10TeamInviteSheet: View {
         VStack(spacing: CheinSpace.cardGap) {
             L10SheetTitle(title: CheinCopy(zh: "邀请队友", en: "Invite teammates"))
             if case .ready(let url, _) = qr {
-                CheinAsyncImage(url: url) { phase in
-                    if case .success(let image) = phase { image.resizable().interpolation(.none).scaledToFit() }
-                    else { ProgressView().tint(CheinPaper.ink) }
+                CheinRemotePicture(url: url, mode: .fit, label: CheinCopy(zh: "队伍二维码", en: "Team QR code").text(lang), exactPixels: true) { _ in
+                    ProgressView().tint(CheinPaper.ink)
                 }
                 .frame(width: 200, height: 200)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
-                .accessibilityLabel(Text(CheinCopy(zh: "队伍二维码", en: "Team QR code").text(lang)))
             } else if qr == nil {
                 ProgressView().tint(CheinPaper.ink).frame(height: 44)
             }

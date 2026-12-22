@@ -322,6 +322,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/PlayHUD.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "r17 L10 PlayWalkMemory (play-walk-lines:v1): which authored walking lines this run already said, per account, as beat ids and the run id only (no places, no time), so a line is not repeated (MP story-resume.js firedBeats)",
+      "retention": "Until the same account starts another run of the route, at most 20 accounts, or until app data is deleted",
+      "deletion": "A new run replaces the row; over 20 accounts the whole key is cleared; deleted with app data"
+    },
+    {
       "file": "App/PlayRecoveryViews.swift",
       "kinds": [
         "file"
