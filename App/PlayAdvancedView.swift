@@ -493,7 +493,7 @@ struct PlayBusinessRefusalView: View {
             }
         } actions: {
             Button("playx.refusal.close") { dismiss() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("playx.refusal.close")
         }
         .accessibilityIdentifier("playx.refusal." + refusal.next.rawValue)

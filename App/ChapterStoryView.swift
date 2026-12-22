@@ -1729,7 +1729,7 @@ private struct ChapterSegmentScrollPop: ViewModifier {
                                     scope: scope, makeModel: makeExternalMaps)
             if let onArrive {
                 Button { onArrive(node.id) } label: { Text("firstArrival.arrived").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .controlSize(.large)
                     .accessibilityIdentifier("firstArrival.arrived")
             }

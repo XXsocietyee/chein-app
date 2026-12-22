@@ -112,7 +112,7 @@ import UIKit
         case .hinted: return .yellow
         case .revealed: return .orange
         case .skipped: return .gray
-        case .done: return .blue
+        case .done: return .blue // default-ok: share-grid square colours follow the mini program's 🟩🟨🟧⬜🟦 grid
         }
     }
 }
