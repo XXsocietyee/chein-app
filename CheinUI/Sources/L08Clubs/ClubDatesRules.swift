@@ -18,8 +18,12 @@ struct ClubDatesItem: Identifiable, Equatable {
     var cancelled: Bool = false
     /// Past events only: true when the server says I was there, false when it says I was not, nil when it does not say.
     var attended: Bool?
+    /// The zone days and times are read in: the server's `timeZone`, else the phone's (sessions route). Nil for the
+    /// older club-events feed, whose times stay in Asia/Shanghai as `L08MeetDate` reads them.
+    var timeZone: TimeZone?
 
     var id: String { event.id }
+    var zone: TimeZone { timeZone ?? ClubDatesRules.legacyZone }
 
     var answer: Answer {
         event.reply == .going ? .going : .none
@@ -34,12 +38,24 @@ struct ClubDatesSection: Identifiable, Equatable {
 }
 
 enum ClubDatesRules {
-    private static let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+    static let legacyZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
 
-    static var calendar: Calendar {
+    static func calendar(_ zone: TimeZone) -> Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = zone
         return value
+    }
+
+    static func string(_ date: Date, _ format: String, _ lang: CheinLang, zone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        formatter.timeZone = zone
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
+
+    static func copy(_ date: Date, zh: String, en: String, zone: TimeZone) -> CheinCopy {
+        CheinCopy(zh: string(date, zh, .zh, zone: zone), en: string(date, en, .en, zone: zone))
     }
 
     /// The day as the picture draws it: always two digits ("9" → "09"). Empty when there is no date.
@@ -51,37 +67,36 @@ enum ClubDatesRules {
 
     /// The day of `item`, from its start when there is one, else from the feed's day text.
     static func day(_ item: ClubDatesItem) -> String {
-        if let start = item.event.start { return twoDigits(String(calendar.component(.day, from: start))) }
+        if let start = item.event.start { return twoDigits(String(calendar(item.zone).component(.day, from: start))) }
         return twoDigits(item.event.day)
     }
 
     /// The month heading. The year is added only when the same month a year later could be mistaken for this one.
-    static func monthTitle(_ date: Date, now: Date) -> CheinCopy {
-        let cal = calendar
+    static func monthTitle(_ date: Date, now: Date, zone: TimeZone = legacyZone) -> CheinCopy {
+        let cal = calendar(zone)
         let target = cal.dateComponents([.year, .month], from: date)
         let today = cal.dateComponents([.year, .month], from: now)
         let ahead = ((target.year ?? 0) - (today.year ?? 0)) * 12 + (target.month ?? 0) - (today.month ?? 0)
         let month = target.month ?? 0
         if ahead >= 12 || ahead <= -12 {
-            return CheinCopy(zh: "\(target.year ?? 0)年\(month)月", en: L08MeetDate.string(date, "LLLL yyyy", .en))
+            return CheinCopy(zh: "\(target.year ?? 0)年\(month)月", en: string(date, "LLLL yyyy", .en, zone: zone))
         }
-        return CheinCopy(zh: "\(month)月", en: L08MeetDate.string(date, "LLLL", .en))
+        return CheinCopy(zh: "\(month)月", en: string(date, "LLLL", .en, zone: zone))
     }
 
     /// Coming events by month, in date order; a new heading at every change of month (also across a year change).
     /// Events without a start come last, under 时间还没定.
     static func sections(_ items: [ClubDatesItem], now: Date) -> [ClubDatesSection] {
-        let cal = calendar
         let dated = items.filter { $0.event.start != nil }.sorted { ($0.event.start ?? .distantPast) < ($1.event.start ?? .distantPast) }
         var out: [ClubDatesSection] = []
         var key = ""
         for item in dated {
             guard let start = item.event.start else { continue }
-            let parts = cal.dateComponents([.year, .month], from: start)
+            let parts = calendar(item.zone).dateComponents([.year, .month], from: start)
             let next = "\(parts.year ?? 0)-\(parts.month ?? 0)"
             if next != key {
                 key = next
-                out.append(ClubDatesSection(id: next, title: monthTitle(start, now: now), items: []))
+                out.append(ClubDatesSection(id: next, title: monthTitle(start, now: now, zone: item.zone), items: []))
             }
             out[out.count - 1].items.append(item)
         }
@@ -141,7 +156,7 @@ enum ClubDatesRules {
     /// Weekday and time, or 时间还没定.
     static func when(_ item: ClubDatesItem) -> CheinCopy {
         guard let start = item.event.start else { return notSet }
-        return L08MeetDate.copy(start, zh: "EEE HH:mm", en: "EEE HH:mm")
+        return copy(start, zh: "EEE HH:mm", en: "EEE HH:mm", zone: item.zone)
     }
 
     /// "周五 19:30 · 外白渡桥北堍".
@@ -155,7 +170,7 @@ enum ClubDatesRules {
     /// "12月25日 周五" for a past event.
     static func pastLine(_ item: ClubDatesItem) -> CheinCopy {
         guard let start = item.event.start else { return item.event.dateLine }
-        return L08MeetDate.copy(start, zh: "M月d日 EEE", en: "EEE, MMM d")
+        return copy(start, zh: "M月d日 EEE", en: "EEE, MMM d", zone: item.zone)
     }
 
     /// The full sentence VoiceOver reads for the big number: "外滩夜行，12月25日，周五 19:30，外白渡桥北堍，我去".
@@ -164,8 +179,8 @@ enum ClubDatesRules {
         var zh: [String] = [item.event.title.zh]
         var en: [String] = [item.event.title.en.isEmpty ? item.event.title.zh : item.event.title.en]
         if let start = item.event.start {
-            zh.append(L08MeetDate.string(start, "M月d日", .zh))
-            en.append(L08MeetDate.string(start, "MMMM d", .en))
+            zh.append(string(start, "M月d日", .zh, zone: item.zone))
+            en.append(string(start, "MMMM d", .en, zone: item.zone))
         }
         let time = when(item)
         zh.append(time.zh)

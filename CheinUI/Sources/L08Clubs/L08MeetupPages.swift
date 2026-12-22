@@ -561,6 +561,8 @@ struct ClubCalendarPage: View {
     @State private var picks: Set<String> = []
     @State private var pendingAdd: [ClubDatesItem] = []
     @State private var preview: URL?
+    /// Rows of `POST /api/club/calendar/sessions` when the app registers `ClubDatesSessionsData`; nil: club-events.
+    @State private var sessionItems: [ClubDatesItem]?
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var current: String {
@@ -577,6 +579,7 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.upcoming }
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming.map { ClubDatesItem(event: $0) } }
+        if let sessionItems { return sessionItems.filter { !$0.event.ended } }
         return (board?.upcoming ?? []).map { ClubDatesItem(event: $0) }
     }
     private var past: [ClubDatesItem] {
@@ -584,6 +587,7 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.past }
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.past.map { ClubDatesItem(event: $0) } }
+        if let sessionItems { return sessionItems.filter { $0.event.ended } }
         // The club-events feed does not say whether I was there: `attended` stays nil (grey, no word).
         return (board?.past ?? []).map { ClubDatesItem(event: $0) }
     }
@@ -646,11 +650,43 @@ struct ClubCalendarPage: View {
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
+            if let calendar = CheinData.resolve(ClubDatesSessionsData.self) {
+                await loadSessions(calendar, clubID: value.club.id)
+                return
+            }
             shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : "normal"
         case .signedOut: shown = "signed-out"
         case .gone: shown = "gone"
         case .failed: shown = "error"
         }
+    }
+
+    /// The calendar month read, two months back to three ahead. Any month failing shows the error state, never half a list.
+    private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String) async {
+        let now = Date()
+        var items: [ClubDatesItem] = []
+        for month in ClubDatesSessions.months(around: now) {
+            switch await calendar.clubDatesSessions(clubID: clubID, month: month) {
+            case .loaded(let data):
+                guard let rows = ClubDatesSessions.decode(data, clubID: clubID, month: month) else { shown = "error"; return }
+                items += rows.compactMap { ClubDatesSessions.item($0, now: now) }
+            case .empty:
+                continue
+            case .failed(let message):
+                switch message {
+                case ClubDatesSessionsFail.signedOut: shown = "signed-out"
+                case ClubDatesSessionsFail.membersOnly: shown = "members-only"
+                case ClubDatesSessionsFail.gone: shown = "gone"
+                default: shown = "error"
+                }
+                return
+            case .loading:
+                shown = "error"
+                return
+            }
+        }
+        sessionItems = items
+        shown = items.isEmpty ? "empty" : "normal"
     }
 
     @ViewBuilder private var page: some View {

@@ -374,7 +374,7 @@ struct ClubDatesAddSheet: View {
 
     private func sub(_ item: ClubDatesItem) -> String {
         guard let start = item.event.start else { return ClubDatesRules.notSet.text(lang) }
-        return L08MeetDate.copy(start, zh: "M月 EEE HH:mm", en: "MMM, EEE HH:mm").text(lang)
+        return ClubDatesRules.copy(start, zh: "M月 EEE HH:mm", en: "MMM, EEE HH:mm", zone: item.zone).text(lang)
     }
 }
 
