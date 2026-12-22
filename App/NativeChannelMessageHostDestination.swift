@@ -135,7 +135,8 @@ import SwiftUI
         guard run == generation, !Task.isCancelled, routeIsPresented.wrappedValue,
               scenePhase == .active else { candidate?.retire(); return }
         loading = false; flow = candidate
-        if let candidate, candidate.isCurrent,
+        // 1.0: notify-pref / unread-summary / notification-requests are not served; the read-mark flow is not started.
+        if UnservedMessagesEntryGate.loadsChannelReadMarks, let candidate, candidate.isCurrent,
            let scope = try? NativeChannelNotificationScope(type: 1, value: String(candidate.history.conversation.id)) {
             let notification = session.makeNativeChannelNotificationFlow(scope: scope,
                 sourceCurrent: { [weak candidate] in candidate?.isCurrent == true && route.wrappedValue })

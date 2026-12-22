@@ -729,11 +729,14 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("club.chat.entry")
-                NavigationLink { BeGapImDesk(clubID: Int64(id), session: session) } label: {
-                    detailNavRowLabel("beGapIm.entry", systemImage: "list.bullet.rectangle")
+                // 1.0: every tool on this desk calls a channel route the server does not serve.
+                if UnservedMessagesEntryGate.showsChannelToolsDesk {
+                    NavigationLink { BeGapImDesk(clubID: Int64(id), session: session) } label: {
+                        detailNavRowLabel("beGapIm.entry", systemImage: "list.bullet.rectangle")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("beGapIm.entry")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("beGapIm.entry")
                 if facts.channels {
                     NavigationLink {
                         ClubChannelMessagingHostView(
