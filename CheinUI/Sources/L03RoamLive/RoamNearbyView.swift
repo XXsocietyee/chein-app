@@ -1363,7 +1363,8 @@ struct L03NearbyMap: View, Equatable {
             a.count == b.count && zip(a, b).allSatisfy { $0.id == $1.id && $0.name == $1.name && $0.faces == $1.faces && $0.x == $1.x && $0.y == $1.y }
         }
         return same(lhs.area, rhs.area) && lhs.radiusMeters == rhs.radiusMeters
-            && lhs.pins.map(\.id) == rhs.pins.map(\.id)
+            && lhs.pins.count == rhs.pins.count
+            && zip(lhs.pins, rhs.pins).allSatisfy { $0.id == $1.id && $0.x == $1.x && $0.y == $1.y && $0.tone == $1.tone && $0.name == $1.name }
             && lhs.showDot == rhs.showDot && lhs.systemDot == rhs.systemDot
             && sameTeams(lhs.teams, rhs.teams)
             && lhs.liveCoordinates.count == rhs.liveCoordinates.count
