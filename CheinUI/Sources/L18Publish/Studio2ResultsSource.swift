@@ -117,22 +117,23 @@ public struct Studio2ResultsSampleSource: Studio2ResultsSource {
         typealias C = Studio2ResultsChapterStats
         switch version {
         case 1:
-            return Studio2ResultsWeek(version: 1, monday: "2026-11-30", started: .under5, finished: .under5,
+            return Studio2ResultsWeek(version: 1, monday: "2026-11-30", started: .under5, finished: .pending,
                                       chapters: ["c1", "c2", "c3", "c4"].map { C(chapterID: $0) })
         case 2:
-            return Studio2ResultsWeek(version: 2, monday: "2026-12-07", started: .from10, finished: .under5, chapters: [
-                C(chapterID: "c1", passed: .most, wrong: .few, slow: .few),
-                C(chapterID: "c2", passed: .most, wrong: .few, slow: .few),
-                C(chapterID: "c3", passed: .few, wrong: .half, slow: .half),
+            return Studio2ResultsWeek(version: 2, monday: "2026-12-07", started: .from10, finished: .pending, chapters: [
+                C(chapterID: "c1", passed: .most, wrong: .few, slow: .few, left: .noData, deepHint: .noData),
+                C(chapterID: "c2", passed: .most, wrong: .few, slow: .few, left: .noData, deepHint: .noData),
+                C(chapterID: "c3", passed: .few, wrong: .half, slow: .half, left: .few, deepHint: .noData),
                 C(chapterID: "c4"),
             ])
         case 3:
             let third: Studio2ResultsShare = comparison == .pending ? .pending : .half
-            return Studio2ResultsWeek(version: 3, monday: "2026-12-14", started: .from25, finished: .from5, chapters: [
-                C(chapterID: "c1", passed: .most, wrong: .few, slow: .few, deepHint: .none),
-                C(chapterID: "c2", passed: .most, wrong: .few, slow: .few, deepHint: .few),
-                C(chapterID: "c3", passed: third, wrong: .few, slow: .few),
-                C(chapterID: "c4", passed: .half, wrong: .few, slow: .few),
+            return Studio2ResultsWeek(version: 3, monday: "2026-12-14", started: .from25, finished: .few, chapters: [
+                // Chapter 1 is a sealed note: nobody can answer it wrong, so there is no wrong value.
+                C(chapterID: "c1", passed: .most, wrong: nil, slow: .few, left: .noData, deepHint: Studio2ResultsShare.none),
+                C(chapterID: "c2", passed: .most, wrong: .few, slow: .few, left: .noData, deepHint: .few),
+                C(chapterID: "c3", passed: third, wrong: .few, slow: .few, left: .few, deepHint: .few),
+                C(chapterID: "c4", passed: .half, wrong: .few, slow: .few, left: .noData, deepHint: .noData),
             ])
         default:
             return nil

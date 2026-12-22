@@ -449,8 +449,7 @@ private struct Studio2ResultsCard: View {
                 chapterRow(i, share: Studio2Results.passed(store.week, chapterID: id), low: lows.contains(i))
             }
             let done = Studio2Results.finished(store.week)
-            edgeRow(key: ids.count, label: s2r("走完", "Finished").text(lang),
-                    value: done?.text(en: en) ?? Studio2ResultsShare.pending.word(en: en), pending: done == nil)
+            edgeRow(key: ids.count, label: s2r("走完", "Finished").text(lang), value: done.word(en: en), pending: !done.isReadable)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .background(alignment: .leading) { road(count: ids.count) }
@@ -634,13 +633,24 @@ private struct Studio2ResultsChapterSheet: View {
                         .accessibilityElement(children: .combine)
                     }
                     VStack(spacing: 0) {
-                        fact(s2r("答错过", "Answered wrong").text(lang), Studio2Results.fact(store.week, chapterID: id, \.wrong))
-                        Divider()
+                        // A game nobody can get wrong (a sealed note, a coin flip) has no 答错过 row.
+                        if let wrong = Studio2Results.wrong(store.week, chapterID: id) {
+                            fact(s2r("答错过", "Answered wrong").text(lang), wrong)
+                            Divider()
+                        }
                         fact(s2r("停了 2 分钟以上", "Stayed over 2 min").text(lang), Studio2Results.fact(store.week, chapterID: id, \.slow))
+                    }
+                    .padding(.top, 14)
+                    // Self-reported: only from groups that chose to say. Nobody saying is 没人说, not 没有 or 待积累.
+                    Text(s2r("愿意告诉你的组里", "Among groups that told us").text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 14)
+                    VStack(spacing: 0) {
+                        fact(s2r("中途离开", "Left midway").text(lang), Studio2Results.fact(store.week, chapterID: id, \.left))
                         Divider()
                         fact(s2r("看过第二条提示", "Opened the 2nd hint").text(lang), Studio2Results.fact(store.week, chapterID: id, \.deepHint))
                     }
-                    .padding(.top, 14)
                     Text(s2r("只改一处", "Change one thing").text(lang))
                         .font(.chein(.subhead, weight: .bold))
                         .accessibilityAddTraits(.isHeader)

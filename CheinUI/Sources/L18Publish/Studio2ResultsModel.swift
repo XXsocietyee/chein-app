@@ -8,13 +8,15 @@ import Foundation
 
 /// A share of groups, as the server sends it: none · few (below 40 %) · about half (40–69 %) · most (70 % and up),
 /// or pending (待积累) when fewer than 5 groups are behind it or behind its remainder.
+/// `noData` is for the self-reported facts (left midway, opened the second hint): no group chose to say. It is never
+/// ranked or compared, and it is not the same as `none` or `pending`.
 public enum Studio2ResultsShare: String, Codable, Sendable, CaseIterable {
-    case pending, none, few, half, most
+    case pending, noData, none, few, half, most
 
-    /// Order of the readable shares; nil for pending, which is never compared.
+    /// Order of the readable shares; nil for pending and noData, which are never compared.
     public var rank: Int? {
         switch self {
-        case .pending: return nil
+        case .pending, .noData: return nil
         case .none: return 0
         case .few: return 1
         case .half: return 2
@@ -27,7 +29,7 @@ public enum Studio2ResultsShare: String, Codable, Sendable, CaseIterable {
     /// Filled steps of the three-step meter.
     public var steps: Int {
         switch self {
-        case .pending, .none: return 0
+        case .pending, .noData, .none: return 0
         case .few: return 1
         case .half: return 2
         case .most: return 3
@@ -37,7 +39,7 @@ public enum Studio2ResultsShare: String, Codable, Sendable, CaseIterable {
     /// Road width as a part of the road column (the HTML's 46 / 25 / 9 / 3 of 92 pt). Pending is 0: dotted line only.
     public var roadWidth: Double {
         switch self {
-        case .pending: return 0
+        case .pending, .noData: return 0
         case .none: return 3.0 / 92
         case .few: return 9.0 / 92
         case .half: return 25.0 / 92
@@ -48,6 +50,7 @@ public enum Studio2ResultsShare: String, Codable, Sendable, CaseIterable {
     public func word(en: Bool) -> String {
         switch self {
         case .pending: return en ? "Pending" : "待积累"
+        case .noData: return en ? "Nobody said" : "没人说"
         case .none: return en ? "None" : "没有"
         case .few: return en ? "Few" : "少数"
         case .half: return en ? "About half" : "一半左右"
@@ -58,7 +61,7 @@ public enum Studio2ResultsShare: String, Codable, Sendable, CaseIterable {
     /// The next band up: the default goal of a re-test.
     public var nextUp: Studio2ResultsShare {
         switch self {
-        case .pending, .none: return .few
+        case .pending, .noData, .none: return .few
         case .few: return .half
         case .half, .most: return .most
         }
@@ -86,14 +89,16 @@ public enum Studio2ResultsGroups: String, Codable, Sendable, CaseIterable {
 public struct Studio2ResultsChapterStats: Codable, Equatable, Sendable {
     public var chapterID: String
     public var passed: Studio2ResultsShare
-    public var wrong: Studio2ResultsShare
+    /// Nil for a game nobody can get wrong (a sealed note, a coin flip): the row is left out.
+    public var wrong: Studio2ResultsShare?
     /// Stayed over 120 seconds.
     public var slow: Studio2ResultsShare
+    /// Left midway. Self-reported: known only from groups that chose to say (`noData` when none did).
     public var left: Studio2ResultsShare
-    /// Opened the second hint.
+    /// Opened the second hint. Self-reported, like `left`.
     public var deepHint: Studio2ResultsShare
 
-    public init(chapterID: String, passed: Studio2ResultsShare = .pending, wrong: Studio2ResultsShare = .pending, slow: Studio2ResultsShare = .pending, left: Studio2ResultsShare = .pending, deepHint: Studio2ResultsShare = .pending) {
+    public init(chapterID: String, passed: Studio2ResultsShare = .pending, wrong: Studio2ResultsShare? = .pending, slow: Studio2ResultsShare = .pending, left: Studio2ResultsShare = .pending, deepHint: Studio2ResultsShare = .pending) {
         self.chapterID = chapterID
         self.passed = passed
         self.wrong = wrong
@@ -106,13 +111,16 @@ public struct Studio2ResultsChapterStats: Codable, Equatable, Sendable {
 /// One version's latest closed week.
 public struct Studio2ResultsWeek: Codable, Equatable, Sendable {
     public var version: Int
-    /// The week's Monday, `yyyy-MM-dd` in China time. The current week is never sent.
+    /// The week's Monday, `yyyy-MM-dd`. The week starts Monday 00:00 UTC (08:00 in China); the page shows the dates
+    /// as they are. The current week is never sent.
     public var monday: String
+    /// How many groups started, as a range.
     public var started: Studio2ResultsGroups
-    public var finished: Studio2ResultsGroups
+    /// The share of the started groups that finished.
+    public var finished: Studio2ResultsShare
     public var chapters: [Studio2ResultsChapterStats]
 
-    public init(version: Int, monday: String, started: Studio2ResultsGroups, finished: Studio2ResultsGroups, chapters: [Studio2ResultsChapterStats]) {
+    public init(version: Int, monday: String, started: Studio2ResultsGroups, finished: Studio2ResultsShare, chapters: [Studio2ResultsChapterStats]) {
         self.version = version
         self.monday = monday
         self.started = started
@@ -231,9 +239,17 @@ public enum Studio2Results {
         return stats[keyPath: key]
     }
 
-    /// The finished groups, or nil when pending.
-    public static func finished(_ week: Studio2ResultsWeek?) -> Studio2ResultsGroups? {
-        guard let week, !week.started.isPending, !week.finished.isPending else { return nil }
+    /// The answered-wrong share, or nil when the chapter's game cannot be answered wrong (the row is left out).
+    /// Pending when the week started with fewer than 5 groups or the server sent nothing for the chapter.
+    public static func wrong(_ week: Studio2ResultsWeek?, chapterID: String) -> Studio2ResultsShare? {
+        guard let week, let stats = week.chapters.first(where: { $0.chapterID == chapterID }) else { return .pending }
+        guard let value = stats.wrong else { return nil }
+        return week.started.isPending ? .pending : value
+    }
+
+    /// The share of started groups that finished; pending when fewer than 5 started.
+    public static func finished(_ week: Studio2ResultsWeek?) -> Studio2ResultsShare {
+        guard let week, !week.started.isPending else { return .pending }
         return week.finished
     }
 
@@ -304,7 +320,7 @@ public enum Studio2Results {
         return (en ? "Under 5 groups started · " : "开局不到 5 组 · ") + range
     }
 
-    /// Before and after. Different ranges are the only basis for a comparison; a pending side gives no verdict.
+    /// Before and after. Different ranges are the only basis for a comparison; a pending (or noData) side gives no verdict.
     public static func verdict(before: Studio2ResultsShare, after: Studio2ResultsShare, goal: Studio2ResultsShare) -> Studio2ResultsVerdict {
         guard let b = before.rank, let a = after.rank else { return .pending }
         if a == b { return .same }
@@ -316,9 +332,10 @@ public enum Studio2Results {
     public static func roadWidths(_ week: Studio2ResultsWeek?, chapterIDs: [String]) -> [Double] {
         let chapters = chapterIDs.map { passed(week, chapterID: $0).roadWidth }
         let start = started(week).isPending ? 0 : Studio2ResultsShare.most.roadWidth
-        // The finish never widens past the last chapter (34 / 92 at most, as in the HTML).
-        let last = chapters.last.flatMap { $0 > 0 ? $0 : nil } ?? 34.0 / 92
-        let finish = finished(week) == nil ? 0 : min(34.0 / 92, last)
+        // The finish is its own share, and never wider than the last chapter.
+        let done = finished(week).roadWidth
+        let last = chapters.last.flatMap { $0 > 0 ? $0 : nil } ?? done
+        let finish = min(done, last)
         return [start] + chapters + [finish]
     }
 }

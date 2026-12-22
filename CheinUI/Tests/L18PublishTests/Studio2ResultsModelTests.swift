@@ -4,7 +4,7 @@ import Testing
 
 private let ids = ["c1", "c2", "c3", "c4"]
 
-private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups = .from10, finished: Studio2ResultsGroups = .from5, monday: String = "2026-12-07") -> Studio2ResultsWeek {
+private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups = .from10, finished: Studio2ResultsShare = .few, monday: String = "2026-12-07") -> Studio2ResultsWeek {
     Studio2ResultsWeek(version: 2, monday: monday, started: started, finished: finished,
                        chapters: zip(ids, passed).map { Studio2ResultsChapterStats(chapterID: $0.0, passed: $0.1, wrong: .few) })
 }
@@ -53,9 +53,9 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
 @Test func fewerThanFiveStartedMakesEveryChapterPending() {
     let w = week([.most, .most, .few, .half], started: .under5)
     for id in ids { #expect(Studio2Results.passed(w, chapterID: id) == .pending) }
-    #expect(Studio2Results.fact(w, chapterID: "c1", \.wrong) == .pending)
+    #expect(Studio2Results.wrong(w, chapterID: "c1") == .pending)
     #expect(Studio2Results.headline(w, chapterIDs: ids) == .unknown)
-    #expect(Studio2Results.finished(w) == nil)
+    #expect(Studio2Results.finished(w) == .pending)
     #expect(Studio2Results.subline(w, en: false) == "开局不到 5 组 · 12月7日–13日")
 }
 
@@ -67,13 +67,51 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
     #expect(Studio2Results.passed(w, chapterID: "unknown") == .pending)
 }
 
-@Test func finishedPendingWhenFewerThanFive() {
-    #expect(Studio2Results.finished(week([.most, .most, .few, .pending], finished: .under5)) == nil)
-    #expect(Studio2Results.finished(week([.most, .most, .few, .most], finished: .from5)) == .from5)
+@Test func finishedIsAShareOfTheStartedGroups() {
+    #expect(Studio2Results.finished(week([.most, .most, .few, .most], finished: .half)) == .half)
+    #expect(Studio2Results.finished(week([.most, .most, .few, .pending], finished: .pending)) == .pending)
+    // Fewer than 5 started: the finished share is pending whatever was sent.
+    #expect(Studio2Results.finished(week([.most, .most, .few, .most], started: .under5, finished: .most)) == .pending)
+    #expect(Studio2Results.finished(nil) == .pending)
+    #expect(Studio2ResultsShare.half.word(en: false) == "一半左右")
+}
+
+@Test func selfReportedFactsSayNobodySaid() {
+    var w = week([.most, .most, .few, .most])
+    w.chapters[2].left = .noData
+    w.chapters[2].deepHint = .few
+    #expect(Studio2Results.fact(w, chapterID: "c3", \.left) == .noData)
+    #expect(Studio2ResultsShare.noData.word(en: false) == "没人说")
+    #expect(Studio2ResultsShare.noData.word(en: true) == "Nobody said")
+    #expect(Studio2ResultsShare.noData.word(en: false) != Studio2ResultsShare.none.word(en: false))
+    #expect(Studio2ResultsShare.noData.word(en: false) != Studio2ResultsShare.pending.word(en: false))
+    #expect(Studio2ResultsShare.noData.rank == nil)
+    #expect(Studio2ResultsShare.noData.steps == 0)
+    #expect(Studio2ResultsShare.noData.roadWidth == 0)
+}
+
+@Test func noDataIsNeverRankedOrCompared() {
+    #expect(Studio2Results.verdict(before: .noData, after: .most, goal: .half) == .pending)
+    #expect(Studio2Results.verdict(before: .few, after: .noData, goal: .half) == .pending)
+    // A noData pass share (should one arrive) does not count as the lowest chapter.
+    #expect(Studio2Results.headline(week([.most, .noData, .few, .most]), chapterIDs: ids) == .stuck(2))
+}
+
+@Test func wrongRowIsLeftOutWhenNobodyCanAnswerWrong() {
+    var w = week([.most, .most, .few, .most])
+    w.chapters[0].wrong = nil
+    #expect(Studio2Results.wrong(w, chapterID: "c1") == nil)
+    #expect(Studio2Results.wrong(w, chapterID: "c2") == .few)
+    // Nothing sent for the chapter at all: pending, not left out.
+    #expect(Studio2Results.wrong(w, chapterID: "missing") == .pending)
+    var pending = w
+    pending.started = .under5
+    #expect(Studio2Results.wrong(pending, chapterID: "c1") == nil)
+    #expect(Studio2Results.wrong(pending, chapterID: "c2") == .pending)
 }
 
 @Test func pendingIsADottedLineNotAThinRoad() {
-    let widths = Studio2Results.roadWidths(week([.most, .most, .few, .pending], finished: .under5), chapterIDs: ids)
+    let widths = Studio2Results.roadWidths(week([.most, .most, .few, .pending], finished: .pending), chapterIDs: ids)
     #expect(widths.count == 6)
     #expect(widths[0] == Studio2ResultsShare.most.roadWidth)
     #expect(widths[4] == 0)
@@ -84,9 +122,11 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
     #expect(allPending.allSatisfy { $0 == 0 })
 }
 
-@Test func finishNeverWiderThanTheLastChapter() {
-    let widths = Studio2Results.roadWidths(week([.most, .most, .half, .few]), chapterIDs: ids)
-    #expect(widths[5] == Studio2ResultsShare.few.roadWidth)
+@Test func finishWidthIsItsShareAndNeverWiderThanTheLastChapter() {
+    let narrow = Studio2Results.roadWidths(week([.most, .most, .half, .few], finished: .half), chapterIDs: ids)
+    #expect(narrow[5] == Studio2ResultsShare.few.roadWidth)
+    let own = Studio2Results.roadWidths(week([.most, .most, .half, .half], finished: .few), chapterIDs: ids)
+    #expect(own[5] == Studio2ResultsShare.few.roadWidth)
 }
 
 // MARK: comparison verdict
