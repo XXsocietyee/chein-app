@@ -1019,21 +1019,6 @@ private struct ProfileOrderStatus: View {
         else { Text(stateKey) }
     }
 }
-private struct ProfileRefundStatus: View {
-    let code: Int
-    var body: some View {
-        switch code {
-        case 0: Text("profile.orders.refunding")
-        case 1, 4: Text("profile.orders.refunded")
-        case 2: Text("profile.orders.refundManualPending")
-        case 3: Text("profile.orders.refundManualReview")
-        case 5: Text("profile.orders.refundQueued")
-        case 6: Text("profile.orders.refundDispatching")
-        default: Text("profile.orders.unknown")
-        }
-    }
-}
-
 /// Source STATE_TITLE card: title, server orderHint and the projected state tag.
 private struct ProfileOrderStateNoticeSection: View {
     let order: ProfileOrder
@@ -1096,17 +1081,6 @@ private struct ProfileOrderRefundPolicyText: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("profile.order.detail.refundPolicy")
-    }
-}
-
-/// Known source codes are labeled; any other code stays visible as a raw value.
-private struct ProfileOrderCodeText: View {
-    let label: ProfileOrderCodeLabel
-    var body: some View {
-        switch label {
-        case .key(let key): Text(LocalizedStringKey(key))
-        case .raw: Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown"))
-        }
     }
 }
 

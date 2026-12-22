@@ -40,7 +40,6 @@ public struct SignInWithAppleFlow {
     public let presentation: SignInWithApplePresentation
     public var isShown: Bool { presentation.isShown }
     private let configuration: APIConfiguration?
-    private static let deniedHost = "47.103.124.64"
 
     public init(market: RegionalMarket, baseURL: String?,
                 approvedBaseURLs: [RegionalMarket: Set<String>] = [:],
@@ -61,7 +60,7 @@ public struct SignInWithAppleFlow {
         let trimmed = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let entitlement = SignInWithAppleEntitlement(values: entitlementValues)
         guard market == .china, entitlement.isSatisfied, verifiedCapabilities.contains(.signInWithApple),
-              !trimmed.isEmpty, !trimmed.contains(deniedHost) else { return nil }
+              !trimmed.isEmpty, !ForbiddenProductionHost.occurs(in: trimmed) else { return nil }
         guard let regional = try? RegionalConfiguration(
             market: market, baseURL: trimmed, approvedBaseURLs: approvedBaseURLs,
             verifiedCapabilities: verifiedCapabilities
@@ -93,7 +92,7 @@ public struct SignInWithAppleFlow {
     }
 
     private static func admits(_ url: URL?) -> Bool {
-        guard let host = url?.host, !host.isEmpty, host.caseInsensitiveCompare(deniedHost) != .orderedSame else {
+        guard let host = url?.host, !host.isEmpty, !ForbiddenProductionHost.matches(host.lowercased()) else {
             return false
         }
         return url?.scheme == "https"

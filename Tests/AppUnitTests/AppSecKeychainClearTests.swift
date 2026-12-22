@@ -90,6 +90,34 @@ import XCTest
         XCTAssertEqual(h.session.account?.id, 7)
     }
 
+    /// Home Screen widgets and Lock Screen cards belong to one account: sign-out and expiry both hand them to the guest.
+    func testLogoutReleasesTheWidgets() async throws {
+        let h = try await harness()
+        XCTAssertEqual(h.defaults.string(forKey: QuestWidgetOwner.key)?.hasSuffix("#7"), true)
+        let stored = seedWidget()
+        await h.session.logout()
+        XCTAssertEqual(h.defaults.string(forKey: QuestWidgetOwner.key), QuestWidgetOwner.guest)
+        if stored { XCTAssertNil(widgetTicket()) }
+    }
+
+    func testExpiryReleasesTheWidgets() async throws {
+        let h = try await harness()
+        let stored = seedWidget()
+        h.session.expireIfMatching(error: APIError.unauthorized, stamp: h.session.gate.currentStamp, credential: h.session.token)
+        XCTAssertEqual(h.defaults.string(forKey: QuestWidgetOwner.key), QuestWidgetOwner.guest)
+        if stored { XCTAssertNil(widgetTicket()) }
+    }
+
+    /// False without a provisioned App Group (unsigned builds); the owner record is asserted either way.
+    private func seedWidget() -> Bool {
+        let event = QuestWidgetBoard.Event(title: "City run", startsAt: Date().addingTimeInterval(3600), place: nil, ticketID: 7)
+        _ = QuestWidgetStore.setSection(event, key: QuestWidgetStore.eventKey)
+        return widgetTicket() != nil
+    }
+    private func widgetTicket() -> QuestWidgetBoard.Event? {
+        QuestWidgetStore.section(QuestWidgetBoard.Event.self, key: QuestWidgetStore.eventKey)
+    }
+
     func testUnconfiguredKeychainClearIsANoOp() throws {
         let store = KeychainTokenStore(scope: nil)
         try store.clear()

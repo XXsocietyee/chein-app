@@ -1,6 +1,7 @@
 import CheinRoute
 import L15Account
 import Foundation
+import SwiftUI
 
 // ui-1 st-privacy (WIP). Live data for 隐私与定位 › 你的数据 and the page `consent-record`.
 // Reuses the tested Core clients: `PlayerGapService` (player grant) for /api/privacy/analytics/*, the
@@ -48,20 +49,26 @@ import Foundation
         if !on {
             // Off stops at once: no new event is queued and the waiting ones are dropped, even before the server answers.
             gate.recordServer(PrivacyAnalyticsState(enabled: false, changedAt: nil, source: .member), accountID: account)
-            session.analyticsEventClient?.dropQueued()
+            Self.dropQueue(account)
         }
         let reply = await service.privacyAnalyticsSet(enabled: on)
         guard accountID == account else { return .failed }
         switch reply {
         case .state(let state):
             gate.recordServer(state, accountID: account)
-            if !state.enabled { session.analyticsEventClient?.dropQueued() }
+            if !state.enabled { Self.dropQueue(account) }
             return .saved(on: state.enabled)
         case .loginRequired:
             restore(previous, account: account); return .signInRequired
         case .notOffered, .tryAgain:
             restore(previous, account: account); return .failed
         }
+    }
+
+    /// Empties this account's stored queue directly: `session.analyticsEventClient` is nil while the privacy agreement is
+    /// missing (#614), and the waiting events must still go.
+    static func dropQueue(_ account: Int) {
+        _ = AnalyticsDefaultsQueueStore().save([], accountID: account)
     }
 
     private func restore(_ previous: Bool?, account: Int) {
@@ -73,7 +80,7 @@ import Foundation
     func sendSignedOutChoice() async {
         guard gate.deviceUnsent, let choice = gate.deviceChoice, let account = accountID,
               let service = session.playerGapService else { return }
-        if !choice { session.analyticsEventClient?.dropQueued() }
+        if !choice { Self.dropQueue(account) }
         switch await service.privacyAnalyticsSet(enabled: choice) {
         case .state(let state):
             guard accountID == account else { return }
@@ -141,8 +148,21 @@ import Foundation
 
 @MainActor enum PrivacyYourDataLiveRegistration {
     static func register(_ session: AppSession) {
-        let live = PrivacyYourDataLive(session: session)
-        CheinData.register(PrivacyYourDataSource.self, live)
-        Task { @MainActor in await live.sendSignedOutChoice() }
+        CheinData.register(PrivacyYourDataSource.self, PrivacyYourDataLive(session: session))
+    }
+}
+
+/// Sends a signed-out 使用数据 choice whenever an account becomes active (review of #705): `CheinDataLiveRegistry`
+/// registers once per AppSession at app start, often before the saved sign-in is restored, so the send cannot live there.
+/// Attached in `NativeSessionRoot` with `.task(id: session.sessionRevision)`, which changes on sign-in, sign-out and an
+/// account switch.
+struct PrivacyAnalyticsSignInSync: ViewModifier {
+    @ObservedObject var session: AppSession
+
+    func body(content: Content) -> some View {
+        content.task(id: session.sessionRevision) {
+            guard session.isSignedIn, PrivacyAnalyticsGate.shared.deviceUnsent else { return }
+            await PrivacyYourDataLive(session: session).sendSignedOutChoice()
+        }
     }
 }

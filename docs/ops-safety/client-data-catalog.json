@@ -177,6 +177,15 @@
       "deletion": "Changing the language overwrites it; removed when the app is deleted"
     },
     {
+      "file": "App/QuestWidgetBoardPublisher.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Passes the session's own defaults to QuestWidgetOwner (owner of the widget values); no own keys",
+      "retention": "n/a (injection point)",
+      "deletion": "n/a"
+    },
+    {
       "file": "App/UserMarketMemory.swift",
       "kinds": [
         "userDefaults"
@@ -854,6 +863,15 @@
       "deletion": "n/a"
     },
     {
+      "file": "Core/QuestWidgetBoard.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "App Group widget sections (next ticket title, start time and place; walked days; city progress and stamps; unread and club counts; a parked page) and, in the app's own defaults only, the owner they belong to (questWidget.owner = <namespace>#<account> or guest)",
+      "retention": "until the owner changes",
+      "deletion": "App Group sections deleted on sign-out, expired login, a restore that ends signed out, and another account signing in; the owner record then becomes guest or the new account"
+    },
+    {
       "file": "Core/RoamPrivatePendingJournal.swift",
       "kinds": [
         "file"
@@ -950,7 +968,7 @@
       ],
       "purpose": "App Group shared defaults: next-stop snapshot (topic, stop name, distance) read by the Live Activity / widget extension",
       "retention": "until QuestNextStopSnapshot.lifetime passes or the play context is cleared",
-      "deletion": "cleared on run end / play context clear; removed with the app"
+      "deletion": "cleared on run end / play context clear and when the widget owner changes (QuestWidgetStore.clearAccountValues); removed with the app"
     },
     {
       "file": "App/RoamStampPhotoStrip.swift",
@@ -978,6 +996,15 @@
       "purpose": "首页 manually chosen city label (key homeIndex.manualCity, a city name only, MP homeCity.saveLastCity); no location, never uploaded",
       "retention": "Until the player picks another city or the app is deleted",
       "deletion": "Removed with the app; overwritten by the next manual pick"
+    },
+    {
+      "file": "App/SearchMapStartArea.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Reads (never writes) the 首页 city label (key homeIndex.manualCity) to centre the search map on that city's public centre; no device location",
+      "retention": "n/a (reads the SessionHomeFeedView / CheinUI home key)",
+      "deletion": "n/a (no own key)"
     },
     {
       "file": "App/TemplateAuthoringView.swift",
@@ -1020,8 +1047,8 @@
       "kinds": [
         "file"
       ],
-      "purpose": "Caches 'MetricKitPending': anonymous MetricKit crash/hang diagnostics and daily aggregate metrics (app version/build, OS, device model; no account, device id or location) waiting for upload; upload flag off by default (docs/questify-2026/METRICKIT.md)",
-      "retention": "Newest 20 files; removed after a 2xx or a permanent 4xx upload response; system may purge Caches",
+      "purpose": "Caches 'MetricKitPending': MetricKit diagnostic payloads (crash, hang, CPU, disk-write and launch diagnostics plus the two timestamps; no account, device id or location) waiting for POST api/app/diagnostics, which runs only for a signed-in member when /api/config/features appDiagnostics is true (docs/questify-2026/METRICKIT.md)",
+      "retention": "Newest 20 payloads and at most 2 MB; removed after code 200 (accepted or duplicate), or a 400/413 refusal of that single payload; kept on 503, login-required, rate limit and network errors; system may purge Caches",
       "deletion": "Not tied to account; not cleared on logout (no account data). Deleting the app removes it"
     },
     {
@@ -1032,6 +1059,15 @@
       "purpose": "UserDefaults 'questify.chein.blocked.names.<realm>.<viewer>': display names of members this viewer blocked on this device, so the blocked list can show names (no server list route exists); no credentials or tokens",
       "retention": "Until the app is deleted (name kept after unblock; only shown for IDs still in the blocked store)",
       "deletion": "Scoped per realm and viewer; not cleared on logout; deleting the app removes it"
+    },
+    {
+      "file": "Core/UsageMoments.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Per account (usage_moments_sent_v1:<account>), the last 200 order and walk ids whose completion was already counted, so a read-back is not counted twice; ids only, never sent as properties",
+      "retention": "Device-local; the oldest entry is dropped after 200",
+      "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
       "file": "App/PlayKitRealityModel.swift",

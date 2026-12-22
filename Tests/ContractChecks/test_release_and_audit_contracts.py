@@ -13,10 +13,13 @@ Verifies:
    localized `Text("...")` calls.
 """
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import forbidden_hosts  # noqa: E402
 SCRATCH_ROOT = Path(
     "/Users/fanning/.gemini/antigravity-cli/brain/21446bb6-aec8-4eb2-bf80-bf60bf2a705a/scratch"
 )
@@ -129,7 +132,7 @@ class ReleaseAndAuditContractsTests(unittest.TestCase):
         self.assertIn("ReleaseBlocker.allCases", view)  # default is blocked, never green
         launch = read_repo_text("App/RegionalLaunchConfiguration.swift")
         self.assertIn("approved:[RegionalMarket:Set<String>]=[:]", launch)
-        self.assertNotIn("47.103.124.64", launch)
+        self.assertFalse(forbidden_hosts.contains_forbidden_host(launch))
 
 
 if __name__ == "__main__":

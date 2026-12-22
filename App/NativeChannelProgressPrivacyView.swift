@@ -1,49 +1,5 @@
 import SwiftUI
 
-/// A settings host may inject a privacy-only coordinator. Returning from the
-/// background resolves a new owner; the original command remains in its journal.
-@MainActor struct NativeChannelProgressPrivacyEntry: View {
-    let makeFlow: () throws -> NativeChannelProgressCoordinator?
-    @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var owner = NativeChannelProgressVisitOwner()
-    @State private var isVisible = false
-    var body: some View {
-        Group {
-            if let model = owner.model {
-                NativeChannelProgressPrivacyView(model: model, loadsOnAppear: false).id(owner.visitID)
-            } else {
-                List {
-                    if owner.attempted {
-                        ContentUnavailableView {
-                            Label { Text("d7.channelProgress.closed", tableName: "NativeChannelProgress") } icon: { Image(systemName: "hand.raised") }
-                        }.listRowBackground(Color.clear)
-                    } else {
-                        CYSkeleton(variant: .row, label: "cy.state.loading")
-                            .listRowBackground(Color.clear)
-                    }
-                }
-                .listStyle(.insetGrouped)
-                .nativeChannelScreen()
-                .navigationTitle(Text("privacy", tableName: "NativeChannelProgress"))
-                .navigationBarTitleDisplayMode(.inline)
-            }
-        }
-        .onAppear { isVisible = true; reopen() }
-        .onDisappear { isVisible = false; owner.retire() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { reopen() } else { owner.retire() }
-        }
-    }
-    private func reopen() {
-        guard isVisible, scenePhase == .active else { return }
-        let makeFlow = makeFlow, visibility = $isVisible
-        owner.open(parentCurrent: { visibility.wrappedValue }, privacyOnly: true) { sourceCurrent in
-            guard sourceCurrent() else { return nil }
-            return try makeFlow()
-        }
-    }
-}
-
 /// A confirmation binds the exact settings read, draft and visible visit. A
 /// dismissed, refreshed or edited review cannot be reused by a queued Task.
 @MainActor final class NativeChannelProgressPrivacyConfirmation: ObservableObject {

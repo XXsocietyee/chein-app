@@ -44,10 +44,13 @@ final class RegionalEndpointAllowlistAuditTests: XCTestCase {
     }
 
     func testLegacyMiniProgramHostIsAlwaysRejectedAcrossBaseAndCandidateURLs() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let legacyURLs = [
-            "http://47.103.124.64:8080/api/pay/create",
-            "https://47.103.124.64/api/user/sms/send",
-            "https://47.103.124.64:8443/api/asset/withdraw"
+            "http://203.0.113.77:8080/api/pay/create",
+            "https://203.0.113.77/api/user/sms/send",
+            "https://203.0.113.77:8443/api/asset/withdraw"
         ]
 
         for legacy in legacyURLs {
@@ -65,10 +68,10 @@ final class RegionalEndpointAllowlistAuditTests: XCTestCase {
 
         let reportWithLegacyBase = RegionalEndpointAllowlistAudit.audit(
             market: .china,
-            baseURL: "https://47.103.124.64/api",
-            approvedBaseURLs: [.china: ["https://47.103.124.64/api"]],
+            baseURL: "https://203.0.113.77/api",
+            approvedBaseURLs: [.china: ["https://203.0.113.77/api"]],
             allowlistedWriteRoutes: [.china: ["/api/user/sms/send"]],
-            additionalCandidateURLs: ["http://47.103.124.64:8080/api/topic/like"]
+            additionalCandidateURLs: ["http://203.0.113.77:8080/api/topic/like"]
         )
         XCTAssertFalse(reportWithLegacyBase.isBaseURLApproved)
         XCTAssertFalse(reportWithLegacyBase.passesReleasePreflight)
@@ -76,11 +79,42 @@ final class RegionalEndpointAllowlistAuditTests: XCTestCase {
         XCTAssertEqual(
             reportWithLegacyBase.rejectedLegacyMiniProgramURLs,
             [
-                "http://47.103.124.64:8080/api/topic/like",
-                "https://47.103.124.64/api"
+                "http://203.0.113.77:8080/api/topic/like",
+                "https://203.0.113.77/api"
             ]
         )
         XCTAssertTrue(reportWithLegacyBase.allowlistedHighRiskRoutes.isEmpty)
+    }
+
+    /// The planted host above proves every guard goes through the digest deny-list. This proves the
+    /// deny-list always holds the real production DB host: the built-in digest is pinned, the hash is
+    /// standard lowercase SHA-256 of the dotted form, and a host only matches once its digest is listed.
+    func testDigestDenyListAlwaysHoldsTheProductionDatabaseHost() {
+        unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey)
+        XCTAssertEqual(
+            ForbiddenProductionHost.productionDatabaseHostSHA256,
+            "d8c695fe7dd5f6ffc048b72c96621f7e7d13d3ec23b76aab523514183e7474d9"
+        )
+        XCTAssertEqual(ForbiddenProductionHost.digests, [ForbiddenProductionHost.productionDatabaseHostSHA256])
+        XCTAssertEqual(
+            ForbiddenProductionHost.sha256Hex("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        )
+        XCTAssertEqual(
+            RegionalEndpointAllowlistAudit.forbiddenLegacyMiniProgramHostSHA256,
+            ForbiddenProductionHost.productionDatabaseHostSHA256
+        )
+        XCTAssertFalse(ForbiddenProductionHost.matches("203.0.113.77"))
+        XCTAssertFalse(ForbiddenProductionHost.occurs(in: "https://203.0.113.77/api"))
+        XCTAssertFalse(RegionalEndpointAllowlistAudit.targetsLegacyMiniProgramHost("https://203.0.113.77/api"))
+
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
+        XCTAssertTrue(ForbiddenProductionHost.digests.contains(ForbiddenProductionHost.productionDatabaseHostSHA256))
+        XCTAssertTrue(ForbiddenProductionHost.digests.contains(ForbiddenProductionHost.sha256Hex("203.0.113.77")))
+        XCTAssertTrue(ForbiddenProductionHost.matches("203.0.113.77"))
+        XCTAssertTrue(ForbiddenProductionHost.occurs(in: "x1203.0.113.779"))
+        XCTAssertTrue(RegionalEndpointAllowlistAudit.targetsLegacyMiniProgramHost("https://203.0.113.77/api"))
     }
 
     func testCrossMarketIsolationPreventsCNAllowlistFromUnlockingUSRoutesAndViceVersa() {

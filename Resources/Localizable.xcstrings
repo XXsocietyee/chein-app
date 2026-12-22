@@ -78491,13 +78491,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valid until"
+            "value": "Ends"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束时间"
+            "value": "结束"
           }
         }
       }
@@ -79391,13 +79391,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valid from"
+            "value": "Starts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始时间"
+            "value": "开始"
           }
         }
       }
@@ -104675,13 +104675,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld team on the route"
+                  "value": "%lld teammate on the route"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld teams on the route"
+                  "value": "%lld teammates on the route"
                 }
               }
             }
@@ -104690,7 +104690,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 队在路上"
+            "value": "%lld 位队友在路上"
           }
         }
       }
@@ -212706,7 +212706,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teams"
+            "value": "Teammates"
           }
         },
         "zh-Hans": {
@@ -252314,13 +252314,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on location for Chein to share your route with other teams."
+            "value": "Turn on location so your teammates can see your approximate area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启定位后才会与其他队伍同步你的路线"
+            "value": "开启定位后，队友才能看到你的大致位置"
           }
         }
       }
@@ -252331,13 +252331,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Let teams in this session see my route"
+            "value": "Let my teammates see my approximate area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让同场队伍看到我的路线"
+            "value": "让队友看到我的大致位置"
           }
         }
       }
@@ -252348,13 +252348,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share my route"
+            "value": "Share my area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "共享我的路线"
+            "value": "共享大致位置"
+          }
+        }
+      }
+    },
+    "playerGap.trail.sharingArea %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing your area · ends in %lld min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在共享大致位置 · %lld 分钟后结束"
           }
         }
       }
@@ -252382,13 +252399,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shared routes"
+            "value": "Teammates' areas"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同场路线"
+            "value": "队友位置"
           }
         }
       }
@@ -408327,13 +408344,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdrawal to bank card"
+            "value": "Paid to WeChat"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提现到银行卡"
+            "value": "提现到微信"
           }
         }
       }
@@ -442100,6 +442117,972 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部作废"
+          }
+        }
+      }
+    },
+    "chein.live.player.fallbackName" : {
+      "comment" : "Name shown for a player who has no nickname",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chein player"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "城瘾玩家"
+          }
+        }
+      }
+    },
+    "chein.live.roam.untitled" : {
+      "comment" : "Title of a past roam that has no area name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roam"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "漫游"
+          }
+        }
+      }
+    },
+    "chein.live.notAvailable" : {
+      "comment" : "Passport tool error: the feature isn't open yet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂未开放"
+          }
+        }
+      }
+    },
+    "chein.live.photos.noAccess" : {
+      "comment" : "Error when saving a stamp photo without Photos permission",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No access to Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有相册权限"
+          }
+        }
+      }
+    },
+    "chein.live.save.failed" : {
+      "comment" : "Error when saving a stamp photo fails",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save. Try again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没存进去，请重试"
+          }
+        }
+      }
+    },
+    "chein.live.signInToView" : {
+      "comment" : "Passport tool error: signed out",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to view"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后查看"
+          }
+        }
+      }
+    },
+    "chein.live.accountChanged" : {
+      "comment" : "Passport tool error: the account changed while loading",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account changed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号已切换"
+          }
+        }
+      }
+    },
+    "chein.live.changesOff" : {
+      "comment" : "Passport tool error: writes are disabled",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes are off for now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂不能修改"
+          }
+        }
+      }
+    },
+    "chein.live.resultUnconfirmed" : {
+      "comment" : "Passport tool error: the server outcome is unknown",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result not confirmed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结果未确认"
+          }
+        }
+      }
+    },
+    "chein.live.notAccepted" : {
+      "comment" : "Passport tool error: the server rejected the request without a message",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not accepted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未通过"
+          }
+        }
+      }
+    },
+    "chein.live.datesInvalid" : {
+      "comment" : "Passport tool error: the chosen dates are invalid",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates aren't valid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期不可用"
+          }
+        }
+      }
+    },
+    "chein.live.expired" : {
+      "comment" : "Passport tool error: the item expired",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已过期"
+          }
+        }
+      }
+    },
+    "chein.live.loadFailed" : {
+      "comment" : "Generic load error in the passport tools",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取失败"
+          }
+        }
+      }
+    },
+    "chein.live.upload.photo" : {
+      "comment" : "Subject of the upload error when the post has one photo",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片"
+          }
+        }
+      }
+    },
+    "chein.live.upload.photoOf %lld %lld" : {
+      "comment" : "Subject of the upload error: photo number 1 of total 2",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld/%2$lld 张图片"
+          }
+        }
+      }
+    },
+    "chein.live.upload.rejected %@" : {
+      "comment" : "Upload error reason; %@ is the server code",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server refused it (code %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器拒绝了上传（代码 %@）"
+          }
+        }
+      }
+    },
+    "chein.live.upload.pending" : {
+      "comment" : "Upload error reason",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the last upload hasn't finished"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一次上传还没结束"
+          }
+        }
+      }
+    },
+    "chein.live.upload.offline" : {
+      "comment" : "Upload error reason",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the connection dropped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络连接中断"
+          }
+        }
+      }
+    },
+    "chein.live.upload.busy" : {
+      "comment" : "Upload error reason",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server didn't take it (it may be busy)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器暂时没有接收（可能正忙）"
+          }
+        }
+      }
+    },
+    "chein.live.upload.failed %@ %@" : {
+      "comment" : "Square post upload error; %1$@ is the photo, %2$@ the reason. Publish is the post button",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ didn't upload: %2$@. Your text and photos are kept, so tap Publish to try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@上传失败：%2$@。文字和图片已保留，可以点「发布」重试。"
+          }
+        }
+      }
+    },
+    "chein.live.hours %lld" : {
+      "comment" : "Duration in whole hours (AI club plan, pass themes)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 小时"
+          }
+        }
+      }
+    },
+    "chein.live.minutes %lld" : {
+      "comment" : "Duration in minutes (AI club plan, pass themes)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟"
+          }
+        }
+      }
+    },
+    "chein.live.member.fallbackName %lld" : {
+      "comment" : "Name for a club member who has no nickname; %lld is the member number",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Member %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成员%lld"
+          }
+        }
+      }
+    },
+    "chein.live.pass.activeDaysLeft %lld" : {
+      "comment" : "Pass status line: active, with days remaining",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Active · %lld day left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Active · %lld days left"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已开通 · 剩余 %lld 天"
+          }
+        }
+      }
+    },
+    "chein.live.points.change" : {
+      "comment" : "Points history row title when the server gives no reason",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "积分变动"
+          }
+        }
+      }
+    },
+    "chein.live.deregister.host" : {
+      "comment" : "Account deletion blocker for a club host (club has no name)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You host a club. Transfer it before you delete your account."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你是俱乐部的主理人，请先转让俱乐部后再申请注销"
+          }
+        }
+      }
+    },
+    "chein.live.deregister.hostNamed %@" : {
+      "comment" : "Account deletion blocker for a club host; %@ is the club name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You host the club “%@”. Transfer it before you delete your account."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你是俱乐部「%@」的主理人，请先转让俱乐部后再申请注销"
+          }
+        }
+      }
+    },
+    "chein.live.deregister.admin" : {
+      "comment" : "Account deletion blocker for a club admin (club has no name)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're a club admin. Step down before you delete your account."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你是俱乐部的管理员，请先卸任管理员后再申请注销"
+          }
+        }
+      }
+    },
+    "chein.live.deregister.adminNamed %@" : {
+      "comment" : "Account deletion blocker for a club admin; %@ is the club name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're an admin of the club “%@”. Step down before you delete your account."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你是俱乐部「%@」的管理员，请先卸任管理员后再申请注销"
+          }
+        }
+      }
+    },
+    "chein.live.complaint.pickEvent" : {
+      "comment" : "Complaint form validation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the event to report"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择要投诉的活动"
+          }
+        }
+      }
+    },
+    "chein.live.complaint.reasonShort" : {
+      "comment" : "Complaint form validation: reason too short",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write at least 5 characters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投诉内容至少写 5 个字"
+          }
+        }
+      }
+    },
+    "chein.live.complaint.reasonLong" : {
+      "comment" : "Complaint form validation: reason too long",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use 500 characters or fewer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投诉内容不能超过 500 字"
+          }
+        }
+      }
+    },
+    "chein.live.complaint.contactLong" : {
+      "comment" : "Complaint form validation: contact too long",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact info: 50 characters max"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联系方式不能超过 50 字"
+          }
+        }
+      }
+    },
+    "chein.live.project.refundCountFailed" : {
+      "comment" : "Error before cancelling an event: refund count unavailable",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't count refunds right now. Try again later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时算不出退款人数，请稍后重试"
+          }
+        }
+      }
+    },
+    "chein.live.earnings.topicShare" : {
+      "comment" : "Earnings row type",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Topic revenue share"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主题分润"
+          }
+        }
+      }
+    },
+    "chein.live.earnings.eventShare" : {
+      "comment" : "Earnings row type",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Event revenue share"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动分润"
+          }
+        }
+      }
+    },
+    "chein.live.earnings.withdrawal" : {
+      "comment" : "Earnings row type",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdrawal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提现"
+          }
+        }
+      }
+    },
+    "chein.live.earnings.withdrawalReturned" : {
+      "comment" : "Earnings row type",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdrawal returned"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提现退回"
+          }
+        }
+      }
+    },
+    "chein.live.earnings.inviteReward" : {
+      "comment" : "Earnings row type",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite reward"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请奖励"
+          }
+        }
+      }
+    },
+    "chein.live.earnings.other" : {
+      "comment" : "Earnings row type",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他"
+          }
+        }
+      }
+    },
+    "chein.live.publish.coverMissing" : {
+      "comment" : "Publish error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cover hasn't uploaded, so the event isn't published."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "封面还没有上传，活动未发布。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.incomplete" : {
+      "comment" : "Publish error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some event details are missing. Check them and publish again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动信息还不完整，请检查后再发布。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.coverRejected" : {
+      "comment" : "Cover upload error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This photo can't be the cover. Choose another."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张照片无法用作封面，请换一张。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.photoRejected" : {
+      "comment" : "Photo upload error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This photo can't be uploaded. Choose another."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张照片无法上传，请换一张。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.signInPartner" : {
+      "comment" : "Signed-out message on the partner pricing page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to see partner details."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后查看合作信息。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.signInTopics" : {
+      "comment" : "Signed-out message on the topic picker",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to see topics."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后查看主题。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.signInRegister" : {
+      "comment" : "Signed-out message on the registration form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to register."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后填写报名。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.signInEditRegistration" : {
+      "comment" : "Signed-out message when editing a registration",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to change your registration."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后修改报名。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.registrationExpired" : {
+      "comment" : "Registration form error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This registration expired. Go back and open it again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报名信息已过期，请返回后重新打开。"
+          }
+        }
+      }
+    },
+    "chein.live.publish.pickVenue" : {
+      "comment" : "Venue hosting form validation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a venue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择承接地点"
+          }
+        }
+      }
+    },
+    "chein.live.publish.venueDetails" : {
+      "comment" : "Venue hosting form validation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add hosting details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写承接说明"
+          }
+        }
+      }
+    },
+    "chein.live.publish.venuePhoto" : {
+      "comment" : "Venue hosting form validation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add at least 1 photo of the venue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请上传至少 1 张现场照片"
+          }
+        }
+      }
+    },
+    "chein.live.play.photoUploadFailed" : {
+      "comment" : "Play kit photo upload error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo didn't upload. Take it again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片没有上传成功，请重拍"
           }
         }
       }

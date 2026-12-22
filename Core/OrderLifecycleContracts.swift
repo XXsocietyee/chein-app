@@ -113,7 +113,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         }
         if let number = try? c.decode(Int64.self, forKey: .firstSuccessfulScanAt) { return String(number) }
         if let number = try? c.decode(Double.self, forKey: .firstSuccessfulScanAt), number.isFinite, number == number.rounded(),
-           number >= Double(Int64.min), number <= Double(Int64.max) {
+           number >= Double(Int64.min), number < Double(Int64.max) {
             return String(Int64(number))
         }
         return nil

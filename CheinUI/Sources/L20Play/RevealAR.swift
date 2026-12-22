@@ -4,6 +4,7 @@ import CheinRoute
 import SwiftUI
 #if os(iOS) && canImport(ARKit)
 import ARKit
+import Combine
 import AVFoundation
 import RealityKit
 import UIKit
@@ -104,6 +105,7 @@ struct ARRevealView: View {
                 if next == "plane-placed" || next == "marker-tracked" { placed += 1 }
                 phase = next
             }
+            .cheinFrameMeter(.ar)
             #endif
         } else if samples {
             CheinPicture(L20RevealSample.camera)
@@ -392,7 +394,7 @@ struct RevealMarkerThumb: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { CheinColor.raised }
+                CheinAsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { CheinColor.raised }
             } else if sample {
                 CheinPicture(L20RevealSample.marker)
             } else {
@@ -431,7 +433,7 @@ struct RevealFlat: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { CheinColor.raised.aspectRatio(4 / 3, contentMode: .fit) }
+                CheinAsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { CheinColor.raised.aspectRatio(4 / 3, contentMode: .fit) }
             } else if sample {
                 CheinPicture(L20RevealSample.picture, mode: .fit)
                     .aspectRatio(16 / 9, contentMode: .fit)
@@ -476,7 +478,13 @@ struct RevealARSurface: UIViewRepresentable {
             configuration.maximumNumberOfTrackedImages = 1
         }
         context.coordinator.view = view
-        context.coordinator.entity = Self.entity(modelURL: modelURL, sampleArt: sampleArt)
+        // O6: an approved USDZ loads off the main thread (`Entity.load` read and parsed it synchronously here, before
+        // the camera could show); the card stand-in has no file to read and is built at once.
+        if let modelURL, modelURL.isFileURL {
+            context.coordinator.load(modelURL, sampleArt: sampleArt)
+        } else {
+            context.coordinator.entity = Self.entity(modelURL: nil, sampleArt: sampleArt)
+        }
         view.session.delegate = context.coordinator
         view.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
         return view
@@ -491,6 +499,7 @@ struct RevealARSurface: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: ARView, coordinator: Coordinator) {
+        coordinator.loading?.cancel()
         view.session.pause()
         view.session.delegate = nil
     }
@@ -518,7 +527,44 @@ struct RevealARSurface: UIViewRepresentable {
         private var sawPlane = false
         private var placed = false
 
+        var loading: AnyCancellable?
+        /// A marker or a place tap that arrived while the USDZ was still loading; served once it is in.
+        private var waitingImage: ARImageAnchor?
+        private var waitingPlace = false
+
         init(onPhase: @escaping (String) -> Void) { self.onPhase = onPhase }
+
+        func load(_ url: URL, sampleArt: Bool) {
+            loading = Entity.loadAsync(contentsOf: url)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] completion in
+                    guard case .failure = completion, let self, self.entity == nil else { return }
+                    // Delivered on the main queue: the card stand-in is built where makeUIView built it.
+                    MainActor.assumeIsolated { self.loaded(RevealARSurface.entity(modelURL: nil, sampleArt: sampleArt)) }
+                } receiveValue: { [weak self] model in
+                    self?.loaded(model)
+                }
+        }
+
+        private func loaded(_ model: Entity) {
+            entity = model
+            if let image = waitingImage {
+                waitingImage = nil
+                attach(image)
+            } else if waitingPlace {
+                waitingPlace = false
+                placeAtCentre()
+            }
+        }
+
+        private func attach(_ image: ARImageAnchor) {
+            guard !placed, let entity else { return }
+            placed = true
+            let holder = AnchorEntity(anchor: image)
+            holder.addChild(entity)
+            view?.scene.addAnchor(holder)
+            DispatchQueue.main.async { self.onPhase("marker-tracked") }
+        }
 
         func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
             for anchor in anchors {
@@ -526,18 +572,22 @@ struct RevealARSurface: UIViewRepresentable {
                     sawPlane = true
                     DispatchQueue.main.async { self.onPhase("plane-found") }
                 }
-                if let image = anchor as? ARImageAnchor, !placed, let entity {
-                    placed = true
-                    let holder = AnchorEntity(anchor: image)
-                    holder.addChild(entity)
-                    view?.scene.addAnchor(holder)
-                    DispatchQueue.main.async { self.onPhase("marker-tracked") }
+                if let image = anchor as? ARImageAnchor, !placed {
+                    if entity == nil {
+                        waitingImage = image
+                    } else {
+                        attach(image)
+                    }
                 }
             }
         }
 
         func placeAtCentre() {
-            guard !placed, let view, let entity else { return }
+            guard !placed, let view else { return }
+            guard let entity else {
+                waitingPlace = true
+                return
+            }
             let centre = CGPoint(x: view.bounds.midX, y: view.bounds.midY * 1.4)
             guard let hit = view.raycast(from: centre, allowing: .estimatedPlane, alignment: .horizontal).first else { return }
             placed = true

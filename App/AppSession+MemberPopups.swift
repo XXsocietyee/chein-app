@@ -55,6 +55,8 @@ extension AppSession {
 
     /// Turns off approximate nearby roam presence via `POST /api/roam/presence-visibility` (`visible=false`).
     func disableRoamPresenceVisibility() async -> RoamPresenceDisableOutcome {
+        // O5: stop producing presence locally first; the server call only records the choice.
+        stopRoamPresenceSharing()
         guard isConfigured, isSignedIn,
               let config = regionalConfiguration?.apiConfiguration else { return .unavailable }
         return await RoamPresenceVisibilityService(configuration: config, transport: compositionTransport)

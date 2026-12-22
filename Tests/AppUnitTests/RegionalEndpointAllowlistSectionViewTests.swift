@@ -18,8 +18,8 @@ final class RegionalEndpointAllowlistSectionViewTests: XCTestCase {
         XCTAssertTrue(snapshot.crossRegionIsolationEnforced)
         XCTAssertTrue(snapshot.rejectsForbiddenLegacyHost)
         XCTAssertTrue(snapshot.isPostureCompliant)
-        XCTAssertEqual(RegionalEndpointAllowlistSnapshot.forbiddenLegacyHost, "47.103.124.64")
-        XCTAssertTrue(snapshot.legacyHostRejectionNoticeText.contains("47.103.124.64"))
+        XCTAssertEqual(RegionalEndpointAllowlistSnapshot.forbiddenLegacyHostSHA256, ForbiddenProductionHost.productionDatabaseHostSHA256)
+        XCTAssertTrue(snapshot.legacyHostRejectionNoticeText.contains(ForbiddenProductionHost.redactedLabel))
 
         let paths = snapshot.rows.map(\.endpointPath)
         XCTAssertEqual(

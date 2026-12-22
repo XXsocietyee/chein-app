@@ -241,10 +241,12 @@ struct TopicMerchantInfoScreen: View {
                     .padding(.top, CheinRadius.xs)
                 L18TpmSection(title: CheinCopy(zh: "主题内容", en: "Topic"))
                     .padding(.top, CheinRadius.s)
-                L18TpmTabs(items: [CheinCopy(zh: "站点", en: "Stops"), CheinCopy(zh: "任务向导", en: "Guide")], selection: $tab)
-                    .padding(.horizontal, CheinSpace.side)
+                if liveInfo == nil {
+                    L18TpmTabs(items: [CheinCopy(zh: "站点", en: "Stops"), CheinCopy(zh: "任务向导", en: "Guide")], selection: $tab)
+                        .padding(.horizontal, CheinSpace.side)
+                }
                 Group {
-                    if tab == 0 {
+                    if tab == 0 || liveInfo != nil {
                         detailPane.transition(.opacity)
                     } else {
                         guidePane.transition(.opacity)
@@ -306,7 +308,7 @@ struct TopicMerchantInfoScreen: View {
     /// r2 `R.hero`: the cover as a stamp, inset from the edges, with the chapter seal over its lower right corner.
     private var hero: some View {
         // 12-20 parity: the reference shows the chapter's picture (消失的钟楼) full width, without a paper border.
-        L18LivePicture(path: liveInfo.map { $0.coverURL.isEmpty ? Self.chapterCover : $0.coverURL } ?? Self.chapterCover)
+        L18LivePicture(path: liveInfo.map(\.coverURL) ?? Self.chapterCover)
             .aspectRatio(5 / 4, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .clipShape(CheinRadius.continuous(2))
@@ -372,7 +374,7 @@ struct TopicMerchantInfoScreen: View {
     // MARK: quick actions
 
     private var quick: [L18TpmQuick] {
-        [
+        let all: [L18TpmQuick] = [
             L18TpmQuick(id: "host", icon: "bubble.left.fill", title: CheinCopy(zh: "联系主办", en: "Contact organizer")),
             L18TpmQuick(id: "rules", icon: "doc.text.fill", title: CheinCopy(zh: "玩法规则", en: "Gameplay rules")),
             live == "done"
@@ -380,6 +382,8 @@ struct TopicMerchantInfoScreen: View {
                 : L18TpmQuick(id: "qr", icon: "qrcode", title: CheinCopy(zh: "打卡码", en: "Check-in code")),
             L18TpmQuick(id: "more", icon: "ellipsis", title: L18Copy.more)
         ]
+        // Live: no check-in code or scan-to-redeem read yet (needs contract); the sample QR and its toasts stay off.
+        return liveInfo == nil ? all : all.filter { $0.id != "qr" && $0.id != "scan" }
     }
 
     private var quickActions: some View {
@@ -410,7 +414,11 @@ struct TopicMerchantInfoScreen: View {
     private func runQuick(_ id: String) {
         switch id {
         case "host":
-            open("im-chat", params: ["with": "城瘾官方"])
+            if liveInfo != nil {
+                open("im-chat")
+            } else {
+                open("im-chat", params: ["with": "城瘾官方"])
+            }
         case "rules":
             sheet = .rules
         case "scan":
@@ -574,11 +582,12 @@ struct TopicMerchantInfoScreen: View {
 
     private var assignedCard: some View {
         Button {
-            sheet = .chapter
+            // Live: the chapter story sheet is prototype copy; there is no chapter story read yet.
+            if liveInfo == nil { sheet = .chapter }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
-                    CheinPicture(Self.chapterCover)
+                    L18LivePicture(path: liveInfo.map(\.coverURL) ?? Self.chapterCover)
                     LinearGradient(colors: [Color.clear, CheinColor.textPrimary.opacity(0.4)], startPoint: .top, endPoint: .bottom)
                 }
                 .frame(height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
@@ -633,6 +642,7 @@ struct TopicMerchantInfoScreen: View {
                 L18TpmLabel(copy: CheinCopy(zh: "沿着城市年轮，找到建筑细节与街区故事", en: "Read the city's growth rings in building details and street stories"), style: .subhead, color: CheinColor.textSecondary)
                     .lineSpacing(CheinRadius.xs / 2)
             }
+            if liveInfo == nil {
             Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5).padding(.top, CheinSpace.side + 4)
             paneHeading(CheinCopy(zh: "节点介绍", en: "Stop intro"))
             VStack(spacing: 0) {
@@ -684,6 +694,7 @@ struct TopicMerchantInfoScreen: View {
                 ]
             )
             .padding(.top, CheinSpace.side)
+            }
         }
     }
 
@@ -754,7 +765,7 @@ struct TopicMerchantInfoScreen: View {
             // Live: resubmit (registration edit), scan-to-redeem and the progress sheet are not wired from this
             // page yet; the one live action is reaching the organizer.
             CheinCapsuleButton(CheinCopy(zh: "联系主办", en: "Contact organizer").text(lang), haptic: .light) {
-                open("im-chat", params: ["with": "城瘾官方"])
+                open("im-chat")
             }
         } else {
             primaryPrototypeButton
@@ -901,6 +912,34 @@ struct TopicMerchantInfoScreen: View {
     private enum StepTone { case done, now, bad, idle }
 
     private var progressRows: [(CheinCopy, StepTone, CheinCopy)] {
+        if let liveInfo {
+            // Live: only the topic's own dates are known; no invented step dates.
+            let start: CheinCopy = liveInfo.start.isEmpty ? CheinCopy(zh: "待定", en: "TBD") : CheinCopy(zh: liveInfo.start, en: liveInfo.start)
+            let end: CheinCopy = liveInfo.end.isEmpty ? CheinCopy(zh: "待定", en: "TBD") : CheinCopy(zh: liveInfo.end, en: liveInfo.end)
+            let none = CheinCopy(zh: "", en: "")
+            switch live {
+            case "done":
+                return [
+                    (CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), .done, none),
+                    (CheinCopy(zh: "审核通过", en: "Approved"), .done, none),
+                    (CheinCopy(zh: "开始接待", en: "Start hosting"), .now, start),
+                    (CheinCopy(zh: "结束", en: "End"), .idle, end)
+                ]
+            case "rejected":
+                return [
+                    (CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), .done, none),
+                    (CheinCopy(zh: "审核未通过", en: "Not approved"), .bad, none),
+                    (CheinCopy(zh: "开始接待", en: "Start hosting"), .idle, start)
+                ]
+            default:
+                return [
+                    (CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), .done, none),
+                    (CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation"), .now, CheinCopy(zh: "进行中", en: "In progress")),
+                    (CheinCopy(zh: "开始接待", en: "Start hosting"), .idle, start),
+                    (CheinCopy(zh: "结束", en: "End"), .idle, end)
+                ]
+            }
+        }
         switch live {
         case "done":
             return [
@@ -1046,7 +1085,11 @@ struct TopicMerchantInfoScreen: View {
         case "host":
             closeThen { open("im-chat") }
         case "player":
-            closeThen { open("topic-detail") }
+            if let liveInfo, liveInfo.topicID > 0 {
+                closeThen { open("topic-detail", params: ["id": String(liveInfo.topicID)]) }
+            } else {
+                closeThen { open("topic-detail") }
+            }
         default:
             closeThen { open("report") }
         }

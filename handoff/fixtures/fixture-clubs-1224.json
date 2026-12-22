@@ -1,0 +1,282 @@
+{
+  "_note": "Invented test data for the clubs lane (L08). No real people, phones or addresses; places are public landmarks only.",
+  "clubs": [
+    {"id": "9001", "name": "示例城市探索俱乐部", "type": "城市探索", "city": "上海", "leader": "Fixture 主理人",
+     "intro": "测试数据：周末在外滩一带做城市定向和街区探索。", "welcome": "欢迎加入示例俱乐部，先看置顶公告～",
+     "logoURL": "https://example.com/fixture/club-9001-logo.png", "coverURL": "https://example.com/fixture/club-9001-cover.png",
+     "members": 8, "joinPolicy": 0},
+    {"id": "9002", "name": "示例夜跑定向社", "type": "运动户外", "city": "上海", "leader": "Fixture 主理人",
+     "intro": "测试数据：工作日晚上人民广场集合夜跑定向。", "welcome": "",
+     "logoURL": "", "coverURL": "", "members": 3, "joinPolicy": 0},
+    {"id": "9003", "name": "示例西湖徒步团", "type": "徒步", "city": "杭州", "leader": "测试团长B",
+     "intro": "测试数据：西湖断桥出发的环湖徒步，入团需审核。", "welcome": "审核通过后会拉你进群。",
+     "logoURL": "https://example.com/fixture/club-9003-logo.png", "coverURL": "",
+     "members": 4, "joinPolicy": 1},
+    {"id": "9004", "name": "示例商户联名俱乐部", "type": "商户联名", "city": "上海", "leader": "Fixture 店长",
+     "intro": "测试数据：示例商户发起的联名俱乐部，活动在人民广场附近。", "welcome": "到店出示会员页可享联名福利（测试）。",
+     "logoURL": "https://example.com/fixture/club-9004-logo.png", "coverURL": "https://example.com/fixture/club-9004-cover.png",
+     "members": 5, "joinPolicy": 1},
+    {"id": "9005", "name": "示例故宫文化探访社", "type": "文化历史", "city": "北京", "leader": "测试社长C",
+     "intro": "测试数据：从故宫午门出发的文化探访路线。", "welcome": "",
+     "logoURL": "", "coverURL": "", "members": 0, "joinPolicy": 1}
+  ],
+
+  "members": {
+    "9001": [
+      {"id": "100", "name": "Fixture 主理人", "role": "owner", "level": 12},
+      {"id": "101", "name": "测试队长A", "role": "admin", "level": 9, "joinTime": "2026-03-02 10:15"},
+      {"id": "102", "name": "测试玩家A", "role": "member", "level": 5, "joinTime": "2026-05-18 19:40"},
+      {"id": "103", "name": "测试玩家B", "role": "member", "level": 4, "joinTime": "2026-06-01 08:05"},
+      {"id": "104", "name": "测试玩家C", "role": "member", "level": 3, "joinTime": "2026-07-11 21:30"},
+      {"id": "105", "name": "测试玩家D", "role": "member", "level": 0, "joinTime": "2026-09-23 12:00"},
+      {"id": "106", "name": "测试玩家E", "role": "member", "level": 2, "joinTime": "2026-11-02 16:45"},
+      {"id": "107", "name": "测试玩家F", "role": "member", "level": 1}
+    ],
+    "9002": [
+      {"id": "100", "name": "Fixture 主理人", "role": "owner", "level": 12},
+      {"id": "103", "name": "测试玩家B", "role": "member", "level": 4, "joinTime": "2026-08-08 20:00"},
+      {"id": "106", "name": "测试玩家E", "role": "member", "level": 2, "joinTime": "2026-10-10 20:10"}
+    ],
+    "9003": [
+      {"id": "300", "name": "测试团长B", "role": "owner", "level": 10},
+      {"id": "100", "name": "Fixture 主理人", "role": "member", "level": 12, "joinTime": "2026-04-04 09:00"},
+      {"id": "101", "name": "测试队长A", "role": "member", "level": 9, "joinTime": "2026-04-20 09:30"},
+      {"id": "102", "name": "测试玩家A", "role": "member", "level": 5, "joinTime": "2026-06-06 07:50"}
+    ],
+    "9004": [
+      {"id": "200", "name": "Fixture 店长", "role": "owner", "level": 6},
+      {"id": "201", "name": "测试店员A", "role": "admin", "level": 3, "joinTime": "2026-02-14 11:00"},
+      {"id": "202", "name": "测试顾客A", "role": "member", "level": 2, "joinTime": "2026-05-05 15:20"},
+      {"id": "203", "name": "测试顾客B", "role": "member", "level": 1, "joinTime": "2026-08-30 18:00"},
+      {"id": "204", "name": "测试顾客C", "role": "member", "level": 0, "joinTime": "2026-12-01 13:10"}
+    ],
+    "9005": []
+  },
+
+  "posts": {
+    "9001": [
+      {"id": "p-9001-1", "author": "Fixture 主理人", "authorID": 100, "when": "2026-12-20 09:00",
+       "text": "【公告】本周六外滩定向赛 14:00 集合，记得带充电宝（测试数据）。", "imageURL": "",
+       "likes": 12, "liked": false, "pinned": true, "edited": false, "notice": true},
+      {"id": "p-9001-2", "author": "测试玩家B", "authorID": 103, "when": "2026-12-19 21:12",
+       "text": "上周的路线太好玩了，附一张示例照片。", "imageURL": "https://example.com/fixture/post-9001-2.jpg",
+       "likes": 5, "liked": true, "pinned": false, "edited": false, "notice": false},
+      {"id": "p-9001-3", "author": "测试队长A", "authorID": 101, "when": "2026-12-18 18:30",
+       "text": "补充：集合点改到外滩观景平台北侧（已编辑）。", "imageURL": "",
+       "likes": 0, "liked": false, "pinned": false, "edited": true, "notice": false},
+      {"id": "p-9001-4", "author": "测试玩家F", "when": "2026-12-15 10:00",
+       "text": "新人报到！", "imageURL": "", "likes": 2, "liked": false, "pinned": false, "edited": false, "notice": false}
+    ],
+    "9002": [],
+    "9003": [
+      {"id": "p-9003-1", "author": "测试团长B", "authorID": 300, "when": "2026-12-10 08:00",
+       "text": "【公告】冬季环湖徒步改为上午出发（测试数据）。", "imageURL": "",
+       "likes": 3, "liked": false, "pinned": true, "edited": false, "notice": true}
+    ],
+    "9004": [
+      {"id": "p-9004-1", "author": "Fixture 店长", "authorID": 200, "when": "2026-12-21 12:00",
+       "text": "【公告】联名活动报名开启，名额有限（测试数据）。", "imageURL": "https://example.com/fixture/post-9004-1.jpg",
+       "likes": 8, "liked": false, "pinned": true, "edited": false, "notice": true},
+      {"id": "p-9004-2", "author": "测试顾客A", "authorID": 202, "when": "2026-12-21 14:30",
+       "text": "已报名，期待！", "imageURL": "", "likes": 1, "liked": false, "pinned": false, "edited": false, "notice": false}
+    ]
+  },
+
+  "events": {
+    "9001": [
+      {"id": "e-9001-1", "name": "外滩夜色定向赛（报名中）", "address": "外滩观景平台", "coverURL": "https://example.com/fixture/event-9001-1.jpg",
+       "start": "2026-12-27 14:00", "status": "recruiting", "orienteering": true, "signups": 18, "stations": 8, "kilometres": 5.2},
+      {"id": "e-9001-2", "name": "外滩街区漫游（进行中）", "address": "外滩", "coverURL": "",
+       "start": "2026-12-22 10:00", "status": "live", "orienteering": false, "signups": 24, "stations": null, "kilometres": null},
+      {"id": "e-9001-3", "name": "圣诞城市寻宝（已结束）", "address": "人民广场", "coverURL": "",
+       "start": "2026-12-14 13:30", "status": "ended", "orienteering": true, "signups": 30, "stations": 10, "kilometres": 6.8},
+      {"id": "e-9001-4", "name": "跨年自由探索（报名数未知）", "address": "外滩", "coverURL": "",
+       "start": "", "status": "recruiting", "orienteering": false, "signups": null, "stations": null, "kilometres": null}
+    ],
+    "9002": [],
+    "9003": [
+      {"id": "e-9003-1", "name": "西湖断桥环湖徒步", "address": "西湖断桥", "coverURL": "",
+       "start": "2026-12-28 08:30", "status": "recruiting", "orienteering": false, "signups": 9, "stations": 4, "kilometres": 10.0}
+    ],
+    "9004": [
+      {"id": "e-9004-1", "name": "联名打卡定向（报名中）", "address": "人民广场", "coverURL": "https://example.com/fixture/event-9004-1.jpg",
+       "start": "2026-12-26 15:00", "status": "recruiting", "orienteering": true, "signups": 40, "stations": 6, "kilometres": 3.5},
+      {"id": "e-9004-2", "name": "联名市集探索（已结束）", "address": "人民广场", "coverURL": "",
+       "start": "2026-11-30 11:00", "status": "ended", "orienteering": false, "signups": 22, "stations": null, "kilometres": null}
+    ]
+  },
+
+  "board": {
+    "9001": [
+      {"memberID": 100, "rank": 1, "name": "Fixture 主理人", "detail": {"zh": "4 场 · 21.3 km", "en": "4 runs · 21.3 km"}, "points": {"zh": "860 分", "en": "860 pts"}},
+      {"memberID": 101, "rank": 2, "name": "测试队长A", "detail": {"zh": "3 场 · 15.0 km", "en": "3 runs · 15.0 km"}, "points": {"zh": "720 分", "en": "720 pts"}},
+      {"memberID": 103, "rank": 3, "name": "测试玩家B", "detail": {"zh": "3 场 · 12.4 km", "en": "3 runs · 12.4 km"}, "points": {"zh": "655 分", "en": "655 pts"}},
+      {"fold": true, "hidden": 2},
+      {"memberID": 104, "rank": 6, "name": "测试玩家C", "detail": {"zh": "1 场 · 4.1 km", "en": "1 run · 4.1 km"}, "points": {"zh": "210 分", "en": "210 pts"}},
+      {"memberID": 102, "rank": 7, "name": "测试玩家A", "detail": {"zh": "1 场 · 3.8 km", "en": "1 run · 3.8 km"}, "points": {"zh": "190 分", "en": "190 pts"}},
+      {"memberID": 106, "rank": 8, "name": "测试玩家E", "detail": {"zh": "1 场 · 2.0 km", "en": "1 run · 2.0 km"}, "points": {"zh": "95 分", "en": "95 pts"}}
+    ],
+    "9004": [
+      {"memberID": 202, "rank": 1, "name": "测试顾客A", "detail": {"zh": "2 场 · 7.0 km", "en": "2 runs · 7.0 km"}, "points": {"zh": "300 分", "en": "300 pts"}},
+      {"memberID": 200, "rank": 2, "name": "Fixture 店长", "detail": {"zh": "1 场 · 3.5 km", "en": "1 run · 3.5 km"}, "points": {"zh": "150 分", "en": "150 pts"}}
+    ]
+  },
+
+  "joinRequests": {
+    "9001": [
+      {"id": "110", "name": "测试申请人A", "avatarURL": "", "when": "2026-12-21 20:05", "note": "朋友推荐来的，想参加周六的定向赛。"},
+      {"id": "111", "name": "测试申请人B", "avatarURL": "", "when": "2026-12-22 08:40", "note": ""},
+      {"id": "112", "name": "测试申请人C", "avatarURL": "", "when": "", "note": "第一次玩城市探索。"}
+    ],
+    "9002": [],
+    "9004": [
+      {"id": "210", "name": "测试顾客D", "avatarURL": "", "when": "2026-12-20 17:00", "note": "到店消费过，想入会。"}
+    ]
+  },
+
+  "roleBoards": {
+    "9001": {
+      "ownerName": "Fixture 主理人",
+      "assignments": [
+        {"id": "ra-1", "memberID": "101", "roleCode": "EVENT_LEAD", "roleName": "活动负责人", "until": null, "phoneVisible": false},
+        {"id": "ra-2", "memberID": "103", "roleCode": "CLUB_OPERATOR", "roleName": "运营", "until": "12-31", "phoneVisible": false},
+        {"id": "ra-3", "memberID": "104", "roleCode": "EVENT_CHECKIN", "roleName": "签到员", "until": "12-27", "phoneVisible": true},
+        {"id": "ra-4", "memberID": "105", "roleCode": "CLUB_CO_OWNER", "roleName": null, "until": null, "phoneVisible": false}
+      ]
+    },
+    "9002": {"ownerName": "Fixture 主理人", "assignments": []}
+  },
+
+  "audiences": {
+    "9001": [
+      {"id": "ALL_MEMBERS", "count": 8}, {"id": "ADMINS", "count": 2}, {"id": "REGISTERED", "count": 5},
+      {"id": "WAITLIST", "count": 2}, {"id": "NO_SHOW", "count": 1}, {"id": "INACTIVE", "count": null}
+    ],
+    "9002": [
+      {"id": "ALL_MEMBERS", "count": 3}, {"id": "ADMINS", "count": 1}, {"id": "REGISTERED", "count": 0},
+      {"id": "WAITLIST", "count": 0}, {"id": "NO_SHOW", "count": 0}, {"id": "INACTIVE", "count": 0}
+    ],
+    "9004": [
+      {"id": "ALL_MEMBERS", "count": 5}, {"id": "ADMINS", "count": 2}, {"id": "REGISTERED", "count": 4},
+      {"id": "WAITLIST", "count": null}, {"id": "NO_SHOW", "count": 0}, {"id": "INACTIVE", "count": 1}
+    ]
+  },
+
+  "badges": {
+    "9001": [
+      {"id": "B-FIRST", "name": "首次探索", "detail": "完成第一场俱乐部活动（测试徽章）"},
+      {"id": "B-BUND", "name": "外滩夜行者", "detail": "完成外滩夜色定向赛（测试徽章）"},
+      {"id": "B-CORE", "name": "核心成员", "detail": "连续三个月参加活动（测试徽章）"}
+    ],
+    "9002": [],
+    "9004": [
+      {"id": "B-PARTNER", "name": "联名会员", "detail": "示例商户联名活动参与者（测试徽章）"}
+    ]
+  },
+
+  "enrollTeams": {
+    "9001": [
+      {"id": "t-9001-1", "name": "外滩夜色定向赛 · A 组", "date": "12月27日 14:00", "signups": 12, "imageURL": "https://example.com/fixture/event-9001-1.jpg"},
+      {"id": "t-9001-2", "name": "外滩夜色定向赛 · B 组", "date": "12月27日 15:30", "signups": 6, "imageURL": ""},
+      {"id": "t-9001-3", "name": "跨年自由探索", "date": "12月31日", "signups": null, "imageURL": ""}
+    ],
+    "9002": [],
+    "9004": [
+      {"id": "t-9004-1", "name": "联名打卡定向", "date": "12月26日 15:00", "signups": 40, "imageURL": ""}
+    ]
+  },
+
+  "rosters": {
+    "t-9001-1": {
+      "paidCount": 12, "refundableCount": 2, "deadline": "12月26日 23:59",
+      "money": [
+        {"id": "mo-1", "label": "早鸟票", "received": "¥480.00", "refunded": "¥40.00", "net": "¥440.00", "cancelled": false},
+        {"id": "mo-2", "label": null, "received": "¥120.00", "refunded": "¥120.00", "net": "¥0.00", "cancelled": true}
+      ],
+      "tickets": [
+        {"id": "tk-1", "name": "早鸟票", "signups": 10, "capacity": 12, "registrants": [
+          {"id": "102", "nickname": "测试玩家A", "avatarURL": "", "redeemed": true},
+          {"id": "103", "nickname": "测试玩家B", "avatarURL": "", "redeemed": false},
+          {"id": "104", "nickname": "测试玩家C", "avatarURL": "", "redeemed": false}
+        ]},
+        {"id": "tk-2", "name": "标准票", "signups": 2, "capacity": null, "registrants": [
+          {"id": "106", "nickname": "测试玩家E", "avatarURL": "", "redeemed": false}
+        ]}
+      ]
+    },
+    "t-9001-2": {"paidCount": 6, "refundableCount": null, "deadline": null, "money": [], "tickets": [
+      {"id": "tk-3", "name": "标准票", "signups": 6, "capacity": 6, "registrants": []}
+    ]},
+    "t-9004-1": {"paidCount": 40, "refundableCount": 0, "deadline": "12月25日 20:00",
+      "money": [{"id": "mo-3", "label": "联名票", "received": "¥1,960.00", "refunded": "¥0.00", "net": "¥1,960.00", "cancelled": false}],
+      "tickets": [{"id": "tk-4", "name": "联名票", "signups": 40, "capacity": 40, "registrants": [
+        {"id": "202", "nickname": "测试顾客A", "avatarURL": "", "redeemed": false},
+        {"id": "203", "nickname": "测试顾客B", "avatarURL": "", "redeemed": true}
+      ]}]}
+  },
+
+  "profiles": {
+    "9001": {"keywords": "城市探索 定向 外滩", "style": "轻松友好", "clubType": "城市探索", "prefs": ["城市探索", "定向越野"],
+             "memberFirst": true, "quota": 30},
+    "9002": {"keywords": "夜跑 定向", "style": "运动", "clubType": "运动户外", "prefs": ["定向越野"], "memberFirst": false, "quota": 20},
+    "9004": {"keywords": "联名 商户 打卡", "style": "商业合作", "clubType": "商户联名", "prefs": ["城市探索"], "memberFirst": false, "quota": 50}
+  },
+
+  "blockers": {
+    "9001": [
+      {"id": "bl-1", "title": "外滩夜色定向赛 报名费待退", "detail": "2 笔报名费尚未退款（测试数据）", "settlement": false},
+      {"id": "bl-2", "title": "圣诞城市寻宝 结算未完成", "detail": "场地方结算待确认（测试数据）", "settlement": true}
+    ],
+    "9002": [],
+    "9004": []
+  },
+
+  "aiPlans": [
+    {"title": "外滩夜色定向 · 2 小时", "meta": ["约 2 小时", "8 个点位", "适合新人"], "steps": ["外滩观景平台集合", "沿江北行打卡 4 个点", "回到起点颁奖"]},
+    {"title": "人民广场寻宝故事线", "meta": ["约 90 分钟", "剧情向"], "steps": ["领取线索卡", "破解三道谜题", "终点合影"]}
+  ],
+
+  "codeSessions": [
+    {"id": "e-9001-1", "label": "外滩夜色定向赛 · 12月27日 14:00"},
+    {"id": "e-9001-2", "label": "外滩街区漫游 · 12月22日 10:00"}
+  ],
+
+  "roles": {
+    "member": {
+      "viewerMemberID": "102",
+      "hostStatus": {"role": "player"},
+      "createEligibility": {"kind": "notHost"},
+      "home": {"owned": [], "joined": ["9001", "9003"], "nearby": ["9004", "9005", "9002"]},
+      "viewer": {"9001": {"joined": true}, "9003": {"joined": true}, "9005": {"joinStatus": 0}},
+      "perms": {"roster": false, "review": false, "roles": false, "notify": false, "badges": false,
+                "edit": false, "upload": false, "dissolve": false, "groupCode": false, "aiPlan": "unavailable"}
+    },
+    "leader": {
+      "viewerMemberID": "101",
+      "hostStatus": {"role": "player"},
+      "createEligibility": {"kind": "notHost"},
+      "home": {"owned": [], "joined": ["9001", "9003"], "nearby": ["9002", "9005"]},
+      "viewer": {"9001": {"joined": true, "admin": true}, "9003": {"joined": true}, "9005": {"joinStatus": 2}},
+      "perms": {"roster": true, "review": true, "roles": true, "notify": true, "badges": false,
+                "edit": false, "upload": false, "dissolve": false, "groupCode": true, "aiPlan": "plans"}
+    },
+    "director": {
+      "viewerMemberID": "100",
+      "hostStatus": {"role": "host", "allowance": 3},
+      "createEligibility": {"kind": "allowed", "ownedCount": 2},
+      "home": {"owned": ["9001", "9002"], "joined": ["9003"], "nearby": ["9004", "9005"]},
+      "viewer": {"9001": {"joined": true, "owner": true}, "9002": {"joined": true, "owner": true}, "9003": {"joined": true}},
+      "perms": {"roster": true, "review": true, "roles": true, "notify": true, "badges": true,
+                "edit": true, "upload": true, "dissolve": true, "groupCode": true, "aiPlan": "plans"}
+    },
+    "merchant": {
+      "viewerMemberID": "200",
+      "hostStatus": {"role": "merchant"},
+      "createEligibility": {"kind": "closed"},
+      "home": {"owned": ["9004"], "joined": [], "nearby": ["9001", "9005"]},
+      "viewer": {"9004": {"joined": true, "owner": true}},
+      "perms": {"roster": true, "review": true, "roles": false, "notify": true, "badges": false,
+                "edit": true, "upload": false, "dissolve": false, "groupCode": false, "aiPlan": "quota"}
+    }
+  }
+}

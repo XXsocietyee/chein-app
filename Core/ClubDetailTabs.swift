@@ -352,7 +352,7 @@ private enum MeasuredInt: Equatable {
         if value == nil || value is NSNull { return .absent }
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return .malformed }
         let double = number.doubleValue
-        guard double.isFinite, double.rounded() == double, double >= Double(Int.min), double <= Double(Int.max) else { return .malformed }
+        guard double.isFinite, double.rounded() == double, double >= Double(Int.min), double < Double(Int.max) else { return .malformed }
         return .value(Int(double))
     }
     var nonNegative: Int? {

@@ -74,57 +74,6 @@ struct MerchantR1SectionHeader: View {
 
 // MARK: - Unknown outcome (MR-04)
 
-/// Merchant/Outcome Unknown: a calm amber card, plain words, both actions secondary
-/// (`查看结果` first, `重试` second). The request number sits behind ⋯ → 复制诊断信息.
-struct MerchantR1OutcomeUnknownCard: View {
-    let title: String
-    let line: String
-    let onCheck: () -> Void
-    let onRetry: () -> Void
-    var diagnostics: String?
-    @Environment(\.locale) private var locale
-    @Environment(\.cyPalette) private var palette
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
-            HStack(alignment: .top, spacing: CYSpacing.sm) {
-                Image(systemName: "clock.badge.questionmark")
-                    .foregroundStyle(palette.warning)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    Text(verbatim: title).cyText(.cardTitle).foregroundStyle(palette.textPrimary)
-                    Text(verbatim: line).cyText(.body).foregroundStyle(palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                if let diagnostics {
-                    Menu {
-                        Button {
-                            LocalPasteboard.copy(diagnostics)
-                        } label: {
-                            Label { Text(verbatim: merchantR1("outcome.copyDiagnostics", locale)) } icon: { Image(systemName: "doc.on.doc") }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .foregroundStyle(palette.textSecondary)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel(Text(verbatim: merchantR1("common.more", locale)))
-                }
-            }
-            HStack(spacing: CYSpacing.md) {
-                Button(action: onCheck) { Text(verbatim: merchantR1("outcome.check", locale)) }
-                    .buttonStyle(CYPillButtonStyle(style: .secondary))
-                Button(action: onRetry) { Text(verbatim: merchantR1("outcome.retry", locale)) }
-                    .buttonStyle(CYPillButtonStyle(style: .secondary))
-            }
-        }
-        .padding(CYSpacing.lg)
-        .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(palette.warningSoft))
-        .accessibilityElement(children: .contain)
-    }
-}
-
 // MARK: - Hand-offs (MR-07, MR-38; owner Q-A: keep the hand-offs, name them, show the next step)
 
 /// A named hand-off: what happens, where it happens, the numbered next steps, and what to expect after.
@@ -164,15 +113,6 @@ struct MerchantR1HandOffCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(palette.bgSurface))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Money screens are built in full but stay TEST-only until the owner says "money on".
-struct MerchantR1TestOnlyBadge: View {
-    @Environment(\.locale) private var locale
-    var body: some View {
-        CYStatusChip(verbatim: merchantR1("money.testOnly", locale), tone: .warning, systemImage: "hammer")
-            .accessibilityIdentifier("merchant.r1.money.testOnly")
     }
 }
 
@@ -238,114 +178,6 @@ struct MerchantR1Today: Equatable {
             }
         }
         return "—"
-    }
-}
-
-/// Merchant/Today Card: three tiles with the data hero type; each tile names its number.
-struct MerchantR1TodayCard: View {
-    let today: MerchantR1Today
-    @Environment(\.locale) private var locale
-    @Environment(\.cyPalette) private var palette
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    // MP pages/merchant/index/index.wxml:70-80: cumulative 累计收入 leads the hero when known;
-    // 待处理 · 近 7 天收入 · 近 7 天日均 sit below the hairline. Falls back to 待处理 when cumulative is unavailable.
-    var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
-            if let formattedTotal = today.cumulativeRevenue {
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    Text(verbatim: merchantR1("ledger.cumulative", locale))
-                        .cyText(.label)
-                        .foregroundStyle(palette.textSecondary)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(verbatim: formattedTotal)
-                        .cyText(.data2XL)
-                        .foregroundStyle(palette.textPrimary)
-                        .contentTransition(.numericText())
-                        .monospacedDigit()
-                        .lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("merchant.r1.today.cumulative")
-                Rectangle().fill(palette.borderSubtle).frame(height: 0.5).accessibilityHidden(true)
-                Group {
-                    if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: CYSpacing.md) {
-                            tile("today.pending", today.pending)
-                            tile("week.income", today.weekIncome)
-                            tile("week.average", today.weekAverage)
-                        }
-                    } else {
-                        HStack(alignment: .top, spacing: CYSpacing.md) {
-                            tile("today.pending", today.pending)
-                            tile("week.income", today.weekIncome)
-                            tile("week.average", today.weekAverage)
-                        }
-                    }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    Text(verbatim: merchantR1("today.pending", locale))
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(palette.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                        Text(verbatim: today.pending)
-                            .cyText(.data2XL)
-                            .foregroundStyle(palette.textPrimary)
-                            .contentTransition(.numericText())
-                            .monospacedDigit()
-                        if today.pending != "—" {
-                            Text(verbatim: merchantR1("today.pendingCaption", locale))
-                                .cyText(.label)
-                                .foregroundStyle(palette.textSecondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("merchant.r1.today.pending")
-                }
-                Rectangle().fill(palette.borderSubtle).frame(height: 0.5).accessibilityHidden(true)
-                Group {
-                    if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: CYSpacing.md) {
-                            tile("week.income", today.weekIncome); tile("week.average", today.weekAverage)
-                        }
-                    } else {
-                        HStack(alignment: .top, spacing: CYSpacing.md) {
-                            tile("week.income", today.weekIncome); tile("week.average", today.weekAverage)
-                        }
-                    }
-                }
-                if today.weekIncome == "—" && today.pending == "—" {
-                    Text(verbatim: merchantR1("today.unknownReason", locale))
-                        .cyText(.meta)
-                        .foregroundStyle(palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .padding(CYSpacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(palette.bgSurface))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("merchant.r1.today")
-    }
-
-    private func tile(_ key: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-            Text(verbatim: value)
-                .cyText(.cardTitle, monospacedDigit: true)
-                .foregroundStyle(palette.textPrimary)
-                .contentTransition(.numericText())
-                .lineLimit(1)
-            Text(verbatim: merchantR1(key, locale))
-                .cyText(.label)
-                .foregroundStyle(palette.textSecondary)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }
 

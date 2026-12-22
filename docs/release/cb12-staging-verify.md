@@ -93,8 +93,11 @@ mvn -B -pl chengyinhub-admin -am clean test \
 The loop below was not started. No HTTP status was recorded. `CB12_BASE` is the throwaway origin, for example `http://127.0.0.1:8080`, after a boot of this branch. Brace placeholders such as `{draftId}` stay literal; this run did not substitute ids. No backend process was started, so there was no origin to call.
 
 ```bash
+# <production-db-host> is matched by SHA-256 digest (tools/forbidden_hosts.py), never by literal.
+python3 -c 'import sys; sys.path.insert(0, "tools"); import forbidden_hosts as f; sys.exit(2 if f.contains_forbidden_host(sys.argv[1]) else 0)' "$CB12_BASE" \
+  || { echo 'refusing production host'; exit 2; }
 case "$CB12_BASE" in
-  *47.103.124.64*|*chengyinhub.com*|*chengyinhub.cn*)
+  *chengyinhub.com*|*chengyinhub.cn*)
     echo 'refusing production host'
     exit 2
     ;;
@@ -904,4 +907,4 @@ rt-01 also says the `/api/city-game/` prefixes and the catalogue template `/api/
 
 ## Not done
 
-No SSH. No contact with `47.103.124.64`. No deploy. No change to a production database. No CI ledger refresh. No visual change. No secret is written here.
+No SSH. No contact with `<production-db-host>`. No deploy. No change to a production database. No CI ledger refresh. No visual change. No secret is written here.

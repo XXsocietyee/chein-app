@@ -19,6 +19,10 @@ enum MPCommerceGate {
     /// write as the market gift page (owner rule 2026-11-25). MP subpackageJourney/pages/landing/index.js:201-215.
     static let journeyGiftClaimsEnabled = true
     static let payoutEnabled = false
+    /// QA-218 OWNER RULE: iOS v1 does not sell passes. 通行证 (market/passes) and the 30-day pass (market/membership)
+    /// show 通行证暂未开放 with no price and no buy button, whatever `api/platform-pass` or the product list answers
+    /// (TEST answers `enabled: true` with plans). Their reads are not sent.
+    static let passesSoldOnIOS = false
 }
 
 // MARK: - Load phase
@@ -376,75 +380,9 @@ struct MPCard<Content: View>: View {
     }
 }
 
-/// Title + optional sub line on the left, a value on the right (stacks at AX sizes). Text is already resolved (server or catalog).
-struct MPRow: View {
-    let title: Text
-    var sub: Text? = nil
-    var value: Text? = nil
-    var strong = false
-    var muted = false
-    var chevron = false
-    var leading: AnyView? = nil
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let stack = typeSize.isAccessibilitySize && value != nil
-        let layout = stack
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
-        HStack(alignment: .center, spacing: CYSpacing.md) {
-            if let leading { leading }
-            layout {
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    // Native row (native-ios-r1 §3.2): regular .body title, .footnote sub, value in secondary label.
-                    title.cyText(.body)
-                        .foregroundStyle(muted ? CYColor.textTertiary : CYColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let sub {
-                        sub.cyText(.meta)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if !stack { Spacer(minLength: CYSpacing.sm) }
-                if let value {
-                    value.cyText(strong ? .cardTitle : .body)
-                        .monospacedDigit()
-                        .foregroundStyle(muted ? CYColor.textTertiary : (strong ? CYColor.textPrimary : CYColor.textSecondary))
-                        .multilineTextAlignment(stack ? .leading : .trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            if stack { Spacer(minLength: 0) }
-            if chevron {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, CYSpacing.lg)
-        .padding(.vertical, CYSpacing.md)
-        .frame(minHeight: CYSpacing.minTouchTarget)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// Hairline between rows inside an `MPCard`.
 struct MPDivider: View {
     var body: some View { Divider().padding(.leading, CYSpacing.lg).accessibilityHidden(true) } // native-r3-b: system hairline
-}
-
-/// Rows separated by hairlines.
-struct MPRows<Item: Identifiable, Row: View>: View {
-    let items: [Item]
-    @ViewBuilder let row: (Item) -> Row
-    var body: some View {
-        MPCard {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                if index > 0 { MPDivider() }
-                row(item)
-            }
-        }
-    }
 }
 
 /// Read-only note used where a commerce or claim CTA would sit while the gate is OFF.

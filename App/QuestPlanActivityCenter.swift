@@ -147,6 +147,15 @@ import QuestifyCore
         }
     }
 
+    /// Signed out, or another account: invites, club events and team cards leave with the account that received them.
+    func accountChanged() {
+        queued.removeAll { $0.scope == .activity }
+        tucked = []; teamMembers = [:]
+        for activity in Activity<QuestPlanActivityAttributes>.activities {
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
     private func tuck(planKey: String) async -> Bool {
         tucked.insert(planKey)
         var found = false

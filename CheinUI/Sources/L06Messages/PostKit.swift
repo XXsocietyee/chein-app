@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // Shared pieces for post-detail and post-compose (prototype: pages/channel/threads.js P.thread + _shared.js CH.viewer).
 
@@ -322,8 +323,11 @@ struct L06PostViewer: View {
                     pager(width: width, height: height)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     HStack(spacing: CheinRadius.s) {
-                        pill("arrow.down.to.line", CheinCopy(zh: "保存图片", en: "Save image")) {
-                            session.toast("已保存到相册", "Saved to Photos")
+                        // The save pill only toasts; live sessions keep 转发 alone.
+                        if CheinData.samplesAllowed {
+                            pill("arrow.down.to.line", CheinCopy(zh: "保存图片", en: "Save image")) {
+                                session.toast("已保存到相册", "Saved to Photos")
+                            }
                         }
                         pill("square.and.arrow.up", CheinCopy(zh: "转发", en: "Repost")) {
                             dismiss()
