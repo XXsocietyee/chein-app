@@ -58,8 +58,9 @@
     const mine = st === 'wt' || st === 'ok';
     for (let i = 0; i < t.s; i++) {
       const me = mine && i === t.h; const on = i < t.h;
-      const cls = me ? `me${st === 'wt' ? ' wt' : ''}` : on ? (st === 'ok' ? `m${i % 3 + 1}` : i === 0 ? 'l' : '') : `e${i === t.h && !mine ? ' nx' : ''}`;
-      const inner = me || (on && st === 'ok') ? '' : on ? (i === 0 ? esc(t.l[0]) : ic('per')) : i === t.h && !mine ? ic('plus') : '';
+      const next = i === t.h && (st === '' || st === 'no');
+      const cls = me ? `me${st === 'wt' ? ' wt' : ''}` : on ? (st === 'ok' ? `m${i % 3 + 1}` : i === 0 ? 'l' : '') : `e${next ? ' nx' : ''}`;
+      const inner = me || (on && st === 'ok') ? '' : on ? (i === 0 ? esc(t.l[0]) : ic('per')) : next ? ic('plus') : '';
       h += `<i class="c ${cls}" style="${pos(i, t.s)}">${inner}</i>${me ? `<i class="rg" style="${pos(i, t.s)}"></i>` : ''}`;
     }
     return h;
@@ -90,7 +91,7 @@
 
   function floorHTML(state) {
     const one = (bh, bs, btns, right) => `<div class="pickup-teams fl1">${top(right)}${head()}
-      <div class="mid1" aria-live="polite"><div class="tb ghost" aria-hidden="true">${table({ n: '', l: ' ', h: 0, s: 4 }, 'x')}</div><div class="bh">${bh}</div>${bs ? `<div class="bs">${bs}</div>` : ''}</div>
+      <div class="tb big ghost" style="--y:300px" aria-hidden="true">${table({ n: '', l: ' ', h: 0, s: 4 }, 'x')}</div><div class="mid1" aria-live="polite"><div class="bh">${bh}</div>${bs ? `<div class="bs">${bs}</div>` : ''}</div>
       <div class="bot">${btns}</div></div>`;
     if (state === 'loading') {
       return `<div class="pickup-teams" aria-busy="true">${top(false)}${head()}<div class="flr ld">${[0, 1, 2, 3].map(() => `<button disabled aria-hidden="true"><div class="tb">${table({ n: '', l: ' ', h: 0, s: 4 }, 'x')}</div></button>`).join('')}</div><span class="pickup-teams-sr" role="status">正在找附近的桌子</span></div>`;
@@ -127,7 +128,7 @@
     const M = S.mine; const q = M.ask[0];
     let seats = `<div class="d"><small>加入码</small><b class="code" aria-label="加入码 ${CODE.split('').join(' ')}">${CODE}</b></div>`;
     for (let i = 0; i < M.s; i++) seats += `<i class="c ${i === 0 ? 'me' : i < M.h ? 'm' + (i === 1 ? 1 : 3) : 'e'}" style="${pos(i, M.s)}">${i < M.h ? '' : ic('plus')}</i>`;
-    return `<div class="pickup-teams fo">
+    return `<div class="pickup-teams pv">
       <div class="topx">${xb('back', '返回', 'data-back')}${xb('dots', '更多', at({ asheet: { items: [{ t: '安全提示', sheet: 'pk-safe' }, { t: '举报', push: 'report' }, { t: '解散这一队', destructive: true, pktq: 'disband' }] } }))}</div>
       <div class="tb big lit" style="--y:272px"><div class="pickup-teams-seats" aria-hidden="true">${seats}</div></div>
       <div class="bt5"><div class="bh" aria-live="polite">${missing(M.s - M.h)}</div><div class="bs">${esc(M.n)} · 你是队长</div>
@@ -139,7 +140,7 @@
   let draft = { n: '慢慢走拍照队', s: 4, pub: true, real: true };
   function startHTML() {
     const seats = [0, 1, 2, 3].map((i) => `<i class="c ${i === 0 ? 'me' : 'e'}"></i>`).join('');
-    return `<div class="pickup-teams fo mk3">
+    return `<div class="pickup-teams pv mk3">
       <div class="topx">${xb('x', '关闭', 'data-pkt="leave-start"')}</div>
       <div class="tb big" style="--y:262px"><div class="d"><div class="nm" contenteditable="plaintext-only" role="textbox" aria-label="队伍名字" data-ph="队伍名字" spellcheck="false">${esc(draft.n)}</div></div>${seats}</div>
       <div class="bt5">
@@ -153,7 +154,7 @@
   const clean = (s) => String(s || '').toUpperCase().replace(/[\s-]/g, '').split('').filter((c) => AB.includes(c)).join('').slice(0, 6);
   function codeHTML(state) {
     const wrong = state === 'wrong-code';
-    return `<div class="pickup-teams fo cod${wrong ? ' bad' : ''}">
+    return `<div class="pickup-teams pv cod${wrong ? ' bad' : ''}">
       <div class="topx">${xb('back', '返回', 'data-pkt="leave-code"')}</div>
       <div class="tx3"><div class="bh" aria-live="polite">${wrong ? '码不对' : '输入加入码'}</div><div class="bs">${wrong ? '再看一眼朋友给的码' : '朋友给的六位码，直接进队'}</div>
         <label class="six"><input class="pickup-teams-in" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="20" aria-label="六位加入码" value="${wrong ? WRONG : ''}"><span class="cells" aria-hidden="true"></span></label></div>
@@ -166,11 +167,11 @@
     const t = { n: '慢慢走拍照队', l: '小鹿', h: 3, s: 4 };
     let seats = `<div class="d"><span>${esc(t.n)}</span><small class="off">散了</small></div>`;
     for (let i = 0; i < t.s; i++) seats += `<i class="c ${i === t.h ? 'me' : 'm' + (i % 3 + 1)}" style="${pos(i, t.s)}"></i>`;
-    return `<div class="pickup-teams fo end">
+    return `<div class="pickup-teams pv end">
       <div class="topx">${xb('back', '返回', 'data-back')}${xb('dots', '更多', at({ asheet: { items: [{ t: '安全提示', sheet: 'pk-safe' }, { t: '举报队友', push: 'report' }] } }))}</div>
       <div class="tb big off" style="--y:236px" aria-hidden="true">${seats}</div>
       <div class="bt5"><div class="bh">散了</div><div class="bs">1:46 · 3.2 公里</div>
-        <div class="mts">${MATES.map((m) => `<div class="mt"><i style="background-image:url(${m.f})" aria-hidden="true"></i><b>${esc(m.n)}</b><button class="wb${added[m.n] ? ' off' : ' g'}" data-pkt="friend" data-n="${esc(m.n)}" ${added[m.n] ? 'disabled' : ''}>${added[m.n] ? '已申请' : '加好友'}</button></div>`).join('')}</div></div></div>`;
+        <div class="pkm">${MATES.map((m) => `<div class="pkm1"><i style="background-image:url(${m.f})" aria-hidden="true"></i><b>${esc(m.n)}</b><button class="wb${added[m.n] ? ' off' : ' g'}" data-pkt="friend" data-n="${esc(m.n)}" ${added[m.n] ? 'disabled' : ''}>${added[m.n] ? '已申请' : '加好友'}</button></div>`).join('')}</div></div></div>`;
   }
 
   /* ================================ render and behaviour ================================ */
@@ -188,12 +189,12 @@
   function bind(root, ctx) {
     root.classList.add('pickup-teams-root');
     const R = root.querySelector('.pickup-teams'); if (!R) return;
+    fit(root, R);
     const st = ctx.state;
     if (st === 'start') return bindStart(R);
     if (st === 'code' || st === 'wrong-code') return bindCode(R, st);
     R.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-pkt],[data-pktq]'); if (!a) return;
-      if (a.dataset.pktq) { e.stopPropagation(); return; }
+      const a = e.target.closest('[data-pkt]'); if (!a) return;
       const k = a.dataset.pkt;
       if (k === 'code') go('code');
       else if (k === 'start') go('start');
@@ -208,15 +209,21 @@
     });
     if (FLOOR.includes(st)) bindFloor(R, st);
   }
-  /* the ⋯ menu items that ask first (the action sheet copies data-pktq onto its button) */
+  /* the ⋯ menu items that ask first (the menu clicks a button that carries data-pktq) */
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('.rv-btn[data-pktq]'); if (!b) return;
+    const b = e.target.closest('[data-pktq]'); if (!b || b.closest('.pickup-teams')) return;
     const k = b.dataset.pktq; P.closeOverlays();
     setTimeout(() => {
       if (k === 'disband') confirm('disband', { title: '解散这支队伍？', msg: '队员会收到通知，大家的票都仍然有效。', ok: '解散', danger: true }, () => { P.toast('已解散 · 票都还有效'); P.nav.setState('normal'); });
       else confirm('quit', { title: '退出这支队伍？', msg: '退队不会同步退票，你的票仍然有效。', ok: '退出', danger: true }, () => { P.toast('已退出 · 票还有效'); P.nav.setState('normal'); });
     }, 200);
   });
+
+  /* the spec draws a 320 pt wide phone: the page is laid out at that width and zoomed to the real screen */
+  function fit(root, R) {
+    const w = root.clientWidth || 402; const h = root.clientHeight || 874; const z = w / 320;
+    R.style.setProperty('--pickup-teams-z', z); R.style.height = `${h / z}px`;
+  }
 
   function redrawLeader(R, anim) {
     const M = S.mine; const box = R.querySelector('.pickup-teams-seats');
@@ -235,7 +242,7 @@
     const redrawFloor = () => { f.innerHTML = floorTables(); };
     const open = (i, from) => {
       if (S.cur !== i) { S.cur = i; S.st = ''; }
-      if (S.st === 'no') S.st = '';
+      if (S.st === 'no' && from) S.st = '';
       draw(); R.classList.add('fo');
       const big = F.querySelector('.big');
       if (from && !reduce()) {
@@ -244,10 +251,10 @@
         big.style.transform = `translate(${x}px,${y}px) scale(.47)`; void big.offsetWidth;
         big.style.transition = 'transform .52s cubic-bezier(.2,.9,.25,1.06)'; big.style.transform = 'none';
       }
-      const c = F.querySelector('.bt5 .wb'); if (c) setTimeout(() => c.focus({ preventScroll: true }), from ? 380 : 0);
+      const c = F.querySelector('.bt5 .wb'); if (c && from) setTimeout(() => c.focus({ preventScroll: true }), 380);
     };
     const close = () => {
-      clearTimeout(tm); R.classList.remove('fo');
+      R.classList.remove('fo');
       if (S.st === 'no') { S.st = ''; S.cur = null; }
       if (S.st === '') S.cur = null;
       redrawFloor();
@@ -275,9 +282,18 @@
         ask(a, 700).then(() => {
           /* the server took the request; the leader has not answered */
           S.st = 'wt'; draw(); sitDown(); P.haptic && P.haptic('light');
+          /* the leader's answer arrives whether or not this table is open */
+          clearTimeout(tm);
           tm = setTimeout(() => {
-            if (S.st !== 'wt' || S.teams[S.cur] !== t) return;
-            if (t.refuse) { S.st = 'no'; draw(); } else { S.st = 'ok'; draw(); P.haptic && P.haptic('success'); }
+            if (!R.isConnected || S.st !== 'wt' || S.teams[S.cur] !== t) return;
+            const shown = R.classList.contains('fo');
+            if (t.refuse) {
+              S.st = 'no';
+              if (shown) draw(); else { S.st = ''; S.cur = null; redrawFloor(); P.toast('这一队没有同意'); }
+            } else {
+              S.st = 'ok'; P.haptic && P.haptic('success');
+              if (shown) draw(); else { redrawFloor(); P.toast(`${t.l}同意了`); }
+            }
           }, 2600);
         });
       } else if (k === 'undo') { clearTimeout(tm); ask(a, 600).then(() => { S.st = ''; draw(); }); }
@@ -342,7 +358,7 @@
     render, bind,
     sheets: Object.assign({}, OLD.sheets || {}, {
       'pk-safe': () => ({ title: '安全提示', html: `<div class="group">${SAFE.map(([i, t]) => P.ui.cell({ icon: i, title: t, chev: false })).join('')}</div><div style="height:16px"></div>` }),
-      'pk-share': () => `<h4>叫朋友</h4><div class="bc-pad gap12" style="align-items:center;text-align:center"><div class="bc-code">${CODE}</div><div class="bc-qr">${P.icon('qr', 130)}</div><div class="pickup-teams-two"><button class="btn primary"${at({ toast: '已复制加入码' })}>复制加入码</button><button class="btn secondary"${at({ toast: '二维码已存到相册' })}>存二维码</button></div></div>`,
+      'pk-share': () => ({ title: '叫朋友', html: `<div class="pickup-teams-sh"><div class="bc-code" aria-label="加入码 ${CODE.split('').join(' ')}">${CODE}</div><div class="bc-qr" role="img" aria-label="加入二维码">${P.icon('qr', 130)}</div><div class="pickup-teams-two"><button class="w"${at({ toast: '已复制加入码' })}>复制加入码</button><button${at({ toast: '二维码已存到相册' })}>存二维码</button></div></div>` }),
     }),
   });
   Object.assign(P.stateNames || {}, { unverified: '没实名', joined: '在队里', leader: '我是队长', 'all-full': '都满了', 'no-ticket': '没有票', table: '一张桌子', asking: '等同意', refused: '没同意', start: '发起一队', code: '输入码', 'wrong-code': '码不对', 'no-area': '没有位置' });
@@ -352,7 +368,7 @@
   const css = document.createElement('style');
   css.textContent = `
 .pickup-teams-root{background:#000!important;overflow:hidden!important}
-.pickup-teams{position:absolute;inset:0;background:#000;color:#fff;font-family:-apple-system,"PingFang SC",sans-serif;overflow:hidden}
+.pickup-teams{position:absolute;left:0;top:0;width:320px;height:716px;zoom:var(--pickup-teams-z,1);background:#000;color:#fff;font-family:-apple-system,"PingFang SC",sans-serif;overflow:hidden}
 .pickup-teams button{font:inherit;-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .pickup-teams button:active{transform:scale(.97)}
 .pickup-teams :focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -360,7 +376,7 @@
 .pickup-teams .topx{position:absolute;left:14px;right:14px;top:52px;z-index:12;display:flex;justify-content:space-between}
 .pickup-teams .xb{width:44px;height:44px;border-radius:50%;background:rgba(30,30,32,.62);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;padding:0;background-clip:content-box;padding:3px}
 .pickup-teams .xb .pickup-teams-i{width:19px;height:19px}
-.pickup-teams .wb{height:54px;border-radius:27px;background:#fff;color:#000;font-weight:600;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;width:100%;cursor:pointer}
+.pickup-teams .wb{background-image:none;height:54px;border-radius:27px;background:#fff;color:#000;font-weight:600;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;width:100%;cursor:pointer}
 .pickup-teams .wb .pickup-teams-i{width:19px;height:19px}
 .pickup-teams .wb.g{background:rgba(60,60,64,.72);color:#fff}
 .pickup-teams .wb.off{background:#2c2c2e;color:#a1a1a6;cursor:default}
@@ -422,8 +438,8 @@
 .pickup-teams .sw{margin-left:auto;width:52px;height:32px;border-radius:16px;border:0;background:#48484a;position:relative;cursor:pointer;padding:0;transition:background .25s}.pickup-teams .sw:after{content:"";position:absolute;left:2.5px;top:2.5px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .28s cubic-bezier(.2,.9,.25,1.1)}
 .pickup-teams .sw[aria-checked=true]{background:#fff}.pickup-teams .sw[aria-checked=true]:after{transform:translateX(20px);background:#000}
 /* empty, error and the other one-line states */
-.pickup-teams .mid1{position:absolute;left:18px;right:18px;top:250px;text-align:center}
-.pickup-teams .mid1 .tb{position:relative;left:auto;top:auto;margin:0 auto 92px;width:0;height:0;transform:translateY(60px)}
+.pickup-teams .mid1{position:absolute;left:18px;right:18px;top:470px;text-align:center}
+.pickup-teams .tb.big.ghost{z-index:1}
 .pickup-teams .mid1 .bh{font-size:25px}
 /* join code */
 .pickup-teams.cod .tx3{position:absolute;left:18px;right:18px;top:120px}
@@ -438,12 +454,13 @@
 @keyframes pickup-teams-shk{20%{transform:translateX(-8px)}50%{transform:translateX(7px)}80%{transform:translateX(-3px)}}
 .pickup-teams.cod .go{position:absolute;left:18px;right:18px;top:330px;display:flex;flex-direction:column;gap:6px}
 /* after the game */
-.pickup-teams .mts{display:flex;flex-direction:column;gap:10px;text-align:left}
-.pickup-teams .mt{display:flex;align-items:center;gap:12px;min-height:56px}
-.pickup-teams .mt i{width:44px;height:44px;border-radius:50%;background:#2c2c2e center/cover;flex:0 0 auto}
-.pickup-teams .mt b{flex:1;font-size:16px;font-weight:600}
-.pickup-teams .mt .wb{width:auto;height:44px;padding:0 18px;font-size:15px}
-.pickup-teams-two{display:flex;gap:9px;width:100%}.pickup-teams-two .btn{flex:1}
+.pickup-teams .pkm{display:flex;flex-direction:column;gap:6px;text-align:left}
+.pickup-teams .pkm1{display:flex;align-items:center;gap:12px;min-height:56px;margin:0}
+.pickup-teams .pkm1 i{width:44px;height:44px;border-radius:50%;background:#2c2c2e center/cover;flex:0 0 auto}
+.pickup-teams .pkm1 b{flex:1;font-size:16px;font-weight:600}
+.pickup-teams .pkm1 .wb{width:auto;height:44px;padding:0 18px;font-size:15px}
+.pickup-teams-sh{display:flex;flex-direction:column;align-items:center;gap:14px;padding:4px 16px 24px;text-align:center}
+.pickup-teams-two{display:flex;gap:9px;width:100%}.pickup-teams-two button{flex:1;height:54px;border-radius:27px;border:0;background:rgba(60,60,64,.72);color:#fff;font:600 16px -apple-system,"PingFang SC",sans-serif;cursor:pointer}.pickup-teams-two button.w{background:#fff;color:#000}
 @media(prefers-reduced-motion:reduce){.pickup-teams *{animation:none!important;transition-duration:.01ms!important}}
 .phone.reduce-motion .pickup-teams *{animation:none!important;transition-duration:.01ms!important}
 `;
