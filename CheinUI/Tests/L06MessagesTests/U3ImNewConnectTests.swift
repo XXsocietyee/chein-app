@@ -68,3 +68,14 @@ private let person = U3ImNewPerson(id: "31", name: CheinCopy(zh: "阿柚", en: "
                                  picture: .remote(url: url, thumbnail: nil), sentAt: Date(timeIntervalSince1970: 0))
     #expect(U3ChatPhotosCapability.sendItem(photo, title: "照片") == nil)
 }
+
+// Event and club buttons under `U3SendToChatCards.routeOnly`: a text line (title, then the page's own link), never a card.
+
+@Test func eventAndClubGoAsTextUnderRouteOnly() {
+    let event = U3SendToChatItem(kind: .event, id: "8812", title: "外滩夜行", line: "12月26日 19:30 · 黄浦",
+                                 link: "https://example.invalid/pages/activity/detail/index?id=8812")
+    #expect(U3SendToChatPayload.make(for: event, cards: .routeOnly)
+        == .text("外滩夜行\nhttps://example.invalid/pages/activity/detail/index?id=8812"))
+    let club = U3SendToChatItem(kind: .club, id: "4021", title: "外滩夜行俱乐部", link: nil)
+    #expect(U3SendToChatPayload.make(for: club, cards: .routeOnly) == .text("外滩夜行俱乐部"))
+}
