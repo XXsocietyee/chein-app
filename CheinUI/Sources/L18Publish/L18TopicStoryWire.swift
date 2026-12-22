@@ -50,6 +50,8 @@ enum L18TopicGap: Equatable {
     case imageNotUploaded(chapter: Int)
     case audioNotUploaded(chapter: Int)
     case branchOptions(chapter: Int)
+    /// A fork option leads to a chapter the route no longer has (or to its own chapter).
+    case forkTarget(chapter: Int)
     case dialogueSpeaker(chapter: Int)
     case unsupportedBlock(chapter: Int)
     /// 自由探索 chapters carry text and stops only.
@@ -80,7 +82,10 @@ enum L18TopicGap: Equatable {
             return CheinCopy(zh: "\(t.zh) 的音频未上传", en: "\(t.en): audio not uploaded")
         case .branchOptions(let ci):
             let t = chapterTitle(ci)
-            return CheinCopy(zh: "\(t.zh) 的分支缺少选项", en: "\(t.en): branch options missing")
+            return CheinCopy(zh: "\(t.zh) 的分支未填写完整", en: "\(t.en): branch incomplete")
+        case .forkTarget(let ci):
+            let t = chapterTitle(ci)
+            return CheinCopy(zh: "\(t.zh) 的分支指向的章节已删除", en: "\(t.en): branch leads to a deleted chapter")
         case .dialogueSpeaker(let ci):
             let t = chapterTitle(ci)
             return CheinCopy(zh: "\(t.zh) 的对白缺少角色", en: "\(t.en): dialogue speaker missing")
@@ -125,7 +130,9 @@ enum L18TopicWire {
 
     /// The chapter's 开场白 plus its blocks, in order, and what can not be sent yet.
     /// A 玩法 block names its stop by the stop's name (the page's own reference); it maps to that stop's id.
-    static func story(_ chapter: TopicEditorScreen.Chapter, index: Int) -> (blocks: [L18TopicStoryBlock], gaps: [L18TopicGap]) {
+    /// `chapterIDs` are the route's chapter ids in order: a fork to another chapter is sent as `chapter:<position>`
+    /// (1-based, MP fabu `opt.to`), so moving chapters keeps it pointing at the same one.
+    static func story(_ chapter: TopicEditorScreen.Chapter, index: Int, chapterIDs: [String] = []) -> (blocks: [L18TopicStoryBlock], gaps: [L18TopicGap]) {
         var blocks: [L18TopicStoryBlock] = []
         var gaps: [L18TopicGap] = []
         func gap(_ value: L18TopicGap) { if !gaps.contains(value) { gaps.append(value) } }
@@ -161,10 +168,17 @@ enum L18TopicWire {
                 if url.isEmpty { gap(.audioNotUploaded(chapter: index)) }
                 blocks.append(L18TopicStoryBlock(kind: .audio, url: url))
             case "branch":
-                let options = block.options.map { L18TopicStoryBlock.Option(text: $0) }
-                let filled = options.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                if !(2...3).contains(options.count) || filled.count != options.count { gap(.branchOptions(chapter: index)) }
-                blocks.append(L18TopicStoryBlock(kind: .branch, content: block.text, options: options))
+                var options: [L18TopicStoryBlock.Option] = []
+                for fork in block.options {
+                    guard let to = forkDestination(fork.target, chapterIDs: chapterIDs, current: index) else {
+                        gap(.forkTarget(chapter: index))
+                        options.append(L18TopicStoryBlock.Option(text: fork.text, to: "continue"))
+                        continue
+                    }
+                    options.append(L18TopicStoryBlock.Option(text: fork.text, to: to))
+                }
+                if !forkComplete(block) { gap(.branchOptions(chapter: index)) }
+                blocks.append(L18TopicStoryBlock(kind: .branch, content: block.text.trimmingCharacters(in: .whitespacesAndNewlines), options: options))
             case "dialogue", "line":
                 if block.speaker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { gap(.dialogueSpeaker(chapter: index)) }
                 blocks.append(L18TopicStoryBlock(kind: .line, content: block.text, speaker: block.speaker))
@@ -175,6 +189,24 @@ enum L18TopicWire {
             }
         }
         return (blocks, gaps)
+    }
+
+    /// MP fabu 分支任务: one question (≤ 200), 2 or 3 options (each ≤ 40), every one filled.
+    static func forkComplete(_ block: TopicEditorScreen.Block) -> Bool {
+        let question = block.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, question.count <= 200, (2...3).contains(block.options.count) else { return false }
+        return block.options.allSatisfy { fork in
+            let text = fork.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !text.isEmpty && text.count <= 40
+        }
+    }
+
+    /// `continue` / `end` as they are; a chapter id becomes `chapter:<1-based position>`. Nil when that chapter is gone
+    /// or is the fork's own chapter.
+    static func forkDestination(_ target: String, chapterIDs: [String], current: Int) -> String? {
+        if target == "continue" || target == "end" { return target }
+        guard let position = chapterIDs.firstIndex(of: target), position != current else { return nil }
+        return "chapter:\(position + 1)"
     }
 
     /// 自由探索 sends one description: the 开场白 and every paragraph, in order. Anything else is a gap.
@@ -193,13 +225,13 @@ enum L18TopicWire {
         return (texts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), gaps)
     }
 
-    static func chapter(_ chapter: TopicEditorScreen.Chapter, index: Int, freeExplore: Bool) -> L18TopicChapter {
+    static func chapter(_ chapter: TopicEditorScreen.Chapter, index: Int, freeExplore: Bool, chapterIDs: [String] = []) -> L18TopicChapter {
         let reward = chapter.opening || chapter.ending ? "" : chapter.reward.trimmingCharacters(in: .whitespacesAndNewlines)
         if freeExplore {
             return L18TopicChapter(title: chapter.title, story: freeExploreStory(chapter, index: index).story,
                                    stops: stops(chapter), reward: reward)
         }
-        let wire = story(chapter, index: index)
+        let wire = story(chapter, index: index, chapterIDs: chapterIDs)
         let opening = wire.blocks.prefix(while: { $0.kind != .node }).filter { $0.kind == .text }.map(\.content)
         return L18TopicChapter(title: chapter.title,
                                story: opening.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines),
@@ -218,8 +250,9 @@ enum L18TopicWire {
         var gaps: [L18TopicGap] = []
         func add(_ value: L18TopicGap) { if !gaps.contains(value) { gaps.append(value) } }
         var wireChapters: [L18TopicChapter] = []
+        let ids: [String] = chapters.map { $0.id }
         for (ci, chapter) in chapters.enumerated() {
-            let storyGaps = freeExplore ? freeExploreStory(chapter, index: ci).gaps : story(chapter, index: ci).gaps
+            let storyGaps = freeExplore ? freeExploreStory(chapter, index: ci).gaps : story(chapter, index: ci, chapterIDs: ids).gaps
             storyGaps.forEach(add)
             for stop in chapter.nodes {
                 if !L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude) {

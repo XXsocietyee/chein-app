@@ -84,6 +84,10 @@ struct TopicEditorScreen: View {
     @State private var storyPickItem: PhotosPickerItem?
     @State private var storyPickChapter = 0
     @State private var storyFiles: [String: Data] = [:]
+    /// 分支任务 sheet: the block being edited, its chapter, and whether it opened over the story sheet.
+    @State private var forkEdit: Block?
+    @State private var forkChapter = 0
+    @State private var forkFromStory = false
     @State private var dateEdit = DateEdit()
     @State private var pickSrc = 0
     @State private var pickSel: Int?
@@ -1624,16 +1628,27 @@ struct TopicEditorScreen: View {
             }
             L18Label(copy: show(block.text.isEmpty ? "音频片段" : block.text), style: .caption, color: CheinColor.textTertiary)
         case "branch":
-            L18Label(copy: show(block.text.isEmpty ? "写一个问题" : block.text), style: .subhead, weight: .semibold)
-            VStack(spacing: CheinRadius.xs) {
-                ForEach([c("往钟楼走", "Head toward the clock tower"), c("先去音乐厅", "Go to the concert hall first")], id: \.zh) { option in
-                    L18Label(copy: option, style: .subhead)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CheinRadius.m - 2)
-                        .padding(.vertical, CheinRadius.s - 1)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+            // Tap the card to edit the question and options; the rows show the author's own text.
+            Button {
+                guard !holdAte else { return }
+                beginFork(ci, block.id)
+            } label: {
+                VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
+                    L18Label(copy: show(block.text.isEmpty ? "写一个问题" : block.text), style: .subhead, weight: .semibold)
+                    VStack(spacing: CheinRadius.xs) {
+                        ForEach(Array(forkRows(block).enumerated()), id: \.offset) { _, option in
+                            L18Label(copy: option, style: .subhead)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, CheinRadius.m - 2)
+                                .padding(.vertical, CheinRadius.s - 1)
+                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        }
+                    }
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(L18TopicEdPress())
+            .accessibilityLabel(c("编辑分支任务", "Edit branch quest").text(lang))
         default:
             let node = form.chapters[ci].nodes.first { $0.name == block.node } ?? form.chapters[ci].nodes.first
             Button {
@@ -1685,6 +1700,7 @@ struct TopicEditorScreen: View {
         case .read: readSheet
         case .coverPick: coverPickSheet
         case .wheelDate: wheelDateSheet
+        case .fork: forkSheet
         }
     }
 
@@ -2106,7 +2122,8 @@ struct TopicEditorScreen: View {
         let coverURL: String? = cover.hasPrefix("http") ? cover : nil
         // Stops, story blocks and tickets: L18TopicStoryWire.swift (the page lists what can't be sent before this runs).
         let free: Bool = form.playMode == 2
-        let chapters: [L18TopicChapter] = form.chapters.enumerated().map { L18TopicWire.chapter($0.element, index: $0.offset, freeExplore: free) }
+        let ids: [String] = form.chapters.map { $0.id }
+        let chapters: [L18TopicChapter] = form.chapters.enumerated().map { L18TopicWire.chapter($0.element, index: $0.offset, freeExplore: free, chapterIDs: ids) }
         let tickets: [L18TopicTicket] = form.tickets.map { L18TopicWire.ticket($0, freeExplore: free) }
         return L18TopicDraft(
             name: form.name.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -2910,6 +2927,100 @@ struct TopicEditorScreen: View {
     }
 
     private var livePublish: Bool { CheinData.resolve(L18PublishData.self) != nil }
+
+    // MARK: 分支任务 (MP fabu index.wxml 分支任务: one question, 2 or 3 options, each with where it leads)
+
+    /// The card's rows: the author's options; the prototype keeps its two sample rows.
+    private func forkRows(_ block: Block) -> [CheinCopy] {
+        if block.options.isEmpty, !livePublish {
+            return [c("往钟楼走", "Head toward the clock tower"), c("先去音乐厅", "Go to the concert hall first")]
+        }
+        return block.options.enumerated().map { index, fork in
+            fork.text.isEmpty ? c("选项 \(index + 1)", "Option \(index + 1)") : c(fork.text, fork.text)
+        }
+    }
+
+    private func beginFork(_ chapter: Int, _ id: String) {
+        guard form.chapters.indices.contains(chapter), var block = form.chapters[chapter].blocks.first(where: { $0.id == id }) else { return }
+        while block.options.count < 2 { block.options.append(Fork(text: "")) }
+        forkChapter = chapter
+        forkFromStory = sheet == .story
+        forkEdit = block
+        openSheet(.fork)
+    }
+
+    private func saveFork() {
+        guard let edit = forkEdit, form.chapters.indices.contains(forkChapter),
+              let bi = form.chapters[forkChapter].blocks.firstIndex(where: { $0.id == edit.id }) else { return }
+        form.chapters[forkChapter].blocks[bi] = edit
+        markDirty()
+        buzz.play(.success)
+        if forkFromStory { openSheet(.story) } else { closeSheet() }
+    }
+
+    private var forkSheet: some View {
+        let fork = forkEdit ?? Block(id: "f-new", type: "branch", text: "", node: "", playing: false, img: 0)
+        let others = Array(form.chapters.enumerated()).filter { $0.offset != forkChapter }
+        return VStack(spacing: 0) {
+            sheetHead(c("分支任务", "Branch quest"), back: forkFromStory, onLeading: {
+                if forkFromStory { openSheet(.story) } else { closeSheet() }
+            }) {
+                confirmGlass(ready: L18TopicWire.forkComplete(fork), missing: c("请填写问题和选项", "Enter the question and options")) { saveFork() }
+            }
+            sheetScroll {
+                labeled(c("问题", "Question")) { formField(c("问题", "Question"), text: forkQuestionBinding) }
+                ForEach(fork.options.indices, id: \.self) { index in
+                    labeled(c("选项 \(index + 1)", "Option \(index + 1)")) {
+                        formField(c("选项", "Option"), text: forkOptionBinding(index))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: CheinRadius.xs) {
+                                forkTargetPill(index, "continue", c("继续本章", "Continue chapter"), current: fork.options[index].target)
+                                forkTargetPill(index, "end", c("结束本章", "End chapter"), current: fork.options[index].target)
+                                ForEach(others, id: \.element.id) { item in
+                                    forkTargetPill(index, item.element.id, chTitle(item.element, item.offset), current: fork.options[index].target)
+                                }
+                            }
+                        }
+                        .padding(.top, CheinRadius.xs + 2)
+                        if fork.options.count > 2 {
+                            L18TopicEdPill(title: c("删除选项", "Delete option"), kind: .secondary, small: true) {
+                                guard forkEdit?.options.indices.contains(index) == true, (forkEdit?.options.count ?? 0) > 2 else { return }
+                                _ = withAnimation(CheinMotion.pop) { forkEdit?.options.remove(at: index) }
+                            }
+                            .padding(.top, CheinRadius.xs + 2)
+                        }
+                    }
+                }
+                if fork.options.count < 3 {
+                    L18TopicEdPill(title: c("添加选项", "Add option"), icon: "plus", kind: .secondary, small: true, grow: true) {
+                        withAnimation(CheinMotion.pop) { forkEdit?.options.append(Fork(text: "")) }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                }
+            }
+        }
+    }
+
+    private func forkTargetPill(_ index: Int, _ target: String, _ title: CheinCopy, current: String) -> some View {
+        L18TopicEdPill(title: title, kind: current == target ? .primary : .secondary, small: true, haptic: .selection) {
+            guard forkEdit?.options.indices.contains(index) == true else { return }
+            forkEdit?.options[index].target = target
+        }
+    }
+
+    private var forkQuestionBinding: Binding<String> {
+        Binding(get: { forkEdit?.text ?? "" }, set: { forkEdit?.text = String($0.prefix(200)) })
+    }
+
+    private func forkOptionBinding(_ index: Int) -> Binding<String> {
+        Binding(get: {
+            guard let options = forkEdit?.options, options.indices.contains(index) else { return "" }
+            return options[index].text
+        }, set: { new in
+            guard forkEdit?.options.indices.contains(index) == true else { return }
+            forkEdit?.options[index].text = String(new.prefix(40))
+        })
+    }
 
     /// A 故事流 picture: the uploaded URL, else the picked file while it uploads, else the prototype sample.
     @ViewBuilder
@@ -4424,7 +4535,13 @@ struct TopicEditorScreen: View {
             return
         }
         var block = Block(id: nid("b"), type: type, text: "", node: "", playing: false, img: 0)
-        if type == "branch" { block.text = "往哪边走？" }
+        if type == "branch" {
+            if livePublish {
+                block.options = [Fork(text: ""), Fork(text: "")]
+            } else {
+                block.text = "往哪边走？"
+            }
+        }
         if type == "audio" { block.text = "钟声采样.m4a" }
         if type == "game" { block.node = form.chapters[index].nodes[0].name }
         if type == "image" { block.img = form.chapters[index].blocks.count }
@@ -4432,6 +4549,10 @@ struct TopicEditorScreen: View {
         buzz.play(.light)
         markDirty()
         storyEndTick += 1
+        if type == "branch", livePublish {
+            beginFork(index, block.id)
+            return
+        }
         if type == "text" {
             let id = block.id
             Task { @MainActor in
@@ -5054,11 +5175,17 @@ extension TopicEditorScreen {
         var img: Int
         /// Image / audio: the uploaded URL; empty while the block holds a sample.
         var url: String = ""
-        /// Branch options; dialogue speaker.
-        var options: [String] = []
+        /// Branch options (分支任务: 2–3, each with where it leads); dialogue speaker.
+        var options: [Fork] = []
         var speaker: String = ""
         /// Live picture / audio upload: "" (none or done), "uploading", "failed".
         var upload: String = ""
+    }
+
+    /// One 分支任务 option. `target` is `continue` (继续本章), `end` (结束本章) or another chapter's id.
+    struct Fork: Equatable {
+        var text: String
+        var target: String = "continue"
     }
 
     struct Ticket: Identifiable, Equatable {
@@ -5120,7 +5247,7 @@ extension TopicEditorScreen {
     }
 
     enum Sheet: String, Identifiable {
-        case detail, covers, mode, cast, role, look, chapter, node, games, loc, ticket, date, preview, story, image, read
+        case detail, covers, mode, cast, role, look, chapter, node, games, loc, ticket, date, preview, story, image, read, fork
         /// zz-opt.js registers `tto-cover` and `tto-date` on publish-topic only.
         case coverPick, wheelDate
         var id: String { rawValue }

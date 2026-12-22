@@ -19,7 +19,8 @@ private func stop(_ id: String, _ name: String, lat: Double? = nil, lng: Double?
 
 private func block(_ id: String, _ type: String, text: String = "", node: String = "", url: String = "",
                    options: [String] = [], speaker: String = "") -> Block {
-    Block(id: id, type: type, text: text, node: node, playing: false, img: 0, url: url, options: options, speaker: speaker)
+    Block(id: id, type: type, text: text, node: node, playing: false, img: 0, url: url,
+          options: options.map { TopicEditorScreen.Fork(text: $0) }, speaker: speaker)
 }
 
 private func chapter(_ stops: [Stop], blocks: [Block], story: String = "") -> Chapter {
@@ -219,6 +220,42 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     #expect(wire.gaps.contains(.unsupportedBlock(chapter: 2)))
     // The image, audio, branch and dialogue stay in the flow (the page refuses to send, nothing is cut out).
     #expect(wire.blocks.map { $0.kind.rawValue } == ["text", "image", "audio", "branch", "line", "node"])
+}
+
+@Test func topicForkSendsQuestionOptionsAndWhereEachLeads() {
+    var first = Chapter.fresh(id: "ch-a", title: "第一章")
+    let second = Chapter.fresh(id: "ch-b", title: "第二章")
+    var fork = block("f1", "branch", text: " Which way? ")
+    fork.options = [TopicEditorScreen.Fork(text: "Stay"), TopicEditorScreen.Fork(text: "Leave", target: "end"),
+                    TopicEditorScreen.Fork(text: "Jump", target: "ch-b")]
+    first.blocks = [block("b1", "text", text: "Start."), fork]
+    let ids = [first.id, second.id]
+    let wire = L18TopicWire.story(first, index: 0, chapterIDs: ids)
+    #expect(wire.gaps.isEmpty)
+    #expect(wire.blocks[1].content == "Which way?")
+    #expect(wire.blocks[1].options.map { $0.to } == ["continue", "end", "chapter:2"])
+    #expect(wire.blocks[1].options.map { $0.text } == ["Stay", "Leave", "Jump"])
+
+    // The chapter it leads to is gone: listed, not silently turned into 继续本章.
+    let gone = L18TopicWire.story(first, index: 0, chapterIDs: [first.id])
+    #expect(gone.gaps.contains(.forkTarget(chapter: 0)))
+    // Its own chapter is not a destination.
+    #expect(L18TopicWire.forkDestination("ch-a", chapterIDs: ids, current: 0) == nil)
+    #expect(L18TopicWire.forkDestination("ch-a", chapterIDs: ids, current: 1) == "chapter:1")
+}
+
+@Test func topicForkNeedsAQuestionAndTwoOrThreeFilledOptions() {
+    var fork = block("f1", "branch", text: "Which way?", options: ["North", "South"])
+    #expect(L18TopicWire.forkComplete(fork))
+    fork.options = [TopicEditorScreen.Fork(text: "North")]
+    #expect(!L18TopicWire.forkComplete(fork))
+    fork.options = [TopicEditorScreen.Fork(text: "North"), TopicEditorScreen.Fork(text: " ")]
+    #expect(!L18TopicWire.forkComplete(fork))
+    fork.options = Array(repeating: TopicEditorScreen.Fork(text: "A"), count: 4)
+    #expect(!L18TopicWire.forkComplete(fork))
+    fork.options = [TopicEditorScreen.Fork(text: "A"), TopicEditorScreen.Fork(text: "B")]
+    fork.text = ""
+    #expect(!L18TopicWire.forkComplete(fork))
 }
 
 @Test func topicOpeningLineIsSentOnce() {
