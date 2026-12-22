@@ -46,6 +46,16 @@ jobs:
           python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
             --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
           exit $status
+      - name: Release and project files (test shards, sample data, excludes, privacy, Info.plist)
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for check in check_test_shards check_release_sample_data check_release_excludes \
+              check_privacy_manifest check_info_plist_usage; do
+            echo "== $check"
+            python3 -B "tools/$check.py" || status=1
+          done
+          exit $status
   app:
     needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true'
