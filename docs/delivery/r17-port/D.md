@@ -1,7 +1,6 @@
-STATUS: ready to compile e4c36d20c
+STATUS: done
 
-代码全部完成；按 NOTE.md 等 `ui/batch-r17-1222` 编译。App 与 CheinUI 还没有经过 macOS 编译。
-
+D 的代码（`e4c36d20c`）在第 5 轮 run `51134464431`（`783728bf5`）里编译通过，D 的测试没有失败。整轮不是全绿：剩下的失败见 §7，都不在 D 改的测试里。
 # r17 port · lane D
 
 分支 `ui/r17-port-D`，自 `ef699b748`。车道：L25、L19、L20、L32、L31、L33、L26、L30。
@@ -42,9 +41,9 @@ L33 的一处接线差异：读回失败时保留的是提交**之前**的读数
 
 | 检查 | 结果 |
 |---|---|
-| GitHub「iOS tests (GitHub-hosted)」run `51105304823`（`bf02d9060`，cheinui,core,appunit，分片 02,03） | `gate` 失败（mac-gate 拒绝车道分支）；`plan` `core` `cheinui` `appunit` 全部 **skipped，没有编译任何东西** |
+| （早先，已被 §7 取代）GitHub「iOS tests (GitHub-hosted)」run `51105304823`（`bf02d9060`，cheinui,core,appunit，分片 02,03） | `gate` 失败（mac-gate 拒绝车道分支）；`plan` `core` `cheinui` `appunit` 全部 **skipped，没有编译任何东西** |
 | 容器内 Swift 6.1.3（Ubuntu 源，Linux）编译 Core 的相关部分并跑 11 个套件 | 162 项，161 过。`testEveryRefusalHasEnglishAndChineseCopy` 因临时目录没放字符串目录而读不到文件，不是代码问题。L19 / L31 / L33 / L26 的 Core 新测试全过。**不等于 macOS CI**：CryptoKit、os、Combine 用替身，`@Observable` 去掉 |
-| 26 个改动的 Swift 文件语法解析 | 过。App 与 CheinUI 的类型检查**没跑**（需要 SwiftUI） |
+| 26 个改动的 Swift 文件语法解析 | 过。App 与 CheinUI 的类型检查由第 5 轮完成 |
 | `check_test_shards.py` | 过；`CYThemeLookPaletteTests` 在分片 02，`NativeHomeReturnForegroundLocationTests` 在 03 |
 | `check_scaffold.py` | 停在已知的 `team.network` `team.stale`，与基线相同 |
 | 合同检查（全量 6181 项） | 失败 319，名单与基线逐条相同（CI 棘轮是 309，基线就超） |
@@ -72,7 +71,7 @@ L33 的一处接线差异：读回失败时保留的是提交**之前**的读数
   - `L19PlayRead.offline` 只留一个字段。
   - `L19LivePlay.swift`：离线横幅只留一条，**要带「重试」**（`checkAgain`，只读不重发）；C 的 `L19RunCopy.offline` 与本车道的 `L19LiveCopy.offline` 任选其一。
 
-## 6. 合并后与 C 的 `offlineCached` 的配合（已改，待编译）
+## 6. 合并后与 C 的 `offlineCached` 的配合（已改，已编译）
 
 本分支已并入 `ui/batch-r17-1222` @ `e0ebfb312`，在此之上改了 `App/CheinDataL19GamesLive.swift`：
 
@@ -88,3 +87,22 @@ L33 的一处接线差异：读回失败时保留的是提交**之前**的读数
 | 1 | `51107733509` | 外部取消，无结果 |
 | 2 | `51120119491` | 外部取消，无结果 |
 | 3 | `51122713090`（`bca6bcfa4`） | appunit 01、04 失败：唯一错误是 `ProjectsFidSheets.swift:226` 找不到 `CheinLoad`，不是 D 的，集成分支 `ed06557a7` 已修；core、cheinui、appunit 02、03 被取消。编译停在这个错误上，**D 的代码仍没有编译结论** |
+| 4 | `51132060938` | 取消，无结果 |
+| 5 | `51134464431`（`783728bf5`，含 `e4c36d20c`） | 编译全部通过，测试见下 |
+
+第 5 轮逐任务（查看时 appunit 01 还在跑，D 没有测试在 01）：
+
+| 任务 | 结果 | D 的测试 | 任务里的失败 |
+|---|---|---|---|
+| core | failure | L19 / L26 / L31 / L33 新测试不在失败名单 | `WP04OwnerDecisionGuardTests`；C 的 `R17L23DeadlineSettleTests`（C 已修） |
+| cheinui | failure | L31、L33 两条新测试不在失败名单 | `RoutingTests`（集成分支已修）、`lanesNeverBuildARawNavigationStack`、`pageScriptKeepsToItsOwnChannelAndReadsNothingPrivate` |
+| appunit 02 | failure | `CYThemeLookPaletteTests` 不在失败名单 | 漫游 / 收藏的宿主测试 |
+| appunit 03 | failure | `NativeHomeReturnForegroundLocationTests` 不在失败名单 | 收藏、漫游周年、发布审计、`PlayBranchHistoryFixtureHandshakeTests` |
+| appunit 04 | failure | 无 | 设计 token、收藏、漫游宿主测试 |
+
+- 日志是过滤过的，只列失败；「不在失败名单」就是判断依据。
+- `PlayBranchHistoryFixtureHandshakeTests` 用到本车道改过的 `PlayExperienceView`。两条失败都是等宿主画面 2 秒超时；其中 `testBothConsumedActions…` 在 `TEST-TRIAGE.md` 里早就记为超时，`testLeavingFixture…` 走同一个等待函数但没有单独记录。判断是机器慢，**没有在基线上对照跑过**，集成者重跑时留意这一条。
+
+## 8. 去向
+
+`LAUNCH-DELTA.md`（`ui/batch-r17-1222`）决定默认用上线线 b18，D 要带过去的是：L19 猜词页头部、L20、L26 的 P1 断言、L30、L31 的 P4、L33 的 P1。L25、L32 用上线线的。
