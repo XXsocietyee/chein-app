@@ -414301,7 +414301,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用刚读取的原队伍与版本；结果不明时只查询原请求。"
+            "value": "使用刚读取的队伍与版本；结果待确认时只查询报名结果，不会重复提交。"
           }
         }
       }
@@ -416511,7 +416511,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成，请重新读取参与信息。"
+            "value": "报名已完成，请重新读取参与信息。"
           }
         }
       }
@@ -416545,7 +416545,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求未获接受，请重新读取参与信息。"
+            "value": "报名未通过，请重新读取参与信息。"
           }
         }
       }
@@ -416562,7 +416562,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果"
+            "value": "报名结果"
           }
         }
       }
@@ -416613,7 +416613,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求读取暂不可用。"
+            "value": "暂时无法查询报名结果。"
           }
         }
       }
@@ -416936,7 +416936,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "参与信息暂不可用，请保留原请求记录。"
+            "value": "参与信息暂不可用，报名内容已保留。"
           }
         }
       }
@@ -421843,13 +421843,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check status"
+            "value": "Check sign-up result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原结果"
+            "value": "查询报名结果"
           }
         }
       }
@@ -424824,7 +424824,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请保留原请求记录。此入口不会重新提交。"
+            "value": "报名内容已保留，此页不会重新提交。"
           }
         }
       }
