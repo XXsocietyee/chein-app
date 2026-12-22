@@ -13,6 +13,35 @@ struct L01UnavailableLogin: View {
     }
 }
 
+/// Phone number and password on the sign-in page. The host passes it only while its server offers the feature and the
+/// country is +86; without it the page is unchanged.
+public struct L01PasswordOption {
+    let isActive: Bool
+    let text: Binding<String>
+    /// Too many tries: 登录 waits, the code sign-in does not.
+    let locked: Bool
+    let toggle: () -> Void
+    let submit: () -> Void
+
+    public init(isActive: Bool, text: Binding<String>, locked: Bool, toggle: @escaping () -> Void, submit: @escaping () -> Void) {
+        self.isActive = isActive
+        self.text = text
+        self.locked = locked
+        self.toggle = toggle
+        self.submit = submit
+    }
+}
+
+enum L01PasswordCopy {
+    static let password = CheinCopy(zh: "密码", en: "Password")
+    static let usePassword = CheinCopy(zh: "密码登录", en: "Password Sign-In")
+    static let useCode = CheinCopy(zh: "验证码登录", en: "Code Sign-In")
+    static let incorrect = CheinCopy(zh: "手机号或密码错误", en: "Incorrect phone number or password")
+    static func locked(minutes: Int) -> CheinCopy {
+        CheinCopy(zh: "尝试次数过多，请 \(minutes) 分钟后重试", en: "Too many attempts. Try again in \(minutes) minute\(minutes == 1 ? "" : "s").")
+    }
+}
+
 /// The app owns credentials and consent. Only the standalone prototype simulates responses.
 public struct L01SignInForm: View {
     private struct Channel {
@@ -40,6 +69,7 @@ public struct L01SignInForm: View {
     /// Every country the player may choose. With no `region`, the first one is a second button under Apple.
     private let regions: [L01PhoneRegion]
     private let choose: (_ regionID: String) -> Void
+    private let hostPassword: L01PasswordOption?
     /// Set while a signed-in person links a number; nil is the sign-in page.
     private let link: L01PhoneLinkUse?
 
@@ -49,6 +79,7 @@ public struct L01SignInForm: View {
         region = .mainlandChina
         regions = [.mainlandChina]
         choose = { _ in }
+        hostPassword = nil
         link = nil
         // Prototype fixtures for the state path (CheinHost `--state`, #Preview); see L01LoginFixture.
         _previewPhone = State(initialValue: L01LoginFixture.phone(for: previewState))
@@ -56,6 +87,8 @@ public struct L01SignInForm: View {
         _codeStep = State(initialValue: L01LoginFixture.isCodeStep(previewState))
         _resendWait = State(initialValue: L01LoginFixture.resendWait(for: previewState))
         _consent = State(initialValue: previewState == "consent")
+        _previewUsesPassword = State(initialValue: L01LoginFixture.isPassword(previewState))
+        _previewPassword = State(initialValue: L01LoginFixture.password(for: previewState))
     }
 
     public init(
@@ -63,6 +96,7 @@ public struct L01SignInForm: View {
         sent: Bool, authenticated: Bool, error: String?, cooldown: Int, phoneEnabled: Bool = true,
         region: L01PhoneRegion? = .mainlandChina, regions: [L01PhoneRegion] = [],
         choose: @escaping (_ regionID: String) -> Void = { _ in },
+        password: L01PasswordOption? = nil,
         send: @escaping () -> Void, submit: @escaping () -> Void,
         apple: AnyView?, legal: @escaping (_ privacy: Bool) -> Void
     ) {
@@ -70,6 +104,7 @@ public struct L01SignInForm: View {
         self.region = region
         self.regions = regions
         self.choose = choose
+        hostPassword = password
         channel = Channel(
             phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent,
             authenticated: authenticated, error: error, cooldown: cooldown, phoneEnabled: phoneEnabled,
@@ -87,6 +122,7 @@ public struct L01SignInForm: View {
         region = .mainlandChina
         regions = [.mainlandChina]
         choose = { _ in }
+        hostPassword = nil
         channel = Channel(
             phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent, authenticated: false, error: error,
             cooldown: cooldown, phoneEnabled: true, send: send, submit: submit, apple: nil, legal: { _ in }
@@ -123,6 +159,8 @@ public struct L01SignInForm: View {
     /// The standalone form's own input (the host passes its bindings instead).
     @State private var previewPhone = ""
     @State private var previewCode = ""
+    @State private var previewPassword = ""
+    @State private var previewUsesPassword = false
     /// `login@consent`: 开始之前 first; 同意并继续 → the phone step.
     @State private var consent = false
     /// Fixture error shown until the player edits the field (prototype clears `.err` on input).
@@ -198,9 +236,27 @@ public struct L01SignInForm: View {
     var otherRegion: L01PhoneRegion? { region == nil ? regions.first : nil }
     private var phoneValid: Bool { region?.rule.isValid(phone.wrappedValue) == true }
 
+    private var password: L01PasswordOption? {
+        if channel != nil { return hostPassword }
+        guard L01LoginFixture.isPassword(state) else { return nil }
+        return L01PasswordOption(isActive: previewUsesPassword, text: $previewPassword, locked: state == "password-locked" && !errorCleared,
+                                 toggle: { previewUsesPassword.toggle(); previewPassword = ""; errorCleared = true }, submit: {})
+    }
+    private var usesPassword: Bool { password?.isActive == true }
+    private func canSignIn(_ password: L01PasswordOption) -> Bool {
+        phoneValid && !password.text.wrappedValue.isEmpty && !password.locked && !locked
+    }
+
     /// Prototype `f-error`: the message under the active field.
     private var errorLine: String? {
         if let error = channel?.error { return error }
+        if channel == nil, usesPassword, !errorCleared {
+            switch state {
+            case "password-error": return L01PasswordCopy.incorrect.text(lang)
+            case "password-locked": return L01PasswordCopy.locked(minutes: 10).text(lang)
+            default: return nil
+            }
+        }
         // Fixture errors stay on the step they belong to (code-error → the code boxes; error / f-error → the phone).
         if failed && channel == nil {
             let codeError = state == "code-error"
@@ -290,6 +346,7 @@ public struct L01SignInForm: View {
         }
         .onChange(of: previewPhone) { _, _ in errorCleared = true }
         .onChange(of: previewCode) { _, _ in errorCleared = true }
+        .onChange(of: previewPassword) { _, _ in errorCleared = true }
         .onChange(of: phone.wrappedValue) { _, value in
             if let text = region?.typing(value), text != value { phone.wrappedValue = text }
         }
@@ -343,15 +400,22 @@ public struct L01SignInForm: View {
             text: phone,
             helper: link == nil ? CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices").text(lang) : nil,
             rule: region.rule,
-            error: codeStep ? nil : errorLine,
+            error: codeStep || usesPassword ? nil : errorLine,
             prefix: region.dialCode,
-            keyboard: .phone,
-            submitLabel: .send,
+            keyboard: usesPassword ? .phoneUsername : .phone,
+            submitLabel: usesPassword ? .next : .send,
             focus: $phoneFocus,
-            onSubmit: askSend
+            onSubmit: { if !usesPassword { askSend() } }
         )
         .disabled(locked)
         .accessibilityIdentifier("auth.phone")
+        if let password, password.isActive {
+            CheinPasswordField(L01PasswordCopy.password.text(lang), text: password.text, error: errorLine) {
+                if canSignIn(password) { gate(.password) }
+            }
+            .disabled(locked)
+            .accessibilityIdentifier("auth.password")
+        }
     }
 
     /// `P.fk.otp`: six boxes 3-3, autofill / paste, 没收到？ · 重新发送.
@@ -381,11 +445,16 @@ public struct L01SignInForm: View {
             .disabled(signingIn)
             .accessibilityIdentifier("auth.changePhone")
         } else {
-            if region != nil {
+            if let password, password.isActive {
+                CheinCapsuleButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), isLoading: signingIn) { gate(.password) }
+                    .disabled(!canSignIn(password))
+                    .accessibilityIdentifier("auth.signIn")
+            } else if region != nil {
                 CheinCapsuleButton(CheinCopy(zh: "获取验证码", en: "Get code").text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
                     .disabled(!phoneValid || locked || (cooldown > 0 && channel?.sent != true))
                     .accessibilityIdentifier("auth.sendCode")
             }
+            if let password { passwordSwitch(password) }
             if link == nil { appleButton }
             if let otherRegion {
                 CheinCapsuleButton(CheinCopy(
@@ -423,6 +492,23 @@ public struct L01SignInForm: View {
             CheinCapsuleButton(CheinCopy(zh: "通过 Apple 登录", en: "Sign in with Apple").text(lang), kind: .secondary, isLoading: appleBusy) { gate(.apple) }
                 .accessibilityIdentifier("auth.apple")
         }
+    }
+
+    private func passwordSwitch(_ password: L01PasswordOption) -> some View {
+        Button {
+            phoneFocus = false
+            password.toggle()
+        } label: {
+            Text((password.isActive ? L01PasswordCopy.useCode : L01PasswordCopy.usePassword).text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
+        .cheinFormDockRole(.other)
+        .accessibilityIdentifier("auth.passwordSwitch")
     }
 
     private func backToNumber() {
@@ -477,6 +563,9 @@ public struct L01SignInForm: View {
             guard phoneValid, !locked, cooldown <= 0, !sending else { return }
             sendCode()
         case .phone: signIn(apple: false)
+        case .password:
+            guard let password, password.isActive, canSignIn(password) else { return }
+            if channel == nil { signIn(apple: false) } else { password.submit() }
         case .apple: signIn(apple: true)
         // The host's own button is enabled now; the player taps it again.
         case .hostApple: break
@@ -551,6 +640,7 @@ fileprivate enum L01LoginTiming {
 fileprivate enum L01LoginAction: Hashable {
     case send
     case phone
+    case password
     case apple
     case hostApple
 }
@@ -577,6 +667,18 @@ fileprivate enum L01LoginAction: Hashable {
 
 #Preview("login · code-error") {
     L01FrameShell(page: "login", state: "code-error").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · password") {
+    L01FrameShell(page: "login", state: "password").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · password-error") {
+    L01FrameShell(page: "login", state: "password-error").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · password-locked") {
+    L01FrameShell(page: "login", state: "password-locked").environment(\.cheinLoginHost, .preview)
 }
 
 #Preview("login · consent") {

@@ -220,7 +220,8 @@ struct LoginView: View {
         switch route {
         case .phone:
             AuthChannelView(embeddedModel: model, sessionSnapshot: session.authChannelSnapshot,
-                            domesticPhoneVisible: session.supportsPhoneSignIn, countries: session.phoneSignInCountries)
+                            domesticPhoneVisible: session.supportsPhoneSignIn, countries: session.phoneSignInCountries,
+                            passwordOffered: { await session.passwordSignInOffered() })
 #if DEBUG
                 .onAppear { recordIntegratedLoginPhase("channels_appear") }
                 .onDisappear { recordIntegratedLoginPhase("channels_disappear") }
@@ -530,7 +531,7 @@ private struct NativeSessionLogin: View {
     @State private var pending: PhoneAction?
     /// The phone country the player picked on this page; nil keeps the market's own.
     @State private var chosenCountry: PhoneCountryCode?
-    private enum PhoneAction { case send, submit }
+    private enum PhoneAction { case send, submit, password }
 
     private var country: PhoneCountryCode? {
         guard let chosenCountry, session.phoneSignInCountries.contains(chosenCountry) else { return session.phoneSignInCountry }
@@ -560,21 +561,23 @@ private struct NativeSessionLogin: View {
                 }),
                 code: Binding(get: { model.code }, set: { model.code = $0 }),
                 sending: model.state.work == .sendingSMS,
-                signingIn: model.state.work == .phoneLogin,
+                signingIn: model.state.work == .phoneLogin || model.state.work == .passwordLogin,
                 sent: model.state.smsSent,
                 authenticated: session.account != nil,
-                error: issue(model),
+                error: issue(model, at: tick.date),
                 cooldown: AuthChannelCoordinator.smsCooldownRemaining(until: model.state.nextSMSAllowedAt, now: tick.date),
                 phoneEnabled: session.supportsPhoneSignIn && model.canStart,
                 region: country?.loginRegion,
                 regions: session.phoneSignInCountries.map(\.loginRegion),
                 choose: { choose($0, model) },
+                password: passwordOption(model, at: tick.date),
                 send: { perform(.send, model) },
                 submit: { perform(.submit, model) },
                 apple: apple(model),
                 legal: legal
             )
         }
+        .modifier(PhonePasswordLifetime(model: model, offered: { await session.passwordSignInOffered() }))
         .modifier(LoginConsentPrompt(isPresented: $asksConsent, granted: $consentGranted, market: session.operationalMarket) {
             guard let action = pending else { return }
             pending = nil
@@ -601,6 +604,7 @@ private struct NativeSessionLogin: View {
     private func choose(_ regionID: String, _ model: AuthChannelModel) {
         guard let picked = session.phoneSignInCountries.first(where: { $0.loginRegion.id == regionID }), picked != country else { return }
         chosenCountry = picked
+        model.leavePasswordForm()
         model.phone = ""
         model.phoneChanged()
     }
@@ -616,7 +620,16 @@ private struct NativeSessionLogin: View {
         switch action {
         case .send: model.sendCode()
         case .submit: model.signIn()
+        case .password: model.signInWithPassword()
         }
+    }
+
+    /// nil while the server's flag is off, was not read yet, or the country is not +86.
+    private func passwordOption(_ model: AuthChannelModel, at date: Date) -> CheinLoginPassword? {
+        guard model.offersPassword(for: country) else { return nil }
+        return CheinLoginPassword(isActive: model.usesPassword, text: Binding(get: { model.password }, set: { model.password = $0 }),
+                                  locked: model.passwordLockMinutes(at: date) != nil,
+                                  toggle: { model.switchPasswordForm() }, submit: { perform(.password, model) })
     }
 
     private func apple(_ model: AuthChannelModel) -> AnyView? {
@@ -650,12 +663,16 @@ private struct NativeSessionLogin: View {
         return appLocalized(String.LocalizationValue(stringLiteral: issue.localizationKey), locale: locale)
     }
 
-    private func issue(_ model: AuthChannelModel) -> String? {
+    private func issue(_ model: AuthChannelModel, at date: Date) -> String? {
         guard model.coordinator.isConfigured,
               session.supportsPhoneSignIn || model.coordinator.appleConfigurationVerified else {
             return appLocalized("auth.notConfigured", locale: locale)
         }
         let state = model.state
+        if model.showsPasswordForm(for: country) {
+            if let minutes = model.passwordLockMinutes(at: date) { return appLocalized("auth.password.lockedMinutes \(minutes)", locale: locale) }
+            if state.issue == .passwordLocked { return nil }
+        }
         // QA-343: this text sits on the phone field or the code boxes; Apple's own problems go to `appleIssue`.
         var messages: [String] = []
         if let issue = state.issue, !issue.isApple { messages.append(issue.localizationKey) }

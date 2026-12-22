@@ -3444,6 +3444,7 @@ final class AppSession: ObservableObject {
         guard self.account == nil else { return false }; return try commitNewSession(result, expected: expected)
     }
     lazy var phoneLinkFlow: AccountPhoneLinkFlow = makePhoneLinkFlow(auth: authChannelService)
+    lazy var loginPasswordFlow: LoginPasswordFlow = makeLoginPasswordFlow()
     func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
         guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
         try self.vault.write(result.token); if let old = account?.id, old != result.account.id { forgetMember() }
@@ -7550,14 +7551,14 @@ final class AppSession: ObservableObject {
     /// is nil, so a burst of 401s expires the session — and raises the one 登录已过期 notice — exactly once.
     /// A user-confirmed sign-out in flight keeps its own path (its 401 already means "signed out").
     func expireIfCurrentCredential(_ credential: String) {
-        guard let current = token, !logoutInFlight, !committingAuthenticatedSession, !phoneLinkFlow.holdsCredential,
+        guard let current = token, !logoutInFlight, !committingAuthenticatedSession, !replacesCredential,
               credential == current || credential == "Bearer " + current else { return }
         expireIfMatching(error: APIError.unauthorized, stamp: gate.currentStamp, credential: current)
     }
 
     func expireIfMatching(error:Error,stamp:UInt64,credential:String?) {
         guard error as? APIError == .unauthorized, credential != nil,
-              gate.isCurrent(stamp), credential == token, !phoneLinkFlow.holdsCredential else { return }
+              gate.isCurrent(stamp), credential == token, !replacesCredential else { return }
         expiredPages.sessionExpired(accountID: account?.id, current: stamp)
         sessionRestorationRetry.discard(); retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending(); weChatAuth.cancel(); authChannels.cancel()
