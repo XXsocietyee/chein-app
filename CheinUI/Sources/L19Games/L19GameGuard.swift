@@ -108,6 +108,8 @@ enum L19GameScripts {
 
 /// Navigation and UI delegate of a game web view: keeps it on the bundled files, reloads once after a web content
 /// crash, and reports a failed load (or a second crash) so the shell shows its missing view.
+/// A delegate the web view already had (load timing, the recovery screen) keeps hearing about finished loads and about
+/// the failures this guard could not recover from; it never sees navigations the guard cancelled.
 @MainActor
 final class L19GameGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
     private static var key: UInt8 = 0
@@ -116,21 +118,23 @@ final class L19GameGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let root: URL?
     private let load: (WKWebView) -> Void
     private let giveUp: () -> Void
+    private weak var next: WKNavigationDelegate?
     private var finished = false
     private var reloaded = false
     private var gaveUp = false
 
-    private init(game: URL, load: @escaping (WKWebView) -> Void, giveUp: @escaping () -> Void) {
+    private init(game: URL, next: WKNavigationDelegate?, load: @escaping (WKWebView) -> Void, giveUp: @escaping () -> Void) {
         self.game = game
+        self.next = next
         self.root = L19GamePolicy.gamesRoot(for: game)
         self.load = load
         self.giveUp = giveUp
     }
 
     /// Attaches the guard, the network block and (world only) three.js, then loads. `load` gets the web view
-    /// passed in so the guard never holds it.
+    /// passed in so the guard never holds it. Set any other navigation delegate before calling this.
     static func install(on web: WKWebView, game: URL, giveUp: @escaping () -> Void, load: @escaping (WKWebView) -> Void) {
-        let keeper = L19GameGuard(game: game, load: load, giveUp: giveUp)
+        let keeper = L19GameGuard(game: game, next: web.navigationDelegate, load: load, giveUp: giveUp)
         objc_setAssociatedObject(web, &L19GameGuard.key, keeper, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         web.navigationDelegate = keeper
         web.uiDelegate = keeper
@@ -168,18 +172,24 @@ final class L19GameGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         finished = true
+        next?.webView?(webView, didFinish: navigation)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if !finished, !Self.ignorable(error) { fail() }
+        guard !finished, !Self.ignorable(error) else { return }
+        next?.webView?(webView, didFailProvisionalNavigation: navigation, withError: error)
+        fail()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if !finished, !Self.ignorable(error) { fail() }
+        guard !finished, !Self.ignorable(error) else { return }
+        next?.webView?(webView, didFail: navigation, withError: error)
+        fail()
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard !reloaded else {
+            next?.webViewWebContentProcessDidTerminate?(webView)
             fail()
             return
         }
