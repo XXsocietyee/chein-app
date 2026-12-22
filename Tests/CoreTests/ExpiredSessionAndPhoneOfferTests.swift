@@ -61,6 +61,39 @@ final class PhoneSignInOfferTests: XCTestCase {
         XCTAssertNil(offer(nil, .unitedStates, intl: false))
     }
 
+    private func choices(_ storefront: RegionalMarket?, _ deployment: RegionalMarket?, intl: Bool) -> [PhoneCountryCode] {
+        PhoneSignInOffer.countries(storefront: storefront, deployment: deployment, internationalPhone: intl)
+    }
+
+    /// Owner 2026-12-22: a US-region phone may belong to someone with a mainland number.
+    func testUnitedStatesMayChoosePlus86OnTheChinaDeployment() {
+        XCTAssertEqual(choices(.unitedStates, .china, intl: false), [.china])
+        XCTAssertNil(offer(.unitedStates, .china, intl: false), "Apple leads until the player chooses")
+        XCTAssertEqual(choices(.unitedStates, .china, intl: true), [.unitedStates, .china])
+        // A US deployment has no mainland SMS.
+        XCTAssertEqual(choices(.unitedStates, .unitedStates, intl: true), [.unitedStates])
+        XCTAssertEqual(choices(.unitedStates, .unitedStates, intl: false), [])
+        XCTAssertEqual(choices(.unitedStates, nil, intl: false), [])
+    }
+
+    /// The form shown first can always be chosen again.
+    func testTheFirstFormIsTheFirstChoice() {
+        for storefront in [RegionalMarket.china, .unitedStates, nil] {
+            for deployment in [RegionalMarket.china, .unitedStates, nil] {
+                for intl in [false, true] {
+                    guard let shown = offer(storefront, deployment, intl: intl) else { continue }
+                    XCTAssertEqual(choices(storefront, deployment, intl: intl).first, shown)
+                }
+            }
+        }
+        for intl in [false, true] {
+            XCTAssertEqual(choices(.china, .china, intl: intl), [.china])
+            XCTAssertEqual(choices(nil, .china, intl: intl), [.china])
+        }
+        XCTAssertEqual(choices(.china, .unitedStates, intl: true), [])
+        XCTAssertEqual(choices(nil, nil, intl: true), [])
+    }
+
     func testChinaKeepsPlus86() {
         for intl in [false, true] {
             XCTAssertEqual(offer(.china, .china, intl: intl), .china)

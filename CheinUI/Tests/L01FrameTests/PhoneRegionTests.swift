@@ -1,4 +1,5 @@
 import CheinDesign
+import SwiftUI
 import Testing
 @testable import L01Frame
 
@@ -23,4 +24,27 @@ import Testing
         #expect(!us.rule.isValid(raw))
     }
     #expect(us.rule.error(for: "(415) 555")?.en == "Enter a 10-digit US phone number")
+}
+
+@MainActor private func form(_ region: L01PhoneRegion?, _ regions: [L01PhoneRegion]) -> L01SignInForm {
+    L01SignInForm(
+        phone: .constant(""), code: .constant(""), sending: false, signingIn: false, sent: false, authenticated: false,
+        error: nil, cooldown: 0, region: region, regions: regions, send: {}, submit: {}, apple: nil, legal: { _ in }
+    )
+}
+
+@MainActor @Test func aPageThatOpensOnAppleStillOffersTheMainlandNumber() {
+    let page = form(nil, [.mainlandChina])
+    #expect(page.otherRegion?.id == "CN")
+    #expect(page.choices.map(\.id) == ["CN"])
+}
+
+@MainActor @Test func theCountrySheetListsEveryChoice() {
+    let us = L01PhoneRegion.unitedStates(typing: { $0 })
+    #expect(form(us, [us, .mainlandChina]).choices.map(\.id) == ["US", "CN"])
+    #expect(form(us, [us, .mainlandChina]).otherRegion == nil)
+    // A host that names only the shown country keeps the one-row sheet.
+    #expect(form(.mainlandChina, []).choices.map(\.id) == ["CN"])
+    #expect(form(nil, []).choices.isEmpty)
+    #expect(form(nil, []).otherRegion == nil)
 }

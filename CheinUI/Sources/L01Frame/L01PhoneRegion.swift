@@ -1,7 +1,7 @@
 import CheinDesign
 
-/// The phone country of the sign-in form: its label, dial code, validation, formatting and SMS copy. The host picks it;
-/// the form offers exactly this one, or no phone sign-in when there is none.
+/// The phone country of the sign-in form: its label, dial code, validation, formatting and SMS copy. The host says which
+/// ones can be chosen and which one is shown.
 public struct L01PhoneRegion: Sendable {
     public let id: String
     let name: CheinCopy

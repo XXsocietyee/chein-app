@@ -34,13 +34,18 @@ public struct L01SignInForm: View {
 
     private let state: String
     private let channel: Channel?
-    /// nil: no phone sign-in here, so Sign in with Apple is the way in.
+    /// nil: no phone form yet, so Sign in with Apple leads.
     private let region: L01PhoneRegion?
+    /// Every country the player may choose. With no `region`, the first one is a second button under Apple.
+    private let regions: [L01PhoneRegion]
+    private let choose: (_ regionID: String) -> Void
 
     init(previewState: String) {
         state = previewState
         channel = nil
         region = .mainlandChina
+        regions = [.mainlandChina]
+        choose = { _ in }
         // Prototype fixtures for the state path (CheinHost `--state`, #Preview); see L01LoginFixture.
         _previewPhone = State(initialValue: L01LoginFixture.phone(for: previewState))
         _previewCode = State(initialValue: L01LoginFixture.code(for: previewState))
@@ -52,12 +57,15 @@ public struct L01SignInForm: View {
     public init(
         phone: Binding<String>, code: Binding<String>, sending: Bool, signingIn: Bool,
         sent: Bool, authenticated: Bool, error: String?, cooldown: Int, phoneEnabled: Bool = true,
-        region: L01PhoneRegion? = .mainlandChina,
+        region: L01PhoneRegion? = .mainlandChina, regions: [L01PhoneRegion] = [],
+        choose: @escaping (_ regionID: String) -> Void = { _ in },
         send: @escaping () -> Void, submit: @escaping () -> Void,
         apple: AnyView?, legal: @escaping (_ privacy: Bool) -> Void
     ) {
         state = "normal"
         self.region = region
+        self.regions = regions
+        self.choose = choose
         channel = Channel(
             phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent,
             authenticated: authenticated, error: error, cooldown: cooldown, phoneEnabled: phoneEnabled,
@@ -160,6 +168,10 @@ public struct L01SignInForm: View {
     private var sending: Bool { channel?.sending ?? codeBusy }
     private var signingIn: Bool { channel?.signingIn ?? (codeLoading || loginBusy) }
     private var cooldown: Int { channel?.cooldown ?? 0 }
+    /// The country sheet's rows.
+    var choices: [L01PhoneRegion] { regions.isEmpty ? [region].compactMap { $0 } : regions }
+    /// The number a player can still sign in with when the page opens on Apple alone (a US-region phone, a +86 account).
+    var otherRegion: L01PhoneRegion? { region == nil ? regions.first : nil }
     private var phoneValid: Bool { region?.rule.isValid(phone.wrappedValue) == true }
 
     /// Prototype `f-error`: the message under the active field.
@@ -222,13 +234,16 @@ public struct L01SignInForm: View {
             button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
         )
         .sheet(isPresented: $countrySheet) {
-            // One country per market: the host offers the one its server accepts.
+            // Only the countries the host's server accepts.
             CheinSearchSheet(
                 title: CheinCopy(zh: "国家或地区", en: "Country or region").text(lang),
-                options: [region].compactMap { $0 }.map { CheinPickerOption(id: $0.id, title: $0.name.text(lang), code: $0.dialCode) },
+                options: choices.map { CheinPickerOption(id: $0.id, title: $0.name.text(lang), code: $0.dialCode) },
                 selectedID: region?.id,
                 searchable: false
-            ) { _ in countrySheet = false }
+            ) { picked in
+                countrySheet = false
+                choose(picked.id)
+            }
         }
         .task {
             // `login@f-focused`: the phone capsule focused, system keyboard up.
@@ -325,6 +340,14 @@ public struct L01SignInForm: View {
                     .accessibilityIdentifier("auth.sendCode")
             }
             appleButton
+            if let otherRegion {
+                CheinCapsuleButton(CheinCopy(
+                    zh: "用 \(otherRegion.dialCode) 手机号登录",
+                    en: "Sign in with a \(otherRegion.dialCode) number"
+                ).text(lang), kind: .secondary) { choose(otherRegion.id) }
+                    .disabled(locked)
+                    .accessibilityIdentifier("auth.otherPhoneCountry")
+            }
             CheinLegalLine(CheinCopy(
                 zh: "继续即表示你同意 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
                 en: "By continuing you agree to the [User Agreement](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"

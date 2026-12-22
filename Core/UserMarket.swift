@@ -39,9 +39,23 @@ public enum UserMarketResolver {
     }
 }
 
-/// The phone country a sign-in page offers. The US offers +1 only once the deployment has verified
-/// `.internationalPhone`; until then it offers no phone sign-in, never a +86-only form. China keeps +86.
+/// The phone countries a sign-in page offers. China keeps +86. The US offers +1 only once the deployment has verified
+/// `.internationalPhone`, and a player there may always choose +86 where the China deployment serves it (owner
+/// 2026-12-22: a phone set to the US can belong to someone whose account has a mainland number).
 public enum PhoneSignInOffer {
+    /// Every country the player may choose, the market's own first.
+    public static func countries(storefront: RegionalMarket?, deployment: RegionalMarket?,
+                                 internationalPhone: Bool) -> [PhoneCountryCode] {
+        let mainland: [PhoneCountryCode] = deployment == .china ? [.china] : []
+        switch USLaunchPresentation.market(storefront: storefront, deployment: deployment) {
+        case .unitedStates: return (internationalPhone ? [.unitedStates] : []) + mainland
+        case .china: return mainland
+        case nil: return []
+        }
+    }
+
+    /// The form shown before the player chooses. The US never opens on +86: without +1 there is no form yet and
+    /// Sign in with Apple leads.
     public static func country(storefront: RegionalMarket?, deployment: RegionalMarket?,
                                internationalPhone: Bool) -> PhoneCountryCode? {
         switch USLaunchPresentation.market(storefront: storefront, deployment: deployment) {

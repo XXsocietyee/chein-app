@@ -220,7 +220,7 @@ struct LoginView: View {
         switch route {
         case .phone:
             AuthChannelView(embeddedModel: model, sessionSnapshot: session.authChannelSnapshot,
-                            domesticPhoneVisible: session.supportsPhoneSignIn)
+                            domesticPhoneVisible: session.supportsPhoneSignIn, countries: session.phoneSignInCountries)
 #if DEBUG
                 .onAppear { recordIntegratedLoginPhase("channels_appear") }
                 .onDisappear { recordIntegratedLoginPhase("channels_disappear") }
@@ -528,13 +528,20 @@ private struct NativeSessionLogin: View {
     @State private var consentGranted = UsageConsentEnvironment.policy.granted
     @State private var asksConsent = false
     @State private var pending: PhoneAction?
+    /// The phone country the player picked on this page; nil keeps the market's own.
+    @State private var chosenCountry: PhoneCountryCode?
     private enum PhoneAction { case send, submit }
+
+    private var country: PhoneCountryCode? {
+        guard let chosenCountry, session.phoneSignInCountries.contains(chosenCountry) else { return session.phoneSignInCountry }
+        return chosenCountry
+    }
 
     var body: some View {
         if !session.restorationFinished {
             CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
                            sent: false, authenticated: false, error: nil, cooldown: 0, phoneEnabled: false,
-                           region: session.phoneSignInCountry?.loginRegion,
+                           region: country?.loginRegion, regions: session.phoneSignInCountries.map(\.loginRegion),
                            send: {}, submit: {}, apple: AnyView(ProgressView()), legal: legal)
         } else {
             LoginAuthChannelHost(coordinator: session.authChannels) { model in
@@ -559,7 +566,9 @@ private struct NativeSessionLogin: View {
                 error: issue(model),
                 cooldown: AuthChannelCoordinator.smsCooldownRemaining(until: model.state.nextSMSAllowedAt, now: tick.date),
                 phoneEnabled: session.supportsPhoneSignIn && model.canStart,
-                region: session.phoneSignInCountry?.loginRegion,
+                region: country?.loginRegion,
+                regions: session.phoneSignInCountries.map(\.loginRegion),
+                choose: { choose($0, model) },
                 send: { perform(.send, model) },
                 submit: { perform(.submit, model) },
                 apple: apple(model),
@@ -588,8 +597,16 @@ private struct NativeSessionLogin: View {
         .onDisappear { pending = nil; model.clear() }
     }
 
+    /// A number belongs to one country, so the field starts empty instead of being cut to the other country's length.
+    private func choose(_ regionID: String, _ model: AuthChannelModel) {
+        guard let picked = session.phoneSignInCountries.first(where: { $0.loginRegion.id == regionID }), picked != country else { return }
+        chosenCountry = picked
+        model.phone = ""
+        model.phoneChanged()
+    }
+
     private func perform(_ action: PhoneAction, _ model: AuthChannelModel) {
-        guard session.restorationFinished, let country = session.phoneSignInCountry, model.canStart else { return }
+        guard session.restorationFinished, let country, model.canStart else { return }
         guard UsageConsentEnvironment.policy.granted else {
             pending = action
             asksConsent = true
