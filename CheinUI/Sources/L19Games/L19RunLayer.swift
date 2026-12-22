@@ -195,7 +195,7 @@ enum L19RunCopy {
     }
 }
 
-/// Under the run's progress: distance left, clocks, offline, festival line, the passenger question.
+/// Under the run's progress: distance left, clocks, festival line, the passenger question.
 struct L19RunLayer: View {
     let read: L19PlayRead
     @EnvironmentObject private var model: L19Session
@@ -212,10 +212,6 @@ struct L19RunLayer: View {
                 ForEach(clocks) { L19ClockRing(clock: $0) }
             }
             .accessibilityIdentifier("play.live.clocks")
-        }
-        if read.offline {
-            L19Banner(text: L19RunCopy.offline.text(lang), tone: CheinColor.textSecondary, icon: "wifi.slash")
-                .accessibilityIdentifier("play.live.offline")
         }
         L19FestivalLine()
         L19PassengerCheck()
