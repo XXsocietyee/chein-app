@@ -1,0 +1,193 @@
+import CheinRoute
+import CoreLocation
+import Foundation
+
+// studio2-place · 选地点: the pure parts of the page (no views, no MapKit calls), so they can be unit tested.
+
+/// Coordinate systems on this page.
+///
+/// - The map. Inside mainland China, MapKit draws GCJ-02 map data, so a point read off the map with `MapProxy.convert`
+///   is already GCJ-02. Outside China, it is WGS-84, and the two systems are the same there. The page stores map
+///   points as they are and never converts them.
+/// - Search results (`MKLocalSearch` map items) are in the map's own system, so they are stored as they are too.
+/// - The device location (`CLLocationManager`) is WGS-84 everywhere. It is converted to GCJ-02 once, only to measure
+///   the distance column, and it is never stored, logged or sent.
+///
+/// The conversion is the one in `Core/RuntimeLocationProjection.swift` (`projectWGS84`), copied here because
+/// L18Publish cannot import QuestifyCore. It uses the same bounding box, so points outside the box come back unchanged.
+enum Studio2PlaceGeo {
+    static func gcj02(fromWGS84 c: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        let lng = c.longitude, lat = c.latitude
+        guard isInConversionBox(c) else { return c }
+        let x = lng - 105, y = lat - 35, pi = Double.pi
+        var dlat = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * sqrt(abs(x))
+        dlat += (20 * sin(6 * x * pi) + 20 * sin(2 * x * pi)) * 2 / 3
+        dlat += (20 * sin(y * pi) + 40 * sin(y / 3 * pi)) * 2 / 3
+        dlat += (160 * sin(y / 12 * pi) + 320 * sin(y * pi / 30)) * 2 / 3
+        var dlng = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * sqrt(abs(x))
+        dlng += (20 * sin(6 * x * pi) + 20 * sin(2 * x * pi)) * 2 / 3
+        dlng += (20 * sin(x * pi) + 40 * sin(x / 3 * pi)) * 2 / 3
+        dlng += (150 * sin(x / 12 * pi) + 300 * sin(x / 30 * pi)) * 2 / 3
+        let rad = lat / 180 * pi, ee = 0.00669342162296594323, a = 6378245.0
+        let magic = 1 - ee * sin(rad) * sin(rad), root = sqrt(magic)
+        return CLLocationCoordinate2D(
+            latitude: lat + dlat * 180 / ((a * (1 - ee)) / (magic * root) * pi),
+            longitude: lng + dlng * 180 / (a / root * cos(rad) * pi)
+        )
+    }
+
+    /// The same box as `RuntimeLocationProjection.projectWGS84`.
+    static func isInConversionBox(_ c: CLLocationCoordinate2D) -> Bool {
+        c.longitude >= 72.004 && c.longitude <= 137.8347 && c.latitude >= 0.8293 && c.latitude <= 55.8271
+    }
+
+    /// Great-circle distance in metres. Both points must be in the same coordinate system.
+    static func distance(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
+        let r = 6_371_000.0
+        let p1 = a.latitude * .pi / 180, p2 = b.latitude * .pi / 180
+        let dp = (b.latitude - a.latitude) * .pi / 180, dl = (b.longitude - a.longitude) * .pi / 180
+        let h = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
+        return 2 * r * atan2(sqrt(h), sqrt(1 - h))
+    }
+
+    /// 560 米 / 1.9 公里, as the HTML's distance column.
+    static func distanceText(_ metres: Double, english: Bool) -> String {
+        if metres < 1000 {
+            let m = max(10, Int((metres / 10).rounded()) * 10)
+            return english ? "\(m) m" : "\(m) 米"
+        }
+        let km = (metres / 100).rounded() / 10
+        let text = km >= 10 ? String(Int(km.rounded())) : String(format: "%.1f", km)
+        return english ? "\(text) km" : "\(text) 公里"
+    }
+
+    static func isValid(_ c: CLLocationCoordinate2D) -> Bool {
+        CLLocationCoordinate2DIsValid(c) && !(c.latitude == 0 && c.longitude == 0)
+    }
+}
+
+/// 到达范围: 20–200 metres. Dragging snaps to 5 m (HTML); VoiceOver and the keyboard step by 10 m.
+enum Studio2PlaceRadius {
+    static let range = Studio2Place.radiusRange
+    static let dragStep = 5
+    static let accessibilityStep = 10
+    /// The white fill starts at 36 % of the bar so the label always sits inside it (HTML `.es .f`).
+    static let fillFloor = 0.36
+
+    static func clamped(_ value: Int) -> Int { min(max(value, range.lowerBound), range.upperBound) }
+
+    /// 0…1 across the range.
+    static func progress(_ value: Int) -> Double {
+        Double(clamped(value) - range.lowerBound) / Double(range.upperBound - range.lowerBound)
+    }
+
+    /// Width of the white fill as a fraction of the bar.
+    static func fill(_ value: Int) -> Double { fillFloor + progress(value) * (1 - fillFloor) }
+
+    /// The finger's x as a fraction of the bar (may be outside 0…1) → the raw position on the range, unclamped.
+    static func position(atBarFraction f: Double) -> Double { (f - fillFloor) / (1 - fillFloor) }
+
+    /// The value for a finger position, snapped to 5 m and clamped.
+    static func value(atBarFraction f: Double) -> Int {
+        let q = min(max(position(atBarFraction: f), 0), 1)
+        let steps = Double(range.upperBound - range.lowerBound) / Double(dragStep)
+        return clamped(range.lowerBound + Int((q * steps).rounded()) * dragStep)
+    }
+
+    /// How far past an end the finger is (negative below 20, positive above 200, 0 inside).
+    static func overshoot(atBarFraction f: Double) -> Double {
+        let q = position(atBarFraction: f)
+        return q > 1 ? q - 1 : (q < 0 ? q : 0)
+    }
+
+    /// The small stretch past an end: at most 4 % wider and 6 pt off centre (HTML).
+    static func stretch(overshoot o: Double) -> (scale: Double, offset: Double) {
+        guard o != 0 else { return (1, 0) }
+        return (1 + min(0.04, abs(o) * 0.12), max(-6, min(6, o * 16)))
+    }
+
+    static func stepped(_ value: Int, up: Bool) -> Int {
+        clamped(value + (up ? accessibilityStep : -accessibilityStep))
+    }
+
+    static func isAtEnd(_ value: Int) -> Bool { value == range.lowerBound || value == range.upperBound }
+}
+
+/// Changes only one chapter's place in a draft.
+enum Studio2PlaceDraftEdit {
+    enum Failure: Error, Equatable {
+        case chapterMissing
+    }
+
+    static func chapter(_ id: String, in draft: Studio2Draft) -> Studio2Chapter? {
+        draft.chapters.first(where: { $0.id == id })
+    }
+
+    static func applying(_ place: Studio2Place, chapterID: String, to draft: Studio2Draft) throws -> Studio2Draft {
+        guard let index = draft.chapters.firstIndex(where: { $0.id == chapterID }) else { throw Failure.chapterMissing }
+        var next = draft
+        next.chapters[index].place = place
+        return next
+    }
+
+    /// The other chapters that already have a place, numbered by their position in the story.
+    static func others(in draft: Studio2Draft, excluding chapterID: String) -> [(number: Int, chapter: Studio2Chapter, place: Studio2Place)] {
+        draft.chapters.enumerated().compactMap { index, chapter in
+            guard chapter.id != chapterID, let place = chapter.place else { return nil }
+            return (index + 1, chapter, place)
+        }
+    }
+
+    /// A trimmed name; an empty name is allowed (the author can type one later) and saved as empty.
+    static func place(name: String, address: String, at c: CLLocationCoordinate2D, radius: Int) -> Studio2Place {
+        Studio2Place(name: name.trimmingCharacters(in: .whitespacesAndNewlines), address: address,
+                     latitude: c.latitude, longitude: c.longitude, radius: radius)
+    }
+}
+
+/// Splits a title into plain and matched runs from the completer's highlight ranges (UTF-16 `NSRange`s).
+enum Studio2PlaceHighlight {
+    struct Run: Equatable {
+        var text: String
+        var matched: Bool
+    }
+
+    static func runs(_ text: String, ranges: [NSRange]) -> [Run] {
+        let ns = text as NSString
+        let valid = ranges
+            .filter { $0.location != NSNotFound && $0.length > 0 && $0.location + $0.length <= ns.length }
+            .sorted { $0.location < $1.location }
+        var out: [Run] = []
+        var cursor = 0
+        for r in valid where r.location >= cursor {
+            if r.location > cursor { out.append(Run(text: ns.substring(with: NSRange(location: cursor, length: r.location - cursor)), matched: false)) }
+            out.append(Run(text: ns.substring(with: r), matched: true))
+            cursor = r.location + r.length
+        }
+        if cursor < ns.length { out.append(Run(text: ns.substring(from: cursor), matched: false)) }
+        return out.isEmpty ? [Run(text: text, matched: false)] : out
+    }
+}
+
+/// The card's name and address from a reverse lookup's fields.
+enum Studio2PlaceAddress {
+    static func name(areaOfInterest: String?, name: String?, thoroughfare: String?, subThoroughfare: String?) -> String {
+        if let a = areaOfInterest?.trimmed, !a.isEmpty { return a }
+        if let n = name?.trimmed, !n.isEmpty { return n }
+        return street(thoroughfare: thoroughfare, subThoroughfare: subThoroughfare)
+    }
+
+    static func street(thoroughfare: String?, subThoroughfare: String?) -> String {
+        [thoroughfare?.trimmed, subThoroughfare?.trimmed].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    static func address(thoroughfare: String?, subThoroughfare: String?, subLocality: String?, locality: String?) -> String {
+        let street = street(thoroughfare: thoroughfare, subThoroughfare: subThoroughfare)
+        if !street.isEmpty { return street }
+        return [locality?.trimmed, subLocality?.trimmed].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
