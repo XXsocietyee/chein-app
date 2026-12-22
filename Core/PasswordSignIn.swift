@@ -164,8 +164,8 @@ public protocol LoginPasswordServing {
     func status(token: String) async -> Result<LoginPasswordStatus, LoginPasswordFailure>
     /// nil when the code is on its way.
     func sendCode(token: String) async -> LoginPasswordFailure?
-    /// The new token when the server replaced it; nil keeps the current one.
-    func save(code: String, password: String, token: String) async -> Result<String?, LoginPasswordFailure>
+    /// nil when the password is saved. This session keeps its token (contract, section 4).
+    func save(code: String, password: String, token: String) async -> LoginPasswordFailure?
 }
 
 /// One request per call: no retry, no persistence.
@@ -190,27 +190,23 @@ public struct LoginPasswordService: LoginPasswordServing {
         case .failure(let failure): return failure
         }
     }
-    public func save(code: String, password: String, token: String) async -> Result<String?, LoginPasswordFailure> {
+    public func save(code: String, password: String, token: String) async -> LoginPasswordFailure? {
         switch await send({ try PasswordSignInContract.setRequest(configuration: configuration, code: code, password: password, token: token) }) {
-        case .success(let body):
-            guard let replaced = body.token, AuthRequestBuilder.isValidToken(replaced), replaced != token else { return .success(nil) }
-            return .success(replaced)
-        case .failure(let failure): return .failure(failure)
+        case .success: return nil
+        case .failure(let failure): return failure
         }
     }
 
     private struct Envelope: Decodable {
         let code: Int
         let errorCode: String?
-        let token: String?
         let status: LoginPasswordStatus?
-        private enum CodingKeys: String, CodingKey { case code, errorCode, token, data }
+        private enum CodingKeys: String, CodingKey { case code, errorCode, data }
         private enum StatusKeys: String, CodingKey { case enabled, available, set, phoneMasked }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             code = try c.decode(Int.self, forKey: .code)
             errorCode = try? c.decode(String.self, forKey: .errorCode)
-            token = try? c.decode(String.self, forKey: .token)
             guard let data = try? c.nestedContainer(keyedBy: StatusKeys.self, forKey: .data) else { status = nil; return }
             // Anything but an exact `true` is no.
             func yes(_ key: StatusKeys) -> Bool { (try? data.decode(Bool.self, forKey: key)) == true }

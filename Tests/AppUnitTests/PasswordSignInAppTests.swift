@@ -160,8 +160,8 @@ private final class PasswordWire: HTTPTransport {
         XCTAssertNil(none); XCTAssertEqual(off.wire.count("/api/user/login-password/status"), 0, "nothing is asked while the flag is off")
     }
 
-    func testSavingKeepsTheSessionAndANewTokenReplacesTheOld() async throws {
-        let (session, vault, wire, _, _) = try await harness(token: "synthetic-7"), model = LoginPasswordPageModel(flow: session.loginPasswordFlow)
+    func testSavingKeepsTheSession() async throws {
+        let (session, vault, _, _, _) = try await harness(token: "synthetic-7"), model = LoginPasswordPageModel(flow: session.loginPasswordFlow)
         var outcomes: [LoginPasswordOutcome] = []
         model.onOutcome = { outcomes.append($0) }
         model.open(); model.setCode("123456"); model.setPassword(secret)
@@ -169,12 +169,6 @@ private final class PasswordWire: HTTPTransport {
         XCTAssertEqual(outcomes, [.saved]); XCTAssertEqual(session.token, "synthetic-7"); XCTAssertEqual(vault.writes, 0)
         model.close()
         XCTAssertEqual(model.password, ""); XCTAssertEqual(model.code, "")
-
-        wire.save = #"{"code":200,"token":"synthetic-7-new"}"#
-        wire.during = { session.expireIfCurrentCredential("synthetic-7") } // an unrelated 401 while the token may change
-        model.open()
-        await session.loginPasswordFlow.save(code: "123456", password: secret)
-        XCTAssertEqual(session.token, "synthetic-7-new"); XCTAssertEqual(vault.value, "synthetic-7-new"); XCTAssertEqual(session.account?.id, 7)
     }
 
     func testPageErrorsAndTheBackground() async throws {

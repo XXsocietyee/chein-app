@@ -64,7 +64,6 @@ public enum LoginPasswordCopy {
     public static let dailyLimit = C("今日验证码已达上限，请明天重试", "Daily code limit reached. Try again tomorrow.")
     public static let network = C("网络错误，请重试", "Network error. Try again.")
     public static let refused = C("操作失败，请稍后重试", "Request failed. Try again later.")
-    public static let storage = C("无法保存登录，请重新登录", "Your sign-in couldn't be saved. Sign in again.")
 }
 
 /// The page 登录密码.

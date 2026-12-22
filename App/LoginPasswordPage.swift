@@ -47,7 +47,7 @@ final class LoginPasswordPageModel: ObservableObject {
         state = flow.state
         // A used or refused code is of no more use, and a refused password has to be typed again.
         if state.issue == .wrongCode { code = "" }
-        if state.issue == .tooSimple || state.issue == .tooLong || state.issue == .storage { wipePassword() }
+        if state.issue == .tooSimple || state.issue == .tooLong { wipePassword() }
         guard isOpen, let outcome = state.outcome else { return }
         // Saved: the field stays until the page is gone (`close`), so iCloud Keychain can offer to save it.
         if outcome != .saved { wipe() }
@@ -88,7 +88,6 @@ final class LoginPasswordPageModel: ObservableObject {
         case .tooLong?: LoginPasswordCopy.tooLong
         case .network?: LoginPasswordCopy.network
         case .refused?: LoginPasswordCopy.refused
-        case .storage?: LoginPasswordCopy.storage
         default: nil
         }
     }

@@ -310,13 +310,13 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
 @MainActor private final class PasswordSettings: LoginPasswordServing {
     var statuses: [Result<LoginPasswordStatus, LoginPasswordFailure>] = []
     var codeAnswer: LoginPasswordFailure?
-    var saves: [Result<String?, LoginPasswordFailure>] = []
+    var saves: [LoginPasswordFailure?] = []
     var during: (@MainActor () async -> Void)?
     private(set) var codes = 0
     private(set) var saved: [(code: String, password: String, token: String)] = []
     func status(token: String) async -> Result<LoginPasswordStatus, LoginPasswordFailure> { await during?(); return statuses.removeFirst() }
     func sendCode(token: String) async -> LoginPasswordFailure? { codes += 1; await during?(); return codeAnswer }
-    func save(code: String, password: String, token: String) async -> Result<String?, LoginPasswordFailure> {
+    func save(code: String, password: String, token: String) async -> LoginPasswordFailure? {
         saved.append((code, password, token)); await during?()
         return saves.removeFirst()
     }
@@ -326,18 +326,10 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
     var snapshot = AuthChannelSessionSnapshot(epoch: 4, accountID: 42)
     var token: String? = "old-token"
     var now = Date(timeIntervalSince1970: 1_000)
-    var commits: [LoginResult] = []
     var expired: [String] = []
-    var storageFails = false
     let service = PasswordSettings()
     lazy var flow = LoginPasswordFlow(
-        service: service, session: { [unowned self] in snapshot }, token: { [unowned self] in token }, account: { person(42) },
-        commit: { [unowned self] result, expected in
-            guard snapshot == expected else { return false }
-            if storageFails { throw APIError.invalidConfiguration }
-            commits.append(result); token = result.token
-            return true
-        },
+        service: service, session: { [unowned self] in snapshot }, token: { [unowned self] in token },
         onSignInExpired: { [unowned self] in expired.append($0) }, now: { [unowned self] in now })
 }
 
@@ -358,19 +350,11 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
         let service = try service(transport)
         let sent = await service.sendCode(token: "token-a")
         let saved = await service.save(code: "123456", password: secret, token: "token-a")
-        XCTAssertNil(sent); XCTAssertEqual(saved, .success(nil))
+        XCTAssertNil(sent); XCTAssertNil(saved)
         XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/gateway/api/user/login-password/send-code", "/gateway/api/user/login-password/set"])
         XCTAssertTrue(transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "token-a" })
         XCTAssertNil(transport.requests[0].httpBody)
         XCTAssertEqual(String(decoding: transport.requests[1].httpBody ?? Data(), as: UTF8.self), #"{"code":"123456","password":"\#(secret)"}"#)
-    }
-
-    func testANewTokenIsHandedOverAndTheSameOneIsNot() async throws {
-        let cases: [(String, String?)] = [(#"{"code":200,"token":"token-b"}"#, "token-b"), (#"{"code":200,"token":"token-a"}"#, nil), (#"{"code":200,"token":""}"#, nil)]
-        for (json, expected) in cases {
-            let reply = try await service(PasswordTransport(json)).save(code: "123456", password: secret, token: "token-a")
-            XCTAssertEqual(reply, .success(expected), json)
-        }
     }
 
     func testEveryFailureCode() async throws {
@@ -383,7 +367,7 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
         ]
         for (json, status, expected) in cases {
             let reply = try await service(PasswordTransport([.success((json, status))])).save(code: "123456", password: secret, token: "token-a")
-            XCTAssertEqual(reply, .failure(expected), "\(json) \(status)")
+            XCTAssertEqual(reply, expected, "\(json) \(status)")
             let sent = try await service(PasswordTransport([.success((json, status))])).sendCode(token: "token-a")
             XCTAssertEqual(sent, expected, "\(json) \(status)")
         }
@@ -394,46 +378,30 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
         for (error, expected) in cases {
             let transport = PasswordTransport([.failure(error)])
             let reply = try await service(transport).save(code: "123456", password: secret, token: "token-a")
-            XCTAssertEqual(reply, .failure(expected)); XCTAssertEqual(transport.requests.count, 1, "no retry")
+            XCTAssertEqual(reply, expected); XCTAssertEqual(transport.requests.count, 1, "no retry")
         }
     }
 }
 
 @MainActor final class LoginPasswordFlowTests: XCTestCase {
     func testSaveKeepsThisSession() async {
-        let host = SettingsHost(); host.flow.open(); host.service.saves = [.success(nil)]
+        let host = SettingsHost(); host.flow.open(); host.service.saves = [nil]
         await host.flow.sendCode()
         XCTAssertTrue(host.flow.state.codeSent); XCTAssertEqual(host.flow.resendRemaining(at: host.now), 60)
         await host.flow.save(code: "123456", password: secret)
-        XCTAssertEqual(host.flow.state.outcome, .saved); XCTAssertTrue(host.commits.isEmpty); XCTAssertEqual(host.token, "old-token")
-        XCTAssertEqual(host.service.saved.first?.token, "old-token"); XCTAssertFalse(host.flow.holdsCredential)
+        XCTAssertEqual(host.flow.state.outcome, .saved)
+        XCTAssertEqual(host.service.saved.first?.token, "old-token"); XCTAssertEqual(host.expired, [])
     }
 
-    func testANewTokenReplacesTheSavedOneEvenWhenThePageIsGone() async {
-        for closes in [false, true] {
-            let host = SettingsHost(); host.flow.open(); host.service.saves = [.success("new-token")]
-            host.service.during = {
-                XCTAssertTrue(host.flow.holdsCredential, "an unrelated 401 has to wait")
-                if closes { host.flow.close() }
-            }
-            await host.flow.save(code: "123456", password: secret)
-            XCTAssertEqual(host.commits.map(\.token), ["new-token"]); XCTAssertEqual(host.commits.first?.account.id, 42)
-            XCTAssertEqual(host.flow.state.outcome, closes ? nil : .saved)
-        }
-    }
-
-    func testAChangedSessionOrAFailedStoreIsNotASuccess() async {
-        let changed = SettingsHost(); changed.flow.open(); changed.service.saves = [.success(nil)]
+    func testAChangedSessionIsNotASuccess() async {
+        let changed = SettingsHost(); changed.flow.open(); changed.service.saves = [nil]
         changed.service.during = { changed.snapshot = AuthChannelSessionSnapshot(epoch: 5, accountID: 99) }
         await changed.flow.save(code: "123456", password: secret)
         XCTAssertEqual(changed.flow.state.outcome, .signedOut)
-        let full = SettingsHost(); full.flow.open(); full.storageFails = true; full.service.saves = [.success("new-token")]
-        await full.flow.save(code: "123456", password: secret)
-        XCTAssertEqual(full.flow.state.issue, .storage); XCTAssertNil(full.flow.state.outcome)
     }
 
     func testADoubleTapSavesOnce() async {
-        let host = SettingsHost(); host.flow.open(); host.service.saves = [.success(nil)]
+        let host = SettingsHost(); host.flow.open(); host.service.saves = [nil]
         host.service.during = { await host.flow.save(code: "123456", password: secret); await host.flow.sendCode() }
         await host.flow.save(code: "123456", password: secret)
         XCTAssertEqual(host.service.saved.count, 1); XCTAssertEqual(host.service.codes, 0)
@@ -454,12 +422,12 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
         let issues: [(LoginPasswordFailure, LoginPasswordIssue)] = [(.wrongCode, .wrongCode), (.invalidPassword, .tooSimple), (.network, .network),
             (.unreachable, .network), (.refused, .refused), (.codeTooSoon, .codeTooSoon), (.dailyLimit, .dailyLimit), (.codeNotSent, .codeNotSent)]
         for (failure, issue) in issues {
-            let host = SettingsHost(); host.flow.open(); host.service.saves = [.failure(failure)]
+            let host = SettingsHost(); host.flow.open(); host.service.saves = [failure]
             await host.flow.save(code: "123456", password: secret)
             XCTAssertEqual(host.flow.state.issue, issue); XCTAssertNil(host.flow.state.outcome); XCTAssertEqual(host.service.saved.count, 1)
         }
         for (failure, outcome) in [(LoginPasswordFailure.disabled, LoginPasswordOutcome.unavailable), (.phoneRequired, .unavailable), (.signInExpired, .signedOut)] {
-            let host = SettingsHost(); host.flow.open(); host.service.saves = [.failure(failure)]
+            let host = SettingsHost(); host.flow.open(); host.service.saves = [failure]
             await host.flow.save(code: "123456", password: secret)
             XCTAssertEqual(host.flow.state.outcome, outcome); XCTAssertEqual(host.expired, failure == .signInExpired ? ["old-token"] : [])
         }
@@ -492,7 +460,7 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
     }
 
     func testNoSecretInDescriptions() async {
-        let host = SettingsHost(); host.flow.open(); host.service.saves = [.failure(.network)]
+        let host = SettingsHost(); host.flow.open(); host.service.saves = [.network]
         await host.flow.save(code: "135790", password: secret)
         var text = ""
         dump(host.flow.state, to: &text)

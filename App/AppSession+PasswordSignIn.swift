@@ -3,9 +3,6 @@ import Foundation
 /// Phone number and password (chengyin `docs/api/password-sign-in.md`). The sign-in itself runs in `authChannels`, on the
 /// code sign-in's path. Kept out of AppSession.swift, which is line-ratcheted.
 extension AppSession {
-    /// An answer that may replace the token is on its way, so a 401 to an unrelated request must not sign the member out.
-    var replacesCredential: Bool { phoneLinkFlow.holdsCredential || loginPasswordFlow.holdsCredential }
-
     /// Before sign-in: may the phone page offer the password? Off unless `POST /api/config/features`, read without a
     /// session, sends an exact `passwordSignIn: true`. Any failure is off.
     func passwordSignInOffered() async -> Bool {
@@ -32,11 +29,6 @@ extension AppSession {
             service: service,
             session: { [weak self] in self?.authChannelSnapshot ?? AuthChannelSessionSnapshot(epoch: 0, accountID: nil, isBusy: true) },
             token: { [weak self] in self?.token },
-            account: { [weak self] in self?.account },
-            commit: { [weak self] result, expected in
-                guard let self else { return false }
-                return try self.commitNewSession(result, expected: expected)
-            },
             onSignInExpired: { [weak self] in self?.expireIfCurrentCredential($0) }
         )
     }

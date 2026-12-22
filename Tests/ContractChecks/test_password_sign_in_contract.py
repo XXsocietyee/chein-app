@@ -61,7 +61,9 @@ class PasswordSignInContract(unittest.TestCase):
             for forbidden in ('vault', 'UserDefaults', '@AppStorage', '@SceneStorage', 'Keychain(', 'commitAuthenticatedSession', 'print(', 'NSLog',
                               'Logger(', 'os_log', 'UIPasteboard', 'enqueueOfflineWrite', 'enqueueNonMoneyIdempotentWrite'):
                 self.assertNotIn(forbidden, source, name)
-        self.assertIn('commitNewSession(result, expected: expected)', read('App/AppSession+PasswordSignIn.swift'))
+        # Setting a password keeps this session's token (contract, section 4): nothing there stores or replaces one.
+        self.assertNotIn('commitNewSession', read('App/AppSession+PasswordSignIn.swift') + read('Core/LoginPasswordFlow.swift'))
+        self.assertNotIn('holdsCredential', read('Core/LoginPasswordFlow.swift'))
         coordinator = read('Core/AuthChannelCoordinator.swift').split('public func loginWithPassword(phone: String, password: String) async {', 1)[1]
         self.assertIn('try await validateAndCommit(result, id: id, snapshot: snapshot, service: service)', coordinator.split('\n    }\n', 1)[0])
 
