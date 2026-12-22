@@ -1664,11 +1664,11 @@ public enum ChinaReviewedRouteCapability {
         "/api/mod-settlement/mine/income": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/mod-upgrade/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/monthly-recap": .liveInProduction,
-        "/api/native/blacklist/current": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/settle": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/unblock": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/blacklist/current": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/current"); was .missing
+        "/api/native/blacklist/list": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/list"); was .missing
+        "/api/native/blacklist/receipt": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/receipt"); was .missing
+        "/api/native/blacklist/settle": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @PostMapping("/native/blacklist/settle"); was .missing
+        "/api/native/blacklist/unblock": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @PostMapping("/native/blacklist/unblock"); was .missing
         "/api/native/channels/read-through": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/native/device/enroll": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/native/device/enrollment-challenge": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
@@ -1987,7 +1987,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/user/deregister/cancel": .liveInProduction,
         "/api/user/deregister/precheck": .liveInProduction,
         "/api/user/deregister/status": .liveInProduction,
-        "/api/user/follow-list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/user/follow-list": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiUmsMemberController @RequestMapping("/api/user") @GetMapping("/follow-list"); was .missing
         "/api/user/follow/action": .liveInProduction,
         "/api/user/info": .liveInProduction,
         "/api/user/invite_list": .liveInProduction,

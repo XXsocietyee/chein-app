@@ -291,7 +291,7 @@ struct L19TeamPanelOverlay: View {
                 messageCard(message)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
-            // The place of the channel button: only one of the two is on screen. It goes while the game's own panel is open.
+            // The place of the channel button: only one of the two is on screen. It goes while a sheet or the panel of the game is open.
             teamButton
                 .opacity(gameBack.now.panel ? 0 : 1)
                 .allowsHitTesting(!gameBack.now.panel)

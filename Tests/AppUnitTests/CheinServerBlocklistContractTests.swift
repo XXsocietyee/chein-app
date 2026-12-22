@@ -121,6 +121,8 @@ import CheinRoute
         // China production offers the route only once the capability catalog admits it there.
         XCTAssertEqual(CheinServerBlocklist.routeOffered(baseURL: URL(string: ReviewedMarketLaunch.chinaProductionBaseURL)!),
                        ChinaReviewedRouteCapability.admitsChinaProductionCall(CheinServerBlocklist.listRoute))
+        // Release route review 12-22 b: chengyin master d498bc17 (server #438) serves the list, so China production offers it.
+        XCTAssertTrue(CheinServerBlocklist.routeOffered(baseURL: URL(string: ReviewedMarketLaunch.chinaProductionBaseURL)!))
     }
 
     func testRowsUseServerNamesThenRememberedNames() throws {
