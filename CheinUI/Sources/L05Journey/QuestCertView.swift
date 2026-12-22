@@ -479,6 +479,7 @@ struct QuestCertStubs: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     private var title: CheinCopy {
         QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore)
@@ -493,6 +494,15 @@ struct QuestCertStubs: View {
             seeded = true
             await store.load()
             await applySeed()
+        }
+        // Another account signed in while the app was away: drop the old account's stubs and read again.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await store.syncAccount() } }
+        }
+        .onChange(of: store.account) { _, _ in
+            pulled = nil
+            asking = nil
+            showing = nil
         }
         .navigationDestination(item: $showing) { target in
             QuestCertShow(store: store, cardID: target.id, seed: target.seed)
@@ -569,7 +579,7 @@ struct QuestCertStubs: View {
     }
 
     private func label(_ card: QuestCertCard) -> QuestCertLabels.Label {
-        store.labels.label(card.id) ?? .init(title: QuestCertCopy.title.text(lang), cover: nil)
+        store.label(card.id) ?? .init(title: QuestCertCopy.title.text(lang), cover: nil)
     }
 
     private func stub(_ card: QuestCertCard) -> some View {

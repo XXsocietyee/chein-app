@@ -33,6 +33,8 @@ public enum QuestCertRunReply: Sendable {
 public protocol QuestCertSource: AnyObject {
     /// The https origin other people open; nil while the server has none.
     var shareOrigin: URL? { get }
+    /// The signed-in account (nil when signed out). The page keys its labels by it and reloads when it changes.
+    var accountID: String? { get }
     /// The finished run's recap (the three numbers come from here, never from the link that opened the page).
     func run(teamID: Int, roomID: String) async -> QuestCertRunReply
     func call(_ route: QuestCertRoute) async -> QuestCertReply
@@ -42,6 +44,7 @@ public protocol QuestCertSource: AnyObject {
 @MainActor
 final class QuestCertNotOpen: QuestCertSource {
     var shareOrigin: URL? { nil }
+    var accountID: String? { nil }
     func run(teamID: Int, roomID: String) async -> QuestCertRunReply { .notOpen }
     func call(_ route: QuestCertRoute) async -> QuestCertReply { .notOpen }
 }
@@ -77,11 +80,43 @@ final class QuestCertStore: ObservableObject {
     let source: QuestCertSource
     let labels: QuestCertLabels
     var now: () -> Date = { .now }
+    /// The account the shown stubs belong to.
+    @Published private(set) var account: String?
+    nonisolated(unsafe) private var accountObserver: NSObjectProtocol?
 
     init(source: QuestCertSource, labels: QuestCertLabels = QuestCertLabels()) {
         self.source = source
         self.labels = labels
+        self.account = source.accountID
+        accountObserver = NotificationCenter.default.addObserver(forName: QuestCertLabels.accountDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.syncAccount(force: true) }
+        }
     }
+
+    deinit {
+        if let accountObserver { NotificationCenter.default.removeObserver(accountObserver) }
+    }
+
+    /// The label of a stub, for the account it belongs to.
+    func label(_ id: UUID) -> QuestCertLabels.Label? { labels.label(id, account: account) }
+
+    /// The signed-in account changed (sign-out, deletion, another account): drop the old account's stubs and link
+    /// at once, then read again for the new one. Returns whether anything changed.
+    @discardableResult
+    func syncAccount(force: Bool = false) async -> Bool {
+        guard force || source.accountID != account else { return false }
+        cards = []
+        hasMore = false
+        link = nil
+        revoked = []
+        account = source.accountID
+        await load()
+        return true
+    }
+
+    /// Before every write: a write never goes out under an account other than the one whose stubs are shown.
+    /// (Signed out on both sides goes through: the source answers signed out or not open itself.)
+    private var accountHolds: Bool { source.accountID == account }
 
     private func ok(_ reply: QuestCertReply, _ route: QuestCertRoute) -> QuestCertPage? {
         guard case .page(let page) = reply, QuestCertRules.accepts(page, for: route, now: now()) else { return nil }
@@ -91,6 +126,7 @@ final class QuestCertStore: ObservableObject {
     func load() async {
         phase = .loading
         link = nil
+        account = source.accountID
         let reply = await source.call(.list(before: nil))
         switch reply {
         case .signedOut: phase = .signedOut
@@ -112,6 +148,10 @@ final class QuestCertStore: ObservableObject {
     @discardableResult
     func loadOlder() async -> Bool {
         guard !pending, hasMore, let last = cards.last else { return false }
+        guard accountHolds else {
+            await syncAccount()
+            return false
+        }
         pending = true
         defer { pending = false }
         let route = QuestCertRoute.list(before: last.id)
@@ -125,6 +165,10 @@ final class QuestCertStore: ObservableObject {
     /// Saves the three numbers and the time (holding was the consent), then reads the card again.
     func keep(_ run: QuestCertRun) async -> Outcome {
         guard !pending else { return .unconfirmed }
+        guard accountHolds else {
+            await syncAccount()
+            return .signedOut
+        }
         pending = true
         defer { pending = false }
         let reply = await source.call(.save(run))
@@ -137,7 +181,7 @@ final class QuestCertStore: ObservableObject {
         guard let saved = ok(reply, .save(run))?.items.first,
               let read = ok(await source.call(.read(saved.id)), .read(saved.id))?.items.first,
               read == saved else { return .unconfirmed }
-        labels.set(.init(title: run.title, cover: run.cover), for: saved.id)
+        labels.set(.init(title: run.title, cover: run.cover), for: saved.id, account: account)
         cards = QuestCertRules.newestFirst(cards.filter { $0.id != saved.id } + [saved])
         return .done
     }
@@ -145,6 +189,10 @@ final class QuestCertStore: ObservableObject {
     /// Opens a 24 h link (the server closes the old one). Success only after the read-back matches the receipt.
     func share(_ card: QuestCertCard) async -> Outcome {
         guard !pending else { return .unconfirmed }
+        guard accountHolds else {
+            await syncAccount()
+            return .signedOut
+        }
         guard let origin = source.shareOrigin else { return .notOpen }
         pending = true
         defer { pending = false }
@@ -166,6 +214,10 @@ final class QuestCertStore: ObservableObject {
     /// Closes the link at once.
     func revoke(_ card: QuestCertCard) async -> Outcome {
         guard !pending else { return .unconfirmed }
+        guard accountHolds else {
+            await syncAccount()
+            return .signedOut
+        }
         pending = true
         defer { pending = false }
         let route = QuestCertRoute.revoke(card.id, expectedVersion: card.shareVersion)
@@ -184,6 +236,10 @@ final class QuestCertStore: ObservableObject {
     /// Deletes for good. Only an authenticated "missing" on the read-back confirms it.
     func remove(_ card: QuestCertCard) async -> Outcome {
         guard !pending else { return .unconfirmed }
+        guard accountHolds else {
+            await syncAccount()
+            return .signedOut
+        }
         pending = true
         defer { pending = false }
         let reply = await source.call(.remove(card.id))
@@ -191,7 +247,7 @@ final class QuestCertStore: ObservableObject {
         if case .signedOut = reply { return .signedOut }
         guard ok(reply, .remove(card.id)) != nil, case .missing = await source.call(.read(card.id)) else { return .unconfirmed }
         cards.removeAll { $0.id == card.id }
-        labels.set(nil, for: card.id)
+        labels.set(nil, for: card.id, account: account)
         if link?.cardID == card.id { link = nil }
         revoked.remove(card.id)
         return .done
@@ -206,7 +262,7 @@ final class QuestCertStore: ObservableObject {
         let reply = await source.call(.read(id))
         if case .missing = reply {
             cards.removeAll { $0.id == id }
-            labels.set(nil, for: id)
+            labels.set(nil, for: id, account: account)
             if link?.cardID == id { link = nil }
             revoked.remove(id)
             return true
@@ -228,6 +284,7 @@ final class QuestCertStore: ObservableObject {
 @MainActor
 final class QuestCertSample: QuestCertSource {
     var shareOrigin: URL? { URL(string: "https://example.invalid/c") }
+    var accountID: String? = "sample"
     private(set) var cards: [QuestCertCard]
     private var keptRuns: Set<String> = []
     private let state: String
