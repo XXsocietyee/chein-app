@@ -71,6 +71,10 @@ class LocationPurposeText(unittest.TestCase):
                            r'|CLLocationUpdate|CLMonitor\b')
         # The SOS sheet shows the person their own coordinate; it never prompts.
         exempt = {'App/CloudB3Production.swift'}
+        # A CheinUI file cannot use the app's gate: it asks through `Studio2Account`, which the app fills with the gate,
+        # and refuses when nothing is registered.
+        bridged = {'CheinUI/Sources/L08Clubs/ClubArrivalModel.swift':
+                   'guard let account = CheinData.resolve(Studio2Account.self), await account.askForLocation() else { return .denied }'}
         found = set()
         for folder in ('App', 'Core', 'CheinUI/Sources'):
             for path in (ROOT / folder).rglob('*.swift'):
@@ -78,10 +82,14 @@ class LocationPurposeText(unittest.TestCase):
                 if reads.search(re.sub(r'//.*', '', text)):
                     name = path.relative_to(ROOT).as_posix()
                     found.add(name)
-                    if name not in exempt:
+                    if name in bridged:
+                        self.assertIn(bridged[name], text, name)
+                    elif name not in exempt:
                         self.assertIn('UsageConsentLocationGate.', text, name)
         self.assertIn('App/RuntimeNativeLocationProvider.swift', found)
         self.assertTrue(exempt <= found)
+        self.assertTrue(set(bridged) <= found)
+        self.assertIn('askForLocation: { await UsageConsentLocationGate.ensure() }', read('App/CheinDataL18PublishLive.swift'))
 
     def test_buttons_ask_and_repeated_reads_stay_silent(self):
         for path in ('App/RuntimeNativeLocationProvider.swift', 'App/PlayNativeDeviceProvider.swift',
