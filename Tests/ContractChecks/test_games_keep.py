@@ -107,6 +107,18 @@ class GamesKeep(unittest.TestCase):
         self.assertNotIn('"""#', match.group(1))
         self.assertTrue(match.group(1).lstrip().startswith('/*chein-keep*/'))
 
+    def test_every_way_into_a_game_asks_before_ending_a_paused_one(self):
+        # Links and tickets do not go through the list in About, so the page itself asks, before the new game is built.
+        root = (ROOT / 'CheinUI/Sources/L19Games/L19Root.swift').read_text(encoding='utf-8')
+        self.assertRegex(root, r'L19PausedGameGate \{ L19LanguageNoticeGate \{ L19GameShell\(\) \} \}\s+\.id\(model\.pageID\)')
+        gate = (ROOT / 'CheinUI/Sources/L19Games/L19PausedGameGate.swift').read_text(encoding='utf-8')
+        self.assertIn('CheinGamePause.switchPrompt(opening: model.pageID, paused: L19GameKeeper.shared.keptPage)', gate)
+
+    def test_the_keeper_never_publishes_inside_a_view_update(self):
+        keeper = (ROOT / 'CheinUI/Sources/L19Games/L19GameKeeper.swift').read_text(encoding='utf-8')
+        self.assertEqual(keeper.count('CheinPausedGame.shared.publish('), 1)
+        self.assertRegex(keeper, r'DispatchQueue\.main\.async \{[^}]*CheinPausedGame\.shared\.publish\(')
+
     def test_paused_page_is_published_in_cheinroute_with_both_languages(self):
         route = code('CheinUI/Sources/CheinRoute/CheinPausedGame.swift')
         self.assertIn('@Published public private(set) var pageID: String?', route)
