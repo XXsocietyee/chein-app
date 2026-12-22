@@ -161,6 +161,14 @@ public enum Studio2ResultsChange: String, Codable, Sendable, CaseIterable, Ident
         }
     }
 
+    /// The gameplay template the chapter refers to, if any.
+    public static func gameRef(in chapter: Studio2Chapter?) -> Studio2GameRef? {
+        chapter?.blocks.lazy.compactMap { block -> Studio2GameRef? in
+            if case .game(let ref) = block { return ref }
+            return nil
+        }.first
+    }
+
     /// What this change touches in a chapter, for the before / after pair: the chapter's text, the place's name,
     /// or the gameplay template's name (only its name: nothing from inside the template).
     public func text(in chapter: Studio2Chapter?, en: Bool) -> String {
@@ -174,8 +182,8 @@ public enum Studio2ResultsChange: String, Codable, Sendable, CaseIterable, Ident
         case .place:
             return chapter.place?.name ?? ""
         case .game:
-            // The template's name. Until `Studio2Block.game(Studio2GameRef)` lands with #670, the name is the
-            // gameplay kind of the chapter's game block.
+            // The template's name. Older drafts without a `.game` block fall back to their puzzle's kind.
+            if let ref = Studio2ResultsChange.gameRef(in: chapter) { return ref.title }
             let kind = chapter.blocks.lazy.compactMap { block -> Studio2Puzzle.Kind? in
                 if case .puzzle(let p) = block { return p.kind }
                 return nil
@@ -203,11 +211,14 @@ public struct Studio2ResultsPlan: Codable, Equatable, Sendable, Identifiable {
     public var beforeText: String
     /// Filled from the draft when the comparison opens, if the plan has none yet.
     public var afterText: String?
+    /// 玩法 only: the template pictures before and after (URLs), nil when the template has none.
+    public var beforeCover: String?
+    public var afterCover: String?
     public var targetVersion: Int
     public var goal: Studio2ResultsShare
     public var resolved: Bool
 
-    public init(id: String = UUID().uuidString, chapterID: String, observedVersion: Int, observed: Studio2ResultsShare, change: Studio2ResultsChange, beforeText: String, afterText: String? = nil, targetVersion: Int, goal: Studio2ResultsShare, resolved: Bool = false) {
+    public init(id: String = UUID().uuidString, chapterID: String, observedVersion: Int, observed: Studio2ResultsShare, change: Studio2ResultsChange, beforeText: String, afterText: String? = nil, beforeCover: String? = nil, afterCover: String? = nil, targetVersion: Int, goal: Studio2ResultsShare, resolved: Bool = false) {
         self.id = id
         self.chapterID = chapterID
         self.observedVersion = observedVersion
@@ -215,13 +226,15 @@ public struct Studio2ResultsPlan: Codable, Equatable, Sendable, Identifiable {
         self.change = change
         self.beforeText = beforeText
         self.afterText = afterText
+        self.beforeCover = beforeCover
+        self.afterCover = afterCover
         self.targetVersion = targetVersion
         self.goal = goal
         self.resolved = resolved
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, chapterID, observedVersion, observed, change, beforeText, afterText, targetVersion, goal, resolved
+        case id, chapterID, observedVersion, observed, change, beforeText, afterText, beforeCover, afterCover, targetVersion, goal, resolved
     }
 
     public init(from decoder: Decoder) throws {
@@ -236,6 +249,8 @@ public struct Studio2ResultsPlan: Codable, Equatable, Sendable, Identifiable {
         let legacy = Studio2ResultsChange.isLegacy(raw)
         beforeText = try legacy ? "" : c.decode(String.self, forKey: .beforeText)
         afterText = try legacy ? nil : c.decodeIfPresent(String.self, forKey: .afterText)
+        beforeCover = try c.decodeIfPresent(String.self, forKey: .beforeCover)
+        afterCover = try c.decodeIfPresent(String.self, forKey: .afterCover)
         targetVersion = try c.decode(Int.self, forKey: .targetVersion)
         goal = try c.decode(Studio2ResultsShare.self, forKey: .goal)
         resolved = try c.decode(Bool.self, forKey: .resolved)

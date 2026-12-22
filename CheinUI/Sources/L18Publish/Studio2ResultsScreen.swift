@@ -182,6 +182,7 @@ final class Studio2ResultsStore: ObservableObject {
         let seen = Studio2Results.passed(week, chapterID: chapter.id)
         let plan = Studio2ResultsPlan(chapterID: chapter.id, observedVersion: version, observed: seen, change: change,
                                       beforeText: change.text(in: chapter, en: false),
+                                      beforeCover: change == .game ? Studio2ResultsChange.gameRef(in: chapter)?.cover : nil,
                                       targetVersion: (versions.max() ?? version) + 1, goal: seen.nextUp)
         do {
             guard let plansStore else { throw Studio2ResultsFailure.unavailable }
@@ -197,6 +198,7 @@ final class Studio2ResultsStore: ObservableObject {
         var done = plan
         done.resolved = true
         if done.afterText == nil { done.afterText = afterText(plan) }
+        if done.change == .game, done.afterCover == nil { done.afterCover = afterCover(plan) }
         do {
             guard let plansStore else { throw Studio2ResultsFailure.unavailable }
             try plansStore.save(done, draftID: draftID)
@@ -208,6 +210,12 @@ final class Studio2ResultsStore: ObservableObject {
     }
 
     func chapterIndex(_ id: String) -> Int? { draft.chapters.firstIndex(where: { $0.id == id }) }
+
+    /// 玩法 only: the picture of the template the chapter uses now.
+    func afterCover(_ plan: Studio2ResultsPlan) -> String? {
+        guard plan.change == .game else { return nil }
+        return plan.afterCover ?? Studio2ResultsChange.gameRef(in: draft.chapters.first(where: { $0.id == plan.chapterID }))?.cover
+    }
 
     func afterText(_ plan: Studio2ResultsPlan) -> String {
         plan.afterText ?? plan.change.text(in: draft.chapters.first(where: { $0.id == plan.chapterID }), en: false)
@@ -736,11 +744,44 @@ private struct Studio2ResultsChapterSheet: View {
 
 // MARK: - Before and after
 
+/// A gameplay template's picture (the template is referred to, never edited here). Decorative: the name beside it
+/// is what VoiceOver reads.
+private struct Studio2ResultsCover: View {
+    var url: String?
+    var size: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+        Group {
+            if let url, let link = URL(string: url) {
+                AsyncImage(url: link) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Color(uiColor: .secondarySystemFill)
+                    }
+                }
+            } else {
+                Image(systemName: "dice")
+                    .font(.chein(.body))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(uiColor: .secondarySystemFill))
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct Studio2ResultsCompareView: View {
     @EnvironmentObject private var store: Studio2ResultsStore
     @Environment(\.cheinLang) private var lang
     @State private var settled = false
     @State private var settleFailed = 0
+    @ScaledMetric(relativeTo: .body) private var coverSmall: CGFloat = 36
+    @ScaledMetric(relativeTo: .title2) private var coverLarge: CGFloat = 56
     var plan: Studio2ResultsPlan
     var again: () -> Void
 
@@ -771,18 +812,26 @@ private struct Studio2ResultsCompareView: View {
                         .font(.chein(.caption))
                         .foregroundStyle(.secondary)
                     if !plan.beforeText.isEmpty {
-                        Text(plan.beforeText)
-                            .font(.chein(.body))
-                            .fontDesign(.serif)
-                            .strikethrough(true)
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel((en ? "Before: " : "原来：") + plan.beforeText)
+                        HStack(spacing: 10) {
+                            if plan.change == .game { Studio2ResultsCover(url: plan.beforeCover, size: coverSmall).opacity(0.5) }
+                            Text(plan.beforeText)
+                                .font(.chein(.body))
+                                .fontDesign(.serif)
+                                .strikethrough(true)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel((en ? "Before: " : "原来：") + plan.beforeText)
                     }
-                    Text(store.afterText(plan))
-                        .font(.chein(.title2, weight: .semibold))
-                        .fontDesign(.serif)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel((en ? "Now: " : "现在：") + store.afterText(plan))
+                    HStack(spacing: 12) {
+                        if plan.change == .game { Studio2ResultsCover(url: store.afterCover(plan), size: coverLarge) }
+                        Text(store.afterText(plan))
+                            .font(.chein(.title2, weight: .semibold))
+                            .fontDesign(.serif)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel((en ? "Now: " : "现在：") + store.afterText(plan))
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)

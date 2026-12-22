@@ -203,6 +203,18 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
     #expect(Studio2ResultsChange.game.word(en: true) == "Gameplay")
 }
 
+@Test func gameplayUsesTheTemplateReference() {
+    let ref = Studio2GameRef(templateID: 7, title: "九宫格拼图", cover: "https://example.invalid/t7.jpg")
+    let chapter = Studio2Chapter(id: "c3", title: "靠窗的位子", blocks: [.game(ref), .puzzle(Studio2Puzzle(kind: .text, question: "票根是几点的？"))])
+    #expect(Studio2ResultsChange.gameRef(in: chapter) == ref)
+    #expect(Studio2ResultsChange.game.text(in: chapter, en: false) == "九宫格拼图")
+    #expect(Studio2ResultsChange.gameRef(in: Studio2Chapter(id: "x")) == nil)
+    let plan = Studio2ResultsPlan(chapterID: "c3", observedVersion: 2, observed: .few, change: .game, beforeText: "寻找票根",
+                                  beforeCover: "https://example.invalid/t5.jpg", targetVersion: 3, goal: .half)
+    #expect(plan.beforeCover == "https://example.invalid/t5.jpg")
+    #expect(plan.afterCover == nil)
+}
+
 @Test func oldPlansReadAsGameplay() throws {
     let json = #"[{"id":"p1","chapterID":"c3","observedVersion":2,"observed":"few","change":"hint","beforeText":"再看看桌上。","afterText":"票根压在杯子下面","targetVersion":3,"goal":"half","resolved":false},{"id":"p2","chapterID":"c1","observedVersion":2,"observed":"few","change":"place","beforeText":"外滩源","targetVersion":3,"goal":"half","resolved":true}]"#
     let plans = try JSONDecoder().decode([Studio2ResultsPlan].self, from: Data(json.utf8))
@@ -211,6 +223,7 @@ private func week(_ passed: [Studio2ResultsShare], started: Studio2ResultsGroups
     #expect(plans[0].afterText == nil)
     #expect(plans[1].change == .place)
     #expect(plans[1].beforeText == "外滩源")
+    #expect(plans[0].beforeCover == nil)
     let again = try JSONDecoder().decode([Studio2ResultsPlan].self, from: JSONEncoder().encode(plans))
     #expect(again == plans)
 }

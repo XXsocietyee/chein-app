@@ -99,15 +99,15 @@ public struct Studio2ResultsSampleSource: Studio2ResultsSource {
     public static let draftID = "sample-bund"
 
     public static let draft = Studio2Draft(id: draftID, title: "外滩的信", chapters: [
-        Studio2Chapter(id: "c1", title: "外滩源", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("雨停的时候，你在外滩源 33 号门口捡到一封信。")])), .puzzle(Studio2Puzzle(kind: .text))]),
-        Studio2Chapter(id: "c2", title: "钟楼下", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("信封里只有一张旧船票。")])), .puzzle(Studio2Puzzle(kind: .text))]),
-        Studio2Chapter(id: "c3", title: "靠窗的位子", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("二楼靠窗的位子上，有人留了一杯还温着的茶。")])), .puzzle(Studio2Puzzle(kind: .choice))]),
-        Studio2Chapter(id: "c4", title: "外白渡桥", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("桥上的风很大。")])), .puzzle(Studio2Puzzle(kind: .photo))]),
+        Studio2Chapter(id: "c1", title: "外滩源", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("雨停的时候，你在外滩源 33 号门口捡到一封信。")])), .game(Studio2GameRef(templateID: 101, title: "密封信笺"))]),
+        Studio2Chapter(id: "c2", title: "钟楼下", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("信封里只有一张旧船票。")])), .game(Studio2GameRef(templateID: 102, title: "钟面数字"))]),
+        Studio2Chapter(id: "c3", title: "靠窗的位子", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("二楼靠窗的位子上，有人留了一杯还温着的茶。")])), .game(Studio2GameRef(templateID: 103, title: "九宫格拼图"))]),
+        Studio2Chapter(id: "c4", title: "外白渡桥", blocks: [.text(Studio2Paragraph(runs: [Studio2Run("桥上的风很大。")])), .game(Studio2GameRef(templateID: 104, title: "拍照打卡"))]),
     ])
 
     public func plan() -> Studio2ResultsPlan {
         Studio2ResultsPlan(id: "sample-plan", chapterID: "c3", observedVersion: 2, observed: .few, change: .game,
-                           beforeText: "文字作答", afterText: "选择题",
+                           beforeText: "寻找票根", afterText: "九宫格拼图",
                            targetVersion: 3, goal: comparison == .notReached ? .most : .half)
     }
 
