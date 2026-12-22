@@ -38,6 +38,7 @@ public enum AuthEndpoint: String {
 }
 
 /// W0 display preferences only. No device, account, session or attribution identifiers.
+// Unused today (created nowhere, so nothing is sent): the App Store privacy answers must change before anyone sends it.
 public struct ClientContext: Sendable, Equatable {
     public let headers: [String: String]
 
