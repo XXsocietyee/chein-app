@@ -1363,6 +1363,8 @@ struct PhotoKit: View {
             .animation(CheinMotion.glass, value: shots)
             PhotoKitActions {
                 FidABusyButton(title: shots > 0 ? "重新拍摄" : "拍照上传", kind: .secondary, busy: taking, enabled: !sending && verdict?.0 != true) { take() }
+                    // Anchored here, so the popover points at the button that was tapped, not at the whole kit.
+                    .background { sourceDialog }
                 FidABusyButton(title: "提交", busy: sending, enabled: shots > 0 && !taking && verdict?.0 != true) { submit() }
             }
             .padding(.top, CheinSpace.cardGap / 4)
@@ -1374,18 +1376,6 @@ struct PhotoKit: View {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, item: verdict.0 ? "获得 街角明信片" : nil, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(shots * 10 + (verdict.0 ? 1 : 0))
             }
-        }
-        // 拍照上传: the system camera when the device has one, the photo library otherwise; the prototype's
-        // scripted shot remains only as the CheinHost fixture.
-        .confirmationDialog(L20Copy.s("拍照上传").text(lang), isPresented: $choosing, titleVisibility: .hidden) {
-            if KitSensors.cameraAvailable && !cameraOff {
-                Button(L20Copy.both("拍照", "Take photo").text(lang)) { camera = true }
-            }
-            Button(L20Copy.both("从相册选择", "Choose from library").text(lang)) { library = true }
-            if KitSensors.scriptedFallback {
-                Button(L20Copy.both("使用示例照片", "Use sample photo").text(lang)) { fixtureShot() }
-            }
-            Button(L20Copy.both("取消", "Cancel").text(lang), role: .cancel) {}
         }
         .photosPicker(isPresented: $library, selection: $item, matching: .images)
         .onChange(of: item) { _, next in
@@ -1413,6 +1403,25 @@ struct PhotoKit: View {
 
     /// Camera refused in Settings (or CheinHost `photo-denied`): 拍照上传 offers the library only.
     private var cameraOff: Bool { forcedDenied || KitSensors.cameraDenied }
+
+    /// 拍照上传: the system camera when the device has one, the photo library otherwise; the prototype's
+    /// scripted shot remains only as the CheinHost fixture. The app's accent (AccentColor, a red) tinted these
+    /// plain actions like destructive ones, so the dialog takes the label colour instead.
+    private var sourceDialog: some View {
+        Color.clear
+            .accessibilityHidden(true)
+            .confirmationDialog(L20Copy.s("拍照上传").text(lang), isPresented: $choosing, titleVisibility: .hidden) {
+                if KitSensors.cameraAvailable && !cameraOff {
+                    Button(L20Copy.both("拍照", "Take photo").text(lang)) { camera = true }
+                }
+                Button(L20Copy.both("从相册选择", "Choose from library").text(lang)) { library = true }
+                if KitSensors.scriptedFallback {
+                    Button(L20Copy.both("使用示例照片", "Use sample photo").text(lang)) { fixtureShot() }
+                }
+                Button(L20Copy.both("取消", "Cancel").text(lang), role: .cancel) {}
+            }
+            .tint(CheinColor.textPrimary)
+    }
 
     private func take() {
         guard !taking else { return }
