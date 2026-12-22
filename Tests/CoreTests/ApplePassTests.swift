@@ -59,6 +59,16 @@ final class ApplePassContractTests: XCTestCase {
         XCTAssertEqual(ApplePassOffer.decode(loose)?.available, false)
     }
 
+    /// `available` false is closed, whatever code comes with it: `APPLE_PASS_NOT_OPEN`, a code of a later server, none.
+    func testAnUnknownReasonCodeIsOnlyClosed() throws {
+        for reason in ["\"APPLE_PASS_NOT_OPEN\"", "\"SOMETHING_NEW\"", "\"\"", "7", "null"] {
+            let json = #"{"available":false,"reasonCode":\#(reason),"appAccountToken":"00000000-0000-4000-8000-000000000001","products":[{"planCode":"MONTH","productId":"m","validDays":30}]}"#
+            let offer = try XCTUnwrap(ApplePassOffer.decode(JSONSerialization.jsonObject(with: Data(json.utf8))), reason)
+            XCTAssertEqual(ApplePassSale.decide(storefront: "USA", viewer: .player(key: "1"), offer: offer,
+                                                products: [ApplePassStoreProduct(id: "m", priceText: "$0.01")]), .closed(.server), reason)
+        }
+    }
+
     func testDeliverySendsOnlyTheSignedTransaction() async throws {
         let wire = Wire((#"{"code":200,"data":{"state":"ACTIVE","orderNo":"PPO1","planCode":"MONTH","validFrom":"a","validTo":"b","holding":{"active":true,"validTo":"c"}}}"#, 200))
         let answer = try await client(wire).deliver(signedTransaction: "signed", token: "token")
@@ -230,6 +240,8 @@ final class ApplePassContractTests: XCTestCase {
         var viewer = ApplePassViewer.player(key: "1")
         var available = true
         var offerKnown = true
+        var reasonCode: String?
+        var codeKnown = true
         var holding = false
         var readFails = false
         var reads = 0
@@ -243,8 +255,8 @@ final class ApplePassContractTests: XCTestCase {
                 let signedIn: Bool
                 if case .player = viewer { signedIn = true } else { signedIn = false }
                 let code = viewer == .player(key: "2") ? "2" : "1"
-                let offer = ApplePassOffer(available: available,
-                                           accountCode: signedIn ? UUID(uuidString: "00000000-0000-4000-8000-00000000000" + code) : nil,
+                let offer = ApplePassOffer(available: available, reasonCode: reasonCode,
+                                           accountCode: signedIn && codeKnown ? UUID(uuidString: "00000000-0000-4000-8000-00000000000" + code) : nil,
                                            products: available ? [ApplePassOfferProduct(planCode: "MONTH", productID: ApplePassDeskTests.month, validDays: 30),
                                                                   ApplePassOfferProduct(planCode: "YEAR", productID: ApplePassDeskTests.year, validDays: 365)] : [])
                 return ApplePassRead(overview: PlatformPassOverview(enabled: false, merchantBlocked: false, libraryCount: 3, plans: [],
@@ -297,6 +309,35 @@ final class ApplePassContractTests: XCTestCase {
             XCTAssertFalse(world.desk.snapshot.showsApplePart)
             XCTAssertEqual(world.store.productReads, 0)
         }
+    }
+
+    func testNotOpenAndUnknownReasonsShowNoPriceNoButtonNoMessage() async {
+        for reason in ["APPLE_PASS_NOT_OPEN", "SOMETHING_NEW"] {
+            let world = World()
+            world.available = false
+            world.reasonCode = reason
+            await world.desk.refresh()
+            XCTAssertEqual(world.desk.snapshot.phase, .notAvailable(.server))
+            XCTAssertTrue(world.desk.snapshot.plans.isEmpty)
+            XCTAssertFalse(world.desk.snapshot.showsApplePart)
+            await world.desk.buy(planCode: "MONTH")
+            XCTAssertTrue(world.store.purchases.isEmpty)
+        }
+    }
+
+    /// Switch off: the server sends no account code. The payment stays unfinished and goes out after a later read.
+    func testWithoutAnAccountCodeAPaymentWaitsForTheNextRead() async {
+        let world = World()
+        world.available = false
+        world.codeKnown = false
+        world.store.open = [transaction(7, mine), transaction(8, nil)]
+        await world.desk.refresh()
+        XCTAssertTrue(world.sent.isEmpty)
+        XCTAssertTrue(world.store.finished.isEmpty)
+        world.codeKnown = true
+        await world.desk.refresh()
+        XCTAssertEqual(world.sent, ["signed-7", "signed-8"])
+        XCTAssertEqual(world.store.finished, [7, 8])
     }
 
     func testAFailedReadKeepsThePage() async {
