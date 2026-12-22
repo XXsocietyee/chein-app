@@ -166,6 +166,19 @@ struct L16ShareCover: View {
     }
 
     var body: some View {
+        if live {
+            // Live: the system share sheet and a real copy of the invite link, not banner-only success.
+            let text = CheinCopy(zh: "城瘾 · 邀请你一起探索城市", en: "Chein · Come explore the city with me").text(lang)
+            CheinShareTargets(title: text, text: text, link: link) {
+                onPick()
+                bus.say(CheinShareTargets.copied, lang: lang)
+            }
+        } else {
+            prototypeTargets
+        }
+    }
+
+    private var prototypeTargets: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 ForEach(visibleItems.indices, id: \.self) { i in

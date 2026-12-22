@@ -364,6 +364,8 @@ struct GuardianAuthScreen: View {
         _issued = State(initialValue: sample && state == "guardian-code" ? L15MinorSample.code : nil)
         _busy = State(initialValue: state == "f-loading")
         _error = State(initialValue: state == "code-invalid" ? C("邀请码不对或已过期", "Invalid or expired code") : (state == "f-error" ? C("称呼不能只有空格", "The name can’t be only spaces") : nil))
+        // Sample-only (showsSample is false in Release), so the masked sample guardian line stays out of Release.
+        #if DEBUG
         if sample {
             _invite = State(initialValue: L15GuardianInvite(code: L15MinorSample.code, guardianName: "王**", guardianLine: "父母 · 138****0000", childBirth: L15MinorSample.child))
             _record = State(initialValue: L15GuardianRecord(
@@ -372,6 +374,7 @@ struct GuardianAuthScreen: View {
                 revokedAt: state == "revoked" ? L15MinorSample.revoked.zh : nil
             ))
         }
+        #endif
     }
 
     private var source: CheinSource<L15MinorData> { L15MinorSource.source("guardian-auth") }

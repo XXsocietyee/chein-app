@@ -453,7 +453,7 @@ struct TopicMerchantApplyScreen: View {
 
     private func liveShopCard(_ shop: L18MerchantPlace, hours: String, cover: String) -> some View {
         shopRow(
-            picture: cover.isEmpty ? "topic-template/covers/topic-fe-tea.jpg" : cover,
+            picture: cover,
             name: CheinCopy(zh: shop.name, en: shop.name),
             line: CheinCopy(
                 zh: [shop.address, hours].filter { !$0.isEmpty }.joined(separator: " · "),

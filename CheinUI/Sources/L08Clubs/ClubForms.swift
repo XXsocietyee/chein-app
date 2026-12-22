@@ -1137,15 +1137,22 @@ struct ClubApplyPage: View {
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
 
+    #if DEBUG
+    private static let samplePhone = "138 0000 0000"
+    #else
+    private static let samplePhone = ""
+    #endif
+
     init(state: String) {
         self.state = state
-        let filled = ["step2", "step3", "step4", "failed", "submitting", "success"].contains(state)
+        // Prefilled sample applicant only in previews / CheinHost; a live form starts empty.
+        let filled = CheinData.samplesAllowed && ["step2", "step3", "step4", "failed", "submitting", "success"].contains(state)
         let step = ["step1": 1, "step2": 2, "step3": 3, "step4": 4, "failed": 4, "submitting": 4][state] ?? 1
         let blocked = ["loading", "error", "signed-out", "merchant", "status-unconfirmed", "merchant-inactive"].contains(state)
         _mode = State(initialValue: state == "success" ? "done" : (state == "normal" || blocked ? "intro" : "form"))
         _step = State(initialValue: step)
         _leaderName = State(initialValue: filled ? "阿柚" : "")
-        _phone = State(initialValue: filled ? "138 0000 0000" : "")
+        _phone = State(initialValue: filled ? Self.samplePhone : "")
         _identity = State(initialValue: filled ? "户外领队" : "")
         _coFounders = State(initialValue: "")
         _experience = State(initialValue: filled ? "5-20场" : "")

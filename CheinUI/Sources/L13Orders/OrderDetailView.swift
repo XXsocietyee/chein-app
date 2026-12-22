@@ -189,7 +189,8 @@ struct L13OrderDetailView: View {
                 }
                 refundBlock
                 teamBlock
-                if paid && order.qty > 1 && (status == .notStarted || status == .inProgress) {
+                // Live: the order read has no seat holders and no seat-send write, so the sample seat sheet stays out.
+                if session.data == nil && paid && order.qty > 1 && (status == .notStarted || status == .inProgress) {
                     section(L13Copy.seats) {
                         kv(L13Copy.manageSeats, L13Copy.peopleTicket(order.qty).text(lang), first: true) {
                             session.sheet = .seats
@@ -390,7 +391,8 @@ struct L13OrderDetailView: View {
 
     @ViewBuilder
     private var consentBlock: some View {
-        if status == .completed || status == .inProgress {
+        // Live: no merchant-message consent read or write in the contract, so the local opt-in stays out.
+        if session.data == nil && (status == .completed || status == .inProgress) {
             section(L13Copy.merchantMessages) {
                 Button(action: session.toggleConsent) {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
@@ -444,7 +446,15 @@ struct L13OrderDetailView: View {
             if status == .completed { return "issued" }
             return "can"
         }()
-        if let mode {
+        if session.data != nil, let mode, mode != "paused" {
+            // Live: the order read has no invoice status or number; only the real apply flow for this order.
+            section(L13Copy.invoice) {
+                kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
+                    session.orderID = order.id
+                    session.go("invoice-apply", params: ["order": order.id])
+                }
+            }
+        } else if session.data == nil, let mode {
             section(L13Copy.invoice) {
                 let label = mode == "issued" ? L13Copy.issued : mode == "paused" ? L13Copy.verifying : L13Copy.notRequested
                 kv(L13Copy.invoiceStatus, label.text(lang))
@@ -570,10 +580,13 @@ struct L13OrderDetailView: View {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        CheinButton(
-                            (session.following ? L13Copy.following : L13Copy.follow).text(lang),
-                            kind: session.following ? .secondary : .primary
-                        ) { session.toggleFollow() }
+                        // Live: no follow write here; the local toggle would claim 已关注 without the server.
+                        if session.data == nil {
+                            CheinButton(
+                                (session.following ? L13Copy.following : L13Copy.follow).text(lang),
+                                kind: session.following ? .secondary : .primary
+                            ) { session.toggleFollow() }
+                        }
                         CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
                     }
                 }

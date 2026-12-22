@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // 扫一扫 (scan-entry) — proto/pages/home-search/zz-discover.js. Reached from the home feed's qr button and from
 // channel/zz-social.js "扫码添加好友". States: normal · found · invalid · no-camera · link (the universal-link
@@ -25,8 +26,10 @@ struct L02ScanEntry: View {
 
     init(state: String) {
         self.state = state
-        _mode = State(initialValue: state == "link" ? "normal" : state)
-        _linkOpen = State(initialValue: state == "link")
+        // F10: the sample invite link sheet and the 已识别 found state are prototype states; live opens on the camera.
+        let sampleState = CheinData.samplesAllowed || (state != "link" && state != "found")
+        _mode = State(initialValue: state == "link" || !sampleState ? "normal" : state)
+        _linkOpen = State(initialValue: state == "link" && sampleState)
     }
 
     var body: some View {
@@ -223,7 +226,8 @@ struct L02ScanEntry: View {
                 label: CheinCopy(zh: "从相册识别", en: "Scan from Photos")
             ) {
                 toolTick += 1
-                session.say(CheinCopy(zh: "打开相册", en: "Open Photos"), lang)
+                // F10: no photo-library recognizer yet; live says so instead of pretending to open Photos.
+                session.say(CheinData.samplesAllowed ? CheinCopy(zh: "打开相册", en: "Open Photos") : CheinCopy(zh: "暂时不能从相册识别", en: "Scanning from Photos isn't available right now"), lang)
             }
             tool(
                 system: "pencil",
