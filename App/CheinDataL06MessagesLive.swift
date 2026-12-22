@@ -356,7 +356,6 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     /// Only the account: the read approval inside `messagingViewIdentity` is reissued every hour for the same person.
     var accountKey: String { session?.account.map { String($0.id) } ?? "" }
 
-    /// A new session key (sign-out, another account, a reissued read lease) drops everything held for the old one.
     /// Another account (or none) drops everything held for the old one. A renewed read approval for the same account
     /// keeps the histories and, above all, the send ledger, so a not confirmed message can still be checked.
     private func sync() {
@@ -396,7 +395,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         sync()
         guard id > 0, let session, session.account != nil else { return .failed(.signedOut) }
         let reader = session.messagingReader
-        guard reader.identity != nil else { return .failed(.signedOut) }
+        // The account is signed in (checked above), so a reader without identity only waits for the next read approval.
+        guard reader.identity != nil else { return .failed(.network) }
         let captured = accountKey
         do {
             let page = try await reader.messagingMessages(conversationID: id, cursor: 0)
@@ -408,7 +408,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: page.blocked, blockedByMe: page.blockedByMe))
         } catch {
-            return .failed(Self.failure(error))
+            return .failed(readFailure(error, account: captured))
         }
     }
 
@@ -427,7 +427,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: nil, blockedByMe: nil))
         } catch {
-            return .failed(Self.failure(error))
+            return .failed(readFailure(error, account: captured))
         }
     }
 
@@ -1000,6 +1000,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLivePoll(messageID: messageID, creatorIsMe: poll.creatorMemberId == accountID, question: poll.question,
                               options: options, myOptionID: poll.myOptionId, open: poll.isOpen(), deadline: poll.deadlineAt?.value,
                               canVote: owner.canVote, canClose: owner.canClose)
+    }
+
+    /// "Signed out" ends the page, so it is said only when nobody is signed in any more, or another account is. The hourly
+    /// read approval can expire a moment before the next one is issued (also after a long time in the background): the
+    /// reader then says unauthorized for an account that is still signed in, and the page has to read again.
+    private func readFailure(_ error: Error, account captured: String) -> U3ChatLiveFailure {
+        let failure = Self.failure(error)
+        return failure == .signedOut && still(captured) ? .network : failure
     }
 
     private static func failure(_ error: Error) -> U3ChatLiveFailure {
