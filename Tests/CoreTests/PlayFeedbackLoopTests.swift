@@ -54,7 +54,7 @@ final class PlayFeedbackLoopTests: XCTestCase {
     }
 
     /// The moment keeps the event's own key, so a queued retry stays one event on the server.
-    func testMomentsCarryTheEventUnchangedAndUnknownNamesAreHeldBack() throws {
+    @MainActor func testMomentsCarryTheEventUnchangedAndUnknownNamesAreHeldBack() throws {
         let events = [PlayFeedbackLoop.issueEvent(ctx, choice: .notFound), PlayFeedbackLoop.playHide(ctx, msOnScreen: 1),
                       PlayFeedbackLoop.verdictWait(ctx, kind: "answer", waitedMs: 120_000, attempt: "a1"),
                       PlayFeedbackLoop.clientError(ctx, kind: "net_fail"), PlayFeedbackLoop.leave(ctx)].compactMap { $0 }
