@@ -93,7 +93,7 @@ struct LeadGroupStopView: View {
             Button(CheinCopy(zh: "全队停下", en: "Stop everyone").text(lang), role: .destructive) { send() }
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
         } message: {
-            Text(CheinCopy(zh: "\(store.total) 个人都会收到「原地等我」", en: "All \(store.total) get “Wait where you are”").text(lang))
+            Text(CheinCopy(zh: "「原地等我」会发给 \(store.total) 个人", en: "“Wait where you are” goes to \(store.total) people").text(lang))
         }
         .onAppear { if holding { progress = 0.55 } }
         .leadGroupKeepsAwake()
@@ -184,7 +184,7 @@ struct LeadGroupStopView: View {
         let text: String
         switch store.stop {
         case .ready, .sending:
-            text = CheinCopy(zh: "\(store.total) 个人都会收到「原地等我」", en: "All \(store.total) get “Wait where you are”").text(lang)
+            text = CheinCopy(zh: "「原地等我」会发给 \(store.total) 个人", en: "“Wait where you are” goes to \(store.total) people").text(lang)
         case .stopped(_, let recipients):
             text = recipients.map { n in
                 CheinCopy(zh: "「原地等我」已发给 \(n) 个人", en: "“Wait where you are” went to \(n) people").text(lang)
