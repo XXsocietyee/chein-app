@@ -205,8 +205,10 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     /// PLAY-3: MP 游玩工具 扫码到达 (`onScanArriveFromTools`, mode != 2). Opens the current stop, whose scan task
     /// owns the camera and the `api/play/checkin` write. nil hides the row (no single current stop).
     var openScanArrival: (() -> Void)? = nil
+    /// r17-L16 §7 「遇到问题」: category + one sentence to play feedback and a consult ticket. nil hides the row.
+    var openReportIssue: (() -> Void)? = nil
     var body: some View {
-        if showsChapters || showsEmergency || openScanArrival != nil {
+        if showsChapters || showsEmergency || openScanArrival != nil || openReportIssue != nil {
             Menu {
                 if let openScanArrival {
                     Button(action: openScanArrival) { Label("play.tools.scanArrive", systemImage: "qrcode.viewfinder") }
@@ -216,6 +218,10 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                 if showsChapters {
                     Button(action: openChapters) { Label("mpd.chapters.switch", systemImage: "book.pages") }
                         .accessibilityIdentifier("play.tools.chapters")
+                }
+                if let openReportIssue {
+                    Button(action: openReportIssue) { Label("play.issue.entry", systemImage: "exclamationmark.bubble") }
+                        .accessibilityIdentifier("play.tools.reportIssue")
                 }
                 if showsEmergency {
                     Button(role: .destructive, action: openEmergency) { Label("mpd.sos.title", systemImage: "exclamationmark.triangle.fill") }

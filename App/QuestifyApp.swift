@@ -580,6 +580,7 @@ struct SessionRootView: View {
         .modifier(SocialRoamCapabilityRoot(session: session)) // G4/G5 entries (mount-g45)
         .onAppear { MPNotificationTapRouter.shared.install(session) }
         .modifier(PassMarketPointsRootModifier(session: session))
+        .modifier(CityRetentionRootModifier(session: session))
         .modifier(NativeOriginalUnreadBadgeLifecycle(session: session))
         .environment(\.cityMerchantOperationsFactory, { session.makeCityMerchantOperationsController() })
         .environment(\.merchantLedgerInboxDestination, { AnyView(SessionMerchantLedgerInboxView(session: session, source: $0)) })

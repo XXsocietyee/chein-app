@@ -79,6 +79,7 @@ import SwiftUI
                     } label: {
                         Label("growth.title", systemImage: "chart.bar.xaxis")
                     }.accessibilityIdentifier("account.growthCenter")
+                    CityDailyLessonAccountLink() // r17-L16 城市日课: daily city question, weekly streak, festival calendar
                     ProfileAccountLinks(reader:session.profileReader, part: .collection)
                     NavigationLink { SessionObjectCardsView().cyPushedChrome()                     } label: {
                         Label { Text("objects.title") } icon: { AccountPublishMPRowIcon(MPAsset.FeatureIcon.object3d) } // MP album 藏品 object-3d.png

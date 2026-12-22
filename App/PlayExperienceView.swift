@@ -85,6 +85,11 @@ import MapKit
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.mpParity) private var mpParity
     @Environment(\.externalGameSession) private var externalGameSession
+    /// r17-L16: festival overlay, header clocks and 「遇到问题」 (nil outside the signed-in root), heads-up layer, crossfade.
+    @Environment(\.cityRetention) private var retention
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var headsUp = HeadsUpSafetyLayer(walkingReminderShown: HeadsUpReminderMemory.shown())
+    @State private var showReportIssue = false
     private func chapterTitle(_ name: String?) -> String {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? "—" : trimmed
@@ -131,6 +136,8 @@ import MapKit
                 }
             } else { CYEmptyState(systemImage: "questionmark.circle", "playMode.unavailable") }
         }
+        // r17-L16: story ↔ full-screen game crossfade; instant under Reduce Motion.
+        .animation(reduceMotion ? nil : .easeInOut(duration: StoryGameTransition.crossfadeSeconds), value: model.gameplayMode)
         .environment(\.questifyCast, castModel?.context)
         .privacySensitive()
         // P-049: the native r2 flows follow the system Light/Dark setting (player domain, system accent);
@@ -292,6 +299,7 @@ import MapKit
         }
         .onChange(of: model.hasCurrentMediaSnapshot) { _, current in if !current { invalidateShopNPC?() } }
         .modifier(PlayExperienceCastMounts(host: self))
+        .modifier(PlayRetentionLayer(model: model, speed: cityLocation.speed, headsUp: $headsUp, showReportIssue: $showReportIssue))
         .modifier(PlaySessionLocationHold(identity: model.identity, running: model.clock.phase == .running,
                                           currentIdentity: { [model] in model.identity }))
         .onChange(of: scenePhase) { _, next in
@@ -328,7 +336,7 @@ import MapKit
                                modeKey: model.gameplayMode == .freeExploration ? "playFree.title" : "mpd.mode.cityOrientation",
                                aiGenerated: themeFacts?.aiGenerated == true, coverURL: themeFacts?.coverURL) {
                 PlayThemeTitleCardMemory.markSeen(topicID)
-                withAnimation(CYMotion.standard) { titleCardTopic = nil }
+                withAnimation(reduceMotion ? nil : CYMotion.standard) { titleCardTopic = nil }
             }
             .cyThemeLook(themeFacts?.look)
             .transition(.opacity)
@@ -682,7 +690,8 @@ import MapKit
                 // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done), 紧急求助 always.
                 PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
-                              openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } })
+                              openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } },
+                              openReportIssue: retention == nil || model.snapshot == nil ? nil : { showReportIssue = true })
             }
     }
     private var playChannelScope: InGameChannelScope? {
@@ -718,6 +727,10 @@ import MapKit
     private var cityRunSheetBlocked: Bool {
         finishScreen || stageSettlement != nil || showEmergencyHelp || showChapterPicker || showRouteMap || showBackpack
             || selectedNode != nil || titleCardTopic != nil || castCover || showingCastRoster
+            || showReportIssue || headsUp.askingPassenger
+    }
+    private var cityPunchBinding: Binding<CityOrientationPunchTarget?> {
+        Binding(get: { headsUp.triggersPaused ? nil : cityPunchNode }, set: { cityPunchNode = $0 })
     }
     private var cityRunSheetBinding: Binding<Bool> {
         Binding(get: { cityRunSheet && !cityRunSheetBlocked }, set: { shown in if shown { cityRunSheet = true } })
@@ -772,7 +785,9 @@ import MapKit
             }
         }
         .environment(\.cityOrientationTeamsSink, { teams in cityTeams = teams })
-        .cySheet(item: $cityPunchNode) { target in
+        // r17-L16 heads-up layer: arrival punches stay closed while the passenger check pauses triggers.
+        .onChange(of: headsUp.triggersPaused) { _, _ in cityPunchNode = nil }
+        .cySheet(item: cityPunchBinding) { target in
             CityOrientationPunchSheet(
                 model: model, nodeID: target.id, location: cityLocation,
                 onOpenTask: { id in cityPunchNode = nil; selectedNode = id },
@@ -780,7 +795,7 @@ import MapKit
                 makeExternalMaps: makeExternalMaps, mapScope: mediaScope)
             .nativeR2SheetBackdropSource()
         }
-        .nativeR2SheetBackdrop(isPresented: cityPunchNode != nil)
+        .nativeR2SheetBackdrop(isPresented: cityPunchNode != nil && !headsUp.triggersPaused)
         // P-056: the hint ladder opens in place; the stop page is only for stops without a server ladder.
         .cySheet(item: $cityHintNode) { target in
             CityOrientationHintSheet(
