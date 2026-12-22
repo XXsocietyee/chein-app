@@ -185,7 +185,7 @@ struct TemplateEditorScreen: View {
                     ProgressView()
                 } else {
                     Button(action: publish) {
-                        L18Label(copy: live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布", en: "Publish"), style: .body, weight: .semibold)
+                        L18ConfirmLabel(copy: live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布", en: "Publish"))
                     }
                 }
             }

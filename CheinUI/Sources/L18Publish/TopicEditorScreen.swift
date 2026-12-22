@@ -441,7 +441,7 @@ struct TopicEditorScreen: View {
                 ProgressView()
             } else {
                 Button(action: finishEditing) {
-                    L18Label(copy: c("完成", "Done"), style: .body, weight: .semibold)
+                    L18ConfirmLabel(copy: c("完成", "Done"))
                 }
                 .disabled(busy != nil || live == "submitting")
             }

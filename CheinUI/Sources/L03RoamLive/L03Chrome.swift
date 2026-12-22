@@ -960,7 +960,7 @@ struct L03SheetHeader: View {
                         Button(action: close) {
                             Text(L03Text.done.text(lang))
                                 .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
+                                .foregroundStyle(l03ConfirmInk)
                         }
                     }
                 } else {
@@ -1275,4 +1275,11 @@ struct L03HaloTile: View {
             .padding(.bottom, CheinRadius.xs)
             .accessibilityHidden(true)
     }
+}
+
+/// iOS 26 draws a `.confirmationAction` toolbar button filled with the inherited tint, which is white on the player
+/// side (`cheinAccentTint`), so its label takes `primaryText` there and stays `textPrimary` below iOS 26.
+private var l03ConfirmInk: Color {
+    if #available(iOS 26.0, macOS 26.0, *) { return CheinColor.primaryText }
+    return CheinColor.textPrimary
 }

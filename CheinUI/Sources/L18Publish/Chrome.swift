@@ -67,6 +67,22 @@ struct L18Label: View {
     }
 }
 
+/// The label of a `.confirmationAction` toolbar button. iOS 26 fills that button with the inherited tint (white on the
+/// player side, black on the merchant side), so the label takes the side's `primaryText` there; below iOS 26 the
+/// button is plain text and keeps `textPrimary`, as `L18Label` does.
+struct L18ConfirmLabel: View {
+    var copy: CheinCopy
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            L18Label(copy: copy, style: .body, weight: .semibold, color: palette.primaryText)
+        } else {
+            L18Label(copy: copy, style: .body, weight: .semibold)
+        }
+    }
+}
+
 struct L18IconButton: View {
     @Environment(\.cheinLang) private var lang
     var system: String
