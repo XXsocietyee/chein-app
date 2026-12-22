@@ -57,6 +57,14 @@ import CoreLocation
         XCTAssertGreaterThanOrEqual(kraft.a.relativeLuminance, 0.036)
     }
 
+    /// r17-L20: the accent set as small text reads on the card as well as on the ground.
+    func testReadableAccentReadsOnTheCard() {
+        for look in allLooks {
+            let c = look.colors
+            XCTAssertGreaterThanOrEqual(c.readableAccent.contrastRatio(against: c.card), 4.5, "\(look.style.rawValue)/\(look.palette.rawValue)")
+        }
+    }
+
     /// r17-L32: 牛皮纸 carries dark ink on a mid-tone ground, so system controls go light with it.
     func testColorSchemeFollowsTheInk() {
         XCTAssertEqual(CYThemeLook(style: .paper, palette: .blue).colorScheme, .light)

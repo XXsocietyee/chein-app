@@ -37,7 +37,7 @@ struct ProjectEditLookPreview: View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Text(verbatim: copy.kick)
                 .cyText(.caption)
-                .foregroundStyle(colors.a.swiftUIColor)
+                .foregroundStyle(colors.readableAccent.swiftUIColor)
             Text(verbatim: copy.title)
                 .cyText(.pageTitle)
                 .cyLookTitle()
