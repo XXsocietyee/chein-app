@@ -29,6 +29,8 @@ import Observation
     var restoringDestination: WalkingSavedDestination? = nil
     var powerPolicy = WalkingNavigationRefreshPolicy()
     var readLowPowerMode: () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled }
+    /// r17-L10 route voice + cast moments for a story stop; composition supplies it (nil = unchanged screen).
+    var corridor: CorridorVoiceController? = nil
 
     var body: some View {
         GeometryReader { geometry in
@@ -104,6 +106,7 @@ import Observation
             model?.setForeground(value == .active)
         }
         .onDisappear { restoreReadGate.disappear(); cameraGate.invalidate(); showsSteps = false; model?.pause(); synchronizeCamera() }
+        .modifier(OptionalCorridorVoice(controller: corridor, navigating: model != nil))
     }
 
     private func restoreSavedDestination(_ offered: UUID?) {
