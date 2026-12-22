@@ -41,7 +41,7 @@ jobs:
         if: failure()
         run: |
           grep -oE "(App|CheinUI|Core)/[^ ]*: error: .*" app.log | sort -u | head -200 || true
-      - name: Native-rules and default-styling ratchets (counts only go down)
+      - name: Native-rules and default-styling ratchets (counts only go down), English copy, contrast, safety writes
         # Runs after the build even when it fails, so a lane sees compile errors and ratchet regressions together.
         # A PR that lowers counts re-writes the baseline(s) in the same PR (--write-baseline), never raises them.
         if: ${{ !cancelled() }}
@@ -51,4 +51,8 @@ jobs:
             --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
           python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
             --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_english_copy.py || status=1
+          python3 -B tools/check_en_strings.py > en-strings.log || { tail -20 en-strings.log; status=1; }
+          python3 Tests/ContractChecks/test_chein_palette_contrast.py || status=1
+          python3 Tests/ContractChecks/test_safety_writes_not_swallowed.py || status=1
           exit $status

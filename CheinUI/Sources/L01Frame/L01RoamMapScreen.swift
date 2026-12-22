@@ -115,7 +115,8 @@ struct L01RoamMapScreen: View {
                     .foregroundStyle(L01RoamWalkTone.ink)
                 L01Text(CheinCopy(zh: "输入地址", en: "Enter an address"))
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.placeholder)
+                    // The pill is white on the dark player side, so it takes the light palette's placeholder.
+                    .foregroundStyle(CheinPalette.merchant.placeholder)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "line.3.horizontal.decrease")

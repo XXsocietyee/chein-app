@@ -386,7 +386,8 @@ struct ClubMembersPage: View {
     }
 
     private func report(_ person: L08Person, reason: String) {
-        guard let data, let clubID else { return session.say(L08Strings.reported) }
+        guard let data else { return session.say(L08Strings.reported) }
+        guard let clubID else { return session.say(L08MembersCopy.writeFailed(.notSent(message: nil))) }
         Task { @MainActor in
             let result: L08WriteResult = await data.reportMember(clubID: clubID, memberID: person.id, reason: reason)
             session.say(result == .done ? L08Strings.reported : L08MembersCopy.writeFailed(result))

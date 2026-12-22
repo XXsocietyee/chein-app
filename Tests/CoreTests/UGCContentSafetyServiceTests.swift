@@ -469,6 +469,30 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         XCTAssertEqual(fake.cursors, [0, 0, 0])
     }
 
+    func testAFailedBlockOrUnblockKeepsThePreviousState() async throws {
+        let (name, storeDefaults) = try defaults()
+        defer { storeDefaults.removePersistentDomain(forName: name) }
+        let store = UGCBlockedUsersStore(defaults: storeDefaults)
+        store.configureScope(accountID: 7, realm: "r")
+        let refusing = try service(UGCRecordingTransport("{}", status: 500))
+        let confirming = try service(UGCRecordingTransport(#"{"code":200}"#))
+
+        do {
+            try await store.block(memberID: 42, authorName: "Spammer", token: token, service: refusing)
+            XCTFail("a refused block must throw")
+        } catch {}
+        XCTAssertFalse(store.isBlocked(memberID: 42, authorName: "Spammer"))
+
+        try await store.block(memberID: 42, authorName: "Spammer", token: token, service: confirming)
+        XCTAssertTrue(store.isBlocked(memberID: 42))
+        do {
+            try await store.unblock(memberID: 42, authorName: "Spammer", token: token, service: refusing)
+            XCTFail("a refused unblock must throw")
+        } catch {}
+        XCTAssertTrue(store.isBlocked(memberID: 42))
+        XCTAssertTrue(store.isBlocked(memberID: nil, authorName: "Spammer"))
+    }
+
     func testBlockedAuthorsDropOutOfFeedsChatsAndComments() async throws {
         let (name, storeDefaults) = try defaults()
         defer { storeDefaults.removePersistentDomain(forName: name) }

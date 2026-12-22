@@ -46,7 +46,7 @@ extension L12Copy {
     static let leftLabel = CheinCopy(zh: "剩余", en: "Left")
     static let dayUnit = CheinCopy(zh: "天", en: "d")
     static let guestLabel = CheinCopy(zh: "可带同行", en: "Guest")
-    static let personUnit = CheinCopy(zh: "人", en: "")
+    static let personUnit = CheinCopy(zh: "人", en: "person")
 
     // market-library
     static let needsPass = CheinCopy(zh: "需通行证", en: "Needs a pass")

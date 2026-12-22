@@ -1145,7 +1145,11 @@ struct PostDetailView: View {
 
     private func blockAuthor() {
         guard let safety = CheinSafety.data else {
-            session.toast("已屏蔽", "Blocked")
+            if livePost == nil {
+                session.toast("已屏蔽", "Blocked")
+            } else {
+                session.toast("这里暂时还不能屏蔽", "Blocking isn't available here yet", haptic: .warning)
+            }
             return
         }
         guard let item = livePost, let member = Self.memberID(item.authorID) else {

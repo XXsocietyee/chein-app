@@ -2982,8 +2982,8 @@ struct ClubDetailPage: View {
 
     /// Sample clubs keep the prototype toast; a live club reports through the server or says why it can't.
     private func liveReport(_ target: CheinReportTarget?, note: String) {
-        guard live != nil, let safety = CheinSafety.data else { return session.say(L08Strings.reported) }
-        guard let target else {
+        guard live != nil else { return session.say(L08Strings.reported) }
+        guard let target, let safety = CheinSafety.data else {
             return session.say(CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
         }
         Task { @MainActor in
@@ -3002,7 +3002,9 @@ struct ClubDetailPage: View {
             cancelTitle: L08Strings.cancel,
             destructive: true,
             onConfirm: {
-                guard let safety = CheinSafety.data else { return }
+                guard let safety = CheinSafety.data else {
+                    return session.say(CheinCopy(zh: "这里暂时还不能拉黑", en: "Blocking isn't available here yet"))
+                }
                 Task { @MainActor in
                     let result = await safety.block(memberID: memberID, name: name.zh)
                     if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden.")) }

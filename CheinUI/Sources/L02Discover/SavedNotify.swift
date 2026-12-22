@@ -833,8 +833,12 @@ struct L02Notifications: View {
 
     /// 免打扰: live rows mute the conversation through the app; the prototype only shows the toast.
     private func mute(_ id: String) {
-        guard let data = L02SocialLive.data, let item = session.notices.first(where: { $0.id == id }) else {
+        guard let data = L02SocialLive.data else {
             session.say(L02SNCopy.muted, lang)
+            return
+        }
+        guard let item = session.notices.first(where: { $0.id == id }) else {
+            session.say(writeFailure(.failed(message: "")), lang)
             return
         }
         Task { @MainActor in

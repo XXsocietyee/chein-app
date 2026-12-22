@@ -1691,6 +1691,7 @@ struct TopicXcxMoreMenu: View {
     @State private var showSupport = false
     @State private var feedbackMessage: String?
     @State private var showFeedback = false
+    @State private var blockFailure: UGCBlockFailure?
 
     private var reportTarget: UGCReportPresentationTarget {
         UGCReportPresentationTarget(
@@ -1835,38 +1836,20 @@ struct TopicXcxMoreMenu: View {
             headline: String(localized: LocalizedStringResource("ugc.safety.sheet.title", table: "UGCSafety", locale: locale)),
             subtitle: feedbackMessage.map { String(localized: LocalizedStringResource(String.LocalizationValue($0), table: "UGCSafety", locale: locale)) }
         )
+        .ugcBlockFailureAlert($blockFailure) { failed in Task { await toggleBlock(unblock: failed.unblock) } }
     }
 
     private func toggleBlock(unblock: Bool) async {
-        guard let safety else {
-            feedbackMessage = "ugc.safety.error.signedOut"
-            showFeedback = true
-            return
-        }
-        do {
-            if unblock {
-                try await safety.unblockUser(
-                    memberID: reportTarget.authorMemberID,
-                    authorName: reportTarget.authorName,
-                    clubID: reportTarget.clubID
-                )
-                feedbackMessage = "ugc.safety.unblock.done"
-            } else {
-                try await safety.blockUser(
-                    memberID: reportTarget.authorMemberID,
-                    authorName: reportTarget.authorName,
-                    clubID: reportTarget.clubID
-                )
-                feedbackMessage = "ugc.safety.block.done"
-            }
-            showFeedback = true
-        } catch UGCContentSafetyError.signedOut {
-            feedbackMessage = "ugc.safety.error.signedOut"
-            showFeedback = true
-        } catch {
-            feedbackMessage = "ugc.safety.error.submitFailed"
-            showFeedback = true
-        }
+        blockFailure = await UGCSafetyContext.setBlocked(
+            !unblock,
+            with: safety,
+            memberID: reportTarget.authorMemberID,
+            authorName: reportTarget.authorName,
+            clubID: reportTarget.clubID
+        )
+        guard blockFailure == nil else { return }
+        feedbackMessage = unblock ? "ugc.safety.unblock.done" : "ugc.safety.block.done"
+        showFeedback = true
     }
 }
 

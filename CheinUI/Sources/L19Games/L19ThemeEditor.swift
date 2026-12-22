@@ -612,8 +612,8 @@ enum L19EditorSample {
 红砖院墙上并排贴着三张手绘寻猫启事，浆糊还没干透，边角被风掀起来又落下去。身后陕西…
 """,
             en: """
-两点差三分，你在 Yongjia Road 和 Shaanxi South Road 的路口，被一面墙拦住了。
-红砖院墙上并排贴着三张手绘寻猫启事，浆糊还没干透，边角被风掀起来又落下去。身后陕西…
+At 2:57 PM, at the corner of Yongjia Road and Shaanxi South Road, a wall stops you.
+Three hand-drawn lost-cat posters hang side by side on the red brick, the paste still wet, their corners lifting in the wind. Behind you, Shaanxi…
 """
         ),
         "9913301": CheinCopy(
@@ -623,9 +623,9 @@ enum L19EditorSample {
 我站在解放北路80号街对面的开…
 """,
             en: """
-Tianjin 解放北路的晨光斜照在厚重的花岗岩柱廊上。从80号一路向东南望去，一栋栋百年老银行像沉默的石匣一字排开。
+Morning light slants across the heavy granite colonnades of Jiefang North Road in Tianjin. From No. 80 looking southeast, century-old banks line up like silent stone boxes.
 
-我站在解放北路80号街对面的开…
+I stand across the street from No. 80 Jiefang North Road…
 """
         ),
         "9913601": CheinCopy(
@@ -634,8 +634,8 @@ Tianjin 解放北路的晨光斜照在厚重的花岗岩柱廊上。从80号一�
 我伸手进去，指尖先碰见一层微凉泛黄的棉纸——七张没贴邮票、没盖邮戳的…
 """,
             en: """
-「嗒」的一声，螺丝刀撬开第三道锈扣，那只退役绿漆信筒的内胆终于松动了。
-我伸手进去，指尖先碰见一层微凉泛黄的棉纸——七张没贴 Stamps 、没盖邮戳的…
+With a click, the screwdriver pries open the third rusted clasp, and the lining of the retired green mailbox finally comes loose.
+I reach in, and my fingertips first meet a layer of cool, yellowed tissue: seven letters with no stamps and no postmarks…
 """
         ),
         "9914001": CheinCopy(
@@ -644,8 +644,8 @@ Tianjin 解放北路的晨光斜照在厚重的花岗岩柱廊上。从80号一�
 母亲利落地把画卷起…
 """,
             en: """
-爷爷走后的第一个秋天，我陪母亲回老屋收拾旧物。抽屉最底下压着一幅没有署名的长卷：街巷、古井、一座山，右下角却空着一整块。
-母亲利落地把画卷起…
+The first autumn after Grandpa passed away, I went with my mother to clear out the old house. At the bottom of a drawer lay an unsigned scroll: streets, an old well, a mountain, and a whole patch left blank in the lower right corner.
+My mother briskly rolled it up…
 """
         ),
         "9914301": CheinCopy(
@@ -655,9 +655,9 @@ Tianjin 解放北路的晨光斜照在厚重的花岗岩柱廊上。从80号一�
 外公的怀表，我送…
 """,
             en: """
-Evening 六点半， Phone 在 Pocket 里震了一下。
-是「罗准旧物维修室」的 Customers 群：“您送修的怀表已修好，请今晚到武夷路155号外侧取件。”
-外公的怀表，我送…
+At half past six in the evening, my phone buzzes in my pocket.
+It's the customer group of Luo Zhun's repair shop: “The pocket watch you sent in is ready. Please collect it tonight outside No. 155 Wuyi Road.”
+Grandpa's pocket watch, the one I…
 """
         ),
     ]

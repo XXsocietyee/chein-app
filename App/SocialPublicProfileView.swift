@@ -31,7 +31,7 @@ import SwiftUI
     @Environment(\.ugcSafetyContext) private var profileSafety
     @State private var confirmProfileBlock = false
     @State private var profileBlockRevision = 0
-    @State private var profileBlockFailed = false
+    @State private var profileBlockFailure: UGCBlockFailure?
     private enum Tab: String, CaseIterable { case mine, posts, achievements, about }
     @State private var authorPosts = ProfileAuthorPostsRefreshController()
     @State private var pullRefreshToken = 0
@@ -529,11 +529,8 @@ import SwiftUI
         } message: {
             Text(String(localized: LocalizedStringResource("ugc.safety.block.confirmMessage", table: "UGCSafety", locale: locale)))
         }
-        .alert(String(localized: LocalizedStringResource("ugc.safety.sheet.title", table: "UGCSafety", locale: locale)),
-               isPresented: $profileBlockFailed) {
-            Button(String(localized: LocalizedStringResource("ugc.safety.block.cancel", table: "UGCSafety", locale: locale)), role: .cancel) {}
-        } message: {
-            Text(String(localized: LocalizedStringResource("ugc.safety.error.submitFailed", table: "UGCSafety", locale: locale)))
+        .ugcBlockFailureAlert($profileBlockFailure) { failed in
+            Task { await setProfileBlocked(!failed.unblock, profile: profile) }
         }
         .buttonStyle(.cyPressable)
         .accessibilityLabel(Text("pp8.userinfo.more"))
@@ -542,16 +539,10 @@ import SwiftUI
     /// The server write first; the menu flips only after it is confirmed (a failure says so).
     private func setProfileBlocked(_ blocked: Bool, profile: SocialPublicProfile) async {
         guard let profileSafety else { return }
-        do {
-            if blocked {
-                try await profileSafety.blockUser(memberID: profile.id, authorName: profile.nickname)
-            } else {
-                try await profileSafety.unblockUser(memberID: profile.id, authorName: profile.nickname)
-            }
-            profileBlockRevision += 1
-        } catch {
-            profileBlockFailed = true
-        }
+        profileBlockFailure = await UGCSafetyContext.setBlocked(
+            blocked, with: profileSafety, memberID: profile.id, authorName: profile.nickname
+        )
+        if profileBlockFailure == nil { profileBlockRevision += 1 }
     }
     private func isOtherProfile(_ profile: SocialPublicProfile) -> Bool {
         reader.identity.accountID != profile.id

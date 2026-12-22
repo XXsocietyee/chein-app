@@ -80,6 +80,7 @@ struct ProfileOrderTeamSeatClubSection: View {
     @EnvironmentObject private var session: AppSession
     @Environment(\.mpParity) private var bindings
     @State private var followed = false
+    @State private var followFailed = false
 
     var body: some View {
         Group {
@@ -132,6 +133,7 @@ struct ProfileOrderTeamSeatClubSection: View {
                     if let leader = club.leaderMemberID, leader > 0, !followed {
                         Button("orderDetail.club.follow") { Task { await follow(leader) } }
                             .accessibilityIdentifier("profile.order.follow")
+                        if followFailed { Text("exploreRevisit.followFailed").font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -167,10 +169,10 @@ struct ProfileOrderTeamSeatClubSection: View {
     }
 
     private func follow(_ memberID: Int) async {
-        guard let base = session.currentRuntimeDependencyContext?.baseURL else { return }
+        guard let base = session.currentRuntimeDependencyContext?.baseURL else { followFailed = true; return }
         let service = MemberRound2Service(baseURL: base, token: { [weak session] in session?.token }, transport: session.runtimeHTTPTransport)
         let reply = await service.followClubOwner(memberID: memberID)
-        if case .ok = reply { followed = true }
+        if case .ok = reply { followed = true; followFailed = false } else { followFailed = true }
     }
 }
 

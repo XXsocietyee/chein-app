@@ -182,13 +182,13 @@ struct L19GameShell: View {
     }
 
     private func hintNav() {
-        let hint = islandLive?.hint ?? "沿路线继续"
-        model.report(CheinCopy(zh: hint, en: hint))
+        let hint = islandLive?.hint
+        model.report(CheinCopy(zh: hint ?? "沿路线继续", en: hint ?? "Follow the route"))
     }
 
     private func openNav() {
         if reviewPhase != nil { return }
-        model.report(CheinCopy(zh: "导航", en: "导航"))
+        model.report(CheinCopy(zh: "导航", en: "Navigation"))
     }
 
     /// Without the bundled game file, show the play platform's card art for that mode
