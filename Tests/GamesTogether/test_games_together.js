@@ -9,7 +9,8 @@
 // The order (CheinUI/Sources/L19Games/L19GameShell.swift, L19WebBox.makeUIView and configuration):
 //   document start: embedded class, vibrate shim (cheinHaptic), nav bridge (cheinNav), wx.openLocation shim
 //   (cheinMaps, orienteering only, L19GameMapsRelay.attach), pause script (L19GameKeeper.adopt)
-//   document end:   picture script (cheinPicture, L19GamePictureRelay.attach)
+//   document end:   picture script (cheinPicture, L19GamePictureRelay.attach), then the G7 finish watcher
+//                   (cheinGameEnd, Mist and Orienteering only, L19GameCounter.attach)
 // The first check reads the Swift sources and fails if that order or an injection time changes.
 // Not the same as WKWebView: three.js is served for the page's own <script src> instead of being injected as a user
 // script, and "document end" is DOMContentLoaded of the page.
@@ -62,17 +63,18 @@ const MAPS = swiftString('L19GameMaps.swift', 'public enum L19GameMaps', 'shim',
   { nameLimit: Number(/static let nameLimit = (\d+)/.exec(swift('L19GameMaps.swift'))[1]) });
 const KEEP = h.keepScript();
 const PICTURE = rawSwiftString('L19GamePicture.swift', 'page');
+const FINISH = rawSwiftString('L19GameCount.swift', 'page');
 
-/// What the app adds for one page id (L19GamePicture.game, L19GameMaps.applies, L19GameKeep.pages).
+/// What the app adds for one page id (L19GamePicture.game, L19GameMaps.applies, L19GameKeep.pages, L19GameCount.script).
 const GAMES = {
-  monopoly: { file: 'monopoly.html', picture: 'monopoly', maps: false },
-  'city-fog': { file: 'mist.html', picture: 'mist', maps: false },
-  orienteering: { file: 'world/index.html', picture: 'world', maps: true },
+  monopoly: { file: 'monopoly.html', picture: 'monopoly', maps: false, finish: null },
+  'city-fog': { file: 'mist.html', picture: 'mist', maps: false, finish: 'mist' },
+  orienteering: { file: 'world/index.html', picture: 'world', maps: true, finish: 'world' },
 };
 
 function scripts(pageID) {
   const g = GAMES[pageID];
-  const channels = ['cheinHaptic', 'cheinNav', 'cheinPicture'].concat(g.maps ? ['cheinMaps'] : []);
+  const channels = ['cheinHaptic', 'cheinNav', 'cheinPicture'].concat(g.maps ? ['cheinMaps'] : [], g.finish ? ['cheinGameEnd'] : []);
   const stub = `window.__posts = []; window.webkit = { messageHandlers: {} };
     ${JSON.stringify(channels)}.forEach(function (name) {
       window.webkit.messageHandlers[name] = { postMessage: function (m) {
@@ -84,7 +86,7 @@ function scripts(pageID) {
     var o = new MutationObserver(function () { if (document.documentElement) { o.disconnect(); add(); } });
     o.observe(document, { childList: true }); })();`;
   const start = [stub, embedded, HAPTIC, NAV].concat(g.maps ? [MAPS] : []).concat([KEEP]);
-  const end = [PICTURE + "('" + g.picture + "');"];
+  const end = [PICTURE + "('" + g.picture + "');"].concat(g.finish ? [FINISH + "('" + g.finish + "');"] : []);
   const atEnd = `document.addEventListener('DOMContentLoaded', function () {
     ${end.map(s => '(function () {\n' + s + '\n})();').join('\n')}
   });`;
@@ -323,7 +325,8 @@ async function withGame(browser, pageID, body) {
     const config = shell.slice(shell.indexOf('static func configuration(relay:'));
     const order = (text, marks) => marks.map(t => { const i = text.indexOf(t); assert.ok(i >= 0, t + ' not found'); return i; })
       .forEach((i, n, all) => { if (n) assert.ok(i > all[n - 1], marks[n] + ' comes after ' + marks[n - 1]); });
-    order(config, ['addUserScript(embedded)', 'addUserScript(vibrate)', 'addUserScript(bridge)', 'relay.picture?.attach(to: configuration)']);
+    order(config, ['addUserScript(embedded)', 'addUserScript(vibrate)', 'addUserScript(bridge)', 'relay.picture?.attach(to: configuration)',
+      'relay.counter?.attach(to: configuration)']);
     for (const name of ['embedded', 'vibrate', 'bridge']) {
       assert.ok(new RegExp('let ' + name + ' = WKUserScript\\([\\s\\S]*?injectionTime: \\.atDocumentStart').test(config), name + ' at document start');
     }
@@ -332,6 +335,10 @@ async function withGame(browser, pageID, body) {
     assert.ok(/addUserScript\(WKUserScript\(source: L19GameMaps\.shim, injectionTime: \.atDocumentStart/.test(swift('L19GameMaps.swift')), 'maps at document start');
     assert.ok(/WKUserScript\(source: script, injectionTime: \.atDocumentStart/.test(swift('L19GamePause.swift')), 'pause at document start');
     assert.ok(/source: source, injectionTime: \.atDocumentEnd/.test(swift('L19GamePicture.swift')), 'picture at document end');
+    assert.ok(/source: source, injectionTime: \.atDocumentEnd/.test(swift('L19GameCount.swift')), 'finish watcher at document end');
+    const count = swift('L19GameCount.swift');
+    assert.ok(/case "mist": return page \+ "\('mist'\);"/.test(count) && /case "orienteering": return page \+ "\('world'\);"/.test(count)
+      && /default: return nil/.test(count.slice(count.indexOf('static func script(game:'))), 'watcher for Mist and Orienteering only');
   });
 
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -342,7 +349,8 @@ async function withGame(browser, pageID, body) {
         await withGame(browser, id, async (page, g) => {
           const on = await page.evaluate(() => ({ keep: !!window.__cheinKeep, picture: !!window.__cheinPicture,
             embedded: document.documentElement.classList.contains('embedded'), wx: typeof window.wx }));
-          assert.deepStrictEqual(on, { keep: true, picture: true, embedded: true, wx: GAMES[id].maps ? 'object' : 'undefined' });
+          on.finish = await page.evaluate(() => window.__cheinGameEnd === true);
+          assert.deepStrictEqual(on, { keep: true, picture: true, embedded: true, wx: GAMES[id].maps ? 'object' : 'undefined', finish: !!GAMES[id].finish });
           assert.deepStrictEqual(g.errors, []);
         });
       });
@@ -455,6 +463,90 @@ async function withGame(browser, pageID, body) {
         await quietWhilePaused(page);
         await oneMapMessage(page, button);
         assert.ok(!(await page.evaluate(() => document.body.innerText)).includes('将打开地图 App'), 'no demo notice');
+        assert.deepStrictEqual(g.errors, []);
+      });
+    });
+
+    // ---- G7 finish watcher ----
+    const ends = page => posts(page, 'cheinGameEnd');
+    await check('monopoly: no finish watcher and no end message, also after a share', async () => {
+      await withGame(browser, 'monopoly', async (page, g) => {
+        await monopolyShop(page);
+        await onePicture(page, MONOPOLY_SHARE, MONOPOLY);
+        assert.strictEqual(await page.evaluate(() => typeof window.__cheinGameEnd), 'undefined');
+        assert.deepStrictEqual(await ends(page), []);
+        assert.deepStrictEqual(g.errors, []);
+      });
+    });
+    await check('mist: the walk result posts exactly one end; a second walk posts a second one; nothing while paused', async () => {
+      await withGame(browser, 'city-fog', async (page, g) => {
+        assert.deepStrictEqual(await ends(page), [], 'nothing at load');
+        await mistResult(page);
+        assert.deepStrictEqual(await ends(page), ['end'], 'one fixed message for the walk result');
+        await onePicture(page, MIST_SHARE, MIST);
+        await quietWhilePaused(page);
+        await page.locator('#phone .mset [data-a="home"]').click();
+        await page.waitForTimeout(1200);
+        assert.deepStrictEqual(await ends(page), ['end'], 'share, pause and back to the passport post no end');
+        await mistResult(page);
+        assert.deepStrictEqual(await ends(page), ['end', 'end'], 'the second walk is a second end');
+        assert.deepStrictEqual(g.errors, []);
+      });
+    });
+    await check('mist: a pause during a walk posts no end; the end of that walk after resume posts one', async () => {
+      await withGame(browser, 'city-fog', async (page, g) => {
+        await page.locator('#phone [data-a="go"]').click();
+        await page.waitForTimeout(2500);
+        // endWalk() is the game's own function (the hold on the centre button ends in it); paused, nothing runs.
+        await page.evaluate(PAUSE);
+        await page.waitForTimeout(800);
+        assert.deepStrictEqual(await ends(page), []);
+        await page.evaluate(RESUME);
+        const c = await page.locator('#centre').boundingBox();
+        await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(3500);
+        await page.mouse.up();
+        await page.waitForTimeout(2500);
+        assert.deepStrictEqual(await ends(page), ['end']);
+        assert.deepStrictEqual(g.errors, []);
+      });
+    });
+    await check('orienteering: the finale posts exactly one end per run; the souvenir still saves; nothing while paused', async () => {
+      await withGame(browser, 'orienteering', async (page, g) => {
+        assert.deepStrictEqual(await ends(page), [], 'nothing at load or at the route start');
+        await worldSouvenir(page);
+        assert.deepStrictEqual(await ends(page), ['end'], 'one fixed message for the finale');
+        assert.strictEqual(await page.$$eval('.sc__card', n => n.length), 1, 'the game still shows its souvenir card');
+        await page.evaluate(() => finale());
+        await page.waitForTimeout(1500);
+        assert.deepStrictEqual(await ends(page), ['end'], 'the same run counts once');
+        await quietWhilePaused(page);
+        await onePicture(page, WORLD_SAVE, WORLD, { text: '存到相册' });
+        assert.deepStrictEqual(await ends(page), ['end']);
+        // 再走一条线 and a new route: a new run, a new end.
+        await page.locator('.sc__acts button', { hasText: '再走一条线' }).first().click();
+        await page.waitForTimeout(1500);
+        await worldSouvenir(page);
+        assert.deepStrictEqual(await ends(page), ['end', 'end'], 'the next run counts again');
+        assert.deepStrictEqual(g.errors, []);
+      });
+    });
+    await check('orienteering: the Christmas hunt\'s ending posts one end, once per run', async () => {
+      await withGame(browser, 'orienteering', async (page, g) => {
+        await page.evaluate(() => { const c = XM.trees.cities[0]; xmStart(c, c.routes[0]); });
+        await page.waitForTimeout(2500);
+        await page.locator('button', { hasText: '开始阅读' }).click();
+        await page.waitForTimeout(2500);
+        assert.deepStrictEqual(await ends(page), []);
+        await page.evaluate(() => finale());
+        await page.waitForTimeout(6000);
+        assert.deepStrictEqual(await ends(page), ['end']);
+        // The game's own Christmas ending ran (it sets S._xfin and then waits for the player on its baubles).
+        assert.strictEqual(await page.evaluate(() => S && S._xfin === true), true, 'the game ran its Christmas ending');
+        await page.evaluate(() => finale());
+        await page.waitForTimeout(800);
+        assert.deepStrictEqual(await ends(page), ['end'], 'the same run counts once');
         assert.deepStrictEqual(g.errors, []);
       });
     });
