@@ -354,13 +354,16 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         reported = false
+        started?.end()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
         fail(error)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
         fail(error)
     }
 
@@ -384,18 +387,6 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
             values = []
         }
         if let haptic = L19GameHaptic.haptic(for: values) { play(haptic) }
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        started?.end()
-    }
-
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        started?.end(record: false)
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        started?.end(record: false)
     }
 }
 
