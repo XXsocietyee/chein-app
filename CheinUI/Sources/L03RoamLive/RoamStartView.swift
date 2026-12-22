@@ -15,7 +15,6 @@ struct RoamStartPage: View {
     @State private var notify = true
     @State private var background = false
     @State private var sheet: StartSheet?
-    @State private var starting = false
     @State private var applied = false
     /// Live route choices: 自由漫游 + official routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveChoices: [L03StartChoice]?
@@ -70,8 +69,9 @@ struct RoamStartPage: View {
             mode = "signed-out"
             return
         }
-        mode = "loading"
-        let result: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
+        // O1-1224: a warm list (prefetched at launch) opens straight on the form, no skeleton.
+        if L03StartPrefetch.warm == nil { mode = "loading" }
+        let result: CheinLoad<[L03LiveRoute]> = await L03StartPrefetch.routes()
         var rows: [L03StartChoice] = [L03StartLive.free]
         if case .loaded(let routes) = result {
             let picks = routes.filter { !$0.isTopic }
@@ -179,24 +179,9 @@ struct RoamStartPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Group {
-                if starting {
-                    ProgressView()
-                        .tint(CheinColor.primaryText)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                        .accessibilityLabel(L03Text.loading.text(lang))
-                        .transition(.opacity)
-                } else {
-                    L03IconButton(title: L03Text.start.text(lang), symbol: "play.fill", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
-                        withAnimation(CheinMotion.glass) { starting = true }
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(700))
-                            starting = false
-                            chrome.go(CheinLink.to("roam-session"))
-                        }
-                    }
-                }
+            L03IconButton(title: L03Text.start.text(lang), symbol: "play.fill", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
+                // O1-1224: start at once (was a scripted 0.7 s spinner); the walk screen's own map load is the only wait.
+                chrome.go(CheinLink.to("roam-session"))
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
