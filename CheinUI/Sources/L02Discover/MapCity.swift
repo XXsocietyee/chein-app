@@ -107,6 +107,7 @@ struct L02SearchMap: View {
         .animation(CheinMotion.pop, value: askLocation)
         .l02Screen()
         .cheinHaptic(.selection, trigger: layerTaps)
+        .u3SearchArea(pan: pan, ready: !mode.isEmpty && live != "loading", legacyButton: $showArea) { await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)); return live == "error" || live == "offline" ? .failed : points.isEmpty ? .empty : .found(points.count) }
         .onAppear {
             if mode.isEmpty { mode = isLive ? "loading" : state }
             listID = mapPoints.first?.id

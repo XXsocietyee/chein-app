@@ -13,6 +13,7 @@ enum L06MessagesContract {
         "channel-create",
         "channel-chat",
         "channel-info",
+        "chat-photos",
         "post-detail",
         "post-compose"
     ]

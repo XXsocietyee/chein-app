@@ -254,6 +254,7 @@ public struct CheinAppRoot: View {
         if let destination {
             shell
                 .cheinCurrentAccount(account)
+                .u3PushAskHost(account: account?.id)
                 .environment(\.cheinOpenRequest, open)
                 .environment(\.cheinSessionPage, { path in
                     AnyView(CheinSessionDestination(path: path, content: destination(path)))

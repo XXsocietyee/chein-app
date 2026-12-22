@@ -16,6 +16,7 @@ public enum L06Messages {
         CheinPageSpec(id: "channel-create", title: "新建群聊", states: ["normal", "empty", "submitting", "success", "failed", "signed-out"]),
         CheinPageSpec(id: "channel-chat", title: "频道", states: ["normal", "loading", "empty", "error", "muted", "readonly", "banned", "not-member", "ended", "failed", "offline", "keyboard", "voice", "signed-out"]),
         CheinPageSpec(id: "channel-info", title: "频道信息", states: ["normal", "owner", "admin", "small-group", "loading", "error", "no-permission", "signed-out"]),
+        CheinPageSpec(id: "chat-photos", title: "照片", states: ["normal", "one", "viewer", "saving", "saved", "save-denied", "empty", "loading", "error", "offline", "local"]),
         CheinPageSpec(id: "post-detail", title: "帖文", states: ["normal", "no-media", "long-value", "loading", "error", "gone", "missing", "closed", "empty", "comments-empty", "comments-error", "signed-out"]),
         CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"])
     ]
@@ -205,6 +206,7 @@ private struct L06RouteStack: View {
     private func destination(_ route: L06Route) -> some View {
         switch route.pageID {
         case "im-list": IMListView(state: route.state, params: route.params)
+        case "im-chat" where route.params["conversation"] == nil: U3ChannelChatView(kind: .direct, route: route)
         case "im-chat":
             // A live conversation from im-list opens the session's own chat for that conversation id;
             // never the prototype chat seeded with sample messages.
@@ -221,12 +223,14 @@ private struct L06RouteStack: View {
                 L06ChatView(kind: .direct, route: route)
             }
         case "im-new": U3ImNewPage(state: route.state)
+        case "channel-chat": U3ChannelChatView(kind: .room, route: route)
         case "im-requests": U3ImRequestsPage(state: route.state, params: route.params)
         case "friend-profile": FriendProfileView(state: route.state)
         case "blocked-users": BlockedUsersView(state: route.state)
         case "social-privacy": SocialPrivacyView()
         case "channel-create": ChannelCreateView(state: route.state)
         case "channel-info": U3ChannelInfoView(state: route.state)
+        case "chat-photos": U3ChatPhotosView(route: route)
         case "channel-chat": L06ChatView(kind: .room, route: route)
         case "post-detail": PostDetailView(state: route.state, context: route.params)
         case "post-compose": PostComposeView(route: route)

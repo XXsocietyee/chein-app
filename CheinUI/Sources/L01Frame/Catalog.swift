@@ -17,6 +17,7 @@ public enum L01Frame {
         CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
         CheinPageSpec(id: "onb-stamp", title: "第一枚印", states: ["normal", "stamp-approx", "stamp-manual", "stamp-done"]),
         CheinPageSpec(id: "onb-account", title: "延迟登录", states: ["normal", "acct-save", "acct-post", "acct-buy"]),
+        CheinPageSpec(id: "invite-resume", title: "邀请", states: ["empty", "reading", "found-team", "found-event", "found-theme", "not-ours", "expired", "full", "already-joined", "error"]),
         CheinPageSpec(id: "impact-month", title: "本月足迹", states: ["normal", "first-month", "empty", "loading", "error", "signed-out"]),
         CheinPageSpec(id: "impact-memory", title: "老城记忆", states: ["normal", "mine-empty", "loading", "error"]),
         CheinPageSpec(id: "safety-share", title: "夜行安全", states: ["normal", "sharing", "no-contacts"]),
@@ -116,6 +117,7 @@ struct L01Screen: View {
         case "onb-hero": OnbHeroPage()
         case "onb-location": OnbLocationPage(state: loginHost.isPreview ? state : "loc-denied")
         case "onb-stamp": OnbStampPage(state: state)
+        case "invite-resume": U3InviteResumePage(state: state)
         case "onb-account":
             if loginHost.isPreview { OnbAccountPage(state: state) }
             else { loginPage }
