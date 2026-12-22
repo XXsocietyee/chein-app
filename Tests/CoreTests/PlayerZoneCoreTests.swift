@@ -37,4 +37,21 @@ final class PlayerZoneCoreTests: XCTestCase {
         let now = try XCTUnwrap(IMInboxTime.parse("2026-12-12 12:00:00"))
         XCTAssertEqual(IMInboxTime.listText("2026-12-12 08:40:00", now: now), .clock("08:40"))
     }
+
+    // MARK: post dates (SquareListTime.chinese / absolute)
+
+    func testPostDateNewYorkEveningIsThePhoneDay() throws {
+        let now = try XCTUnwrap(SquareXcxTime.date("2026-12-22 12:00:00"))
+        XCTAssertEqual(SquareListTime.chinese("2026-12-12 08:40:00", now: now, zone: newYork), "12月11日")
+        // New Year: 2026-01-01 08:40 Beijing is 2025-12-31 19:40 in New York, an earlier year there.
+        XCTAssertEqual(SquareListTime.absolute("2026-01-01 08:40:00", now: now, zone: newYork), "2025年12月31日")
+    }
+
+    func testPostDateShanghaiIsUnchanged() throws {
+        let now = try XCTUnwrap(SquareXcxTime.date("2026-12-22 12:00:00"))
+        XCTAssertEqual(SquareListTime.chinese("2026-12-12 08:40:00", now: now, zone: shanghai), "12月12日")
+        XCTAssertEqual(SquareListTime.absolute("2026-01-01 08:40:00", now: now, zone: shanghai), "1月1日")
+        // A day without a time keeps its digits in every zone.
+        XCTAssertEqual(SquareListTime.absolute("2026-12-12", now: now, zone: newYork), "12月12日")
+    }
 }
