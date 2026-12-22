@@ -42,7 +42,7 @@
   const confirm = (key, cfg, fn) => { OK[key] = fn; P.openDialog(Object.assign({ alert: true, then: { cevok: key } }, cfg)); };
 
   /* =================================== invitation =================================== */
-  const INV = ['normal', 'going', 'going-full', 'paid', 'full', 'ended', 'cancelled', 'error', 'loading', 'signed-out'];
+  const INV = ['normal', 'going', 'going-full', 'refused', 'paid', 'full', 'ended', 'cancelled', 'error', 'loading', 'signed-out'];
   const ARR = ['arrive', 'stamped', 'too-far', 'code', 'wrong-code', 'not-signed-up', 'offline'];
 
   function invHTML(state) {
@@ -81,7 +81,7 @@
     }
     /* what the server last said */
     const full = state === 'full' || state === 'going-full';
-    const S = { going: full ? EV.cap : EV.going + (state === 'going' ? 1 : 0), mine: state === 'going' || state === 'going-full', paid: false, queued: false, waiting: full ? EV.queue : 0 };
+    const S = { going: full ? EV.cap : EV.going + (state === 'going' ? 1 : 0), mine: state === 'going' || state === 'going-full', paid: false, queued: false, waiting: full ? EV.queue : 0, refused: state === 'refused' };
     const f = P8.querySelector('.fc'); const n = P8.querySelector('.wh'); const a = P8.querySelector('.act');
     const draw = (anim) => {
       P8.classList.toggle('on', S.mine);
@@ -108,13 +108,15 @@
       } else {
         h = `<button class="wb" data-cev="${state === 'signed-out' ? 'login' : 'go'}">我去</button><p>回复即同意《用户协议》《隐私政策》</p>`;
       }
-      a.innerHTML = h;
+      /* the server said no: one line, nothing else changes */
+      a.innerHTML = (S.refused ? '<p class="rf" role="status">没成，再试一次</p>' : '') + h;
     };
     draw(false);
     const yes = () => { S.mine = true; S.going += 1; draw(!reduce()); P.haptic && P.haptic('success'); };
     a.addEventListener('click', (e) => {
       const b = e.target.closest('[data-cev]'); if (!b) return;
       const k = b.dataset.cev;
+      S.refused = false; const rf = a.querySelector('.rf'); if (rf) rf.remove();
       if (k === 'go') ask(b).then(yes);
       else if (k === 'login') confirm('login', { title: '登录后回复', msg: '登录完回到这一页', ok: '登录' }, () => P.nav.push('login', { back: 'club-event' }));
       else if (k === 'pay') confirm('pay', { title: `支付 ${EV.price}`, msg: `${X.cn() ? '微信支付' : 'Apple Pay'} · ${EV.refundBy} 前不去，钱全退`, ok: '支付' }, () => { S.paid = true; ask(b, 900).then(yes); });
@@ -134,7 +136,7 @@
   const ANS = {
     ready: { bh: '到了就按住', bs: '只在按下时看一次位置，不保存', ft: 'code' },
     wait: { bh: '正在确认', bs: '' },
-    yes: { bh: '你到了', bs: `${EV.arrivedAt} · 第 ${EV.visits} 次亲临现场`, btn: ['看今晚的安排', { push: 'topic-detail', params: { via: 'session' }, pstate: 'club-session' }], nt: '放进护照了' },
+    yes: { bh: '你到了', bs: `${EV.arrivedAt} · 第 ${EV.visits} 次亲临现场`, btn: ['看安排', { push: 'topic-detail', params: { via: 'session' }, pstate: 'club-session' }], nt: '放进护照了' },
     far: { bh: '还差 1.2 公里', bs: `集合点在${EV.place}`, btn: ['去集合点', { toast: '已在地图中打开' }], ft: 'code' },
     early: { bh: `${EV.open} 起可以盖章`, bs: `${EV.when} 开始`, ft: 'none' },
     noloc: { bh: '没有位置权限', bs: '用领队手机上的码也能盖章', btn: ['输入领队的码', { cevst: 'code' }], ft: 'settings' },
@@ -263,7 +265,7 @@
   const reg = (def) => { P.page(def); const i = P.order.indexOf(def.id); const j = P.order.lastIndexOf(def.id); if (i !== j) P.order.splice(j, 1); };
   reg({
     id: 'club-event', title: '活动邀请页', area: '俱乐部 · 聚会（新）', route: null, nav: false, dark: true,
-    states: INV.slice(0, 8).concat(ARR, ['loading', 'signed-out']),
+    states: INV.slice(0, 9).concat(ARR, ['loading', 'signed-out']),
     render: render('club-event'), bind: bind('club-event'), sheets: { 'cev-guests': guests },
   });
   const ckStates = ['normal', 'near', 'checked', 'early', 'no-location', 'no-app', 'leader'].concat(ARR, ['ended', 'loading', 'signed-out']);
@@ -275,7 +277,7 @@
     bind: (root, ctx) => (ctx.state === 'leader' ? OLD_CK.bind && OLD_CK.bind(root, ctx) : bind('meetup-checkin')(root, ctx)),
     sheets: Object.assign({}, OLD_CK.sheets || {}, { 'cev-guests': guests }),
   });
-  Object.assign(P.stateNames || {}, { 'going-full': '我去 · 满员', arrive: '盖章', stamped: '已盖章', 'too-far': '太远', code: '输入码', 'wrong-code': '码不对', 'not-signed-up': '没报名' });
+  Object.assign(P.stateNames || {}, { 'going-full': '我去 · 满员', refused: '没成', arrive: '盖章', stamped: '已盖章', 'too-far': '太远', code: '输入码', 'wrong-code': '码不对', 'not-signed-up': '没报名' });
 
   /* ---------- look (spec r4-phones #ev, scoped under .cev) ---------- */
   const css = document.createElement('style');
@@ -318,6 +320,7 @@
 .cev .fc .me.in{animation:cev-mein .62s cubic-bezier(.2,.9,.25,1.12) both}
 @keyframes cev-mein{0%{transform:translateY(74px) scale(1.5);opacity:0}55%{opacity:1}100%{transform:none}}
 .cev .wh{font-size:14.5px;color:#c9c9ce;line-height:1.35}.cev .wh b{color:#fff;font-size:16.5px;font-weight:650;font-variant-numeric:tabular-nums}
+.cev .act .rf{font-size:15px;font-weight:600;color:#fff;text-align:center;margin:0 0 10px}
 .cev .act{min-height:98px}.cev .act p{font-size:12px;color:#8e8e93;text-align:center;margin:12px 0 0}
 .cev .two{display:flex;gap:9px}.cev .two .wb{font-size:15.5px}
 .cev.ev.ld .bg{background:#1c1c1e;filter:none}
