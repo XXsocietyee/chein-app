@@ -1153,8 +1153,14 @@ final class L18TemplateSaver {
         // A write without an answer goes again first: the same body with the same requestId.
         if let visit = visits[id], visit.unanswered, let pending = visit.write {
             let again = await run(pending, visit: id, owner: current)
-            guard case .saved = again else { return again }
-            if visits[id]?.form == mapped.draft && visits[id]?.mode == mode { return again }
+            let unchanged = visits[id]?.form == mapped.draft && visits[id]?.mode == mode
+            switch again {
+            case .saved, .rejected:
+                // Saved: a change goes on as an update. Refused: nothing was saved, a change goes as a new write.
+                if unchanged { return again }
+            default:
+                return again
+            }
         }
         guard let visit = visits[id] else { return .notSent }
         let same = visit.form == mapped.draft && visit.mode == mode
