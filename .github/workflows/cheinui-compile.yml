@@ -10,6 +10,11 @@ on:
     branches: ['crit/**', 'native/launch-*']
     paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', '.github/workflows/cheinui-compile.yml']
   workflow_dispatch:
+    inputs:
+      typecheck_ms:
+        description: 'Optional type-check budget in ms (e.g. 200): cold build with -warn-long-function-bodies / -warn-long-expression-type-checking and a report of every body over it'
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -23,6 +28,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
       - uses: actions/cache@v4
+        # A measured build must be cold, or cached files never re-type-check and never warn.
+        if: inputs.typecheck_ms == ''
         with:
           path: DerivedData-App
           key: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
@@ -30,13 +37,31 @@ jobs:
       - name: Generate project
         run: python3 tools/generate_project.py
       - name: Build app (iOS Simulator, no signing)
+        env:
+          BUDGET: ${{ inputs.typecheck_ms }}
         run: |
           set -o pipefail
+          flags=()
+          if [ -n "$BUDGET" ]; then
+            case "$BUDGET" in *[!0-9]*) echo "typecheck_ms must be a number"; exit 1;; esac
+            flags=("OTHER_SWIFT_FLAGS=\$(inherited) -Xfrontend -warn-long-function-bodies=$BUDGET -Xfrontend -warn-long-expression-type-checking=$BUDGET")
+          fi
           xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -project Questify.xcodeproj -scheme Questify \
             -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 "${flags[@]}" build 2>&1 \
             | tee app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" app.log
+      - name: Type-check budget report
+        if: always() && inputs.typecheck_ms != ''
+        env:
+          BUDGET: ${{ inputs.typecheck_ms }}
+        run: |
+          grep -oE "(App|CheinUI|Core)/[^ ]*: warning: .* took [0-9]+ms to type-check.*" app.log | sort -u \
+            | awk '{ match($0, /took [0-9]+ms/); print substr($0, RSTART + 5, RLENGTH - 7) "\t" $0 }' \
+            | sort -rn | cut -f2- > typecheck.txt || true
+          echo "### Bodies over ${BUDGET}ms: $(wc -l < typecheck.txt | tr -d ' ')" >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; head -150 typecheck.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          head -150 typecheck.txt
       - name: Errors (one per line, for the lane to fix)
         if: failure()
         run: |
