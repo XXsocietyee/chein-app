@@ -13,6 +13,8 @@
     title: '外滩夜行', club: '外滩夜行俱乐部', host: '阿柚', img: 'assets/fe-night.jpg', when: '周五 12月25日 19:30', open: '19:00',
     place: '外白渡桥北堍', seal: '夜', stampLine: '12.25 上海', going: 12, cap: 20, price: '¥39', refundBy: '12月24日 19:30',
     queue: 2, arrivedAt: '19:12', visits: 7,
+    /* 去过: how many people the server stamped (not the sign-ups) */
+    went: 11,
   };
   const FACES = ['assets/clubs-b/memoji-1.webp', 'assets/clubs-b/memoji-2.webp', 'assets/clubs-b/memoji-3.webp', 'assets/avatar.jpg'];
   const SVG = {
@@ -40,7 +42,7 @@
   const confirm = (key, cfg, fn) => { OK[key] = fn; P.openDialog(Object.assign({ alert: true, then: { cevok: key } }, cfg)); };
 
   /* =================================== invitation =================================== */
-  const INV = ['normal', 'going', 'paid', 'full', 'ended', 'cancelled', 'error', 'loading', 'signed-out'];
+  const INV = ['normal', 'going', 'going-full', 'paid', 'full', 'ended', 'cancelled', 'error', 'loading', 'signed-out'];
   const ARR = ['arrive', 'stamped', 'too-far', 'code', 'wrong-code', 'not-signed-up', 'offline'];
 
   function invHTML(state) {
@@ -63,7 +65,9 @@
         <h3>${esc(EV.title)}</h3>
         <div class="wn">${EV.when}</div>
         <button class="wr"${at({ toast: '已在地图中打开' })}>${ic('pin')}${esc(EV.place)}</button>
-        <button class="fcr" data-sheet="cev-guests" aria-label="看谁会去"><span class="fc"></span><span class="wh"></span></button>
+        ${state === 'signed-out' /* the link can be forwarded: signed out, only the number */
+    ? '<div class="fcr"><span class="wh"></span></div>'
+    : '<button class="fcr" data-sheet="cev-guests" aria-label="看谁会去"><span class="fc"></span><span class="wh"></span></button>'}
         <div class="act"></div>
       </div></div>`;
   }
@@ -76,18 +80,19 @@
       return;
     }
     /* what the server last said */
-    const S = { going: state === 'full' ? EV.cap : EV.going + (state === 'going' ? 1 : 0), mine: state === 'going', paid: false, queued: false };
+    const full = state === 'full' || state === 'going-full';
+    const S = { going: full ? EV.cap : EV.going + (state === 'going' ? 1 : 0), mine: state === 'going' || state === 'going-full', paid: false, queued: false, waiting: full ? EV.queue : 0 };
     const f = P8.querySelector('.fc'); const n = P8.querySelector('.wh'); const a = P8.querySelector('.act');
     const draw = (anim) => {
       P8.classList.toggle('on', S.mine);
       P8.querySelector('.bg').setAttribute('aria-label', `${EV.title}的照片${S.mine ? '' : '，黑白'}`);
       const keys = (S.mine ? ['me'] : []).concat([0, 1, 2, 3]).slice(0, 5);
-      f.innerHTML = keys.map((k) => (k === 'me' ? `<i class="me${anim ? ' in' : ''}">我</i>` : `<i style="background-image:url(${FACES[k]})"></i>`)).join('') + `<b>+${Math.max(0, S.going - 4 - (S.mine ? 1 : 0))}</b>`;
+      if (f) f.innerHTML = keys.map((k) => (k === 'me' ? `<i class="me${anim ? ' in' : ''}">我</i>` : `<i style="background-image:url(${FACES[k]})"></i>`)).join('') + `<b>+${Math.max(0, S.going - 4 - (S.mine ? 1 : 0))}</b>`;
       const free = EV.cap - S.going;
-      n.innerHTML = state === 'ended' ? `<b>${S.going + 1} 人去过</b><br>照片只给去过的人看`
+      n.innerHTML = state === 'ended' ? `<b>${EV.went} 人去过</b><br>照片只给去过的人看`
         : state === 'cancelled' ? `<b>${S.going} 人报过名</b><br>这场不办了`
           : S.mine ? `<b>${S.going} 人去</b><br>有你`
-            : free <= 0 ? `<b>${S.going} 人去</b><br>满了${S.queued ? ` · 你排第 ${EV.queue + 1}` : ` · ${EV.queue} 人在排队`}`
+            : free <= 0 ? `<b>${S.going} 人去</b><br>满了${S.queued ? ` · 你排第 ${S.waiting + 1}` : S.waiting ? ` · ${S.waiting} 人在排队` : ''}`
               : `<b>${S.going} 人去</b><br>还有 ${free} 个位子`;
       let h;
       if (state === 'ended' || state === 'cancelled') {
@@ -95,8 +100,8 @@
       } else if (S.mine) {
         h = `<div class="two"><button class="wb g"${at(X.calSheet())}>${ic('cal')}加到日历</button><button class="wb g"${X.share({ title: EV.title, sub: `${EV.club} · ${EV.when}`, img: EV.img })}>${ic('share')}叫朋友</button></div><button class="tb2" data-cev="no">不去了</button>`;
       } else if (S.queued) {
-        h = `<button class="wb off" disabled>在排队 · 第 ${EV.queue + 1} 位</button><button class="tb2" data-cev="unqueue">不排了</button>`;
-      } else if (state === 'full') {
+        h = `<button class="wb off" disabled>在排队 · 第 ${S.waiting + 1} 位</button><button class="tb2" data-cev="unqueue">不排了</button>`;
+      } else if (free <= 0) {
         h = `<button class="wb" data-cev="queue">排队候补</button><p>有人不去了，按顺序补上</p>`;
       } else if (state === 'paid') {
         h = `<button class="wb" data-cev="pay">我去 · ${EV.price}</button><p>${EV.refundBy} 前不去，钱全退</p>`;
@@ -116,8 +121,10 @@
       else if (k === 'queue') ask(b).then(() => { S.queued = true; draw(false); });
       else if (k === 'unqueue') ask(b).then(() => { S.queued = false; draw(false); });
       else if (k === 'no') {
-        const undo = () => ask(b).then(() => { S.mine = false; S.going -= 1; draw(false); });
+        /* with people waiting, the server gives the place to the first of them: the count stays, the queue shrinks */
+        const undo = () => ask(b).then(() => { S.mine = false; if (S.waiting) S.waiting -= 1; else S.going -= 1; draw(false); });
         if (S.paid) confirm('nopay', { title: '不去了？', msg: `${EV.price} 原路退回`, ok: '不去了', danger: true }, undo);
+        else if (S.waiting) confirm('nowait', { title: '不去了？', msg: '位子会给排队的第一个人，不能再要回来', ok: '不去了', danger: true }, undo);
         else undo();
       }
     });
@@ -256,7 +263,7 @@
   const reg = (def) => { P.page(def); const i = P.order.indexOf(def.id); const j = P.order.lastIndexOf(def.id); if (i !== j) P.order.splice(j, 1); };
   reg({
     id: 'club-event', title: '活动邀请页', area: '俱乐部 · 聚会（新）', route: null, nav: false, dark: true,
-    states: INV.slice(0, 7).concat(ARR, ['loading', 'signed-out']),
+    states: INV.slice(0, 8).concat(ARR, ['loading', 'signed-out']),
     render: render('club-event'), bind: bind('club-event'), sheets: { 'cev-guests': guests },
   });
   const ckStates = ['normal', 'near', 'checked', 'early', 'no-location', 'no-app', 'leader'].concat(ARR, ['ended', 'loading', 'signed-out']);
@@ -268,7 +275,7 @@
     bind: (root, ctx) => (ctx.state === 'leader' ? OLD_CK.bind && OLD_CK.bind(root, ctx) : bind('meetup-checkin')(root, ctx)),
     sheets: Object.assign({}, OLD_CK.sheets || {}, { 'cev-guests': guests }),
   });
-  Object.assign(P.stateNames || {}, { arrive: '盖章', stamped: '已盖章', 'too-far': '太远', code: '输入码', 'wrong-code': '码不对', 'not-signed-up': '没报名' });
+  Object.assign(P.stateNames || {}, { 'going-full': '我去 · 满员', arrive: '盖章', stamped: '已盖章', 'too-far': '太远', code: '输入码', 'wrong-code': '码不对', 'not-signed-up': '没报名' });
 
   /* ---------- look (spec r4-phones #ev, scoped under .cev) ---------- */
   const css = document.createElement('style');
