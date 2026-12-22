@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -752,22 +753,13 @@ private struct Studio2ResultsCover: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-        Group {
-            if let url, let link = URL(string: url) {
-                AsyncImage(url: link) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        Color(uiColor: .secondarySystemFill)
-                    }
-                }
-            } else {
-                Image(systemName: "dice")
-                    .font(.chein(.body))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(uiColor: .secondarySystemFill))
-            }
+        CheinRemotePicture(url: url.flatMap(URL.init(string:))) { state in
+            Image(systemName: "dice")
+                .font(.chein(.body))
+                .foregroundStyle(.secondary)
+                .opacity(state == .loading ? 0 : 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(uiColor: .secondarySystemFill))
         }
         .frame(width: size, height: size)
         .clipShape(shape)
