@@ -58,7 +58,7 @@ extension Font {
 
     /// The big progress number (`.a1-pass-n b`, 800 64 pt display, tabular), scaled with Dynamic Type.
     public static func cheinSealNumber(size: CGFloat) -> Font {
-        .custom("SF Pro Display", size: size, relativeTo: .largeTitle).weight(.heavy).monospacedDigit()
+        .cheinFigure(size, weight: .heavy, relativeTo: .largeTitle).monospacedDigit()
     }
 }
 
