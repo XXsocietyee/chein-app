@@ -283,6 +283,7 @@ public struct CheinAppRoot: View {
                 #endif
             }
             .environment(\.cheinLoginHost, login)
+            .modifier(U3SendToChatAppHost())
             .environment(\.cheinLang, lang)
             // U10d (QA-193 / QA-182): the window's scheme follows the role of the page on screen (player dark, merchant
             // light, never the system appearance); sheets and covers apply theirs at `cheinOwnsNavigation()`.
