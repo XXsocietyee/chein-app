@@ -59,6 +59,12 @@ enum L20EN {
         "已记在你的收藏里": "Saved to your collection",
         "先选一个选项": "Pick an option first",
         // QA r17 play kits: 偏好题组 answers per question, D20 title without a fixed DC, 倒计时, 计步挑战.
+        "林荫小路": "A shady side street",
+        "热闹老街": "A busy old street",
+        "沿河步道": "The riverside path",
+        "一个人走": "Go alone",
+        "带上一位朋友": "Bring a friend",
+        "到时再说": "Decide later",
         "先点开始": "Tap Start first",
         // play-proof pass seal title (`P.sealHold` title; not in proto/i18n.js).
         "门牌上的年份": "The year on the door plate",

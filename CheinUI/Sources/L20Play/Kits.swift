@@ -1220,14 +1220,19 @@ struct PrefKit: View {
     @State private var picked: String?
     @State private var done = false
     private let titles = ["今天你更想要哪一种下午？", "你更愿意走哪条路？", "要不要带上一个人？"]
-    private let options = ["安静坐着", "一直在走", "和人聊天"]
+    /// One set of answers per question (the prototype reused the first set for all three).
+    private let options = [
+        ["安静坐着", "一直在走", "和人聊天"],
+        ["林荫小路", "热闹老街", "沿河步道"],
+        ["一个人走", "带上一位朋友", "到时再说"]
+    ]
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "装机校准 \(step) / 3", kickerEn: "Setup calibration \(step) / 3", title: titles[min(step, 3) - 1])
                 .id(step)
                 .transition(.opacity)
-            ForEach(options, id: \.self) { option in
+            ForEach(options[min(step, 3) - 1], id: \.self) { option in
                 FidAOption(label: option, badge: "", mark: picked == option ? .selected : .idle) {
                     guard !done else { return }
                     picked = option
