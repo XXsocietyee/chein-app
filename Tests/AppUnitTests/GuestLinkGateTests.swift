@@ -109,4 +109,35 @@ import CheinRoute
         XCTAssertEqual(fallback.label, "上海")
         XCTAssertEqual(fallback.coordinate, HomeCityCentre.coordinate(for: "上海"))
     }
+
+    // MARK: QA-226
+
+    private static let signature = String(repeating: "A", count: 43)
+
+    func testInvalidSeatTokenFromTheLinkIsTheMissingLinkState() throws {
+        let url = try XCTUnwrap(URL(string: "chein://seat/QA-INVALID-TOKEN"))
+        guard case .seat(let token, _, _)? = CheinDeepLink(url: url) else { return XCTFail("seat link no longer parses") }
+        XCTAssertEqual(token, "QA-INVALID-TOKEN")
+        XCTAssertEqual(JourneySeatTokenFormat.check(token, now: Date()), .malformed)
+    }
+
+    func testSeatTokenFormatFollowsTheServerCodec() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(JourneySeatTokenFormat.check("st1.abcdefghij012345.0.\(Self.signature)", now: now), .plausible)
+        XCTAssertEqual(JourneySeatTokenFormat.check("st1.abcdefghij012345.1900000000.\(Self.signature)", now: now), .plausible)
+        XCTAssertEqual(JourneySeatTokenFormat.check("st1.abcdefghij012345.1700000000.\(Self.signature)", now: now), .expired)
+        for bad in ["", "tok", "gt1.abcdefghij012345.0.\(Self.signature)", "st1.SHORT.0.\(Self.signature)",
+                    "st1.abcdefghij012345.-1.\(Self.signature)", "st1.abcdefghij012345.0", "st1.abcdefghij012345.0.sig!",
+                    "st1.abcdefghij012345.0.\(String(repeating: "A", count: 120))"] {
+            XCTAssertEqual(JourneySeatTokenFormat.check(bad, now: now), .malformed, bad)
+        }
+    }
+
+    func testServerRefusalOfTheCodeIsTheInvalidLinkButOtherRefusalsAreNot() {
+        XCTAssertTrue(JourneySeatTokenFormat.isInvalidLinkRefusal("席位邀请码无效"))
+        XCTAssertTrue(JourneySeatTokenFormat.isInvalidLinkRefusal(" 席位邀请码已过期 "))
+        XCTAssertFalse(JourneySeatTokenFormat.isInvalidLinkRefusal("席位邀请与原订单范围不一致"))
+        XCTAssertFalse(JourneySeatTokenFormat.isInvalidLinkRefusal(nil))
+        XCTAssertFalse(JourneySeatTokenFormat.isInvalidLinkRefusal(""))
+    }
 }
