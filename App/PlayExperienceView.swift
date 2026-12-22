@@ -97,6 +97,8 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.playToolsSessionStatsLoader) private var sessionStatsLoader
     @Environment(\.playScoreScreenLoader) private var scoreScreenLoader
     @Environment(\.playOrientBoardLoader) private var orientBoardLoader
+    /// QA-410: the run values this page has, handed to each page it pushes (a push does not inherit them).
+    @Environment(\.playPushedRuntime) private var pushedRuntime
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @StateObject private var musicLifetime = PlayBackgroundMusicLifetime()
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
@@ -274,7 +276,7 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .navigationDestination(isPresented: $showBackpack) {
-            backpackDestination.cyPushedChrome(domain: screenDomain)
+            backpackDestination.playPushedRuntime(pushedRuntime).cyPushedChrome(domain: screenDomain)
         }
         .navigationDestination(isPresented: $showRouteMap) {
             PlayRouteMapView(
@@ -804,6 +806,7 @@ struct PlayThemeMusicKey: Equatable {
                                         advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                                         makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
                                         castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
+                                        .playPushedRuntime(pushedRuntime)
                                 } label: {
                                     if let title = chapter.name { Label { Text(verbatim: title) } icon: { Image(systemName: "book") } }
                                     else { Label("chapterStory.title", systemImage: "book") }
@@ -881,17 +884,18 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityIdentifier("journeyReport.entry")
                     }
                     if let themeRecordsModel, themeRecordsModel.isAvailable {
-                        NavigationLink("playx.themeRecords.title") { PlayThemeRecordsView(model: themeRecordsModel, title: model.snapshot?.result.topicName) }
+                        NavigationLink("playx.themeRecords.title") { PlayThemeRecordsView(model: themeRecordsModel, title: model.snapshot?.result.topicName).playPushedRuntime(pushedRuntime) }
                             .accessibilityIdentifier("playx.themeRecords.open")
                     }
                     if let backpackModel {
                         NavigationLink("playx.backpack.title") {
                             PlayThemeBackpackView(model: backpackModel, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL))
+                                .playPushedRuntime(pushedRuntime)
                         }
                             .accessibilityIdentifier("playx.backpack.open")
                     }
                     if let teamBackpackModel {
-                        NavigationLink("play.teamBackpack.title") { PlayTeamBackpackView(model: teamBackpackModel) }
+                        NavigationLink("play.teamBackpack.title") { PlayTeamBackpackView(model: teamBackpackModel).playPushedRuntime(pushedRuntime) }
                             .accessibilityIdentifier("play.teamBackpack.open")
                     }
                 }
@@ -1457,7 +1461,7 @@ struct PlayThemeMusicKey: Equatable {
     private var readerHUDContext: PlayReaderHUDContext {
         var backpackPage: (() -> AnyView)?
         if backpackModel != nil || teamBackpackModel != nil {
-            backpackPage = { AnyView(backpackDestination.cyPushedChrome(domain: screenDomain)) }
+            backpackPage = { AnyView(backpackDestination.playPushedRuntime(pushedRuntime).cyPushedChrome(domain: screenDomain)) }
         }
         return PlayReaderHUDContext(
             backpack: backpackModel,
@@ -1661,6 +1665,7 @@ struct PlayThemeMusicKey: Equatable {
                     // Present the punch sheet after the pop settles; a sheet raised mid-pop is dropped.
                     Task { @MainActor in try? await Task.sleep(for: .milliseconds(450)); cityPunchNode = CityOrientationPunchTarget(id: id) }
                 })
+                .playPushedRuntime(pushedRuntime)
         } else {
             ContentUnavailableView("play.nr2.reader.locked", systemImage: "lock",
                                    description: Text("play.nr2.reader.locked.detail"))
@@ -1676,7 +1681,7 @@ struct PlayThemeMusicKey: Equatable {
                     return AnyView(ChapterStoryView(chapterID: chapterID, nodeID: node.id, model: model,
                         mediaScope: mediaScope, makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts,
                         castModel: castModel,
-                        nodeDestination: { AnyView(freeStoreDestination($0)) }))
+                        nodeDestination: { AnyView(freeStoreDestination($0)) }).playPushedRuntime(pushedRuntime))
                 }, storeDayModel: storeDayModel,
                 arrivalLocation: RuntimeNativeLocationProvider(enabled: true))
         } else { Text("playMode.unavailable") }
@@ -1706,6 +1711,7 @@ struct PlayThemeMusicKey: Equatable {
             preference: preferenceModel.flatMap { $0(id) }, journey: journeyModel.flatMap { $0(id) }, narrative: narrativeModel?(.questions(nodeID: id)), shopNPC: shopNPCModel?(id),
             mediaScope: mediaScope, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
             makeTeamPool: teamPoolModel, openNode: { selectedNode = $0 }, opensHelp: opensHelp, openClues: openClues)
+            .playPushedRuntime(pushedRuntime)
         } else { Text("playMode.unavailable") }
     }
     /// MP utils/chapter-flip-data.js:76-88 `buildFinale`: 全部完成, the topic (or 主题通关), and 站 / 用时 / 解谜分 that the run
@@ -1900,6 +1906,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
     private static let answerSubmitRowID = "playx.answer.submitRow"
     /// cloud-1205 reward-moments: the app celebration queue (nil in fixtures); an arrive / scan check-in presses its stamp there.
     @Environment(\.cyCelebrationCenter) private var celebrations
+    /// QA-410: the run values of this stop page, handed to the 特殊玩法 page it pushes.
+    @Environment(\.playPushedRuntime) private var pushedRuntime
     @State private var review: PlayCompletionReview?
     @State private var showReview = false
     @State private var showHint = false
@@ -2474,6 +2482,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         try? model.acceptAdvanced(state, context: advancedContext)
                     }
                 }
+                .playPushedRuntime(pushedRuntime)
             }
         }
         let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
@@ -3537,6 +3546,8 @@ struct PlayLeadGatherAvatars: View {
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                     spatialApproval: session.playKitSpatialApproval,
                     makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) })
+                // QA-410: the stop's 检定 reads the same play-scope binding as `SessionPlayRuntimeView` (nil until the topic is known).
+                .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
