@@ -82,10 +82,9 @@ public enum CheinPaper {
 }
 
 extension Font {
-    /// The 64 pt `.a1-pass-n b` count: an unregistered face name, so the system font stands in (heavy), scaling with
-    /// `style` (never a fixed size).
+    /// The 64 pt `.a1-pass-n b` count: the system face, heavy, scaling with `style` (never a fixed size).
     public static func cheinDisplay(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("CheinDisplay-Heavy", size: size, relativeTo: style).weight(.heavy)
+        .cheinFigure(size, weight: .heavy, relativeTo: style)
     }
 }
 
@@ -687,12 +686,34 @@ public struct CheinPaperChip: View {
     }
 }
 
-extension Font {
-    /// `--sysd` display figures above the text-style range (the 44 pt review score): the system face at `size`,
-    /// scaled with Dynamic Type through `style`'s metrics.
-    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+/// The system face under the family name UIKit reports for it. A face name that is not installed ("SF Pro Display")
+/// draws as thin Helvetica and drops its weight, so no display number may ask for one.
+private enum CheinSystemFace {
+    static let family: String? = {
         #if canImport(UIKit)
-        let metric: UIFont.TextStyle = style == .largeTitle ? .largeTitle : (style == .title ? .title1 : .title2)
+        let name = UIFont.systemFont(ofSize: UIFont.systemFontSize).familyName
+        return UIFont(name: name, size: UIFont.systemFontSize)?.familyName == name ? name : nil
+        #else
+        return nil
+        #endif
+    }()
+}
+
+extension Font {
+    /// `--sysd` display figures at a prototype size: the system face at `size`, scaled with Dynamic Type through
+    /// `style`. By family name SwiftUI does the scaling, so a page's own text-size limit counts too; without the
+    /// name the size comes from `style`'s metrics. Not for italics (the slant drops the weight).
+    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+        if let family = CheinSystemFace.family {
+            return .custom(family, size: size, relativeTo: style).weight(weight)
+        }
+        #if canImport(UIKit)
+        let metric: UIFont.TextStyle = switch style {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title3: .title3
+        default: .title2
+        }
         let scaled = UIFontMetrics(forTextStyle: metric).scaledValue(for: size)
         #else
         let scaled = size
