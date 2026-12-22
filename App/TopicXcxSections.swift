@@ -1053,9 +1053,9 @@ struct TopicXcxRouteSection: View {
                     Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "map") }
                         .accessibilityIdentifier("topic.route.empty")
                 } actions: { CYStateActions {
-                    // R7-PC-B1-17 (MP index.wxml:358, js:1120 `goTopicList` → pages/template/index, the 发布/模板 tab).
+                    // r17 L05: MP `goTopicList` now goes to 首页, where the routes are, not to 发布/模板.
                     if rootTabSwitch.isAvailable {
-                        Button { rootTabSwitch(.publish) } label: {
+                        Button { rootTabSwitch(.home) } label: {
                             Text("topicXcx.route.browseOthers")
                         }
                         .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -1605,7 +1605,7 @@ struct TopicXcxStoryEmpty: View {
             Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "book.closed") }
         } actions: { CYStateActions {
             if rootTabSwitch.isAvailable {
-                Button { rootTabSwitch(.publish) } label: {
+                Button { rootTabSwitch(.home) } label: {
                     Text("topicXcx.route.browseOthers")
                 }
                 .buttonStyle(.cy(.secondary, fullWidth: false))
