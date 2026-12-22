@@ -19,6 +19,8 @@ struct L21CabinetScreen: View {
     let initial: String
     @StateObject private var flow: L21CabinetFlow
     private let review: Bool
+    @State private var started = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(initial: String) {
         let source = L21CabinetSources.resolve()
@@ -30,11 +32,35 @@ struct L21CabinetScreen: View {
     var body: some View {
         L21CabinetPage(flow: flow, scrollToDistrict: initial == "district")
             .task {
-                #if DEBUG
-                if review { await flow.review(initial); return }
-                #endif
-                await flow.load()
+                // The first appearance reads with the loading state; coming back reads quietly and keeps the page.
+                guard started else {
+                    started = true
+                    flow.remember(account: L21ShopScreens.account())
+                    #if DEBUG
+                    if review { await flow.review(initial); return }
+                    #endif
+                    await flow.load()
+                    return
+                }
+                guard !review else { return }
+                if checkAccount() { return }
+                await flow.refresh()
             }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active, started, !review else { return }
+                if checkAccount() { return }
+                Task { await flow.refresh() }
+            }
+    }
+
+    /// Another account signed in (or out) while the page was open or behind another page: start from nothing.
+    /// Returns true when it restarted.
+    @discardableResult private func checkAccount() -> Bool {
+        let now = L21ShopScreens.account()
+        guard now != flow.account else { return false }
+        flow.restart(for: now)
+        Task { await flow.load() }
+        return true
     }
 }
 
@@ -124,6 +150,7 @@ private struct L21CabinetPage: View {
         if let city = flow.currentCity {
             if flow.cities.count > 1 {
                 Menu { cityButtons } label: { cityLabel(city, menu: true) }
+                    .disabled(flow.phase == .loading)
                     .accessibilityLabel(Text(cityAccessibility(city) + t("，换城市", ", change city")))
             } else {
                 cityLabel(city, menu: false)
@@ -158,11 +185,11 @@ private struct L21CabinetPage: View {
     }
 
     @ViewBuilder private var cityButtons: some View {
-        ForEach(flow.cities) { city in
+        ForEach(flow.menuCities) { city in
             Button {
                 Task { await flow.choose(city: city.name) }
             } label: {
-                if city.name == flow.collection?.cityName {
+                if city.name == flow.currentCity?.name {
                     Label("\(city.name)  \(city.found) / \(city.total)", systemImage: "checkmark")
                 } else {
                     Text(verbatim: "\(city.name)  \(city.found) / \(city.total)")
@@ -517,7 +544,7 @@ struct L21CabinetShelfView: View {
         let count = L21Cabinet.count(found: shelf.found, total: shelf.total)
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         layout {
-            Text(shelf.name)
+            Text(shelf.title(english: english))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(L21CabinetInk.shelfTitle)
                 .l21Wrap()
@@ -536,8 +563,9 @@ struct L21CabinetShelfView: View {
     }
 
     private var headerLabel: String {
-        guard let found = shelf.found, let total = shelf.total else { return shelf.name }
-        return english ? "\(shelf.name), \(found) of \(total) found" : "\(shelf.name)，找到 \(found) 件，一共 \(total) 件"
+        let title = shelf.title(english: english)
+        guard let found = shelf.found, let total = shelf.total else { return title }
+        return english ? "\(title), \(found) of \(total) found" : "\(title)，找到 \(found) 件，一共 \(total) 件"
     }
 
     private func row(_ entries: [L21CabinetEntry]) -> some View {

@@ -127,7 +127,12 @@ struct L21CabinetShelf: Identifiable, Equatable, Sendable {
     let found: Int?
     let total: Int?
     let entries: [L21CabinetEntry]
-    var id: String { name }
+    var id: String { name.isEmpty ? "-other" : name }
+    /// The objects without a district.
+    var isOther: Bool { name.isEmpty }
+
+    /// The shelf's title: its district, or 其他 / Other.
+    func title(english: Bool) -> String { isOther ? (english ? "Other" : "其他") : name }
 
     /// Five on a row, more rows for more objects.
     var rows: [[L21CabinetEntry]] { L21Cabinet.rows(entries) }
@@ -152,7 +157,8 @@ enum L21Cabinet {
     static let perRow = 5
 
     /// One shelf per district in the server's order; the objects of each in the list's order. Objects of a district the
-    /// server did not list get a shelf of their own at the end, without numbers.
+    /// server did not list get a shelf of their own at the end, without numbers; objects without a district
+    /// (`districtName` null) stand last of all on the 其他 shelf, also without numbers.
     static func shelves(_ collection: L21CabinetCollection) -> [L21CabinetShelf] {
         var shelves = collection.districts.map { district in
             L21CabinetShelf(name: district.name, found: district.found, total: district.total,
@@ -160,11 +166,15 @@ enum L21Cabinet {
         }
         let named = Set(collection.districts.map(\.name))
         var extra: [String] = []
-        for item in collection.items where !named.contains(item.districtName) && !extra.contains(item.districtName) {
+        for item in collection.items where !item.districtName.isEmpty && !named.contains(item.districtName) && !extra.contains(item.districtName) {
             extra.append(item.districtName)
         }
         shelves += extra.map { name in
             L21CabinetShelf(name: name, found: nil, total: nil, entries: collection.items.filter { $0.districtName == name })
+        }
+        let other = collection.items.filter { $0.districtName.isEmpty }
+        if !other.isEmpty {
+            shelves.append(L21CabinetShelf(name: "", found: nil, total: nil, entries: other))
         }
         return shelves
     }
