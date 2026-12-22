@@ -71,8 +71,8 @@ enum L03NearbyStateCopy {
         "tm2": CheinCopy(zh: "苏州河胶片小队", en: "Suzhou Creek film squad")
     ]
     static let sampleMembers: [String: CheinCopy] = [
-        "tm1": CheinCopy(zh: "队长 玩家 · 已组 3 人 · 还差 1 人满员", en: "Captain 玩家 · 3 joined · 1 more to fill"),
-        "tm2": CheinCopy(zh: "队长 玩家 · 已组 2 人 · 还差 3 人满员", en: "Captain 玩家 · 2 joined · 3 more to fill")
+        "tm1": CheinCopy(zh: "队长 玩家 · 已组 3 人 · 还差 1 人满员", en: "Captain Player · 3 joined · 1 more to fill"),
+        "tm2": CheinCopy(zh: "队长 玩家 · 已组 2 人 · 还差 3 人满员", en: "Captain Player · 2 joined · 3 more to fill")
     ]
 }
 

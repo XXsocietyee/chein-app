@@ -223,7 +223,7 @@ extension L17TopicsLive {
         case .cancelActivity(let id):
             // Same gate as `MyProjectMutationModel.beginActivityCancel`: no refund count, no cancel.
             guard let count = await mutator.previewActivityCancel(id: id, scope: ""), count >= 0 else {
-                return .failed(message: "暂时算不出退款人数，请稍后重试")
+                return .failed(message: cheinLiveText("chein.live.project.refundCountFailed"))
             }
             mutation = .cancelActivity(id: id)
         case .delete(let kind, let id):
@@ -373,12 +373,12 @@ enum L17TopicsLiveFormat {
 
     static func eventTitle(_ event: Int?) -> String {
         switch event {
-        case 1: return "主题分润"
-        case 2: return "活动分润"
-        case 3: return "提现"
-        case 4: return "提现退回"
-        case 5: return "邀请奖励"
-        default: return "其他"
+        case 1: return cheinLiveText("chein.live.earnings.topicShare")
+        case 2: return cheinLiveText("chein.live.earnings.eventShare")
+        case 3: return cheinLiveText("chein.live.earnings.withdrawal")
+        case 4: return cheinLiveText("chein.live.earnings.withdrawalReturned")
+        case 5: return cheinLiveText("chein.live.earnings.inviteReward")
+        default: return cheinLiveText("chein.live.earnings.other")
         }
     }
 
