@@ -80,7 +80,9 @@ public enum PlayKitActionCatalog {
         // UG-01 and the album completion are play actions. Album carries image URLs, not a price or payment.
         "hangman": ["SUBMIT_HANGMAN"], "album": ["SUBMIT_ALBUM"],
         "trueFalse": ["SUBMIT_TRUE_FALSE"], "imageGuess": ["SUBMIT_IMAGE_GUESS"],
-        "jigsaw": ["SUBMIT_JIGSAW"], "scratchCard": ["SUBMIT_SCRATCH_CARD"]
+        "jigsaw": ["SUBMIT_JIGSAW"], "scratchCard": ["SUBMIT_SCRATCH_CARD"],
+        // r17 #18 deduction kits (DeductionKits.swift): the server judges; answers never reach the device.
+        "casebook": ["SUBMIT_CASEBOOK"], "testimony": ["PRESS_TESTIMONY", "SUBMIT_TESTIMONY"], "streetSeq": ["SUBMIT_STREET_SEQ"]
     ]
     public static func payload(kind: String, action: String, detail: [String: PlayWireValue]) throws -> [String: PlayWireValue] {
         guard actions[kind]?.contains(action) == true else { throw PlayExperienceError.unsupported }
