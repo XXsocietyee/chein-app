@@ -119,6 +119,7 @@ public enum ChinaReviewedRouteCapability {
         // (not payment, payout, withdrawal, refund, or virtual goods). Admitting it does not enable payouts.
         // `/api/marketing/attribution/claim` stays out of this grant.
         if journeyReferralOwnerGrant.contains(key) { return true }
+        if supportTicketOwnerGrant.contains(key) { return true }
         if PublishingTabRoutes.productionOwnerGrant.contains(key) { return true } // fix-1128b-social #4/#27
         return g6OwnerGrant.contains(key)
     }
@@ -158,7 +159,7 @@ public enum ChinaReviewedRouteCapability {
     static var admissionCandidatePaths: Set<String> {
         var all = Set(marks.keys).union(wiredPatterns).union(backendAbsentGrantPaths)
         let grants: [Set<String>] = [
-            memberGiftClaimOwnerGrant, journeyReferralOwnerGrant, popupCloseOwnerGrant, wp07CommerceOwnerGrant,
+            memberGiftClaimOwnerGrant, journeyReferralOwnerGrant, supportTicketOwnerGrant, popupCloseOwnerGrant, wp07CommerceOwnerGrant,
             wp04OwnerGrant, wp06PartialPagesOwnerGrant, imRecipientPreviewGrant, channelsSocialOwnerGrant,
             beGapImOwnerGrant, creatorEditorAndOrderCenterOwnerGrant, socialRoamOwnerGrant, wp09PresetGrant,
             playRuntimeOwnerGrant, videoBountyOwnerGrant, hostTipSurfaceGrant, playerParityBOwnerGrant,
@@ -184,8 +185,11 @@ public enum ChinaReviewedRouteCapability {
         "/api/mod-commerce/", "/api/mod-installation/", "/api/mod-owned-report/", "/api/mod-settlement/",
         "/api/mod-upgrade/", "/api/native/", "/api/npc/", "/api/onboarding/",
         "/api/pay/", "/api/privacy/", "/api/progress/", "/api/reward-pledge/",
-        "/api/rewards/", "/api/space/", "/api/support/", "/api/ugc/",
+        "/api/rewards/", "/api/space/", "/api/ugc/",
         "/api/us/", "/api/welcome-screen/",
+        // G6 (games-1222): chengyin master serves POST /api/support/ticket (ApiSupportController); the plural
+        // tickets family still has no controller, so only it stays listed.
+        "/api/support/tickets/",
         // Single routes inside served families, or the bare family root.
         "/api/channel/{}/board/{}/detail", "/api/channel/{}/board/{}/me/best", "/api/channel/{}/board/{}/me/recent",
         "/api/channel/{}/board/{}/top", "/api/channel/{}/board/{}/version", "/api/channels",
@@ -227,6 +231,15 @@ public enum ChinaReviewedRouteCapability {
     /// Kept outside `wiredPatterns` so `wiredPatternCount` does not move.
     public static let journeyReferralOwnerGrant: Set<String> = [
         "/api/marketing/referral/token"
+    ]
+
+    /// G6 (docs/games/GAME-HOST-1222.md): report a problem with a city game. chengyin master `ApiSupportController`
+    /// `POST /api/support/ticket` (form `type`, `contact`, `orderId`, `content`; `SecurityConfig` permits guests) only
+    /// stores a support ticket and returns its number. No money. The plural `/api/support/tickets` stays `.missing`.
+    /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
+    /// The one support-ticket entry: 我的工单 (backend #438 `tickets/list`, `tickets/detail`) adds its routes here too.
+    public static let supportTicketOwnerGrant: Set<String> = [
+        "/api/support/ticket"
     ]
 
     /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
