@@ -24,7 +24,6 @@ struct L21StudioPage: View {
     @State private var confirmCode = false
     @State private var confirmRetire = false
     @State private var confirmClear = false
-    @State private var editingStory = false
     @State private var picture: CGImage?
     @State private var shareFile: L21StudioCardFile?
     @State private var sentTick = 0
@@ -326,7 +325,7 @@ struct L21StudioPage: View {
     @ViewBuilder private var lightContent: some View {
         let state = flow.state
         if Self.writeStates.contains(state) {
-            L21StudioWrite(flow: flow, focus: $focus, editingStory: $editingStory, state: state, send: send)
+            L21StudioWrite(flow: flow, focus: $focus, state: state, send: send)
         } else if Self.counterStates.contains(state) {
             counter
         } else if Self.checkStates.contains(state) {
@@ -335,11 +334,12 @@ struct L21StudioPage: View {
             honest(t("选一个模型文件", "Choose a model file"), t("这台手机没有激光雷达，扫不了", "This phone has no LiDAR, so it can't scan"),
                    button: t("选择文件", "Choose a file"), footnote: t("USDZ 或 GLB · 最大 10 MB", "USDZ or GLB · up to 10 MB")) { importing = true }
         } else if state == "signed-out" {
-            honest(t("先登录", "Sign in first"), t("登录店主的账号才能做", "Sign in with the shop owner's account"), button: t("登录", "Sign in")) {
-                nav.open("login")
-            }
+            honest(t("先登录", "Sign in first"), nil, button: t("登录", "Sign in")) { nav.open("login") }
         } else if state == "no-permission" {
-            honest(t("只有店主能做", "Only the owner can do this"), t("店长和店主可以改收藏品", "Owners and managers can change collectibles"), button: t("返回", "Back")) { leave() }
+            honest(t("只有店主和店长能做", "Only the owner or a manager can do this"), nil, button: t("返回", "Back")) { leave() }
+        } else if state == "limit" {
+            // COLLECTIBLE_LIMIT_REACHED: six per shop that are not taken down. The items are on the merchant home.
+            honest(t("一家店最多 6 个", "Six per shop at most"), nil, button: t("去下架一个", "Take one down")) { leave() }
         } else if state == "loading" {
             loading
         } else {
@@ -347,16 +347,18 @@ struct L21StudioPage: View {
         }
     }
 
-    private func honest(_ title: String, _ line: String, button: String, footnote: String? = nil, action: @escaping () -> Void) -> some View {
+    private func honest(_ title: String, _ line: String?, button: String, footnote: String? = nil, action: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
             Spacer(minLength: 0)
             Text(title)
                 .font(.chein(.title1, weight: .bold))
                 .foregroundStyle(L21StudioInk.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(line)
-                .font(.chein(.subhead))
-                .foregroundStyle(L21StudioInk.soft)
+            if let line {
+                Text(line)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(L21StudioInk.soft)
+            }
             Button(button, action: action)
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 .padding(.top, 18)
@@ -489,7 +491,7 @@ struct L21StudioPage: View {
                     .padding(.vertical, 16)
                 switch status {
                 case .review:
-                    row(t("审核中", "In review"), detail: t("通常 1 个工作日", "Usually one working day"))
+                    row(t("审核中", "In review"), detail: nil)
                 case .retired:
                     row(t("已下架", "Taken down"), detail: t("收下的人还留着", "People who have it keep it"))
                 case .live, .paused:
@@ -537,16 +539,16 @@ struct L21StudioPage: View {
         }
     }
 
-    private func row(_ title: String, detail: String) -> some View {
+    private func row(_ title: String, detail: String?) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack {
                 Text(title).font(.chein(.body, weight: .semibold)).foregroundStyle(L21StudioInk.ink)
                 Spacer(minLength: 8)
-                Text(detail).font(.chein(.subhead)).foregroundStyle(L21StudioInk.soft)
+                if let detail { Text(detail).font(.chein(.subhead)).foregroundStyle(L21StudioInk.soft) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.chein(.body, weight: .semibold)).foregroundStyle(L21StudioInk.ink)
-                Text(detail).font(.chein(.subhead)).foregroundStyle(L21StudioInk.soft)
+                if let detail { Text(detail).font(.chein(.subhead)).foregroundStyle(L21StudioInk.soft) }
             }
         }
         .padding(.horizontal, 16)

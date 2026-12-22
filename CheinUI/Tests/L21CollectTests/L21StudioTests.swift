@@ -153,6 +153,10 @@ private func filledDraft() -> L21StudioDraft {
     #expect(draft.missing(now: now, zone: shanghai, hasShop: false) == [.shop])
     draft.story = "   "
     #expect(draft.missing(now: now, zone: shanghai, hasShop: true) == [.story])
+    // Typing is not cut while a word is composed; text over the limit only blocks sending until the field is left.
+    draft.story = String(repeating: "壶", count: 121)
+    #expect(draft.missing(now: now, zone: shanghai, hasShop: true) == [.tooLong])
+    #expect(L21StudioText.remaining(draft.story, limit: L21StudioText.storyLimit) == -1)
 }
 
 @Test func theBodyCarriesNormalizedTextAndNoPictures() {
@@ -249,6 +253,7 @@ private func filledDraft() -> L21StudioDraft {
     #expect(L21StudioFailure.from(code: 403, errorCode: nil, message: "无权限").page == "no-permission")
     #expect(L21StudioFailure.from(code: 422, errorCode: "COLLECTIBLE_TEXT_REJECTED", message: "不带价格").page == "f-error")
     #expect(L21StudioFailure.from(code: 409, errorCode: "COLLECTIBLE_VERSION_CONFLICT", message: "") == .versionConflict)
+    #expect(L21StudioFailure.from(code: 409, errorCode: "COLLECTIBLE_LIMIT_REACHED", message: "").page == "limit")
     #expect(!L21StudioFailure.offline.refusedForGood)
     #expect(L21StudioFailure.limitReached.refusedForGood)
 }
@@ -279,6 +284,42 @@ private func filledDraft() -> L21StudioDraft {
     #expect(L21StudioFiles.url(for: relative, in: root).standardizedFileURL == model.standardizedFileURL)
     L21StudioFiles.removeAll(in: root)
     #expect(!FileManager.default.fileExists(atPath: session.path))
+}
+
+// MARK: the marked field is the one that has the price
+
+@MainActor @Test func onlyTheFieldWithThePriceIsMarked() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-mark-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let flow = L21StudioFlow(initial: "details", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: false)
+    flow.draft.name = "河畔铜壶 8折"
+    flow.draft.story = "老板从苏州河边的旧货摊淘来。"
+    flow.markFields()
+    #expect(flow.flaggedFields == [.name])
+    #expect(flow.flagged(.story).isEmpty)
+    #expect(flow.hasMarks)
+    // Edited away: the mark goes.
+    flow.draft.name = "河畔铜壶"
+    flow.clearTextFlag()
+    #expect(flow.flaggedFields.isEmpty)
+    #expect(!flow.hasMarks)
+    // A hint counts only while 这几点 is chosen.
+    flow.draft.when.hint = "满减"
+    flow.markFields()
+    #expect(flow.flaggedFields.isEmpty)
+    flow.draft.when.kind = .hours
+    flow.markFields()
+    #expect(flow.flaggedFields == [.hint])
+}
+
+@MainActor @Test func leavingAFieldCutsItToTheServersLength() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-clip-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let flow = L21StudioFlow(initial: "details", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: false)
+    flow.draft.name = String(repeating: "壶", count: 23)
+    #expect(L21StudioText.count(flow.draft.name) == 23)
+    flow.clip(.name)
+    #expect(L21StudioText.count(flow.draft.name) == 20)
 }
 
 // MARK: the sample follows the server (DEBUG only)

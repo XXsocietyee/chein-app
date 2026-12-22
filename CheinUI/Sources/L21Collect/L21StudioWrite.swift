@@ -11,11 +11,12 @@ import SwiftUI
 struct L21StudioWrite: View {
     @ObservedObject var flow: L21StudioFlow
     var focus: FocusState<L21StudioPage.Field?>.Binding
-    @Binding var editingStory: Bool
     let state: String
     let send: () -> Void
 
     @Environment(\.cheinLang) private var lang
+    /// Fields opened for editing after their marked sentence was tapped.
+    @State private var editing: Set<L21StudioFlow.TextKind> = []
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
 
     var body: some View {
@@ -24,15 +25,19 @@ struct L21StudioWrite: View {
                 reason
                 model
                     .frame(height: 230)
-                TextField("", text: text(\.name, limit: L21StudioText.nameLimit), prompt: Text(t("它叫什么", "What is it called")))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .multilineTextAlignment(.center)
-                    .textFieldStyle(.plain)
-                    .foregroundStyle(L21StudioInk.ink)
-                    .focused(focus, equals: .name)
-                    .submitLabel(.next)
-                    .onSubmit { focus.wrappedValue = .story }
-                    .accessibilityLabel(Text(t("名字", "Name")))
+                if let marks = marks(.name) {
+                    markedButton(.name, marks, font: .chein(.largeTitle, weight: .bold), label: t("名字，有一句要改", "Name; one part has to change"))
+                } else {
+                    TextField("", text: text(\.name), prompt: Text(t("它叫什么", "What is it called")))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .multilineTextAlignment(.center)
+                        .textFieldStyle(.plain)
+                        .foregroundStyle(L21StudioInk.ink)
+                        .focused(focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus.wrappedValue = .story }
+                        .accessibilityLabel(Text(t("名字", "Name")))
+                }
                 count(flow.draft.name, limit: L21StudioText.nameLimit)
                 story
                 count(flow.draft.story, limit: L21StudioText.storyLimit)
@@ -57,6 +62,15 @@ struct L21StudioWrite: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        // Never cut while a word is being composed (pinyin): a field is cut to the server's length when it is left.
+        .onChange(of: focus.wrappedValue) { old, _ in
+            switch old {
+            case .name: flow.clip(.name)
+            case .story: flow.clip(.story)
+            case .hint: flow.clip(.hint)
+            case nil: break
+            }
+        }
         .cheinFormDock {
             CheinCapsuleButton(t("交去审核", "Send for review"), isLoading: flow.busy || state == "f-loading") { send() }
                 .disabled(!flow.canSend || state == "f-loading")
@@ -68,7 +82,7 @@ struct L21StudioWrite: View {
     @ViewBuilder private var reason: some View {
         if state == "rejected" || flow.state == "f-error" {
             VStack(alignment: .leading, spacing: 2) {
-                Text(state == "rejected" ? t("没通过", "Sent back") : t("改一下标出来的那句", "Change the marked sentence"))
+                Text(state != "rejected" && flow.hasMarks ? t("改一下标出来的那句", "Change the marked sentence") : t("没通过", "Sent back"))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(L21StudioInk.ink)
                 Text(state == "rejected" ? (flow.item?.reviewReason ?? "") : (flow.textRejected ?? ""))
@@ -106,28 +120,41 @@ struct L21StudioWrite: View {
         }
     }
 
-    @ViewBuilder private var story: some View {
-        let marks = flow.flaggedStory
-        if !marks.isEmpty && !editingStory {
-            Button {
-                editingStory = true
-                focus.wrappedValue = .story
-            } label: {
-                Text(marked(flow.draft.story, marks))
-                    .font(.chein(.body))
-                    .foregroundStyle(L21StudioInk.ink)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
+    /// The marked sentences of a field the server's answer was about, until the person taps to edit it.
+    private func marks(_ field: L21StudioFlow.TextKind) -> [Range<String.Index>]? {
+        let found = flow.flagged(field)
+        return found.isEmpty || editing.contains(field) ? nil : found
+    }
+
+    private func markedButton(_ field: L21StudioFlow.TextKind, _ ranges: [Range<String.Index>], font: Font, label: String) -> some View {
+        Button {
+            editing.insert(field)
+            switch field {
+            case .name: focus.wrappedValue = .name
+            case .story: focus.wrappedValue = .story
+            case .hint: focus.wrappedValue = .hint
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-            .accessibilityLabel(Text(t("它的故事，有一句要改", "Its story; one sentence has to change")))
-            .accessibilityValue(Text(flow.draft.story))
-            .accessibilityHint(Text(t("轻点修改", "Tap to edit")))
+        } label: {
+            Text(marked(flow.text(field), ranges))
+                .font(font)
+                .foregroundStyle(L21StudioInk.ink)
+                .multilineTextAlignment(field == .hint ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: field == .hint ? .leading : .center)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(flow.text(field)))
+        .accessibilityHint(Text(t("轻点修改", "Tap to edit")))
+    }
+
+    @ViewBuilder private var story: some View {
+        if let marks = marks(.story) {
+            markedButton(.story, marks, font: .chein(.body), label: t("它的故事，有一句要改", "Its story; one sentence has to change"))
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
         } else {
-            TextField("", text: text(\.story, limit: L21StudioText.storyLimit), prompt: Text(t("它是怎么来的", "How it came to be")), axis: .vertical)
+            TextField("", text: text(\.story), prompt: Text(t("它是怎么来的", "How it came to be")), axis: .vertical)
                 .font(.chein(.body))
                 .lineLimit(2...8)
                 .multilineTextAlignment(.center)
@@ -154,7 +181,7 @@ struct L21StudioWrite: View {
 
     @ViewBuilder private func count(_ text: String, limit: Int) -> some View {
         if let left = L21StudioText.remaining(text, limit: limit) {
-            Text(t("还能写 \(left) 字", "\(left) left"))
+            Text(left >= 0 ? t("还能写 \(left) 字", "\(left) left") : t("多了 \(-left) 字", "\(-left) too many"))
                 .font(.chein(.footnote).monospacedDigit())
                 .foregroundStyle(L21StudioInk.soft)
                 .padding(.top, 4)
@@ -236,32 +263,38 @@ struct L21StudioWrite: View {
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(L21StudioInk.ink)
             }
-            TextField("", text: hintText, prompt: Text(t("给玩家一句提示", "One hint for players")), axis: .vertical)
-                .font(.chein(.body))
-                .lineLimit(1...3)
-                .textFieldStyle(.plain)
-                .foregroundStyle(L21StudioInk.ink)
-                .focused(focus, equals: .hint)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 13)
-                .background(L21StudioInk.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .accessibilityLabel(Text(t("给玩家的提示", "Hint for players")))
+            Group {
+                if let marks = marks(.hint) {
+                    markedButton(.hint, marks, font: .chein(.body), label: t("给玩家的提示，有一句要改", "Hint for players; one part has to change"))
+                } else {
+                    TextField("", text: hintText, prompt: Text(t("给玩家一句提示", "One hint for players")), axis: .vertical)
+                        .font(.chein(.body))
+                        .lineLimit(1...3)
+                        .textFieldStyle(.plain)
+                        .foregroundStyle(L21StudioInk.ink)
+                        .focused(focus, equals: .hint)
+                        .accessibilityLabel(Text(t("给玩家的提示", "Hint for players")))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .background(L21StudioInk.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             count(flow.draft.when.hint, limit: L21StudioText.hintLimit)
         }
     }
 
     private var hintText: Binding<String> {
         Binding(get: { flow.draft.when.hint }, set: {
-            flow.draft.when.hint = L21StudioText.clipped($0.replacingOccurrences(of: "\n", with: " "), limit: L21StudioText.hintLimit)
+            flow.draft.when.hint = $0.replacingOccurrences(of: "\n", with: " ")
+            flow.clearTextFlag()
             flow.save()
         })
     }
 
-    /// Typing past the limit stops (counted as the server counts); the name stays on one line.
-    private func text(_ field: WritableKeyPath<L21StudioDraft, String>, limit: Int) -> Binding<String> {
+    /// The text as typed (cut to the server's length only when the field is left); the name stays on one line.
+    private func text(_ field: WritableKeyPath<L21StudioDraft, String>) -> Binding<String> {
         Binding(get: { flow.draft[keyPath: field] }, set: { value in
-            let clean = field == \L21StudioDraft.name ? value.replacingOccurrences(of: "\n", with: "") : value
-            flow.draft[keyPath: field] = L21StudioText.clipped(clean, limit: limit)
+            flow.draft[keyPath: field] = field == \L21StudioDraft.name ? value.replacingOccurrences(of: "\n", with: "") : value
             flow.clearTextFlag()
             flow.save()
         })

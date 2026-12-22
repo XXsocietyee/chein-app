@@ -204,8 +204,12 @@ import Foundation
         }
     }
 
-    /// A new collectible after 下架.
+    /// A new collectible after 下架 (six per shop that are not taken down).
     func startAgain() {
+        if let list, list.items.filter({ $0.status != .retired }).count >= list.activeLimit {
+            state = "limit"
+            return
+        }
         item = nil
         draft = L21StudioDraft(today: L21StudioDay(now(), in: zone))
         save()
@@ -216,6 +220,7 @@ import Foundation
         switch failure {
         case .textRejected(let message):
             textRejected = message
+            markFields()
             state = "f-error"
         case .versionConflict, .stateConflict, .notFound:
             note = lang("这件刚在别处改过，已重新读取", "It was changed elsewhere; read again")
@@ -238,21 +243,54 @@ import Foundation
         }
     }
 
-    /// Text that has to change after the server's price / offer rule.
-    var flaggedStory: [Range<String.Index>] {
-        textRejected == nil && state != "rejected" ? [] : L21StudioText.flagged(draft.story)
+    enum TextKind: Hashable, Sendable { case name, story, hint }
+
+    /// The fields the server's answer was about: each field that really has a price or offer, found one by one.
+    /// Set when the answer comes in; a field drops out as soon as its marked sentence is edited away.
+    @Published private(set) var flaggedFields: Set<TextKind> = []
+
+    func text(_ field: TextKind) -> String {
+        switch field {
+        case .name: return draft.name
+        case .story: return draft.story
+        case .hint: return draft.when.kind == .hours ? draft.when.hint : ""
+        }
+    }
+
+    /// The sentences to mark in `field` (empty when the field was not part of the answer).
+    func flagged(_ field: TextKind) -> [Range<String.Index>] {
+        flaggedFields.contains(field) ? L21StudioText.flagged(text(field)) : []
+    }
+
+    /// 改一下标出来的那句 only when a sentence was found; otherwise the note says 没通过 with the server's text.
+    var hasMarks: Bool { flaggedFields.contains { !flagged($0).isEmpty } }
+
+    func markFields() {
+        flaggedFields = Set([TextKind.name, .story, .hint].filter { L21StudioText.looksPromotional(text($0)) })
     }
 
     func clearTextFlag() {
-        if L21StudioText.flagged(draft.story).isEmpty && L21StudioText.flagged(draft.name).isEmpty { textRejected = nil }
+        flaggedFields = flaggedFields.filter { !flagged($0).isEmpty }
+    }
+
+    /// Cuts a field to the server's length when the person leaves it (never while a word is being composed).
+    func clip(_ field: TextKind) {
+        switch field {
+        case .name: draft.name = L21StudioText.clipped(draft.name, limit: L21StudioText.nameLimit)
+        case .story: draft.story = L21StudioText.clipped(draft.story, limit: L21StudioText.storyLimit)
+        case .hint: draft.when.hint = L21StudioText.clipped(draft.when.hint, limit: L21StudioText.hintLimit)
+        }
+        save()
     }
 
     /// Review states (DEBUG host only): show the server's answer for f-error / rejected without touching the draft file.
     func showReviewSample(_ state: String) {
         #if DEBUG
-        if state == "f-error" {
-            textRejected = "收藏品不带价格和优惠信息,写这件东西本身的故事就好"
+        // Only for a state opened from the review host's list, never after a real check.
+        if state == "f-error" || state == "rejected" {
+            if state == "f-error" { textRejected = "收藏品不带价格和优惠信息,写这件东西本身的故事就好" }
             if L21StudioText.flagged(draft.story).isEmpty { draft.story += "今天 8 折。" }
+            markFields()
         }
         if state == "f-empty" { draft.name = ""; draft.story = "" }
         #endif

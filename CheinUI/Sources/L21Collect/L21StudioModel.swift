@@ -61,10 +61,10 @@ enum L21StudioText {
         return out
     }
 
-    /// 还能写 N 字, only near the limit; nil otherwise.
+    /// 还能写 N 字 near the limit (negative = over it while the person is still typing); nil otherwise.
     static func remaining(_ text: String, limit: Int) -> Int? {
         let n = count(text)
-        return n > nearLimit(limit) ? max(0, limit - n) : nil
+        return n > nearLimit(limit) ? limit - n : nil
     }
 
     /// `CollectiblePolicy.PROMO`, with Java's ASCII `\d` and `\s` written out (ICU would also match other digits).
@@ -307,6 +307,7 @@ enum L21StudioFailure: Equatable, Sendable {
         case .signedOut: return "signed-out"
         case .noPermission: return "no-permission"
         case .textRejected: return "f-error"
+        case .limitReached: return "limit"
         default: return nil
         }
     }
@@ -385,6 +386,8 @@ struct L21StudioDraft: Codable, Equatable, Sendable {
 
     enum Missing: Equatable, Sendable {
         case name, story, model, when(L21StudioWhen.Issue), shop
+        /// Longer than the server takes (typing is never cut while a word is being composed; it is cut on leaving the field).
+        case tooLong
     }
 
     /// 交去审核 needs a name, a story, a model and a time that the server accepts.
@@ -392,6 +395,7 @@ struct L21StudioDraft: Codable, Equatable, Sendable {
         var out: [Missing] = []
         if L21StudioText.count(name) == 0 { out.append(.name) }
         if L21StudioText.count(story) == 0 { out.append(.story) }
+        if L21StudioText.count(name) > L21StudioText.nameLimit || L21StudioText.count(story) > L21StudioText.storyLimit { out.append(.tooLong) }
         if model == nil && modelAssetID == nil { out.append(.model) }
         if let issue = when.issue(now: now, zone: zone) { out.append(.when(issue)) }
         if !hasShop { out.append(.shop) }
