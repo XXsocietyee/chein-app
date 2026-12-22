@@ -1,5 +1,6 @@
 import CheinDesign
 import CheinRoute
+import CoreGraphics
 import Foundation
 
 // MARK: - Data
@@ -16,6 +17,8 @@ public let L19CityPetSignedOut = "signed-out"
     func l19CityPetShelf() async -> CheinLoad<[L19CityPetFind]>
     /// Metres the app itself recorded for this walk, or nil when it recorded none (the letter then leaves the line out).
     func l19CityPetWalkedMeters(pageID: String) -> Double?
+    /// The app's own sign-in, then back here.
+    func l19CityPetSignIn()
 }
 
 public struct L19CityPetFind: Sendable, Equatable, Identifiable {
@@ -52,6 +55,7 @@ public struct L19CityPetFind: Sendable, Equatable, Identifiable {
 
     public func l19CityPetShelf() async -> CheinLoad<[L19CityPetFind]> { shelf }
     public func l19CityPetWalkedMeters(pageID: String) -> Double? { meters }
+    public func l19CityPetSignIn() { l19CityPetAccount = "fixture" }
 }
 #endif
 
@@ -197,6 +201,26 @@ public enum L19CityPetRules {
     }
 }
 
+// MARK: - Shelf
+
+/// How many finds stand on the shelf: no row scrolls sideways (the pet screen swipes back to Story), so the newest that
+/// fit are shown, and the last place is the dashed empty one, or 全部 N when there are more.
+public enum L19CityPetShelfFit {
+    public static let tile: CGFloat = 92
+    public static let gap: CGFloat = 14
+
+    /// Places on a shelf `width` wide (at least two: one find and the end place).
+    public static func slots(width: CGFloat) -> Int {
+        guard width.isFinite, width > 0 else { return 3 }
+        return max(2, Int((width + gap) / (tile + gap)))
+    }
+
+    public static func shown(count: Int, width: CGFloat) -> (shown: Int, more: Bool) {
+        let room = slots(width: width) - 1
+        return count > room ? (room, true) : (count, false)
+    }
+}
+
 // MARK: - Kept on this phone
 
 public struct L19CityPetMemory: Codable, Sendable, Equatable, Identifiable {
@@ -215,7 +239,7 @@ public struct L19CityPetMemory: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-public struct L19CityPetLetter: Codable, Sendable, Equatable, Identifiable {
+public struct L19CityPetLetter: Codable, Sendable, Hashable, Identifiable {
     /// yyyy-MM-dd; one letter per day.
     public let day: String
     public let character: String

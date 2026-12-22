@@ -30,6 +30,7 @@ public struct L19CityPetScreen: View {
     @State private var kept = 0
     /// The next stop as last seen, so a question after it can say where it was answered.
     @State private var lastNextStop: String?
+    @State private var shelfWidth: CGFloat = 0
 
     public init(visit: CheinCityShell.Visit) {
         self.visit = visit
@@ -69,7 +70,7 @@ public struct L19CityPetScreen: View {
             AccessibilityNotification.Announcement(new).post()
         }
         .sheet(item: $sheet) { which in
-            L19CityPetSheetView(which: which, box: box, lang: lang, forget: forget)
+            L19CityPetSheetView(which: which, box: box, finds: allFinds, figure: figure, lang: lang, forget: forget)
         }
         .confirmationDialog(L19CityPetCopy.forgetAllAsk.text(lang), isPresented: $asksForgetAll, titleVisibility: .visible) {
             Button(L19CityPetCopy.forgetAll.text(lang), role: .destructive) { forgetAll() }
@@ -90,6 +91,7 @@ public struct L19CityPetScreen: View {
                 }
                 .frame(minHeight: CheinSpace.hit)
                 .padding(.horizontal, 12)
+                .padding(.bottom, 8)
 
                 bubble
                 figureButton
@@ -166,53 +168,74 @@ public struct L19CityPetScreen: View {
         }
     }
 
+    /// No row scrolls sideways (the screen itself swipes back to Story): the newest finds that fit, then the dashed place,
+    /// or 全部 N at the end when there are more.
     @ViewBuilder private var shelfRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .bottom, spacing: 14) {
-                switch shelfState {
-                case .signedOut:
-                    shelfMessage(L19CityPetCopy.signIn.text(lang), action: nil)
-                case .loading:
-                    ForEach(0..<3, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 6).fill(L19CityPetPalette.chip).frame(width: 92, height: 102)
+        HStack(alignment: .bottom, spacing: L19CityPetShelfFit.gap) {
+            switch shelfState {
+            case .signedOut:
+                shelfMessage(L19CityPetCopy.signIn.text(lang), button: L19CityPetCopy.signInButton.text(lang), action: nil)
+            case .loading:
+                ForEach(0..<max(L19CityPetShelfFit.slots(width: shelfWidth), 1), id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 6).fill(L19CityPetPalette.chip).frame(width: L19CityPetShelfFit.tile, height: 102)
+                }
+                .accessibilityHidden(true)
+            case .failed:
+                shelfMessage(L19CityPetCopy.shelfFailed.text(lang), button: L19CityPetCopy.retry.text(lang)) { Task { await loadShelf() } }
+            case .finds(let finds):
+                let fit = L19CityPetShelfFit.shown(count: finds.count, width: shelfWidth)
+                ForEach(Array(finds.prefix(fit.shown).enumerated()), id: \.element.id) { index, find in
+                    L19CityPetFrame(find: find, tilt: index == 0 ? -2.5 : index == 1 ? 1.5 : 0)
+                }
+                if fit.more {
+                    Button { sheet = .shelf } label: {
+                        Text(L19CityPetCopy.all(finds.count, lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(L19CityPetPalette.ink)
+                            .multilineTextAlignment(.center)
+                            .padding(8)
+                            .frame(minWidth: L19CityPetShelfFit.tile, minHeight: 102)
+                            .background(L19CityPetPalette.chip, in: RoundedRectangle(cornerRadius: 6))
                     }
-                    .accessibilityHidden(true)
-                case .failed:
-                    shelfMessage(L19CityPetCopy.shelfFailed.text(lang), action: { Task { await loadShelf() } })
-                case .finds(let finds):
-                    ForEach(Array(finds.enumerated()), id: \.element.id) { index, find in
-                        L19CityPetFrame(find: find, tilt: index == 0 ? -2.5 : index == 1 ? 1.5 : 0)
-                    }
+                    .buttonStyle(CheinPressStyle(.card))
+                } else {
                     L19CityPetEmptyPlace()
                         .accessibilityLabel(finds.isEmpty ? L19CityPetCopy.empty.text(lang) : "")
                         .accessibilityHidden(!finds.isEmpty)
                 }
             }
-            .padding(.horizontal, 34)
-            .padding(.top, 14)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 34)
+        .padding(.top, 14)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 68 } action: { shelfWidth = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L19CityPetCopy.cabinet.text(lang))
     }
 
-    private func shelfMessage(_ text: String, action: (() -> Void)?) -> some View {
+    private var allFinds: [L19CityPetFind] {
+        if case .loaded(let finds) = shelf { return finds }
+        return []
+    }
+
+    /// 登录 / 重试 on the shelf: a level capsule, 44 pt or more, centred on the shelf (never drawn as a found thing).
+    private func shelfMessage(_ text: String, button: String, action: (() -> Void)?) -> some View {
         HStack(spacing: 10) {
             Text(text)
                 .font(.chein(.subhead))
                 .foregroundStyle(L19CityPetPalette.mute)
                 .fixedSize(horizontal: false, vertical: true)
-            if let action {
-                Button(L19CityPetCopy.retry.text(lang), action: action)
-                    .buttonStyle(.cheinSecondary)
-                    .frame(minHeight: CheinSpace.hit)
-            }
+            Spacer(minLength: 4)
+            Button(button) { if let action { action() } else { data?.l19CityPetSignIn() } }
+                .buttonStyle(.cheinSecondary)
+                .controlSize(.large)
         }
-        .frame(minHeight: 102)
+        .frame(maxWidth: .infinity, minHeight: 102)
     }
 
+    /// Chips wrap onto the next line; nothing here scrolls sideways.
     private var asks: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+        L19CityPetFlow(spacing: 8) {
                 if let question {
                     ForEach(question.answers, id: \.id) { answer in
                         chip(answer.label.text(lang)) { answerQuestion(question, answer) }
@@ -228,9 +251,8 @@ public struct L19CityPetScreen: View {
                         chip(text) { tapFigure() }
                     }
                 }
-            }
-            .padding(.horizontal, CheinSpace.side)
         }
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 26)
     }
 
@@ -402,7 +424,7 @@ public struct L19CityPetScreen: View {
 // MARK: - Pieces
 
 enum L19CityPetSheet: String, Identifiable {
-    case remember, letters
+    case remember, letters, shelf
     var id: String { rawValue }
 }
 
@@ -420,6 +442,9 @@ enum L19CityPetCopy {
     static let empty = CheinCopy(zh: "柜子还空着", en: "The cabinet is empty")
     static let shelfFailed = CheinCopy(zh: "柜子没打开", en: "The cabinet didn't open")
     static let retry = CheinCopy(zh: "重试", en: "Try again")
+    static let signInButton = CheinCopy(zh: "登录", en: "Sign in")
+    static let all = { (count: Int, lang: CheinLang) -> String in lang == .en ? "All \(count)" : "全部 \(count)" }
+    static let found = CheinCopy(zh: "找到的东西", en: "Found")
     static let signIn = CheinCopy(zh: "登录后，找到的东西会摆在这里", en: "Sign in and what you find goes here")
     static let remembers = CheinCopy(zh: "它记得", en: "It remembers")
     static let letters = CheinCopy(zh: "信", en: "Letters")
@@ -514,7 +539,8 @@ private struct L19CityPetLetterView: View {
     let figure: L19CityPetRules.Figure?
     let lang: CheinLang
     let reduceMotion: Bool
-    let keep: () -> Void
+    /// nil when a kept letter is read again (信).
+    var keep: (() -> Void)?
 
     var body: some View {
         let lines = L19CityPetRules.letter(letter, lang: lang)
@@ -548,12 +574,17 @@ private struct L19CityPetLetterView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(L19CityPetPalette.paper, in: RoundedRectangle(cornerRadius: 6))
                 .overlay(alignment: .topTrailing) {
-                    Text(L19CityPetRules.postmark(letter.day))
-                        .font(.chein(.footnote, weight: .bold))
-                        .foregroundStyle(L19CityPetPalette.postmark)
+                    // Decorative (hidden from VoiceOver): the date shrinks to stay inside the stamp at large text sizes.
+                    ZStack {
+                        Circle().strokeBorder(L19CityPetPalette.postmark, lineWidth: 2)
+                        Circle().strokeBorder(L19CityPetPalette.postmark, lineWidth: 1).padding(4)
+                        Text(L19CityPetRules.postmark(letter.day))
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(L19CityPetPalette.postmark)
+                            .minimumScaleFactor(0.5)
+                            .padding(8)
+                    }
                         .frame(width: 66, height: 66)
-                        .overlay(Circle().strokeBorder(L19CityPetPalette.postmark, lineWidth: 2))
-                        .overlay(Circle().strokeBorder(L19CityPetPalette.postmark, lineWidth: 1).padding(4))
                         .rotationEffect(.degrees(-14))
                         .opacity(0.8)
                         .padding(14)
@@ -566,10 +597,12 @@ private struct L19CityPetLetterView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(L19CityPetCopy.letter.text(lang))
 
-                Button(L19CityPetCopy.keep.text(lang), action: keep)
-                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 22)
+                if let keep {
+                    Button(L19CityPetCopy.keep.text(lang), action: keep)
+                        .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, 22)
+                }
             }
             .padding(.bottom, 30)
         }
@@ -581,6 +614,8 @@ private struct L19CityPetLetterView: View {
 private struct L19CityPetSheetView: View {
     let which: L19CityPetSheet
     let box: L19CityPetBox
+    let finds: [L19CityPetFind]
+    let figure: L19CityPetRules.Figure?
     let lang: CheinLang
     let forget: (L19CityPetMemory) -> Void
 
@@ -591,16 +626,30 @@ private struct L19CityPetSheetView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if which == .remember { rememberList } else { letterList }
-                    Text(L19CityPetCopy.onlyHere.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(L19CityPetPalette.mute)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
+                    switch which {
+                    case .remember: rememberList
+                    case .letters: letterList
+                    case .shelf: shelfGrid
+                    }
+                    if which != .shelf {
+                        Text(L19CityPetCopy.onlyHere.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(L19CityPetPalette.mute)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 12)
+                    }
                 }
                 .padding(.top, 6)
             }
-            .navigationTitle(which == .remember ? L19CityPetCopy.remembers.text(lang) : L19CityPetCopy.letters.text(lang))
+            .navigationTitle(title)
+            .navigationDestination(for: L19CityPetLetter.self) { letter in
+                ZStack {
+                    L19CityPetGround()
+                    L19CityPetLetterView(letter: letter, figure: figure, lang: lang, reduceMotion: true, keep: nil)
+                }
+                .navigationTitle(L19CityPetRules.postmark(letter.day))
+                .navigationBarTitleDisplayMode(.inline)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -615,6 +664,25 @@ private struct L19CityPetSheetView: View {
         .presentationBackground(L19CityPetPalette.sheet)
         .environment(\.colorScheme, .dark)
         .onAppear { memories = box.memories }
+    }
+
+    private var title: String {
+        switch which {
+        case .remember: L19CityPetCopy.remembers.text(lang)
+        case .letters: L19CityPetCopy.letters.text(lang)
+        case .shelf: L19CityPetCopy.found.text(lang)
+        }
+    }
+
+    /// 全部 N: every find, in rows that wrap (the sheet scrolls up and down only).
+    private var shelfGrid: some View {
+        L19CityPetFlow(spacing: 14) {
+            ForEach(Array(finds.enumerated()), id: \.element.id) { index, find in
+                L19CityPetFrame(find: find, tilt: index % 3 == 0 ? -2.5 : index % 3 == 1 ? 1.5 : 0)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
     }
 
     @ViewBuilder private var rememberList: some View {
@@ -663,6 +731,7 @@ private struct L19CityPetSheetView: View {
         } else {
             VStack(spacing: 0) {
                 ForEach(box.letters) { letter in
+                    NavigationLink(value: letter) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(L19CityPetRules.postmark(letter.day)) · \(letter.character)")
                             .font(.chein(.body, weight: .semibold))
@@ -675,7 +744,11 @@ private struct L19CityPetSheetView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
+                    .frame(minHeight: CheinSpace.hit)
+                    .contentShape(Rectangle())
                     .accessibilityElement(children: .combine)
+                    }
+                    .buttonStyle(CheinPressStyle(.row))
                     .overlay(alignment: .top) {
                         if letter.id != box.letters.first?.id { L19CityPetPalette.rowLine.frame(height: 1) }
                     }
@@ -693,6 +766,55 @@ private struct L19CityPetSheetView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 20)
             .padding(.top, 8)
+    }
+}
+
+/// Chips and found things wrap onto the next line instead of scrolling sideways (iOS 17 `Layout`).
+struct L19CityPetFlow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.items {
+                let size = subviews[index].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+                subviews[index].place(at: CGPoint(x: x, y: y + row.height - size.height), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var items: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let needed = row.items.isEmpty ? size.width : row.width + spacing + size.width
+            if !row.items.isEmpty && needed > width {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.items.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.items.append(index)
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
     }
 }
 
