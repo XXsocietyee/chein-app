@@ -1,107 +1,58 @@
 name: CheinUI compile check
-# Pre-build for the cloud lanes: they cannot compile on Linux, so every PR into the native-UI
-# integration branch is compiled here (cached DerivedData), and the lane fixes errors until green.
-# One job only: the app build compiles the CheinUI package too (macOS runners are scarce).
+# THROWAWAY TRIAL for PR #699 on ui/batch-cache-trial. Never merge this file.
+# One Mac job: compile batch 3 from scratch, save and fetch the compile cache, then compile batch 4 with it as a new
+# machine would (no build folder, new file dates).
 on:
-  pull_request:
-    branches: [swift/cheinui-only, 'native/launch-*']
-    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', 'Tests/ContractChecks/**', '!**/*.md']
-  push:
-    branches: ['crit/**', 'native/launch-*']
-    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', 'Tests/ContractChecks/**', '.github/workflows/cheinui-compile.yml', '!**/*.md']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  group: compile-cache-trial
+env:
+  FIRST: 9174e60442e2479b169ba1d84cbd725207aa1454
+  SECOND: 595e0c579f831750284b17ca963d5ca60bb25b29
 jobs:
-  gate:
-    uses: ./.github/workflows/mac-gate.yml
-    permissions:
-      contents: read
-      pull-requests: read
-  app:
-    needs: gate
-    if: needs.gate.outputs.mac == 'true'
+  trial:
+    if: github.ref == 'refs/heads/ui/batch-cache-trial'
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { persist-credentials: false }
-      # Compile results that every branch can reuse. They are looked up by file content, so a fresh checkout still
-      # matches. Only seed-compile-cache.yml on `main` saves them: GitHub lets a branch read its own caches and those
-      # of the default branch, nothing else. Without a seed this step finds nothing and the build is a full one.
-      - uses: actions/cache/restore@v4
-        with:
-          path: CompileCache
-          key: cas-${{ runner.os }}-${{ github.sha }}
-          restore-keys: cas-${{ runner.os }}-
-      - name: Generate project
-        run: python3 tools/generate_project.py
-      - name: Build app (iOS Simulator, no signing)
+        with: { ref: '${{ env.FIRST }}', persist-credentials: false }
+      - name: Versions
+        run: xcodebuild -version; sw_vers; df -h .
+      - name: Build script
         run: |
+          cat > "$RUNNER_TEMP/build.sh" <<'SH'
           set -o pipefail
+          python3 tools/generate_project.py
+          start=$(date +%s)
           xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -project Questify.xcodeproj -scheme Questify \
             -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
-            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build 2>&1 \
-            | tee app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" app.log
-      # QA installs this exact build on its simulators instead of building locally. No secrets reach this job, so the app
-      # holds only what the public repo holds. The compile above stays unsigned. This step then signs a second pass ad hoc
-      # (no certificate or profile), so an update can read the keychain of the app it replaces. It never fails the job:
-      # if signing does not work, the unsigned app is uploaded, and the artifact name says which one it is.
-      - name: Pack the simulator app (ad-hoc signed if possible)
-        id: simapp
-        if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
-        timeout-minutes: 25
-        run: |
-          set -uo pipefail
-          products=DerivedData-App/Build/Products/Debug-iphonesimulator
-          team=9VHY8N755R  # public: Config/Release.xcconfig
-          mkdir -p sim-app keep
-          ditto "$products/Questify.app" keep/Questify.app || exit 1
-          app=keep/Questify.app; kind=unsigned
-          if xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Debug \
-              -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
-              CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$team" \
-              ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
-              COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build > sign.log 2>&1 \
-            && codesign --verify --deep "$products/Questify.app" \
-            && xcrun segedit "$products/Questify.app/Questify" -extract __TEXT __entitlements ent.plist \
-            && grep -q "$team.invalid.example.questify.ios" ent.plist; then
-            app="$products/Questify.app"; kind=adhoc
-          else
-            echo "::warning::Ad-hoc signing did not work, uploading the unsigned app. The keychain will not be shared with an installed app."
-            grep -E "error:" sign.log | sort -u | head -20 || true
-          fi
-          ditto -c -k --keepParent "$app" "sim-app/Questify-sim-arm64-$kind-$GITHUB_SHA.zip" || exit 1
-          echo "kind=$kind" >> "$GITHUB_OUTPUT"
-          ls -lh sim-app
+            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build > "$1.log" 2>&1
+          code=$?
+          echo "$1: $(( ($(date +%s) - start) / 60 )) min, exit $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -E "error:|cacheable|BUILD (SUCCEEDED|FAILED)" "$1.log" | sort -u | tail -20 | tee -a "$GITHUB_STEP_SUMMARY"
+          du -sh CompileCache | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $code
+          SH
+      - name: 1. Batch 3 from scratch, fills the cache
+        run: bash "$RUNNER_TEMP/build.sh" first
+        # A compile error still leaves a usable cache, and the times are what this trial is for.
         continue-on-error: true
-      - name: Upload the simulator app
-        if: steps.simapp.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Questify-sim-arm64-${{ steps.simapp.outputs.kind }}-${{ github.sha }}
-          path: sim-app/*.zip
-          compression-level: 0
-          retention-days: 5
-          if-no-files-found: error
-        continue-on-error: true
-      - name: Errors (one per line, for the lane to fix)
-        if: failure()
+      - name: 2. Save the cache
+        uses: actions/cache/save@v4
+        with: { path: CompileCache, key: 'trial-cas-${{ github.run_id }}' }
+      - name: Remove everything a new machine would not have
+        run: rm -rf CompileCache DerivedData-App
+      - name: 3. Fetch the cache
+        uses: actions/cache/restore@v4
+        with: { path: CompileCache, key: 'trial-cas-${{ github.run_id }}', fail-on-cache-miss: true }
+      - name: Switch to batch 4 with new file dates
         run: |
-          grep -oE "(App|CheinUI|Core)/[^ ]*: error: .*" app.log | sort -u | head -200 || true
-      - name: Native-rules and default-styling ratchets (counts only go down)
-        # Runs after the build even when it fails, so a lane sees compile errors and ratchet regressions together.
-        # A PR that lowers counts re-writes the baseline(s) in the same PR (--write-baseline), never raises them.
-        if: ${{ !cancelled() }}
-        run: |
-          status=0
-          python3 Tests/ContractChecks/check_native_rules.py CheinUI/Sources App \
-            --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
-          python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
-            --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
-          exit $status
+          git fetch -q --depth=1 origin "$SECOND" && git checkout -q -f "$SECOND"
+          git ls-files -z | xargs -0 touch -h
+          echo "Swift files changed: $(git diff --name-only "$FIRST" "$SECOND" -- '*.swift' | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 4. Batch 4 with the cache
+        run: bash "$RUNNER_TEMP/build.sh" second
