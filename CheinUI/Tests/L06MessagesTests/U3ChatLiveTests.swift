@@ -668,3 +668,10 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     await store.retry(store.pending[0].localID)
     #expect(data.retriedIDs == ["k1"])
 }
+
+@MainActor
+@Test func anOlderNewestPageNeverGoesBehindAMessageJustSent() async {
+    // The re-read started before the send and answers after it, without the new message.
+    let merged = U3ChatLiveStore.merged([text(1, "a"), text(2, "b"), text(9, "刚发的", from: me)], [text(2, "b"), text(3, "c")], mode: .latest)
+    #expect(merged.map(\.id) == [1, 2, 3, 9])
+}

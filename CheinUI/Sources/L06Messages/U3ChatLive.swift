@@ -680,8 +680,10 @@ final class U3ChatLiveStore: ObservableObject {
         case .replace:
             return fresh
         case .latest:
-            guard !fresh.isEmpty else { return existing }
-            return existing.filter { !ids.contains($0.id) } + fresh
+            guard !fresh.isEmpty, let top = fresh.map(\.id).max() else { return existing }
+            // A read that started before a send and ended after it: rows newer than the page stay after it.
+            let rest = existing.filter { !ids.contains($0.id) }
+            return rest.filter { $0.id <= top } + fresh + rest.filter { $0.id > top }
         case .older:
             let known = Set(existing.map(\.id))
             return fresh.filter { !known.contains($0.id) } + existing
