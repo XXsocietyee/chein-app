@@ -1,0 +1,260 @@
+import CheinRoute
+import Foundation
+
+// MARK: - sc-make (L21Studio): the flow
+//
+// One object per page: what the server says (list → status → page), the draft on the phone, and every write with the
+// version last read. On a version conflict it reads again and says so; it never resends on its own.
+
+@MainActor final class L21StudioFlow: ObservableObject {
+    /// The page state id (the HTML's ids: intro … f-loading, counter, paused, retired, not-open, loading, …).
+    @Published var state: String
+    @Published var draft: L21StudioDraft
+    @Published private(set) var list: L21StudioList?
+    @Published private(set) var item: L21StudioItem?
+    @Published var busy = false
+    /// One line under the title (a conflict, a refused file, a failed write). Never a success that did not happen.
+    @Published var note: String?
+    /// The server's words after `COLLECTIBLE_TEXT_REJECTED`; the page marks the sentences the price rule hits.
+    @Published private(set) var textRejected: String?
+    /// The model file that was refused, shown on `blocked`.
+    @Published var refused: (name: String, check: L21StudioFiles.Check)?
+
+    let source: L21StudioSource
+    let store: L21StudioDraftStore
+    let now: () -> Date
+    let canScan: Bool
+    private var loaded = false
+    private var lang: (String, String) -> String = { zh, _ in zh }
+
+    init(initial: String, source: L21StudioSource, store: L21StudioDraftStore = .standard, canScan: Bool, now: @escaping () -> Date = Date.init) {
+        self.source = source
+        self.store = store
+        self.now = now
+        self.canScan = canScan
+        let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        draft = store.load() ?? L21StudioDraft(today: L21StudioDay(now(), in: zone))
+        state = initial == "normal" ? "loading" : initial
+        if draft.model.map({ !FileManager.default.fileExists(atPath: L21StudioFiles.url(for: $0.relativePath).path) }) == true {
+            // The system emptied the caches folder: the model has to be made again.
+            draft.model = nil
+        }
+    }
+
+    func setLanguage(_ t: @escaping (String, String) -> String) { lang = t }
+
+    var shop: L21StudioShop? { list?.shop }
+    var zone: TimeZone { shop?.zone ?? TimeZone(identifier: "Asia/Shanghai") ?? .current }
+
+    // MARK: Reading
+
+    /// `routeByServer`: the page follows the item's status (a live session). The review host keeps the state it opened.
+    func load(routeByServer: Bool) async {
+        if loaded && !routeByServer { return }
+        loaded = true
+        switch await source.list() {
+        case .failed(let failure):
+            if let page = failure.page { state = page } else { note = message(failure); if state == "loading" { state = "not-open" } }
+        case .done(let list):
+            self.list = list
+            item = list.current
+            if let item, item.status != .draft {
+                if routeByServer || state == "loading" { state = item.status.page }
+                if item.status.editable || item.status == .rejected { adopt(item) }
+            } else {
+                if let item { adopt(item) }
+                if routeByServer || state == "loading" { state = startPage }
+            }
+        }
+    }
+
+    /// Where a new collectible starts: the camera on a phone that can scan, the file picker otherwise.
+    var startPage: String {
+        if L21StudioBuilder.shared.isBuilding { return "processing" }
+        if draft.model != nil || draft.modelAssetID != nil || draft.itemID != nil { return "details" }
+        return canScan ? "intro" : "no-lidar"
+    }
+
+    /// Text and times from the server item (a draft or a sent-back item), keeping what was typed on the phone.
+    private func adopt(_ item: L21StudioItem) {
+        if draft.itemID != item.id {
+            draft.itemID = item.id
+            if L21StudioText.count(draft.name) == 0 { draft.name = item.name }
+            if L21StudioText.count(draft.story) == 0 { draft.story = item.story }
+        }
+        draft.version = item.version
+        save()
+    }
+
+    func save() { store.save(draft) }
+
+    // MARK: Writing
+
+    var missing: [L21StudioDraft.Missing] { draft.missing(now: now(), zone: zone, hasShop: shop != nil) }
+    var canSend: Bool { missing.isEmpty && !busy }
+
+    /// 交去审核: upload the model and its picture (if not yet), create or update with the version last read, submit.
+    func send(thumbnail: () async -> URL?) async {
+        guard canSend else { return }
+        busy = true
+        note = nil
+        defer { busy = false; save() }
+        // 1 · the model and one small picture of it. Capture pictures never go up.
+        if draft.modelAssetID == nil, let model = draft.model {
+            let url = L21StudioFiles.url(for: model.relativePath)
+            guard L21StudioFiles.checkModel(name: url.lastPathComponent, bytes: model.bytes) == .fine else {
+                note = lang("这个文件超过 10 MB", "This file is over 10 MB"); return
+            }
+            guard let picture = await thumbnail() else {
+                note = lang("这个文件做不出小图，换一个 USDZ", "No picture can be made from this file; use a USDZ"); return
+            }
+            switch await source.upload(picture, kind: .thumbnail) {
+            case .failed(let f): return fail(f)
+            case .done(let asset): draft.thumbnailAssetID = asset.assetID
+            }
+            switch await source.upload(url, kind: .model) {
+            case .failed(let f): return fail(f)
+            case .done(let asset): draft.modelAssetID = asset.assetID
+            }
+            save()
+        }
+        // 2 · create (one request id per attempt) or update (the version last read).
+        if draft.itemID == nil { _ = draft.beginAttempt() }
+        save()
+        guard let body = L21StudioBody.make(draft, shop: shop, now: now()) else { return }
+        let written = draft.itemID == nil ? await source.create(body) : await source.update(body)
+        switch written {
+        case .failed(let f):
+            draft.ended(f)
+            return fail(f)
+        case .done(let item):
+            draft.landed(itemID: item.id, version: item.version)
+            self.item = item
+        }
+        // 3 · submit
+        guard let id = draft.itemID, let version = draft.version else { return }
+        switch await source.submit(itemID: id, version: version) {
+        case .failed(let f):
+            return fail(f)
+        case .done(let item):
+            self.item = item
+            textRejected = nil
+            sent()
+            state = item.status.page
+        }
+    }
+
+    /// After sending: the files go, the draft goes.
+    private func sent() {
+        L21StudioFiles.removeAll()
+        L21StudioBuilder.shared.reset()
+        store.clear()
+        let today = L21StudioDay(now(), in: zone)
+        draft = L21StudioDraft(today: today)
+    }
+
+    /// The person gives up the scan or the file: pictures and models go; typed text stays.
+    func giveUpFiles() {
+        L21StudioFiles.removeAll()
+        L21StudioBuilder.shared.reset()
+        draft.model = nil
+        draft.thumbnailPath = nil
+        save()
+    }
+
+    func use(model: L21StudioModelFile) {
+        draft.model = model
+        draft.modelAssetID = nil
+        draft.thumbnailAssetID = nil
+        refused = nil
+        save()
+    }
+
+    /// 正在店里展示 on / off.
+    func show(_ on: Bool) async {
+        guard let item else { return }
+        busy = true
+        defer { busy = false }
+        let result = on ? await source.resume(itemID: item.id, version: item.version) : await source.pause(itemID: item.id, version: item.version)
+        apply(result)
+    }
+
+    /// 换一个码 (asked first: the printed card stops working).
+    func newCode() async {
+        guard let item else { return }
+        busy = true
+        defer { busy = false }
+        apply(await source.newCode(itemID: item.id, version: item.version))
+    }
+
+    /// 下架 (asked first: cannot be undone).
+    func retire() async {
+        guard let item else { return }
+        busy = true
+        defer { busy = false }
+        apply(await source.retire(itemID: item.id, version: item.version))
+    }
+
+    private func apply(_ result: L21StudioResult<L21StudioItem>) {
+        switch result {
+        case .failed(let f): fail(f)
+        case .done(let item):
+            self.item = item
+            state = item.status.page
+        }
+    }
+
+    /// A new collectible after 下架.
+    func startAgain() {
+        item = nil
+        draft = L21StudioDraft(today: L21StudioDay(now(), in: zone))
+        save()
+        state = startPage
+    }
+
+    private func fail(_ failure: L21StudioFailure) {
+        switch failure {
+        case .textRejected(let message):
+            textRejected = message
+            state = "f-error"
+        case .versionConflict, .stateConflict, .notFound:
+            note = lang("这件刚在别处改过，已重新读取", "It was changed elsewhere; read again")
+            Task { await load(routeByServer: true) }
+        default:
+            if let page = failure.page { state = page } else { note = message(failure) }
+        }
+    }
+
+    func message(_ failure: L21StudioFailure) -> String {
+        switch failure {
+        case .notOpen: return lang("还没开放", "Not open yet")
+        case .signedOut: return lang("先登录", "Sign in first")
+        case .noPermission: return lang("只有店主能做", "Only the owner can do this")
+        case .textRejected(let m), .mediaInvalid(let m), .badRequest(let m), .server(let m): return m
+        case .limitReached: return lang("一家店最多 6 件", "A shop can have 6 at most")
+        case .stateConflict, .versionConflict, .notFound: return lang("这件刚在别处改过，已重新读取", "It was changed elsewhere; read again")
+        case .inFlight: return lang("上一次还在交，稍后再试", "The last one is still on its way; try again shortly")
+        case .offline: return lang("没连上网络，再试一次", "No connection; try again")
+        }
+    }
+
+    /// Text that has to change after the server's price / offer rule.
+    var flaggedStory: [Range<String.Index>] {
+        textRejected == nil ? [] : L21StudioText.flagged(draft.story)
+    }
+
+    func clearTextFlag() {
+        if L21StudioText.flagged(draft.story).isEmpty && L21StudioText.flagged(draft.name).isEmpty { textRejected = nil }
+    }
+
+    /// Review states (DEBUG host only): show the server's answer for f-error / rejected without touching the draft file.
+    func showReviewSample(_ state: String) {
+        #if DEBUG
+        if state == "f-error" {
+            textRejected = "收藏品不带价格和优惠信息,写这件东西本身的故事就好"
+            if L21StudioText.flagged(draft.story).isEmpty { draft.story += "今天 8 折。" }
+        }
+        if state == "f-empty" { draft.name = ""; draft.story = "" }
+        #endif
+    }
+}

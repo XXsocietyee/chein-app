@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 import ImageIO
 import SwiftUI
@@ -182,7 +183,7 @@ struct L21StudioCaptureView: View {
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
 
     var body: some View {
-        NavigationStack {
+        CheinNavigationRoot {
             ZStack(alignment: .bottom) {
                 Color.black.ignoresSafeArea()
                 if let session {
