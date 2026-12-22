@@ -269,8 +269,8 @@ struct L10TablesFloor: View {
         case .withdraw: withdraw(team)
         case .refresh:
             Task { @MainActor in
-                await readMine()
-                if (mine[team.id] ?? .none) != .none { unconfirmed.remove(team.id) }
+                // Once /api/team/my answers, the outcome is known either way.
+                if await readMine(force: true) { unconfirmed.remove(team.id) }
             }
         case .leave: leave(team)
         case .chat:
@@ -379,6 +379,7 @@ struct L10TablesFloor: View {
     }
 
     private func leave(_ team: L10TablesTeam) {
+        guard gate.beginLeave(team.id, mine: mine) else { return }
         let done = {
             withAnimation(seatMotion) { mine[team.id] = nil }
             local[team.id] = L10TablesMine.none
@@ -389,15 +390,33 @@ struct L10TablesFloor: View {
         }
         guard !sample, let live else {
             done()
+            gate.end(team.id)
             return
         }
         fresh.wrote()
         Task { @MainActor in
-            let result = await live.leaveTeam(id: team.id)
-            if result == .done {
+            defer { gate.end(team.id) }
+            failed.remove(team.id)
+            unconfirmed.remove(team.id)
+            switch await live.leaveTeam(id: team.id) {
+            case .done:
                 done()
                 await onReload?()
-            } else {
+            case .unknown:
+                // The answer was lost: /api/team/my says whether I am still at this table.
+                await onReload?()
+                let read = await readMine(force: true)
+                if read && mine[team.id] != .joined {
+                    done()
+                } else if read {
+                    failed.insert(team.id)
+                    session.feel(.error)
+                } else {
+                    unconfirmed.insert(team.id)
+                }
+            case .signedOut:
+                session.say(CheinCopy(zh: "请先登录", en: "Sign in first"), lang)
+            case .rejected, .notSent:
                 failed.insert(team.id)
                 session.feel(.error)
             }
@@ -613,6 +632,7 @@ private struct L10TablesFocus: View {
                         Button(role: .destructive) { leaveAsked = true } label: {
                             Label(L10TablesWords.leave.text(lang), systemImage: "rectangle.portrait.and.arrow.right")
                         }
+                        .disabled(busy)
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -676,7 +696,7 @@ private struct L10TablesFocus: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 18)
-            if (failed || unconfirmed) && !justFull && (mine == .none || mine == .asking) {
+            if (failed || unconfirmed) && !justFull && mine != .refused {
                 Text((unconfirmed ? L10TablesWords.unconfirmed : L10TablesWords.failed).text(lang))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(Color.white)
@@ -716,7 +736,7 @@ private struct L10TablesFocus: View {
         if justFull {
             Button { act(.close) } label: { Text(L10TablesWords.back.text(lang)) }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-        } else if unconfirmed {
+        } else if unconfirmed && mine != .joined {
             VStack(spacing: 4) {
                 Button { act(.refresh) } label: { Text(L10TablesWords.refresh.text(lang)) }
                     .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
@@ -732,6 +752,11 @@ private struct L10TablesFocus: View {
     @ViewBuilder private var mineActions: some View {
         switch mine {
         case .joined:
+            if unconfirmed {
+                Button { act(.refresh) } label: { Text(L10TablesWords.refresh.text(lang)) }
+                    .buttonStyle(CheinButtonStyle(.text))
+                    .frame(minHeight: CheinHit.minimum)
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 9) { chat; share }
                 VStack(spacing: 9) { chat; share }

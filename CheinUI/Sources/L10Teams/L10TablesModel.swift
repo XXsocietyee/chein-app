@@ -252,6 +252,13 @@ struct L10TablesGate: Equatable {
         return true
     }
 
+    /// Leaving the table I sit at goes through the same gate: one call at a time, never twice.
+    mutating func beginLeave(_ teamID: Int, mine: [Int: L10TablesMine]) -> Bool {
+        guard sending == nil, mine[teamID] == .joined else { return false }
+        sending = teamID
+        return true
+    }
+
     /// Withdrawing goes through the same gate: one call at a time.
     mutating func beginWithdraw(_ teamID: Int, mine: [Int: L10TablesMine]) -> Bool {
         guard sending == nil, mine[teamID] == .asking else { return false }
@@ -314,8 +321,10 @@ enum L10TablesCode {
         if let code = exact(text) { return code }
         guard let parts = URLComponents(string: text) else { return nil }
         let path = parts.path.hasPrefix("/") ? parts.path : "/" + parts.path
-        let ours = path.hasSuffix("/pages/team/join/index")
-            || (path == "/team/join" && (parts.host ?? "").lowercased().hasSuffix("chengyinhub.com"))
+        // Our hosts exactly (a suffix would also take evilchengyinhub.com); the mini-program path also as a bare path.
+        let host = parts.host?.lowercased()
+        let ourHost = host == "chengyinhub.com" || host == "www.chengyinhub.com"
+        let ours = (path == "/pages/team/join/index" && (host == nil || ourHost)) || (path == "/team/join" && ourHost)
         guard ours, let raw = parts.queryItems?.first(where: { $0.name == "code" })?.value else { return nil }
         return exact(raw)
     }

@@ -93,9 +93,9 @@ struct L10TablesLeader: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
         case .failed:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "队伍没能加载", en: "Couldn't load your team").text(lang), systemImage: "person.3")
+                Label(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang), systemImage: "person.3")
             } actions: {
-                Button(CheinCopy(zh: "再试一次", en: "Try again").text(lang)) { Task { await load() } }
+                Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) { Task { await load() } }
                     .buttonStyle(CheinButtonStyle(.primary))
             }
         case .ready:
@@ -226,7 +226,8 @@ struct L10TablesLeader: View {
 
     // MARK: data
 
-    private func load() async {
+    /// `quiet`: a refresh while the team is on screen. It never shows the spinner, and a failed read keeps what is shown.
+    private func load(quiet: Bool = false) async {
         if sample {
             #if DEBUG
             title = CheinCopy(zh: "慢慢走拍照队", en: "Slow photo walk").text(lang)
@@ -238,13 +239,14 @@ struct L10TablesLeader: View {
             phase = .ready
             return
         }
+        let keep = quiet && phase == .ready
         guard let live, let teamID else {
-            phase = .failed
+            if !keep { phase = .failed }
             return
         }
-        phase = .loading
+        if !keep { phase = .loading }
         guard case .loaded(let detail) = await live.team(id: teamID) else {
-            phase = .failed
+            if !keep { phase = .failed }
             return
         }
         title = detail.title
@@ -267,7 +269,7 @@ struct L10TablesLeader: View {
             return
         }
         guard !sample, phase != .loading else { return }
-        await load()
+        await load(quiet: true)
     }
 
     private func poll() async {

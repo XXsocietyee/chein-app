@@ -299,3 +299,26 @@ private func nearby(_ id: Int, joined: Int?, max: Int?) -> L10NearbyTeamData {
     gate.end(1)
     #expect(gate.sending == nil)
 }
+
+// MARK: review #798 (c03086335): leave once, our hosts exactly
+
+@Test func leavingGoesThroughTheGateOnce() {
+    var gate = L10TablesGate()
+    let notIn = gate.beginLeave(1, mine: [1: .asking])
+    let first = gate.beginLeave(1, mine: [1: .joined])
+    let second = gate.beginLeave(1, mine: [1: .joined])
+    #expect(notIn == false)
+    #expect(first == true)
+    #expect(second == false)
+    gate.end(1)
+    #expect(gate.sending == nil)
+}
+
+@Test func joinLinksOnlyFromOurHosts() {
+    #expect(L10TablesCode.fromScan("https://chengyinhub.com/team/join?code=7K3Q9M") == "7K3Q9M")
+    #expect(L10TablesCode.fromScan("https://www.chengyinhub.com/team/join?code=7K3Q9M") == "7K3Q9M")
+    #expect(L10TablesCode.fromScan("https://www.chengyinhub.com/pages/team/join/index?code=7K3Q9M") == "7K3Q9M")
+    #expect(L10TablesCode.fromScan("https://evilchengyinhub.com/team/join?code=7K3Q9M") == nil)
+    #expect(L10TablesCode.fromScan("https://chengyinhub.com.evil.com/team/join?code=7K3Q9M") == nil)
+    #expect(L10TablesCode.fromScan("https://evil.com/pages/team/join/index?code=7K3Q9M") == nil)
+}
