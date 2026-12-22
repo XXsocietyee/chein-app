@@ -803,19 +803,3 @@ enum L18PublishLiveRegistration {
         ))
     }
 }
-
-/// Account deletion accepted or completed: what the studio pages keep for this account on the phone goes too (drafts
-/// with their pictures, re-test plans, place checks with their photos). Signing out keeps them: they are unsent work,
-/// and every page opens only the folder of the account that is signed in.
-enum L18StudioLocalFiles {
-    /// The folder names of `Studio2DraftStore`, `Studio2ResultsPlanStore` and `Studio2SiteStore`.
-    static let folders = ["Studio2Drafts", "Studio2Results", "Studio2Site"]
-
-    static func accountDeleted(_ accountID: Int, root: URL? = nil) {
-        guard let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
-        for name in folders {
-            try? FileManager.default.removeItem(at: base.appendingPathComponent(name, isDirectory: true)
-                .appendingPathComponent(String(accountID), isDirectory: true))
-        }
-    }
-}
