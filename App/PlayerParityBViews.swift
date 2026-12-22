@@ -32,9 +32,9 @@ extension AppSession {
             // No event is queued or posted before the privacy agreement is accepted, or after it is withdrawn.
             guard UsageConsentEnvironment.policy.granted, let now = self?.currentRuntimeDependencyContext else { return false }
             return now.session.epoch == epoch && now.session.accountID == account
-        }, post: { [weak self] events in
+        }, send: { [weak self] events in
             let attribution = await self?.analyticsBatchAttribution() ?? [:]
-            return await service.postAnalyticsBatch(events, attribution: attribution)
+            return await service.sendAnalyticsBatch(events, attribution: attribution, sentAt: Date())
         })
         AnalyticsEventClientCache.client = (key, client)
         return client

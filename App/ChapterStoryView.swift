@@ -32,6 +32,9 @@ import UIKit
     /// Chapter opening gate (mini-program chapter-gate): once per visit of this chapter.
     @State private var showGate = false
     @State private var gateSeen = false
+    /// r17 L04: chapter_enter / chapter_end_shown / chapter_continue_tap / tap_dead (same as the mini program).
+    @State private var chapterAnalytics: PlayChapterAnalyticsTracker?
+    @Environment(\.analyticsEventClient) private var analytics
     /// MP index.wxml:598-608 初始状态 (statsIntro): the run's starting values, once per run (native r2 reader only).
     @State private var showStartState = false
     @State private var startStateRows: [PlayRouteAttribute] = []
@@ -341,8 +344,24 @@ import UIKit
         gateSeen = true
         let seenBefore = readingStore.gateSeen(readingKey)
         showGate = !NativeR2Flags.storyFlow && !seenBefore
-        if showGate { readingStore.markGateSeen(readingKey) }
+        if showGate { readingStore.markGateSeen(readingKey); chapterEmit { tracker in tracker.shown(end: false).map { [$0] } ?? [] } }
+        else { chapterEnter() }
     }
+
+    // MARK: r17 L04 chapter events (records only; never changes navigation)
+
+    private func chapterEmit(_ body: (inout PlayChapterAnalyticsTracker) -> [PlayChapterAnalyticsTracker.Emission]) {
+        guard PlayStageAnalyticsGate.enabled, let analytics else { return }
+        let scopeTopic: Int? = { if case .topic(let id) = model.scope { return id }; return nil }()
+        var tracker = chapterAnalytics ?? PlayChapterAnalyticsTracker(topicID: model.snapshot?.result.topicID ?? scopeTopic,
+            runID: model.snapshot?.route?.sessionID, chapterID: chapterID, chapterIndex: chapterPosition?.number ?? 0)
+        let emissions = body(&tracker)
+        chapterAnalytics = tracker
+        for emission in emissions { PlayChapterAnalyticsTracker.send(emission, via: analytics, chapterID: chapterID) }
+    }
+    private func chapterEnter() { chapterEmit { tracker in tracker.enter(look: nil).map { [$0] } ?? [] } }
+    private func chapterTap(endScreen: Bool) { chapterEmit { tracker in tracker.tap(blocked: .none, endScreen: endScreen) } }
+    private func chapterEndShown(isFinal: Bool) { chapterEmit { tracker in tracker.shown(end: true, isFinal: isFinal).map { [$0] } ?? [] } }
 
     /// MP index.js:197-204, 4645-4651: rows the run carries in (the visible route attributes); no rows, no page.
     /// Read-only: the page is remembered on this device, nothing is written to the server.
@@ -559,7 +578,11 @@ import UIKit
             let position = chapterPosition
             CYChapterGate(number: position?.number ?? 1, total: position?.total ?? 1,
                           title: chapter?.title ?? position?.name, subtitle: chapter?.description,
-                          onContinue: { withAnimation(CYMotion.fade) { showGate = false } }, look: themeLook)
+                          onContinue: {
+                              chapterTap(endScreen: false)
+                              withAnimation(CYMotion.fade) { showGate = false }
+                              chapterEnter()
+                          }, look: themeLook)
             .transition(.opacity)
         }
     }
@@ -1012,7 +1035,8 @@ import UIKit
             NR2ChapterFooter(closing: nil, done: progress.done, total: progress.total,
                              nextTitle: position?.next, number: position?.number, title: position?.name ?? chapter.title,
                              elapsed: facts.elapsed, puzzleScore: facts.puzzleScore,
-                             reward: facts.reward, onContinue: { leave() })
+                             reward: facts.reward, onContinue: { chapterTap(endScreen: true); leave() })
+                .onAppear { chapterEndShown(isFinal: position?.next == nil) }
         } else if NativeR2Flags.storyFlow {
             VStack(alignment: .leading, spacing: 28) {
                 Text("chapterStory.end").font(.footnote).foregroundStyle(.secondary)
@@ -1031,7 +1055,8 @@ import UIKit
                         CYStoryStat(key: "chapterFlip.stat.chapterScore", value: facts.puzzleScore.map(String.init)),
                         CYStoryStat(key: "chapterFlip.stat.stops", value: "\(progress.done)/\(progress.total)"),
                     ].filter { $0.value != nil },
-                    nextTitle: position?.next, reward: facts.reward, onContinue: { leave() })
+                    nextTitle: position?.next, reward: facts.reward, onContinue: { chapterTap(endScreen: true); leave() })
+                    .onAppear { chapterEndShown(isFinal: position?.next == nil) }
             }
         } else {
             VStack(alignment: .leading, spacing: 28) {
