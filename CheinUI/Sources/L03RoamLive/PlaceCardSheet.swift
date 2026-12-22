@@ -12,18 +12,20 @@ import UIKit
 // Rows and buttons without a value are left out. Replaces the `roam-map` page for "在地图中打开 / 查看地图".
 //
 // Inside this lane: `.placeCardSheet(item:)`. From another lane (no import of L03RoamLive):
-//   `.sheet(item: $params) { CheinRoute.view("place-card", params: $0.value) }` with `PlaceCardPlace.Key` params.
+//   `.sheet(item: $place) { CheinRoute.view("place-card", params: $0.params)?.cheinOwnsNavigation() }` with
+//   `PlaceCardPlace.Key` params (the lane stack of `place-card` gives the sheet its own navigation stack).
 
 extension View {
     /// Presents the place card for `item` as a system sheet.
     public func placeCardSheet(item: Binding<PlaceCardPlace?>) -> some View {
         sheet(item: item) { place in
-            NavigationStack { PlaceCardSheet(place: place) }
+            CheinNavigationRoot { PlaceCardSheet(place: place) }
+                .cheinOwnsNavigation()
         }
     }
 }
 
-/// The sheet body. Needs a surrounding `NavigationStack` for its toolbar (`.placeCardSheet` and the lane stack of
+/// The sheet body. Needs a surrounding navigation stack for its toolbar (`.placeCardSheet` and the lane stack of
 /// `place-card` both give one).
 public struct PlaceCardSheet: View {
     let place: PlaceCardPlace
@@ -553,19 +555,19 @@ enum PlaceCardSamples {
 
 #Preview("地点卡") {
     Color.black.sheet(isPresented: .constant(true)) {
-        NavigationStack { PlaceCardRoutePage(params: [:], state: "normal") }
+        CheinNavigationRoot { PlaceCardRoutePage(params: [:], state: "normal") }.cheinOwnsNavigation()
     }
 }
 
 #Preview("地点卡 · 只有地址") {
     Color.black.sheet(isPresented: .constant(true)) {
-        NavigationStack { PlaceCardRoutePage(params: [:], state: "minimal") }
+        CheinNavigationRoot { PlaceCardRoutePage(params: [:], state: "minimal") }.cheinOwnsNavigation()
     }
 }
 
 #Preview("地点卡 · 计算中") {
     Color.black.sheet(isPresented: .constant(true)) {
-        NavigationStack { PlaceCardRoutePage(params: [:], state: "loading") }
+        CheinNavigationRoot { PlaceCardRoutePage(params: [:], state: "loading") }.cheinOwnsNavigation()
     }
 }
 #endif
