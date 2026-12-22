@@ -1223,7 +1223,8 @@ enum PlayerJourneyProjection {
                                                      score: node.score, photoURL: node.photoURL)
                                   },
                                   finished: fact.finished, inProgress: fact.inProgress,
-                                  assistedCount: fact.assistedCount, startModeText: fact.startModeText)
+                                  assistedCount: fact.assistedCount, startModeText: fact.startModeText,
+                                  finishLoop: fact.finishLoop)
         return .ready(value)
     }
 

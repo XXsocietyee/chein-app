@@ -13,6 +13,9 @@ import MapKit
     let shareText: String
     let walkedMeters: Double
     var reportDestination: AnyView? = nil
+    /// r17 L12: server finish loop (next route, rating, result grid, ending gallery). Nil until the report reads.
+    var finishLoop: PostGameFinishLoop? = nil
+    var routeDestination: ((Int) -> AnyView)? = nil
     let onClose: () -> Void
     @State private var loadingBoard = false
     /// P-059: the route draws itself on the thumbnail and the metrics roll up from zero once, on appear.
@@ -54,6 +57,8 @@ import MapKit
                 if !subtitle.isEmpty {
                     Section { Text(verbatim: subtitle).foregroundStyle(.secondary) }
                 }
+                // r17 L12: the next route sits right under the share action (top toolbar), as on the mini program.
+                if let finishLoop { PlayFinishLoopSections(loop: finishLoop, routeDestination: routeDestination) }
                 if !metrics.isEmpty {
                     Section {
                         LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],

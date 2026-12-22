@@ -67,6 +67,8 @@ struct JourneyReport: Equatable {
     var assistedCount: Int = 0
     /// 桌面完成 / 替代站开局. Nil hides the start-mode cell.
     var startModeText: String? = nil
+    /// r17 L12 finish loop from the same report (completed runs only).
+    var finishLoop: PostGameFinishLoop? = nil
     var showsAssistedCount: Bool { assistedCount > 0 }
     var showsStartMode: Bool { startModeText != nil }
 }
