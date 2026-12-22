@@ -274,7 +274,7 @@ Checked against Apple's text at developer.apple.com on **2026-12-22**. That page
 | 3.1.3(b) Bought elsewhere | OWNER | People can use play routes bought in the mini-program. Apple allows this only if the same digital items can also be bought in the app. Tickets for real events are a different case, 3.1.3(e). Decide and explain which one each item is. |
 | 3.1.3(e) Real-world events | PASS for this build | Event tickets are used at a real place. None are sold in the app. |
 | 3.1.5 | Not relevant | In the current text this number is about cryptocurrency. None found. |
-| 4.2 Enough function | PASS | Native map, walks, camera, clubs, chat, widgets |
+| 4.2 Enough function | PASS for China, **risk in the US** | Native map, walks, camera, clubs, chat, widgets. On launch day the US has no routes, and most places and events are in China. A reviewer in the US can start a roam and read Chinese routes and events, but cannot play or check in. The review notes say so (part 3), and the review account needs content. OWNER: start in the US only when there is something to do there? |
 | 4.7 HTML games | PASS for the App Store build | `Config/Release.xcconfig:15` sets NO, `scripts/release/archive.sh` checks the built app, `CheinUI/Sources/L19Games/L19Root.swift:162-168` shows "Not available yet". The game files are still inside the app. |
 | 4.8 Sign in with Apple | PASS in the code | Offered beside the phone number. WeChat sign-in is off (`Config/OwnerValues.xcconfig:8`). Whether the production server has its Apple setting: UNKNOWN. Without it, sign-in with Apple fails. |
 | 5.1.1 (i) Privacy policy | **FAIL** | No public web address. In the US market the app shows "This document isn't available yet" for the terms and the policy. The Chinese policy leaves out much of part 2. Part 8, C4 and L1. |
@@ -301,7 +301,7 @@ Checked against Apple's text at developer.apple.com on **2026-12-22**. That page
 | Phone sign-in | +86 works | +1 is **not** offered: the server accepts only mainland numbers. Use Sign in with Apple. | Server release later |
 | Data leaves the country | – | US users' data goes to the server in China. The notice needs a lawyer. | LAWYER |
 | US state age laws | – | Ask which states need an age signal from Apple | LAWYER |
-| Purchases | Off | Off in this build. Owner's rule of 2026-12-22: the US version takes payment only through Apple's In-App Purchase. Apple does not allow that for tickets to real events (3.1.3(e)), so those stay unsold in the US version. | Wanted for 1.0: sell digital items through In-App Purchase, starting with the month and year pass. Not built yet: products in App Store Connect, an active Paid Apps Agreement, and Apple payments for passes on the server. The server checks Apple purchases only for creator goods, and that is off. OWNER: number of US routes a pass opens, dollar prices. If this is late, 1.0 sells nothing, as this build does. |
+| Purchases | Off | Off. Owner, 2026-12-22: **US 1.0 sells nothing**, because no US routes open on launch day. A later version will sell a month and a year pass, and in the US only through Apple's In-App Purchase. Tickets to real events may not be sold that way (3.1.3(e)). | Nothing to do for 1.0 |
 
 **European Union.** If you choose any EU country, declare your trader status first. Apple removes apps without it. If you do not need the EU now, leave those countries out.
 
@@ -454,9 +454,9 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 6. Approve name, subtitle, categories, texts, rating 18+, countries, and content rights.
 7. Take the screenshots from the final build.
 8. Check the last used build number, then make the App Store build with the default channel.
-9. Copy the app's Apple ID (App Store Connect, the app, App Information, General). It is a public number and goes into `QuestifyAppStoreID` for the rating row (PR #765) and the update page (PR #712).
+9. Done on 2026-12-22: the app's Apple ID is known. It goes into `QuestifyAppStoreID` for the rating row (PR #765) and the update page (PR #712).
 10. Give the registered Chinese name, address and phone of Shanghai Chengyin Technology for the legal texts (PR #779 waits for them).
-11. Accept the Paid Apps Agreement and enter bank and tax details. In-App Purchase cannot be tested before that.
+11. Nothing to do for 1.0: the Paid Apps Agreement is active, and 1.0 sells nothing.
 
 ---
 
