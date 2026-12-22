@@ -187,6 +187,70 @@ import XCTest
         XCTAssertEqual(stub.lastJSON["topicId"] as? Int, 12)
     }
 
+    /// r17-L04 self-check: deploy order cannot stall the queue. An app that ships before the server meets an older
+    /// server that refuses a whole batch for a newer event name, or has no endpoint; neither may block other events.
+    func testAnalyticsQueueToleratesOlderServerAndMissingEndpoint() async throws {
+        final class Memory: AnalyticsQueueStoring {
+            var queue: [AnalyticsQueuedEvent] = []
+            func load(accountID: Int) -> [AnalyticsQueuedEvent]? { queue }
+            func save(_ queue: [AnalyticsQueuedEvent], accountID: Int) -> Bool { self.queue = queue; return true }
+        }
+        XCTAssertEqual(AnalyticsBatchOutcome.classify(envelope: nil, status: 404, count: 1), .refused(unsupportedEvent: nil))
+        XCTAssertEqual(AnalyticsBatchOutcome.classify(envelope: nil, status: 502, count: 1), .unknown)
+        XCTAssertEqual(AnalyticsBatchOutcome.classify(envelope: nil, status: 429, count: 1), .unknown)
+        XCTAssertEqual(AnalyticsBatchOutcome.unsupportedEvent("不支持的埋点事件：chapter_enter"), "chapter_enter")
+        XCTAssertNil(AnalyticsBatchOutcome.unsupportedEvent("行为采集需要登录"))
+
+        // 1. Older server: a whole-batch refusal that names a newer event drops that class; the rest goes again uncounted.
+        let stub = Stub()
+        let service = make(stub)
+        let memory = Memory()
+        final class Script { var replies: [String] = [] }
+        let script = Script()
+        script.replies = [#"{"code":500,"msg":"不支持的埋点事件：chapter_enter"}"#]
+        let accepted = ok(#"{"accepted":1}"#)
+        let client = AnalyticsEventClient(accountID: 7, store: memory, isCurrent: { true }, post: { batch in
+            // The first batch meets the older server; the retry (one event left) is accepted.
+            stub.replies["api/analytics/events/batch"] = script.replies.isEmpty ? accepted : (script.replies.removeFirst(), 200)
+            return await service.postAnalyticsBatch(batch)
+        })
+        XCTAssertTrue(client.track("content_view", pagePath: "/pages/topic/index", idempotencyKey: "a"))
+        XCTAssertTrue(client.track("chapter_enter", bizType: "topic_chapter", bizID: 7, pagePath: "/pages/play/index", idempotencyKey: "b"))
+        await client.flush()
+        XCTAssertTrue(memory.queue.isEmpty, "chapter_enter dropped, content_view delivered on the retry")
+        XCTAssertFalse(client.track("chapter_enter", pagePath: "/pages/play/index", idempotencyKey: "c"), "not queued again this process")
+        let sent = try XCTUnwrap(stub.lastJSON["events"] as? [[String: Any]])
+        XCTAssertNil(sent.first?["tries"], "the local retry count is never sent")
+
+        // 2. Missing endpoint (HTTP 404): counted per event, dropped after maxRefusedTries flushes.
+        let gone = Stub()
+        gone.replies["api/analytics/events/batch"] = ("", 404)
+        let goneService = make(gone)
+        let goneMemory = Memory()
+        let goneClient = AnalyticsEventClient(accountID: 7, store: goneMemory, isCurrent: { true }, post: { await goneService.postAnalyticsBatch($0) })
+        XCTAssertTrue(goneClient.track("content_view", pagePath: "/pages/topic/index", idempotencyKey: "a"))
+        for _ in 0..<AnalyticsEventClient.maxRefusedTries { await goneClient.flush() }
+        XCTAssertTrue(goneMemory.queue.isEmpty, "a refused event cannot sit in the queue forever")
+
+        // 3. Offline / 5xx: not counted, kept.
+        let down = Stub()
+        down.replies["api/analytics/events/batch"] = ("", 502)
+        let downService = make(down)
+        let downMemory = Memory()
+        let downClient = AnalyticsEventClient(accountID: 7, store: downMemory, isCurrent: { true }, post: { await downService.postAnalyticsBatch($0) })
+        XCTAssertTrue(downClient.track("content_view", pagePath: "/pages/topic/index", idempotencyKey: "a"))
+        for _ in 0..<5 { await downClient.flush() }
+        XCTAssertEqual(downMemory.queue.count, 1)
+        XCTAssertNil(downMemory.queue.first?.tries)
+
+        // 4. Events past the server's 14-day window leave a full queue so new events are accepted again.
+        let old = AnalyticsQueuedEvent(eventName: "content_view", anonymousId: "", actorScope: "member:7", sessionId: "s", source: "ios_app",
+            pagePath: "/", bizType: "", bizId: nil, cityCode: "", propertiesJson: "{}", idempotencyKey: "old", occurredAt: "2020-01-01T00:00:00.000Z")
+        downMemory.queue = Array(repeating: old, count: AnalyticsEventClient.maxQueue)
+        XCTAssertTrue(downClient.track("content_view", pagePath: "/pages/topic/index", idempotencyKey: "new"))
+        XCTAssertEqual(downMemory.queue.map(\.idempotencyKey), ["new"])
+    }
+
     func testAnalyticsBatchQueueAndFlush() async throws {
         let stub = Stub()
         stub.replies["api/analytics/events/batch"] = ok(#"{"accepted":1}"#)
@@ -218,6 +282,11 @@ import XCTest
         XCTAssertTrue(client.track("roam_start", pagePath: "/pages/roam/index"))
         await client.flush()
         XCTAssertEqual(memory.queue.count, 1)
+        XCTAssertNotNil(stub.lastJSON["clientNowAtSend"] as? Int, "r17-L04: the server corrects clock skew with the send time")
+        // r17-L04: per-event rejection settles the batch; a rejected event leaves the queue and is not retried.
+        stub.replies["api/analytics/events/batch"] = ok(#"{"accepted":0,"rejected":[{"index":0,"code":"UNKNOWN_EVENT"}]}"#)
+        await client.flush()
+        XCTAssertTrue(memory.queue.isEmpty)
 
         // Secrets/tokens are stripped from queued properties and generated idempotencyKeys use random UUIDs.
         XCTAssertTrue(client.track("content_view", pagePath: "/pages/topic/index", properties: [
