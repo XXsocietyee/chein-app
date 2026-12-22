@@ -37,6 +37,31 @@ public struct L19CityChannel: View {
     }
 
     public var body: some View {
+        personQuestions(teamQuestions(page))
+            .alert(L19CityChannelCopy.haveCode.text(lang), isPresented: $joining) {
+                TextField(L19CityChannelCopy.codeField.text(lang), text: $codeInput)
+                    .modifier(L19CityCodeField())
+                    .autocorrectionDisabled()
+                    .privacySensitive()
+                Button(L19CityChannelCopy.join.text(lang)) { play.join(code: codeInput) }
+                Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) { codeInput = "" }
+            }
+    }
+
+    @ToolbarContentBuilder private var bar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                Button(role: .close) { close() }
+            } else {
+                Button(L19CityChannelCopy.close.text(lang)) { close() }
+            }
+        }
+        if play.phase == .ready {
+            ToolbarItem(placement: .primaryAction) { moreMenu }
+        }
+    }
+
+    private var page: some View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,18 +70,7 @@ public struct L19CityChannel: View {
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        if #available(iOS 26.0, macOS 26.0, *) {
-                            Button(role: .close) { close() }
-                        } else {
-                            Button(L19CityChannelCopy.close.text(lang)) { close() }
-                        }
-                    }
-                    if play.phase == .ready {
-                        ToolbarItem(placement: .primaryAction) { moreMenu }
-                    }
-                }
+                .toolbar { bar }
         }
         .overlay { if play.needsAsk { ask } }
         .tint(Color.white)
@@ -74,6 +88,10 @@ public struct L19CityChannel: View {
             if let selected, !people.contains(where: { $0.personRef == selected }) { self.selected = nil }
         }
         .onAppear { if !reduceMotion { floating = true } }
+    }
+
+    private func teamQuestions(_ view: some View) -> some View {
+        view
         .confirmationDialog(L19CityChannelCopy.leaveTitle.text(lang), isPresented: $confirmLeave, titleVisibility: .visible) {
             Button(L19CityChannelCopy.leave.text(lang), role: .destructive) { play.leaveTeam() }
             Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) {}
@@ -87,6 +105,10 @@ public struct L19CityChannel: View {
         } message: { _ in
             Text(L19CityChannelCopy.leaveForInviteDetail.text(lang))
         }
+    }
+
+    private func personQuestions(_ view: some View) -> some View {
+        view
         .confirmationDialog(blocking.map { L19CityChannelCopy.blockTitle($0.nickname).text(lang) } ?? "",
                             isPresented: shown($blocking), titleVisibility: .visible, presenting: blocking) { person in
             Button(L19CityChannelCopy.block.text(lang), role: .destructive) { play.block(person) }
@@ -101,14 +123,6 @@ public struct L19CityChannel: View {
                 Button(reason.1.text(lang)) { play.report(person, reason: reason.0.rawValue) }
             }
             Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) {}
-        }
-        .alert(L19CityChannelCopy.haveCode.text(lang), isPresented: $joining) {
-            TextField(L19CityChannelCopy.codeField.text(lang), text: $codeInput)
-                .modifier(L19CityCodeField())
-                .autocorrectionDisabled()
-                .privacySensitive()
-            Button(L19CityChannelCopy.join.text(lang)) { play.join(code: codeInput) }
-            Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) { codeInput = "" }
         }
     }
 
