@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Testing
 import CheinDesign
 import CheinRoute
@@ -241,4 +242,40 @@ private actor Asked {
     #expect(U3ImListView.liveConv(group).canRemove == false)
     let direct = L06LiveConversation(id: 6, kind: .direct, title: "阿柚", peerID: 9, lastAt: nil, unread: 0, muted: false)
     #expect(U3ImListView.liveConv(direct).canRemove)
+}
+
+// MARK: - Chat picture cache: drawn size, account, size limit
+
+private func pixel() -> CGImage {
+    let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    return context.makeImage()!
+}
+
+@Test func pictureSizeFollowsTheDrawnBox() {
+    #expect(U3ChatPhotosPictureCache.maxPixel(CGSize(width: 120, height: 120), scale: 3) == 384)
+    #expect(U3ChatPhotosPictureCache.maxPixel(CGSize(width: 121, height: 80), scale: 3) == 384)
+    #expect(U3ChatPhotosPictureCache.maxPixel(CGSize(width: 130, height: 80), scale: 3) == 448)
+    #expect(U3ChatPhotosPictureCache.maxPixel(.zero, scale: 3) == U3ChatPhotosPictureCache.unknownBoxPixels)
+}
+
+@Test func pictureCacheIsEmptiedForAnotherAccount() {
+    let cache = U3ChatPhotosPictureCache()
+    let key = U3ChatPhotosPictureCache.key(conversationID: "41", messageID: "9", maxPixel: 384)
+    cache.store(pixel(), key: key, scope: "7")
+    #expect(cache.image(key, scope: "7") != nil)
+    #expect(cache.image(key, scope: "8") == nil)
+    #expect(cache.count == 0)
+    #expect(cache.image(key, scope: "7") == nil)
+}
+
+@Test func pictureCacheKeepsOnlyTheLastPictures() {
+    let cache = U3ChatPhotosPictureCache()
+    let image = pixel()
+    for index in 0..<(U3ChatPhotosPictureCache.limit + 5) {
+        cache.store(image, key: "k\(index)", scope: "7")
+    }
+    #expect(cache.count == U3ChatPhotosPictureCache.limit)
+    #expect(cache.image("k0", scope: "7") == nil)
+    #expect(cache.image("k\(U3ChatPhotosPictureCache.limit + 4)", scope: "7") != nil)
 }

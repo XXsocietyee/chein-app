@@ -971,6 +971,9 @@ final class U3ChatPhotosLive: U3ChatPhotosData {
         return U3ChatPhotosMessageBatch(messages: messages, olderCursor: older)
     }
 
+    /// The account: the page empties its decoded pictures when it changes.
+    var pictureScope: String { sessionKey }
+
     func pictureData(conversationID: String, messageID: String) async -> Data? {
         sync()
         guard let session, let identity = session.messagingReader.identity,

@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import CheinDesign
 import CheinRoute
 import CheinAssets
@@ -428,39 +429,143 @@ struct U3ChatPhotosThumb: View {
     }
 }
 
-/// A chat picture through the app's signed-in media reader. Grey until it is read, and when it cannot be.
+/// A chat picture through the app's signed-in media reader, decoded away from the main actor and scaled to the size it
+/// is drawn at. Grey until it is read, and when it cannot be. A cancelled tile stops its read.
 struct U3ChatPhotosMessageImage: View {
     let conversationID: String
     let messageID: String
     var mode: ContentMode = .fill
-    @State private var image: Image?
+    @Environment(\.displayScale) private var displayScale
+    @State private var box: CGSize = .zero
+    @State private var shown: U3ChatPhotosDecoded?
+
+    private var maxPixel: Int { U3ChatPhotosPictureCache.maxPixel(box, scale: displayScale) }
 
     var body: some View {
         Group {
-            if let image {
+            if let shown, shown.messageID == messageID {
                 Color.clear
-                    .overlay { image.resizable().aspectRatio(contentMode: mode) }
+                    .overlay { Image(decorative: shown.image, scale: 1).resizable().aspectRatio(contentMode: mode) }
                     .clipped()
             } else {
                 CheinColor.surface
             }
         }
         .accessibilityHidden(true)
-        .task(id: messageID) {
-            guard image == nil, let data = CheinData.resolve((any U3ChatPhotosData).self) else { return }
-            guard let bytes = await data.pictureData(conversationID: conversationID, messageID: messageID), !Task.isCancelled else { return }
-            image = Self.decode(bytes)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { box = $0 }
+        .task(id: Key(messageID: messageID, maxPixel: maxPixel)) { await load() }
+    }
+
+    private struct Key: Hashable {
+        let messageID: String
+        let maxPixel: Int
+    }
+
+    private func load() async {
+        // Another message in the same tile: never keep the old picture on screen.
+        if shown?.messageID != messageID { shown = nil }
+        guard let data = CheinData.resolve((any U3ChatPhotosData).self) else { return }
+        if box == .zero {
+            // Not laid out yet: one frame for the size, as the kit's pipeline does.
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            if Task.isCancelled { return }
+        }
+        let cache = U3ChatPhotosPictureCache.shared
+        let scope = data.pictureScope
+        let pixels = maxPixel
+        let key = U3ChatPhotosPictureCache.key(conversationID: conversationID, messageID: messageID, maxPixel: pixels)
+        if let hit = cache.image(key, scope: scope) {
+            shown = U3ChatPhotosDecoded(messageID: messageID, image: hit)
+            return
+        }
+        guard let bytes = await data.pictureData(conversationID: conversationID, messageID: messageID), !Task.isCancelled else { return }
+        let decoded = await Task.detached(priority: .userInitiated) {
+            U3ChatPhotosPictureCache.decode(bytes, maxPixel: pixels).map { U3ChatPhotosDecodedImage(image: $0) }
+        }.value
+        guard !Task.isCancelled, let decoded else { return }
+        cache.store(decoded.image, key: key, scope: scope)
+        shown = U3ChatPhotosDecoded(messageID: messageID, image: decoded.image)
+    }
+}
+
+struct U3ChatPhotosDecoded {
+    let messageID: String
+    let image: CGImage
+}
+
+/// Carries a decoded picture out of the detached decode (CGImage is immutable).
+struct U3ChatPhotosDecodedImage: @unchecked Sendable {
+    let image: CGImage
+}
+
+/// Decoded chat pictures by conversation, message and size, so scrolling back does not read again. Small (the last
+/// `limit` pictures) and emptied as soon as another account (`U3ChatPhotosData.pictureScope`) asks.
+final class U3ChatPhotosPictureCache: @unchecked Sendable {
+    static let shared = U3ChatPhotosPictureCache()
+    static let limit = 48
+    /// Used when the drawn size is still unknown: never a full-size decode.
+    static let unknownBoxPixels = 1024
+
+    private let lock = NSLock()
+    private var scope = ""
+    private var images: [String: CGImage] = [:]
+    private var order: [String] = []
+
+    static func key(conversationID: String, messageID: String, maxPixel: Int) -> String {
+        "\(conversationID):\(messageID):\(maxPixel)"
+    }
+
+    /// The longer drawn side in pixels, rounded up to 64 so a small layout change does not read again.
+    static func maxPixel(_ box: CGSize, scale: CGFloat) -> Int {
+        let side = max(box.width, box.height) * max(1, scale)
+        guard side.isFinite, side > 0 else { return unknownBoxPixels }
+        return Int((side / 64).rounded(.up)) * 64
+    }
+
+    var count: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return images.count
+    }
+
+    func image(_ key: String, scope: String) -> CGImage? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard adopt(scope) else { return nil }
+        return images[key]
+    }
+
+    func store(_ image: CGImage, key: String, scope: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        _ = adopt(scope)
+        images[key] = image
+        order.removeAll { $0 == key }
+        order.append(key)
+        while order.count > Self.limit {
+            images[order.removeFirst()] = nil
         }
     }
 
-    static func decode(_ bytes: Data) -> Image? {
-        #if canImport(UIKit)
-        return UIImage(data: bytes).map { Image(uiImage: $0) }
-        #elseif canImport(AppKit)
-        return NSImage(data: bytes).map { Image(nsImage: $0) }
-        #else
-        return nil
-        #endif
+    /// Another account empties everything first. Returns true when the scope did not change. Call with the lock held.
+    private func adopt(_ next: String) -> Bool {
+        guard next != scope else { return true }
+        scope = next
+        images = [:]
+        order = []
+        return false
+    }
+
+    /// ImageIO thumbnail at `maxPixel` on the longer side, orientation applied.
+    static func decode(_ bytes: Data, maxPixel: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixel)
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }
 

@@ -211,10 +211,13 @@ public protocol U3ChatPhotosData: AnyObject {
     func blockedSenderIDs() -> Set<String>
     /// The bytes of a `.message` picture; nil when it cannot be read (the tile stays grey).
     func pictureData(conversationID: String, messageID: String) async -> Data?
+    /// Who the pictures belong to (the signed-in account). A new value empties the decoded-picture cache.
+    var pictureScope: String { get }
 }
 
 public extension U3ChatPhotosData {
     func pictureData(conversationID: String, messageID: String) async -> Data? { nil }
+    var pictureScope: String { "" }
 }
 
 // MARK: - Paging
