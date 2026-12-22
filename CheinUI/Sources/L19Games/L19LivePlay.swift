@@ -65,22 +65,8 @@ struct L19LivePlay: View {
                         .presentationDragIndicator(.visible)
                 }
             }
-            // ui-1 play-chapter: the chapter page, a full-screen cover with its own leading Close.
-.cheinCover(item: $model.liveChapter, showsClose: false, onDismiss: { model.openWaitingChapter() }) { ref in
-                if let chapter = model.liveChapterRead(ref.id) {
-                    L19ChapterPage(chapter: chapter)
-                        .environmentObject(model)
-                }
-            }
-            // A chapter the server unlocked opens only while this page is in front and free (owner review, #769).
-            .onAppear {
-                model.livePageInFront = true
-                model.openWaitingChapter()
-            }
-            .onDisappear { model.livePageInFront = false }
-            .onChange(of: model.chapterPageFree) { _, free in
-                if free { model.openWaitingChapter() }
-            }
+            // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
+            .modifier(L19ChapterCover())
         }
     }
 

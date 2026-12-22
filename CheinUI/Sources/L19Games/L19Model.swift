@@ -299,8 +299,9 @@ final class L19Session: ObservableObject {
     @Published var liveChapter: L19LiveChapterRef?
     /// Chapters the server unlocked during the run, waiting for the play page to be in front and free.
     private(set) var chapterUnlocks = L19ChapterUnlocks()
-    /// The live play page is on screen (set by `L19LivePlay`).
-    var livePageInFront = false
+    /// Pages of this run on screen (the live run, the finished page; `L19ChapterCover`). A count, so the order of one
+    /// page's onDisappear and the next one's onAppear does not matter.
+    var livePagesInFront = 0
     /// Reading position per chapter (paragraph index), memory only, while this run is open.
     var chapterMarks: [Int: Int] = [:]
     /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
@@ -973,7 +974,8 @@ final class L19Session: ObservableObject {
         if liveVersion == nil { liveVersion = read.contentVersion }
         // ui-1 play-chapter: a chapter the server unlocked since the last read of this run waits to open by itself.
         if let previous = livePlay?.scope, previous != read.scope { chapterUnlocks.reset() }
-        if read.availability == .active { chapterUnlocks.read(read.chapters) }
+        // The last stop can complete the run and open the ending in the same read: completed reads count too.
+        if read.availability == .active || read.availability == .completed { chapterUnlocks.read(read.chapters) }
         livePlay = read
         ledger.adopt(read)
         doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
@@ -990,6 +992,8 @@ final class L19Session: ObservableObject {
             liveStop = nil
             livePlayGated = true
             show("success")
+            // The ending chapter opens once over the finished page (it has no 章节), before the page is used.
+            openWaitingChapter()
         case .registrationRequired:
             livePlayGated = true
             show("signup")
@@ -1025,9 +1029,21 @@ final class L19Session: ObservableObject {
 
     /// The play page is in front and nothing covers it or plays: no station sheet (camera and answer field live there),
     /// no chapter page, no page sheet, dialog, seal or poster, no pushed page, no gate state, no running narration.
-    var chapterPageFree: Bool {
-        livePageInFront && liveStop == nil && liveChapter == nil && sheet == nil && dialog == nil && seal == nil
-            && !poster && pushes.isEmpty && !livePlayGated && !L19NarrationPlayer.anyPlaying
+    var chapterPageFree: Bool { chapterGate.free }
+
+    var chapterGate: L19ChapterGate {
+        let page: L19ChapterGate.Page
+        if liveRun {
+            page = .run
+        } else if livePlayGated, state == "success", livePlay?.availability == .completed {
+            page = .finished
+        } else {
+            page = .other
+        }
+        return L19ChapterGate(page: page, inFront: livePagesInFront > 0, stationSheet: liveStop != nil,
+                              chapterOpen: liveChapter != nil,
+                              otherCover: sheet != nil || dialog != nil || seal != nil || poster || !pushes.isEmpty,
+                              narrating: L19NarrationPlayer.anyPlaying)
     }
 
     /// Opens the chapter the server unlocked, if the page is free now; otherwise it keeps waiting.

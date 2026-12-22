@@ -105,6 +105,45 @@ public struct L19ChapterUnlocks: Sendable, Equatable {
     }
 }
 
+/// When a chapter may open by itself (owner reviews on #769 / #771): the play page (or, after the last stop, the
+/// finished page) is in front and nothing covers it or plays. A chapter page that is already open is never swapped.
+public struct L19ChapterGate: Sendable, Equatable {
+    public enum Page: Sendable, Equatable {
+        /// The live run (`L19LivePlay`).
+        case run
+        /// The run was completed by this read: the finished page, before or while it is used.
+        case finished
+        /// Loading, error, sign-up, recovery, ended: nothing opens.
+        case other
+    }
+
+    public var page: Page
+    /// A page of this run is on screen (not covered by a pushed page or another tab).
+    public var inFront: Bool
+    /// The station sheet (camera, answer field, code entry, fork, playkit) is up.
+    public var stationSheet: Bool
+    /// A chapter page is already open.
+    public var chapterOpen: Bool
+    /// Any other sheet, dialog, seal, poster or pushed page over the play page.
+    public var otherCover: Bool
+    /// A narration is playing.
+    public var narrating: Bool
+
+    public init(page: Page, inFront: Bool, stationSheet: Bool = false, chapterOpen: Bool = false,
+                otherCover: Bool = false, narrating: Bool = false) {
+        self.page = page
+        self.inFront = inFront
+        self.stationSheet = stationSheet
+        self.chapterOpen = chapterOpen
+        self.otherCover = otherCover
+        self.narrating = narrating
+    }
+
+    public var free: Bool {
+        page != .other && inFront && !stationSheet && !chapterOpen && !otherCover && !narrating
+    }
+}
+
 /// The open chapter page of the live run.
 struct L19LiveChapterRef: Identifiable, Equatable {
     let id: Int

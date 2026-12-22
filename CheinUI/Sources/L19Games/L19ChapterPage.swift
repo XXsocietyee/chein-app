@@ -131,6 +131,30 @@ struct L19ChapterPage: View {
     }
 }
 
+/// The chapter page over a page of the run (the live run, or the finished page after the last stop), and the chapter
+/// the server unlocked, opened only while that page is in front and free (`L19ChapterGate`, owner reviews #769 / #771).
+struct L19ChapterCover: ViewModifier {
+    @EnvironmentObject private var model: L19Session
+
+    func body(content: Content) -> some View {
+        content
+            .cheinCover(item: $model.liveChapter, showsClose: false, onDismiss: { model.openWaitingChapter() }) { ref in
+                if let chapter = model.liveChapterRead(ref.id) {
+                    L19ChapterPage(chapter: chapter)
+                        .environmentObject(model)
+                }
+            }
+            .onAppear {
+                model.livePagesInFront += 1
+                model.openWaitingChapter()
+            }
+            .onDisappear { model.livePagesInFront = max(0, model.livePagesInFront - 1) }
+            .onChange(of: model.chapterPageFree) { _, free in
+                if free { model.openWaitingChapter() }
+            }
+    }
+}
+
 /// With a picture the page runs under the bar (phone A2: the picture starts at the top edge, Close floats over it).
 private struct L19ChapterPictureEdge: ViewModifier {
     let underBar: Bool

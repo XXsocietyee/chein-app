@@ -102,6 +102,47 @@ import Testing
         #expect(relocked.take(pageFree: true) == nil)
     }
 
+    // Owner review on #771, point 1: an unlock never covers what the player is doing, and never swaps a chapter page.
+    @Test func gateIsFreeOnlyOnAnUncoveredRunPage() {
+        #expect(L19ChapterGate(page: .run, inFront: true).free)
+        #expect(!L19ChapterGate(page: .run, inFront: false).free)
+        // Station sheet: camera, answer field, code entry.
+        #expect(!L19ChapterGate(page: .run, inFront: true, stationSheet: true).free)
+        // Reading chapter 1: chapter 2 waits until Close.
+        #expect(!L19ChapterGate(page: .run, inFront: true, chapterOpen: true).free)
+        // Team panel, menu, dialog or a pushed page.
+        #expect(!L19ChapterGate(page: .run, inFront: true, otherCover: true).free)
+        #expect(!L19ChapterGate(page: .run, inFront: true, narrating: true).free)
+        // Loading, error, recovery, ended: nothing opens.
+        #expect(!L19ChapterGate(page: .other, inFront: true).free)
+    }
+
+    @Test func unlockDuringAnOpenChapterWaitsForClose() {
+        var unlocks = L19ChapterUnlocks()
+        unlocks.read([chapter(1), chapter(2, open: false)])
+        unlocks.read([chapter(1), chapter(2)])
+        let reading = L19ChapterGate(page: .run, inFront: true, chapterOpen: true)
+        #expect(unlocks.take(pageFree: reading.free) == nil)
+        let closed = L19ChapterGate(page: .run, inFront: true)
+        #expect(unlocks.take(pageFree: closed.free) == 2)
+    }
+
+    // Owner review on #771, point 3: the last stop completes the run and opens the ending in the same read.
+    @Test func endingOpensOnceOverTheFinishedPage() {
+        var unlocks = L19ChapterUnlocks()
+        unlocks.read([chapter(1), chapter(2), chapter(3, open: false)])
+        // The completing read (counted although the run is no longer active).
+        unlocks.read([chapter(1), chapter(2), chapter(3)])
+        let finished = L19ChapterGate(page: .finished, inFront: true)
+        #expect(finished.free)
+        #expect(unlocks.take(pageFree: finished.free) == 3)
+        #expect(unlocks.take(pageFree: finished.free) == nil)
+        // Reopening the finished run later (a new session's first read) does not open it again.
+        var later = L19ChapterUnlocks()
+        later.read([chapter(1), chapter(2), chapter(3)])
+        #expect(later.take(pageFree: finished.free) == nil)
+    }
+
     @Test func readCarriesChaptersAndDefaultsToNone() {
         let plain = L19PlayRead(scope: .topic(1), title: "", summary: "", mode: .story, availability: .active,
                                 stations: [], doneCount: 0, activityID: nil)
