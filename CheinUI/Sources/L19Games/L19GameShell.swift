@@ -6,7 +6,26 @@ import WebKit
 #endif
 
 enum L19GameFile {
+    /// O6: the game body asks for its file on every render (twice: the web box and the run-close guard). The bundle does
+    /// not change at run time, so each page's answer is looked up on disk once.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var resolved: [String: URL?] = [:]
+
     static func url(for pageID: String) -> URL? {
+        lock.lock()
+        if let hit = resolved[pageID] {
+            lock.unlock()
+            return hit
+        }
+        lock.unlock()
+        let found = lookUp(pageID)
+        lock.lock()
+        resolved[pageID] = .some(found)
+        lock.unlock()
+        return found
+    }
+
+    private static func lookUp(_ pageID: String) -> URL? {
         let relative: String
         switch pageID {
         case "monopoly": relative = "proto/games/monopoly.html"
@@ -110,6 +129,7 @@ struct L19GameShell: View {
                     // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
+                    .cheinFrameMeter(.web)
                     .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
             } else {
                 missing
@@ -317,6 +337,8 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     /// O5: the game's web content crashed or the game file failed to load. Called once per load.
     var failed: () -> Void = {}
     private var reported = false
+    /// O6 `game.start`: the web box is made → the game page finished loading.
+    var started: CheinPerfInterval?
 
     init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
         self.play = play
@@ -363,6 +385,42 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
         }
         if let haptic = L19GameHaptic.haptic(for: values) { play(haptic) }
     }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        started?.end()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        started?.end(record: false)
+    }
+}
+
+/// O6: the first embedded game paid for WebKit's process launch (web content, networking, GPU) and a cold read of the
+/// 1.5 MB game page. After launch settles, one off-screen web view loads an empty page so those processes are up, and
+/// the game files are read once off the main thread so they are in the file cache. Nothing is shown or changed.
+public enum L19GameWarmup {
+    @MainActor private static var warm: WKWebView?
+
+    @MainActor
+    public static func schedule(after delay: TimeInterval = 1.5) {
+        guard warm == nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            MainActor.assumeIsolated {
+                guard warm == nil else { return }
+                let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+                web.loadHTMLString("<html></html>", baseURL: nil)
+                warm = web
+            }
+            let files = ["play-session", "monopoly", "city-fog"].compactMap { L19GameFile.url(for: $0) }
+            DispatchQueue.global(qos: .utility).async {
+                for file in files { _ = try? Data(contentsOf: file, options: .mappedIfSafe).count }
+            }
+        }
+    }
 }
 
 @MainActor
@@ -399,7 +457,9 @@ private struct L19WebBox: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        context.coordinator.started = CheinPerf.begin(.startGame)
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
+        web.navigationDelegate = context.coordinator
         web.isOpaque = false
         web.backgroundColor = .black
         web.scrollView.backgroundColor = .black
@@ -421,6 +481,7 @@ private struct L19WebBox: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: L19GameHapticRelay) {
+        coordinator.started?.end(record: false)
         // leaving the page removes the iframe in the prototype: sound and timers stop with it
         uiView.pauseAllMediaPlayback(completionHandler: nil)
         uiView.stopLoading()

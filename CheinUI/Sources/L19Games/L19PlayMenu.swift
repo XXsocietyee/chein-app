@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import MapKit
 import SwiftUI
 
@@ -666,6 +667,7 @@ struct L19TeamPosSheet: View {
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .environment(\.colorScheme, .dark)
+        .cheinFrameMeter(.map)
         .accessibilityLabel(Text(CheinCopy(zh: "队伍位置地图", en: "Map of team positions").text(lang)))
     }
 

@@ -1003,7 +1003,10 @@ final class L19Session: ObservableObject {
             report(L19LiveCopy.needAnswer, haptic: .warning)
             return
         }
-        await liveCommand(stationID) { data, scope in await data.l19Answer(scope: scope, stationID: stationID, answer: text) }
+        // O6 `answer.submit`: the request out → its result applied.
+        await CheinPerf.measure(.submitAnswer) {
+            await liveCommand(stationID) { data, scope in await data.l19Answer(scope: scope, stationID: stationID, answer: text) }
+        }
     }
 
     func liveScan(_ stationID: Int, code: String) async {

@@ -201,6 +201,9 @@ struct PoiChallengePage: View {
         live.note = nil
         let current: String = session.state == "too-far" ? live.step : session.state
         Task { @MainActor in
+            // O6 `answer.submit`: the request out → its result applied.
+            let interval = CheinPerf.begin(.submitAnswer)
+            defer { interval.end() }
             let result: L20PoiSubmitResult = await data.l20PoiSubmit(node: node, photoURL: live.photoURL, optionIndex: optionIndex)
             live.submitting = false
             guard session.pageID == "poi-challenge", live.loadedID == node.id else { return }

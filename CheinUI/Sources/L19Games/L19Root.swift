@@ -169,6 +169,7 @@ struct L19Stage: View {
             L19PlayNavPage()
         case "theme-picker":
             L19ThemePicker()
+                .cheinPerfOpen(.themePicker)
         case "orient-world":
             L19ThemePicker(world: true)
         case "theme-editor":

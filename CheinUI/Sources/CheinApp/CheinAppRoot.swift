@@ -163,6 +163,7 @@ enum L18RootParams {
 public enum CheinApp {
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
+        CheinPerf.launchBegan()
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
@@ -238,6 +239,13 @@ public struct CheinAppRoot: View {
 
     private var shell: some View {
         L01FrameShell(page: page, state: state)
+            .onAppear {
+                CheinPerf.launchInteractive()
+                #if canImport(WebKit)
+                // O6: WebKit's processes come up after launch settles, not on the first game's tap.
+                L19GameWarmup.schedule()
+                #endif
+            }
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
             // U10d (QA-193 / QA-182): the window's scheme follows the role of the page on screen (player dark, merchant

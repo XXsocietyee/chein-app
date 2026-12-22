@@ -15,8 +15,11 @@ public enum CheinAssets {
         guard let url = Bundle.module.url(forResource: path, withExtension: nil, subdirectory: "assets")
             ?? Bundle.module.url(forResource: "assets/" + path, withExtension: nil),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
-        cache.setObject(image, forKey: key)
-        return image
+        // O6: keep the decoded bitmap, so the picture is decoded once here instead of at every render commit
+        // that shows it in a new layer (same pixels).
+        let decoded = image.preparingForDisplay() ?? image
+        cache.setObject(decoded, forKey: key)
+        return decoded
     }
     #endif
 
