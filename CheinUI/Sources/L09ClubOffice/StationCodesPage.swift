@@ -199,7 +199,7 @@ struct StationCodesPage: View {
                 Button(t("更换", "Replace"), role: .destructive) {
                     Task { @MainActor in
                         let ok = await store.renew()
-                        office.report(ok ? CheinCopy(zh: "已换成新码", en: "New codes are ready") : CheinCopy(zh: "未成功，请重试", en: "Failed. Try again"),
+                        office.report(ok ? CheinCopy(zh: "已换成新码", en: "New codes are ready") : CheinCopy(zh: "更换失败，原码仍有效", en: "Couldn't replace. Old codes still work"),
                                       ok ? .success : .error)
                     }
                 }
