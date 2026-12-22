@@ -7,14 +7,14 @@ public enum L06Messages {
     /// im-list is the single consolidated 消息 list (proto/pages/channel/zz-messages.js, owner 12-12).
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox", "merchant", "invite-error", "alert-on", "alert-off", "alert-unsupported"]),
-        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error", "invite", "invite-open"]),
+        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error", "invite", "invite-open", "live"]),
         CheinPageSpec(id: "im-new", title: "新消息", states: ["normal", "empty"]),
         CheinPageSpec(id: "im-requests", title: "私信请求", states: ["normal", "one", "many", "list", "empty", "loading", "error", "offline", "waiting", "declined-silent"]),
         CheinPageSpec(id: "friend-profile", title: "主页", states: ["normal", "empty", "loading", "following", "blocked", "missing", "signed-out", "error"]),
         CheinPageSpec(id: "blocked-users", title: "黑名单", states: ["normal", "empty"]),
         CheinPageSpec(id: "social-privacy", title: "私信与帖文隐私", states: ["normal"]),
         CheinPageSpec(id: "channel-create", title: "新建群聊", states: ["normal", "empty", "submitting", "success", "failed", "signed-out"]),
-        CheinPageSpec(id: "channel-chat", title: "频道", states: ["normal", "loading", "empty", "error", "muted", "readonly", "banned", "not-member", "ended", "failed", "offline", "keyboard", "voice", "signed-out"]),
+        CheinPageSpec(id: "channel-chat", title: "频道", states: ["normal", "loading", "empty", "error", "muted", "readonly", "banned", "not-member", "ended", "failed", "offline", "keyboard", "voice", "signed-out", "live"]),
         CheinPageSpec(id: "channel-info", title: "频道信息", states: ["normal", "owner", "loading", "error", "no-permission", "signed-out"]),
         CheinPageSpec(id: "chat-photos", title: "照片", states: ["normal", "one", "viewer", "saving", "saved", "save-denied", "empty", "loading", "error", "offline", "local"]),
         CheinPageSpec(id: "post-detail", title: "帖文", states: ["normal", "no-media", "long-value", "loading", "error", "gone", "missing", "closed", "empty", "comments-empty", "comments-error", "signed-out"]),
@@ -143,6 +143,9 @@ private struct L06RouteStack: View {
     /// the 消息 list, and a chat opened from it by a real conversation id.
     private static func liveWired(_ route: L06Route) -> Bool {
         if route.pageID == "blocked-users" { return CheinSafety.data != nil }
+        #if DEBUG
+        if U3ChatLiveSample.shows(route) { return true }
+        #endif
         guard L06Live.data != nil else { return false }
         switch route.pageID {
         case "im-list":
@@ -150,16 +153,11 @@ private struct L06RouteStack: View {
         case "im-new":
             // QA-169: recent direct chats from the live conversation list (People.swift L06NewMessages).
             return route.state == "normal"
-        case "im-chat":
-            guard let raw = route.params["conversation"], let id = Int(raw) else { return false }
-            return id > 0
+        case "im-chat", "channel-chat":
+            return U3ChatLiveStore.conversationID(route) > 0
         default:
             return false
         }
-    }
-
-    private func chatBack() {
-        session.friendProfileBack(local: localBack)?()
     }
 
     // Render the prototype's missing state directly. FriendProfileView initializes a demo user before onAppear.
@@ -204,17 +202,27 @@ private struct L06RouteStack: View {
 
     @ViewBuilder
     private func destination(_ route: L06Route) -> some View {
+        #if DEBUG
+        if U3ChatLiveSample.shows(route) {
+            U3ChatLiveSample.page(route)
+        } else {
+            page(route)
+        }
+        #else
+        page(route)
+        #endif
+    }
+
+    @ViewBuilder
+    private func page(_ route: L06Route) -> some View {
+        let conversationID = U3ChatLiveStore.conversationID(route)
         switch route.pageID {
         case "im-list": IMListView(state: route.state, params: route.params)
         case "im-chat":
-            // A live conversation from im-list opens the session's own chat for that conversation id;
-            // never the prototype chat seeded with sample messages.
-            if let raw = route.params["conversation"], let conversationID = Int(raw), conversationID > 0,
-               let data = L06Live.data {
-                if let chat = data.chatDestination(conversationID: conversationID) {
-                    // Pushed, the chat keeps the system bar and back; at the lane root it draws its own back.
-                    // Its message-detail links still need a NavigationStack, or they render disabled (QA-040).
-                    L06LiveChat(chat: chat) { chatBack() }
+            // A real conversation never falls back to the prototype chat seeded with sample messages.
+            if conversationID > 0 {
+                if let chat = U3ChatLive.entry(conversationID: conversationID, route: route) {
+                    chat
                 } else {
                     unavailable(CheinCopy(zh: "消息", en: "Messages"), pageID: route.pageID)
                 }
@@ -229,7 +237,16 @@ private struct L06RouteStack: View {
         case "channel-create": ChannelCreateView(state: route.state)
         case "channel-info": ChannelInfoView(state: route.state)
         case "chat-photos": U3ChatPhotosView(route: route)
-        case "channel-chat": L06ChatView(kind: .room, route: route)
+        case "channel-chat":
+            if conversationID > 0 {
+                if let chat = U3ChatLive.entry(conversationID: conversationID, route: route) {
+                    chat
+                } else {
+                    unavailable(CheinCopy(zh: "频道", en: "Channel"), pageID: route.pageID)
+                }
+            } else {
+                L06ChatView(kind: .room, route: route)
+            }
         case "post-detail": PostDetailView(state: route.state, context: route.params)
         case "post-compose": PostComposeView(route: route)
         default:

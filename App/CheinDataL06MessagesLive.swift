@@ -45,11 +45,6 @@ final class L06MessagesLive: L06MessagesData {
         }
     }
 
-    func chatDestination(conversationID: Int) -> AnyView? {
-        guard conversationID > 0, let session, session.account != nil else { return nil }
-        return session.socialConversationDestination(conversationID)
-    }
-
     private static func conversation(_ row: MessagingConversation) -> L06LiveConversation {
         let kind: L06LiveConversationKind
         switch row.kind {
