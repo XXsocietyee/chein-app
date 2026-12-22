@@ -1196,7 +1196,9 @@ struct PlayThemeMusicKey: Equatable {
         // MP `_onWalkingLocation` (index.js:4103): corridor beats fire on location fixes; progress = doneCount / total.
         .modifier(PlayCorridorCueOverlay(beats: model.hasCurrentMediaSnapshot ? model.corridorBeats : [],
                                          latitude: cityLocation.fix?.latitude, longitude: cityLocation.fix?.longitude,
-                                         progress: model.snapshot.map { Double(max(0, $0.result.doneCount ?? 0)) / Double(max(1, $0.result.total ?? 1)) }))
+                                         progress: model.snapshot.map { Double(max(0, $0.result.doneCount ?? 0)) / Double(max(1, $0.result.total ?? 1)) },
+                                         accuracy: cityLocation.fix?.accuracyMeters, targetNodeID: hudStop?.node.id,
+                                         doneNodeIDs: model.walkDoneNodeIDs, cast: castModel?.config?.cast ?? [], memory: PlayWalkMemory(run: model)))
         .cyFullScreenCover(isPresented: Binding(get: { gatherCurtainShown }, set: { shown in if !shown { gatherCurtainClosed = true } })) {
             PlayLeadGatherCurtain(model: model, onClose: { gatherCurtainClosed = true })
         }
@@ -2308,6 +2310,9 @@ struct PlayThemeMusicKey: Equatable {
                     .cyErrorShake(trigger: wrongCount)
                     .accessibilityIdentifier("playx.answer.rejected")
                 }
+                // r17 L13: the character's own words about this wrong answer, when the server picked any.
+                if answerPhase == .idle, rejectionText != nil, case .failed(let failedID, let refusal)? = model.submitRecovery,
+                   failedID == nodeID, let line = refusal.reactiveLine { ReactiveLineBubble(line: line).accessibilityIdentifier("playx.answer.line") }
                 // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
                 if answerPhase == .idle, cooldown.active { PlayKitCooldownNotice(clock: cooldown.clock) }
                 // r17 #9: the server cooldown (2/5/10 s) and PICK tries also keep the submit disabled; both are server facts.

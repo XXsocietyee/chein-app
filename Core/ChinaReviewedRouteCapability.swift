@@ -604,6 +604,8 @@ public enum ChinaReviewedRouteCapability {
     /// Circle instance configure is a host write and stays out. Every money path stays out.
     private static let playRuntimeOwnerGrant: Set<String> = [
         "/api/play/help/shared",
+        // r17 L13: a character line picked by the server for a client moment; it judges and rewards nothing.
+        "/api/play/reactive/line",
         "/api/play/history",
         "/api/circle-theme/session/answer",
         "/api/circle-theme/session/record"

@@ -189,6 +189,35 @@ public struct PlayCompletionReview: Equatable {
     public func answerCost(nodeID: Int) -> PlayAnswerCost? {
         answerCosts[nodeID] ?? extras[nodeID]?.answerCost
     }
+    /// r17 L10: finished stops, for the lines a stop says after it is done.
+    public var walkDoneNodeIDs: Set<Int> {
+        guard let snapshot else { return [] }
+        return Set(snapshot.visibleNodes.filter { snapshot.isDone($0) }.map(\.id))
+    }
+    /// r17 L13/L10: characters speak at most once a minute on one run, whichever page asks.
+    public static let characterLineGap: TimeInterval = 60
+    private var lastCharacterLineAt: Date?
+    /// A character's line for this moment (`ARRIVE` near a stop, `IDLE` after a long stay), or nil to stay quiet.
+    /// An older server, a failed read or a run that has moved on is quiet too.
+    public func characterLine(concept: String, nodeID: Int, now: Date = Date()) async -> ReactiveLine? {
+        if let last = lastCharacterLineAt, now.timeIntervalSince(last) < Self.characterLineGap { return nil }
+        guard hasCurrentMediaSnapshot else { return nil }
+        lastCharacterLineAt = now
+        return await quietLine { try await $0.reactiveLine(scope: $1, concept: concept, channel: "npc", nodeID: nodeID, token: $2) }
+    }
+    /// The closing line of a finished run.
+    public func finaleLine() async -> ReactiveLine? {
+        await quietLine { try await $0.reactiveLine(scope: $1, concept: "RUN_END", channel: "finale", token: $2) }
+    }
+    /// The companion's line on the way to a stop.
+    public func companionLine() async -> ReactiveLine? {
+        await quietLine { try await $0.companionLine(scope: $1, token: $2) }
+    }
+    private func quietLine(_ read: (PlayExperienceService, PlaySessionScope, String) async throws -> ReactiveLine?) async -> ReactiveLine? {
+        guard let session = loadedSession, session == currentSession() else { return nil }
+        let line = try? await read(service, scope, session.token)
+        return loadedSession == session && currentSession() == session ? line : nil
+    }
     /// U05-01/02: the last definite arrival refusal for this run, with server-approved replacements.
     public private(set) var arrivalFailure: PlayArrivalFailure?
     /// Read-only free-exploration chapters. Set for an offline or expired read; a live route keeps using `snapshot`.

@@ -42,6 +42,20 @@ extension PlayWireValue {
 /// MP `utils/walking-sync.js` `parseCorridorBeats`. `/api/play/nodes` sends `corridorBeats` at the root and on `chapters[0]`.
 public struct PlayCorridorBeat: Equatable {
     public enum Trigger: String, Equatable { case landmark = "LANDMARK", progress = "PROGRESS", dwell = "DWELL" }
+    /// r17 L10: on the way to `nodeID`, standing at it, or after it is done.
+    public enum Phase: String, Equatable {
+        case enroute, station, after
+        /// Also reads the content drafts' names: approach = enroute, arrival = station.
+        init?(wire: String) {
+            switch wire.lowercased() {
+            case "approach": self = .enroute
+            case "arrival": self = .station
+            case let name: self.init(rawValue: name)
+            }
+        }
+    }
+    public static let defaultCooldownSec: Double = 90
+    public static let defaultMinAccuracyM: Double = 50
     public let id: String
     public let trigger: Trigger
     public let text: String
@@ -56,6 +70,18 @@ public struct PlayCorridorBeat: Equatable {
     public let bearingTolerance: Double
     public let dwellSec: Double
     public let progressMin: Double
+    /// r17 L10 (all optional on the wire): a LANDMARK also needs this long inside the circle, over at least two fixes.
+    public var landmarkDwellSec: Double = 0
+    public var nodeID: Int? = nil
+    public var phase: Phase? = nil
+    /// Seconds since the last line of any beat before this one may speak.
+    public var cooldownSec: Double = 0
+    /// A coarser fix neither fires nor spends the beat.
+    public var minAccuracyM: Double = PlayCorridorBeat.defaultMinAccuracyM
+    /// The route's cast member who speaks; its name wins over `speaker`.
+    public var castID: String? = nil
+    /// False may speak again after the player has left the circle.
+    public var once = true
 
     /// Accepts an array or a JSON string of an array; malformed rows are skipped, never a failed route.
     public static func parse(_ raw: PlayWireValue) -> [PlayCorridorBeat] {
@@ -74,23 +100,35 @@ public struct PlayCorridorBeat: Equatable {
                 if let v = b[key].parityNumber, v > 0 { return v }; return def
             }
             let id = b["id"].parityText.isEmpty ? (b["id"].parityNumber.flatMap { Int(exactly: $0) }.map(String.init) ?? "beat_\(index)") : b["id"].parityText
-            return PlayCorridorBeat(
+            let trigger = Trigger(rawValue: b["triggerType"].parityText.uppercased()) ?? .landmark
+            var beat = PlayCorridorBeat(
                 id: id,
-                trigger: Trigger(rawValue: b["triggerType"].parityText.uppercased()) ?? .landmark,
+                trigger: trigger,
                 text: text, fallbackText: fallback, audioURL: audio,
                 speaker: b["speaker"].parityText, bgmCue: b["bgmCue"].parityText,
                 lat: b["lat"].parityNumber, lng: b["lng"].parityNumber,
                 radiusM: positive("radiusM", 35), bearing: b["bearing"].parityNumber,
                 bearingTolerance: positive("bearingTolerance", 55), dwellSec: positive("dwellSec", 45),
                 progressMin: b["progressMin"].parityNumber ?? 0.5)
+            if trigger == .landmark { beat.landmarkDwellSec = positive("dwellSec", 0) }
+            beat.nodeID = b["nodeId"].parityNumber.flatMap { Int(exactly: $0) }.flatMap { $0 > 0 ? $0 : nil }
+            beat.phase = Phase(wire: b["phase"].parityText)
+            beat.cooldownSec = b["cooldownSec"].parityNumber.flatMap { $0 >= 0 ? min($0, 3600) : nil } ?? defaultCooldownSec
+            beat.minAccuracyM = positive("minAccuracyM", defaultMinAccuracyM)
+            let cast = b["castId"].parityText
+            beat.castID = cast.range(of: "^[a-z][a-z0-9_]{1,23}$", options: .regularExpression) == nil ? nil : cast
+            beat.once = b["once"].bool != false
+            return beat
         }
     }
 }
 
 /// MP `utils/walking-sync.js` `createWalkingSync().update` (driven from `pages/play/index.js:4103` `_onWalkingLocation`):
-/// each location fix may fire at most one corridor beat, each beat at most once. LANDMARK fires inside `radiusM` of
-/// the beat; PROGRESS once `doneCount / total` reaches `progressMin`; DWELL after `dwellSec` within 12 m. Without a
+/// each location fix may fire at most one corridor beat. LANDMARK fires inside `radiusM` of the beat (at least half the
+/// fix's accuracy); PROGRESS once `doneCount / total` reaches `progressMin`; DWELL after `dwellSec` within 12 m. Without a
 /// compass heading, the walking direction (from fixes at least 6 m apart) decides whether the left/right wording fits.
+/// r17 L10: a beat may belong to one stop and phase, lines keep `cooldownSec` apart, and one beat hit meanwhile (or while
+/// narration is speaking, `busy`) waits its turn as long as the player stays in its circle.
 public struct PlayWalkingSync {
     public struct Hit: Equatable {
         public let id: String
@@ -98,19 +136,28 @@ public struct PlayWalkingSync {
         public let speaker: String
         public let audioURL: String
         public let aligned: Bool
+        public var castID: String? = nil
     }
     public private(set) var beats: [PlayCorridorBeat]
+    /// Beats that have spoken and will not again in this run; kept by the host across visits.
     public private(set) var fired: Set<String> = []
+    /// The one beat waiting for the cooldown or the narration to end.
+    public private(set) var pending: String?
+    private var inside: Set<String> = []
+    private var landmarkIn: [String: (since: TimeInterval, fixes: Int)] = [:]
     private var lastFix: (lat: Double, lng: Double, at: TimeInterval)?
     private var anchor: (lat: Double, lng: Double, at: TimeInterval)?
+    private var lastFiredAt: TimeInterval?
 
-    public init(beats: [PlayCorridorBeat]) { self.beats = beats }
+    public init(beats: [PlayCorridorBeat], fired: Set<String> = []) { self.beats = beats; self.fired = fired }
 
-    /// `now` is in seconds; `heading` below 0 or nil means none.
-    public mutating func update(latitude: Double?, longitude: Double?, heading: Double? = nil, progress: Double?,
+    /// `now` is in seconds; `heading` below 0 or nil means none. `accuracy` nil means unknown and is not held against the fix.
+    public mutating func update(latitude: Double?, longitude: Double?, heading: Double? = nil, accuracy: Double? = nil,
+                                progress: Double?, targetNodeID: Int? = nil, doneNodeIDs: Set<Int> = [], busy: Bool = false,
                                 now: TimeInterval) -> Hit? {
         guard !beats.isEmpty else { return nil }
         let lat = latitude.flatMap { $0.isFinite ? $0 : nil }, lng = longitude.flatMap { $0.isFinite ? $0 : nil }
+        let accuracy = accuracy.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         var heading = heading.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         if heading == nil, let last = lastFix, let lat, let lng, Self.haversine(last.lat, last.lng, lat, lng) >= 6 {
             heading = Self.bearing(last.lat, last.lng, lat, lng)
@@ -120,23 +167,58 @@ public struct PlayWalkingSync {
             lastFix = (lat, lng, now)
         }
         let dwell = anchor.map { now - $0.at } ?? 0
+        var hits: [PlayCorridorBeat] = []
         for beat in beats where !fired.contains(beat.id) {
+            guard Self.inScope(beat, target: targetNodeID, done: doneNodeIDs) else {
+                landmarkIn[beat.id] = nil; inside.remove(beat.id); continue
+            }
+            if beat.trigger != .progress, let accuracy, accuracy > beat.minAccuracyM {
+                // Too coarse to say in or out: the waiting beat keeps its place until the next fix.
+                if beat.id == pending { return nil }
+                continue
+            }
             let hit: Bool
             switch beat.trigger {
-            case .landmark:
-                if let lat, let lng, let bLat = beat.lat, let bLng = beat.lng { hit = Self.haversine(lat, lng, bLat, bLng) <= beat.radiusM }
-                else { hit = false }
+            case .landmark: hit = landmark(beat, lat: lat, lng: lng, accuracy: accuracy, now: now)
             case .progress: hit = progress.map { $0 >= beat.progressMin } ?? false
             case .dwell: hit = dwell >= beat.dwellSec
             }
-            guard hit else { continue }
-            fired.insert(beat.id)
-            let line = Self.line(beat, heading: heading)
-            guard !line.text.isEmpty || !beat.audioURL.isEmpty else { continue }
-            return Hit(id: beat.id, text: line.text, speaker: beat.speaker, audioURL: beat.audioURL, aligned: line.aligned)
+            if !beat.once {
+                guard hit else { inside.remove(beat.id); continue }
+                if inside.contains(beat.id) { continue }
+            }
+            if hit { hits.append(beat) }
         }
-        return nil
+        if let waiting = pending, !hits.contains(where: { $0.id == waiting }) { pending = nil }
+        guard let beat = hits.first(where: { $0.id == pending }) ?? hits.first else { return nil }
+        if busy || lastFiredAt.map({ now - $0 < beat.cooldownSec }) == true {
+            if pending == nil { pending = beat.id }
+            return nil
+        }
+        pending = nil
+        if beat.once { fired.insert(beat.id) } else { inside.insert(beat.id) }
+        let line = Self.line(beat, heading: heading)
+        guard !line.text.isEmpty || !beat.audioURL.isEmpty else { return nil }
+        lastFiredAt = now
+        return Hit(id: beat.id, text: line.text, speaker: beat.speaker, audioURL: beat.audioURL, aligned: line.aligned, castID: beat.castID)
     }
+
+    private static func inScope(_ beat: PlayCorridorBeat, target: Int?, done: Set<Int>) -> Bool {
+        guard let node = beat.nodeID else { return true }
+        return beat.phase == .after ? done.contains(node) : target == node && !done.contains(node)
+    }
+    private mutating func landmark(_ beat: PlayCorridorBeat, lat: Double?, lng: Double?, accuracy: Double?, now: TimeInterval) -> Bool {
+        guard let lat, let lng, let bLat = beat.lat, let bLng = beat.lng else { return false }
+        let isIn = Self.haversine(lat, lng, bLat, bLng) <= max(beat.radiusM, (accuracy ?? 0) / 2)
+        guard beat.landmarkDwellSec > 0 else { return isIn }
+        guard isIn else { landmarkIn[beat.id] = nil; return false }
+        var stay = landmarkIn[beat.id] ?? (since: now, fixes: 0)
+        stay.fixes += 1
+        landmarkIn[beat.id] = stay
+        return stay.fixes >= 2 && now - stay.since >= beat.landmarkDwellSec
+    }
+    /// How long a subtitle stays: a quarter second a character, between 4 and 15 seconds.
+    public static func cueSeconds(_ text: String) -> TimeInterval { min(15, max(4, Double(text.count) * 0.25)) }
 
     /// `resolveBeatLine`: the authored line when the player faces the beat's bearing (or no bearing / heading is known);
     /// otherwise the fallback, else the line without its left/right/ahead phrase.
@@ -167,6 +249,31 @@ public struct PlayWalkingSync {
     }
     static func angleDiff(_ a: Double, _ b: Double) -> Double {
         abs(((a - b).truncatingRemainder(dividingBy: 360) + 540).truncatingRemainder(dividingBy: 360) - 180)
+    }
+}
+
+/// r17 L10: when a character may speak on the walk, from the player's own fixes and the server's stop state (MP
+/// `cast-moment-rules.js` `reactionFor`): once on coming within 150 m of the next stop, once after 90 s within 50 m of it.
+public struct PlayWalkMoments {
+    public enum Moment: Equatable {
+        case near, dwell
+        /// The client concept `POST /api/play/reactive/line` takes.
+        public var concept: String { self == .near ? "ARRIVE" : "IDLE" }
+    }
+    public static let nearMeters: Double = 150, dwellMeters: Double = 50, dwellSeconds: TimeInterval = 90
+    private var near: Set<Int> = [], dwelt: Set<Int> = []
+    private var stay: (node: Int, since: TimeInterval)?
+    public init() {}
+
+    /// `meters` is the distance to the next stop; an open stop that is done or has no point is never passed here.
+    public mutating func update(nodeID: Int, meters: Double, now: TimeInterval) -> Moment? {
+        guard meters.isFinite, meters >= 0 else { return nil }
+        if meters <= Self.dwellMeters {
+            guard let current = stay, current.node == nodeID else { stay = (nodeID, now); return nil }
+            return now - current.since >= Self.dwellSeconds && dwelt.insert(nodeID).inserted ? .dwell : nil
+        }
+        stay = nil
+        return meters <= Self.nearMeters && near.insert(nodeID).inserted ? .near : nil
     }
 }
 

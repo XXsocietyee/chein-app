@@ -61,6 +61,7 @@ struct L19LivePlay: View {
                     AccessibilityNotification.Announcement(L19LiveCopy.youAreHere(station.name).text(lang)).post()
                 }
             }
+            .overlay { model.liveWalkLines() }
             .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
                 if let station = model.liveStation(ref.id), station.fork, !station.done {
                     L19StoryForkSheet(stationID: ref.id)
@@ -243,6 +244,10 @@ struct L19LiveStopSheet: View {
                       icon: notice.failed ? "exclamationmark.triangle" : "checkmark.circle")
                 .accessibilityIdentifier("play.live.notice")
         }
+        if let line = model.liveLine, !station.done {
+            L19SpokenLineCard(line: line)
+                .accessibilityIdentifier("play.live.line")
+        }
         if station.done {
             L19Banner(text: L19LiveCopy.done.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
                 .accessibilityIdentifier("play.live.stopDone")
@@ -418,5 +423,20 @@ enum L19AnswerGate {
     static func secondsLeft(until: Date?, now: Date) -> Int {
         guard let until else { return 0 }
         return max(0, Int(until.timeIntervalSince(now).rounded(.up)))
+    }
+}
+
+/// A character's line: the speaker, then the words, as the server sent them.
+struct L19SpokenLineCard: View {
+    let line: L19SpokenLine
+
+    var body: some View {
+        L19Card {
+            if !line.speaker.isEmpty {
+                L19Text(text: line.speaker, style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            }
+            L19Text(text: line.text)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
