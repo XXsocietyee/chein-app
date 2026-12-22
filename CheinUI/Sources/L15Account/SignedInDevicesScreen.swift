@@ -32,6 +32,8 @@ struct SignedInDevicesScreen: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// `.sd1-r > svg.i`: one 20 pt column for every row icon, so the names start at the same x; grows with the text.
+    @ScaledMetric(relativeTo: .body) private var iconColumn = SignedInDevicesMetrics.icon
     let state: String
     @State private var phase: Phase = .loading
     @State private var devices: [SignedInDevice] = []
@@ -59,7 +61,7 @@ struct SignedInDevicesScreen: View {
             AccountNav()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    AccountLargeTitle(title: C("登录的设备", "Signed-in devices"), style: .title1)
+                    AccountLargeTitle(title: C("登录的设备", "Signed-in devices"))
                     content
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,11 +119,21 @@ struct SignedInDevicesScreen: View {
                 .transition(.opacity)
         }
         if !parts.rows.isEmpty {
-            AccountSectionTitle(title: C("其他设备", "Other devices"))
-            AccountGroup {
+            // `.sd1-gt`: 13 pt semibold at the page margin, 20 pt above, 12 pt to the list.
+            Text(hub.text(C("其他设备", "Other devices")))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, SignedInDevicesMetrics.groupTitleTop)
+                .padding(.bottom, AccountMetrics.tight)
+                .accessibilityAddTraits(.isHeader)
+            // `.sd1-gl`: the rows fill the card, no room above the first or below the last.
+            AccountGroup(inset: 0) {
                 ForEach(Array(parts.rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 {
-                        Rectangle().fill(CheinPaper.line).frame(height: 1).padding(.leading, SignedInDevicesMetrics.rowSide).accessibilityHidden(true)
+                        Rectangle().fill(CheinPaper.line).frame(height: 1).accessibilityHidden(true)
                     }
                     rowView(row)
                         .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
@@ -142,7 +154,7 @@ struct SignedInDevicesScreen: View {
             .buttonStyle(AccountPressStyle())
             .disabled(busy.contains(Self.othersKey))
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop)
+            .padding(.top, SignedInDevicesMetrics.footTop)
         }
     }
 
@@ -151,7 +163,7 @@ struct SignedInDevicesScreen: View {
         let lines = SignedInDevicesModel.currentLines(current, now: now, calendar: calendar)
         let text = VStack(alignment: .leading, spacing: 0) {
             Text(hub.text(lines[0]))
-                .font(.chein(.title2, weight: .bold))
+                .font(.cheinFigure(SignedInDevicesMetrics.nameSize, weight: .bold, relativeTo: .title2))
                 .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(lines.dropFirst().dropLast().enumerated()), id: \.offset) { index, item in
@@ -187,7 +199,8 @@ struct SignedInDevicesScreen: View {
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        // `.sd1-me`: 16 / 22 / 6 pt, so the drawn phone sits 22 pt from the edge.
+        .padding(.horizontal, SignedInDevicesMetrics.headerSide)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, 6)
     }
@@ -263,8 +276,9 @@ struct SignedInDevicesScreen: View {
                 }
             }
         }
+        // `.sd1-r`: 11 / 14 pt around the 44 pt 退出 target, so a row is 66 pt (67 with its rule).
         .padding(.horizontal, SignedInDevicesMetrics.rowSide)
-        .padding(.vertical, 4)
+        .padding(.vertical, SignedInDevicesMetrics.rowPad)
         .frame(maxWidth: .infinity, minHeight: SignedInDevicesMetrics.rowMin, alignment: .leading)
     }
 
@@ -278,6 +292,7 @@ struct SignedInDevicesScreen: View {
         return Image(systemName: symbol)
             .font(.chein(.body))
             .foregroundStyle(CheinPaper.ink2)
+            .frame(width: iconColumn)
             .accessibilityHidden(true)
     }
 
@@ -290,7 +305,7 @@ struct SignedInDevicesScreen: View {
                 .padding(.top, CheinSpace.side)
             RoundedRectangle(cornerRadius: 26, style: .continuous) // AccountGroup's corners
                 .fill(CheinPaper.card)
-                .frame(height: SignedInDevicesMetrics.rowMin * 3)
+                .frame(height: (CheinHit.minimum + SignedInDevicesMetrics.rowPad * 2) * 3)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
         }

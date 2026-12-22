@@ -184,7 +184,14 @@ struct SettingsScreen: View {
         .onAppear(perform: presentAuditIfNeeded)
         .onAppear {
             if state == "widget-howto" { widgetHowtoShown = true }
-            if state == "howto" { howto() }
+        }
+        // CheinHost `howto`: the sheet opens once the page is pushed and its rows have risen, never in the update of
+        // the first appearance (a presentation started there, during the push, left the page without rows or sheet).
+        .task {
+            guard let wait = L15SettingsHostSheet.howtoWait(state: state) else { return }
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            howto()
         }
         .animation(CheinMotion.push, value: phase)
     }
@@ -415,6 +422,18 @@ struct SettingsScreen: View {
     private func leaveSignedOut() {
         if let rootTab { rootTab("me", "signed-out", nil) }
         else { hub.go(CheinLink.to("me"), state: "signed-out") }
+    }
+}
+
+/// CheinHost states of 设置 that open a lane sheet by themselves.
+enum L15SettingsHostSheet {
+    /// A little after the rows' entrance is over (`AccountRiseTiming.settled`), so the sheet starts on a settled page.
+    static let afterEntrance: TimeInterval = 0.2
+
+    /// Seconds to wait before opening 城瘾玩法 for `state`; nil when the state opens nothing. A real tap on the row
+    /// opens it at once: the page is on screen and its rows have risen by then.
+    static func howtoWait(state: String) -> TimeInterval? {
+        state == "howto" ? AccountRiseTiming.settled + afterEntrance : nil
     }
 }
 

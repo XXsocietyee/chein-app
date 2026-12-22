@@ -28,7 +28,6 @@ struct ConsentRecordScreen: View {
     var body: some View {
         AccountScreen(ground: .settings) {
             AccountNav()
-                .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
                 AccountLargeTitle(title: C("同意记录", "Consent history"))
                 content
@@ -74,7 +73,8 @@ struct ConsentRecordScreen: View {
             }
             footer
         }
-        .padding(.horizontal, CheinSpace.side + 4)
+        // The page margin of the settings pages (`.stp-cs` renders at 16 pt).
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.sectionTop)
     }
 
