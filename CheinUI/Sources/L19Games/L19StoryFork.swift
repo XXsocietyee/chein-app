@@ -98,7 +98,7 @@ public struct L19StoryDecision: Sendable, Equatable {
     }
 }
 
-/// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 走这边.
+/// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 确认选择.
 struct L19StoryForkSheet: View {
     let stationID: Int
     /// CheinHost / previews only (`L19StoryHostPage`): a fixed read instead of the live one; nothing is sent.
@@ -278,7 +278,7 @@ struct L19StoryForkSheet: View {
                 if note == nil { note = .unknown }
             case .card(locked: false):
                 if let pick, !read.options.contains(where: { $0.id == pick }) { self.pick = nil }
-                // One option is already selected: the player only taps 走这边 (as the mini-program).
+                // One option is already selected: the player only taps 确认选择 (as the mini-program).
                 if let only = Self.preselected(read) { pick = only }
             }
         }
@@ -382,18 +382,18 @@ struct L19StoryForkEntry: View {
 
 enum L19StoryForkCopy {
     static let fork = CheinCopy(zh: "岔路", en: "Fork")
-    static let go = CheinCopy(zh: "走这边", en: "Go this way")
-    static let notNow = CheinCopy(zh: "先不选", en: "Not now")
+    static let go = CheinCopy(zh: "确认选择", en: "Confirm choice")
+    static let notNow = CheinCopy(zh: "稍后选择", en: "Not now")
     static let sending = CheinCopy(zh: "正在提交", en: "Sending")
-    static let retry = CheinCopy(zh: "再试一次", en: "Try again")
-    static let unknown = CheinCopy(zh: "没收到结果。再试一次只会重发刚才的选择。", en: "No answer yet. Trying again resends the same choice.")
-    static let conflict = CheinCopy(zh: "故事刚更新过，请再选一次", en: "The story just changed. Please choose again.")
-    static let refused = CheinCopy(zh: "这次没选上，请再选一次", en: "That choice didn’t go through. Please choose again.")
-    static let unavailable = CheinCopy(zh: "现在不能在这里选", en: "You can’t choose here right now")
-    static let loadFailed = CheinCopy(zh: "岔路没有读到", en: "Couldn’t load the fork")
+    static let retry = CheinCopy(zh: "重试", en: "Retry")
+    static let unknown = CheinCopy(zh: "结果未确认，请重试", en: "Result not confirmed. Try again")
+    static let conflict = CheinCopy(zh: "故事已更新，请重新选择", en: "The story was updated. Choose again")
+    static let refused = CheinCopy(zh: "选择未提交，请重新选择", en: "Choice not submitted. Choose again")
+    static let unavailable = CheinCopy(zh: "暂时无法选择", en: "Choices aren’t available right now")
+    static let loadFailed = CheinCopy(zh: "加载失败", en: "Couldn’t load")
     static let retryLoad = CheinCopy(zh: "重试", en: "Retry")
     static let close = CheinCopy(zh: "关闭", en: "Close")
-    static let entryHint = CheinCopy(zh: "还没选，点开继续", en: "Not chosen yet. Tap to continue.")
+    static let entryHint = CheinCopy(zh: "待选择", en: "Choose to continue")
     static let stationPage = CheinCopy(zh: "这一站的其他内容", en: "More at this stop")
 }
 
