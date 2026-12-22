@@ -19,7 +19,6 @@ extension L13Copy {
 extension L13Copy {
     static let payConfirmingLine = CheinCopy(zh: "支付结果确认中", en: "Confirming payment")
     static let payConfirming = CheinCopy(zh: "支付确认中", en: "Confirming payment")
-    static let payInMiniProgram = CheinCopy(zh: "在小程序内完成支付", en: "Pay in the mini-program")
     static let paymentReceived = CheinCopy(zh: "支付成功", en: "Payment received")
     static let refundProcessing = CheinCopy(zh: "退款处理中", en: "Processing")
     static let processingShort = CheinCopy(zh: "处理中", en: "Processing")

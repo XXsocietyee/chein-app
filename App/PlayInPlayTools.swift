@@ -23,6 +23,23 @@ extension EnvironmentValues {
 /// Mini-program `pages/play/utils/play-sos.js` (T-37): 拨打 110 / 拨打 120 / 复制我的位置.
 /// US market dials 911 only. Unknown market ⇒ no dial rows (copy row only, if available).
 enum PlayEmergencyHelp {
+    /// Where the phone is decides which number works, not where the account comes from or which market the build is for.
+    /// The time zone follows the phone's place without a location permission. Anywhere else the player's own market is used.
+    static func market(timeZone: String, playerMarket: RegionalMarket?) -> RegionalMarket? {
+        if mainlandZones.contains(timeZone) { return .china }
+        if unitedStatesZones.contains(timeZone) || unitedStatesZoneGroups.contains(where: timeZone.hasPrefix) { return .unitedStates }
+        return playerMarket
+    }
+    private static let mainlandZones: Set<String> = [
+        "Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "Asia/Kashgar", "PRC"
+    ]
+    private static let unitedStatesZones: Set<String> = [
+        "America/New_York", "America/Detroit", "America/Chicago", "America/Menominee", "America/Denver", "America/Boise",
+        "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "America/Juneau", "America/Sitka",
+        "America/Metlakatla", "America/Yakutat", "America/Nome", "America/Adak", "America/Puerto_Rico", "Pacific/Honolulu"
+    ]
+    private static let unitedStatesZoneGroups = ["US/", "America/Indiana/", "America/Kentucky/", "America/North_Dakota/"]
+
     static func numbers(for market: RegionalMarket?) -> [String] {
         switch market {
         case .china: return ["110", "120"]
@@ -53,7 +70,9 @@ enum PlayEmergencyHelp {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copying = false
     @State private var notice: LocalizedStringKey?
-    private var market: RegionalMarket? { RegionalLaunchConfiguration.market }
+    private var market: RegionalMarket? {
+        PlayEmergencyHelp.market(timeZone: TimeZone.current.identifier, playerMarket: RegionalLaunchConfiguration.storefrontMarket)
+    }
 
     var body: some View {
         NavigationStack {

@@ -65,6 +65,7 @@ final class L11CheckoutLive: L11CheckoutData {
     // MARK: Mapping (pure, unit-tested)
 
     static func activityRead(_ access: ActivityDetailAccess, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
+                             paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled,
                              keep: (ActivityDetail) -> Void = { _ in }) -> L11LiveRead<L11LiveActivity> {
         switch access {
         case .clubRequired(_, let message):
@@ -73,7 +74,7 @@ final class L11CheckoutLive: L11CheckoutData {
             return .cancelled
         case .allowed(let detail):
             keep(detail)
-            return .loaded(activity(detail, signedIn: signedIn, merchant: merchant, now: now, locale: locale))
+            return .loaded(activity(detail, signedIn: signedIn, merchant: merchant, now: now, locale: locale, paymentOpen: paymentOpen))
         }
     }
 
@@ -88,7 +89,8 @@ final class L11CheckoutLive: L11CheckoutData {
         return .failed
     }
 
-    static func activity(_ detail: ActivityDetail, signedIn: Bool, merchant: Bool, now: Date, locale: Locale) -> L11LiveActivity {
+    static func activity(_ detail: ActivityDetail, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
+                         paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled) -> L11LiveActivity {
         let summary = detail.summary
         let stage = activityStage(detail, now: now)
         let categories = summary.categoryNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -123,7 +125,7 @@ final class L11CheckoutLive: L11CheckoutData {
                     when: dateRange(ticket.startTime, ticket.endTime, locale: locale),
                     closed: ticket.registrationClosed(at: now))
             },
-            action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now))
+            action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen))
     }
 
     static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {
@@ -133,14 +135,20 @@ final class L11CheckoutLive: L11CheckoutData {
         return .open
     }
 
-    static func activityAction(_ detail: ActivityDetail, stage: L11LiveStage, signedIn: Bool, merchant: Bool, now: Date) -> L11LiveAction {
+    static func activityAction(_ detail: ActivityDetail, stage: L11LiveStage, signedIn: Bool, merchant: Bool, now: Date,
+                               paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled) -> L11LiveAction {
         switch stage {
         case .cancelled: return .unavailable(L11LiveCopy(zh: "活动已取消", en: "Event cancelled"))
         case .ended where detail.signUpFlag != 1: return .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended"))
         default: break
         }
+        // Same rule as the old detail screen (owner 2026-12-01): payment closed and no free ticket means no sign-up button.
+        let paidOnly = ReleaseCommerce.hidesPaidSignUp(ticketPrices: detail.tickets.map { $0.price },
+                                                       minimumAmount: detail.summary.minimumAmount, paymentOpen: paymentOpen)
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "App 内暂不售票", en: "Tickets aren’t sold in the app yet"))
         guard signedIn else {
             if stage == .full { return .unavailable(L11LiveCopy(zh: "已满员", en: "Full")) }
+            if paidOnly { return notSold }
             return .signIn
         }
         switch detail.primaryAction(now: now) {
@@ -158,6 +166,7 @@ final class L11CheckoutLive: L11CheckoutData {
                     ? L11LiveCopy(zh: "暂未开放票种", en: "No tickets open yet")
                     : L11LiveCopy(zh: "暂无可报名票种", en: "No tickets available"))
             }
+            if paidOnly { return notSold }
             return .signUp
         }
     }

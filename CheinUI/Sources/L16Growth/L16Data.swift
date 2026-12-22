@@ -167,7 +167,7 @@ enum L16Library {
         (CheinCopy(zh: "欺诈或虚假信息", en: "Fraud or false information"), CheinCopy(zh: "虚假活动、诱导付款、冒充官方", en: "Fake events, inducing payment, impersonating officials"), nil),
         (CheinCopy(zh: "骚扰或人身攻击", en: "Harassment or personal attacks"), CheinCopy(zh: "辱骂、威胁、恶意骚扰", en: "Abuse, threats, malicious harassment"), nil),
         (CheinCopy(zh: "侵犯权益", en: "Rights infringement"), CheinCopy(zh: "侵犯肖像、隐私、著作权", en: "Violates likeness, privacy or copyright"), nil),
-        (CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), CheinCopy(zh: "线下活动存在安全隐患", en: "Offline event poses a safety risk"), CheinCopy(zh: "如遇紧急危险，请先拨打 110 报警。", en: "In an emergency, call 110 first.")),
+        (CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), CheinCopy(zh: "线下活动存在安全隐患", en: "Offline event poses a safety risk"), CheinCopy(zh: "如遇紧急危险，请先拨打当地报警电话，中国内地是 110。", en: "In an emergency, call the local number first: 110 in mainland China, 911 in the US.")),
         (CheinCopy(zh: "其他", en: "Other"), CheinCopy(zh: "", en: ""), nil),
     ]
 }

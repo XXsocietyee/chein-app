@@ -71,7 +71,7 @@ enum L19LiveCopy {
     static let waiting = CheinCopy(zh: "上次提交还在等服务器确认", en: "Your last submission is waiting for the server")
     static let confirmed = CheinCopy(zh: "上次提交已确认", en: "Your last submission is confirmed")
     static let refresh = CheinCopy(zh: "刷新", en: "Refresh")
-    static let readOnly = CheinCopy(zh: "这个版本只能查看进度，到达和答题请在小程序完成", en: "This build shows progress only. Arrive and answer in the mini program")
+    static let readOnly = CheinCopy(zh: "现在只能查看进度，暂时不能提交", en: "You can view your progress, but you can’t submit right now")
     static let lit = CheinCopy(zh: "已点亮", en: "Lit")
     static let done = CheinCopy(zh: "已完成", en: "Done")
     static let locked = CheinCopy(zh: "还没解锁", en: "Not unlocked yet")

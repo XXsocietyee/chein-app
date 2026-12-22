@@ -19,6 +19,22 @@ import SwiftUI
         XCTAssertFalse(NativeR2Flags.gameplayPieces)
     }
 
+    /// The emergency sheet dials what works where the phone is, not what the account or the build says.
+    func testEmergencyNumbersFollowWhereThePhoneIs() {
+        func numbers(_ zone: String, _ market: RegionalMarket?) -> [String] {
+            PlayEmergencyHelp.numbers(for: PlayEmergencyHelp.market(timeZone: zone, playerMarket: market))
+        }
+        XCTAssertEqual(numbers("America/Los_Angeles", .china), ["911"])
+        XCTAssertEqual(numbers("America/Indiana/Knox", .china), ["911"])
+        XCTAssertEqual(numbers("Pacific/Honolulu", nil), ["911"])
+        XCTAssertEqual(numbers("Asia/Shanghai", .unitedStates), ["110", "120"])
+        XCTAssertEqual(numbers("Asia/Urumqi", nil), ["110", "120"])
+        // Any other place keeps the player's own market, and none without one.
+        XCTAssertEqual(numbers("Europe/Paris", .unitedStates), ["911"])
+        XCTAssertEqual(numbers("America/Sao_Paulo", .china), ["110", "120"])
+        XCTAssertEqual(numbers("Europe/Paris", nil), [])
+    }
+
     func testLineEntranceDurations() {
         XCTAssertEqual(CYGameplayLineEntrance.duration(.paper, characters: 100, lines: 4, speed: 1), 4.6, accuracy: 0.001)
         XCTAssertEqual(CYGameplayLineEntrance.laterSpeed(.cyber), 1.8)

@@ -26,7 +26,7 @@ import L11Checkout
     }
 
     func testGuestActivityShowsServerFieldsAndAsksToSignIn() throws {
-        let read = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: now, locale: zh)
+        let read = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = read else { return XCTFail("Expected loaded, got \(read)") }
         XCTAssertEqual(value.id, "992031")
         XCTAssertEqual(value.name, "外滩夜行")
@@ -63,10 +63,10 @@ import L11Checkout
     }
 
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
-        let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh)
+        let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }
         XCTAssertEqual(value.action, .signUp)
-        let merchant = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: true, now: now, locale: zh)
+        let merchant = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: true, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let merchantValue) = merchant else { return XCTFail("Expected loaded") }
         guard case .unavailable = merchantValue.action else { return XCTFail("A merchant cannot sign up") }
 
@@ -81,6 +81,25 @@ import L11Checkout
         guard case .loaded(let fullValue) = fullRead else { return XCTFail("Expected loaded") }
         XCTAssertEqual(fullValue.stage, .full)
         XCTAssertEqual(fullValue.action, .unavailable(L11LiveCopy(zh: "已满员", en: "Full")))
+    }
+
+    /// Payment is closed in the first release: an event with paid tickets only never offers a sign-up that cannot finish.
+    func testPaidEventHasNoSignUpWhilePaymentIsClosed() throws {
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "App 内暂不售票", en: "Tickets aren’t sold in the app yet"))
+        func action(_ json: String, signedIn: Bool, paymentOpen: Bool) throws -> L11LiveAction? {
+            let read = L11CheckoutLive.activityRead(try access(json), signedIn: signedIn, merchant: false, now: now, locale: zh, paymentOpen: paymentOpen)
+            guard case .loaded(let value) = read else { return nil }
+            return value.action
+        }
+        XCTAssertEqual(try action(activityJSON, signedIn: false, paymentOpen: false), notSold)
+        XCTAssertEqual(try action(activityJSON, signedIn: true, paymentOpen: false), notSold)
+        XCTAssertEqual(try action(activityJSON, signedIn: true, paymentOpen: true), .signUp)
+        // A free ticket still signs up, and someone who already signed up keeps 已报名.
+        let free = activityJSON.replacingOccurrences(of: #""price":68.00"#, with: #""price":0.00"#)
+        XCTAssertEqual(try action(free, signedIn: false, paymentOpen: false), .signIn)
+        XCTAssertEqual(try action(free, signedIn: true, paymentOpen: false), .signUp)
+        let joined = activityJSON.replacingOccurrences(of: #""isSignUp":0"#, with: #""isSignUp":1"#)
+        XCTAssertEqual(try action(joined, signedIn: true, paymentOpen: false), .signedUp)
     }
 
     func testNotFoundGateCancelledAndOfflineStates() throws {
