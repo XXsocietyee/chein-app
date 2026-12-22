@@ -28,6 +28,11 @@ import UIKit
             if let echo = CastBranchEcho(branch: raw) {
                 CastBranchEchoLabel(echo: echo, config: cast?.config)
             }
+            if let name = PlayKitBranchRemember.name(raw) {
+                // r17 #13: the option the player just chose asked this NPC to remember it.
+                Text("cast.branch.remembers \(name)").font(.caption).foregroundStyle(.tertiary)
+                    .accessibilityIdentifier("playkit.branch.remember")
+            }
             if let title = raw["currentStep"]["title"].text {
                 Text(verbatim: title).font(.headline).accessibilityAddTraits(.isHeader)
             }
