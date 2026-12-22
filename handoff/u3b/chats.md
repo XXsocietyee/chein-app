@@ -21,3 +21,7 @@ Render `event` (picture, name, date · place) and `club` (picture, name, city ·
 the card. Unknown card type: one line 请更新后查看.
 ## 5. Jump to a search result
 Opening a chat with a message id scrolls to it and flashes the bubble once (0.6 s; under Reduce Motion a 1 s outline).
+## 6. Server rules for requests, edits and recalls (draft server PR, off by default)
+Check `status` before the type: status 1 with empty text = recalled. Changes made by others arrive in `changes` of `/api/im/messages` (send `after_change_id=0` on first open, then
+`nextChangeId`; ask again while `changesHasMore`), merge by id. Someone I cannot write to because of age looks exactly like a block, same words. A request I sent only ever shows 等待对方接受,
+never that it was declined.
