@@ -786,6 +786,7 @@ struct ClassifyKit: View {
                                 picks[index] = person
                                 if verdict?.0 == false { verdict = nil }
                             }
+                            .accessibilityAddTraits(picks[index] == person ? .isSelected : [])
                         }
                     }
                 }
@@ -894,6 +895,8 @@ private struct FidALCD: View {
     @ViewBuilder var body: some View {
         Text(text)
             .font(.chein(.largeTitle, weight: .bold).monospaced())
+            // Tabular digits in every state, so the reading does not change width when the stopwatch stops.
+            .monospacedDigit()
             .foregroundStyle(role.color)
             .contentTransition(.numericText())
             .scaleEffect(typeSize.isAccessibilitySize ? 1 : 1.6)
@@ -2143,6 +2146,7 @@ struct D20Kit: View {
                         picked = index
                         verdict = nil
                     }
+                    .accessibilityAddTraits(picked == index ? .isSelected : [])
                 }
             }
             .disabled(verdict?.0 == true)
@@ -2483,6 +2487,7 @@ struct KitSquare: ViewModifier {
 
 /// `.gameplay-kv`: bold name (with ` · role` in ink2), the value small in ink2 on the right, a hairline under each row.
 struct KitKV: View {
+    @Environment(\.cheinLang) private var lang
     let name: String
     var role: String?
     let value: String
@@ -2504,7 +2509,16 @@ struct KitKV: View {
         .overlay(alignment: .bottom) {
             if !last { Rectangle().fill(CheinColor.separator).frame(height: 0.5) }
         }
-        .accessibilityElement(children: .combine)
+        // VoiceOver: 我，侦察员 · 已完成本轮, without the visual ` · ` separator read as a pause and a dot.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spokenName))
+        .accessibilityValue(Text(valueEn.map { lang == .en ? $0 : value } ?? L20Copy.s(value).text(lang)))
+    }
+
+    private var spokenName: String {
+        let who = L20Copy.s(name).text(lang)
+        guard let role else { return who }
+        return who + (lang == .en ? ", " : "，") + L20Copy.s(role).text(lang)
     }
 }
 
