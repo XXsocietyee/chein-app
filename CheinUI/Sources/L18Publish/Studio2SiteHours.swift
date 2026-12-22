@@ -22,7 +22,7 @@ struct Studio2SiteHoursPage: View {
     @ScaledMetric(relativeTo: .body) private var plotHeight: CGFloat = 188
 
     init(model: Studio2SiteModel, chapterID: String) {
-        self.model = model
+        _model = ObservedObject(wrappedValue: model)
         self.chapterID = chapterID
         let start = model.hours(chapterID)
         _hours = State(initialValue: start)
