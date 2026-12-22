@@ -1,0 +1,990 @@
+import Foundation
+import SwiftUI
+import CheinDesign
+import CheinRoute
+import CheinAssets
+#if canImport(UIKit)
+import UIKit
+#endif
+
+// Live data for the u3 chat pages (U3ChannelChatView, U3TeamChat). The app registers `U3ChatLiveData`
+// (App/CheinDataL06MessagesLive.swift, built on the existing message engine). Nothing here imports Core: the app maps
+// its engine values onto the plain values below. With nothing registered the pages keep their sample states
+// (previews, CheinHost) or say that messages are unavailable (release).
+
+// MARK: - Values
+
+/// What kind of chat a conversation is. `team`: a team's own chat (no leave, nothing about the game's clues or places).
+public enum U3ChatLiveKind: Sendable, Equatable {
+    case direct, group, team, system
+}
+
+/// The conversation row the chat opens with. Empty `title` = the server sent no name.
+public struct U3ChatLiveConversation: Sendable, Equatable {
+    public let id: Int
+    public let kind: U3ChatLiveKind
+    public let title: String
+    public let peerID: Int?
+    /// nil = the server did not say.
+    public let muted: Bool?
+
+    public init(id: Int, kind: U3ChatLiveKind, title: String, peerID: Int?, muted: Bool?) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.peerID = peerID
+        self.muted = muted
+    }
+}
+
+/// Who wrote a message. `id == 0` is the system; `isMe` the signed-in person.
+public struct U3ChatLiveSender: Sendable, Equatable {
+    public let id: Int
+    public let name: String
+    public let isMe: Bool
+
+    public init(id: Int, name: String, isMe: Bool) {
+        self.id = id
+        self.name = name
+        self.isMe = isMe
+    }
+}
+
+/// A card carried by a message. Only what the message itself says; nothing is looked up for it.
+public struct U3ChatLiveCard: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable { case route, signup, place, other }
+
+    public let kind: Kind
+    public let title: String
+    public let lines: [String]
+    public let topicID: Int?
+
+    public init(kind: Kind, title: String, lines: [String], topicID: Int?) {
+        self.kind = kind
+        self.title = title
+        self.lines = lines
+        self.topicID = topicID
+    }
+}
+
+public enum U3ChatLiveBody: Sendable, Equatable {
+    case text(String)
+    /// A picture; its bytes come from `U3ChatLiveData.picture(messageID:conversationID:)`.
+    case picture
+    case card(U3ChatLiveCard)
+    /// A group poll; its options and counts come from `U3ChatLiveData.poll(messageID:conversationID:)`.
+    case poll(question: String)
+    case recalled
+    /// The server withheld the content (no text, no sender).
+    case withheld
+    /// A message type this build does not draw.
+    case unsupported
+}
+
+public struct U3ChatLiveMessage: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let sender: U3ChatLiveSender
+    public let body: U3ChatLiveBody
+    public let sentAt: Date?
+
+    public init(id: Int, sender: U3ChatLiveSender, body: U3ChatLiveBody, sentAt: Date?) {
+        self.id = id
+        self.sender = sender
+        self.body = body
+        self.sentAt = sentAt
+    }
+}
+
+/// One page of history as the server sent it, oldest first.
+public struct U3ChatLivePage: Sendable, Equatable {
+    public let messages: [U3ChatLiveMessage]
+    public let hasMore: Bool
+    /// Either side blocked; nil = not said.
+    public let blocked: Bool?
+    public let blockedByMe: Bool?
+
+    public init(messages: [U3ChatLiveMessage], hasMore: Bool, blocked: Bool?, blockedByMe: Bool?) {
+        self.messages = messages
+        self.hasMore = hasMore
+        self.blocked = blocked
+        self.blockedByMe = blockedByMe
+    }
+}
+
+public enum U3ChatLiveFailure: Sendable, Equatable {
+    case signedOut, missing, closed, denied, network
+}
+
+public enum U3ChatLiveRead: Sendable, Equatable {
+    case loaded(U3ChatLivePage)
+    case failed(U3ChatLiveFailure)
+}
+
+/// The answer to one send. Only `.sent` means the server answered with the message.
+public enum U3ChatLiveSendResult: Sendable, Equatable {
+    case sent(U3ChatLiveMessage)
+    /// No answer (timeout, lost connection): it may or may not have arrived. Check before saying anything else.
+    case notConfirmed
+    /// The server refused it, or it never left the device.
+    case failed
+    /// The conversation has ended.
+    case closed
+    /// An earlier message is still open; nothing was sent.
+    case busy
+}
+
+public struct U3ChatLiveSend: Sendable, Equatable {
+    /// The client message id the engine keeps for a retry; nil when nothing left the device.
+    public let clientID: String?
+    public let result: U3ChatLiveSendResult
+
+    public init(clientID: String?, result: U3ChatLiveSendResult) {
+        self.clientID = clientID
+        self.result = result
+    }
+}
+
+/// What this person may do in this chat. Everything off = read only.
+public struct U3ChatLiveAllowed: Sendable, Equatable {
+    public var send: Bool
+    public var poll: Bool
+    public var mute: Bool
+    public var report: Bool
+    public var block: Bool
+    public var hide: Bool
+
+    public init(send: Bool, poll: Bool, mute: Bool, report: Bool, block: Bool, hide: Bool) {
+        self.send = send
+        self.poll = poll
+        self.mute = mute
+        self.report = report
+        self.block = block
+        self.hide = hide
+    }
+
+    public static let none = U3ChatLiveAllowed(send: false, poll: false, mute: false, report: false, block: false, hide: false)
+}
+
+/// The answer to mute, report, block, hide or a new poll.
+public enum U3ChatLiveOutcome: Sendable, Equatable {
+    /// The server answered and the change is in.
+    case done
+    /// The server answered, but reading it back shows the change did not land.
+    case notApplied
+    /// No answer, and no way to check yet.
+    case notConfirmed
+    case failed
+    /// Not offered for this person or this chat.
+    case unavailable
+}
+
+/// A group poll as the server reads it. `votes == nil` = the results are not visible.
+public struct U3ChatLivePoll: Sendable, Equatable {
+    public struct Option: Sendable, Equatable {
+        public let id: Int
+        public let title: String
+        public let votes: Int?
+
+        public init(id: Int, title: String, votes: Int?) {
+            self.id = id
+            self.title = title
+            self.votes = votes
+        }
+    }
+
+    public let messageID: Int
+    public let creatorIsMe: Bool
+    public let question: String
+    public let options: [Option]
+    public let myOptionID: Int?
+    public let open: Bool
+    public let deadline: Date?
+    public let canVote: Bool
+    public let canClose: Bool
+
+    public init(messageID: Int, creatorIsMe: Bool, question: String, options: [Option], myOptionID: Int?, open: Bool,
+                deadline: Date?, canVote: Bool, canClose: Bool) {
+        self.messageID = messageID
+        self.creatorIsMe = creatorIsMe
+        self.question = question
+        self.options = options
+        self.myOptionID = myOptionID
+        self.open = open
+        self.deadline = deadline
+        self.canVote = canVote
+        self.canClose = canClose
+    }
+}
+
+// MARK: - Provider
+
+@MainActor
+public protocol U3ChatLiveData: AnyObject {
+    var isSignedIn: Bool { get }
+    /// Changes at every sign-in, sign-out and account switch. A page stops everything when it changes.
+    var sessionKey: String { get }
+
+    /// The conversation row, or nil when the list does not have it (the chat still opens as one to one).
+    func conversation(id: Int) async -> U3ChatLiveConversation?
+    /// The newest page. `fresh`: start over (first open, retry); otherwise a quiet re-read for new messages.
+    func latest(conversationID: Int, fresh: Bool) async -> U3ChatLiveRead
+    /// The page before the oldest one loaded.
+    func older(conversationID: Int) async -> U3ChatLiveRead
+    func allowed(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAllowed
+
+    func send(text: String, conversationID: Int) async -> U3ChatLiveSend
+    /// Same client message id: the engine reads the receipt first and sends again only when it was not found.
+    func retry(clientID: String, conversationID: Int) async -> U3ChatLiveSendResult
+
+    /// Silent: no answer is shown either way.
+    func markRead(conversationID: Int) async
+    func setMuted(_ muted: Bool, conversationID: Int) async -> U3ChatLiveOutcome
+    /// `messageID` nil: the latest message someone else sent.
+    func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome
+    func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome
+    /// Hides the chat from this person's list only; the next message brings it back.
+    func hide(conversationID: Int) async -> U3ChatLiveOutcome
+
+    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll?
+    /// The poll as read after the server answered; nil = it did not go through.
+    func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll?
+    func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll?
+    func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome
+
+    func picture(messageID: Int, conversationID: Int) async -> Data?
+}
+
+@MainActor
+public enum U3ChatLive {
+    public static var data: (any U3ChatLiveData)? { CheinData.resolve((any U3ChatLiveData).self) }
+
+    static let prefix = "live-"
+    static let picturePrefix = "live-picture:"
+    /// A live card has no bundled cover.
+    static let noCover = "live-none"
+
+    static func bubbleID(_ id: Int) -> String { "live-\(id)" }
+
+    static func serverID(_ bubbleID: String) -> Int? {
+        guard bubbleID.hasPrefix(prefix) else { return nil }
+        return Int(bubbleID.dropFirst(prefix.count))
+    }
+
+    static func pollItemID(_ messageID: Int) -> String { "live-poll-\(messageID)" }
+
+    static func pollMessageID(_ itemID: String) -> Int? {
+        guard itemID.hasPrefix("live-poll-") else { return nil }
+        return Int(itemID.dropFirst("live-poll-".count))
+    }
+
+    static func picturePath(conversationID: Int, messageID: Int) -> String { "\(picturePrefix)\(conversationID):\(messageID)" }
+
+    static func pictureIDs(_ path: String) -> (conversation: Int, message: Int)? {
+        guard path.hasPrefix(picturePrefix) else { return nil }
+        let parts = path.dropFirst(picturePrefix.count).split(separator: ":")
+        guard parts.count == 2, let conversation = Int(parts[0]), let message = Int(parts[1]), conversation > 0, message > 0 else { return nil }
+        return (conversation, message)
+    }
+
+    /// The cover of a route card: the lane's bundled cover for sample topics, none for a live message.
+    static func cover(_ bubble: L06Bubble) -> String {
+        if bubble.id.hasPrefix(prefix) { return noCover }
+        return L06ChatPhoto.topicCovers[bubble.topicID ?? ""] ?? "fe-night.jpg"
+    }
+
+    /// The page for a live conversation from the 消息 list, or nil when the live chat is not registered
+    /// (the catalog then keeps the old screen).
+    public static func entry(conversationID: Int) -> AnyView? {
+        guard conversationID > 0, let data, data.isSignedIn else { return nil }
+        return AnyView(U3ChatLiveEntry(conversationID: conversationID))
+    }
+
+    static func route(conversationID: Int, kind: U3ChatLiveKind) -> L06Route {
+        var params: [String: String] = ["conversation": String(conversationID)]
+        if kind == .team { params["team"] = "1" }
+        let room = kind == .group || kind == .team
+        return L06Route(pageID: room ? "channel-chat" : "im-chat", state: "normal", params: params)
+    }
+}
+
+/// Names the server sent, by the chat's author id (`u<member id>`). Written on the main actor while mapping.
+enum U3ChatLiveNames {
+    nonisolated(unsafe) static var table: [String: String] = [:]
+
+    static func name(_ id: String) -> String? {
+        guard let value = table[id], !value.isEmpty else { return nil }
+        return value
+    }
+
+    static func letter(_ id: String) -> String? { name(id).map { String($0.prefix(1)) } }
+
+    static func clear() { table = [:] }
+}
+
+/// Opens a live conversation once its kind is known (a group opens the group chat).
+@MainActor
+struct U3ChatLiveEntry: View {
+    let conversationID: Int
+    @State private var kind: U3ChatLiveKind?
+
+    var body: some View {
+        Group {
+            if let kind {
+                U3ChannelChatView(kind: kind == .group || kind == .team ? .room : .direct,
+                                  route: U3ChatLive.route(conversationID: conversationID, kind: kind))
+            } else {
+                U3ChannelChatDirectSkeleton()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CheinColor.ground.ignoresSafeArea())
+            }
+        }
+        .task(id: conversationID) {
+            guard kind == nil else { return }
+            let row = await U3ChatLive.data?.conversation(id: conversationID)
+            kind = row?.kind ?? .direct
+        }
+    }
+}
+
+/// A picture in a chat: a live message's picture is read through the engine; anything else is a bundled path.
+struct U3ChatLivePhoto: View {
+    let path: String
+    var mode: ContentMode = .fill
+    #if canImport(UIKit)
+    @State private var image: UIImage?
+    #endif
+    @State private var missing = false
+
+    var body: some View {
+        if path == U3ChatLive.noCover {
+            CheinColor.raised.accessibilityHidden(true)
+        } else if let ids = U3ChatLive.pictureIDs(path) {
+            ZStack {
+                CheinColor.raised
+                #if canImport(UIKit)
+                if let image {
+                    Color.clear.overlay { Image(uiImage: image).resizable().aspectRatio(contentMode: mode) }.clipped()
+                } else if missing {
+                    Image(systemName: "photo").foregroundStyle(CheinColor.textTertiary)
+                } else {
+                    ProgressView()
+                }
+                #endif
+            }
+            .accessibilityHidden(true)
+            .task(id: path) {
+                let bytes = await U3ChatLive.data?.picture(messageID: ids.message, conversationID: ids.conversation)
+                #if canImport(UIKit)
+                if let bytes, let decoded = UIImage(data: bytes) { image = decoded } else { missing = true }
+                #else
+                missing = bytes == nil
+                #endif
+            }
+        } else {
+            L06ChatPhoto(path: path, mode: mode)
+        }
+    }
+}
+
+// MARK: - Store
+
+/// One live conversation for the u3 chat. It keeps the server's messages and this device's unsent ones, and writes
+/// them into the page's existing chat model (`L06ChatBox`), so the layout draws live values the way it draws samples.
+@MainActor
+final class U3ChatLiveStore: ObservableObject {
+    enum Phase: Equatable { case idle, loading, ready, failed(U3ChatLiveFailure), signedOut }
+    enum SendState: Equatable { case sending, notConfirmed, failed }
+    enum Merge { case replace, latest, older }
+
+    /// A message written here that the server has not answered for yet.
+    struct Pending: Equatable {
+        let localID: String
+        var clientID: String?
+        let text: String
+        var state: SendState
+        let at: Date
+    }
+
+    let conversationID: Int
+    let data: (any U3ChatLiveData)?
+    private let hint: U3ChatLiveKind?
+
+    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var conversation: U3ChatLiveConversation?
+    @Published private(set) var messages: [U3ChatLiveMessage] = []
+    @Published private(set) var pending: [Pending] = []
+    @Published private(set) var hasMore = false
+    @Published private(set) var loadingOlder = false
+    @Published private(set) var olderFailed = false
+    @Published private(set) var allowed = U3ChatLiveAllowed.none
+    @Published private(set) var polls: [Int: U3ChatLivePoll] = [:]
+    @Published private(set) var blocked: Bool?
+    @Published private(set) var blockedByMe: Bool?
+    @Published private(set) var muted = false
+    @Published private(set) var ended = false
+    /// A write (mute, block, vote…) is waiting for the server.
+    @Published private(set) var busy = false
+
+    /// How long a send may stay `sending` before it shows as not confirmed. The answer still counts when it comes.
+    var sendTimeout: Duration = .seconds(20)
+    var now: () -> Date = { Date() }
+
+    private var sessionKey: String?
+    private var serial = 0
+    private var pollReads: Set<Int> = []
+    private weak var box: L06ChatBox?
+
+    init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil) {
+        self.conversationID = conversationID
+        self.data = data
+        hint = kind
+    }
+
+    /// From the page's route: `conversation` (a server id) and, for a team's chat, `team`.
+    convenience init(route: L06Route) {
+        let id = route.params["conversation"].flatMap { Int($0) } ?? 0
+        let kind: U3ChatLiveKind? = route.params["team"] != nil ? .team : (route.pageID == "channel-chat" ? .group : nil)
+        self.init(conversationID: id, data: id > 0 ? U3ChatLive.data : nil, kind: kind)
+    }
+
+    /// True for a real conversation with the live chat registered. Off, the page keeps its sample or unavailable state.
+    var isOn: Bool { data != nil && conversationID > 0 }
+
+    var kind: U3ChatLiveKind {
+        if hint == .team { return .team }
+        return conversation?.kind ?? hint ?? .direct
+    }
+
+    var title: CheinCopy {
+        if let name = conversation?.title.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            return CheinCopy(zh: name, en: name)
+        }
+        switch kind {
+        case .direct: return CheinCopy(zh: "聊天", en: "Chat")
+        case .group: return CheinCopy(zh: "群聊", en: "Group chat")
+        case .team: return CheinCopy(zh: "队伍聊天", en: "Team chat")
+        case .system: return CheinCopy(zh: "城瘾小助手", en: "Chein Assistant")
+        }
+    }
+
+    /// The author id the page uses for the group's own picture.
+    var groupFaceID: String { "live-group-\(conversationID)" }
+
+    /// The line that replaces the composer, or nil.
+    var readOnlyLine: CheinCopy? {
+        guard phase == .ready else { return nil }
+        if ended { return kind == .direct ? CheinCopy(zh: "这个组局已结束", en: "This meetup has ended") : CheinCopy(zh: "聊天已结束，只能查看", en: "This chat has ended. Read only") }
+        if kind == .direct, blocked == true, blockedByMe != true {
+            return CheinCopy(zh: "对方暂时不能接收你的消息", en: "They can't receive your messages right now")
+        }
+        if blockedByMe == true { return nil }
+        if kind != .system, !allowed.send {
+            return CheinCopy(zh: "暂时不能在这里发消息", en: "You can't send messages here right now")
+        }
+        return nil
+    }
+
+    func attach(_ box: L06ChatBox) {
+        self.box = box
+        push()
+    }
+
+    // MARK: Reading
+
+    func open() async {
+        guard let data, conversationID > 0 else { return }
+        guard data.isSignedIn else { stop(); return }
+        sessionKey = data.sessionKey
+        phase = .loading
+        olderFailed = false
+        push()
+        if conversation == nil { conversation = await data.conversation(id: conversationID) }
+        guard current() else { return }
+        if let value = conversation?.muted { muted = value }
+        allowed = data.allowed(conversationID: conversationID, kind: kind)
+        let read = await data.latest(conversationID: conversationID, fresh: true)
+        guard current() else { return }
+        switch read {
+        case .loaded(let page):
+            apply(page, mode: .replace)
+            phase = .ready
+            push()
+            readPolls()
+            await data.markRead(conversationID: conversationID)
+        case .failed(let failure):
+            messages = []
+            phase = failure == .signedOut ? .signedOut : .failed(failure)
+            push()
+        }
+    }
+
+    /// The old screen's way of getting new messages: the newest page every `interval` while the page is visible and
+    /// the app is active (the caller's task is cancelled otherwise), backing off 1, 3 and 7 ticks after failures.
+    func pollWhileVisible(interval: Duration = .seconds(8)) async {
+        var skip = 0
+        var failures = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: interval)
+            guard !Task.isCancelled, current() else { return }
+            guard phase == .ready, !loadingOlder, !pending.contains(where: { $0.state == .sending }) else { continue }
+            if skip > 0 { skip -= 1; continue }
+            if await refreshLatest() {
+                failures = 0
+            } else {
+                failures = min(failures + 1, 3)
+                skip = (1 << failures) - 1
+            }
+        }
+    }
+
+    /// One quiet re-read. A failure keeps what is on screen.
+    @discardableResult
+    func refreshLatest() async -> Bool {
+        guard let data, current() else { return false }
+        let read = await data.latest(conversationID: conversationID, fresh: false)
+        guard current() else { return false }
+        switch read {
+        case .loaded(let page):
+            apply(page, mode: .latest)
+            push()
+            readPolls()
+            return true
+        case .failed(let failure):
+            if failure == .signedOut { stop() }
+            if failure == .closed { ended = true; push() }
+            return false
+        }
+    }
+
+    func loadOlder() async {
+        guard let data, phase == .ready, hasMore, !loadingOlder, current() else { return }
+        loadingOlder = true
+        olderFailed = false
+        push()
+        let read = await data.older(conversationID: conversationID)
+        loadingOlder = false
+        guard current() else { return }
+        switch read {
+        case .loaded(let page):
+            apply(page, mode: .older)
+            readPolls()
+        case .failed(let failure):
+            if failure == .signedOut { stop(); return }
+            olderFailed = true
+        }
+        push()
+    }
+
+    private func apply(_ page: U3ChatLivePage, mode: Merge) {
+        let before = messages.isEmpty
+        messages = Self.merged(messages, page.messages, mode: mode)
+        switch mode {
+        case .replace:
+            hasMore = page.hasMore
+        case .older:
+            hasMore = page.hasMore
+        case .latest:
+            if before { hasMore = page.hasMore }
+        }
+        if mode != .older {
+            blocked = page.blocked
+            blockedByMe = page.blockedByMe
+        }
+        for message in page.messages where !message.sender.name.isEmpty && message.sender.id > 0 {
+            U3ChatLiveNames.table[Self.author(message.sender, kind: kind)] = message.sender.name
+        }
+    }
+
+    /// Server order is kept; one row per id, the newer copy wins. Older pages never replace a row on screen.
+    static func merged(_ existing: [U3ChatLiveMessage], _ incoming: [U3ChatLiveMessage], mode: Merge) -> [U3ChatLiveMessage] {
+        let fresh = unique(incoming)
+        let ids = Set(fresh.map(\.id))
+        switch mode {
+        case .replace:
+            return fresh
+        case .latest:
+            guard !fresh.isEmpty else { return existing }
+            return existing.filter { !ids.contains($0.id) } + fresh
+        case .older:
+            let known = Set(existing.map(\.id))
+            return fresh.filter { !known.contains($0.id) } + existing
+        }
+    }
+
+    static func unique(_ values: [U3ChatLiveMessage]) -> [U3ChatLiveMessage] {
+        var out: [U3ChatLiveMessage] = []
+        var at: [Int: Int] = [:]
+        for value in values {
+            if let index = at[value.id] { out[index] = value } else { at[value.id] = out.count; out.append(value) }
+        }
+        return out
+    }
+
+    private func current() -> Bool {
+        guard let data else { return false }
+        guard data.isSignedIn, sessionKey == nil || data.sessionKey == sessionKey else {
+            stop()
+            return false
+        }
+        return true
+    }
+
+    /// Signed out or another account: drop everything this page holds.
+    func stop() {
+        phase = .signedOut
+        messages = []
+        pending = []
+        polls = [:]
+        pollReads = []
+        allowed = .none
+        U3ChatLiveNames.clear()
+        push()
+    }
+
+    // MARK: Sending
+
+    /// Shows the message at once as sending; it counts as sent only with the server's answer. Returns nil when it
+    /// could not start (nothing written, not allowed, not ready).
+    @discardableResult
+    func send(_ raw: String) async -> U3ChatLiveSendResult? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let data, !text.isEmpty, phase == .ready, allowed.send, !ended, current() else { return nil }
+        // The engine keeps one open message per chat: the next one waits until this one is settled.
+        guard pending.isEmpty else { return .busy }
+        serial += 1
+        let localID = "live-local-\(serial)"
+        pending.append(Pending(localID: localID, clientID: nil, text: text, state: .sending, at: now()))
+        push()
+        let answer = await withTimeout(localID) { await data.send(text: text, conversationID: self.conversationID) }
+        guard current() else { return nil }
+        settle(localID, clientID: answer.clientID, result: answer.result)
+        return answer.result
+    }
+
+    /// A not confirmed or failed message, sent again with the same client message id (the engine checks first).
+    func retry(_ localID: String) async {
+        guard let data, let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state != .sending, current() else { return }
+        let row = pending[index]
+        pending[index].state = .sending
+        push()
+        if let clientID = row.clientID {
+            let result = await withTimeout(localID) { await data.retry(clientID: clientID, conversationID: self.conversationID) }
+            guard current() else { return }
+            settle(localID, clientID: nil, result: result)
+        } else {
+            // Nothing left the device the first time: this is the first real send.
+            let answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }
+            guard current() else { return }
+            settle(localID, clientID: answer.clientID, result: answer.result)
+        }
+    }
+
+    /// Only a failed message can be taken off the screen; a not confirmed one may still arrive.
+    func discard(_ localID: String) {
+        guard let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state == .failed else { return }
+        pending.remove(at: index)
+        push()
+    }
+
+    func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
+
+    private func withTimeout<Value>(_ localID: String, _ work: @escaping @MainActor () async -> Value) async -> Value {
+        let limit = sendTimeout
+        let watch = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: limit)
+            guard !Task.isCancelled, let self, let index = self.pending.firstIndex(where: { $0.localID == localID }),
+                  self.pending[index].state == .sending else { return }
+            self.pending[index].state = .notConfirmed
+            self.push()
+        }
+        let value = await work()
+        watch.cancel()
+        return value
+    }
+
+    private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult) {
+        guard let index = pending.firstIndex(where: { $0.localID == localID }) else { return }
+        if let clientID { pending[index].clientID = clientID }
+        switch result {
+        case .sent(let message):
+            pending.remove(at: index)
+            insertSent(message)
+        case .notConfirmed:
+            pending[index].state = .notConfirmed
+        case .failed:
+            pending[index].state = .failed
+        case .closed:
+            pending[index].state = .failed
+            ended = true
+        case .busy:
+            // Nothing was sent; the page puts the text back into the field.
+            pending.remove(at: index)
+        }
+        push()
+    }
+
+    /// The server's copy of a sent message: replaces a row with the same id, or goes to the end.
+    private func insertSent(_ message: U3ChatLiveMessage) {
+        if let index = messages.firstIndex(where: { $0.id == message.id }) {
+            messages[index] = message
+        } else {
+            messages.append(message)
+        }
+    }
+
+    // MARK: Conversation actions (the state changes only after the server answered)
+
+    func setMuted(_ value: Bool) async -> U3ChatLiveOutcome {
+        guard let data, allowed.mute, !busy, current() else { return .unavailable }
+        busy = true
+        let outcome = await data.setMuted(value, conversationID: conversationID)
+        busy = false
+        guard current() else { return .failed }
+        if outcome == .done {
+            muted = value
+            push()
+        }
+        return outcome
+    }
+
+    func report(messageID: Int?) async -> U3ChatLiveOutcome {
+        guard let data, allowed.report, !busy, current() else { return .unavailable }
+        busy = true
+        let outcome = await data.report(messageID: messageID, conversationID: conversationID)
+        busy = false
+        return outcome
+    }
+
+    func setBlocked(_ value: Bool) async -> U3ChatLiveOutcome {
+        guard let data, allowed.block, kind == .direct, !busy, current() else { return .unavailable }
+        busy = true
+        let outcome = await data.setBlocked(value, conversationID: conversationID)
+        busy = false
+        guard current() else { return .failed }
+        // What the page shows comes from the page read, not from the request.
+        if outcome == .done { await refreshLatest() }
+        return outcome
+    }
+
+    func hide() async -> U3ChatLiveOutcome {
+        guard let data, allowed.hide, !busy, current() else { return .unavailable }
+        busy = true
+        let outcome = await data.hide(conversationID: conversationID)
+        busy = false
+        return outcome
+    }
+
+    // MARK: Polls
+
+    private func readPolls() {
+        guard let data, allowed.poll || kind == .group || kind == .team else { return }
+        for message in messages {
+            guard case .poll = message.body, !pollReads.contains(message.id) else { continue }
+            pollReads.insert(message.id)
+            let id = message.id
+            Task { @MainActor [weak self] in
+                let poll = await data.poll(messageID: id, conversationID: self?.conversationID ?? 0)
+                guard let self, self.current(), let poll else { return }
+                self.polls[id] = poll
+            }
+        }
+    }
+
+    /// Vote for option `index` of a poll item. True only when the server's read shows the vote.
+    func vote(pollItemID: String, index: Int) async -> Bool {
+        guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canVote,
+              poll.options.indices.contains(index), !busy, current() else { return false }
+        let option = poll.options[index].id
+        busy = true
+        let fresh = await data.vote(optionID: option, messageID: messageID, conversationID: conversationID)
+        busy = false
+        guard current(), let fresh else { return false }
+        polls[messageID] = fresh
+        return fresh.myOptionID == option
+    }
+
+    func closePoll(pollItemID: String) async -> Bool {
+        guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canClose,
+              !busy, current() else { return false }
+        busy = true
+        let fresh = await data.closePoll(messageID: messageID, conversationID: conversationID)
+        busy = false
+        guard current(), let fresh else { return false }
+        polls[messageID] = fresh
+        return !fresh.open
+    }
+
+    func createPoll(question: String, options: [String], deadline: Date?) async -> U3ChatLiveOutcome {
+        guard let data, allowed.poll, !busy, current() else { return .unavailable }
+        busy = true
+        let outcome = await data.createPoll(question: question, options: options, deadline: deadline, conversationID: conversationID)
+        busy = false
+        if outcome == .done { await refreshLatest() }
+        return outcome
+    }
+
+    /// The page's poll items, anchored after the line that announces each poll.
+    var pollItems: [U3ChannelChatPoll] {
+        messages.compactMap { message in
+            guard let poll = polls[message.id] else { return nil }
+            return Self.pollItem(poll, author: Self.author(message.sender, kind: kind))
+        }
+    }
+
+    static func pollItem(_ poll: U3ChatLivePoll, author: String) -> U3ChannelChatPoll {
+        let options = poll.options.enumerated().map { index, option in
+            U3ChannelChatPoll.Option(id: index, title: CheinCopy(zh: option.title, en: option.title), votes: max(0, option.votes ?? 0))
+        }
+        return U3ChannelChatPoll(
+            id: U3ChatLive.pollItemID(poll.messageID),
+            author: poll.creatorIsMe ? "me" : author,
+            question: CheinCopy(zh: poll.question, en: poll.question),
+            options: options,
+            mine: poll.myOptionID.flatMap { mine in poll.options.firstIndex { $0.id == mine } },
+            after: U3ChatLive.bubbleID(poll.messageID),
+            deadline: poll.deadline,
+            closed: !poll.open
+        )
+    }
+
+    // MARK: Mapping into the page's model
+
+    /// What the page's `phase` says.
+    var modelPhase: String {
+        switch phase {
+        case .idle, .loading: return "loading"
+        case .signedOut, .failed(.signedOut): return "signed-out"
+        case .failed(.closed): return "ended"
+        case .failed(.missing): return kind == .direct ? "missing" : "error"
+        case .failed(.denied): return kind == .direct ? "no-permission" : "error"
+        case .failed(.network): return "error"
+        case .ready:
+            if ended { return "ended" }
+            if kind == .direct, blockedByMe == true { return "blocked" }
+            return "normal"
+        }
+    }
+
+    static func author(_ sender: U3ChatLiveSender, kind: U3ChatLiveKind) -> String {
+        if sender.isMe { return "me" }
+        if sender.id <= 0 || kind == .system { return "sys" }
+        return "u\(sender.id)"
+    }
+
+    /// Server messages, then this device's unsent ones.
+    func bubbles() -> [L06Bubble] {
+        var out: [L06Bubble] = []
+        var last: Date?
+        for message in messages {
+            var bubble = Self.bubble(message, conversationID: conversationID, kind: kind)
+            if let at = message.sentAt {
+                if last.map({ at.timeIntervalSince($0) > 300 }) ?? true { bubble.time = Self.timeLabel(at, now: now()) }
+                last = at
+            }
+            out.append(bubble)
+        }
+        for row in pending {
+            let copy = CheinCopy(zh: row.text, en: row.text)
+            var bubble = L06Bubble(id: row.localID, author: "me", kind: .text, text: copy)
+            bubble.sending = row.state == .sending
+            bubble.failed = row.state != .sending
+            if last.map({ row.at.timeIntervalSince($0) > 300 }) ?? true { bubble.time = Self.timeLabel(row.at, now: now()) }
+            last = row.at
+            out.append(bubble)
+        }
+        return out
+    }
+
+    /// hh:mm above each message in the one-person chat.
+    var stamps: [String: String] {
+        var out: [String: String] = [:]
+        for message in messages { if let at = message.sentAt { out[U3ChatLive.bubbleID(message.id)] = Self.clock(at) } }
+        for row in pending { out[row.localID] = Self.clock(row.at) }
+        return out
+    }
+
+    /// Local ids of messages whose answer is not confirmed (they draw a check-again mark, not a failure).
+    var unconfirmed: Set<String> { Set(pending.filter { $0.state == .notConfirmed }.map(\.localID)) }
+
+    static func bubble(_ message: U3ChatLiveMessage, conversationID: Int, kind: U3ChatLiveKind) -> L06Bubble {
+        let id = U3ChatLive.bubbleID(message.id)
+        let writer = Self.author(message.sender, kind: kind)
+        func plain(_ value: String) -> CheinCopy { CheinCopy(zh: value, en: value) }
+        switch message.body {
+        case .text(let value):
+            return L06Bubble(id: id, author: writer, kind: kind == .system ? .notice : .text, text: plain(value))
+        case .picture:
+            var bubble = L06Bubble(id: id, author: writer, kind: .image, text: CheinCopy(zh: "图片", en: "Photo"))
+            bubble.src = U3ChatLive.picturePath(conversationID: conversationID, messageID: message.id)
+            return bubble
+        case .card(let card):
+            // A team's chat sits beside the game: nothing about places or routes shows here.
+            if kind == .team, card.kind == .place || card.kind == .route {
+                return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "位置和路线不在队伍聊天里显示", en: "Places and routes aren't shown in the team chat"))
+            }
+            let title = card.title.isEmpty ? CheinCopy(zh: "卡片", en: "Card") : plain(card.title)
+            let detail: CheinCopy? = card.lines.isEmpty ? nil : plain(card.lines.joined(separator: " · "))
+            switch card.kind {
+            case .route:
+                return L06Bubble(id: id, author: writer, kind: .route, text: title, detail: detail, topicID: card.topicID.map(String.init))
+            case .place:
+                return L06Bubble(id: id, author: writer, kind: .location, text: title, detail: detail)
+            case .signup, .other:
+                return L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
+            }
+        case .poll(let question):
+            let who = message.sender.isMe ? "你" : (message.sender.name.isEmpty ? "有人" : message.sender.name)
+            let whoEn = message.sender.isMe ? "You" : (message.sender.name.isEmpty ? "Someone" : message.sender.name)
+            return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "\(who)发起了投票：\(question)", en: "\(whoEn) started a poll: \(question)"))
+        case .recalled:
+            return L06Bubble(id: id, author: "sys", kind: .recalled, text: CheinCopy(zh: "一条消息已撤回", en: "A message was unsent"))
+        case .withheld:
+            return L06Bubble(id: id, author: "sys", kind: .system, text: CheinCopy(zh: "这条消息不可见", en: "This message isn't available"))
+        case .unsupported:
+            return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "请更新后查看这条消息", en: "Update the app to see this message"))
+        }
+    }
+
+    static func clock(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    /// 今天 19:24 · 昨天 22:10 · 12月1日 10:20 (the labels the page already reads).
+    static func timeLabel(_ date: Date, now: Date) -> CheinCopy {
+        let calendar = Calendar.current
+        let time = clock(date)
+        if calendar.isDate(date, inSameDayAs: now) { return CheinCopy(zh: "今天 \(time)", en: "Today \(time)") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            return CheinCopy(zh: "昨天 \(time)", en: "Yesterday \(time)")
+        }
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        let month = parts.month ?? 1
+        let day = parts.day ?? 1
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return CheinCopy(zh: "\(month)月\(day)日 \(time)", en: "\(names[max(0, min(11, month - 1))]) \(day) \(time)")
+    }
+
+    /// Writes the current values into the page's chat model.
+    func push() {
+        guard let box else { return }
+        box.messages = bubbles()
+        box.phase = modelPhase
+        box.noMore = !hasMore
+        box.loadingEarlier = loadingOlder
+        box.loadFailed = olderFailed
+        box.muted = muted
+        box.roomID = groupFaceID
+        switch kind {
+        case .system:
+            box.peer = "sys"
+        case .direct:
+            if let peer = conversation?.peerID, peer > 0 {
+                box.peer = "u\(peer)"
+                if let name = conversation?.title, !name.isEmpty { U3ChatLiveNames.table["u\(peer)"] = name }
+            }
+        case .group, .team:
+            U3ChatLiveNames.table[groupFaceID] = title.zh
+        }
+    }
+}
