@@ -26,6 +26,9 @@ struct U3ImListView: View {
     @State private var requests: U3ImListRequests?
     @State private var followed: Set<String> = []
     @State private var openInvite: U3ImListInvite?
+    @State private var writes = false
+    @State private var afterWrite: (() -> Void)?
+    @Environment(\.cheinRootTab) private var rootTab
 
     /// The old im-list's states (outbox included) plus the new ones; the old `notifications` page opens on 通知
     /// (`params["tab"] == "notifications"`). `swiped` exists only in the prototype: a system swipe cannot be opened from code.
@@ -118,7 +121,7 @@ struct U3ImListView: View {
         .toolbar {
             if phase != "signed-out" {
                 ToolbarItem(placement: .l06Trail) {
-                    Button { session.go("im-new") } label: {
+                    Button { afterWrite = nil; writes = true } label: {
                         Image(systemName: "square.and.pencil")
                             .accessibilityLabel(Text(CheinCopy(zh: "写消息", en: "New message").text(lang)))
                     }
@@ -131,6 +134,11 @@ struct U3ImListView: View {
                 session.go("topic-detail", context: ["topic": invite.topicID], zoom: true)
             })
         }
+        // 新消息 over 消息; the chosen chat opens after the sheet is gone (the route `im-new` stays for links).
+        .u3ImNewSheet(isPresented: $writes, actions: .live(session: session, rootTab: rootTab) { step in
+            afterWrite = step
+            writes = false
+        }, onDismiss: { afterWrite?(); afterWrite = nil })
         .task { await load() }
     }
 

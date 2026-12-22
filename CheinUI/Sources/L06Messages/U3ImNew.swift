@@ -22,8 +22,10 @@ struct U3ImNewActions {
 
 extension View {
     /// 消息's compose button presents this: a system sheet at the large detent with its own navigation stack.
-    func u3ImNewSheet(isPresented: Binding<Bool>, state: String = "normal", actions: U3ImNewActions) -> some View {
-        sheet(isPresented: isPresented) {
+    /// `onDismiss` runs once the sheet is gone (the place to open the chosen chat: one sheet at a time).
+    func u3ImNewSheet(isPresented: Binding<Bool>, state: String = "normal", actions: U3ImNewActions,
+                      onDismiss: (() -> Void)? = nil) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
             CheinNavigationRoot {
                 U3ImNewSheet(state: state, actions: actions)
             }
@@ -35,31 +37,57 @@ extension View {
     }
 }
 
+extension U3ImNewActions {
+    /// The live steps after a choice, shared by the route page `im-new` and the sheet over 消息.
+    /// `leave` gets the step to run once 新消息 is gone; the sheet calls ✕ before a chat, so the last step given wins.
+    /// `leavesForScan` false: the route page opens the scanner over itself (as before).
+    @MainActor
+    static func live(session: L06Session, rootTab: (@MainActor @Sendable (String, String?, CheinCopy?) -> Void)?,
+                     leavesForScan: Bool = true, leave: @escaping (@escaping () -> Void) -> Void) -> U3ImNewActions {
+        let scan: () -> Void = { session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner")) }
+        return U3ImNewActions(
+            close: { leave {} },
+            openChat: { person in
+                leave {
+                    if let conversation = person.conversation {
+                        session.go("im-chat", context: ["conversation": String(conversation)])
+                    } else {
+                        session.go("im-chat", context: ["peer": person.id, "name": person.name.zh])
+                    }
+                }
+            },
+            sent: { sent in leave { session.go("im-requests", state: "waiting", context: sent.params) } },
+            scan: { if leavesForScan { leave(scan) } else { scan() } },
+            findClub: { leave { if let rootTab { rootTab("clubs", nil, nil) } else { session.go("clubs") } } }
+        )
+    }
+}
+
+/// Goes back from the route page once, even when ✕ and a chat both ask (the old page went back twice).
+@MainActor
+final class U3ImNewLeave {
+    private var left = false
+    func leave(_ session: L06Session, then step: () -> Void) {
+        if !left {
+            left = true
+            session.back()
+        }
+        step()
+    }
+}
+
 /// The catalog route `im-new` (deep links, the review catalog): the same content inside the lane's own stack.
 @MainActor
 struct U3ImNewPage: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinRootTab) private var rootTab
+    @State private var leaving = U3ImNewLeave()
     let state: String
 
     var body: some View {
-        U3ImNewSheet(state: state, actions: U3ImNewActions(
-            close: { session.back() },
-            openChat: { person in
-                session.back()
-                if let conversation = person.conversation {
-                    session.go("im-chat", context: ["conversation": String(conversation)])
-                } else {
-                    session.go("im-chat", context: ["peer": person.id, "name": person.name.zh])
-                }
-            },
-            sent: { sent in
-                session.back()
-                session.go("im-requests", state: "waiting", context: sent.params)
-            },
-            scan: { session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner")) },
-            findClub: { if let rootTab { rootTab("clubs", nil, nil) } else { session.go("clubs") } }
-        ))
+        U3ImNewSheet(state: state, actions: .live(session: session, rootTab: rootTab, leavesForScan: false) { step in
+            leaving.leave(session, then: step)
+        })
     }
 }
 
