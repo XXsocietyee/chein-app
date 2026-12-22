@@ -130,6 +130,73 @@ struct U3ChannelChatRowActions {
     var open: () -> Void
     var jump: (String) -> Void
     var reEdit: () -> Void
+    /// 结束投票 (creator only; asks first).
+    var closePoll: () -> Void = {}
+    /// A tap on a picture: `chat-photos` once it exists, the lane's viewer until then.
+    var openPhoto: () -> Void = {}
+    /// 导航过去 on a place card.
+    var navigate: () -> Void = {}
+}
+
+/// The long-press menu of both chats (system context menu; destructive in its own last section).
+struct U3ChannelChatMenu: View {
+    @Environment(\.cheinLang) private var lang
+    let item: U3ChannelChatItem
+    let mine: Bool
+    let queued: Bool
+    let actions: U3ChannelChatRowActions
+
+    private func t(_ copy: CheinCopy) -> String { copy.text(lang) }
+
+    var body: some View {
+        if !queued {
+            Section {
+                Button { actions.reply() } label: { Label(t(CheinCopy(zh: "回复", en: "Reply")), systemImage: "arrowshape.turn.up.left") }
+                if case .bubble(let bubble) = item, [.text, .location, .notice].contains(bubble.kind) {
+                    Button { actions.copy() } label: { Label(t(CheinCopy(zh: "复制", en: "Copy")), systemImage: "doc.on.doc") }
+                }
+                if actions.canPin {
+                    Button { actions.pin() } label: { Label(t(actions.pinned ? CheinCopy(zh: "取消置顶", en: "Unpin") : CheinCopy(zh: "置顶", en: "Pin")), systemImage: actions.pinned ? "pin.slash" : "pin") }
+                }
+                if mine, actions.canEdit, case .bubble(let bubble) = item, bubble.kind == .text, !bubble.sending, !bubble.failed {
+                    Button { actions.edit() } label: { Label(t(CheinCopy(zh: "编辑", en: "Edit")), systemImage: "pencil") }
+                }
+                if mine, case .poll(let poll) = item, !poll.isClosed() {
+                    Button { actions.closePoll() } label: { Label(t(CheinCopy(zh: "结束投票", en: "End poll")), systemImage: "stop.circle") }
+                }
+            }
+            Section {
+                if mine {
+                    if actions.canRecall, case .bubble(let bubble) = item, !bubble.failed {
+                        Button(role: .destructive) { actions.recall() } label: { Label(t(CheinCopy(zh: "撤回", en: "Unsend")), systemImage: "arrow.uturn.backward") }
+                    }
+                } else if item.author != "sys" {
+                    Button(role: .destructive) { actions.report() } label: { Label(t(CheinCopy(zh: "举报", en: "Report")), systemImage: "flag") }
+                }
+            }
+        }
+    }
+}
+
+/// After a jump: the bubble brightens for 0.6 s; with Reduce Motion it gets a 1 s outline instead.
+struct U3ChannelChatFlash: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let on: Bool
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .brightness(on && !reduceMotion ? 0.25 : 0)
+            .overlay {
+                if on, reduceMotion {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(CheinColor.textPrimary, lineWidth: 2)
+                        .padding(-3)
+                        .accessibilityHidden(true)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: on)
+    }
 }
 
 struct U3ChannelChatRow: View {
@@ -151,6 +218,7 @@ struct U3ChannelChatRow: View {
     let queued: Bool
     let quote: (String, String, String)?
     let actions: U3ChannelChatRowActions
+    var photo: U3ChannelChatPhotoState? = nil
 
     private func t(_ copy: CheinCopy) -> String { copy.text(lang) }
 
@@ -181,39 +249,9 @@ struct U3ChannelChatRow: View {
                     .accessibilityLabel(t(CheinCopy(zh: "没有发出，轻点重新发送", en: "Not sent. Tap to send again")))
                 }
                 message
-                    .brightness(flashing && !reduceMotion ? 0.25 : 0)
-                    .animation(.easeOut(duration: 0.5), value: flashing)
-                    .contextMenu { menu } preview: { message.padding(8).background(CheinColor.ground) }
+                    .modifier(U3ChannelChatFlash(on: flashing, radius: 18))
+                    .contextMenu { U3ChannelChatMenu(item: item, mine: mine, queued: queued, actions: actions) } preview: { message.padding(8).background(CheinColor.ground) }
                 if !mine { Spacer(minLength: 40) }
-            }
-        }
-    }
-
-    // MARK: Long-press menu (system context menu with a preview; destructive in its own last section)
-
-    @ViewBuilder
-    private var menu: some View {
-        if !queued {
-            Section {
-                Button { actions.reply() } label: { Label(t(CheinCopy(zh: "回复", en: "Reply")), systemImage: "arrowshape.turn.up.left") }
-                if case .bubble(let bubble) = item, [.text, .location, .notice].contains(bubble.kind) {
-                    Button { actions.copy() } label: { Label(t(CheinCopy(zh: "复制", en: "Copy")), systemImage: "doc.on.doc") }
-                }
-                if actions.canPin {
-                    Button { actions.pin() } label: { Label(t(actions.pinned ? CheinCopy(zh: "取消置顶", en: "Unpin") : CheinCopy(zh: "置顶", en: "Pin")), systemImage: actions.pinned ? "pin.slash" : "pin") }
-                }
-                if mine, actions.canEdit, case .bubble(let bubble) = item, bubble.kind == .text, !bubble.sending, !bubble.failed {
-                    Button { actions.edit() } label: { Label(t(CheinCopy(zh: "编辑", en: "Edit")), systemImage: "pencil") }
-                }
-            }
-            Section {
-                if mine {
-                    if actions.canRecall, case .bubble(let bubble) = item, !bubble.failed {
-                        Button(role: .destructive) { actions.recall() } label: { Label(t(CheinCopy(zh: "撤回", en: "Unsend")), systemImage: "arrow.uturn.backward") }
-                    }
-                } else if item.author != "sys" {
-                    Button(role: .destructive) { actions.report() } label: { Label(t(CheinCopy(zh: "举报", en: "Report")), systemImage: "flag") }
-                }
             }
         }
     }
@@ -226,6 +264,11 @@ struct U3ChannelChatRow: View {
         case .poll(let poll):
             U3ChannelChatPollView(poll: poll, name: name, mine: mine, vote: actions.vote)
                 .frame(maxWidth: cardWidth + 33)
+        case .card(let card):
+            VStack(alignment: .leading, spacing: 3) {
+                nameTag
+                U3ChannelChatShareCardView(card: card, width: cardWidth, open: actions.open)
+            }
         case .queued(_, let text):
             textBubble(text: t(text), quote: nil, status: .queued, time: nil)
         case .bubble(let bubble):
@@ -238,11 +281,19 @@ struct U3ChannelChatRow: View {
             case .image:
                 VStack(alignment: .leading, spacing: 3) {
                     nameTag
-                    L06ChatPhoto(path: bubble.src ?? "fe-night.jpg")
-                        .frame(width: cardWidth, height: cardWidth * 0.75)
-                        .clipShape(U3ChannelChatShape(mine: mine, tail: tail))
-                        .overlay(alignment: .bottomTrailing) { statusMark(bubble).padding(8) }
+                    if let photo, photo != .sending || mine {
+                        U3ChannelChatPhotoStateView(state: photo, path: bubble.src ?? "fe-night.jpg", mine: mine)
+                    } else {
+                        Button(action: actions.openPhoto) {
+                            L06ChatPhoto(path: bubble.src ?? "fe-night.jpg")
+                                .frame(width: cardWidth, height: cardWidth * 0.75)
+                                .clipShape(U3ChannelChatShape(mine: mine, tail: tail))
+                                .overlay(alignment: .bottomTrailing) { statusMark(bubble).padding(8) }
+                        }
+                        .buttonStyle(.plain)
                         .accessibilityLabel(t(CheinCopy(zh: "图片", en: "Photo")))
+                        .accessibilityHint(t(CheinCopy(zh: "看大图", en: "Opens the photo")))
+                    }
                 }
             case .card:
                 Button(action: actions.open) {
@@ -461,7 +512,18 @@ struct U3ChannelChatPollView: View {
     let mine: Bool
     let vote: (Int) -> Void
 
-    private var voted: Bool { poll.mine != nil }
+    private var closed: Bool { poll.isClosed() }
+    private var voted: Bool { poll.mine != nil || closed }
+    /// While open: my choice is white. Closed: the top option is white and the rest grey.
+    private func lit(_ index: Int) -> Bool { closed ? poll.leaders.contains(index) : poll.mine == index }
+
+    private var footer: String? {
+        let count = lang == .en ? "\(poll.total) votes" : "\(poll.total) 人投票"
+        if closed { return (lang == .en ? "Closed · " : "已截止 · ") + count }
+        let until = poll.deadline.map { (lang == .en ? "Closes " : "") + $0.formatted(Calendar.current.isDateInToday($0) ? Date.FormatStyle.dateTime.hour().minute() : Date.FormatStyle.dateTime.month().day().hour().minute()) + (lang == .en ? "" : " 截止") }
+        let parts = [voted ? count : nil, until].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -485,14 +547,14 @@ struct U3ChannelChatPollView: View {
                             .opacity(voted ? 1 : 0)
                             .animation(.easeOut(duration: 0.3).delay(0.2), value: voted)
                     }
-                    .foregroundStyle(poll.mine == index ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .foregroundStyle(lit(index) ? CheinColor.primaryText : CheinColor.textPrimary)
                     .padding(.horizontal, 12)
                     .frame(minHeight: CheinHit.minimum - 8)
                     .background(alignment: .leading) {
                         ZStack(alignment: .leading) {
                             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CheinColor.raised)
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(poll.mine == index ? CheinColor.primaryFill : CheinColor.strong)
+                                .fill(lit(index) ? CheinColor.primaryFill : CheinColor.strong)
                                 .scaleEffect(x: voted ? max(poll.share(index), 0.001) : 0.001, y: 1, anchor: .leading)
                                 .animation(reduceMotion ? nil : .smooth(duration: 0.7), value: poll.options)
                         }
@@ -501,12 +563,15 @@ struct U3ChannelChatPollView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                // Voting is off once closed; not `.disabled`, so the white top option keeps its colour.
+                .allowsHitTesting(!closed)
+                .accessibilityRemoveTraits(closed ? .isButton : [])
                 .accessibilityLabel(option.title.text(lang))
                 .accessibilityValue(voted ? (lang == .en ? "\(option.votes) votes" : "\(option.votes) 票") : "")
                 .accessibilityAddTraits(poll.mine == index ? .isSelected : [])
             }
-            if voted {
-                Text(lang == .en ? "\(poll.total) votes" : "\(poll.total) 人投票")
+            if let footer {
+                Text(footer)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.top, 2)
@@ -641,7 +706,8 @@ struct U3ChannelChatSheetBody: View {
         case photo(String)
         case place(L06Named)
         case route(L06Named)
-        case poll(CheinCopy, [CheinCopy])
+        case poll(CheinCopy, [CheinCopy], Date?)
+        case jump(String)
         case mention(String)
     }
 
@@ -651,12 +717,18 @@ struct U3ChannelChatSheetBody: View {
     let isGroup: Bool
     let members: [String]
     let admin: Bool
+    /// 查找聊天记录: the text messages of this chat.
+    var searchable: [U3ChannelChatSearchRow] = []
     let close: () -> Void
     let choose: (Choice) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @State private var question = ""
     @State private var options: [String] = ["", ""]
+    @State private var deadline: U3ChannelChatPollDeadline = .none
+    @State private var customDate = Date.now.addingTimeInterval(2 * 3600)
+    @FocusState private var focusedOption: Int?
 
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
 
@@ -672,7 +744,7 @@ struct U3ChannelChatSheetBody: View {
                     if which == .poll {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(t("发送", "Send"), action: sendPoll)
-                                .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || filledOptions.count < 2)
+                                .disabled(!pollReady)
                         }
                     }
                 }
@@ -688,6 +760,7 @@ struct U3ChannelChatSheetBody: View {
         case .routes: t("路线", "Route")
         case .poll: t("投票", "Poll")
         case .mention: t("提醒谁", "Mention")
+        case .search: t("查找聊天记录", "Search chat")
         }
     }
 
@@ -747,21 +820,67 @@ struct U3ChannelChatSheetBody: View {
         case .poll:
             List {
                 Section {
-                    TextField(t("问题", "Question"), text: $question)
-                        .font(.chein(.body))
+                    TextField(t("问题", "Question"), text: $question, axis: .vertical)
+                        .font(.chein(.title2, weight: .bold))
+                        .lineLimit(1...4)
+                        .onChange(of: question) { _, new in
+                            if new.count > U3ChannelChatPoll.questionLimit { question = String(new.prefix(U3ChannelChatPoll.questionLimit)) }
+                        }
                 }
                 Section {
                     ForEach(options.indices, id: \.self) { index in
-                        TextField(t("选项 \(index + 1)", "Option \(index + 1)"), text: $options[index])
+                        TextField(t("选项 \(index + 1)", "Option \(index + 1)"), text: optionBinding(index))
                             .font(.chein(.body))
+                            .focused($focusedOption, equals: index)
+                            .deleteDisabled(options.count <= U3ChannelChatPoll.minOptions)
                     }
-                    if options.count < 4 {
-                        Button(t("添加选项", "Add option")) { options.append("") }
-                            .buttonStyle(CheinButtonStyle(.text))
+                    .onDelete { offsets in
+                        guard options.count - offsets.count >= U3ChannelChatPoll.minOptions else { return }
+                        options.remove(atOffsets: offsets)
                     }
+                    if options.count < U3ChannelChatPoll.maxOptions {
+                        Button {
+                            options.append("")
+                            focusedOption = options.count - 1
+                        } label: {
+                            Label(t("加一个选项", "Add an option"), systemImage: "plus")
+                        }
+                        .buttonStyle(CheinButtonStyle(.text))
+                    }
+                }
+                Section {
+                    // The kit's segmented choice as drawn; a menu picker at accessibility sizes so the four labels never truncate.
+                    if typeSize.isAccessibilitySize {
+                        deadlinePicker.pickerStyle(.menu)
+                    } else {
+                        CheinSegmentedChoice(t("什么时候截止", "Closes"), selection: $deadline, options: U3ChannelChatPollDeadline.all.map { ($0, session.text($0.title())) })
+                    }
+                    if deadline == .custom {
+                        DatePicker(t("截止时间", "Closing time"), selection: $customDate, in: Date.now.addingTimeInterval(60)..., displayedComponents: [.date, .hourAndMinute])
+                    }
+                } header: {
+                    Text(t("什么时候截止", "When it closes"))
                 }
             }
             .cheinListSkin()
+        case .search:
+            let rows = searchable.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) || $0.who.localizedCaseInsensitiveContains(query) }
+            List(rows) { row in
+                Button { choose(.jump(row.id)) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.who).font(.chein(.subhead, weight: .semibold))
+                        Text(row.text).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .cheinListSkin()
+            .searchable(text: $query, prompt: t("搜索", "Search"))
+            .overlay {
+                if rows.isEmpty { ContentUnavailableView.search(text: query) }
+            }
         case .mention:
             List {
                 if admin {
@@ -785,11 +904,37 @@ struct U3ChannelChatSheetBody: View {
         }
     }
 
+    private var deadlinePicker: some View {
+        Picker(t("什么时候截止", "Closes"), selection: $deadline) {
+            ForEach(U3ChannelChatPollDeadline.all, id: \.self) { choice in
+                Text(session.text(choice.title())).tag(choice)
+            }
+        }
+    }
+
     private var filledOptions: [String] { options.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
 
+    /// 2 to 10 different options, a question, and a deadline in the future.
+    private var pollReady: Bool {
+        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && filledOptions.count >= U3ChannelChatPoll.minOptions
+            && Set(filledOptions).count == filledOptions.count
+            && (deadline != .custom || customDate > .now)
+    }
+
+    private func optionBinding(_ index: Int) -> Binding<String> {
+        Binding(
+            get: { options.indices.contains(index) ? options[index] : "" },
+            set: { if options.indices.contains(index) { options[index] = String($0.prefix(U3ChannelChatPoll.optionLimit)) } }
+        )
+    }
+
     private func sendPoll() {
-        let q = question.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty, filledOptions.count >= 2 else { return }
-        choose(.poll(CheinCopy(zh: q, en: q), filledOptions.map { CheinCopy(zh: $0, en: $0) }))
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard pollReady else {
+            if deadline == .custom, customDate <= .now { session.toast("截止时间要晚于现在", "Pick a time in the future", haptic: .warning) }
+            return
+        }
+        choose(.poll(CheinCopy(zh: q, en: q), filledOptions.map { CheinCopy(zh: $0, en: $0) }, deadline.date(custom: customDate)))
     }
 }

@@ -63,6 +63,16 @@ struct U3ChannelChatPreview: View {
 #Preview("聊天 · invite") { U3ChannelChatPreview(kind: .direct, state: "invite") }
 #Preview("聊天 · invite-open") { U3ChannelChatPreview(kind: .direct, state: "invite-open") }
 #Preview("聊天 · menu") { U3ChannelChatPreview(kind: .direct, state: "menu") }
+#Preview("群聊 · poll-closed") { U3ChannelChatPreview(kind: .room, state: "poll-closed") }
+#Preview("群聊 · photo-states") { U3ChannelChatPreview(kind: .room, state: "photo-states") }
+#Preview("群聊 · cards") { U3ChannelChatPreview(kind: .room, state: "cards") }
+#Preview("群聊 · jump") { U3ChannelChatPreview(kind: .room, state: "jump") }
+#Preview("聊天 · pending") { U3ChannelChatPreview(kind: .direct, state: "pending") }
+#Preview("聊天 · photo-states") { U3ChannelChatPreview(kind: .direct, state: "photo-states") }
+#Preview("聊天 · cards") { U3ChannelChatPreview(kind: .direct, state: "cards") }
+#Preview("聊天 · jump") { U3ChannelChatPreview(kind: .direct, state: "jump") }
+#Preview("聊天 · AX5") { U3ChannelChatPreview(kind: .direct, state: "normal").dynamicTypeSize(.accessibility5) }
+#Preview("聊天 · English") { U3ChannelChatPreview(kind: .direct, state: "normal").environment(\.cheinLang, .en) }
 #Preview("群聊 · AX5") { U3ChannelChatPreview(kind: .room, state: "normal").dynamicTypeSize(.accessibility5) }
 #Preview("群聊 · English") { U3ChannelChatPreview(kind: .room, state: "normal").environment(\.cheinLang, .en) }
 #endif
