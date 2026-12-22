@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 import CheinDesign
 import CheinRoute
@@ -108,6 +109,92 @@ final class CheinCityMessagesTests: XCTestCase {
         let request = CheinCityMessagesConversation(id: 3, title: .init(zh: "c", en: "c"), lastAt: now.addingTimeInterval(120), unread: 1, isRequest: true, peerID: nil)
         XCTAssertEqual(CheinCityMessagesRules.recent([old, request, new]).map(\.id), [2, 1])
         XCTAssertEqual(old.params, ["conversation": "1", "peer": "u9"])
+    }
+
+    // MARK: Account change (review 9db56b752)
+
+    private func row(_ id: Int) -> L06LiveConversation {
+        L06LiveConversation(id: id, kind: .direct, title: "p\(id)", peerID: nil, lastAt: now, unread: 0, muted: false)
+    }
+
+    func testAnotherAccountNeverSeesTheLastRows() async {
+        let box = Box()
+        box.answer = .answer(.loaded([row(1)]))
+        var phases: [CheinCityMessagesRecent.Phase] = []
+        let recent = CheinCityMessagesRecent(read: { box.answer }, account: { box.account })
+        await recent.load(force: true)
+        XCTAssertEqual(recent.phase.ids, [1])
+        // A changes straight to B, and B's first read fails: A's rows must not stay.
+        box.account = "B"
+        box.answer = .answer(.failed(message: ""))
+        let watch = recent.$phase.sink { phases.append($0) }
+        await recent.load(force: true)
+        XCTAssertEqual(phases.dropFirst().first, .loading)
+        XCTAssertEqual(recent.phase, .failed)
+        XCTAssertEqual(recent.readFor, "B")
+        watch.cancel()
+    }
+
+    func testAnswerForTheLastAccountIsDropped() async {
+        let account: String? = "A"
+        // The read for A is slow: the account changes to B before it answers.
+        let box = Box()
+        box.account = account
+        let first = row(1)
+        let recent = CheinCityMessagesRecent(read: {
+            box.account = "B"
+            return .answer(.loaded([first]))
+        }, account: { box.account })
+        await recent.load(force: true)
+        XCTAssertEqual(recent.phase, .loading)
+        XCTAssertNil(recent.phase.ids)
+    }
+
+    func testSameAccountSecondReadKeepsRowsWithoutSpinner() async {
+        let box = Box()
+        box.answer = .answer(.loaded([row(1)]))
+        var phases: [CheinCityMessagesRecent.Phase] = []
+        let recent = CheinCityMessagesRecent(read: { box.answer }, account: { box.account })
+        await recent.load(force: true)
+        box.answer = .answer(.failed(message: ""))
+        let watch = recent.$phase.sink { phases.append($0) }
+        await recent.load(force: true)
+        XCTAssertFalse(phases.contains(.loading))
+        XCTAssertEqual(recent.phase.ids, [1])
+        watch.cancel()
+    }
+
+    // MARK: Later points of the review
+
+    #if DEBUG
+    func testReplyAfterTheTeamChangedIsDropped() async {
+        let sample = CheinCityPhrasesSample()
+        let model = CheinCityMessagesPhrases(data: sample)
+        await model.load(teamID: 6)
+        sample.answer = .failed(.gone)
+        // A reply for team 5 arrives while team 6's catalogue is on screen.
+        await model.send(model.phrases[0], team: team())
+        XCTAssertEqual(model.phrases.count, 4)
+        XCTAssertEqual(model.loadedFor, 6)
+        XCTAssertNil(model.failed)
+    }
+    #endif
+
+    func testSignOutFillsWithoutTheChannel() {
+        let shell = CheinCityShell.shared
+        let available = PassthroughSubject<Bool, Never>()
+        let watch = CheinCityScreens.observe(available.eraseToAnyPublisher(), shell: shell)
+        available.send(true)
+        XCTAssertNotNil(shell.slots?.channel)
+        XCTAssertNotNil(shell.slots?.notice)
+        // Sign-out: #758's connect(nil) turns `available` false, so the last fill has no channel and no notice.
+        L19CityPlay.shared.connect(nil)
+        XCTAssertFalse(L19CityPlay.shared.available)
+        available.send(L19CityPlay.shared.available)
+        XCTAssertNil(shell.slots?.channel)
+        XCTAssertNil(shell.slots?.notice)
+        XCTAssertNotNil(shell.slots?.messages)
+        watch.cancel()
     }
 
     // MARK: Recent list
@@ -222,4 +309,18 @@ final class CheinCityMessagesTests: XCTestCase {
         XCTAssertTrue(model.phrases.isEmpty)
     }
     #endif
+}
+
+private extension CheinCityMessagesRecent.Phase {
+    var ids: [Int]? {
+        if case .loaded(let rows) = self { return rows.map(\.id) }
+        return nil
+    }
+}
+
+/// Mutable test state the reading closures share (a class, so the closures need no captured `var`).
+@MainActor
+private final class Box {
+    var account: String? = "A"
+    var answer: CheinCityMessagesRecent.Reading = .answer(.empty)
 }

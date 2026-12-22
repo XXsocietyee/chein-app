@@ -22,9 +22,20 @@ enum CheinCityScreens {
         self.session = session
         fill(available: false)
         L19CityPlay.shared.prepare()
-        watch = L19CityPlay.shared.$available
+        watch = observe(L19CityPlay.shared.$available.eraseToAnyPublisher())
+    }
+
+    /// The signed-in account, as text, for the 消息 screen's recent list; nil while signed out.
+    static func accountKey() -> String? {
+        session?.account.map { String($0.id) }
+    }
+
+    /// Fills again whenever `available` changes. On sign-out #758 turns `available` false first, so the shell's last fill
+    /// is the one without the channel and the notice (CheinCityMessagesTests.testSignOutFillsWithoutTheChannel).
+    static func observe(_ available: AnyPublisher<Bool, Never>, shell: CheinCityShell = .shared) -> AnyCancellable {
+        available
             .removeDuplicates()
-            .sink { on in MainActor.assumeIsolated { fill(available: on) } }
+            .sink { on in MainActor.assumeIsolated { fill(available: on, shell: shell) } }
     }
 
     static func fill(available: Bool, shell: CheinCityShell = .shared) {

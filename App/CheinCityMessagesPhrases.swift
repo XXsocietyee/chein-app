@@ -150,6 +150,8 @@ final class CheinCityMessagesPhrases: ObservableObject {
         let result = await data.citySendPhrase(teamID: team.teamID, conversationID: team.conversationID, phrase: phrase,
                                                requestID: requestID(for: phrase))
         sending = nil
+        // The team changed while the reply was out: it says nothing about the new team's catalogue or phrases.
+        guard loadedFor == team.teamID else { return }
         switch result {
         case .sent:
             requests[phrase.id] = nil

@@ -40,7 +40,7 @@ struct CheinCityMessagesScreen: View {
             .foregroundStyle(Color.white)
             .tint(Color.white)
             .environment(\.colorScheme, .dark)
-            .task(id: me != nil) { await recent.load(force: true) }
+            .task(id: CheinCityScreens.accountKey()) { await recent.load(force: true) }
             // Back from a chat: read the list again so its unread dot goes, without a spinner over the rows.
             .sheet(item: $sheets.page, onDismiss: { Task { await recent.load(force: true) } }) { page in
                 CheinCityMessagesPageSheet(page: page, sheets: sheets, lang: lang)
@@ -421,26 +421,53 @@ final class CheinCityMessagesRecent: ObservableObject {
         case unavailable
     }
 
-    @Published private(set) var phase: Phase = .loading
-    private let source: () -> (any L06MessagesData)?
+    /// What one read found: no messages provider (previews, CheinHost), signed out, or the provider's answer.
+    enum Reading {
+        case unavailable
+        case signedOut
+        case answer(CheinLoad<[L06LiveConversation]>)
+    }
 
-    init(source: @escaping () -> (any L06MessagesData)? = { CheinData.resolve((any L06MessagesData).self) }) {
-        self.source = source
+    @Published private(set) var phase: Phase = .loading
+    private let read: @MainActor () async -> Reading
+    private let account: @MainActor () -> String?
+    /// The account whose rows are on screen. Another account never sees them, not even while its own read is out.
+    private(set) var readFor: String?
+
+    init(
+        read: @escaping @MainActor () async -> Reading = CheinCityMessagesRecent.liveRead,
+        account: @escaping @MainActor () -> String? = { CheinCityScreens.accountKey() }
+    ) {
+        self.read = read
+        self.account = account
+    }
+
+    static func liveRead() async -> Reading {
+        guard let data = CheinData.resolve((any L06MessagesData).self) else { return .unavailable }
+        guard data.isSignedIn else { return .signedOut }
+        return .answer(await data.conversations())
     }
 
     func load(force: Bool = false) async {
-        if !force, case .loaded = phase { return }
-        guard let data = source() else {
-            phase = .unavailable
+        let asking = account()
+        let switched = asking != readFor
+        if switched {
+            // Another account (or signed out): the last account's rows go at once, before anything is read.
+            readFor = asking
+            phase = .loading
+        } else if !force, case .loaded = phase {
             return
         }
-        guard data.isSignedIn else {
-            phase = .empty
-            return
-        }
-        // A second read keeps the rows on screen: no spinner over them.
+        // A second read for the same account keeps the rows on screen: no spinner over them.
         if case .loaded = phase {} else { phase = .loading }
-        phase = Self.next(phase, after: await data.conversations())
+        let reading = await read()
+        // The account changed while the read was out: this answer is not for the one on screen.
+        guard account() == asking else { return }
+        switch reading {
+        case .unavailable: phase = .unavailable
+        case .signedOut: phase = .empty
+        case .answer(let answer): phase = Self.next(phase, after: answer)
+        }
     }
 
     /// The phase after a read. A failed read again (e.g. after a chat closed) keeps the rows already on screen.
