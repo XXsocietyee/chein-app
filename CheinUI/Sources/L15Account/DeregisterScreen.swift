@@ -137,6 +137,8 @@ struct DeregisterScreen: View {
         .sheet(isPresented: $showingTickets) { ticketWallet }
         #endif
         .onDisappear {
+            // st-wechat-reconfirm: stop a running WeChat confirmation; a later code is dropped.
+            L15SettingsSource.data?.deregisterClosed()
             if phase == "submitting" { phase = formPhase }
             sending = false
             formBusy = false

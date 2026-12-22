@@ -355,7 +355,10 @@ public enum AccountDeleteProofMethod: String, CaseIterable, Sendable {
 /// st-wechat-reconfirm: a signed-in member confirms who they are with WeChat, only to delete the account.
 /// Each request is tied to its purpose (the adapter's separate entry), the member id and a fresh `state`.
 /// A reply with another state, after the member changed or signed out, or after `timeoutNanoseconds` is dropped.
-/// One request at a time. Cancel in WeChat returns `.cancelled` (back to the page, no error). The code is
+/// One request at a time. Cancel in WeChat returns `.cancelled` (back to the page, no error). Closing the page calls
+/// `cancel()`, and a code that arrives after that is dropped. Back in the app with no reply within `returnGrace`
+/// (`noteAppActive(true)`) also ends as `.cancelled`, so the button works again; WeChat's own reply arrives as the
+/// app opens, so a real reply is not cut off. The code is
 /// returned once and is never logged or stored here; any failure needs a new code (and a new requestId).
 @MainActor
 public final class AccountDeleteWeChatReconfirm {
@@ -375,11 +378,16 @@ public final class AccountDeleteWeChatReconfirm {
     private let timeoutNanoseconds: UInt64
     private var attempt: Attempt?
     private var timeoutTask: Task<Void, Never>?
+    private let returnGraceNanoseconds: UInt64
+    private var returnGraceTask: Task<Void, Never>?
 
     public init(adapter: (any WeChatAppDeleteReconfirming)?, member: @escaping () -> Int?,
                 // The page's time limit for one WeChat round trip: 120 s, the same as the sign-in coordinator.
-                timeoutNanoseconds: UInt64 = 120_000_000_000) {
+                timeoutNanoseconds: UInt64 = 120_000_000_000,
+                // Back in the app without a reply: end as cancelled after 5 s.
+                returnGraceNanoseconds: UInt64 = 5_000_000_000) {
         self.adapter = adapter; self.member = member; self.timeoutNanoseconds = timeoutNanoseconds
+        self.returnGraceNanoseconds = returnGraceNanoseconds
     }
 
     /// WeChat installed and supported, SDK linked and configured. False: WECHAT_APP is not offered.
@@ -408,6 +416,18 @@ public final class AccountDeleteWeChatReconfirm {
         finish(id, .cancelled)
     }
 
+    /// The app became active (true) or stopped being active (false) while a request runs. Active with no reply within
+    /// the grace time ends the request as `.cancelled`; leaving again (going to WeChat) stops that clock.
+    public func noteAppActive(_ active: Bool) {
+        returnGraceTask?.cancel(); returnGraceTask = nil
+        guard active, let id = attempt?.id else { return }
+        let grace = returnGraceNanoseconds
+        returnGraceTask = Task { [self] in
+            do { try await Task.sleep(nanoseconds: grace) } catch { return }
+            finish(id, .cancelled)
+        }
+    }
+
     private func receive(_ id: UUID, state: String?, outcome: WeChatAppAuthorizationOutcome) {
         // A reply for an earlier, finished or timed-out request is dropped.
         guard let current = attempt, current.id == id else { return }
@@ -428,6 +448,7 @@ public final class AccountDeleteWeChatReconfirm {
         guard let current = attempt, current.id == id else { return }
         attempt = nil
         timeoutTask?.cancel(); timeoutTask = nil
+        returnGraceTask?.cancel(); returnGraceTask = nil
         adapter?.cancel(attemptID: id)
         current.continuation.resume(returning: outcome)
     }

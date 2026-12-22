@@ -13,6 +13,9 @@ import UIKit
     /// One presentation lease per page visit, as the old sheets held one per appearance.
     private var marketingModel: ComplianceViewModel?
     private var deregisterModel: ComplianceViewModel?
+    /// st-wechat-reconfirm: the current delete page instance. A WeChat code is used only while the same page is open.
+    private var deregisterPage = UUID()
+    private var deregisterPageOpen = false
     private var cancellationNotice: SettingsLegalDocument?
     /// 帖文处置与申诉: one coordinator, access and last snapshot per sheet visit (SettingsPostGovernanceSheet's state).
     private var governance: (coordinator: SquareGovernanceCoordinator, access: SquareGovernanceSessionAccess)?
@@ -338,6 +341,9 @@ import UIKit
     /// AccountComplianceSheet .cancellation: read the 账号注销须知, then the coordinator's status,
     /// then (eligible) the read-only entry precheck so blockers show before the form.
     func deregisterStatus() async -> L15SettingsDeregisterStage {
+        // st-wechat-reconfirm: a new page instance. Any earlier WeChat confirmation ends here.
+        session.accountDeleteWeChatReconfirm.cancel()
+        deregisterPage = UUID(); deregisterPageOpen = true
         guard session.isSignedIn else { return .signedOut }
         guard let coordinator = session.accountComplianceCoordinator else {
             return .failed(message: text("compliance.unavailable"))
@@ -436,6 +442,7 @@ import UIKit
               let intent = model.cancellationIntent() else {
             return .failed(message: text("compliance.unavailable"))
         }
+        var stillOpen: () -> Bool = { true }
         if coordinator.state.step == .notice {
             guard let document = cancellationNotice else { return .failed(message: text("compliance.legalMissing")) }
             await model.precheckOnContract(documentRead: true, explicitAgreement: true,
@@ -462,8 +469,12 @@ import UIKit
             // st-wechat-reconfirm: a fresh WeChat reconfirmation for this member on every submit. The code goes only to
             // the review step and then once to apply. Cancel in WeChat = back to the page, no error.
             guard let memberID = session.account?.id else { return .signedOut }
-            switch await session.accountDeleteWeChatReconfirm.run(memberID: memberID) {
+            let page = deregisterPage
+            stillOpen = { [weak self] in self?.deregisterPageOpen == true && self?.deregisterPage == page }
+            switch await weChatReconfirm(memberID: memberID) {
             case .code(let wxCode):
+                // The page closed while WeChat was open: the code is dropped and nothing is sent.
+                guard stillOpen() else { return .formViaWeChat }
                 coordinator.prepareWeChatAppReview(code: wxCode, intent: intent)
             case .cancelled:
                 coordinator.noteWeChatAppReconfirmFailed(cancelled: true)
@@ -480,12 +491,37 @@ import UIKit
         guard coordinator.state.step == .review else {
             return .failed(message: coordinator.state.error.map { text($0) } ?? text("fixr3.deregister.applyFailed"))
         }
-        await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: cancellationNotice?.version, intent: intent)
+        await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: cancellationNotice?.version, intent: intent,
+                                    stillOpen: stillOpen)
         let step = coordinator.state.step
         if let error = coordinator.state.error, step != .pending, step != .freshLogin, step != .completed {
             return .failed(message: text(error))
         }
         return stage(coordinator)
+    }
+
+    /// st-wechat-reconfirm: the delete page closed. The WeChat confirmation ends; a later code finds the page gone.
+    func deregisterClosed() {
+        deregisterPageOpen = false
+        deregisterPage = UUID()
+        session.accountDeleteWeChatReconfirm.cancel()
+    }
+
+    /// One WeChat confirmation. While it runs, coming back to the app without a reply ends it as cancelled after
+    /// a short grace (`noteAppActive`), so the button works again instead of waiting for the 120 s limit.
+    private func weChatReconfirm(memberID: Int) async -> AccountDeleteWeChatReconfirm.Outcome {
+        let reconfirm = session.accountDeleteWeChatReconfirm
+        let center = NotificationCenter.default
+        let observers = [
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in reconfirm.noteAppActive(true) }
+            },
+            center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in reconfirm.noteAppActive(false) }
+            },
+        ]
+        defer { observers.forEach { center.removeObserver($0) } }
+        return await reconfirm.run(memberID: memberID)
     }
 
     /// `POST /api/login/apple/nonce` on the app's own transport (route allowlist applies). Nil on any failure.

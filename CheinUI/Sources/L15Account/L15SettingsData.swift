@@ -321,6 +321,8 @@ public struct L15SettingsPassport: Sendable, Equatable {
     /// Submits with the SMS code (or Sign in with Apple when the stage is `.form(viaApple: true)`).
     func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage
     func deregisterCancel() async -> L15SettingsDeregisterStage
+    /// st-wechat-reconfirm: the delete page closed. A running WeChat confirmation ends and nothing more is sent.
+    func deregisterClosed()
 
     // 帖文处置与申诉
     func governanceRecords() async -> L15SettingsGovernanceRead
@@ -339,6 +341,7 @@ public struct L15SettingsPassport: Sendable, Equatable {
 }
 
 public extension L15SettingsData {
+    func deregisterClosed() {}
     func settingsHelpAvailable(_ route: String) -> Bool { true }
     func settingsMerchantEntry() -> L15SettingsMerchantEntry { .become }
     func settingsPassport() async -> L15SettingsPassport? { nil }

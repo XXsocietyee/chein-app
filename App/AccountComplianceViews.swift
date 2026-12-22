@@ -112,7 +112,9 @@ import SwiftUI
         } catch {}
     }
 
-    func applyOnContract(recordNoticeConsent: Bool, expectedConsentVersion: String?, intent: AccountDeregistrationIntent) async {
+    /// st-wechat-reconfirm: `stillOpen` is checked before anything is sent with a WeChat code (consent and apply).
+    func applyOnContract(recordNoticeConsent: Bool, expectedConsentVersion: String?, intent: AccountDeregistrationIntent,
+                         stillOpen: () -> Bool = { true }) async {
         guard AccountPublishContractLane.isInstalled else {
             await coordinator.apply(explicitlyConfirmed: true, recordNoticeConsent: recordNoticeConsent, expectedConsentVersion: expectedConsentVersion, intent: intent)
             return
@@ -124,8 +126,19 @@ import SwiftUI
         // st-wechat-reconfirm: a WECHAT_APP account sends the one-time code of the signed-in reconfirmation as `wxcode`.
         let wxCode: String? = appleProof == nil ? coordinator.reviewedWeChatAppCode : nil
         let smsCode: String? = appleProof == nil && wxCode == nil ? contractSMSCode : nil
+        // The delete page closed: drop the WeChat code (one use), renew requestId, send nothing.
+        if wxCode != nil, !stillOpen() {
+            contractApplyRequestID = UUID().uuidString.lowercased()
+            await coordinator.adoptContractApply(nil, refusal: AccountDeleteRefusal.weChatAppFailedKey, intent: intent)
+            return
+        }
         let consented = await coordinator.prepareContractApplyConsent(recordNoticeConsent: recordNoticeConsent, expectedConsentVersion: expectedConsentVersion, intent: intent)
         guard consented, let baseURL = AccountPublishContractLane.baseURL else { return }
+        if wxCode != nil, !stillOpen() {
+            contractApplyRequestID = UUID().uuidString.lowercased()
+            await coordinator.adoptContractApply(nil, refusal: AccountDeleteRefusal.weChatAppFailedKey, intent: intent)
+            return
+        }
         do {
             let request = try AccountPublishMPContract.deregisterApplyRequest(baseURL: baseURL, requestID: contractApplyRequestID, smsCode: smsCode,
                 wxCode: wxCode, appleProof: appleProof, method: contractApplyMethod, token: AccountPublishContractLane.token)

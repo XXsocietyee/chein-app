@@ -82,8 +82,10 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
         WeChatSDKAuthAdapter(driver: driver, configuration: configured ? try configuration() : nil,
                              gate: { self.approved() }, context: { self.context() })
     }
-    private func reconfirm(_ adapter: WeChatSDKAuthAdapter?, timeout: UInt64 = 120_000_000_000) -> AccountDeleteWeChatReconfirm {
-        AccountDeleteWeChatReconfirm(adapter: adapter, member: { self.member }, timeoutNanoseconds: timeout)
+    private func reconfirm(_ adapter: WeChatSDKAuthAdapter?, timeout: UInt64 = 120_000_000_000,
+                           grace: UInt64 = 5_000_000_000) -> AccountDeleteWeChatReconfirm {
+        AccountDeleteWeChatReconfirm(adapter: adapter, member: { self.member }, timeoutNanoseconds: timeout,
+                                     returnGraceNanoseconds: grace)
     }
     private func settle() async { for _ in 0..<30 { await Task.yield() } }
 
@@ -326,5 +328,76 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
         XCTAssertEqual(value.state.step, .verificationUnavailable)
         value.prepareWeChatAppReview(code: "071synthetic")
         XCTAssertNil(value.reviewedWeChatAppCode)
+    }
+
+    // MARK: review 7954352639: page closed, and back in the app without a reply
+
+    /// The delete page closes while WeChat is open (`deregisterClosed` → `cancel()`), then Allow is tapped in WeChat:
+    /// the code never comes back, so the page's send path (which runs only on `.code`) sends nothing.
+    func testPageClosedThenCodeArrivesNothingIsSent() async throws {
+        let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver))
+        finished = []   // stands in for the page's send path: it runs only on `.code`
+        let task = Task { () -> AccountDeleteWeChatReconfirm.Outcome in
+            let outcome = await value.run(memberID: 7)
+            if case .code = outcome { self.finished.append(outcome) }
+            return outcome
+        }
+        await settle()
+        let state = driver.requests[0].state
+        value.cancel()
+        driver.responses[0](.init(state: state, code: "after-close", errorCode: 0))
+        let result = await task.value
+        await settle()
+        XCTAssertEqual(result, .cancelled)
+        XCTAssertTrue(finished.isEmpty)
+        XCTAssertFalse(value.isRunning)
+        XCTAssertEqual(driver.detaches, 1)
+    }
+
+    func testBackInTheAppWithoutAReplyEndsAsCancelledAndTheButtonWorksAgain() async throws {
+        let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver), grace: 20_000_000)
+        let first = Task { await value.run(memberID: 7) }
+        await settle()
+        value.noteAppActive(false)   // off to WeChat
+        value.noteAppActive(true)    // back, and no reply comes
+        let result = await first.value
+        XCTAssertEqual(result, .cancelled); XCTAssertFalse(value.isRunning)
+        // A late reply for the first request is dropped; a second try starts at once.
+        driver.responses[0](.init(state: driver.requests[0].state, code: "late", errorCode: 0))
+        let second = Task { await value.run(memberID: 7) }
+        await settle()
+        XCTAssertEqual(driver.requests.count, 2)
+        driver.responses[1](.init(state: driver.requests[1].state, code: "second", errorCode: 0))
+        let secondResult = await second.value
+        XCTAssertEqual(secondResult, .code("second"))
+    }
+
+    func testReplyThatArrivesAsTheAppOpensIsNotCutOff() async throws {
+        let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver), grace: 2_000_000_000)
+        let task = Task { await value.run(memberID: 7) }
+        await settle()
+        value.noteAppActive(true)
+        driver.responses[0](.init(state: driver.requests[0].state, code: "real", errorCode: 0))
+        let result = await task.value
+        XCTAssertEqual(result, .code("real"))
+    }
+
+    func testLeavingForWeChatAgainStopsTheGraceClock() async throws {
+        let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver), grace: 20_000_000)
+        let task = Task { await value.run(memberID: 7) }
+        await settle()
+        value.noteAppActive(true)
+        value.noteAppActive(false)
+        try await Task.sleep(nanoseconds: 80_000_000)
+        XCTAssertTrue(value.isRunning)
+        driver.responses[0](.init(state: driver.requests[0].state, code: "later", errorCode: 0))
+        let result = await task.value
+        XCTAssertEqual(result, .code("later"))
+    }
+
+    func testNoteAppActiveWithoutARequestDoesNothing() {
+        let value = reconfirm(nil, grace: 1)
+        value.noteAppActive(true)
+        XCTAssertFalse(value.isRunning)
     }
 }

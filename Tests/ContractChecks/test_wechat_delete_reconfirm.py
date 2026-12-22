@@ -93,4 +93,46 @@ class WeChatDeleteReconfirmChecks(unittest.TestCase):
         coordinator = read('Core/AccountComplianceCoordinator.swift')
         self.assertIn('reviewCode = nil; reviewAppleProof = nil; reviewWeChatCode = nil\n        if outcome == nil, let refusal {', coordinator)
 
+    def test_page_close_stops_the_request_and_nothing_is_sent(self):
+        # Review 7954352639 (1): closing the delete page ends the request; the page is checked before anything is sent.
+        screen = read('CheinUI/Sources/L15Account/DeregisterScreen.swift')
+        disappear = screen.split('.onDisappear {', 1)[1].split('}', 1)[0]
+        self.assertIn('L15SettingsSource.data?.deregisterClosed()', disappear)
+        data = read('CheinUI/Sources/L15Account/L15SettingsData.swift')
+        self.assertIn('func deregisterClosed()\n', data)
+        self.assertIn('func deregisterClosed() {}', data)
+        live = read('App/CheinDataL15SettingsLive.swift')
+        closed = body(live, 'func deregisterClosed()')
+        self.assertIn('deregisterPageOpen = false', closed)
+        self.assertIn('session.accountDeleteWeChatReconfirm.cancel()', closed)
+        status = body(live, 'func deregisterStatus() async -> L15SettingsDeregisterStage')
+        self.assertLess(status.index('session.accountDeleteWeChatReconfirm.cancel()'), status.index('guard session.isSignedIn'))
+        submit = body(live, 'func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage')
+        self.assertLess(submit.index('guard stillOpen() else { return .formViaWeChat }'), submit.index('coordinator.prepareWeChatAppReview('))
+        self.assertIn('stillOpen: stillOpen)', submit)
+        views = read('App/AccountComplianceViews.swift')
+        apply = views.split('func applyOnContract(', 1)[1].split('\n    func ', 1)[0]
+        checks = [m.start() for m in re.finditer(re.escape('if wxCode != nil, !stillOpen() {'), apply)]
+        self.assertEqual(len(checks), 2)
+        self.assertLess(checks[0], apply.index('prepareContractApplyConsent('))
+        self.assertLess(apply.index('prepareContractApplyConsent('), checks[1])
+        self.assertLess(checks[1], apply.index('deregisterApplyRequest('))
+
+    def test_back_in_the_app_without_reply_ends_as_cancelled(self):
+        # Review 7954352639 (2): active again with no reply within about 5 s ends the request as cancelled.
+        contracts = read('Core/AccountComplianceContracts.swift')
+        reconfirm = body(contracts, 'public final class AccountDeleteWeChatReconfirm')
+        self.assertIn('returnGraceNanoseconds: UInt64 = 5_000_000_000', reconfirm)
+        grace = body(reconfirm, 'public func noteAppActive(_ active: Bool)')
+        self.assertIn('guard active, let id = attempt?.id else { return }', grace)
+        self.assertIn('finish(id, .cancelled)', grace)
+        self.assertIn('returnGraceTask?.cancel(); returnGraceTask = nil', body(reconfirm, 'private func finish('))
+        live = read('App/CheinDataL15SettingsLive.swift')
+        wrapper = body(live, 'private func weChatReconfirm(memberID: Int)')
+        self.assertIn('UIApplication.didBecomeActiveNotification', wrapper)
+        self.assertIn('reconfirm.noteAppActive(true)', wrapper)
+        self.assertIn('UIApplication.willResignActiveNotification', wrapper)
+        self.assertIn('reconfirm.noteAppActive(false)', wrapper)
+        self.assertIn('defer { observers.forEach { center.removeObserver($0) } }', wrapper)
+
 if __name__ == '__main__': unittest.main()
