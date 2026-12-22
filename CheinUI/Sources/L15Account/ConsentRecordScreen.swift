@@ -2,7 +2,7 @@ import CheinRoute
 import CheinDesign
 import SwiftUI
 
-// ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A4: 我同意过的 (page id `consent-record`).
+// ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A4: 同意记录 (page id `consent-record`).
 // GET /api/compliance/usage-records?beforeId= (pages of 50, newest first) and /usage-records/request?requestId= for the
 // original text. Grouped by month, loads more while scrolling. A row opens the original only when the server says
 // SOURCE_AVAILABLE; otherwise it says 原文未保存, is dimmed and does not react to a tap.
@@ -30,7 +30,7 @@ struct ConsentRecordScreen: View {
             AccountNav()
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
-                AccountLargeTitle(title: C("我同意过的", "What I agreed to"))
+                AccountLargeTitle(title: C("同意记录", "Consent history"))
                 content
             }
         }
@@ -42,17 +42,17 @@ struct ConsentRecordScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case "signed-out":
-            AccountStatus(systemImage: "person", title: C("登录后查看同意记录", "Sign in to see what you agreed to"), actionTitle: C("登录", "Sign in")) {
+            AccountStatus(systemImage: "person", title: C("登录后查看同意记录", "Sign in to see your consent history"), actionTitle: C("登录", "Sign in")) {
                 hub.go("login")
             }
         case "loading":
             AccountSkeleton(kind: .list)
         case "error":
-            AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录没有取回", "Couldn't load your agreements"), actionTitle: C("重试", "Try again")) {
+            AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录加载失败", "Couldn't load your consent history"), actionTitle: C("重试", "Try again")) {
                 Task { @MainActor in await load(force: true) }
             }
         case "empty":
-            AccountStatus(systemImage: "doc.text", title: C("还没有同意记录", "No agreements yet"))
+            AccountStatus(systemImage: "doc.text", title: C("还没有同意记录", "No consent records yet"))
         default:
             list
         }
@@ -205,7 +205,7 @@ struct ConsentRecordScreen: View {
                 }
             case .failed, .notOffered:
                 // Keep what is shown; the footer stays so scrolling to it tries again.
-                hub.say(C("更早的记录没有取回", "Couldn't load earlier records"), haptic: .warning)
+                hub.say(C("更早的记录加载失败", "Couldn't load earlier records"), haptic: .warning)
             }
         }
     }
@@ -214,7 +214,7 @@ struct ConsentRecordScreen: View {
         guard item.sourceAvailable, openingID == nil else { return }
         guard let source = PrivacyYourDataResolver.source else {
             hub.pulse(.light)
-            deck.sheet { ConsentRecordOriginalSheet(original: ConsentRecordOriginal(title: item.titleZh, content: "（服务端返回的当时原文）", version: item.version)) }
+            deck.sheet { ConsentRecordOriginalSheet(original: ConsentRecordOriginal(title: item.titleZh, content: "（示例原文）", version: item.version)) }
             return
         }
         openingID = item.id
@@ -222,7 +222,7 @@ struct ConsentRecordScreen: View {
             let original = await source.consentRecordOriginal(item.id)
             openingID = nil
             guard let original else {
-                hub.say(C("原文没有取回，请重试", "Couldn't open the original. Try again"), haptic: .warning)
+                hub.say(C("原文加载失败，请重试", "Couldn't open the original. Try again"), haptic: .warning)
                 return
             }
             hub.pulse(.light)

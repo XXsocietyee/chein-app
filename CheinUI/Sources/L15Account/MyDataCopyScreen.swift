@@ -114,7 +114,7 @@ struct MyDataCopyScreen: View {
                           actionTitle: C("登录", "Sign in")) { hub.go("login") }
         case .unavailable:
             // Switch off or no proof this phone can give: the entry is hidden; a deep link lands here. Not an error.
-            AccountStatus(systemImage: "arrow.down.doc", title: C("暂时不能申请资料副本", "Data copies aren't available right now"))
+            AccountStatus(systemImage: "arrow.down.doc", title: C("暂不支持申请资料副本", "Data copies aren't available right now"))
         case .failed:
             AccountStatus(systemImage: "wifi.exclamationmark", title: C("暂未加载", "Couldn't load"),
                           actionTitle: C("重试", "Retry")) { Task { await load() } }
@@ -337,7 +337,7 @@ struct MyDataCopyScreen: View {
     private func show(_ failure: MyDataCopyFailure?) {
         hub.pulse(.error)
         guard let code = failure?.known else {
-            line = Line(text: C("没有成功，请稍后再试", "That didn't work. Try again later."), isError: true)
+            line = Line(text: C("操作失败，请稍后重试", "Something went wrong. Try again later."), isError: true)
             return
         }
         if code == .featureOff { phase = .unavailable; line = nil; return }
@@ -419,17 +419,17 @@ enum MyDataCopyCopy {
 
     static func line(_ code: MyDataCopyErrorCode) -> CheinCopy {
         switch code {
-        case .featureOff: return C("暂时不能申请资料副本", "Data copies aren't available right now")
+        case .featureOff: return C("暂不支持申请资料副本", "Data copies aren't available right now")
         case .loginRequired: return C("请重新登录", "Please sign in again")
-        case .requestIDInvalid: return C("申请没有提交，请再试一次", "The request didn't go through. Try again.")
-        case .smsFailed: return C("验证码不对或已过期", "Wrong or expired code")
-        case .wechatFailed: return C("微信确认没有成功，请再试一次", "WeChat couldn't confirm it's you. Try again.")
+        case .requestIDInvalid: return C("申请提交失败，请重试", "The request didn't go through. Try again.")
+        case .smsFailed: return C("验证码错误或已过期", "Wrong or expired code")
+        case .wechatFailed: return C("微信确认失败，请重试", "WeChat couldn't confirm it's you. Try again.")
         case .requestLimit: return C("30 天内最多申请 3 次", "Up to 3 requests in 30 days")
-        case .notFound: return C("没有找到这份副本，请重新申请", "This copy wasn't found. Request a new one.")
-        case .expired: return C("这份副本已过期", "This copy has expired")
-        case .downloadLimit: return C("下载次数用完了", "No downloads left")
-        case .tooLarge: return C("资料太多，没法直接下载，请联系客服", "Too much data to download here. Please contact support.")
-        case .otherSession: return C("这份副本只能在申请时登录的设备上下载，请重新申请", "This copy can only be downloaded where it was requested. Request a new one.")
+        case .notFound: return C("未找到该副本，请重新申请", "This copy wasn't found. Request a new one.")
+        case .expired: return C("副本已过期", "This copy has expired")
+        case .downloadLimit: return C("下载次数已用完", "No downloads left")
+        case .tooLarge: return C("资料过大，无法直接下载，请联系客服", "Too much data to download here. Contact support.")
+        case .otherSession: return C("仅可在申请时登录的设备上下载，请重新申请", "This copy can only be downloaded where it was requested. Request a new one.")
         }
     }
 
@@ -504,7 +504,7 @@ struct MyDataCopyVerifySheet: View {
                     case .wechatApp?: wechatBody
                     case .apple?: appleBody
                     default:
-                        Text(hub.text(C("这台手机暂时不能确认是你。可以在城瘾小程序里申请。", "This phone can't confirm it's you. You can request a copy in the Chein mini program.")))
+                        Text(hub.text(C("本机暂时无法验证身份，请在城瘾小程序中申请。", "This phone can't verify your identity. Request a copy in the Chein mini program.")))
                             .font(.chein(.subhead)).foregroundStyle(MyDataCopyInk.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 26)
@@ -577,15 +577,15 @@ struct MyDataCopyVerifySheet: View {
             resendAt = Date().addingTimeInterval(60)
             focused = true
         case .limited(let daily):
-            note = daily ? C("今天的验证码次数用完了，明天再试", "No more codes today. Try again tomorrow.")
-                : C("验证码发得太频繁，请稍后再试", "Too many codes. Try again in a moment.")
+            note = daily ? C("今日验证码次数已用完，请明天再试", "No more codes today. Try again tomorrow.")
+                : C("验证码发送过于频繁，请稍后再试", "Too many codes. Try again later.")
             noteIsError = true
             resendAt = daily ? nil : Date().addingTimeInterval(60)
             hub.pulse(.error)
         case .signedOut:
             finish(.failed(MyDataCopyFailure(errorCode: MyDataCopyErrorCode.loginRequired.rawValue)))
         case .failed(let failure):
-            note = failure?.known.map(MyDataCopyCopy.line) ?? C("验证码没有发出，请稍后再试", "Couldn't send the code. Try again later.")
+            note = failure?.known.map(MyDataCopyCopy.line) ?? C("验证码发送失败，请稍后重试", "Couldn't send the code. Try again later.")
             noteIsError = true
             resendAt = Date().addingTimeInterval(60)
             hub.pulse(.error)

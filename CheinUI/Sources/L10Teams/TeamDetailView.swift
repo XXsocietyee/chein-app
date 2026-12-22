@@ -836,7 +836,7 @@ struct TeamDetailView: View {
             L10SheetTitle(title: CheinCopy(zh: "队伍二维码", en: "Team QR code"))
             if !CheinData.samplesAllowed {
                 L10Text(
-                    copy: CheinCopy(zh: "加入码以队伍详情里的服务器邀请码为准", en: "Use the invite code on the live team page"),
+                    copy: CheinCopy(zh: "请使用队伍详情页的邀请码", en: "Use the invite code on the team page"),
                     style: .footnote,
                     color: CheinColor.textSecondary,
                     alignment: .center
