@@ -299,6 +299,18 @@ import XCTest
         XCTAssertEqual(Policy.staleDate(kind: .event, startedAt: started, content: event), now.addingTimeInterval(600))
     }
 
+    /// After a relaunch the old run card is ended (`endOrphanedActivities`); the card requested when the run resumes
+    /// counts its own 7.5 h from that request, not from the first card.
+    func testNewRequestAfterRelaunchGetsItsOwnStaleDate() {
+        let firstCard = now.addingTimeInterval(-5 * 3600)
+        let running = QuestLiveActivityContent(status: .active, elapsedSeconds: 5 * 3600, runningSince: firstCard)
+        let first = Policy.staleDate(kind: .play, startedAt: firstCard, content: running)
+        let resumed = Policy.staleDate(kind: .play, startedAt: now, content: running)
+        XCTAssertEqual(first, firstCard.addingTimeInterval(27_000))
+        XCTAssertEqual(resumed, now.addingTimeInterval(27_000))
+        XCTAssertNotEqual(first, resumed)
+    }
+
     // MARK: Decoding
 
     func testContentStoredWithoutTeamFieldsStillDecodes() throws {

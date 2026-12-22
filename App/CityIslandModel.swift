@@ -266,6 +266,11 @@ struct CityIslandRouteInput: Equatable {
     }
 
     private func deliver(_ content: CityIslandContent) {
+        // ui-1 live-activity: no Monopoly card while a run holds the only Live Activity. `lastSent` stays as it was,
+        // so the next refresh after the run delivers again.
+        guard !QuestLiveActivityCenter.shared.isRunActive else { return }
+        // A card the run (or the person) ended is dropped, so this update requests a new one.
+        if let ended = activity, ended.activityState == .ended || ended.activityState == .dismissed { activity = nil }
         lastSent = content
         lastSentAt = Date()
         if let activity {

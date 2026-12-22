@@ -19,7 +19,9 @@ import QuestifyCore
         let key: String
         let activity: Activity<QuestLiveActivityAttributes>
         var content: QuestLiveActivityContent
-        /// When this activity was requested (or adopted); a run's card goes stale 7.5 h later.
+        /// When this activity was requested; a run's card goes stale 7.5 h later. A run's card left by an earlier
+        /// process is ended at launch (`endOrphanedActivities`), so a resumed run starts a new card with a new 7.5 h.
+        /// Only the ticket countdown is adopted, and its stale date is its own session start.
         var startedAt = Date()
         /// When a run ended; its final card leaves 20 min later.
         var endedAt: Date?
@@ -65,8 +67,8 @@ import QuestifyCore
     }
 
     /// A run just took the card: end the team / plan and City Monopoly cards, and keep ending new ones while it runs
-    /// (a server push-to-start or another owner's request). Their owners keep their own state; the cards come back
-    /// with their owners' next update after the run.
+    /// (a server push-to-start). `QuestPlanActivityCenter.present` and `CityIslandModel.deliver` check `isRunActive`
+    /// before they request a card; Monopoly drops its ended card and requests a new one on its next update after the run.
     private func holdTheOnlyCard() {
         for activity in Activity<QuestPlanActivityAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
