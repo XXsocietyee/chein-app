@@ -179,6 +179,7 @@
         "GrowthAndLeaderboardParitySectionViewTests",
         "GrowthAuditAvatarDefaultsTests",
         "GrowthBadgeExploreViewTests",
+        "GuestLinkGateTests",
         "GuestMapCityNodeAdmissionTests",
         "HomeFeedReturnModelTests",
         "IMChannelSourceCardSubmissionTests",

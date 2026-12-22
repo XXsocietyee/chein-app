@@ -178,6 +178,7 @@
         "GrowthLeaderboardExploreViewTests",
         "GrowthNormalContractSelectionTests",
         "GrowthNormalReadTransportTests",
+        "GuestLinkGateTests",
         "GuestMapCityNodeAdmissionTests",
         "HomeCityCentreNearestTests",
         "IMConversationReadAllAppTests",
