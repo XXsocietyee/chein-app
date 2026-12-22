@@ -184,7 +184,7 @@ enum PlaceCardText {
     static let mapWithYou = CheinCopy(zh: "地图，显示你和地点之间的步行路线", en: "Map with the walking route from you to the place")
     static let saveFailed = CheinCopy(zh: "收藏失败", en: "Couldn't save")
     static let missing = CheinCopy(zh: "没有这个地点", en: "No place to show")
-    static let working = CheinCopy(zh: "正在计算", en: "Working it out")
+    static let working = CheinCopy(zh: "计算中", en: "Calculating")
 
     static func minutes(_ seconds: TimeInterval, _ lang: CheinLang) -> String {
         let m = max(1, Int((seconds / 60).rounded()))

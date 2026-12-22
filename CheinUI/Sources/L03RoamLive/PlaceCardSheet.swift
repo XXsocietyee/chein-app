@@ -40,7 +40,7 @@ public struct PlaceCardSheet: View {
     @State private var routeMenu = false
     @State private var amapInstalled = false
     @State private var camera: MapCameraPosition
-    /// Bumped on every camera tick so the pin and the line drawn over the map follow it.
+    /// Sample only: bumped on every camera tick so the marks drawn over the sample's map follow it (`PlaceCardMarks`).
     @State private var cameraTick = 0
 
     @Environment(\.cheinLang) private var lang
@@ -270,20 +270,35 @@ public struct PlaceCardSheet: View {
         return false
     }
 
-    /// The walking line and the pin are drawn over the map from its projection, not as MapKit content: in the 12-22
-    /// picture run no tile loaded and the map showed only its empty grid, without the pin (a MapKit `Annotation`) as
-    /// well. The place must show even then. Only the live position dot stays a MapKit `UserAnnotation`.
+    /// The live card keeps MapKit's own `MapPolyline` and `Annotation`: they move with the map, and nothing shows that
+    /// they are missing on a phone (the 12-22 picture run loaded no tile at all). Only the sample (`fixture != nil`)
+    /// draws the line, the 你 dot and the pin over the map from its projection, so they show even without tiles.
     private var map: some View {
         MapReader { proxy in
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
-                if showsYou && fixture == nil {
-                    UserAnnotation()
+                if fixture == nil {
+                    if let line = route.polyline, showsYou {
+                        MapPolyline(line)
+                            .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
+                    }
+                    if showsYou {
+                        UserAnnotation()
+                    }
+                    Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) {
+                        PlaceCardPin(photo: place.photo)
+                    }
+                    .annotationTitles(.hidden)
                 }
             }
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
             .mapControlVisibility(.hidden)
-            .onMapCameraChange(frequency: .continuous) { _ in cameraTick &+= 1 }
-            .overlay { marks(proxy) }
+            // The tick only matters for the marks drawn over the sample's map; the live card never counts it.
+            .onMapCameraChange(frequency: fixture == nil ? .onEnd : .continuous) { _ in
+                if fixture != nil { cameraTick &+= 1 }
+            }
+            .overlay {
+                if fixture != nil { marks(proxy) }
+            }
         }
         .environment(\.colorScheme, .dark)
         .background(PlaceCardInk.mapWell)
@@ -295,24 +310,26 @@ public struct PlaceCardSheet: View {
         .accessibilityLabel((showsYou ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
     }
 
-    /// `.plc-m svg`: the dotted walking line, the sample's 你 dot at its start, and the pin, at their map positions.
-    /// Before the map can project (first layout) the pin stands in the middle, where the camera starts.
+    /// Sample only (`fixture != nil`). `.plc-m svg`: the dotted walking line, the 你 dot at its start, and the pin, at
+    /// their map positions (`PlaceCardMarks.layout`).
     private func marks(_ proxy: MapProxy) -> some View {
-        let _ = cameraTick
-        let line = showsYou ? route.lineCoordinates.compactMap { proxy.convert($0, to: .local) } : []
+        let tick = cameraTick
+        let projected = showsYou ? route.lineCoordinates.map { proxy.convert($0, to: .local) } : []
         return GeometryReader { geo in
-            let pin = proxy.convert(place.coordinate, to: .local) ?? CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            let layout = PlaceCardMarks.layout(pin: proxy.convert(place.coordinate, to: .local), line: projected, cameraTick: tick, size: geo.size)
             ZStack(alignment: .topLeading) {
-                if line.count > 1 {
-                    Path { $0.addLines(line) }
+                if layout.line.count > 1 {
+                    Path { $0.addLines(layout.line) }
                         .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
                 }
-                if fixture != nil, let me = line.first {
+                if let me = layout.line.first {
                     PlaceCardMe().position(me)
                 }
-                PlaceCardPin(photo: place.photo)
-                    .fixedSize()
-                    .position(x: pin.x, y: pin.y - PlaceCardMetric.pinHeight / 2)
+                if let pin = layout.pin {
+                    PlaceCardPin(photo: place.photo)
+                        .fixedSize()
+                        .position(x: pin.x, y: pin.y - PlaceCardMetric.pinHeight / 2)
+                }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
@@ -472,6 +489,17 @@ private struct PlaceCardRow: View {
         .padding(.horizontal, PlaceCardMetric.rowPadH)
         .padding(.vertical, PlaceCardMetric.rowPadV)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where the sample's marks stand over the map. `proxy.convert` is only documented as optional, so a missing position
+/// is never guessed after the map has moved: the pin stands in the middle (where the camera starts) only before the
+/// first camera tick, later there is no pin without a position; the walking line is drawn only when every point has one.
+enum PlaceCardMarks {
+    static func layout(pin: CGPoint?, line: [CGPoint?], cameraTick: Int, size: CGSize) -> (pin: CGPoint?, line: [CGPoint]) {
+        let middle = cameraTick == 0 ? CGPoint(x: size.width / 2, y: size.height / 2) : nil
+        let points = line.compactMap { $0 }
+        return (pin ?? middle, points.count == line.count ? points : [])
     }
 }
 

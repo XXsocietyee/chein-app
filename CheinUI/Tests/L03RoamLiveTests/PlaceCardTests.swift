@@ -91,3 +91,24 @@ import Testing
     #expect(items.first { $0.name == "dev" }?.value == "0")
     #expect(items.first { $0.name == "dlat" }?.value == "31.2")
 }
+
+/// The sample's marks over the map: the middle stands in for the pin only before the first camera tick; after that a
+/// missing position means no pin, and one missing point means no walking line (never a line through the rest).
+@Test func placeCardSampleMarksNeverGuessAPosition() {
+    let size = CGSize(width: 300, height: 160)
+    let a = CGPoint(x: 10, y: 20), b = CGPoint(x: 40, y: 60), c = CGPoint(x: 90, y: 30)
+
+    let first = PlaceCardMarks.layout(pin: nil, line: [a, b, c], cameraTick: 0, size: size)
+    #expect(first.pin == CGPoint(x: 150, y: 80))
+    #expect(first.line == [a, b, c])
+
+    let moved = PlaceCardMarks.layout(pin: nil, line: [a, b, c], cameraTick: 3, size: size)
+    #expect(moved.pin == nil)
+    #expect(moved.line == [a, b, c])
+
+    let projected = PlaceCardMarks.layout(pin: c, line: [a, nil, c], cameraTick: 3, size: size)
+    #expect(projected.pin == c)
+    #expect(projected.line.isEmpty)
+
+    #expect(PlaceCardMarks.layout(pin: c, line: [], cameraTick: 0, size: size).line.isEmpty)
+}
