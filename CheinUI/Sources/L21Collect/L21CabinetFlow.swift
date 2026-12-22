@@ -94,8 +94,9 @@ final class L21CabinetFlow: ObservableObject {
         let before = selected
         phase = .loaded(answer)
         if let before, let now = answer.items.first(where: { $0.id == before.id }) {
-            // Just found: it turns to colour and loads its model; otherwise the lamp keeps what it has.
-            if now.isFound != before.isFound { select(now.id) }
+            // Just found: it turns to colour and loads its model. A found object whose model is not there and not on
+            // its way (an earlier request failed) asks again. Otherwise the lamp keeps what it has.
+            if now.isFound != before.isFound || (now.isFound && lampItem == nil && lampTask == nil) { select(now.id) }
         } else {
             select(L21Cabinet.firstPick(answer.items))
         }
@@ -150,12 +151,13 @@ final class L21CabinetFlow: ObservableObject {
         lampItem = nil
         selectedID = id
         guard let id, let entry = collection?.items.first(where: { $0.id == id }), entry.isFound else { return }
+        // The lamp needs no read number: the selected id and the cancelled task are enough (restart cancels too).
         let shop = shopSource
-        let run = reads
         lampTask = Task { [weak self] in
             let item = try? await shop.item(id: id)
-            guard !Task.isCancelled, let self, self.selectedID == id, self.reads == run, let item else { return }
-            self.lampItem = item
+            guard !Task.isCancelled, let self, self.selectedID == id else { return }
+            self.lampTask = nil
+            if let item { self.lampItem = item }
         }
     }
 

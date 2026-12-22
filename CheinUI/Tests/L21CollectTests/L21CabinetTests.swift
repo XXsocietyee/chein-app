@@ -402,3 +402,38 @@ private let shanghai = collection([entry("n", "黄浦", found: 2), entry("o", "�
     #expect(!L21ShopStand.turns(width: 5, height: 40))
     #expect(!L21ShopStand.turns(width: 20, height: 20))
 }
+
+/// An item view that answers only after a delay.
+private struct L21CabinetSlowShop: L21ShopSource {
+    var delay: UInt64 = 150_000_000
+    let calls = L21CabinetCalls()
+
+    func item(id: String) async throws -> L21ShopItem {
+        await calls.item(id)
+        try? await Task.sleep(nanoseconds: delay)
+        return L21ShopItem(id: id, availability: .available, locked: false, name: "物件\(id)", story: nil, hint: nil,
+                           shopName: "店", address: "路", modelFile: URL(fileURLWithPath: "/tmp/\(id).usdz"))
+    }
+
+    func collect(id: String, proof: L21ShopProof, recordPlace: Bool, requestID: String) async throws -> L21ShopCollectAnswer {
+        throw L21ShopFailure.notOpen
+    }
+
+    func deleteFind(findID: String) async throws { throw L21ShopFailure.notOpen }
+}
+
+@MainActor @Test func theModelArrivesAfterAQuietRead() async throws {
+    let source = L21CabinetScripted()
+    await source.script.set("上海", .success(shanghai))
+    let shop = L21CabinetSlowShop()
+    let flow = L21CabinetFlow(source: source, shopSource: shop)
+    await flow.load()
+    #expect(flow.selectedID == "n")
+    #expect(flow.lampItem == nil)
+    // Coming back while the first model is still on its way.
+    await flow.refresh()
+    try await Task.sleep(nanoseconds: 300_000_000)
+    #expect(flow.lampItem?.id == "n")
+    // The model was asked for once: the quiet read did not start a second request.
+    #expect(await shop.calls.items == ["n"])
+}
