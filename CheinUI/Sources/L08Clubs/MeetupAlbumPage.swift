@@ -362,7 +362,7 @@ struct MeetupAlbumPage: View {
         guard let source, let current = album, current.hasMore, !loadingMore else { return }
         loadingMore = true
         defer { loadingMore = false }
-        if removedSinceMore, current.nextPage > 2 {
+        if removedSinceMore, current.nextPage > 1 {
             // Removed photos shift every later photo forward: re-read the last page so none is skipped.
             if case .rows(let rows, _) = await source.more(activityID: current.meetup.id, pageNum: current.nextPage - 1) {
                 album = album?.appending(rows, hasMore: true, advance: false)
