@@ -48,7 +48,7 @@ struct UserProfileScreen: View {
                         AccountStatus(
                             systemImage: "person",
                             title: C("链接已失效", "Link has expired"),
-                            detail: C("这个主页链接缺少用户信息", "This profile link is missing user info"),
+                            detail: C("主页链接无效", "Invalid profile link"),
                             actionTitle: canSelectMember ? C("查看关注与粉丝", "View following and followers") : C("返回", "Back")
                         ) {
                             if canSelectMember { hub.go("follow-list") }
@@ -405,7 +405,7 @@ struct UserProfileScreen: View {
                             then done: @escaping @MainActor () -> Void) {
         guard let safety = CheinSafety.data else { return done() }
         guard let memberID else {
-            return hub.say(C("这里暂时还不能操作", "This isn't available here yet"), haptic: .warning)
+            return hub.say(C("暂不可用", "Not available yet"), haptic: .warning)
         }
         Task { @MainActor in
             let result = await work(safety, memberID)
@@ -423,7 +423,7 @@ struct UserProfileScreen: View {
     private func report() {
         guard CheinSafety.data != nil else { return hub.go("report", params: ["target": "用户"]) }
         guard let memberID else {
-            return hub.say(C("这里暂时还不能操作", "This isn't available here yet"), haptic: .warning)
+            return hub.say(C("暂不可用", "Not available yet"), haptic: .warning)
         }
         hub.go("report", params: ["target": "用户", "memberID": String(memberID)])
     }

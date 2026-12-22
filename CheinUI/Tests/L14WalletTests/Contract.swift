@@ -1,4 +1,5 @@
 import Testing
+import CheinDesign
 @testable import L14Wallet
 
 enum L14WalletContract {
@@ -24,4 +25,13 @@ enum L14WalletContract {
         #expect(page.states.isEmpty == false)
         #expect(page.title.isEmpty == false)
     }
+}
+
+/// Wallet support sheet: the phone row shows the operator's published line, short copy only.
+@Test func supportPhoneRowShowsThePublishedLine() {
+    #expect(L14Copy.phoneSupport.zh == "电话客服")
+    #expect(L14Copy.phoneNumber.zh == CheinSupportLine.display)
+    #expect(L14Copy.phoneNumber.en == CheinSupportLine.display)
+    #expect(L14Copy.callUnavailable.zh.contains("复制"))
+    #expect(!L14Copy.callUnavailable.en.isEmpty)
 }

@@ -259,7 +259,7 @@ struct AboutScreen: View {
         hub.pulse(.light)
         if taps >= 5 {
             taps = 0
-            hub.say(C("西安吾令文化传媒有限公司 · 城瘾", "Xi’an Wuling Culture Media Co., Ltd. · Chein"))
+            hub.say(C("上海城瘾科技有限公司 · 城瘾", "Shanghai Chengyin Technology Co., Ltd. · Chein"))
         }
     }
 

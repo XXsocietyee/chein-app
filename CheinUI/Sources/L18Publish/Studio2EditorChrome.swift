@@ -28,7 +28,7 @@ private struct Studio2EditorIconLabel: View {
     }
 }
 
-/// The floating capsule: Aa, insert, place, puzzle, image, keyboard. It sits above the keyboard and drops to
+/// The floating capsule: Aa, insert, place, gameplay, image, keyboard. It sits above the keyboard and drops to
 /// the bottom edge when the keyboard is down (it lives in the page's bottom safe-area inset).
 struct Studio2EditorToolbar: View {
     @EnvironmentObject private var store: Studio2EditorStore
@@ -53,8 +53,8 @@ struct Studio2EditorToolbar: View {
             Button { store.insert(.place) } label: { Studio2EditorIconLabel(systemImage: Studio2EditorInsert.place.systemImage) }
                 .accessibilityLabel(s2c("插入地点", "Insert place").text(lang))
             Spacer(minLength: 0)
-            Button { store.insert(.puzzle) } label: { Studio2EditorIconLabel(systemImage: Studio2EditorInsert.puzzle.systemImage) }
-                .accessibilityLabel(s2c("插入谜题", "Insert puzzle").text(lang))
+            Button { store.insert(.game) } label: { Studio2EditorIconLabel(systemImage: Studio2EditorInsert.game.systemImage) }
+                .accessibilityLabel(s2c("插入玩法", "Insert gameplay").text(lang))
             Spacer(minLength: 0)
             PhotosPicker(selection: $photo, matching: .images) { Studio2EditorIconLabel(systemImage: "photo") }
                 .accessibilityLabel(s2c("插入图片", "Insert image").text(lang))
@@ -122,7 +122,7 @@ struct Studio2EditorGlass<S: Shape>: View {
     }
 }
 
-/// The menu above the caret: icon, name and the grey detail; the selected row is the one Return inserts.
+/// The menu above the caret: icon and name; the selected row is the one Return inserts.
 struct Studio2EditorSlashMenu: View {
     @EnvironmentObject private var store: Studio2EditorStore
     @Environment(\.cheinLang) private var lang
@@ -135,7 +135,7 @@ struct Studio2EditorSlashMenu: View {
         ScrollView {
             VStack(spacing: 0) {
                 if items.isEmpty {
-                    Text(s2c("没有这个块", "No such block").text(lang))
+                    Text(s2c("无匹配项", "No match").text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -147,10 +147,6 @@ struct Studio2EditorSlashMenu: View {
                             Image(systemName: item.systemImage).frame(width: 22)
                             Text(lang == .en ? item.name.en : item.name.zh).font(.chein(.body))
                             Spacer(minLength: 8)
-                            let detail = lang == .en ? item.detail.en : item.detail.zh
-                            if !detail.isEmpty {
-                                Text(detail).font(.chein(.caption)).foregroundStyle(.secondary)
-                            }
                         }
                         .padding(.horizontal, 12)
                         .frame(minHeight: 44)

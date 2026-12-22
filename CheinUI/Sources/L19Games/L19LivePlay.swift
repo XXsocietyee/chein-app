@@ -20,7 +20,6 @@ struct L19LivePlay: View {
                         if !read.summary.isEmpty {
                             L19Text(text: read.summary, style: .footnote, color: CheinColor.textSecondary, lines: 3)
                         }
-                        L19Text(text: L19LiveCopy.judged.text(lang), style: .caption, color: CheinColor.textSecondary)
                     }
                     .padding(.horizontal, CheinSpace.side)
                     if let submission = read.submission {

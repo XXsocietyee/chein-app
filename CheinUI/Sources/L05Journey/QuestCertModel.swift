@@ -1,4 +1,5 @@
 import Foundation
+import CheinDesign
 
 // MARK: - quest-cert (通关凭证) model and rules
 //
@@ -198,14 +199,14 @@ enum QuestCertRules {
     /// What other people see, and the only text that goes into the share sheet: the three numbers, nothing else.
     /// No name, no story title, no date, no place.
     static func shared(_ card: QuestCertCard, en: Bool) -> String {
-        en ? "Chein · A finished story: \(card.stages) chapters · \(card.partners) solved together · \(card.decisions) forks"
-            : "城瘾 · 一张通关凭证：\(card.stages) 章走完 · \(card.partners) 题一起解开 · \(card.decisions) 个岔路口"
+        let numbers = QuestCertCopy.numbers(card.stages, card.partners, card.decisions)
+        return en ? "Certificate: " + numbers.en : "通关凭证：" + numbers.zh
     }
 
     /// 今天收下 / 12月21日 on the owner's own stub.
     static func dayLabel(_ card: QuestCertCard, now: Date, calendar: Calendar = .current, en: Bool) -> String {
         let day = card.savedDate
-        if calendar.isDate(day, inSameDayAs: now) { return en ? "Kept today" : "今天收下" }
+        if calendar.isDate(day, inSameDayAs: now) { return en ? "Today" : "今天" }
         let parts = calendar.dateComponents([.month, .day], from: day)
         let month = parts.month ?? 1, date = parts.day ?? 1
         if en {

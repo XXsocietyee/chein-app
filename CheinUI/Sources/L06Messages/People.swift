@@ -233,7 +233,7 @@ struct L06NewMessages: View {
     }
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "新消息", en: "New messages")) {
+        L06Page(title: CheinCopy(zh: "新消息", en: "New message")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     searchField
@@ -251,7 +251,7 @@ struct L06NewMessages: View {
                     }
                     L06PeopleGroupTitle(copy: live ? CheinCopy(zh: "最近私信", en: "Recent messages") : CheinCopy(zh: "好友", en: "Friends"))
                     if live && liveFailed {
-                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人没能加载", en: "Couldn't load your contacts"),
+                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                             Task { await loadLive() }
                         }
@@ -259,8 +259,7 @@ struct L06NewMessages: View {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
                     } else if live && people.isEmpty {
-                        L06PeopleEmpty(icon: "bubble.left", title: CheinCopy(zh: "还没有私信", en: "No messages yet"),
-                                       detail: CheinCopy(zh: "在玩家主页点「发消息」开始私信", en: "Open a player's profile and tap Message to start a chat"))
+                        L06PeopleEmpty(icon: "bubble.left", title: CheinCopy(zh: "还没有私信", en: "No messages yet"))
                     } else if people.isEmpty {
                         // zz-social.js im-new empty: `ui.empty({ icon: 'person', title: '还没有好友', action: 去俱乐部 → clubs tab })`.
                         L06PeopleEmpty(icon: "person", title: CheinCopy(zh: "还没有好友", en: "No friends yet"), actionTitle: CheinCopy(zh: "去俱乐部", en: "Go to Clubs")) {
@@ -282,9 +281,6 @@ struct L06NewMessages: View {
                 }
                 .animation(CheinMotion.glass, value: filtered.map(\.id))
                 .padding(.bottom, CheinSpace.sectionTop)
-                if live, !people.isEmpty {
-                    L06PeopleFoot(copy: CheinCopy(zh: "给新朋友发消息：在对方主页点「发消息」。", en: "To message someone new, tap Message on their profile."))
-                }
             }
             .scrollDismissesKeyboard(.interactively)
         }

@@ -48,3 +48,46 @@ import Testing
     #expect(L06PostComposeRules.postAgain.zh == "再发一条")
     #expect(L06PostComposeRules.deletedToast.zh == "动态已删除")
 }
+
+// MARK: The draft on the phone
+
+private func draftRoot() throws -> URL {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    return root
+}
+
+@Test func aPostDraftBelongsToOneAccount() throws {
+    let root = try draftRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let picture = L06PostComposeImage(data: Data([0xFF, 0xD8, 0xFF]), mimeType: "image/jpeg")
+    #expect(L06PostComposeDraftStore.save(text: "夜跑", images: [picture], account: 7, root: root))
+
+    #expect(L06PostComposeDraftStore.load(account: 8, root: root) == nil)
+    let own = try #require(L06PostComposeDraftStore.load(account: 7, root: root))
+    #expect(own.text == "夜跑")
+    #expect(own.images.map(\.data) == [picture.data])
+
+    #expect(L06PostComposeDraftStore.save(text: "看展", images: [], account: 8, root: root))
+    L06PostComposeDraftStore.clear(account: 8, root: root)
+    #expect(L06PostComposeDraftStore.load(account: 8, root: root) == nil)
+    #expect(L06PostComposeDraftStore.load(account: 7, root: root)?.text == "夜跑")
+}
+
+@Test func theOldDraftOfTheWholePhoneIsRemovedAndNeverShown() throws {
+    let root = try draftRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let old = root.appendingPathComponent(L06PostComposeDraftStore.sharedFile)
+    try Data(#"{"text":"别人的草稿","images":[]}"#.utf8).write(to: old)
+
+    #expect(L06PostComposeDraftStore.load(account: 7, root: root) == nil)
+    #expect(!FileManager.default.fileExists(atPath: old.path))
+}
+
+@Test func aDraftThatCannotBeWrittenIsNotReportedAsSaved() throws {
+    let root = try draftRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    // A file stands where the folder would go.
+    try Data().write(to: root.appendingPathComponent(L06PostComposeDraftStore.folder))
+    #expect(!L06PostComposeDraftStore.save(text: "夜跑", images: [], account: 7, root: root))
+}

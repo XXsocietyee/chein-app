@@ -1,6 +1,7 @@
 import CheinRoute
 import Foundation
 import L15Account
+import SwiftUI
 
 /// Live data for L15Account part a: follow-list (关注 / 粉丝), the own profile (个人主页), profile-edit (个人资料)
 /// and the participant pages (参与人信息). Each read and write goes through the same Core reader / coordinator the
@@ -30,6 +31,18 @@ import L15Account
     private var accountID: Int? {
         guard let id = session?.account?.id, id > 0 else { return nil }
         return id
+    }
+
+    // MARK: 手机号
+
+    func phoneLinkOffered() async -> Bool {
+        guard let session else { return false }
+        return await session.phoneLinkOffered()
+    }
+
+    func phoneLinkForm(finish: @escaping (CheinPhoneLinkResult) -> Void) -> AnyView? {
+        guard let session, accountID != nil, session.phoneLinkFlow.isAvailable else { return nil }
+        return AnyView(ProfilePhoneLinkSheet(flow: session.phoneLinkFlow, finish: finish))
     }
 
     // MARK: 关注 / 粉丝

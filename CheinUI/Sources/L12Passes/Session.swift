@@ -1,6 +1,11 @@
 import CheinRoute
 import CheinDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 final class L12Session: ObservableObject {
     @Published var path: [L12Destination] = []
@@ -21,6 +26,18 @@ final class L12Session: ObservableObject {
         toastHaptic = haptic
         toast = message.text(lang)
         toastTick += 1
+    }
+
+    /// Support sheet phone row, where the device cannot place the call: the number goes on the clipboard.
+    @MainActor func supportCallFailed(lang: CheinLang) {
+        clipboard = L12Data.supportDial
+        #if canImport(UIKit)
+        UIPasteboard.general.string = L12Data.supportDial
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(L12Data.supportDial, forType: .string)
+        #endif
+        report(L12Copy.callUnavailable, lang: lang, haptic: .warning)
     }
 
     func open(_ pageID: String, state: String = "normal", params: [String: String] = [:]) {

@@ -40,6 +40,8 @@ public struct L01SignInForm: View {
     /// Every country the player may choose. With no `region`, the first one is a second button under Apple.
     private let regions: [L01PhoneRegion]
     private let choose: (_ regionID: String) -> Void
+    /// Set while a signed-in person links a number; nil is the sign-in page.
+    private let link: L01PhoneLinkUse?
 
     init(previewState: String) {
         state = previewState
@@ -47,6 +49,7 @@ public struct L01SignInForm: View {
         region = .mainlandChina
         regions = [.mainlandChina]
         choose = { _ in }
+        link = nil
         // Prototype fixtures for the state path (CheinHost `--state`, #Preview); see L01LoginFixture.
         _previewPhone = State(initialValue: L01LoginFixture.phone(for: previewState))
         _previewCode = State(initialValue: L01LoginFixture.code(for: previewState))
@@ -72,6 +75,23 @@ public struct L01SignInForm: View {
             authenticated: authenticated, error: error, cooldown: cooldown, phoneEnabled: phoneEnabled,
             send: send, submit: submit, apple: apple, legal: legal
         )
+        link = nil
+    }
+
+    /// Link use (`L01PhoneLinkForm`): mainland numbers only, no Apple button, no agreement line, no help button.
+    init(
+        link: L01PhoneLinkUse, phone: Binding<String>, code: Binding<String>, sending: Bool, signingIn: Bool, sent: Bool,
+        error: String?, cooldown: Int, send: @escaping () -> Void, submit: @escaping () -> Void
+    ) {
+        state = "normal"
+        region = .mainlandChina
+        regions = [.mainlandChina]
+        choose = { _ in }
+        channel = Channel(
+            phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent, authenticated: false, error: error,
+            cooldown: cooldown, phoneEnabled: true, send: send, submit: submit, apple: nil, legal: { _ in }
+        )
+        self.link = link
     }
 
     @EnvironmentObject private var session: L01Session
@@ -118,7 +138,7 @@ public struct L01SignInForm: View {
     private var failed: Bool { ["error", "f-error", "code-error"].contains(state) && !errorCleared }
 
     public var body: some View {
-        if ageDeclined {
+        if ageDeclined && link == nil {
             ageDeclinedView
         } else if consent && channel == nil {
             L01LoginConsent(
@@ -198,9 +218,9 @@ public struct L01SignInForm: View {
             VStack(alignment: .leading, spacing: 0) {
                 CheinFormHeader(
                     codeStep ? CheinCopy(zh: "输入验证码", en: "Enter the code").text(lang)
-                             : CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang),
+                             : (link == nil ? CheinCopy(zh: "登录城瘾", en: "Sign in to Chein") : L01PhoneLinkCopy.title).text(lang),
                     subtitle: codeStep ? CheinCopy(zh: "已发送到 ", en: "Sent to ").text(lang) + (region?.full(phone.wrappedValue) ?? "")
-                                       : CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your wallet, clubs and stamps").text(lang)
+                                       : (link == nil ? CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your wallet, clubs and stamps") : L01PhoneLinkCopy.subtitle).text(lang)
                 )
                 VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
                     if codeStep { codeFields } else if let region { phoneFields(region) } else { CheinFieldFooter(error: errorLine) }
@@ -216,7 +236,8 @@ public struct L01SignInForm: View {
         .scrollDismissesKeyboard(.interactively)
         .background { CheinFlowGlow() }
         .cheinFormDock { dock }
-        .safeAreaInset(edge: .top, spacing: 0) { topBar }
+        .safeAreaInset(edge: .top, spacing: 0) { if link == nil { topBar } }
+        .modifier(L01PhoneLinkCancel(link: link, busy: signingIn, codeStep: codeStep, backToNumber: backToNumber))
         .environment(\.openURL, OpenURLAction { url in
             openLegal(privacy: url.host == "privacy")
             return .handled
@@ -297,16 +318,20 @@ public struct L01SignInForm: View {
 
     /// `P.fk.pick` 国家或地区 + `P.fk.field` 手机号 (prefix +86 / +1, helper 仅用于登录和活动通知).
     @ViewBuilder private func phoneFields(_ region: L01PhoneRegion) -> some View {
-        CheinPickerField(
-            CheinCopy(zh: "国家或地区", en: "Country or region").text(lang),
-            value: region.name.text(lang),
-            code: region.dialCode
-        ) { countrySheet = true }
-        .disabled(locked)
+        if link != nil {
+            L01PhoneLinkCountry(region: region)
+        } else {
+            CheinPickerField(
+                CheinCopy(zh: "国家或地区", en: "Country or region").text(lang),
+                value: region.name.text(lang),
+                code: region.dialCode
+            ) { countrySheet = true }
+            .disabled(locked)
+        }
         CheinTextField(
             CheinCopy(zh: "手机号", en: "Phone number").text(lang),
             text: phone,
-            helper: CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices").text(lang),
+            helper: link == nil ? CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices").text(lang) : nil,
             rule: region.rule,
             error: codeStep ? nil : errorLine,
             prefix: region.dialCode,
@@ -322,10 +347,11 @@ public struct L01SignInForm: View {
     /// `P.fk.otp`: six boxes 3-3, autofill / paste, 没收到？ · 重新发送.
     @ViewBuilder private var codeFields: some View {
         CheinOneTimeCode(code: code, error: errorLine) { _ in gate(.phone) }
-            .disabled(locked || signingIn)
+            .disabled(locked || signingIn || link?.locked == true)
             .accessibilityIdentifier("auth.code")
         if channel != nil {
             CheinResendRow(hint: CheinCopy(zh: "没收到？", en: "Didn't get it?").text(lang), remaining: cooldown, isSending: sending) { gate(.send) }
+                .disabled(link?.locked == true)
                 .accessibilityIdentifier("auth.resendCode")
         } else {
             CheinResendRow(hint: CheinCopy(zh: "没收到？", en: "Didn't get it?").text(lang), seconds: resendRound == 0 ? resendWait : 60) { gate(.send) }
@@ -336,15 +362,12 @@ public struct L01SignInForm: View {
 
     @ViewBuilder private var dock: some View {
         if codeStep {
-            CheinCapsuleButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), isLoading: signingIn) { gate(.phone) }
+            CheinCapsuleButton((link == nil ? CheinCopy(zh: "登录", en: "Sign in") : L01PhoneLinkCopy.link).text(lang), isLoading: signingIn) { gate(.phone) }
                 // Reference login@code-error: 登录 dims while the wrong-code message shows (fixture; live errors clear on edit).
                 .disabled(code.wrappedValue.count != 6 || !phoneValid || channel?.phoneEnabled == false || channel?.authenticated == true
-                          || (channel == nil && errorLine != nil))
+                          || (channel == nil && errorLine != nil) || link?.locked == true)
                 .accessibilityIdentifier("auth.signIn")
-            CheinCapsuleButton(CheinCopy(zh: "更换手机号", en: "Change number").text(lang), kind: .secondary) {
-                code.wrappedValue = ""
-                codeStep = false
-            }
+            CheinCapsuleButton(CheinCopy(zh: "更换手机号", en: "Change number").text(lang), kind: .secondary, action: backToNumber)
             .disabled(signingIn)
             .accessibilityIdentifier("auth.changePhone")
         } else {
@@ -353,7 +376,7 @@ public struct L01SignInForm: View {
                     .disabled(!phoneValid || locked || (cooldown > 0 && channel?.sent != true))
                     .accessibilityIdentifier("auth.sendCode")
             }
-            appleButton
+            if link == nil { appleButton }
             if let otherRegion {
                 CheinCapsuleButton(CheinCopy(
                     zh: "用 \(otherRegion.dialCode) 手机号登录",
@@ -362,10 +385,12 @@ public struct L01SignInForm: View {
                     .disabled(locked)
                     .accessibilityIdentifier("auth.otherPhoneCountry")
             }
-            CheinLegalLine(CheinCopy(
-                zh: "继续即表示你同意 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
-                en: "By continuing you agree to the [User Agreement](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"
-            ).text(lang))
+            if link == nil {
+                CheinLegalLine(CheinCopy(
+                    zh: "继续即表示你同意 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
+                    en: "By continuing you agree to the [User Agreement](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"
+                ).text(lang))
+            }
         }
     }
 
@@ -388,6 +413,11 @@ public struct L01SignInForm: View {
             CheinCapsuleButton(CheinCopy(zh: "通过 Apple 登录", en: "Sign in with Apple").text(lang), kind: .secondary, isLoading: appleBusy) { gate(.apple) }
                 .accessibilityIdentifier("auth.apple")
         }
+    }
+
+    private func backToNumber() {
+        code.wrappedValue = ""
+        codeStep = false
     }
 
     /// 获取验证码 first confirms the number on the centred card (FORMS-REVOLUT §3 confirm-before-send).
@@ -421,7 +451,7 @@ public struct L01SignInForm: View {
 
     /// Every sign-in action passes the one-time age question first (K02).
     private func gate(_ action: L01LoginAction) {
-        guard adultConfirmed else {
+        guard adultConfirmed || link != nil else {
             phoneFocus = false
             codeFocus = false
             pendingAction = action

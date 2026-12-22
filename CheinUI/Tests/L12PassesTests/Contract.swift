@@ -1,4 +1,5 @@
 import Testing
+import CheinDesign
 @testable import L12Passes
 
 enum L12PassesContract {
@@ -25,4 +26,13 @@ enum L12PassesContract {
         #expect(page.states.isEmpty == false)
         #expect(page.title.isEmpty == false)
     }
+}
+
+/// Participation support sheet: the phone row shows and copies the operator's published line.
+@Test func supportPhoneRowShowsThePublishedLine() {
+    #expect(L12Copy.supportPhone.zh == "客服电话")
+    #expect(L12Copy.supportNumber.zh == CheinSupportLine.display)
+    #expect(L12Copy.supportNumber.en == CheinSupportLine.display)
+    #expect(L12Data.supportDial == CheinSupportLine.digits)
+    #expect(!L12Copy.callUnavailable.en.isEmpty)
 }

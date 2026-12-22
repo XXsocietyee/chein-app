@@ -4,7 +4,7 @@ import PhotosUI
 import SwiftUI
 
 // studio2-editor · 故事编辑器. The author writes a chapter the way they write a note: a large title, a meta line
-// with a live count, free text with place chips, and blocks (puzzle, choice, dialogue, clue card, image) edited
+// with a live count, free text with place chips, and blocks (gameplay, choice, dialogue, clue card, image) edited
 // in place. Opened from 发布主题's chapter row with `draftID` and `chapterID`.
 // HTML: proto/pages/studio2/zz-studio2-editor.js (phones 1–4 of handoff/ui2-1222/studio2-phones.html #ed).
 
@@ -35,6 +35,7 @@ struct Studio2EditorScreen: View {
     /// Arrival from another page, applied once after the first load.
     @State private var arrived = false
     @State private var scrollTarget: String?
+    @StateObject private var games = Studio2EditorGameList()
 
     init(state: String, params: [String: String] = [:]) {
         self.state = state
@@ -54,6 +55,14 @@ struct Studio2EditorScreen: View {
                 Studio2EditorFlowSheet(onOpen: openChapter, onTestAll: { openPage("studio2-test", chapterID: store.draft.chapters.first?.id) })
                     .environmentObject(store)
                     .environment(\.cheinLang, lang)
+            }
+            .sheet(item: $store.gamePick) { pick in
+                Studio2EditorGamePicker(pick: pick, list: games, onRetry: loadGames, onSignIn: {
+                    store.gamePick = nil
+                    pushed = L18Route("login")
+                }, onDone: { store.pickGame($0, for: pick) })
+                .environment(\.cheinLang, lang)
+                .onAppear(perform: loadGames)
             }
             .l18Push($pushed)
             .environmentObject(store)
@@ -85,7 +94,7 @@ struct Studio2EditorScreen: View {
             .onChange(of: store.saveState) { _, saved in
                 if case .failed = saved {
                     saveFailTick += 1
-                    AccessibilityNotification.Announcement(s2c("没存上", "Not saved").text(lang)).post()
+                    AccessibilityNotification.Announcement(s2c("保存失败", "Save failed").text(lang)).post()
                 }
             }
             .sensoryFeedback(.error, trigger: saveFailTick)
@@ -105,18 +114,16 @@ struct Studio2EditorScreen: View {
             skeleton
         case .signedOut:
             ContentUnavailableView {
-                Label(s2c("登录后写故事", "Sign in to write").text(lang), systemImage: "person.crop.circle")
-            } description: {
-                Text(s2c("草稿按账户存在本机", "Drafts are kept on this device per account").text(lang))
+                Label(s2c("未登录", "Not signed in").text(lang), systemImage: "person.crop.circle")
             } actions: {
                 Button(s2c("登录", "Sign in").text(lang)) { pushed = L18Route("login") }
                     .buttonStyle(.cheinPrimary)
             }
         case .failed:
             ContentUnavailableView {
-                Label(s2c("草稿打不开", "Can’t open the draft").text(lang), systemImage: "exclamationmark.triangle")
+                Label(s2c("无法打开草稿", "Can’t open the draft").text(lang), systemImage: "exclamationmark.triangle")
             } description: {
-                Text(s2c("文件还在本机", "The file is still on this device").text(lang))
+                Text(s2c("文件仍在本机", "The file is still on this device").text(lang))
             } actions: {
                 Button(s2c("重试", "Try again").text(lang)) { load(retry: true) }
                     .buttonStyle(.cheinPrimary)
@@ -204,14 +211,14 @@ struct Studio2EditorScreen: View {
                 .contentTransition(.numericText())
             if case .failed = store.saveState {
                 Button { store.save() } label: {
-                    Label(s2c("没存上 · 重试", "Not saved · Retry").text(lang), systemImage: "exclamationmark.triangle.fill")
+                    Label(s2c("保存失败 · 重试", "Save failed · Retry").text(lang), systemImage: "exclamationmark.triangle.fill")
                         .font(.chein(.caption, weight: .semibold))
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.plain)
             }
             if photoFailed {
-                Label(s2c("图片没存上", "Picture not saved").text(lang), systemImage: "photo")
+                Label(s2c("图片保存失败", "Couldn’t save the picture").text(lang), systemImage: "photo")
                     .font(.chein(.caption))
                     .foregroundStyle(.secondary)
             }
@@ -351,11 +358,29 @@ struct Studio2EditorScreen: View {
                   let target = Studio2EditorArrival.target(kind, in: blocks) {
             Task { @MainActor in
                 scrollTarget = segment(target.block)
+                if kind == .story {
+                    // 改这一章 · story: the caret at the start of the chapter's first text.
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    store.textFocus = Studio2EditorCaret(block: target.block, offset: 0)
+                    return
+                }
                 guard let field = target.field else { return }
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 focus = .field(block: target.block, field: field)
             }
         }
+    }
+
+    /// The 玩法 sheet's two lists for the signed-in account. No source = the failed state; samples only in
+    /// previews and CheinHost.
+    private func loadGames() {
+        let account = CheinData.resolve(Studio2Account.self)
+        var sample: [Studio2GameRef]?
+        #if DEBUG
+        if account == nil, CheinData.samplesAllowed { sample = Studio2EditorGameSample.rows }
+        #endif
+        let id = account?.id() ?? (sample != nil ? "preview" : nil)
+        games.load(account: id, source: CheinData.resolve(Studio2TemplatesData.self), sample: sample)
     }
 
     private func showKeyboard() {
@@ -552,7 +577,7 @@ private struct Studio2EditorFlowRowView: View {
             Label(lang == .en ? "\(place) · \(row.words) characters" : "\(place) · \(row.words) 字", systemImage: "mappin.and.ellipse")
                 .labelStyle(.titleAndIcon)
         } else {
-            Text(s2c("还没选地点 · 未写完", "No place yet · unfinished").text(lang))
+            Text(s2c("未选地点 · 未完成", "No place · Unfinished").text(lang))
         }
     }
 }
@@ -573,7 +598,7 @@ enum Studio2EditorSample {
             Studio2Chapter(id: ids[0], title: "外滩源", place: Studio2Place(name: "外滩源 33 号", latitude: 31.2436, longitude: 121.4905), blocks: [
                 text([("雨停的时候，你在 ", false), ("外滩源 33 号", true), (" 门口捡到一封没有署名的信。", false)]),
                 text([("钟声响过几下，门就开几扇。", false)], .letter),
-                .puzzle(Studio2Puzzle(question: "海关大楼的钟，三点会敲几下？", answers: ["三下", "3"], hints: ["站到马路对面，再数一次。"])),
+                .game(Studio2GameRef(templateID: 101, title: "钟声几下", players: "1–4", minutes: 10)),
                 text([("你抬头看向江边。", false)]),
             ]),
             Studio2Chapter(id: ids[1], title: "钟楼下", place: Studio2Place(name: "海关大楼", latitude: 31.2382, longitude: 121.4908), blocks: [

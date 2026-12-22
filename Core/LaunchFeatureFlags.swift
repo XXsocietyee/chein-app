@@ -21,7 +21,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    // r17-L12 / L25: default-on 完成页「下一条路线」 kill switch.
                                    "finishNextRoute",
                                    // BRIEF-5 city-channel: City Orienteering's own channel (people here, invites, team); off by default.
-                                   "playTogether"]
+                                   "playTogether",
+                                   // chengyin docs/api/account-link.md: phone linking. The server does not send it yet, so it is off.
+                                   AccountPhoneLinkContract.featureFlagKey]
     /// Default-on flags (r17-L12): on unless the server sends an exact JSON `false`
     /// (mini-program `finish-route-recommendation.isEnabled`: `!(features && features.finishNextRoute === false)`).
     public static let defaultOnKeys: Set<String> = ["finishNextRoute"]

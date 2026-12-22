@@ -236,7 +236,7 @@ struct U3ChatPhotosView: View {
             U3ChatPhotosSkeleton()
         case .failed:
             ContentUnavailableView {
-                Label(session.text(CheinCopy(zh: "照片没加载出来", en: "Photos didn't load")), systemImage: "exclamationmark.triangle")
+                Label(session.text(CheinCopy(zh: "加载失败", en: "Couldn't load")), systemImage: "exclamationmark.triangle")
             } actions: {
                 Button(session.text(CheinCopy(zh: "重试", en: "Try again"))) {
                     Task { await store.retry() }
@@ -246,7 +246,7 @@ struct U3ChatPhotosView: View {
         case .empty:
             ContentUnavailableView(session.text(CheinCopy(zh: "还没有照片", en: "No photos yet")), systemImage: "photo.on.rectangle")
         case .unavailable:
-            ContentUnavailableView(session.text(CheinCopy(zh: "照片暂时看不了", en: "Photos aren't available")), systemImage: "photo")
+            ContentUnavailableView(session.text(CheinCopy(zh: "暂时无法查看", en: "Not available")), systemImage: "photo")
         case .loaded:
             grid
         }
@@ -316,7 +316,7 @@ struct U3ChatPhotosView: View {
                 }
             }
             Button { showInChat(item) } label: {
-                Label(session.text(CheinCopy(zh: "在聊天里看", en: "Show in chat")), systemImage: "bubble.left")
+                Label(session.text(CheinCopy(zh: "查看原消息", en: "Show in chat")), systemImage: "bubble.left")
             }
         }
         .onAppear { store.loadMoreIfNeeded(at: item.id) }
@@ -332,9 +332,9 @@ struct U3ChatPhotosView: View {
         } else if store.offline || store.moreFailed {
             footerButton(store.offline
                 ? CheinCopy(zh: "没有网络连接 · 重试", en: "No internet connection · Try again")
-                : CheinCopy(zh: "更早的照片没加载出来 · 重试", en: "Older photos didn't load · Try again"))
+                : CheinCopy(zh: "加载失败 · 重试", en: "Couldn't load · Try again"))
         } else if store.stalled {
-            footerButton(CheinCopy(zh: "继续找更早的照片", en: "Look for older photos"))
+            footerButton(CheinCopy(zh: "更早的照片", en: "Older photos"))
         }
     }
 
