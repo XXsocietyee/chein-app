@@ -321,6 +321,7 @@ struct IMListView: View {
                 })) {
                     L06Label(CheinCopy(zh: "邀约提醒", en: "Invitation alerts"))
                 }
+                .toggleStyle(CheinToggleStyle())
                 .disabled(phase == "alert-unsupported")
                 Button {
                     inviteOpen = true

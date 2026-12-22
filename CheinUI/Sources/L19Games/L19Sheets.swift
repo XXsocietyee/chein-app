@@ -539,7 +539,7 @@ struct L19SheetHost: View {
             }
             Toggle("", isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .labelsHidden()
-                .tint(CheinColor.primaryFill)
+                .toggleStyle(CheinToggleStyle())
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
         .padding(.horizontal, CheinSpace.side)
