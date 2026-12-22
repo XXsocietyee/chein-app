@@ -99,4 +99,20 @@ In the two last ones, a function or type closes with the line after the hunk, so
   cheinui `L19ResilienceTests`.
 - Generated files are only in the commit `chore: 重新生成` (project file, `Localizable.xcstrings`). Strings come from
   `tools/add_r17_port_b_localizations.py`.
+- Round 5, run 51134464431 on `783728bf5` (contains this branch's `8dc97eac9`). Not green for this lane yet, one test class has no result:
+
+  | Job | Result | Tests of this lane |
+  |---|---|---|
+  | core | failed, 2 tests, not B (L23 of lane C, fixed since; `AgePolicy` words, same at the base) | none in the failure list |
+  | cheinui | failed, 3 tests, not B (`RoutingTests` owner, fixed in `df1ff1285`; `lanesNeverBuildARawNavigationStack` and `pageScriptKeepsToItsOwnChannelAndReadsNothingPrivate`: test and source same as at the base) | not in the failure list |
+  | appunit 04 | failed, 17 tests | `ReviewedChinaLaunchCompositionTests` passed |
+  | appunit 01 | **cut off at the 3 h job limit, no log** | **`CheinUsageLiveTests`: no result** |
+  | appunit 02, 03 | failed, 14 and 22 tests | none here |
+
+  The App target compiles. For core and cheinui "none in the failure list" is read from the job log; the result artifacts could not be
+  downloaded from this session. In appunit 02-04 no failing test is of this lane. Most of the ones not in `docs/questify-2026/TEST-TRIAGE.md`
+  or the older triage files are the `ProfileFavorite*` / `ProfileSettingsFavorites*` classes (several report `notConfigured`); this lane
+  does not change that code. The base has no finished run to compare with (51090985913 was cancelled).
+- Needed for `STATUS: done`: a result for `CheinUsageLiveTests`, that is appunit shard 01 finishing (input `shards=01`, on a faster
+  runner or with a longer job limit).
 - One dispatch of the iOS workflow on this branch (run 51108699685) was sent before the note of 16:20 UTC was read. It was cancelled.
