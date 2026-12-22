@@ -43,6 +43,18 @@ public struct JourneyContentService {
         let line = (raw["line"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return line.isEmpty ? nil : line
     }
+    /// r17-L10 #15: same endpoint with optional reaction `event` / `nodeId` / `castId` (server picks the
+    /// line from the topic's Cast lines table, falling back to npc_line_cache). Only call after a server fact.
+    public func companionLine(scope: PlaySessionScope, event: CastMomentEvent? = nil, nodeID: Int? = nil,
+                              castID: String? = nil, token: String) async throws -> CompanionLine? {
+        guard readsEnabled else { throw PlayExperienceError.disabled }
+        guard scope.isValid else { throw APIError.invalidRequest }
+        var query = scope.fields
+        if let event { query["event"] = event.rawValue }
+        if let nodeID, nodeID > 0 { query["nodeId"] = String(nodeID) }
+        if let castID, castID.range(of: "^c_[a-z0-9]{6,12}$", options: .regularExpression) != nil { query["castId"] = castID }
+        return CompanionLine(try await api.request("api/play/companionLine", query: query, capability: .reads, token: token))
+    }
     public func collect(topicID: Int?, egg: JourneyEgg, token: String) async throws {
         guard collectEnabled else { throw PlayExperienceError.disabled }
         var fields = ["eggId": String(egg.id), "content": egg.text]
