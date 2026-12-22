@@ -1568,7 +1568,7 @@ struct ClubDetailPage: View {
                 L08Text(copy: CheinCopy(zh: "成员 · \(memberCount)", en: "Members · \(memberCount)"), style: .subhead, color: CheinPaper.ink2)
                 Spacer(minLength: CheinSpace.side)
                 if role.manage {
-                    Button { session.showShare(shareLine) } label: {
+                    Button { session.showShare(shareLine, friend: friendRequest) } label: {
                         HStack(spacing: CheinRadius.xs / 2) {
                             Text(CheinCopy(zh: "邀请成员", en: "Invite members").text(lang))
                                 .font(.chein(.subhead, weight: .semibold))
@@ -2016,7 +2016,7 @@ struct ClubDetailPage: View {
     private var manageFirstUse: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: 0) {
-                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine) }
+                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine, friend: friendRequest) }
                 quick("ellipsis", L08Strings.settings, access: CheinCopy(zh: "打开俱乐部设置", en: "Open club settings")) { sheet = .settings }
             }
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -2056,7 +2056,7 @@ struct ClubDetailPage: View {
                 title: CheinCopy(zh: "还没有其他成员", en: "No other members yet"),
                 detail: CheinCopy(zh: "把俱乐部分享给朋友，邀请他们加入", en: "Share the club with friends and invite them to join"),
                 primary: CheinCopy(zh: "邀请成员", en: "Invite members"),
-                onPrimary: { session.showShare(shareLine) }
+                onPrimary: { session.showShare(shareLine, friend: friendRequest) }
             )
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
         }
@@ -2096,7 +2096,7 @@ struct ClubDetailPage: View {
                 if perms.code {
                     quick("qrcode", CheinCopy(zh: "出示二维码", en: "Show QR code")) { go("club-group-code", params: clubParams) }
                 }
-                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine) }
+                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine, friend: friendRequest) }
                 if perms.finance {
                     quick("yensign.circle", CheinCopy(zh: "结算", en: "Checkout")) { go("club-settlement", params: clubParams) }
                 }
@@ -2573,6 +2573,12 @@ struct ClubDetailPage: View {
         ScrollView { menu }
             .scrollBounceBehavior(.basedOnSize)
             .background { if case .createTheme = item { sheetFill(item).ignoresSafeArea() } }
+    }
+
+    /// What 发给朋友 sends: the live club with its server id; nil for a sample club.
+    private var friendRequest: CheinSendToChatRequest? {
+        guard let live else { return nil }
+        return L08SendToChat.request(clubID: live.clubID, club: club, picture: coverPath, lang: lang)
     }
 
     private var shareLine: CheinCopy {
