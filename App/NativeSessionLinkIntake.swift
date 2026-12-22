@@ -108,7 +108,11 @@ enum NativeSessionLinkPage {
         case .activity: page = "activity-detail"
         case .club: page = "club-detail"
         case .topic: page = "topic-detail"
-        case .template, .poi, .post, .roamSession: return nil
+        // L2 (wave-1224): a post or template link opens its CheinUI page — L06 post-detail and L17 template-detail
+        // read a numeric `id` live — instead of the old entry landing sheet.
+        case .post: page = "post-detail"
+        case .template: page = "template-detail"
+        case .poi, .roamSession: return nil
         }
         return CheinOpenRequest(page: page, params: ["id": String(target.id)])
     }
