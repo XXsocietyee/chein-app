@@ -82,6 +82,22 @@ import FoundationNetworking
         XCTAssertFalse(upload.abandonFailedUpload())
     }
 
+    func testAnUploadStillRunningIsNotAbandoned() async throws {
+        let writer = WiringWriter(), storage = WiringStorage(), picker = IMFixtureImagePicker(selection: try selection())
+        let (_, upload) = try owners(writer, storage: storage, picker: picker)
+        writer.uploadURL = URL(string: "https://media.example.test/c.jpg")
+        writer.holdUpload = true
+        await upload.selectAfterConsent()
+        let running = Task { @MainActor in await upload.uploadAfterConsent() }
+        for _ in 0..<50 where upload.visibleState != .uploading { await Task.yield() }
+        XCTAssertEqual(upload.visibleState, .uploading)
+        XCTAssertFalse(upload.abandonFailedUpload())
+        writer.releaseUpload()
+        await running.value
+        guard case .uploaded = upload.visibleState else { return XCTFail("uploaded") }
+        XCTAssertFalse(upload.abandonFailedUpload())
+    }
+
     func testARefusedSendFollowedByAnotherSendHoldsNothingToLetGo() async throws {
         let writer = WiringWriter(), storage = WiringStorage(), picker = IMFixtureImagePicker(selection: nil)
         let (owner, _) = try owners(writer, storage: storage, picker: picker)
@@ -109,6 +125,9 @@ import FoundationNetworking
     var failure: Error?
     var uploadURL: URL?
     var uploads = 0
+    var holdUpload = false
+    private var held: CheckedContinuation<Void, Never>?
+    func releaseUpload() { held?.resume(); held = nil; holdUpload = false }
     func perform(_ mutation: IMMutation, expectedIdentity: MessagingReadIdentity) async throws -> IMMutationReceipt {
         mutations.append(mutation)
         if let failure { throw failure }
@@ -116,6 +135,7 @@ import FoundationNetworking
     }
     func upload(_ selection: IMMediaSelection, consent: IMMediaConsent, expectedIdentity: MessagingReadIdentity) async throws -> URL {
         uploads += 1
+        if holdUpload { await withCheckedContinuation { held = $0 } }
         if let uploadURL { return uploadURL }
         throw URLError(.networkConnectionLost)
     }

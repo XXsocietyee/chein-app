@@ -1206,7 +1206,7 @@ struct U3ChannelChatView: View {
     /// A picture send: as `reportLiveSend`, and a line when the picker could not open at all.
     func reportPick(_ result: U3ChatLiveSendResult?) {
         if result == nil, live.pickUnavailable {
-            session.toast(CheinCopy(zh: "现在不能选图片，请稍后再试", en: "Photos can't be chosen right now. Try again later"), haptic: .warning)
+            session.toast(CheinCopy(zh: "现在不能选图片，请稍后再试", en: "Can't choose a photo right now. Try again later"), haptic: .warning)
             return
         }
         reportLiveSend(result)
