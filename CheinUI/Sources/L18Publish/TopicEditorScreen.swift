@@ -4880,8 +4880,8 @@ extension TopicEditorScreen {
         (games.first { $0.title == title } ?? games[0]).cover
     }
 
-    static let face: [Color] = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary]
-    static let paletteColor: [Color] = [CheinColor.sealInk, CheinColor.warning, CheinColor.accent, CheinColor.textSecondary, CheinColor.destructive]
+    static let face: [Color] = [CheinColor.swipePin, CheinColor.swipeMute, CheinPaper.seal, CheinColor.raised, CheinColor.secondaryFill, CheinColor.textTertiary.opacity(0.5)]
+    static let paletteColor: [Color] = [CheinColor.swipePin, CheinColor.warning, CheinColor.accent, CheinColor.textSecondary, CheinPaper.seal]
     static let styleNames: [CheinCopy] = [
         CheinCopy(zh: "星尘", en: "Stardust"),
         CheinCopy(zh: "纸本", en: "Paper"),

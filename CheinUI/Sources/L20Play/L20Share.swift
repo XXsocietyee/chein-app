@@ -84,7 +84,7 @@ struct L20ShareCard: View {
                     .fontDesign(.serif)
                     .foregroundStyle(CheinColor.primaryFill)
                     .frame(width: CheinSpace.hit + 4, height: CheinSpace.hit + 4)
-                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.xs))
                     .rotationEffect(.degrees(-6))
             }
             Spacer(minLength: 0)

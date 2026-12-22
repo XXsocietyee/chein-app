@@ -847,7 +847,7 @@ struct L17TdPoster: View {
                     L17Text(L17Copy("主题", "Theme"), style: .caption, weight: .semibold, color: CheinColor.textPrimary)
                         .padding(.horizontal, L17Metric.tight)
                         .padding(.vertical, 3)
-                        .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.xs))
                     Spacer()
                     L17Text(L17Copy("城瘾 · CITY SEAL", "Chein · CITY SEAL"), style: .caption, weight: .semibold, color: ink.opacity(0.55))
                 }
@@ -859,7 +859,7 @@ struct L17TdPoster: View {
                     .padding(.top, L17Metric.tight)
                 L17Text(sub, style: .footnote, color: ink.opacity(0.7))
                 L17TdPosterRoute()
-                    .stroke(CheinColor.sealInk, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [1, 7]))
+                    .stroke(ink, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [1, 7]))
                     .frame(height: CheinSpace.rowHeight - 2)
                     .padding(.top, L17Metric.tight)
                     .accessibilityHidden(true)
@@ -884,9 +884,9 @@ struct L17TdPoster: View {
                         Text("印")
                             .font(.chein(.title2, weight: .black))
                             .fontDesign(.serif)
-                            .foregroundStyle(CheinColor.sealInk)
+                            .foregroundStyle(ink)
                             .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinSpace.titleToContent + CheinSpace.side)
-                            .overlay(CheinRadius.continuous(CheinRadius.xs).stroke(CheinColor.sealInk, lineWidth: 2))
+                            .overlay(CheinRadius.continuous(CheinRadius.xs).stroke(ink, lineWidth: 2))
                             .rotationEffect(.degrees(-12))
                             .opacity(0.85)
                             .offset(x: 4, y: 4)
@@ -902,7 +902,7 @@ struct L17TdPoster: View {
         .overlay {
             if style == 2 {
                 CheinRadius.continuous(CheinRadius.s)
-                    .stroke(CheinColor.sealInk, lineWidth: 3)
+                    .stroke(ink, lineWidth: 3)
                     .padding(CheinRadius.xs + 2)
             }
         }

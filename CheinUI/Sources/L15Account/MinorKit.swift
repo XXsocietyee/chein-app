@@ -225,8 +225,8 @@ struct MinorAuthList: View {
     var body: some View {
         MinorSectionTitle(title: title)
         MinorCard {
-            MinorLinkRow(symbol: "person.fill", tint: CheinPaper.tileGreen, title: C("姓名", "Name"), sub: C("用于报名", "For sign-up"))
-            MinorLinkRow(symbol: "phone.fill", tint: CheinPaper.tileGreen, title: C("手机号", "Phone number"), sub: C("用于报名", "For sign-up"), divider: true)
+            MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("姓名", "Name"), sub: C("用于报名", "For sign-up"))
+            MinorLinkRow(symbol: "phone.fill", tint: CheinPaper.leadWell, title: C("手机号", "Phone number"), sub: C("用于报名", "For sign-up"), divider: true)
             MinorLinkRow(symbol: "lock.fill", tint: CheinPaper.leadWell, title: C("不包括", "Not included"), sub: C("位置、照片、聊天、付款", "Location, photos, chats, payment"), divider: true)
         }
     }

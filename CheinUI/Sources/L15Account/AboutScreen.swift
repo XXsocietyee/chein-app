@@ -88,13 +88,13 @@ struct AboutScreen: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     AccountGroup(rise: 1) {
-                        AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
-                        AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: privacy)
-                        AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", tint: CheinPaper.discGreen, action: contact)
+                        AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
+                        AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", action: privacy)
+                        AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", action: contact)
                         // The app has no update check of its own, so a real session never claims "up to date".
                         if !isLive {
                             ZStack(alignment: .trailing) {
-                                AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
+                                AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", action: {
                                     guard !checking else { return }
                                     checking = true
                                 })
@@ -106,10 +106,10 @@ struct AboutScreen: View {
                             }
                         }
                         if !isLive || Self.storeReviewURL != nil {
-                            AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: rate)
+                            AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", action: rate)
                         }
                         if let icp = live?.icpFiling {
-                            AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: .gray, action: {
+                            AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, action: {
                                 copyText(icp)
                             })
                         }

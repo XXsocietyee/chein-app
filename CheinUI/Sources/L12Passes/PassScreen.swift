@@ -240,9 +240,9 @@ struct MarketPassScreen: View {
 
     /// `inl`: the one-line state notice under the hero (unavailable / requote / checkout).
     private var notice: L12Notice? {
-        if live == "unavailable" { return L12Notice(symbol: "lock", tint: CheinPaper.ink3, text: unavailableLine) }
-        if live == "requote" { return L12Notice(symbol: "exclamationmark.triangle", tint: CheinPaper.warn, text: L12Copy.quoteDown) }
-        if live == "checkout" { return L12Notice(symbol: "ticket", tint: CheinPaper.accent, text: L12Copy.buyDuringSignup) }
+        if live == "unavailable" { return L12Notice(symbol: "lock", tint: CheinPaper.leadWell, text: unavailableLine) }
+        if live == "requote" { return L12Notice(symbol: "exclamationmark.triangle", tint: CheinPaper.leadWell, text: L12Copy.quoteDown) }
+        if live == "checkout" { return L12Notice(symbol: "ticket", tint: CheinPaper.leadWell, text: L12Copy.buyDuringSignup) }
         return nil
     }
 

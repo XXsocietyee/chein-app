@@ -253,7 +253,7 @@ struct ParticipationDetailScreen: View {
                 .accessibilityHint(L12Copy.openSource.text(lang))
                 if live == "modify" {
                     L12PaperList {
-                        CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.coral), title: L12Copy.needsChanges.text(lang),
+                        CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.leadWell), title: L12Copy.needsChanges.text(lang),
                                         sub: L12Copy.hostSentBack.text(lang), chevron: false)
                     }
                     .padding(.top, 24)
@@ -280,7 +280,7 @@ struct ParticipationDetailScreen: View {
                     }
                     if live == "entry-error" {
                         L12PaperList {
-                            CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.coral), title: L12Copy.entryUnavailable.text(lang),
+                            CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.leadWell), title: L12Copy.entryUnavailable.text(lang),
                                             chevron: false)
                         }
                         .padding(.top, 10)
@@ -323,7 +323,7 @@ struct ParticipationDetailScreen: View {
                 .padding(.vertical, 12)
             }
             L12PaperList {
-                CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.gold), title: L12Copy.xmasGift.text(lang),
+                CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.leadWell), title: L12Copy.xmasGift.text(lang),
                                 sub: L12Copy.xmasGiftSub.text(lang), chevron: false)
             }
             .padding(.top, 10)

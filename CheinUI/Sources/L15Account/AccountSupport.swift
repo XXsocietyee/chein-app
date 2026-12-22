@@ -622,9 +622,9 @@ private struct AccountSheetLevel: View {
 /// Prototype colours with no CheinDesign token.
 enum AccountTint {
     /// proto --purple #7B5BD6: the 2 pt ring around a user-profile photo.
-    static let ring = Color(red: 123 / 255, green: 91 / 255, blue: 214 / 255)
+    static let ring = CheinColor.textPrimary
     /// proto .member-ptop img background #F5D9A8 behind transparent avatars.
-    static let photoGround = Color(red: 245 / 255, green: 217 / 255, blue: 168 / 255)
+    static let photoGround = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
 }
 
 struct AccountIconButton: View {

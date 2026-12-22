@@ -4,7 +4,7 @@ import SwiftUI
 
 // Token stand-ins, called out for the lane:
 // Outside the Explore note, purple, orient orange, monopoly red and roam teal use accent, warning, destructive, success.
-// Stamp red #C8102E uses sealInk. Gold medal uses warning.
+// Stamps use the grey CheinPaper.seal (U10, no red). Gold medal uses warning.
 // Gaps of 6–14 use cardGap. Gameplay cards use the 22pt card radius.
 // Seal hold is 0.6s (prototype). CheinDesign has springs, not a duration token.
 // Foil tear and the large-title glide use CheinMotion.pop / push.
@@ -536,7 +536,7 @@ struct SealHold: View {
             .overlay {
                 Capsule()
                     .trim(from: 0, to: progress)
-                    .stroke(CheinColor.sealInk, lineWidth: CheinRadius.xs)
+                    .stroke(CheinColor.primaryText, lineWidth: CheinRadius.xs)
             }
             .scaleEffect(holding ? 0.97 : 1)
             .animation(CheinMotion.press, value: holding)
@@ -1270,7 +1270,7 @@ struct SealCeremony: View {
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.primaryFill)
                     .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
-                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
+                    .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.l))
                     .scaleEffect(landed || reduce ? 1 : 1.4)
                     .rotationEffect(.degrees(landed || reduce ? -2 : -8))
                     .animation(CheinMotion.pop, value: landed)
@@ -1546,7 +1546,7 @@ struct PosterSheet: View {
                     Spacer(minLength: 0)
                     Text("印")
                         .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.sealInk)
+                        .foregroundStyle(session.posterStyle == 1 ? CheinColor.textPrimary : CheinColor.primaryText)
                         .accessibilityLabel(Text("印"))
                 }
             }
@@ -1555,7 +1555,7 @@ struct PosterSheet: View {
             .background(session.posterStyle == 1 ? CheinColor.ground : CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
             .overlay {
                 if session.posterStyle == 2 {
-                    CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.sealInk, lineWidth: CheinRadius.xs)
+                    CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.primaryText, lineWidth: CheinRadius.xs)
                 }
             }
             HStack(spacing: CheinSpace.cardGap) {

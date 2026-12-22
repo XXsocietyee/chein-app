@@ -243,7 +243,7 @@ struct L13ODTimeline: View {
             case .current:
                 // `.c7-tn.run`: a filled mark with a 12 pt spinner ring. The prototype's fill is system blue (#0A84FF),
                 // which the standard bans (§2.1); the in-progress tone is the warning token, as the status dot.
-                Circle().fill(CheinColor.warning)
+                Circle().fill(CheinPaper.seal)
                 L13ODSpinner()
             case .todo:
                 // `.c7-tn`: the raised fill, no ring.

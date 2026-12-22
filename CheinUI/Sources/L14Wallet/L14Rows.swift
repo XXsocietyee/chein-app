@@ -98,7 +98,7 @@ struct L14Lead: Equatable {
     }
 
     /// `ta-wechat` in WeChat green.
-    static let weChat = L14Lead(symbol: "bubble.left.and.bubble.right.fill", tint: CheinPaper.discGreen)
+    static let weChat = L14Lead(symbol: "bubble.left.and.bubble.right.fill", tint: CheinColor.textPrimary)
 }
 
 /// `.r2-lead.ic`: 40 pt well, 12 pt corners, tint at 16 % with a 13 pt symbol in the tint.

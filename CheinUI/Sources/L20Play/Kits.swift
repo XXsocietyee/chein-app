@@ -1675,7 +1675,7 @@ struct ReactionKit: View {
     /// idle / shown = grey, waiting = red, go = green (`.gameplay-react` / `.wait` / `.go`).
     private var pad: Color {
         switch phase {
-        case "wait": return CheinColor.sealInk
+        case "wait": return CheinColor.textTertiary
         case "go": return CheinColor.success
         default: return CheinColor.secondaryFill
         }
@@ -1975,8 +1975,8 @@ struct CompassKit: View {
                 .rotationEffect(.degrees(-(facing ?? 0)))
                 .animation(reduce || !manual ? nil : CheinMotion.pop, value: manualHeading)
                 VStack(spacing: 0) {
-                    Rectangle().fill(CheinColor.sealInk)
                     Rectangle().fill(CheinColor.textPrimary)
+                    Rectangle().fill(CheinColor.textTertiary)
                 }
                 .frame(width: CheinRadius.xs / 2, height: PlayMeasure.tile / 2 - CheinSpace.side + CheinRadius.xs)
                 .clipShape(Capsule())

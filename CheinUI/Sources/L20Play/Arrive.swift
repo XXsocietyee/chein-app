@@ -239,7 +239,7 @@ struct ArrivalMap: View {
                     .font(.chein(.footnote, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                    .background(CheinColor.sealInk, in: Circle())
+                    .background(CheinPaper.seal, in: Circle())
                 Txt(Arrivals.station, style: .caption, weight: .semibold)
             }
             GeometryReader { geo in
