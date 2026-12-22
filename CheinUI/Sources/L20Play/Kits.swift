@@ -253,6 +253,7 @@ struct KitHead: View {
 }
 
 /// `GP.kitVerdict`: centred mark (green ✓ / red ✗), title, body, reward pills, 继续 or 重新作答.
+/// `onward`: a miss with no tries left still offers 继续 (no reward), so the player is never stuck.
 /// Pops in with the spring; a pass plays the light kit haptic.
 struct KitVerdict: View {
     let ok: Bool
@@ -266,6 +267,7 @@ struct KitVerdict: View {
     var showMark: Bool = true
     var nextTitle: String = "继续"
     var retry: (() -> Void)?
+    var onward: Bool = false
     let onContinue: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var landed = 0
@@ -295,7 +297,7 @@ struct KitVerdict: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            if ok {
+            if ok || onward {
                 PButton(nextTitle, haptic: .light, action: onContinue)
                     .padding(.top, CheinSpace.cardGap / 2)
             } else if let retry {
@@ -1691,7 +1693,11 @@ struct StopwatchKit: View {
             }
             Txt("容差 ±0.20 秒 · 还能停 \(left) 次", en: "Within ±0.20 s · \(left) stops left", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
-            PButton(running ? "停" : (tried ? "再来" : "开始"), enabled: running || left > 0, reason: left == 0 && !running ? "次数用完了" : nil, haptic: .rigid) { toggle() }
+            // One retry control at a time: 开始 / 停 / 再来 while no result shows, then only the result's own action.
+            let control = KitRetry.control(result: verdict?.0, triesLeft: left)
+            if control == .main {
+                PButton(running ? "停" : (tried ? "再来" : "开始"), enabled: running || left > 0, reason: left == 0 && !running ? "次数用完了" : nil, haptic: .rigid) { toggle() }
+            }
             if let verdict {
                 KitVerdict(
                     ok: verdict.0,
@@ -1699,7 +1705,8 @@ struct StopwatchKit: View {
                     titleEn: verdict.0 ? nil : "Off by \(verdict.3) s",
                     bodyText: verdict.2,
                     bodyEn: verdict.0 ? "\(verdict.3) s" : nil,
-                    retry: left > 0 ? { self.verdict = nil } : nil,
+                    retry: control == .verdict ? { self.verdict = nil } : nil,
+                    onward: control == .onward,
                     onContinue: onContinue
                 )
                 .id(left)
@@ -1739,9 +1746,11 @@ struct CountdownKit: View {
 
     private func left(at date: Date) -> Int {
         guard let startedAt, verdict == nil else { return frozen }
-        let ticks = Int(date.timeIntervalSince(startedAt) / Self.step)
-        return max(0, 60 - ticks * 3)
+        return KitCountdown.left(elapsed: date.timeIntervalSince(startedAt), step: Self.step)
     }
+
+    /// 找到一个 counts only while the countdown runs (not before 开始, not after the result).
+    private var canFind: Bool { KitCountdown.counts(started: startedAt != nil, finished: verdict != nil) }
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
@@ -1753,23 +1762,23 @@ struct CountdownKit: View {
                     .contentTransition(.numericText(countsDown: true))
                     .animation(CheinMotion.glass, value: value)
             }
-            VStack(spacing: CheinSpace.cardGap / 2) {
-                PButton("找到一个 (\(found)/3)", en: "Found one (\(found)/3)", kind: .secondary, enabled: verdict == nil, haptic: .light) {
-                    found += 1
-                    if found >= 3 { finish(ok: true) }
+            let control = KitRetry.control(result: verdict?.0, triesLeft: nil)
+            if control == .main {
+                VStack(spacing: CheinSpace.cardGap / 2) {
+                    PButton("找到一个 (\(found)/3)", en: "Found one (\(found)/3)", kind: .secondary, enabled: canFind, reason: canFind ? nil : "先点开始", haptic: .light) { findOne() }
+                    PButton("开始", enabled: !running, reason: running ? "倒计时进行中" : nil) {
+                        startedAt = Date()
+                    }
                 }
-                PButton("开始", enabled: !running && verdict == nil, reason: running ? "倒计时进行中" : nil) {
-                    startedAt = Date()
-                }
+                .padding(.top, CheinSpace.cardGap / 4)
             }
-            .padding(.top, CheinSpace.cardGap / 4)
             if let verdict {
                 KitVerdict(
                     ok: verdict.0,
                     title: verdict.1,
                     bodyText: verdict.2,
                     bodyEn: verdict.0 ? "\(frozen) s left" : "Found \(found) / 3",
-                    retry: verdict.0 ? nil : { startedAt = nil; frozen = 60; found = 0; self.verdict = nil },
+                    retry: control == .verdict ? { startedAt = nil; frozen = KitCountdown.start; found = 0; self.verdict = nil } : nil,
                     onContinue: onContinue
                 )
             }
@@ -1783,6 +1792,12 @@ struct CountdownKit: View {
             guard !Task.isCancelled, self.startedAt == startedAt, verdict == nil else { return }
             finish(ok: false)
         }
+    }
+
+    private func findOne() {
+        guard canFind else { return }
+        found += 1
+        if found >= 3 { finish(ok: true) }
     }
 
     private func finish(ok: Bool) {
@@ -1962,7 +1977,9 @@ struct CompassKit: View {
                 }
             } else {
                 Txt("转动手机 · 注意脚下和车辆", style: .footnote, role: .secondary, align: .center).frame(maxWidth: .infinity)
-                PButton(started ? (live ? "转向红色指针" : "再转一点") : "开始", en: started ? (live ? "Turn toward the red needle" : nil) : nil, enabled: !done && !(started && live), haptic: .rigid) { tap() }
+                if !done {
+                    PButton(started ? (live ? "转向红色指针" : "再转一点") : "开始", en: started ? (live ? "Turn toward the red needle" : nil) : nil, enabled: !(started && live), haptic: .rigid) { tap() }
+                }
             }
             if done {
                 KitVerdict(ok: true, title: "已对准", bodyText: "你已经对准过这个方向了", onContinue: onContinue)
@@ -2090,11 +2107,13 @@ struct D20Kit: View {
             Flow(spacing: CheinRadius.xs) {
                 ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
                     CheinChip(L20Copy.s(level.0).text(lang), isOn: picked == index) {
+                        guard verdict?.0 != true, !rolling else { return }
                         picked = index
                         verdict = nil
                     }
                 }
             }
+            .disabled(verdict?.0 == true)
             let lost = verdict?.0 == false
             ZStack {
                 if lost {
@@ -2116,9 +2135,12 @@ struct D20Kit: View {
             .padding(.vertical, CheinSpace.cardGap)
             .accessibilityLabel(Text(roll.map(String.init) ?? "20"))
             .cheinHaptic(verdict?.0 == false ? .warning : .heavy, trigger: landed)
-            PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
+            let control = KitRetry.control(result: verdict?.0, triesLeft: nil)
+            if control == .main {
+                PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
+            }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: detailEn, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: detailEn, retry: control == .verdict ? { self.verdict = nil } : nil, onContinue: onContinue)
                     .id(roll ?? 0)
             }
         }
@@ -2354,6 +2376,39 @@ struct CoinKit: View {
             flipping = false
             landed += 1
         }
+    }
+}
+
+// MARK: - Kit rules (pure, tested in L20PlayTests/KitRulesTests)
+
+/// Which retry control a kit shows: the kit's own start / roll button, 重新作答 on a missed result, 继续 on a miss
+/// with no tries left, or nothing but 继续 after a win. Only one of them is on screen at a time.
+enum KitRetry: Equatable {
+    case main
+    case verdict
+    case onward
+    case finished
+
+    /// `result`: nil while no result is shown, true for a win. `triesLeft`: nil when the kit has no limit.
+    static func control(result: Bool?, triesLeft: Int?) -> KitRetry {
+        guard let result else { return .main }
+        if result { return .finished }
+        if let triesLeft, triesLeft <= 0 { return .onward }
+        return .verdict
+    }
+}
+
+/// 倒计时: 60 → 0 in 3-second steps every `step` seconds; 找到一个 only counts while the countdown runs.
+enum KitCountdown {
+    static let start = 60
+
+    static func left(elapsed: TimeInterval, step: TimeInterval) -> Int {
+        guard elapsed > 0, step > 0 else { return start }
+        return max(0, start - Int(elapsed / step) * 3)
+    }
+
+    static func counts(started: Bool, finished: Bool) -> Bool {
+        started && !finished
     }
 }
 

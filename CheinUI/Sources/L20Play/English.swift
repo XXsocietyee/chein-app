@@ -58,6 +58,8 @@ enum L20EN {
         "已返回": "Went back",
         "已记在你的收藏里": "Saved to your collection",
         "先选一个选项": "Pick an option first",
+        // QA r17 play kits: 偏好题组 answers per question, D20 title without a fixed DC, 倒计时, 计步挑战.
+        "先点开始": "Tap Start first",
         // play-proof pass seal title (`P.sealHold` title; not in proto/i18n.js).
         "门牌上的年份": "The year on the door plate",
         "先写下答案": "Write an answer first",
