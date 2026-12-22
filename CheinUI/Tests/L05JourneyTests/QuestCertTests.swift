@@ -89,12 +89,15 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(QuestCertRules.canonicalToken(goodToken))
     #expect(!QuestCertRules.canonicalToken(goodToken + "A"))
     #expect(!QuestCertRules.canonicalToken(String(repeating: "A", count: 42) + "B")) // non-canonical last character
-    let url = try #require(QuestCertRules.link(origin: try #require(URL(string: "https://example.invalid/c")), token: goodToken))
+    let origin = try #require(URL(string: "https://example.invalid/c"))
+    let plainHTTP = try #require(URL(string: "http://example.invalid/c"))
+    let withQuery = try #require(URL(string: "https://example.invalid/c?a=1"))
+    let url = try #require(QuestCertRules.link(origin: origin, token: goodToken))
     #expect(url.fragment == goodToken)
     #expect(url.query == nil)
     #expect(!url.path.contains(goodToken))
-    #expect(QuestCertRules.link(origin: try #require(URL(string: "http://example.invalid/c")), token: goodToken) == nil)
-    #expect(QuestCertRules.link(origin: try #require(URL(string: "https://example.invalid/c?a=1")), token: goodToken) == nil)
+    #expect(QuestCertRules.link(origin: plainHTTP, token: goodToken) == nil)
+    #expect(QuestCertRules.link(origin: withQuery, token: goodToken) == nil)
 }
 
 @MainActor @Test func questCertRevokeThenNewLink() async throws {

@@ -166,7 +166,7 @@ struct L06ChatView: View {
 
     func name(_ id: String) -> CheinCopy {
         if live.isOn { return U3ChatLiveNames.display(id) }
-        switch id {
+        return switch id {
         case "me": CheinCopy(zh: "我", en: "Me")
         case "you": CheinCopy(zh: "阿柚", en: "A-You")
         default: L06People.name(id)

@@ -266,6 +266,7 @@ private func sh(_ text: String) -> Date {
 
 // MARK: the club-loop layer of batch 10
 
+@MainActor
 @Test func loopOutcomesMapToAnswers() {
     let at = Date(timeIntervalSince1970: 1_798_197_120)
     func stamp(at: Date?, count: Int?) -> L08CheckinStamp {
@@ -296,6 +297,7 @@ private func say(_ answer: ClubArrivalAnswer) -> ClubArrivalWords {
     ClubArrivalWords.of(answer, place: CheinCopy(zh: "外白渡桥北堍", en: "Garden Bridge"), startLine: CheinCopy(zh: "", en: ""), zone: shanghaiZone)
 }
 
+@MainActor
 @Test func tooFarWithoutADistanceInventsNone() {
     let copy = CheinCopy(zh: "", en: "")
     #expect(ClubArrivalLoop.answer(.tooFar(distanceM: nil, message: copy)) == .tooFar(metres: nil))
