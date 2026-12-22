@@ -62,3 +62,13 @@ L33 的一处接线差异：读回失败时保留的是提交**之前**的读数
 - `stardust.white` 弱字由 `#575E6C` 改 `#515764`（原值在控件底上 4.10:1），`testPrototypePaletteValues` 里的期望值随之更新。
 - `fastlane/metadata/review_information/notes.txt` 仍是旧审核说明（同样提到「Finish from home」），没改，提交前要用 `r17-launch.md` §7 替换。
 - `chore: 重新生成` 只含 `project.pbxproj`，可以丢掉重生成。
+
+## 5. 合并提示（与 B、C 的冲突）
+
+- **B**：`CheinDataL19GamesLive.swift`、`L19GamesData.swift`、`PlayExperienceView.swift`、`Resilience.swift` 都是两边各加各的，两段都留（`L19PlayRead` 的 init 里 `offline` 在 `playUntil` / `inGrace` 之前，调用处同序；`PlayLastGoodReadBanner` 与 `HintReadyPulse` 是两个独立的修饰器，各补全自己的结尾）。
+- **C**：L16 / L21 的 `offlineCached`（磁盘离线副本）与本车道的 `showsLastGoodRead`（本次会话内存里的上次读数）可以并存：断网时先用 C 的副本，没有副本才轮到本车道。
+  - `PlayExperienceCoordinator.load()`：两个标志都清；`catch` 里保持 C 的 `showCachedNodes … return` 在前，本车道那段在 `showCachedStory` 之后（自动合并就是这个顺序）。
+  - `CheinDataL19GamesLive.swift`：三处都写成「任一为真」——`offline: runtime.showsLastGoodRead || runtime.offlineCached`；`canSubmit` 两者都为假才放行；`ready()` 里 `offlineCached` 也触发重读，重读后任一为真就返回 nil；读回失败时任一为真就 `.pending`。
+  - `L19PlayRead.offline` 只留一个字段。
+  - `L19LivePlay.swift`：离线横幅只留一条，**要带「重试」**（`checkAgain`，只读不重发）；C 的 `L19RunCopy.offline` 与本车道的 `L19LiveCopy.offline` 任选其一。
+
