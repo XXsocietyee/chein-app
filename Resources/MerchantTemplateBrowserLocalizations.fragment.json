@@ -22,13 +22,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "%1$lld templates loaded; server total unavailable"
+          "value": "%1$lld templates loaded; total unknown"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "已加载 %1$lld 个玩法，服务端总数未知"
+          "value": "已加载 %1$lld 个玩法，总数未知"
         }
       }
     }
