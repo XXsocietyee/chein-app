@@ -331,7 +331,9 @@ import L05Journey
         switch PlayerJourneyProjection.report(envelope, scope: run, surface: .report) {
         case .ready(let report):
             let share = PlayerJourneyShare.url(report: report, scope: run, source: source, token: token)
-            return .loaded(Self.head(report, account: account, shareURL: share))
+            // The finish time behind `dateLabel` (Beijing-day text), so the page can show it in its own language.
+            let finishedAt = PostGameRunReport.decode(envelope.dataJSON)?.completedAt
+            return .loaded(Self.head(report, account: account, shareURL: share, finishedAt: finishedAt))
         case .auth:
             return .failed(message: JourneyReportFailure.signedOut.rawValue)
         case .missing:
@@ -345,7 +347,7 @@ import L05Journey
         }
     }
 
-    static func head(_ report: JourneyReport, account: String, shareURL: URL?) -> JourneyReportLive {
+    static func head(_ report: JourneyReport, account: String, shareURL: URL?, finishedAt: Date? = nil) -> JourneyReportLive {
         let result: JourneyReportLive.Result?
         switch report.result {
         case .legitimate: result = .cleared
@@ -366,7 +368,8 @@ import L05Journey
             account: account, legacy: report.legacy, result: result, finished: report.finished, inProgress: report.inProgress,
             dateText: report.dateLabel, nodesText: report.nodesText, elapsedText: report.elapsedText,
             score: report.score, rank: report.rank, penaltyText: report.penaltyText, backpackItems: report.rewardItems,
-            runID: report.runID, activityID: report.activityID, topicID: report.topicID, nodes: nodes, shareURL: shareURL
+            runID: report.runID, activityID: report.activityID, topicID: report.topicID, nodes: nodes, shareURL: shareURL,
+            finishedAt: finishedAt
         )
     }
 

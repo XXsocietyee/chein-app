@@ -669,7 +669,7 @@ struct JourneyReportPage: View {
 
     /// Date · place, plus the walked distance only when the run saved a track and the server sent its length.
     private func subtitle(_ hero: JourneyReportPath?) -> CheinCopy {
-        let base: CheinCopy = isLive ? (JourneyReportLiveMapping.copy(report?.dateText) ?? CheinCopy(zh: "", en: "")) : L05ReportData.event
+        let base: CheinCopy = isLive ? (report.flatMap { JourneyReportLiveMapping.date($0) } ?? CheinCopy(zh: "", en: "")) : L05ReportData.event
         guard hero?.source == .track, !inProgress, let meters = shownRoute?.walkedMeters else { return base }
         let km = String(format: "%.2f", meters / 1000)
         let join = base.zh.isEmpty ? "" : " · "
