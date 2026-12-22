@@ -420,3 +420,32 @@ private let people = [
     await stranger.load()
     #expect(stranger.outbox.isEmpty)
 }
+
+@Test @MainActor func leadGroupChangesStayWithTheAccountThePageLoadedWith() async {
+    let eventID = Int.random(in: 1_000_000...9_000_000)
+    defer {
+        UserDefaults.standard.removeObject(forKey: LeadGroupOutboxStore.key(account: "41", eventID: eventID))
+        UserDefaults.standard.removeObject(forKey: LeadGroupOutboxStore.key(account: "42", eventID: eventID))
+    }
+    let source = LeadGroupSlowSource()
+    source.account = "41"
+    source.holds = false
+    source.offlineSends = 100
+    let store = LeadGroupStore(source: source, eventID: eventID, fixedNow: nil)
+    await store.load()
+    store.toggle(people[2])
+    await settle { !store.isFlushing && store.offline }
+    #expect(LeadGroupOutboxStore.read(account: "41", eventID: eventID).count == 1)
+
+    // Another account signs in while the page is still open.
+    source.account = "42"
+    let sendsBefore = source.sentIDs.count
+    store.toggle(people[3])
+    await settle { !store.isFlushing }
+    #expect(!store.accountUnchanged)
+    // Not filed under the new account, and the first account's file is not overwritten.
+    #expect(LeadGroupOutboxStore.read(account: "42", eventID: eventID).isEmpty)
+    #expect(LeadGroupOutboxStore.read(account: "41", eventID: eventID).count == 1)
+    // Nor sent under the new account.
+    #expect(source.sentIDs.count == sendsBefore)
+}

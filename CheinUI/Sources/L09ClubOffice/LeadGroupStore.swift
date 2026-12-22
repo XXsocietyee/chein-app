@@ -36,6 +36,7 @@ import SwiftUI
     private let source: LeadGroupSource?
     private var flushing = false
     private var reading = false
+    private var loadedAccount: String?
     /// The id of a stop / resume not yet confirmed: a retry sends the same message.
     private var stopID: String?
     private var resumeID: String?
@@ -115,7 +116,12 @@ import SwiftUI
             if first { phase = .failed }
         case .loaded(let value):
             evening = value
-            if first, !isSample { outbox = LeadGroupOutboxStore.read(account: source.leadGroupAccountID, eventID: id) }
+            if first {
+                // The account the page belongs to, kept from its first read: if a different account signs in while the
+                // page is open, this page's changes are neither filed nor sent under it.
+                loadedAccount = source.leadGroupAccountID
+                if !isSample { outbox = LeadGroupOutboxStore.read(account: loadedAccount, eventID: id) }
+            }
             // What the server confirmed, then what the leader changed since and the server has not taken yet.
             var next = LeadGroupRoll(people: value.people, here: value.here)
             var checked = min(max(0, value.done), value.steps.count)
@@ -196,7 +202,7 @@ import SwiftUI
     }
 
     func flush() async {
-        guard !flushing, !reading, let source, let id = eventID ?? (isSample ? 1 : nil) else { return }
+        guard !flushing, !reading, accountUnchanged, let source, let id = eventID ?? (isSample ? 1 : nil) else { return }
         flushing = true
         defer { flushing = false }
         // Changes made while a round was on the way wait behind it, then go in the next round.
@@ -227,9 +233,12 @@ import SwiftUI
     }
 
     private func save() {
-        guard let id = eventID, !isSample else { return }
-        LeadGroupOutboxStore.write(outbox, account: source?.leadGroupAccountID, eventID: id)
+        guard let id = eventID, !isSample, accountUnchanged else { return }
+        LeadGroupOutboxStore.write(outbox, account: loadedAccount, eventID: id)
     }
+
+    /// The signed-in account is still the one the page loaded with.
+    var accountUnchanged: Bool { source?.leadGroupAccountID == loadedAccount }
 
     // MARK: stop first
 
