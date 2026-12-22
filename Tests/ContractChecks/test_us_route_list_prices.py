@@ -56,6 +56,13 @@ class UsRouteListPrices(unittest.TestCase):
         self.assertIn('if CheinRoutePrice.shows(item.price) {', after(page, 'private func liveTicketRow('))
         self.assertIn('hidesPrices || !CheinRoutePrice.shows(topic.price) ? []', after(page, 'static func departNotes(', 260))
 
+    def test_notes_of_the_older_route_page(self):
+        page = read('App/TopicDetailView.swift')
+        self.assertIn('.filter(Self.showsDepartItem))', after(page, 'TopicDepartSection(items: ', 160))
+        rule = after(page, 'private static func showsDepartItem(', 200)
+        self.assertIn('guard case .price(_, let amount, _, _) = item else { return true }', rule)
+        self.assertIn('return CheinRoutePrice.shows(amount)', rule)
+
     def test_older_topic_list(self):
         page = read('App/TopicBrowserView.swift')
         self.assertIn('if CheinRoutePrice.shows(item.minimumAmount ?? 0) {', after(page, '@ViewBuilder private func priceRow(', 120))

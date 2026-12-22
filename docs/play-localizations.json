@@ -107,7 +107,7 @@
   {
     "key": "play.completed.detail",
     "en": "This journey is complete.",
-    "zh-Hans": "服务端已确认本次游玩完成。"
+    "zh-Hans": "本次游玩已完成。"
   },
   {
     "key": "play.completionMode",

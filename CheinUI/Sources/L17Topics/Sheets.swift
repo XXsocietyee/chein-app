@@ -485,9 +485,15 @@ enum L17Face: Identifiable, Equatable {
     }
 
     var full: Bool {
-        if case .item(let item) = self { return item.isFull }
-        return true
+        switch self {
+        case .item(let item): item.isFull
+        case .history: false
+        case .textSize: true
+        }
     }
+
+    /// The run history shows the system's sheet material, as approved; the other sheets have the page colour.
+    var ground: Color { self == .history ? .clear : CheinColor.ground }
 }
 
 struct L17StageModel: Equatable {
@@ -622,7 +628,7 @@ private struct L17StageLevel: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .background(CheinColor.ground)
+                    .background(face.ground)
                     .overlay { L17StageLevel(session: $session, depth: depth + 1) }
                 }
                 .id(face.id)

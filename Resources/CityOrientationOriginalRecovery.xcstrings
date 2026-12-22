@@ -28,7 +28,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成"
+            "value": "答案已通过"
           }
         }
       }
@@ -44,7 +44,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求未通过"
+            "value": "答案未通过"
           }
         }
       }
@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在核对原回执"
+            "value": "正在核对上次的答案…"
           }
         }
       }
@@ -76,7 +76,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已保留，等待该原局的回执读取权限。"
+            "value": "答案已保存，暂时无法查看本局结果。"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t confirm your answer yet. Check again; it won’t be sent twice."
+            "value": "We couldn’t confirm your answer yet. Check again; it won’t be submitted twice."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果仍待确认。仅查询原回执，不重新提交。"
+            "value": "答案结果待确认。可以再次查看，不会重复提交。"
           }
         }
       }
@@ -102,13 +102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your answer can’t be checked on this device right now. It won’t be sent again."
+            "value": "Your answer can’t be checked on this device right now. Your submitted answer won’t be replaced."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安全存储暂不可用，原请求不会被替换。"
+            "value": "本机暂时无法核对答案，已提交的答案不会被替换。"
           }
         }
       }
@@ -124,7 +124,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已核对原回执"
+            "value": "答案已核对"
           }
         }
       }
@@ -140,7 +140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求恢复未就绪"
+            "value": "暂时无法核对答案"
           }
         }
       }
@@ -156,7 +156,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原回执"
+            "value": "查看答案结果"
           }
         }
       }

@@ -937,37 +937,21 @@ struct L03UndoBar: View {
     }
 }
 
-private struct L03SheetHeightKey: EnvironmentKey {
-    static var defaultValue: Binding<CGFloat?>? { nil }
-}
-
-extension EnvironmentValues {
-    /// Where a sheet's body reports how tall it is (`L03SheetHost`).
-    var l03SheetHeight: Binding<CGFloat?>? {
-        get { self[L03SheetHeightKey.self] }
-        set { self[L03SheetHeightKey.self] = newValue }
-    }
-}
-
-/// One L03 sheet: the navigation container at the kit's height. A body with a known height (`l03SheetBody`) makes a
-/// medium sheet exactly that tall.
+/// One L03 sheet: the navigation container at the kit's height. A short body (`l03SheetBody`) makes a medium sheet
+/// exactly as tall as its content.
 struct L03SheetHost<Content: View>: View {
     let tall: Bool
     @ViewBuilder var content: () -> Content
-    @State private var height: CGFloat? = nil
 
     var body: some View {
         L03SheetNav(content: content)
-            .environment(\.l03SheetHeight, $height)
-            .cheinPresentation(tall ? .tall : .medium, contentHeight: tall ? nil : height)
+            .cheinPresentation(tall ? .tall : .medium)
     }
 }
 
-/// The bar of an L03 sheet: title in the middle, the system Close leading, or Done trailing for pickers whose primary
-/// action closes (UI-STANDARD §4.2). The sheet colour fills the whole sheet, so no strip of glass stays around the content.
-private struct L03SheetBar: ViewModifier {
+/// The bar of an L03 picker whose primary action closes: title in the middle, Done trailing (UI-STANDARD §4.2).
+private struct L03SheetDoneBar: ViewModifier {
     let title: String
-    let done: Bool
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -976,89 +960,36 @@ private struct L03SheetBar: ViewModifier {
             .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(title)
             .toolbar {
-                if done {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(action: close) {
-                            Text(L03Text.done.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(l03ConfirmInk)
-                        }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(action: close) {
+                        Text(L03Text.done.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(l03ConfirmInk)
                     }
-                } else {
-                    ToolbarItem(placement: .cancellationAction) { closeButton }
                 }
             }
-    }
-
-    @ViewBuilder private var closeButton: some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            Button(role: .close, action: close)
-        } else {
-            Button(CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
-                .foregroundStyle(CheinColor.textPrimary)
-        }
-    }
-}
-
-/// A sheet body that is not a list: it starts under the bar, scrolls only when it outgrows the sheet and reports its
-/// height to `L03SheetHost`.
-private struct L03SheetBody: ViewModifier {
-    @Environment(\.l03SheetHeight) private var height
-    @State private var bar: CGFloat = 0
-    @State private var inner: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        ScrollView {
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inner = $0; report() }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { bar = $0; report() }
-    }
-
-    private func report() {
-        if inner > 0 { height?.wrappedValue = bar + inner }
     }
 }
 
 extension View {
     /// Title, Close or Done, and the sheet colour, for a sheet body that scrolls by itself.
+    @ViewBuilder
     func l03SheetBar(_ title: String, done: Bool = false, close: @escaping () -> Void) -> some View {
-        modifier(L03SheetBar(title: title, done: done, close: close))
+        if done {
+            modifier(L03SheetDoneBar(title: title, close: close))
+        } else {
+            cheinSheetBar(title, close: close)
+        }
     }
 
     /// The same for a short body: the sheet is as tall as its content.
     func l03SheetBody(_ title: String, done: Bool = false, close: @escaping () -> Void) -> some View {
-        modifier(L03SheetBody()).l03SheetBar(title, done: done, close: close)
+        cheinSheetBody().l03SheetBar(title, done: done, close: close)
     }
 }
 
-/// The navigation container of every L03 sheet: a transparent inline bar that carries the system Close / Done.
-struct L03SheetNav<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        // A system sheet starts a new presentation, so it owns its stack (no raw NavigationStack: QA-015).
-        CheinNavigationRoot {
-            content()
-                .l03InlineNav()
-                .l03ClearBar()
-        }
-        .cheinOwnsNavigation()
-    }
-}
-
-extension View {
-    @ViewBuilder
-    func l03ClearBar() -> some View {
-        #if os(iOS)
-        self.toolbarBackground(.hidden, for: .navigationBar)
-        #else
-        self
-        #endif
-    }
-}
+/// The navigation container of every L03 sheet: the kit's, with a transparent inline bar.
+typealias L03SheetNav = CheinSheetRoot
 
 struct L03BackToolbar: ViewModifier {
     var isRoot: Bool

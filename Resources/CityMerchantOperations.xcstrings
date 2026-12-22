@@ -296,13 +296,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified receipt"
+            "value": "Confirmed result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已核对回执"
+            "value": "已确认的结果"
           }
         }
       }
@@ -806,13 +806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the original submission result, not approval or proof that CITY runtime has paused. Current operational facts are shown separately."
+            "value": "This is the result of your submission. It doesn’t mean it was approved or that city play has paused. The current status is shown separately."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是原提交回执，不代表已获批准或 CITY 运行层已暂停。当前经营事实另行显示。"
+            "value": "这是提交时的结果，不代表已获批准或城市玩法已暂停。当前经营状态另行显示。"
           }
         }
       }

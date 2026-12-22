@@ -2,7 +2,7 @@ import XCTest
 @testable import QuestifyCore
 
 /// st-devices: `deviceName` / `systemVersion` on every sign-in, and the sign-in allowlist accepting exactly them.
-final class SignInDeviceFieldsTests: XCTestCase {
+@MainActor final class SignInDeviceFieldsTests: XCTestCase {
     private let api = try! APIConfiguration(baseURL: URL(string: "https://fixture.example")!)
 
     func testMarketNamesNeverUseThePersonsName() {

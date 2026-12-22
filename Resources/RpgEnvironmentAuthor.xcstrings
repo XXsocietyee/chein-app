@@ -150,13 +150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enable environment and server time periods"
+            "value": "Enable environment and platform time periods"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "启用环境与服务端时段"
+            "value": "启用环境与平台时段"
           }
         }
       }
@@ -214,13 +214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scripted weather is not a live observation. It applies only when both environment and author overrides are enabled. Location uses only explicit frozen indoor/outdoor node facts, never venue-name guesses. Weather provider, altitude and server distance remain unknown without a source. Do not enter player coordinates or credentials."
+            "value": "Scripted weather isn’t live weather. It applies only when both environment and author overrides are on. Location uses only each node’s marked indoor/outdoor setting, never guesses from venue names. Without a source, weather, altitude and distance stay unknown. Don’t enter player coordinates or credentials."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剧本天气不是实时观测；仅在环境与作者覆盖同时开启时生效。地点仅消费明确的冻结节点室内/户外，不从场馆名字推断。天气供应商、海拔和服务端距离缺源仍为未知；不输入玩家坐标或凭据。"
+            "value": "剧本天气不是实时天气，仅在环境与作者覆盖同时开启时生效。地点只使用节点明确标注的室内/户外，不从场馆名推断。没有数据来源时，天气、海拔和距离仍为未知。不要输入玩家坐标或凭据。"
           }
         }
       }

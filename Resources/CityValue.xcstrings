@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This confirms the coupon type granted at that time, not an individual coupon instance or current usability."
+            "value": "Shows the coupon type granted at that time. It doesn’t mean you hold this coupon or can still use it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅回读当时发放的券种，不代表玩家券实例或当前仍可使用。"
+            "value": "仅显示当时发放的券种，不代表你持有该券或当前仍可使用。"
           }
         }
       }

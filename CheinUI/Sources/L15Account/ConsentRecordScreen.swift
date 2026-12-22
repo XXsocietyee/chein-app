@@ -255,36 +255,27 @@ private struct ConsentRecordOriginalSheet: View {
     let original: ConsentRecordOriginal
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Close is leading (owner 12-19); a text button, no xmark.
-            Button(action: dismiss) {
-                Text(hub.text(C("关闭", "Close")))
+        ScrollView {
+            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                Text(original.title)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(hub.text(original.version.allSatisfy(\.isNumber) ? C("第 \(original.version) 版", "Version \(original.version)") : C(original.version, original.version)))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+                Text(original.content)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
-            .buttonStyle(AccountPressStyle())
-            .padding(.horizontal, CheinSpace.side)
-            ScrollView {
-                VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                    Text(original.title)
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(hub.text(original.version.allSatisfy(\.isNumber) ? C("第 \(original.version) 版", "Version \(original.version)") : C(original.version, original.version)))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink2)
-                    Text(original.content)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CheinSpace.side)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CheinSpace.side)
         }
+        // The document's own title heads the text, so the bar carries only Close.
+        .cheinSheetBar("", close: dismiss)
     }
 }
 

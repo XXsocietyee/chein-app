@@ -93,7 +93,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原记录中的选择：同意"
+            "value": "你的选择：同意"
           }
         }
       }
@@ -109,7 +109,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原记录中的选择：退订"
+            "value": "你的选择：退订"
           }
         }
       }
@@ -125,7 +125,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原记录中的选择待核实"
+            "value": "选择待确认"
           }
         }
       }

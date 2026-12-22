@@ -1253,8 +1253,8 @@ import UIKit
         XCTAssertNil(browseSheet()); XCTAssertNil(target.albumScope?.identity); XCTAssertEqual(owner.phase, .paused)
         XCTAssertEqual(service.calls, calls); XCTAssertEqual(location.calls, fixes); XCTAssertEqual(storage.bytes, bytes)
         XCTAssertEqual(reader.otherReads, 0)
-        XCTAssertEqual(RoamPausedBrowseCopy(locale: Locale(identifier: "en")).label(.album), "View stamp album (read-only)")
-        XCTAssertEqual(RoamPausedBrowseCopy(locale: Locale(identifier: "zh-Hans")).label(.album), "只读查看集邮册")
+        XCTAssertEqual(RoamPausedBrowseCopy(locale: Locale(identifier: "en")).label(.album), "View stamp album")
+        XCTAssertEqual(RoamPausedBrowseCopy(locale: Locale(identifier: "zh-Hans")).label(.album), "查看集邮册")
     }
 }
 
