@@ -340,6 +340,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private var rows: [Int: MessagingConversation] = [:]
     /// When `rows` was read. One list read serves `U3ChatLiveEntry` and the store's `open()` together, no longer.
     private var rowsReadAt: Date?
+    /// The client id of the attachment request this adapter last gave the engine, per conversation.
+    private var heldAttachment: [Int: String] = [:]
     static let rowsFreshFor: TimeInterval = 5
     /// Client message ids still waiting for an answer (`IMSendRecoveryLedger`): a retry may only use one stored here.
     private var ledger = IMSendRecoveryLedger()
@@ -360,6 +362,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         histories = [:]
         rows = [:]
         rowsReadAt = nil
+        heldAttachment = [:]
         ledger.invalidate()
         ledger = IMSendRecoveryLedger()
     }
@@ -755,29 +758,40 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             }
             clientID = intent.clientMessageID
         }
+        if let clientID { heldAttachment[id] = clientID }
         await owner.confirm(stillAuthorized: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return U3ChatLiveSend(clientID: clientID, result: .notConfirmed) }
         return finish(owner, clientID: clientID)
     }
 
-    func retryAttachment(clientID: String, conversationID id: Int) async -> U3ChatLiveSend {
+    func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID id: Int) async -> U3ChatLiveSend {
         sync()
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else {
-            return U3ChatLiveSend(clientID: clientID, result: .failed)
+            return U3ChatLiveSend(clientID: clientID, result: refused ? .failed : .notConfirmed)
         }
+        let held = hold(owner, conversationID: id)
         let intent: IMOutgoingIntent
         let unknown: Bool
-        switch owner.visibleState {
-        case .outcomeUnknown(.send(let value)): intent = value; unknown = true
-        case .rejected(.send(let value)): intent = value; unknown = false
-        case .acknowledged(.sent(let message)):
+        switch U3ChatLiveRetryDecision.step(asked: clientID, held: held) {
+        case .answerSent:
+            guard case .acknowledged(.sent(let message)) = owner.visibleState else { return U3ChatLiveSend(clientID: clientID, result: .notConfirmed) }
             return U3ChatLiveSend(clientID: clientID, result: .sent(Self.message(message, accountID: accountID)))
-        case .submitting:
+        case .wait:
             return U3ChatLiveSend(clientID: clientID, result: .notConfirmed)
-        default:
+        case .notHeld:
+            // Whatever the engine holds is another message. A refused route goes out as a new one (it was never stored);
+            // a refused picture needs choosing again (the engine uploads only what its picker returned); a not
+            // confirmed one stays not confirmed.
+            guard refused else { return U3ChatLiveSend(clientID: clientID, result: .notConfirmed) }
+            if case .route = attachment { return await send(attachment, conversationID: id) }
             return U3ChatLiveSend(clientID: clientID, result: .failed)
+        case .check, .resendRefused:
+            switch owner.visibleState {
+            case .outcomeUnknown(.send(let value)): intent = value; unknown = true
+            case .rejected(.send(let value)): intent = value; unknown = false
+            default: return U3ChatLiveSend(clientID: clientID, result: .notConfirmed)
+            }
         }
-        guard intent.clientMessageID == clientID else { return U3ChatLiveSend(clientID: clientID, result: .failed) }
         let captured = sessionKey
         let authorized: () -> Bool = { [weak self] in self?.still(captured) ?? false }
         // The receipt is read before anything is sent again; an unknown outcome with no way to check stays not confirmed.
@@ -819,6 +833,18 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         default:
             // Submitting, unknown or anything else: no answer means not confirmed.
             return U3ChatLiveSend(clientID: clientID, result: .notConfirmed)
+        }
+    }
+
+    /// The engine's attachment state as the plain value the retry decision reads, by client id.
+    private func hold(_ owner: IMExpandedCoordinator, conversationID id: Int) -> U3ChatLiveEngineHold {
+        switch owner.visibleState {
+        case .submitting(.send(let intent)): return .sending(clientID: intent.clientMessageID)
+        case .outcomeUnknown(.send(let intent)): return .unknown(clientID: intent.clientMessageID)
+        case .rejected(.send(let intent)): return .refused(clientID: intent.clientMessageID)
+        // An acknowledgement carries no client id: only the id this adapter sent it with counts.
+        case .acknowledged(.sent): return .sent(clientID: heldAttachment[id])
+        default: return .nothing
         }
     }
 

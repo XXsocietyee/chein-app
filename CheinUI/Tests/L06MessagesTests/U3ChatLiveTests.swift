@@ -99,7 +99,7 @@ private final class FakeChatData: U3ChatLiveData {
         sentAttachments.append(attachment)
         return attachmentAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .failed) : attachmentAnswers.removeFirst()
     }
-    func retryAttachment(clientID: String, conversationID: Int) async -> U3ChatLiveSend {
+    func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID: Int) async -> U3ChatLiveSend {
         retriedAttachments.append(clientID)
         return attachmentAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .notConfirmed) : attachmentAnswers.removeFirst()
     }
@@ -725,4 +725,19 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     for _ in 0..<50 { await Task.yield() }
     #expect(fresh.latestCalls == [true])
     quiet.cancel()
+}
+
+// MARK: - Step B review (ui-3, 12-22)
+
+@Test func aRetryNeverAnswersWithAnotherMessage() {
+    // Route A was refused, picture B was then sent and is still acknowledged: a tap on A is not about B.
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .sent(clientID: "B")) == .notHeld)
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .sent(clientID: nil)) == .notHeld)
+    #expect(U3ChatLiveRetryDecision.step(asked: "B", held: .sent(clientID: "B")) == .answerSent)
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .sending(clientID: "A")) == .wait)
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .sending(clientID: "B")) == .notHeld)
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .unknown(clientID: "A")) == .check)
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .unknown(clientID: "B")) == .notHeld)
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .refused(clientID: "A")) == .resendRefused)
+    #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .nothing) == .notHeld)
 }

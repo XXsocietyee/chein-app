@@ -272,6 +272,43 @@ public struct U3ChatLiveAttach: Sendable, Equatable {
     var any: Bool { picture || place || route }
 }
 
+/// What the engine's attachment owner holds for a chat, by the client id of its request.
+public enum U3ChatLiveEngineHold: Sendable, Equatable {
+    case nothing
+    case sending(clientID: String?)
+    /// Acknowledged; the client id the provider sent it with, nil when it does not know.
+    case sent(clientID: String?)
+    case unknown(clientID: String)
+    case refused(clientID: String)
+}
+
+/// What a retry does: the engine's state counts only when it is about the same request.
+public enum U3ChatLiveRetryStep: Sendable, Equatable {
+    /// The engine answered for this very request: it was sent.
+    case answerSent
+    /// This request is still running: change nothing.
+    case wait
+    /// No answer for this request: read the receipt, send again only on a miss.
+    case check
+    /// The server refused this request: the engine may send the same one again.
+    case resendRefused
+    /// The engine holds another request, or none: nothing it says is about this message.
+    case notHeld
+}
+
+public enum U3ChatLiveRetryDecision {
+    /// `asked`: the row's client id. Never answers with another message as this one.
+    public static func step(asked: String, held: U3ChatLiveEngineHold) -> U3ChatLiveRetryStep {
+        switch held {
+        case .sent(let id?) where id == asked: return .answerSent
+        case .sending(let id?) where id == asked: return .wait
+        case .unknown(let id) where id == asked: return .check
+        case .refused(let id) where id == asked: return .resendRefused
+        default: return .notHeld
+        }
+    }
+}
+
 // MARK: - Provider
 
 @MainActor
@@ -323,8 +360,9 @@ public protocol U3ChatLiveData: AnyObject {
     /// Sends a picture (the one just picked), a place or a route through the engine.
     func send(_ attachment: U3ChatLiveAttachment, conversationID: Int) async -> U3ChatLiveSend
     /// The engine's own retry for an attachment: it checks the receipt first and sends the same request again only
-    /// when the server did not get it.
-    func retryAttachment(clientID: String, conversationID: Int) async -> U3ChatLiveSend
+    /// when the server did not get it. `refused`: the row failed. The engine's state counts only for this client id
+    /// (`U3ChatLiveRetryDecision`); a refused route the engine no longer holds goes out as new (`attachment`).
+    func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID: Int) async -> U3ChatLiveSend
 }
 
 @MainActor
@@ -915,7 +953,10 @@ final class U3ChatLiveStore: ObservableObject {
         let answer: U3ChatLiveSend
         if let attachment = row.attachment {
             if let clientID = row.clientID {
-                answer = await withTimeout(localID) { await data.retryAttachment(clientID: clientID, conversationID: self.conversationID) }
+                answer = await withTimeout(localID) {
+                    await data.retryAttachment(clientID: clientID, attachment: attachment, refused: row.state == .failed,
+                                               conversationID: self.conversationID)
+                }
             } else {
                 // Nothing left the device the first time.
                 answer = await withTimeout(localID) { await data.send(attachment, conversationID: self.conversationID) }
