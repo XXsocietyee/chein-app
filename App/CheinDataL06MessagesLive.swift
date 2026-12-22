@@ -555,6 +555,9 @@ final class U3SendToChatLive: U3SendToChatData {
     private var ledger = IMSendRecoveryLedger()
     /// Per page client id: which parts the server acknowledged, and the text sender's id once the text started.
     private var progress: [String: U3SendToChatProgress] = [:]
+    /// Route card ids this sheet put on the wire. Only these may be let go of after a refusal; a refused send that
+    /// started elsewhere (the chat's own screen) is shown there as a held row and is never touched from here.
+    private var cardWires: Set<String> = []
     /// Page ids from an earlier session key: their outcome can no longer be read, so they are never sent again.
     private var retired: Set<String> = []
     private var inFlight: Set<Int> = []
@@ -580,6 +583,7 @@ final class U3SendToChatLive: U3SendToChatData {
         rows = [:]
         retired.formUnion(progress.keys)
         progress = [:]
+        cardWires = []
         inFlight = []
         ledger.invalidate()
         ledger = IMSendRecoveryLedger()
@@ -741,6 +745,14 @@ final class U3SendToChatLive: U3SendToChatData {
                 return await readCard(topic: topic, wire: wire, owner: owner, conversationID: id, captured: captured)
             }
         }
+        if case .rejected(.send(let intent)) = owner.visibleState, intent.clientMessageID != wire {
+            // An earlier share from this sheet that the server refused: let exactly that one go, then review this card.
+            // A refused send this sheet did not start is held in the chat; nothing is sent from here.
+            guard cardWires.contains(intent.clientMessageID), owner.discardRefusedSend(clientMessageID: intent.clientMessageID) else {
+                return .failed
+            }
+            cardWires.remove(intent.clientMessageID)
+        }
         switch owner.visibleState {
         case .outcomeUnknown(.send(let intent)) where intent.clientMessageID == wire:
             // A retry of this same card: the receipt first; the same id goes out again only on a miss.
@@ -769,6 +781,7 @@ final class U3SendToChatLive: U3SendToChatData {
                   owner.review(.send(intent)) else { return .failed }
         }
         _ = ledger.begin(owner: self.owner, conversation: String(id), id: wire)
+        cardWires.insert(wire)
         await owner.confirm(stillAuthorized: authorized)
         guard authorized() else { return .timedOut }
         return finishCard(owner, wire: wire, conversationID: id)
