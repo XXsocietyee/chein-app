@@ -31,14 +31,6 @@ enum CheinSerifFace {
     }
 }
 
-/// PERF-1224: lets the app register the bundled serif face off the main thread at launch (same `static let`, so a
-/// title drawn meanwhile waits for the one registration instead of doing it again). No visual change.
-public enum CheinFontWarmup {
-    public static func prewarm() {
-        _ = CheinSerifFace.blackAvailable
-    }
-}
-
 #Preview("Display serif · 900") {
     VStack(alignment: .leading, spacing: 12) {
         Text("城市护照").font(.cheinSerif(32, relativeTo: .largeTitle))

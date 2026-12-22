@@ -179,7 +179,8 @@ public enum CheinApp {
         installedLang = lang
         if first {
             // PERF-1224: register the 1.4 MB display-serif face off the main thread instead of on the first serif title.
-            Task.detached(priority: .userInitiated) { CheinFontWarmup.prewarm() }
+            // `Font.cheinSerif` reads the face's one-time `static let` registration, so CheinDesign needs no new API.
+            Task.detached(priority: .userInitiated) { _ = Font.cheinSerif(12, relativeTo: .body) }
         }
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinRoute.resolver = { id, state, params in
