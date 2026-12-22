@@ -218,23 +218,62 @@ enum QuestCertRules {
 
 /// The story title and cover of a stub. The card routes carry neither, so the device keeps them for its own stubs
 /// (never sent anywhere, removed with the card). Listed under "Needs from the server" in the PR.
-struct QuestCertLabels {
-    struct Label: Codable, Equatable { var title: String; var cover: String? }
+/// Stored per account, and cleared for every account at sign-out and account deletion (`clearAll`, called from the
+/// app's logout). Nothing is stored while no account is signed in.
+public struct QuestCertLabels {
+    public struct Label: Codable, Equatable, Sendable {
+        public var title: String
+        public var cover: String?
+        public init(title: String, cover: String?) { self.title = title; self.cover = cover }
+    }
+
+    /// Posted by `clearAll`: an open page drops the old account's stubs and reads again.
+    public static let accountDidChange = Notification.Name("quest-cert.account-did-change")
+    static let prefix = "quest-cert.labels."
+    static let index = "quest-cert.labels-accounts"
+    /// The single shared key of the first version (before labels were per account).
+    static let legacy = "quest-cert.labels"
+
     private let defaults: UserDefaults
-    private let key = "quest-cert.labels"
 
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    private var all: [String: Label] {
-        guard let data = defaults.data(forKey: key), let map = try? JSONDecoder().decode([String: Label].self, from: data) else { return [:] }
+    static func key(_ account: String) -> String { prefix + account }
+
+    private func all(_ account: String?) -> [String: Label] {
+        guard let account, !account.isEmpty, let data = defaults.data(forKey: Self.key(account)),
+              let map = try? JSONDecoder().decode([String: Label].self, from: data) else { return [:] }
         return map
     }
 
-    func label(_ id: UUID) -> Label? { all[id.uuidString] }
+    func label(_ id: UUID, account: String?) -> Label? { all(account)[id.uuidString] }
 
-    func set(_ label: Label?, for id: UUID) {
-        var map = all
+    func set(_ label: Label?, for id: UUID, account: String?) {
+        guard let account, !account.isEmpty else { return }
+        var map = all(account)
         map[id.uuidString] = label
-        if let data = try? JSONEncoder().encode(map) { defaults.set(data, forKey: key) }
+        if map.isEmpty {
+            clear(account: account)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(map) else { return }
+        defaults.set(data, forKey: Self.key(account))
+        var known = Set(defaults.stringArray(forKey: Self.index) ?? [])
+        if known.insert(account).inserted { defaults.set(known.sorted(), forKey: Self.index) }
+    }
+
+    /// Removes one account's labels.
+    public func clear(account: String) {
+        defaults.removeObject(forKey: Self.key(account))
+        var known = Set(defaults.stringArray(forKey: Self.index) ?? [])
+        if known.remove(account) != nil { defaults.set(known.sorted(), forKey: Self.index) }
+    }
+
+    /// Sign-out and account deletion: removes every account's labels and tells an open page.
+    public static func clearAll(defaults: UserDefaults = .standard) {
+        for account in defaults.stringArray(forKey: index) ?? [] { defaults.removeObject(forKey: key(account)) }
+        defaults.removeObject(forKey: index)
+        defaults.removeObject(forKey: legacy)
+        NotificationCenter.default.post(name: accountDidChange, object: nil)
     }
 }

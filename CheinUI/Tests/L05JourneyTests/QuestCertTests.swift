@@ -22,6 +22,7 @@ private func labels() -> QuestCertLabels {
 @MainActor
 private final class QuestCertScripted: QuestCertSource {
     var shareOrigin: URL? = URL(string: "https://example.invalid/c")
+    var accountID: String? = "a"
     var replies: [QuestCertReply] = []
     private(set) var routes: [QuestCertRoute] = []
     func run(teamID: Int, roomID: String) async -> QuestCertRunReply { .failed }
@@ -150,7 +151,7 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(await store.keep(run) == .done)
     #expect(store.cards == [saved])
     #expect(source.routes.last == .read(saved.id))
-    #expect(store.labels.label(saved.id)?.title == run.title)
+    #expect(store.label(saved.id)?.title == run.title)
 
     source.replies = [.alreadyKept]
     #expect(await store.keep(run) == .alreadyKept)
@@ -353,5 +354,54 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(await store.reread(older.id))
     #expect(store.cards == first)
     #expect(source.routes.filter { $0 == .list(before: nil) }.count == 1) // the first page was never asked for again
+}
+#endif
+
+#if DEBUG
+@MainActor @Test func questCertLabelsPerAccountAndClearedAtSignOut() async {
+    let name = "quest-cert-tests-\(UUID().uuidString)"
+    guard let defaults = UserDefaults(suiteName: name) else { return }
+    let labels = QuestCertLabels(defaults: defaults)
+    let id = UUID()
+    labels.set(.init(title: "老楼散步", cover: nil), for: id, account: "a")
+    #expect(labels.label(id, account: "a")?.title == "老楼散步")
+    #expect(labels.label(id, account: "b") == nil) // another account never sees it
+    labels.set(.init(title: "x", cover: nil), for: id, account: nil)
+    #expect(labels.label(id, account: nil) == nil) // nothing stored while signed out
+    labels.set(.init(title: "雾港来信", cover: nil), for: id, account: "b")
+    QuestCertLabels.clearAll(defaults: defaults) // sign-out and account deletion
+    #expect(labels.label(id, account: "a") == nil)
+    #expect(labels.label(id, account: "b") == nil)
+    #expect(defaults.stringArray(forKey: QuestCertLabels.index) == nil)
+    defaults.removePersistentDomain(forName: name)
+}
+
+@MainActor @Test func questCertAccountChangeDropsOldStubs() async throws {
+    let first = card()
+    let source = QuestCertScripted()
+    let store = QuestCertStore(source: source, labels: labels())
+    source.replies = [.page(QuestCertPage(items: [first]))]
+    await store.load()
+    #expect(store.cards == [first] && store.account == "a")
+    #expect(await store.syncAccount() == false) // same account: nothing changes
+
+    // another account signs in while the page is open
+    source.accountID = "b"
+    let theirs = card()
+    #expect(await store.share(first) == .signedOut) // no write under the wrong account
+    #expect(store.account == "b")
+    #expect(!store.cards.contains(first))
+    source.replies = [.page(QuestCertPage(items: [theirs]))]
+    #expect(await store.syncAccount(force: true))
+    #expect(store.cards == [theirs])
+    #expect(store.link == nil)
+
+    // signed out
+    source.accountID = nil
+    source.replies = [.signedOut]
+    #expect(await store.syncAccount())
+    #expect(store.cards.isEmpty && store.phase == .signedOut)
+    source.replies = [.signedOut]
+    #expect(await store.keep(QuestCertSample.finished) == .signedOut)
 }
 #endif
