@@ -62,6 +62,7 @@ enum L17Presented: Identifiable, Equatable {
     case menu(L17Menu)
     case share(String)
     case audit(String)
+    case funnel(String)
     case appeal(String)
     case clubs
     case merchants
@@ -88,6 +89,7 @@ enum L17Presented: Identifiable, Equatable {
         case .menu(let menu): return "menu-\(menu.id)"
         case .share: return "share"
         case .audit(let id): return "audit-\(id)"
+        case .funnel(let id): return "funnel-\(id)"
         case .appeal(let id): return "appeal-\(id)"
         case .clubs: return "clubs"
         case .merchants: return "merchants"

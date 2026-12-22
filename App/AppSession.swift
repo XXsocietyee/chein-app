@@ -1331,6 +1331,7 @@ final class AppSession: ObservableObject {
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: captured.token)
             })
         playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator)
+        coordinator.nodesOfflineCache = PlayNodesFileCache.shared // r17-L16: read-only copy for an offline reopen
         registerPlayContinuationScope(scope)
         return coordinator
     }

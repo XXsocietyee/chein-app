@@ -65,6 +65,9 @@ private func thumbnailJPEG(_ data: Data, maxPixel: Int) -> Data? {
 struct PlayerFeedRemoteImage<Placeholder: View, Failure: View>: View {
     let url: URL
     var maxPixel: Int
+    var contentMode: ContentMode = .fill
+    /// Spoken description; nil keeps the generic one.
+    var alt: String? = nil
     @ViewBuilder var placeholder: () -> Placeholder
     @ViewBuilder var failure: () -> Failure
     @State private var phase: Phase = .waiting
@@ -75,19 +78,21 @@ struct PlayerFeedRemoteImage<Placeholder: View, Failure: View>: View {
         case failed
     }
 
+    private var spoken: Text { alt.map { Text(verbatim: $0) } ?? Text("media.destination.image") }
+
     var body: some View {
         Group {
             switch phase {
             case .waiting:
                 if let cached = PlayerFeedImages.decodedImage(for: url, maxPixel: maxPixel) {
-                    Image(uiImage: cached).resizable().scaledToFill().accessibilityLabel(Text("media.destination.image"))
+                    Image(uiImage: cached).resizable().aspectRatio(contentMode: contentMode).accessibilityLabel(spoken)
                 } else {
                     placeholder()
                 }
             case .failed:
                 failure()
             case .ready(let image):
-                Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(Text("media.destination.image"))
+                Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode).accessibilityLabel(spoken)
             }
         }
         .task(id: url) {

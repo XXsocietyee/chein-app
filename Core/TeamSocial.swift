@@ -5,11 +5,12 @@ import FoundationNetworking
 #endif
 
 // r17 L15 team social layer (roadmap #19), mirroring the mini-program
-// `pages/playkit/utils/team-social.js` and `pages/play/utils/team-social.js`:
-// synced session (leader pause / follow the leader), team accusation (one vote per member + recap),
-// imposter mode (server picks one member in secret; reveal at the vote) and rendezvous beats.
-// Every secret stays on the server: only the imposter receives the goal, and ballots arrive after the reveal.
-// The team vote never judges a case: each member still confirms their own accusation through SUBMIT_QA.
+// `pages/playkit/utils/team-social.js` and `pages/play/utils/team-social.js`.
+// Owner 12-22: no quick actions in play; the team button shows each teammate's progress, read-only.
+// Team accusation (one vote per member + recap) only where the station's accusation sets `teamVote`, imposter mode
+// only where the route sets it, and rendezvous beats. Every secret stays on the server: only the imposter receives
+// the goal, and ballots arrive after the reveal. The team vote never judges a case: each member still confirms their
+// own accusation through SUBMIT_QA.
 
 /// `GET /api/team/social/state`, validated. `available == false` means not in a team: draw nothing.
 public struct TeamSocialState: Equatable {
@@ -37,21 +38,28 @@ public struct TeamSocialState: Equatable {
         public let result: Result?
     }
     public enum ImposterRole: String, Equatable { case imposter = "IMPOSTER", crew = "CREW" }
+    /// `members[].status`; a value this app has not seen reads as not started.
+    public enum MemberStatus: String, Equatable { case arrived = "ARRIVED", moving = "MOVING", notStarted = "NOT_STARTED", done = "DONE" }
+    /// One teammate row, already sorted by the server (leader first). The server sends no member id.
+    public struct Member: Equatable, Identifiable {
+        public let id: Int
+        public let me: Bool
+        public let leader: Bool
+        public let name: String?
+        public let avatar: URL?
+        public let status: MemberStatus
+        public let chapter: String?
+        public let station: String?
+        public let done: Int
+    }
 
     public let available: Bool
     public let isLeader: Bool
     public let memberCount: Int
-    public let paused: Bool
-    /// One id per pause: a member's 继续 holds for this pause only. An older server sends none.
-    public let pauseID: String
-    /// This member's own station has a running server deadline, so the pause must not cover it.
-    public let stationTimed: Bool
-    public let leaderName: String?
-    public let leaderNodeID: Int?
-    public let leaderNodeName: String?
-    public let imposterEligible: Bool
+    /// Only in a reply to `progress=1` (the team sheet is open); nil otherwise.
+    public let members: [Member]?
     public let imposterOn: Bool
-    /// The club director took over imposter mode: the leader can no longer change it.
+    /// The club director took over imposter mode: the leader can no longer hold its vote.
     public let imposterManaged: Bool
     public let imposterRole: ImposterRole?
     /// Only for the imposter.
@@ -59,31 +67,29 @@ public struct TeamSocialState: Equatable {
     public let imposterRevealed: Bool
     public let vote: Vote?
 
-    public static let unavailable = TeamSocialState(available: false, isLeader: false, memberCount: 0, paused: false, leaderName: nil,
-        leaderNodeID: nil, leaderNodeName: nil, imposterEligible: false, imposterOn: false, imposterManaged: false,
-        imposterRole: nil, imposterGoal: nil, imposterRevealed: false, vote: nil)
+    public static let unavailable = TeamSocialState(available: false, isLeader: false, memberCount: 0, members: nil, imposterOn: false,
+        imposterManaged: false, imposterRole: nil, imposterGoal: nil, imposterRevealed: false, vote: nil)
 
-    init(available: Bool, isLeader: Bool, memberCount: Int, paused: Bool, leaderName: String?, leaderNodeID: Int?,
-         leaderNodeName: String?, imposterEligible: Bool, imposterOn: Bool, imposterManaged: Bool,
-         imposterRole: ImposterRole?, imposterGoal: String?, imposterRevealed: Bool, vote: Vote?,
-         pauseID: String = "now", stationTimed: Bool = false) {
-        self.pauseID = pauseID; self.stationTimed = stationTimed
-        self.available = available; self.isLeader = isLeader; self.memberCount = memberCount; self.paused = paused
-        self.leaderName = leaderName; self.leaderNodeID = leaderNodeID; self.leaderNodeName = leaderNodeName
-        self.imposterEligible = imposterEligible; self.imposterOn = imposterOn; self.imposterManaged = imposterManaged
+    init(available: Bool, isLeader: Bool, memberCount: Int, members: [Member]?, imposterOn: Bool, imposterManaged: Bool,
+         imposterRole: ImposterRole?, imposterGoal: String?, imposterRevealed: Bool, vote: Vote?) {
+        self.available = available; self.isLeader = isLeader; self.memberCount = memberCount; self.members = members
+        self.imposterOn = imposterOn; self.imposterManaged = imposterManaged
         self.imposterRole = imposterRole; self.imposterGoal = imposterGoal; self.imposterRevealed = imposterRevealed; self.vote = vote
+    }
+
+    /// The same state with `members` from an earlier reply (a poll without `progress=1` carries none).
+    func keeping(members earlier: [Member]?) -> TeamSocialState {
+        guard available, members == nil, let earlier else { return self }
+        return TeamSocialState(available: available, isLeader: isLeader, memberCount: memberCount, members: earlier,
+                               imposterOn: imposterOn, imposterManaged: imposterManaged, imposterRole: imposterRole,
+                               imposterGoal: imposterGoal, imposterRevealed: imposterRevealed, vote: vote)
     }
 
     /// Nil for a malformed reply (the caller keeps its last good state).
     public init?(_ data: PlayWireValue) {
         guard data.object != nil else { return nil }
-        guard data["available"].bool == true else {
-            self.init(available: false, isLeader: false, memberCount: 0, paused: false, leaderName: nil, leaderNodeID: nil,
-                      leaderNodeName: nil, imposterEligible: false, imposterOn: false, imposterManaged: false,
-                      imposterRole: nil, imposterGoal: nil, imposterRevealed: false, vote: nil)
-            return
-        }
-        let sync = data["sync"], imp = data["imposter"]
+        guard data["available"].bool == true else { self = .unavailable; return }
+        let imp = data["imposter"]
         func text(_ v: PlayWireValue) -> String? {
             let t = (v.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return t.isEmpty ? nil : t
@@ -118,29 +124,24 @@ public struct TeamSocialState: Equatable {
                         voted: max(0, raw["voted"].integer ?? 0), total: max(0, raw["total"].integer ?? 0),
                         myChoice: text(raw["myChoice"]), result: result)
         }
+        let members = data["members"].array.map { rows in
+            rows.enumerated().compactMap { index, m -> Member? in
+                guard m.object != nil else { return nil }
+                let avatar = text(m["avatar"]).flatMap { URL(string: $0) }.flatMap { $0.scheme == "https" ? $0 : nil }
+                return Member(id: index, me: m["me"].bool == true, leader: m["leader"].bool == true, name: text(m["name"]),
+                              avatar: avatar, status: MemberStatus(rawValue: m["status"].text ?? "") ?? .notStarted,
+                              chapter: text(m["chapter"]), station: text(m["station"]), done: max(0, m["done"].integer ?? 0))
+            }
+        }
         let on = imp["on"].bool == true
         self.init(available: true, isLeader: data["isLeader"].bool == true, memberCount: max(0, data["memberCount"].integer ?? 0),
-                  paused: sync["paused"].bool == true, leaderName: text(sync["leaderName"]),
-                  leaderNodeID: sync["leaderNodeId"].integer.flatMap { $0 > 0 ? $0 : nil }, leaderNodeName: text(sync["leaderNodeName"]),
-                  imposterEligible: imp["eligible"].bool == true, imposterOn: on, imposterManaged: imp["managed"].bool == true,
+                  members: members, imposterOn: on, imposterManaged: imp["managed"].bool == true,
                   imposterRole: on ? ImposterRole(rawValue: imp["role"].text ?? "") : nil,
-                  imposterGoal: on ? text(imp["goal"]) : nil, imposterRevealed: imp["revealed"].bool == true, vote: vote,
-                  pauseID: text(sync["pauseId"]) ?? "now", stationTimed: sync["stationTimed"].bool == true)
+                  imposterGoal: on ? text(imp["goal"]) : nil, imposterRevealed: imp["revealed"].bool == true, vote: vote)
     }
 
     // MARK: the same decisions as the mini-program socialView
 
-    /// A member (not the leader) on another station than the leader's: offer "follow the leader".
-    public func follow(currentNodeID: Int?) -> Int? {
-        guard available, !isLeader, let leaderNodeID, leaderNodeID != currentNodeID else { return nil }
-        return leaderNodeID
-    }
-    /// The pause cover blocks members only; the leader keeps playing to resume. It never covers a running timed
-    /// station, nor a pause this member already chose to play through (`playOn` = that pause's id).
-    public func coversMember(playOn: String?) -> Bool {
-        available && paused && !isLeader && !stationTimed && playOn != pauseID
-    }
-    public var canToggleImposter: Bool { available && isLeader && imposterEligible && !imposterManaged }
     public var canOpenImposterVote: Bool {
         available && isLeader && imposterOn && !imposterRevealed && !imposterManaged && !(vote.map { !$0.closed } ?? false)
     }
@@ -148,6 +149,8 @@ public struct TeamSocialState: Equatable {
         guard available, isLeader, let vote, !vote.closed else { return false }
         return !(vote.kind == .imposter && imposterManaged)
     }
+    /// 全队投票 in the accusation kit: the station's accusation sets `teamVote` and this player leads the team.
+    public func offersTeamVote(configured: Bool) -> Bool { available && isLeader && configured }
     /// The suspect id the team agreed on (nil on a tie or before the reveal).
     public var teamAccusationPick: String? {
         guard let vote, vote.kind == .accuse, vote.closed, let result = vote.result, !result.tie else { return nil }
@@ -204,7 +207,6 @@ public struct TeamSocialDirectorTeam: Equatable, Identifiable {
     public let imposterName: String?
     public let goal: String?
     public let revealed: Bool
-    public let paused: Bool
     public let voteOpen: Bool
     public let voted: Int
     public let voteTotal: Int
@@ -221,21 +223,20 @@ public struct TeamSocialDirectorTeam: Equatable, Identifiable {
             return TeamSocialDirectorTeam(id: id, title: row["title"].text ?? "", memberCount: max(0, row["memberCount"].integer ?? 0),
                 members: members, imposterOn: imp["on"].bool == true, imposterMemberID: imp["memberId"].integer,
                 imposterName: imp["name"].text, goal: imp["goal"].text, revealed: imp["revealed"].bool == true,
-                paused: row["paused"].bool == true, voteOpen: open, voted: max(0, vote["voted"].integer ?? 0),
+                voteOpen: open, voted: max(0, vote["voted"].integer ?? 0),
                 voteTotal: max(0, vote["total"].integer ?? 0))
         }
     }
 }
 
-public enum TeamSocialDirectorAction: String, CaseIterable { case on = "ON", off = "OFF", assign = "ASSIGN", goal = "GOAL", openVote = "OPEN_VOTE", closeVote = "CLOSE_VOTE", resume = "RESUME" }
+public enum TeamSocialDirectorAction: String, CaseIterable { case on = "ON", off = "OFF", assign = "ASSIGN", goal = "GOAL", openVote = "OPEN_VOTE", closeVote = "CLOSE_VOTE" }
 
 // MARK: routes (one request each, no retry)
 
 extension PlayerGapService {
     /// Every r17 L15 route this service may build, relative to the API base.
     public static let teamSocialPaths: Set<String> = [
-        "api/team/social/state", "api/team/social/sync", "api/team/social/imposter",
-        "api/team/social/vote/open", "api/team/social/vote/cast", "api/team/social/vote/close",
+        "api/team/social/state", "api/team/social/vote/open", "api/team/social/vote/cast", "api/team/social/vote/close",
         "api/team/social/director"
     ]
     public static let teamSocialPollSeconds: UInt64 = 6
@@ -250,20 +251,12 @@ extension PlayerGapService {
         return await send(request)
     }
 
-    public func teamSocialState(activityID: Int) async -> PlayerGapReply {
+    /// `progress` asks for the teammates' progress rows; only while the team sheet is open.
+    public func teamSocialState(activityID: Int, progress: Bool = false) async -> PlayerGapReply {
         guard activityID > 0 else { return .unknown }
-        return await socialGet("api/team/social/state", query: ["activityId": String(activityID)])
-    }
-    public enum TeamSyncAction: String { case pause = "PAUSE", resume = "RESUME", lead = "LEAD" }
-    public func teamSocialSync(activityID: Int, action: TeamSyncAction, nodeID: Int? = nil) async -> PlayerGapReply {
-        guard activityID > 0, action != .lead || (nodeID ?? 0) > 0 else { return .unknown }
-        var body: [String: PlayWireValue] = ["activityId": .int(activityID), "action": .string(action.rawValue)]
-        if let nodeID, nodeID > 0 { body["nodeId"] = .int(nodeID) }
-        return await socialPost("api/team/social/sync", json: body)
-    }
-    public func teamSocialImposter(activityID: Int, on: Bool) async -> PlayerGapReply {
-        guard activityID > 0 else { return .unknown }
-        return await socialPost("api/team/social/imposter", json: ["activityId": .int(activityID), "on": .bool(on)])
+        var query = ["activityId": String(activityID)]
+        if progress { query["progress"] = "1" }
+        return await socialGet("api/team/social/state", query: query)
     }
     /// ACCUSE options are the server's suspects from the accusation kit; IMPOSTER options come from the server.
     public func teamSocialOpenVote(activityID: Int, kind: TeamSocialState.VoteKind, nodeID: Int? = nil,
@@ -305,7 +298,7 @@ extension PlayerGapService {
 // MARK: coordinator
 
 /// Memory-only team state for one activity. The host polls `refresh()` every 6 s while the scene is active and the
-/// player has a teammate.
+/// player has a teammate; with the team sheet open it asks for the teammates' progress too.
 @MainActor @Observable public final class TeamSocialCoordinator {
     public let activityID: Int
     public private(set) var state: TeamSocialState = .unavailable
@@ -314,35 +307,16 @@ extension PlayerGapService {
     public private(set) var message: String?
     /// The server said this player has no team here (or is alone in it): the host stops polling.
     public private(set) var alone = false
-    /// The pause this member plays through on this phone. Kept across re-entry; a new pause has a new id.
-    private var playOn: String?
     private let service: PlayerGapService
-    private let defaults: UserDefaults
-    private var lastLead: Int?
-    static let playOnKey = "teamSocial.playOnPauseID"
 
-    public init(service: PlayerGapService, activityID: Int, defaults: UserDefaults = .standard) {
-        self.service = service; self.activityID = activityID; self.defaults = defaults
-        playOn = defaults.string(forKey: Self.playOnKey)
+    public init(service: PlayerGapService, activityID: Int) {
+        self.service = service; self.activityID = activityID
     }
 
-    public var showsPauseCover: Bool { state.coversMember(playOn: playOn) }
-    /// 继续 on the cover: only this phone goes on. Nothing is sent, so the team stays paused for the others.
-    public func playOnHere() {
-        playOn = state.pauseID
-        defaults.set(state.pauseID, forKey: Self.playOnKey)
+    public func refresh(progress: Bool = false) async {
+        apply(await service.teamSocialState(activityID: activityID, progress: progress), write: false)
     }
 
-    public func refresh() async { apply(await service.teamSocialState(activityID: activityID), write: false) }
-
-    /// The leader reports the station they opened, so members can follow.
-    public func reportLeaderNode(_ nodeID: Int?) async {
-        guard state.isLeader, let nodeID, nodeID > 0, nodeID != lastLead else { return }
-        lastLead = nodeID
-        apply(await service.teamSocialSync(activityID: activityID, action: .lead, nodeID: nodeID), write: false)
-    }
-    public func togglePause() async { await write { await $0.teamSocialSync(activityID: self.activityID, action: self.state.paused ? .resume : .pause) } }
-    public func toggleImposter() async { await write { await $0.teamSocialImposter(activityID: self.activityID, on: !self.state.imposterOn) } }
     public func openImposterVote() async { await write { await $0.teamSocialOpenVote(activityID: self.activityID, kind: .imposter) } }
     public func openAccusation(options: [TeamSocialState.Option], nodeID: Int?) async {
         await write { await $0.teamSocialOpenVote(activityID: self.activityID, kind: .accuse, nodeID: nodeID, options: options) }
@@ -365,7 +339,8 @@ extension PlayerGapService {
     private func apply(_ reply: PlayerGapReply, write: Bool) {
         switch reply {
         case .ok(let data, _):
-            if let next = TeamSocialState(data) { state = next; alone = !next.available }
+            // A poll or a vote reply without `members` keeps the last progress rows (the sheet shows them, then refreshes).
+            if let next = TeamSocialState(data) { state = next.keeping(members: state.members); alone = !next.available }
         case .refused(_, let text):
             if write { message = text }
         case .retryable(let text):

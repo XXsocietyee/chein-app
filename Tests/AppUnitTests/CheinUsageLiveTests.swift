@@ -19,6 +19,18 @@ import XCTest
         func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .confirmed(next()) }
         func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
         func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        func l19WalkLines(scope: L19PlayScope) -> AnyView? { AnyView(EmptyView()) }
+        func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? { L19SpokenLine(speaker: "", text: "a") }
+        func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? { L19SpokenLine(speaker: "", text: "f") }
+        func l19TeamEntry(scope: L19PlayScope) -> AnyView? { scope == .activity(7) ? AnyView(EmptyView()) : nil }
+    }
+
+    /// r17 L15: the shipped play page reaches the 队伍 button through this wrapper; a protocol default must not hide it.
+    func testTeamEntryPassesThroughToTheLivePlayPage() {
+        let usage = L19GamesUsage(Games(), owner: { 7 }, record: { _ in })
+        XCTAssertNotNil(usage.l19TeamEntry(scope: .activity(7)))
+        XCTAssertNil(usage.l19TeamEntry(scope: .topic(12)))
     }
 
     private let scope = L19PlayScope.topic(12)
@@ -40,6 +52,16 @@ import XCTest
         live.postLinkCopied(id: 4021)
         XCTAssertEqual(seen, [.topicOpened(topicID: 12), .searchSubmitted(resultCount: 3, categoryID: nil),
                               .topicShared(topicID: 12, channel: "album", done: false), .postShared(postID: 4021)])
+    }
+
+    /// These have protocol defaults: a missing forward compiles and silently hides the live version.
+    func testTheWrapperForwardsMembersThatHaveDefaults() async {
+        let usage = L19GamesUsage(Games(), owner: { 7 }, record: { _ in })
+        XCTAssertNotNil(usage.l19StationPage(scope: scope, stationID: 1))
+        XCTAssertNotNil(usage.l19HintPage(scope: scope, stationID: 1))
+        XCTAssertNotNil(usage.l19WalkLines(scope: scope))
+        let arrival = await usage.l19ArrivalLine(scope: scope, stationID: 1), finale = await usage.l19FinaleLine(scope: scope)
+        XCTAssertEqual(arrival?.text, "a"); XCTAssertEqual(finale?.text, "f")
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {
@@ -93,5 +115,24 @@ import XCTest
         let session = AppCompositionRoot(deployment: .unconfigured).makeSession()
         XCTAssertNil(session.analyticsEventClient)
         session.recordUsage(.roamStarted)
+    }
+
+    /// r17 L06: the usage wrapper must not hide the live distance and maps of the page's data source.
+    func testTheWrapperPassesDistanceThrough() async {
+        final class Near: L19GamesData {
+            var l19SignedIn = true
+            func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> { .empty }
+            func l19Arrive(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .pending(nil) }
+            func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome { .pending(nil) }
+            func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .pending(nil) }
+            func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
+            func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> { AsyncStream { $0.yield(42); $0.finish() } }
+            func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        }
+        let usage = L19GamesUsage(Near(), owner: { 7 }, record: { _ in })
+        var meters: [Double] = []
+        for await value in usage.l19Distance(scope: scope, stationID: 1) { meters.append(value) }
+        XCTAssertEqual(meters, [42])
+        XCTAssertNotNil(usage.l19Directions(scope: scope, stationID: 1))
     }
 }

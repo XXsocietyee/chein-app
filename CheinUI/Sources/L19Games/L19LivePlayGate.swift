@@ -85,17 +85,52 @@ enum L19LiveCopy {
     static let sendCode = CheinCopy(zh: "提交编号", en: "Send the number")
     static let yourAnswer = CheinCopy(zh: "你的答案", en: "Your answer")
     static let submit = CheinCopy(zh: "提交答案", en: "Submit the answer")
+    static let hint = CheinCopy(zh: "提示", en: "Hint")
+    static func answerIn(_ seconds: Int) -> CheinCopy {
+        CheinCopy(zh: "\(seconds) 秒后再试", en: "Try again in \(seconds) s")
+    }
+    static func endsIn(_ minutes: Int, inGrace: Bool) -> CheinCopy {
+        inGrace
+            ? CheinCopy(zh: "活动已结束 · 本局还可玩 \(minutes) 分钟", en: "Activity ended · \(minutes) min left for this run")
+            : CheinCopy(zh: "距活动结束 \(minutes) 分钟", en: "Activity ends in \(minutes) min")
+    }
     static let sending = CheinCopy(zh: "正在提交", en: "Sending")
     static let other = CheinCopy(zh: "这一站的玩法要在现场按提示完成", en: "Finish this stop on site, following its prompt")
     static let noCamera = CheinCopy(zh: "相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can type the on-site number")
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let judged = CheinCopy(zh: "到达和答案都由服务器判定", en: "The server judges every arrival and answer")
-    static let accuracyLow = CheinCopy(zh: "定位不准，到开阔处再试，或扫现场的码", en: "Location is imprecise. Try in the open, or scan the code")
+    static let accuracyLow = CheinCopy(zh: "定位不准，到空旷处再试，或扫现场的码；也看看设置里的「精确位置」有没有打开",
+                                       en: "Location is imprecise. Try in the open, scan the code, or check Precise Location in Settings")
     static let locationOff = CheinCopy(zh: "没拿到定位。可以打开定位权限，或扫现场的码", en: "No location. Allow location, or scan the code on site")
     static let scanRequired = CheinCopy(zh: "这一站要扫现场的码", en: "Scan the code at this stop")
     static let notOpen = CheinCopy(zh: "这一站现在还不能提交", en: "This stop can't take that yet")
 
-    static func refusal(_ refusal: L19Refusal, fallback: CheinCopy) -> CheinCopy {
+    static let atStart = CheinCopy(zh: "我已在现场 · 开启定位", en: "I'm here · Turn on location")
+
+    static func youAreHere(_ name: String) -> CheinCopy {
+        let stop = stopName(name)
+        return CheinCopy(zh: "你到了：\(stop)", en: "You're here: \(stop)")
+    }
+
+    /// The stop's name without the route's leading number ("1 · 外滩源" → "外滩源").
+    static func stopName(_ raw: String) -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let range = name.range(of: #"^\d+\s*[·.、]\s*"#, options: .regularExpression) else { return name }
+        return String(name[range.upperBound...])
+    }
+
+    /// 「约 1.2 公里 · 步行 16 分钟」, at the mini program's 80 m a minute.
+    static func walk(_ meters: Double) -> CheinCopy {
+        let minutes = max(1, Int((meters / 80).rounded(.up)))
+        let ten = max(10, Int((meters / 10).rounded()) * 10)
+        let km = String(format: "%.1f", meters / 1000)
+        return ten < 1000
+            ? CheinCopy(zh: "约 \(ten) 米 · 步行 \(minutes) 分钟", en: "About \(ten) m · \(minutes) min walk")
+            : CheinCopy(zh: "约 \(km) 公里 · 步行 \(minutes) 分钟", en: "About \(km) km · \(minutes) min walk")
+    }
+
+    /// `codes: false`: a route without on-site codes; the words never send the player to scan one.
+    static func refusal(_ refusal: L19Refusal, fallback: CheinCopy, codes: Bool = true) -> CheinCopy {
         switch refusal {
         case .server(let message):
             return message.isEmpty ? fallback : CheinCopy(zh: message, en: message)
@@ -103,8 +138,8 @@ enum L19LiveCopy {
             return CheinCopy(zh: "离这一站还有约 \(meters) 米", en: "About \(meters) m from this stop")
         case .tooFar(nil):
             return CheinCopy(zh: "离这一站还有点远", en: "You're not at this stop yet")
-        case .accuracyLow: return accuracyLow
-        case .locationOff: return locationOff
+        case .accuracyLow: return codes ? accuracyLow : L19RunCopy.accuracyNoCode
+        case .locationOff: return codes ? locationOff : L19RunCopy.locationOffNoCode
         case .scanRequired: return scanRequired
         case .notOpen: return notOpen
         case .cameraOff: return noCamera
@@ -117,4 +152,12 @@ enum L19LiveCopy {
 /// The live station sheet's identity (`L19Session.liveStop`).
 struct L19LiveStopRef: Identifiable, Equatable {
     let id: Int
+}
+
+/// r17 L06: metres from the player to one station.
+struct L19LiveDistance: Equatable {
+    /// `PlayArrivalPolicy.stationHighlightMeters`: only a cue, never an arrival.
+    static let near = 50.0
+    let stationID: Int
+    let meters: Double
 }

@@ -125,15 +125,24 @@ extension PlayerGapService {
 
     // MARK: analytics
 
-    /// `analytics.js postBatch`: JSON `{events}`. True only when `data.accepted` equals the batch size.
+    /// `analytics.js postBatch`: JSON `{events}`. True only when the whole batch is settled (`sendAnalyticsBatch`).
+    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue] = [:]) async -> Bool {
+        await sendAnalyticsBatch(events, attribution: attribution) == .settled
+    }
+
+    /// Settled when `data.accepted` plus `data.rejected[]` (r17 L04 per-event validation) equals the batch size; an older
+    /// server without `rejected` needs `accepted == count`. A server that answers without taking the batch is `.refused`.
     /// `attribution` adds the batch-level fields of platform-metrics.md §1 (`platform`, `appVersion`, `region`,
     /// `testBuild`); the caller passes them only when `/api/config/features` has `platformMetrics: true`.
-    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue] = [:]) async -> Bool {
-        guard !events.isEmpty, events.count <= AnalyticsEventClient.maxBatch,
-              let request = try? makeRequest("api/analytics/events/batch", method: "POST",
-                                             json: AnalyticsEventClient.batchBody(events, attribution: attribution)),
-              case .ok(let data, _) = await send(request) else { return false }
-        return data["accepted"].integer == events.count
+    /// `sentAt` is `clientNowAtSend`: the server corrects a wrong phone clock in its 14-day check with it.
+    public func sendAnalyticsBatch(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue] = [:],
+                                   sentAt: Date? = nil) async -> AnalyticsBatchOutcome {
+        guard !events.isEmpty, events.count <= AnalyticsEventClient.maxBatch else { return .unknown }
+        var body = AnalyticsEventClient.batchBody(events, attribution: attribution)
+        if let sentAt { body["clientNowAtSend"] = .integer(Int64(sentAt.timeIntervalSince1970 * 1000)) }
+        guard let request = try? makeRequest("api/analytics/events/batch", method: "POST", json: body),
+              let (data, status) = try? await transport.send(request) else { return .unknown }
+        return AnalyticsBatchOutcome.classify(envelope: try? JSONDecoder().decode(PlayWireValue.self, from: data), status: status, count: events.count)
     }
 }
 

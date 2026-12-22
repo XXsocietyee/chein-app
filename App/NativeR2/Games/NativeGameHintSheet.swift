@@ -71,7 +71,10 @@ import SwiftUI
                 onPrimary: {
                     let level = confirmLevel
                     confirmLevel = nil
-                    if let level { use(level) }
+                    guard let level else { return }
+                    if let row = model.row(level), row.state == .free {
+                        charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge)
+                    } else { use(level) }
                 },
                 onSecondary: { confirmLevel = nil }
             )
@@ -92,6 +95,8 @@ import SwiftUI
         .accessibilityIdentifier("playHelp.panel")
         .onAppear {
             model.markSavedRequests()
+            model.clearPulse()
+            Task { await model.refreshLocks() }
             PlayStageAnalytics.track(analytics, .hintOpen, nodeID: analyticsNodeID, kit: analyticsKit)
         }
         .onChange(of: model.poolTrimGeneration) { _, _ in onPoolTrimmed() }
@@ -108,9 +113,8 @@ import SwiftUI
 
     private var confirmMessage: String {
         guard let level = confirmLevel, let row = model.row(level) else { return "" }
-        return row.state == .cost
-            ? appLocalized("playHelp.confirm.cost \(row.cost)", locale: locale)
-            : appLocalized("playHelp.confirm.free", locale: locale)
+        // r17 #9: the price first when charged; the answer also says this stop scores 0.
+        return row.confirmText(locale: locale)
     }
 
     @ViewBuilder private var freeLeftFooter: some View {
@@ -132,6 +136,8 @@ import SwiftUI
                 } label: {
                     Text(LocalizedStringKey(row.typeLabelKey)).foregroundStyle(.primary)
                 }
+                // r17 #10 ladder v2: level and topic exactly as the server sends them.
+                if let tag = row.tag { Text(verbatim: tag).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("playHelp.tag.\(row.level)") }
                 if let content = row.content { contentView(content, type: row.contentType ?? row.type, level: row.level) }
                 if let charged = row.chargedPoints, charged > 0 {
                     Group {
@@ -171,9 +177,11 @@ import SwiftUI
         switch row.state {
         case .review: return Text("playHelp.review")
         case .gated: return Text("playHelp.gated")
-        case .free: return Text("playHelp.free")
+        case .free: return row.arrivalFree ? Text("playHelp.arrivalFree") : Text("playHelp.free")
         case .cost: return Text("playHelp.cost \(row.cost)")
         case .unavailable: return Text("playHelp.unavailable")
+        // r17 #9: server sentence (「先试一次或 60 秒后」); older servers never send `.locked`.
+        case .locked: return row.lockText.map { Text(verbatim: $0) } ?? Text("playHelp.locked")
         }
     }
 
@@ -235,7 +243,8 @@ import SwiftUI
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
         // MP wave2 play-help-panel.js:274-281: a free first unlock charges first; a paid one confirms its cost.
-        if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
+        // r17 #9: the answer always confirms the 0 score first.
+        if row.state == .free, !row.pending, !row.isAnswer { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level } else { Task { await model.use(row.level) } }
     }
 

@@ -760,12 +760,14 @@ enum ReviewedPlayerReadRoute {
         "api/city/nodes/merchant/{}", "api/activity/publish_precheck", "api/media/asset/attribution",
         "api/object-card/rename", "api/user/player-code", "api/club/event-ops/host/request",
         "api/club/lead/arrive", "api/club/lead/broadcast", "api/club/post/like-state",
-        // r17 L15 team social layer (PlayerGapService.teamSocialPaths): pause / follow, team vote, imposter, director takeover.
-        "api/team/social/state", "api/team/social/sync", "api/team/social/imposter", "api/team/social/vote/open",
-        "api/team/social/vote/cast", "api/team/social/vote/close", "api/team/social/director",
+        // r17 L15 team social layer (PlayerGapService.teamSocialPaths): team progress, team vote, director takeover.
+        "api/team/social/state", "api/team/social/vote/open", "api/team/social/vote/cast", "api/team/social/vote/close",
+        "api/team/social/director",
         // G1 play runtime (owner-approved, non-money): server-rolled checks, shared team help, run clear,
         // personal gameplay preview/action, the player-side shared preview, and circle record/answer.
         "api/play/check/roll", "api/play/check/reroll", "api/play/check/settle", "api/play/help/shared",
+        // r17 L13: character lines for a client moment (form POST; a read of the server's own facts).
+        "api/play/reactive/line",
         "api/play/run-session/clear", "api/play/theme/gameplay-action", "api/play/theme/gameplay-preview",
         "api/game/session/shared/preview", "api/circle-theme/session/answer", "api/circle-theme/session/record",
         // g-partials: the circle page's own player reads and open/join, so answer/record reach production.
@@ -843,6 +845,8 @@ enum ReviewedPlayerReadRoute {
         // `advanced/start` and `/action` were already on the play grant. Not money.
         "api/play/advanced/state", "api/play/advanced/leaderboard",
         "api/play/history",
+        // r17 L13: the walking companion's line.
+        "api/play/companionLine",
         "api/play/setup", "api/play/contact",
         // g-partials: TEAM backpack projection, `perspective=PLAYER` only (see `playerPerspective`).
         "api/game/session/view",

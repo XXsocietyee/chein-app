@@ -704,16 +704,27 @@ private struct PlayAttributeHUDLine: View {
 
 /// MP `.corridor-cue` (`index.wxml:2061-2064`, `wxss:2269-2271`, `index.js:4103-4130`): a walking-sync beat fires on a
 /// location fix and its line shows as a capsule, speaker (caption, bold, secondary) over the text; a tap closes it and
-/// it hides itself after 7 s. The beats come with the nodes read; nothing is sent. The beat's narration clip is not
-/// played here (the reader's mini player owns narration).
+/// it hides itself after a time that follows its length. The beats come with the nodes read; nothing is sent. The beat's
+/// narration clip is not played here (the reader's mini player owns narration).
 struct PlayCorridorCueOverlay: ViewModifier {
     let beats: [PlayCorridorBeat]
     let latitude: Double?
     let longitude: Double?
     /// MP `doneCount / total`.
     let progress: Double?
+    var accuracy: Double? = nil
+    /// r17 L10: a beat may belong to the stop the player is heading for, or to one they have finished.
+    var targetNodeID: Int? = nil
+    var doneNodeIDs: Set<Int> = []
+    /// Names for a beat's `castId`.
+    var cast: [CastMember] = []
+    /// Keeps what was already said across visits to the same run; nil forgets it with the page.
+    var memory: PlayWalkMemory? = nil
+    /// A character's line for this moment, shown only when no walking line is up.
+    var spoken: PlayWalkCue? = nil
+    var topInset: CGFloat = 150
     @State private var sync = PlayWalkingSync(beats: [])
-    @State private var cue: PlayWalkingSync.Hit?
+    @State private var cue: PlayWalkCue?
     @State private var cueToken = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -735,26 +746,65 @@ struct PlayCorridorCueOverlay: ViewModifier {
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 16)
-                    .padding(.top, 150)
+                    .padding(.top, topInset)
                     .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("play.corridorCue")
                 }
             }
-            .onChange(of: beats, initial: true) { _, next in sync = PlayWalkingSync(beats: next); cue = nil }
+            .onChange(of: beats, initial: true) { _, next in sync = PlayWalkingSync(beats: next, fired: memory?.said() ?? []); cue = nil }
             .onChange(of: PlayCorridorCueFix(latitude: latitude, longitude: longitude)) { _, fix in
-                guard let hit = sync.update(latitude: fix.latitude, longitude: fix.longitude, progress: progress,
-                                            now: Date().timeIntervalSince1970), !hit.text.isEmpty else { return }
-                withAnimation(reduceMotion ? nil : CYMotion.enter) { cue = hit }
-                AccessibilityNotification.Announcement(hit.speaker.isEmpty ? hit.text : hit.speaker + ", " + hit.text).post()
-                cueToken += 1
-                let token = cueToken
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(7))
-                    if cueToken == token { withAnimation(reduceMotion ? nil : CYMotion.exit) { cue = nil } }
-                }
+                let before = sync.fired
+                let hit = sync.update(latitude: fix.latitude, longitude: fix.longitude, accuracy: accuracy, progress: progress,
+                                      targetNodeID: targetNodeID, doneNodeIDs: doneNodeIDs, now: Date().timeIntervalSince1970)
+                if sync.fired != before { memory?.remember(sync.fired) }
+                guard let hit, !hit.text.isEmpty else { return }
+                show(PlayWalkCue(id: hit.id, speaker: cast.first { $0.id == hit.castID }?.name ?? hit.speaker, text: hit.text))
+            }
+            .onChange(of: spoken) { _, line in
+                if let line, cue == nil { show(line) }
             }
     }
+
+    private func show(_ next: PlayWalkCue) {
+        withAnimation(reduceMotion ? nil : CYMotion.enter) { cue = next }
+        AccessibilityNotification.Announcement(next.speaker.isEmpty ? next.text : next.speaker + ", " + next.text).post()
+        cueToken += 1
+        let token = cueToken
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(PlayWalkingSync.cueSeconds(next.text)))
+            if cueToken == token { withAnimation(reduceMotion ? nil : CYMotion.exit) { cue = nil } }
+        }
+    }
+}
+
+/// One line on the walk: an authored corridor beat or a character's reaction.
+struct PlayWalkCue: Equatable {
+    let id: String
+    let speaker: String
+    let text: String
+}
+
+/// Which corridor beats this run has already said, on this phone only (MP `story-resume.js` `firedBeats`). Beat ids, no
+/// places and no time; a new run of the same route starts empty.
+struct PlayWalkMemory: Equatable {
+    static let key = "play-walk-lines:v1"
+    static let limit = 20
+    let owner: String
+    let runID: Int
+    var defaults: UserDefaults = .standard
+
+    func said() -> Set<String> {
+        guard let row = all[owner], row["run"] as? Int == runID, let ids = row["ids"] as? [String] else { return [] }
+        return Set(ids)
+    }
+    func remember(_ ids: Set<String>) {
+        var next = all
+        if next[owner] == nil, next.count >= Self.limit { next.removeAll() }
+        next[owner] = ["run": runID, "ids": ids.sorted()]
+        defaults.set(next, forKey: Self.key)
+    }
+    private var all: [String: [String: Any]] { defaults.dictionary(forKey: Self.key) as? [String: [String: Any]] ?? [:] }
 }
 
 private struct PlayCorridorCueFix: Equatable {

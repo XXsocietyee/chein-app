@@ -476,12 +476,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/play/environment"
     ]
 
-    /// r17 L15 team social layer (PlayerGapService.teamSocialPaths): synced session, team vote, imposter mode and the
-    /// club director takeover. Non-money; the server checks team membership / leader, and club EVENT_OPERATE.
+    /// r17 L15 team social layer (PlayerGapService.teamSocialPaths): team progress, team vote and the club director
+    /// takeover. Non-money; the server checks team membership / leader, and club EVENT_OPERATE.
     private static let teamSocialOwnerGrant: Set<String> = [
         "/api/team/social/state",
-        "/api/team/social/sync",
-        "/api/team/social/imposter",
         "/api/team/social/vote/open",
         "/api/team/social/vote/cast",
         "/api/team/social/vote/close",
@@ -578,6 +576,8 @@ public enum ChinaReviewedRouteCapability {
     /// Circle instance configure is a host write and stays out. Every money path stays out.
     private static let playRuntimeOwnerGrant: Set<String> = [
         "/api/play/help/shared",
+        // r17 L13: a character line picked by the server for a client moment; it judges and rewards nothing.
+        "/api/play/reactive/line",
         "/api/play/history",
         "/api/circle-theme/session/answer",
         "/api/circle-theme/session/record"

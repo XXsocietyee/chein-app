@@ -44,6 +44,14 @@ final class PlayKitBarterMixerTests: XCTestCase {
         XCTAssertTrue(PlayKitMixer.wave("a").allSatisfy { (20...100).contains($0) })
     }
 
+    /// r17 L02: the clip to judge by reaches the board, and the author's answer never does.
+    func testMixerCarriesTheClipToJudgeByAndTheKitsAreDeclared() throws {
+        let mixer = PlayKitMixer(try wire(#"{"tracks":[{"id":"a","label":"鼓","muted":true}],"audioBefore":"https://example.invalid/before.mp3","audioAfter":"https://example.invalid/after.mp3"}"#))
+        XCTAssertEqual(mixer.audioBefore, "https://example.invalid/before.mp3")
+        XCTAssertEqual(mixer.audioAfter, "https://example.invalid/after.mp3")
+        XCTAssertTrue(Set(PlayClientCapabilities.keys).isSuperset(of: ["game.mixer", "game.barter", "game.hangman"]))
+    }
+
     func testInputContractsForBarterAndMixer() throws {
         let segment = try wire(barter)
         XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "barter", action: "SUBMIT_BARTER", payload: ["order": .array([.string("o1")])], segment: segment))

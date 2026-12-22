@@ -288,6 +288,36 @@ struct L19ResilienceTests {
         #expect(fake.answers + fake.arrives + fake.scans + fake.retries == 0)
     }
 
+    // MARK: r17 #9 answer costs and the hint page
+
+    @Test func theServerCooldownRoundsUpAndEnds() {
+        let now = Date(timeIntervalSince1970: 1000)
+        #expect(L19AnswerGate.secondsLeft(until: nil, now: now) == 0)
+        #expect(L19AnswerGate.secondsLeft(until: now.addingTimeInterval(1.2), now: now) == 2)
+        #expect(L19AnswerGate.secondsLeft(until: now.addingTimeInterval(-3), now: now) == 0)
+    }
+
+    @Test func aHintPageThatSettledTheStationClosesItOtherwiseItStaysOpen() async {
+        let fake = FakePlay(read())
+        let model = session(fake)
+        await model.resumeLive(.relaunch)
+        model.openLiveStop(1)
+        await model.hintPageClosed(1)
+        #expect(model.liveStop?.id == 1)
+        fake.read = read([station(done: true)])
+        await model.hintPageClosed(1)
+        #expect(model.liveStop == nil)
+        #expect(fake.answers == 0)
+    }
+
+    @Test func theEndCountdownShowsOnlyInTheLastTwoHours() {
+        let now = Date(timeIntervalSince1970: 1000)
+        #expect(L19EndCountdown.minutesLeft(until: now.addingTimeInterval(30 * 60 + 1), now: now) == 31)
+        #expect(L19EndCountdown.minutesLeft(until: now.addingTimeInterval(3 * 3600), now: now) == nil)
+        #expect(L19EndCountdown.minutesLeft(until: now.addingTimeInterval(-1), now: now) == nil)
+        #expect(L19EndCountdown.minutesLeft(until: nil, now: now) == nil)
+    }
+
     // MARK: (5) sharing stopped
 
     @Test func sharingStoppedShowsItsScreen() {
@@ -308,5 +338,84 @@ struct L19ResilienceTests {
             let spec = try #require(L19Games.pages.first { $0.id == page })
             #expect(spec.states.contains(L19Recovery.web.rawValue), "\(page)")
         }
+    }
+}
+
+// r17 L06: walking to the start, 「你到了：X」, and turning location on.
+@Suite(.serialized) @MainActor
+struct L19FirstArrivalTests {
+    @MainActor private final class Walk: L19GamesData {
+        var read: L19PlayRead
+        var meters: [Double] = []
+        var asked: [Int] = []
+        var arrives = 0
+        init(_ read: L19PlayRead) { self.read = read }
+        var l19SignedIn: Bool { true }
+        func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> { .loaded(read) }
+        func l19Arrive(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { arrives += 1; return .unavailable(.locationOff) }
+        func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome { .pending(nil) }
+        func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .pending(nil) }
+        func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
+        func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> {
+            asked.append(stationID)
+            let values = meters
+            return AsyncStream { continuation in
+                values.forEach { continuation.yield($0) }
+                continuation.finish()
+            }
+        }
+    }
+
+    private func stop(_ id: Int, name: String, start: Bool = false, located: Bool = true, done: Bool = false) -> L19PlayStation {
+        L19PlayStation(id: id, name: name, address: "", story: "", passed: "", done: done, locked: false, lockReason: nil,
+                       task: .arrive, start: start, located: located)
+    }
+
+    private func open(_ stations: [L19PlayStation], meters: [Double]) async -> (L19Session, Walk) {
+        let walk = Walk(read(stations)); walk.meters = meters
+        CheinData.reset(); CheinData.register(L19GamesData.self, walk)
+        let model = L19Session(pageID: "play-session", state: "normal", params: ["activityId": "7"])
+        await model.loadLivePlay()
+        return (model, walk)
+    }
+
+    @Test func fiftyMetresSaysYouAreHereOnceAndNeverArrives() async {
+        let (model, walk) = await open([stop(1, name: "1 · 外滩源", start: true), stop(2, name: "2 · 外白渡桥")], meters: [320, 51, 48, 12, 60, 30])
+        await model.watchLiveTarget()
+        #expect(walk.asked == [1])
+        #expect(model.liveDistance == L19LiveDistance(stationID: 1, meters: 30))
+        #expect(model.outcome?.zh == "你到了：外滩源")
+        #expect(model.liveCue == 1)
+        #expect(walk.arrives == 0)
+        let ticks = model.outcomeTick
+        await model.watchLiveTarget()
+        #expect(model.outcomeTick == ticks, "said once per station")
+        CheinData.reset()
+    }
+
+    @Test func farAwayIsQuietAndAStopWithoutCoordinatesIsNotWatched() async {
+        let (far, _) = await open([stop(1, name: "a", start: true)], meters: [1234])
+        await far.watchLiveTarget()
+        #expect(far.outcome == nil)
+        #expect(far.liveCue == nil)
+        let (blind, walk) = await open([stop(1, name: "a", located: false)], meters: [5])
+        await blind.watchLiveTarget()
+        #expect(walk.asked.isEmpty)
+        CheinData.reset()
+    }
+
+    @Test func walkingLineUsesTheMiniProgramPace() {
+        #expect(L19LiveCopy.walk(320).zh == "约 320 米 · 步行 4 分钟")
+        #expect(L19LiveCopy.walk(1234).zh == "约 1.2 公里 · 步行 16 分钟")
+        #expect(L19LiveCopy.walk(999).zh == "约 1.0 公里 · 步行 13 分钟")
+        #expect(L19LiveCopy.stopName("外滩源") == "外滩源")
+    }
+
+    @Test func refusedLocationAtTheStartPutsLocationFirst() async {
+        let (model, _) = await open([stop(1, name: "a", start: true)], meters: [])
+        await model.liveArrive(1)
+        #expect(model.state == L19Recovery.permission.rawValue)
+        #expect(model.permissionStopIsStart)
+        CheinData.reset()
     }
 }

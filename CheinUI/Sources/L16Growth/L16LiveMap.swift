@@ -18,6 +18,7 @@ enum L16LiveMap {
     static func groupTitle(_ raw: String) -> CheinCopy {
         switch raw {
         case "medal": return CheinCopy(zh: "活动勋章", en: "Event medals")
+        case "story": return CheinCopy(zh: "剧情徽章", en: "Story badges") // r17 L08
         case "": return CheinCopy(zh: "徽章", en: "Badges")
         default: return same(raw)
         }

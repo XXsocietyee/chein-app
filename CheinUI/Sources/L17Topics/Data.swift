@@ -115,6 +115,9 @@ struct L17Topic: Identifiable {
     var look: CheinCopy
     /// Route length in km; 0 when the topic sends none (the 公里 stat is left out).
     var km: Double = 0
+    /// 轻松 / 适中 / 烧脑; nil when the topic sends none.
+    var difficulty: CheinCopy?
+    var reviews: Int = 0
 }
 
 enum L17Data {

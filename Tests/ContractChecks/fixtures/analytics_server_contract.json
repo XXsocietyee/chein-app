@@ -1,5 +1,5 @@
 {
-  "source": "XXsocietyee/chengyin ApiAnalyticsController.java, master 8026a0c9",
+  "source": "XXsocietyee/chengyin ApiAnalyticsController.java, master 8026a0c9; chapter_enter, chapter_end_shown, chapter_continue_tap and tap_dead from the r17 branch b6a9e3999",
   "allowedEvents": [
     "search_submit",
     "content_view",
@@ -75,7 +75,11 @@
     "finish_offer_shown",
     "finish_offer_click",
     "code_redeem_open",
-    "code_redeem_success"
+    "code_redeem_success",
+    "chapter_enter",
+    "chapter_end_shown",
+    "chapter_continue_tap",
+    "tap_dead"
   ],
   "sensitivePropertyKeys": [
     "phone",

@@ -422,11 +422,14 @@ public struct ProfileMedal: Decodable, Equatable {
     public let badgeCode: String
     /// Backend wave2 898094d2: topic-finish medals carry `medalId: "topic:<id>"` and no templateId / badgeCode.
     public let medalID: String?
+    /// r17 #8: `"story"` for a badge an author granted in a route (storyGrants → player_badge). Older servers omit it.
+    public let source: String
     public var isAchievement: Bool { kind == "achievement" }
+    public var isStory: Bool { isAchievement && source == "story" }
     /// Achievement rows do not supply a condition; do not borrow city-node conditions.
     public var displayCondition: String { isAchievement ? "" : condition }
     private enum CodingKeys: String, CodingKey {
-        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode, medalId
+        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode, medalId, source
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -440,6 +443,7 @@ public struct ProfileMedal: Decodable, Equatable {
         condition = try c.profileText(.condition)
         kind = try c.profileText(.kind)
         badgeCode = try c.profileText(.badgeCode)
+        source = try c.profileText(.source)
         if let text = (try? c.decodeIfPresent(String.self, forKey: .medalId)) ?? nil, !text.isEmpty { medalID = text }
         else if let number = ((try? c.decodeIfPresent(ProfileWireInteger.self, forKey: .medalId)) ?? nil)?.value { medalID = String(number) }
         else { medalID = nil }
