@@ -163,6 +163,10 @@ struct Studio2PublicScreen: View {
     }
 
     private func subtitle(_ s: Studio2PublicSnapshot, step: Studio2PublicLogic.Step) -> String {
+        // In steps 1 and 2 a story can still be public (another version, or before a new review): say which.
+        if step != .who && Studio2PublicLogic.isOut(s) {
+            return t("现在公开的是第 \(s.release.version) 版", "Version \(s.release.version) is public now")
+        }
         switch step {
         case .pass:
             let g = s.grant
@@ -495,6 +499,15 @@ struct Studio2PublicScreen: View {
             primary(status == .none ? t("申请资格", "Apply") : t("重新申请", "Apply again"),
                     enabled: Studio2PublicLogic.canAsk(s.grant, now: now)) { sheet = .ask }
         }
+        stopButton(s)
+    }
+
+    /// Stopping is always possible while something is public, in every step.
+    @ViewBuilder
+    private func stopButton(_ s: Studio2PublicSnapshot) -> some View {
+        if Studio2PublicLogic.isOut(s) {
+            secondary(t("停止公开", "Stop")) { sheet = .stop }
+        }
     }
 
     @ViewBuilder
@@ -512,6 +525,7 @@ struct Studio2PublicScreen: View {
             primary(ready ? (again ? t("重新送审", "Send again") : t("送审", "Send for review")) : t("先确认两件事", "Confirm both first"),
                     enabled: ready) { send() }
         }
+        stopButton(s)
     }
 
     private func send() {

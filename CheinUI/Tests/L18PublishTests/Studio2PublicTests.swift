@@ -340,6 +340,47 @@ private func store(_ source: FakeSource) async -> Studio2PublicStore {
 }
 
 @MainActor
+@Test func studio2PublicStopWorksInEveryStepAndNeverSilently() async {
+    // Version 2 is public; this page is for version 3, which still needs a review (step 2).
+    let source = FakeSource([snap(grant(), .none, release: out(revision: 2, version: 2, rollout: 10))])
+    let s = await store(source)
+    #expect(s.snapshot.map { Studio2PublicLogic.step($0, now: now) } == .check)
+    guard let w = s.makeStop(reason: "要改故事"), case .change(let c) = w else { Issue.record("no stop"); return }
+    #expect(c.version == 2 && c.rollout == 0 && c.reviewId == 12)
+    // A release without its review id cannot be stopped by this page yet: the page says so instead of nothing.
+    var bare = out(revision: 2, version: 2, rollout: 10)
+    bare.reviewId = nil
+    let other = await store(FakeSource([snap(grant(), review(), release: bare)]))
+    #expect(other.makeStop(reason: "要改故事") == nil)
+    other.refuse()
+    #expect(other.note == .refused)
+    #expect(other.success == nil)
+}
+
+@MainActor
+@Test func studio2PublicOlderReadAfterAWriteKeepsItUnknown() async {
+    let source = FakeSource([snap(release: out(revision: 5))])
+    let s = await store(source)
+    s.share = 50
+    guard let w = s.makeRelease(reason: "反馈不错，多放一些") else { Issue.record("no write"); return }
+    // The read after the write comes from a lagging replica: revision 4.
+    source.onWrite = { _ in source.reads = [snap(release: out(revision: 4))] }
+    #expect(await s.perform(w) == false)
+    #expect(s.success == nil)
+    #expect(s.note == .unknown)
+    #expect(s.locked)
+    #expect(s.snapshot?.release.revision == 5)
+    // 再查一次 with the write landed.
+    guard case .change(let c) = w else { return }
+    var landed = out(revision: 6, rollout: 50)
+    landed.reason = c.reason
+    source.reads = [snap(release: landed)]
+    await s.recheck()
+    #expect(s.success == .changed)
+    #expect(!s.locked)
+}
+
+@MainActor
 @Test func studio2PublicClosedSourceShowsNotOpen() async {
     let s = Studio2PublicStore(work: "w", version: 3, source: Studio2PublicClosedSource(), now: { now }, signedIn: { true })
     await s.load()

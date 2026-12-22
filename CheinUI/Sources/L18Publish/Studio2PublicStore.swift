@@ -126,6 +126,13 @@ final class Studio2PublicStore: ObservableObject {
 
     func clearSuccess() { success = nil }
 
+    /// A write the page could not build from what it has (e.g. a stop with no review id): it did not go through.
+    func refuse() {
+        guard !locked else { return }
+        success = nil
+        note = .refused
+    }
+
     private func apply(_ read: Studio2PublicSnapshot) {
         snapshot = read
         // The share and region start from the release once per revision; the author's edits stay until then.
@@ -194,10 +201,12 @@ final class Studio2PublicStore: ObservableObject {
                                                  rollout: share, region: region, reason: clean)))
     }
 
-    /// 停止公开: share 0, same version and region.
+    /// 停止公开: share 0, same version and region, in any step. It must not depend on this version's review: it uses the
+    /// release's own review id. Without one it returns nil and the page shows the refused note (the server should
+    /// accept a stop without a review id: see Needs from the server).
     func makeStop(reason: String) -> Studio2PublicWrite? {
         guard let s = snapshot, Studio2PublicLogic.isOut(s), let clean = Studio2PublicLogic.cleanReason(reason),
-              let reviewId = s.release.reviewId ?? (s.review.reviewId > 0 ? s.review.reviewId : nil) else { return nil }
+              let reviewId = s.release.reviewId, reviewId > 0 else { return nil }
         return reuse(.change(Studio2PublicChange(requestId: UUID(), work: work, version: s.release.version,
                                                  expectedRevision: s.release.revision, reviewId: reviewId,
                                                  rollout: 0, region: s.release.region, reason: clean)))
@@ -253,7 +262,13 @@ final class Studio2PublicStore: ObservableObject {
         let mine = generation
         do {
             let read = try await source.read(work: work, version: version)
-            guard mine == generation, !Studio2PublicLogic.isOlder(read, than: snapshot) else { return }
+            guard mine == generation, !Studio2PublicLogic.isOlder(read, than: snapshot) else {
+                // An older or superseded answer says nothing about this write: same as a failed read.
+                if refused { note = .refused; return }
+                pending = (write, base)
+                note = .unknown
+                return
+            }
             if refused {
                 apply(read)
                 note = Studio2PublicLogic.changedElsewhere(base: base, read: read) ? .changed : .refused

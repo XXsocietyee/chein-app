@@ -214,10 +214,15 @@ struct Studio2PublicSheetView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Sends the write built by `make` (nil when the rules do not allow it), then closes. The page shows the result.
+    /// Sends the write built by `make`, then closes. The page shows the result. When `make` cannot build one
+    /// (the data does not allow it), the page says it did not go through instead of nothing.
     private func commit(_ text: String, enabled: Bool, make: @escaping () -> Studio2PublicWrite?) -> some View {
         Button {
-            guard let write = make() else { return }
+            guard let write = make() else {
+                store.refuse()
+                dismiss()
+                return
+            }
             typing = false
             Task {
                 await store.perform(write)
@@ -274,13 +279,16 @@ struct Studio2PublicSheetView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(t("原因", "Reason"))
         if own {
-            TextField(t("原因", "Reason"), text: $reason, prompt: Text(t("写给以后的自己", "A note for later")))
+            TextField(t("原因", "Reason"), text: $reason, prompt: Text(t("为什么改", "Why this change")))
                 .font(.body)
                 .focused($typing)
                 .submitLabel(.done)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            Text(t("会留在公开记录里", "Kept in the public record"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             if let problem = Studio2PublicLogic.reasonProblem(reason), problem != .empty {
                 Text(problem == .tooLong ? t("最多 200 字", "200 characters at most") : t("不能有链接、电话或微信号", "No links, phone numbers or WeChat IDs"))
                     .font(.footnote.weight(.semibold))
