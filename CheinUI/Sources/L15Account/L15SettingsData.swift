@@ -180,6 +180,8 @@ public struct L15SettingsMediaPage: Sendable, Equatable {
 public enum L15SettingsDeregisterStage: Sendable, Equatable {
     /// Eligible: the form. `viaApple` = no bound phone, the account reconfirms with Sign in with Apple.
     case form(viaApple: Bool)
+    /// st-wechat-reconfirm: no bound phone, the signed-in member reconfirms with WeChat (WECHAT_APP).
+    case formViaWeChat
     case blocked(reasons: [String])
     /// Seven-day cooling-off. `executeAfter` is the server time text.
     case pending(executeAfter: String, ended: Bool)

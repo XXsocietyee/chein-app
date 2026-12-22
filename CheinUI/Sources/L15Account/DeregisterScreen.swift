@@ -706,11 +706,14 @@ extension DeregisterScreen {
             if case .failed(let message) = stage {
                 return C(message, message)
             }
-            if case .form = stage {
+            switch stage {
+            case .form, .formViaWeChat:
                 agreed = false
                 code = ""
                 sent = false
                 smsHint = nil
+            default:
+                break
             }
             apply(stage)
             return nil
@@ -728,6 +731,12 @@ extension DeregisterScreen {
             liveBlockers = nil
             liveExecuteAfter = nil
             next = viaApple ? "wechat" : "normal"
+        case .formViaWeChat:
+            // st-wechat-reconfirm: the page's existing WeChat form (微信确认并申请注销).
+            liveApple = false
+            liveBlockers = nil
+            liveExecuteAfter = nil
+            next = "wechat"
         case .blocked(let reasons):
             liveBlockers = reasons
             next = "blocked"

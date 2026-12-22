@@ -53,6 +53,9 @@ import SwiftUI
     }
     private var contractSMSCode: String?
     private var contractApplyMethod: String?
+    /// st-wechat-reconfirm: what this phone can prove with. The delete page sets it from
+    /// `AccountDeleteProofMethod.thisPhone(weChatAppReady:)`; the default never offers WECHAT_APP.
+    var proofMethods: Set<AccountDeleteProofMethod> = AccountDeleteProofMethod.thisPhone
 
     func rememberContractCode(_ code: String) { contractSMSCode = code }
 
@@ -66,7 +69,7 @@ import SwiftUI
         defer { entryPrecheckLoading = false }
         guard let request = try? AccountPublishMPContract.deregisterPrecheckRequest(baseURL: baseURL, token: AccountPublishContractLane.token),
               let (data, _) = try? await AccountPublishContractLane.send(request) else { return }
-        entryPrecheck = AccountPublishMPContract.deregisterPrecheck(from: data)
+        entryPrecheck = AccountPublishMPContract.deregisterPrecheck(from: data, phoneCan: proofMethods)
     }
     var entryBlockers: [String] { entryPrecheck?.blockers.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? [] }
 
@@ -80,7 +83,7 @@ import SwiftUI
         do {
             let request = try AccountPublishMPContract.deregisterPrecheckRequest(baseURL: baseURL, token: AccountPublishContractLane.token)
             let (data, _) = try await AccountPublishContractLane.send(request)
-            guard let precheck = AccountPublishMPContract.deregisterPrecheck(from: data) else { return }
+            guard let precheck = AccountPublishMPContract.deregisterPrecheck(from: data, phoneCan: proofMethods) else { return }
             // st-account-delete: with `availableMethods`, apply names the method this phone chose.
             contractApplyMethod = precheck.sendsMethod ? precheck.verificationMethod : nil
             coordinator.adoptContractPrecheck(precheck, documentRead: documentRead, explicitAgreement: explicitAgreement, intent: intent)
@@ -118,12 +121,14 @@ import SwiftUI
         defer { coordinator.endContractWrite() }
         // P0-6: an APPLE account sends its fresh Sign in with Apple proof (identityToken / authorizationCode), never an SMS code.
         let appleProof = coordinator.reviewedAppleProof
-        let smsCode: String? = appleProof == nil ? contractSMSCode : nil
+        // st-wechat-reconfirm: a WECHAT_APP account sends the one-time code of the signed-in reconfirmation as `wxcode`.
+        let wxCode: String? = appleProof == nil ? coordinator.reviewedWeChatAppCode : nil
+        let smsCode: String? = appleProof == nil && wxCode == nil ? contractSMSCode : nil
         let consented = await coordinator.prepareContractApplyConsent(recordNoticeConsent: recordNoticeConsent, expectedConsentVersion: expectedConsentVersion, intent: intent)
         guard consented, let baseURL = AccountPublishContractLane.baseURL else { return }
         do {
             let request = try AccountPublishMPContract.deregisterApplyRequest(baseURL: baseURL, requestID: contractApplyRequestID, smsCode: smsCode,
-                appleProof: appleProof, method: contractApplyMethod, token: AccountPublishContractLane.token)
+                wxCode: wxCode, appleProof: appleProof, method: contractApplyMethod, token: AccountPublishContractLane.token)
             let (data, _) = try await AccountPublishContractLane.send(request)
             let outcome = AccountPublishMPContract.deregisterApply(from: data)
             // st-account-delete: a DEREGISTER_APPLE_* / WECHAT_APP refusal also renews requestId (below); the next
@@ -131,9 +136,11 @@ import SwiftUI
             let known = outcome == nil ? AccountDeleteRefusal.from(data) : nil
             let refusal = known?.messageKey ?? AccountPublishMPContract.deregisterApplyRefusal(from: data)
                 ?? (known == .apple ? AccountComplianceCoordinator.appleReauthRejected : nil)
-            if outcome == nil, refusal != nil { contractApplyRequestID = UUID().uuidString.lowercased() }
+            // st-wechat-reconfirm: a WeChat code is single use, so any failure with it needs a new code and a new requestId.
+            if outcome == nil, refusal != nil || wxCode != nil { contractApplyRequestID = UUID().uuidString.lowercased() }
             await coordinator.adoptContractApply(outcome, refusal: refusal, intent: intent)
         } catch {
+            if wxCode != nil { contractApplyRequestID = UUID().uuidString.lowercased() }
             await coordinator.adoptContractApply(nil, intent: intent)
         }
     }

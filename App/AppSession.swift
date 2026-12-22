@@ -3424,6 +3424,9 @@ final class AppSession: ObservableObject {
         guard let self, self.weChatContext == expected, expected.permitsLogin else { return false }
         return try self.commitChannelLogin(result, expected: expected.session)
     })
+    /// st-wechat-reconfirm: the delete page's WeChat reconfirmation on the same SDK adapter, through its separate purpose.
+    /// It returns the one-time code to the page only: no exchange, no commit, no token, no profile, no account switch.
+    lazy var accountDeleteWeChatReconfirm = AccountDeleteWeChatReconfirm(adapter: weChatSDKAdapter, member: { [weak self] in self?.account?.id })
     private let authChannelService: AuthChannelService?
     var authChannelSnapshot: AuthChannelSessionSnapshot {
         AuthChannelSessionSnapshot(epoch:gate.currentStamp,accountID:account?.id,isBusy:isWorking)

@@ -96,6 +96,8 @@ public struct ComplianceDeregistration: Decodable, Equatable {
     /// openid (backend `jscode2session`), which a native app cannot produce.
     public var verificationAvailableOnThisDevice: Bool { verificationMethod == nil || verificationMethod == "SMS" || verificationMethod == "APPLE" }
     public var verifiesWithApple: Bool { verificationMethod == "APPLE" }
+    /// st-wechat-reconfirm: WeChat app reconfirmation while signed in (`wxcode`). Contract lane only.
+    public var verifiesWithWeChatApp: Bool { verificationMethod == "WECHAT_APP" }
     enum CodingKeys: String, CodingKey { case status, blockers, executeAfter, verificationMethod, impact }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -319,9 +321,14 @@ public enum AccountDeleteProofMethod: String, CaseIterable, Sendable {
     case wechatApp = "WECHAT_APP"
     case apple = "APPLE"
 
-    /// What this build can do today. WECHAT_APP needs a WeChat authorization while signed in, which the
-    /// login adapter refuses (`WeChatAppAuthContext.permitsLogin`), so it is not offered yet.
+    /// What every phone can do: SMS and Sign in with Apple.
     public static let thisPhone: Set<AccountDeleteProofMethod> = [.sms, .apple]
+
+    /// st-wechat-reconfirm: `.wechatApp` joins only when WeChat is installed and the SDK is configured
+    /// (`AccountDeleteWeChatReconfirm.isAvailable`). Otherwise WECHAT_APP is not offered and the one-line fallback stays.
+    public static func thisPhone(weChatAppReady: Bool) -> Set<AccountDeleteProofMethod> {
+        weChatAppReady ? thisPhone.union([.wechatApp]) : thisPhone
+    }
 
     /// Server order, de-duplicated, filtered to what this phone can do. `availableMethods` wins when the
     /// server sends it as a list; otherwise the single `verificationMethod` (absent = SMS, the old contract).
@@ -342,6 +349,87 @@ public enum AccountDeleteProofMethod: String, CaseIterable, Sendable {
         var seen = Set<AccountDeleteProofMethod>()
         return raw.compactMap { AccountDeleteProofMethod(rawValue: $0) }
             .filter { phoneCan.contains($0) && seen.insert($0).inserted }
+    }
+}
+
+/// st-wechat-reconfirm: a signed-in member confirms who they are with WeChat, only to delete the account.
+/// Each request is tied to its purpose (the adapter's separate entry), the member id and a fresh `state`.
+/// A reply with another state, after the member changed or signed out, or after `timeoutNanoseconds` is dropped.
+/// One request at a time. Cancel in WeChat returns `.cancelled` (back to the page, no error). The code is
+/// returned once and is never logged or stored here; any failure needs a new code (and a new requestId).
+@MainActor
+public final class AccountDeleteWeChatReconfirm {
+    public enum Outcome: Equatable {
+        case code(String)
+        case cancelled
+        case failed
+    }
+    private struct Attempt {
+        let id: UUID
+        let state: String
+        let memberID: Int
+        let continuation: CheckedContinuation<Outcome, Never>
+    }
+    private let adapter: (any WeChatAppDeleteReconfirming)?
+    private let member: () -> Int?
+    private let timeoutNanoseconds: UInt64
+    private var attempt: Attempt?
+    private var timeoutTask: Task<Void, Never>?
+
+    public init(adapter: (any WeChatAppDeleteReconfirming)?, member: @escaping () -> Int?,
+                // The page's time limit for one WeChat round trip: 120 s, the same as the sign-in coordinator.
+                timeoutNanoseconds: UInt64 = 120_000_000_000) {
+        self.adapter = adapter; self.member = member; self.timeoutNanoseconds = timeoutNanoseconds
+    }
+
+    /// WeChat installed and supported, SDK linked and configured. False: WECHAT_APP is not offered.
+    public var isAvailable: Bool { adapter?.isAccountDeleteReconfirmAvailable == true }
+    public var isRunning: Bool { attempt != nil }
+
+    public func run(memberID: Int) async -> Outcome {
+        guard attempt == nil, let adapter, memberID > 0, member() == memberID, isAvailable else { return .failed }
+        let request = WeChatAppAuthorizationRequest(attemptID: UUID(), state: UUID().uuidString + UUID().uuidString)
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Outcome, Never>) in
+            attempt = Attempt(id: request.attemptID, state: request.state, memberID: memberID, continuation: continuation)
+            let limit = timeoutNanoseconds
+            timeoutTask = Task { [self] in
+                do { try await Task.sleep(nanoseconds: limit) } catch { return }
+                finish(request.attemptID, .failed)
+            }
+            adapter.startAccountDeleteReconfirm(request, memberID: memberID) { [weak self] state, outcome in
+                self?.receive(request.attemptID, state: state, outcome: outcome)
+            }
+        }
+    }
+
+    /// The page closed or the session changed: the running request ends as cancelled and its reply is dropped.
+    public func cancel() {
+        guard let id = attempt?.id else { return }
+        finish(id, .cancelled)
+    }
+
+    private func receive(_ id: UUID, state: String?, outcome: WeChatAppAuthorizationOutcome) {
+        // A reply for an earlier, finished or timed-out request is dropped.
+        guard let current = attempt, current.id == id else { return }
+        // The member changed or signed out while WeChat was open.
+        guard member() == current.memberID else { finish(id, .failed); return }
+        switch outcome {
+        case .code(let code):
+            guard state == current.state else { finish(id, .failed); return }
+            finish(id, .code(code))
+        case .cancelled:
+            finish(id, state == current.state ? .cancelled : .failed)
+        case .denied, .unavailable, .launchFailed:
+            finish(id, .failed)
+        }
+    }
+
+    private func finish(_ id: UUID, _ outcome: Outcome) {
+        guard let current = attempt, current.id == id else { return }
+        attempt = nil
+        timeoutTask?.cancel(); timeoutTask = nil
+        adapter?.cancel(attemptID: id)
+        current.continuation.resume(returning: outcome)
     }
 }
 

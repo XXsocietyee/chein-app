@@ -344,6 +344,8 @@ import UIKit
         }
         deregisterModel?.endPresentation()
         let model = ComplianceViewModel(coordinator, isDeregistration: true)
+        // st-wechat-reconfirm: WECHAT_APP is offered only when WeChat is installed and the SDK is configured.
+        model.proofMethods = AccountDeleteProofMethod.thisPhone(weChatAppReady: session.accountDeleteWeChatReconfirm.isAvailable)
         deregisterModel = model
         guard let intent = model.cancellationIntent() else {
             coordinator.noteSignedOut()
@@ -420,6 +422,7 @@ import UIKit
             return .moved(stage(coordinator))
         }
         if coordinator.state.status?.verifiesWithApple == true { return .moved(.form(viaApple: true)) }
+        if coordinator.state.status?.verifiesWithWeChatApp == true { return .moved(.formViaWeChat) }
         await model.sendBoundSMSOnContract(intent: intent)
         if coordinator.state.error == DeregistrationBoundPhone.missingMessage { return .noPhone }
         if coordinator.state.smsSent { return .sent(hint: coordinator.state.smsNotice) }
@@ -455,6 +458,20 @@ import UIKit
             }
             coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code,
                                            rawNonce: rawNonce, intent: intent)
+        } else if coordinator.state.status?.verifiesWithWeChatApp == true {
+            // st-wechat-reconfirm: a fresh WeChat reconfirmation for this member on every submit. The code goes only to
+            // the review step and then once to apply. Cancel in WeChat = back to the page, no error.
+            guard let memberID = session.account?.id else { return .signedOut }
+            switch await session.accountDeleteWeChatReconfirm.run(memberID: memberID) {
+            case .code(let wxCode):
+                coordinator.prepareWeChatAppReview(code: wxCode, intent: intent)
+            case .cancelled:
+                coordinator.noteWeChatAppReconfirmFailed(cancelled: true)
+                return .formViaWeChat
+            case .failed:
+                coordinator.noteWeChatAppReconfirmFailed(cancelled: false)
+                return .failed(message: text(AccountDeleteRefusal.weChatAppFailedKey))
+            }
         } else {
             guard coordinator.state.smsSent else { return .failed(message: text("compliance.codeRequired")) }
             model.rememberContractCode(code)
@@ -499,6 +516,7 @@ import UIKit
         let apple: Bool = state.status?.verifiesWithApple == true
         switch state.step {
         case .notice, .verify, .review:
+            if state.status?.verifiesWithWeChatApp == true { return .formViaWeChat }
             return .form(viaApple: apple)
         case .blocked:
             return .blocked(reasons: state.status?.blockers ?? [])
