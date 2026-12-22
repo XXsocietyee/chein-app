@@ -64,16 +64,27 @@ public struct CommerceOrderLine: Equatable, Sendable {
         self.currency = currency; self.fulfilment = fulfilment; self.entitlements = entitlements; self.refunds = refunds
     }
     var isWellFormed: Bool {
-        guard unitPriceMinor >= 0, quantity > 0, !currency.isEmpty,
+        guard !lineID.isEmpty, !skuID.isEmpty, unitPriceMinor >= 0, quantity > 0, !currency.isEmpty,
+              entitlements.allSatisfy({ !$0.themeID.isEmpty && $0.releaseID?.isEmpty != true }),
+              refunds.allSatisfy({ !$0.refundNo.isEmpty }),
               Set(fulfilment.map(\.sequence)).count == fulfilment.count,
               Set(entitlements.map(\.grantSequence)).count == entitlements.count,
               Set(refunds.map(\.refundNo)).count == refunds.count,
               fulfilment.allSatisfy({ $0.quantity > 0 }), refunds.allSatisfy({ $0.amountMinor >= 0 && $0.quantity >= 0 })
         else { return false }
-        let succeeded = refunds.filter { $0.state == .succeeded }
-        return fulfilment.map(\.quantity).reduce(0, +) <= quantity
-            && succeeded.map(\.quantity).reduce(0, +) <= quantity
-            && succeeded.map(\.amountMinor).reduce(0, +) <= unitPriceMinor * quantity
+        let (total, overflow) = unitPriceMinor.multipliedReportingOverflow(by: quantity)
+        guard !overflow else { return false }
+        var remainingTasks = quantity, remainingRefunds = quantity, remainingAmount = total
+        for task in fulfilment {
+            guard task.quantity <= remainingTasks else { return false }
+            remainingTasks -= task.quantity
+        }
+        for refund in refunds where refund.state == .succeeded {
+            guard refund.quantity <= remainingRefunds, refund.amountMinor <= remainingAmount else { return false }
+            remainingRefunds -= refund.quantity
+            remainingAmount -= refund.amountMinor
+        }
+        return true
     }
 }
 
@@ -125,13 +136,21 @@ public struct CommerceOrderReadback: Equatable, Sendable {
                   line.skuID == oldLine.skuID, line.kind == oldLine.kind, line.unitPriceMinor == oldLine.unitPriceMinor,
                   line.quantity == oldLine.quantity, line.currency == oldLine.currency else { return false }
             for task in oldLine.fulfilment where task.state.isTerminal {
-                guard line.fulfilment.first(where: { $0.sequence == task.sequence })?.state == task.state else { return false }
+                guard line.fulfilment.first(where: { $0.sequence == task.sequence }) == task else { return false }
             }
-            for refund in oldLine.refunds where refund.state.isTerminal {
-                guard line.refunds.first(where: { $0.refundNo == refund.refundNo }) == refund else { return false }
+            // An unresolved request cannot disappear and silently release the retry lock.
+            for refund in oldLine.refunds {
+                guard let next = line.refunds.first(where: { $0.refundNo == refund.refundNo }),
+                      next.amountMinor == refund.amountMinor, next.quantity == refund.quantity,
+                      !refund.state.isTerminal || next.state == refund.state else { return false }
             }
-            for grant in oldLine.entitlements where grant.state != .active {
-                guard line.entitlements.first(where: { $0.grantSequence == grant.grantSequence })?.state == grant.state else { return false }
+            for grant in oldLine.entitlements {
+                guard let next = line.entitlements.first(where: { $0.grantSequence == grant.grantSequence }) else {
+                    if grant.state == .active { continue }
+                    return false
+                }
+                guard next.themeID == grant.themeID, next.releaseID == grant.releaseID,
+                      grant.state == .active || next.state == grant.state else { return false }
             }
         }
         return true
