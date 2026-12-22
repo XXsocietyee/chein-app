@@ -1,4 +1,4 @@
-STATUS: ready to compile f9b441594
+STATUS: ready to compile 34a0e610f
 
 # r17 port, lane C (L18, L22, L23, L16, L17, L21, L24, L27)
 
@@ -63,7 +63,9 @@ Tried against `71d5f9879` (A and D in): eight files conflict. Every one is "keep
 | `tools/check_test_shards.py` | pass: 917 classes, 0 errors |
 | `tools/check_scaffold.py` | only the known base failure (`team.network`, `team.stale`) |
 | `Tests/ContractChecks` | same failures as `ef699b748` (its fixtures need the backend checkout); none new |
-| Swift compile and tests | not run on this branch: the repo gate refuses lane branches, see `NOTE.md`. Runs on `ui/batch-r17-1222` |
+| Round 3, run 51122713090 | one compile error in C (`ProjectsFidSheets.swift`, missing import): fixed |
+| Round 5, run 51134464431, `core` | ran to the end. One C failure, `R17L23DeadlineSettleTests.testRunningReadInsideGraceIsReadAgainUntilTheEndState`: the code waited 2 s more after the end state; fixed in the code, not the test. The other failure (`WP04OwnerDecisionGuardTests`, `Core/AgePolicy.swift`) is in a file C did not touch |
+| Round 5, `cheinui` | failed on `RoutingTests` (three `official-*` pages owned by L02 and L11, same as at `ef699b748`). Its Swift Testing results are only in the artifact, which this session cannot download |
 
 Tests to run there: `cheinui`, `core`, and AppUnit shards 01, 03 and 04 (`CheinRunLayerLiveTests` is in 04, `CheinUsageLiveTests` in 01).
 
