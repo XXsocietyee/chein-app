@@ -21,11 +21,14 @@ class UsRouteStart(unittest.TestCase):
         send = read('Core/TopicSelfPlayStart.swift').split('private func send(', 1)[1]
         self.assertLess(send.index('try journal.write(record)'), send.index('await client.create(intent)'))
 
-    def test_only_the_united_states(self):
+    def test_the_markets_are_one_constant_and_the_pass_stays_in_the_us(self):
         core = read('Core/TopicSelfPlayStart.swift')
-        self.assertEqual(core.count('market == .unitedStates'), 2)
+        self.assertEqual(core.count('startMarkets: Set<RegionalMarket> = [.unitedStates, .china]'), 1)
+        self.assertEqual(core.count('market == .unitedStates'), 2)  # the pass offer and its line
         app = read('App/AppSession+SelfPlayStart.swift')
-        for name in ('func offer(', 'var passHeld', 'func read(', 'func start(topicID'):
+        for name in ('func offer(', 'func read(', 'func start(topicID'):
+            self.assertIn('TopicSelfPlayStartRule.starts(in: Self.market)', app.split(name, 1)[1][:260], name)
+        for name in ('var passHeld', 'private var passForSale'):
             self.assertIn('Self.market == .unitedStates', app.split(name, 1)[1][:260], name)
 
     def test_the_form_sign_up_is_untouched(self):

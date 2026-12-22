@@ -18,13 +18,18 @@ public enum TopicSelfPlayOffer: Equatable, Sendable {
 }
 
 public enum TopicSelfPlayStartRule {
+    /// Where a route may start without contact details. The pass and its line stay in the US.
+    public static let startMarkets: Set<RegionalMarket> = [.unitedStates, .china]
+
+    public static func starts(in market: RegionalMarket?) -> Bool { market.map(startMarkets.contains) ?? false }
+
     /// `market` is the person's market, nil while it is unknown. `passForSale` is the rule of `ApplePassSnapshot`.
     public static func offer(topic: TopicDetail, market: RegionalMarket?, merchant: Bool, signedIn: Bool,
                              passForSale: Bool, closed: Bool = false) -> TopicSelfPlayOffer {
-        guard market == .unitedStates, !merchant, signedIn, !closed, topic.selfPlay == 1, topic.canOfferPurchase else { return .unchanged }
+        guard starts(in: market), !merchant, signedIn, !closed, topic.selfPlay == 1, topic.canOfferPurchase else { return .unchanged }
         if topic.contactlessStart { return .start }
         // A free route and a member who already holds the pass need no pass.
-        guard topic.platformPassIncluded, !topic.platformPassCovered, topic.selfPlayPrice != 0, passForSale else { return .unchanged }
+        guard market == .unitedStates, topic.platformPassIncluded, !topic.platformPassCovered, topic.selfPlayPrice != 0, passForSale else { return .unchanged }
         return .getPass
     }
 

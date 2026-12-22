@@ -34,7 +34,7 @@ import QuestifyCore
 
     /// Read while a page draws: the pass state is observed through the page's own model of the pass.
     func offer(_ topic: TopicDetail) -> TopicSelfPlayOffer {
-        guard Self.market == .unitedStates, let session, let context = session.currentRuntimeDependencyContext,
+        guard TopicSelfPlayStartRule.starts(in: Self.market), let session, let context = session.currentRuntimeDependencyContext,
               switchedOff != context else { return .unchanged }
         return TopicSelfPlayStartRule.offer(
             topic: topic, market: Self.market, merchant: session.mpViewerIsMerchant, signedIn: session.passReadToken() != nil,
@@ -52,7 +52,7 @@ import QuestifyCore
     }
 
     private var passForSale: Bool {
-        guard let session else { return false }
+        guard Self.market == .unitedStates, let session else { return false }
         let pass = ApplePassRuntime.shared(for: session)
         // `shop` is observed by the page, `desk` is not; both change together.
         guard pass.shop.phase != .owned, !pass.shop.plans.isEmpty else { return false }
@@ -63,12 +63,12 @@ import QuestifyCore
 
     /// A route read that says "signed up" ends a start whose answer was lost. Nothing is sent.
     func read(_ topic: TopicDetail) {
-        guard Self.market == .unitedStates, topic.isSignUp else { return }
+        guard TopicSelfPlayStartRule.starts(in: Self.market), topic.isSignUp else { return }
         starter()?.settle(topicID: topic.id, signedUp: true)
     }
 
     func start(topicID: Int) async -> TopicSelfPlayStartResult {
-        guard Self.market == .unitedStates, let session, let context = session.currentRuntimeDependencyContext,
+        guard TopicSelfPlayStartRule.starts(in: Self.market), let session, let context = session.currentRuntimeDependencyContext,
               let starter = starter() else { return .failed }
         let result = await starter.start(topicID: topicID)
         switch result {

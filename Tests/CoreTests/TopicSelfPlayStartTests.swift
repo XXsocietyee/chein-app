@@ -57,10 +57,8 @@ import FoundationNetworking
 
     func testEverybodyElseKeepsThePage() throws {
         let everything = try Self.topic(#""contactlessStart":true,"platformPassIncluded":true"#)
-        for market in [RegionalMarket.china, nil] {
-            XCTAssertEqual(offer(everything, market: market), .unchanged)
-            XCTAssertFalse(TopicSelfPlayStartRule.showsPassIncluded(topic: everything, market: market, merchant: false))
-        }
+        XCTAssertEqual(offer(everything, market: nil), .unchanged)
+        XCTAssertFalse(TopicSelfPlayStartRule.showsPassIncluded(topic: everything, market: nil, merchant: false))
         XCTAssertEqual(offer(everything, merchant: true), .unchanged)
         XCTAssertFalse(TopicSelfPlayStartRule.showsPassIncluded(topic: everything, market: .unitedStates, merchant: true))
         XCTAssertEqual(offer(everything, signedIn: false), .unchanged)
@@ -71,6 +69,20 @@ import FoundationNetworking
         // An older server sends none of the fields.
         XCTAssertEqual(offer(try Self.topic()), .unchanged)
         XCTAssertFalse(TopicSelfPlayStartRule.showsPassIncluded(topic: try Self.topic(), market: .unitedStates, merchant: false))
+    }
+
+    func testChinaStartsButNeverSeesThePass() throws {
+        XCTAssertEqual(TopicSelfPlayStartRule.startMarkets, [.unitedStates, .china])
+        let start = try Self.topic(#""contactlessStart":true,"platformPassIncluded":true"#, price: 0)
+        XCTAssertEqual(offer(start, market: .china), .start)
+        XCTAssertEqual(offer(start, market: .china, merchant: true), .unchanged)
+        XCTAssertEqual(offer(start, market: .china, signedIn: false), .unchanged)
+        XCTAssertEqual(offer(start, market: .china, closed: true), .unchanged)
+        // Without the server field a free route keeps the button of today.
+        XCTAssertEqual(offer(try Self.topic(price: 0), market: .china), .unchanged)
+        let included = try Self.topic(#""platformPassIncluded":true"#)
+        XCTAssertEqual(offer(included, market: .china, sale: true), .unchanged)
+        XCTAssertFalse(TopicSelfPlayStartRule.showsPassIncluded(topic: included, market: .china, merchant: false))
     }
 
     func testThePassLineStandsWhereAPriceWould() throws {
