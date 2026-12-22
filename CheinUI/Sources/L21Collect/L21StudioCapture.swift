@@ -44,6 +44,8 @@ enum L21StudioCaptureSupport {
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var progress: Double = 0
+    /// The capture folder being built (pictures, checkpoint, model).
+    private(set) var folder: URL?
     private var work: Task<Void, Never>?
 
     var isBuilding: Bool { phase == .building }
@@ -53,6 +55,7 @@ enum L21StudioCaptureSupport {
         work?.cancel()
         phase = .building
         progress = 0
+        self.folder = folder
         let images = folder.appendingPathComponent("Images", isDirectory: true)
         let checkpoint = folder.appendingPathComponent("Checkpoint", isDirectory: true)
         let output = folder.appendingPathComponent("model.usdz")
@@ -95,7 +98,22 @@ enum L21StudioCaptureSupport {
         work = nil
         phase = .idle
         progress = 0
+        folder = nil
     }
+
+    /// A build nobody wants (failed, or scanned again): its pictures and model go, nothing else.
+    func discard() {
+        if let folder { try? FileManager.default.removeItem(at: folder) }
+        reset()
+    }
+
+    #if DEBUG
+    /// Tests: a finished or failed build without a camera.
+    func setForTests(_ phase: Phase, folder: URL? = nil) {
+        self.phase = phase
+        self.folder = folder
+    }
+    #endif
 }
 
 /// One small picture of the model (never a capture picture): Quick Look's thumbnail of the USDZ as a JPEG.

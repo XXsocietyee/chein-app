@@ -497,6 +497,13 @@ enum L21StudioFiles {
         root.appendingPathComponent(relativePath)
     }
 
+    /// Removes the one folder a model sits in (its capture pictures go with it), never the whole root.
+    static func removeFolder(of file: L21StudioModelFile, in root: URL = root) {
+        let folder = url(for: file.relativePath, in: root).deletingLastPathComponent().standardizedFileURL
+        guard folder.path != root.standardizedFileURL.path, folder.path.hasPrefix(root.standardizedFileURL.path) else { return }
+        try? FileManager.default.removeItem(at: folder)
+    }
+
     /// Removes every picture and model of this flow (after sending, or when the person gives up).
     static func removeAll(in root: URL = root) {
         try? FileManager.default.removeItem(at: root)

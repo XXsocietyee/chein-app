@@ -67,9 +67,8 @@ struct L21StudioPage: View {
         }
         .onChange(of: builder.phase) { _, phase in
             switch phase {
-            case .done(let url):
-                let bytes = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-                flow.use(model: L21StudioModelFile(relativePath: L21StudioFiles.relativePath(of: url), displayName: t("扫描的模型", "Scanned model"), bytes: bytes, origin: .scan))
+            case .done:
+                flow.takeBuilt()
                 if flow.state == "processing" { flow.state = "preview" }
             case .failed:
                 if flow.state == "processing" { flow.state = "process-error" }
@@ -81,7 +80,8 @@ struct L21StudioPage: View {
             guard case .success(let url) = result else { return }
             switch L21StudioImport.take(url) {
             case .ready(let file):
-                flow.use(model: file)
+                flow.dropCandidate()
+                flow.candidate = file
                 flow.state = file.bytes > L21StudioFiles.uploadLimit * 8 / 10 ? "heavy" : "import"
             case .refused(let name, let check):
                 flow.refused = (name, check)
@@ -217,7 +217,7 @@ struct L21StudioPage: View {
                     Text(t("正在做模型", "Building the model"))
                         .font(.chein(.title1, weight: .bold))
                         .foregroundStyle(.white)
-                    Text(t("\(Int((builder.progress * 100).rounded()))% · 可以先离开", "\(Int((builder.progress * 100).rounded()))% · you can leave"))
+                    Text(t("\(Int((builder.progress * 100).rounded()))% · 可以先去别的页面", "\(Int((builder.progress * 100).rounded()))% · you can go to other pages"))
                         .font(.chein(.subhead).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.65))
                     Button(t("先离开", "Leave for now")) { leave() }
@@ -391,7 +391,7 @@ struct L21StudioPage: View {
 
     private var check: some View {
         let state = flow.state
-        let model = flow.draft.model
+        let model = flow.candidate ?? flow.draft.model
         let name = state == "blocked" ? (flow.refused?.name ?? "") : (model?.displayName ?? "")
         let meta: String = {
             if state == "blocked", let check = flow.refused?.check {
@@ -445,7 +445,7 @@ struct L21StudioPage: View {
             if state == "blocked" {
                 CheinCapsuleButton(t("换一个文件", "Choose another file")) { importing = true }
             } else {
-                CheinCapsuleButton(t("用这个", "Use this")) { flow.state = "details" }
+                CheinCapsuleButton(t("用这个", "Use this")) { flow.useCandidate(); flow.state = "details" }
                     .disabled(model == nil)
                 if state == "preview" {
                     CheinCapsuleButton(t("再扫一次", "Scan again"), kind: .secondary, haptic: .light) {

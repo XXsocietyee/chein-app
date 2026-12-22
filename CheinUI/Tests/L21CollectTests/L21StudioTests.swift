@@ -397,3 +397,24 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     #expect(L21StudioWhen.taken(rarity: "COMMON", windowStart: nil, windowEnd: nil, fromMinute: nil, toMinute: nil, hint: "",
                                 zone: shanghai, today: when.from).kind == .always)
 }
+
+// MARK: review 788 · 2 · a model built while the shop was away is still there
+
+#if DEBUG
+@MainActor @Test func aModelBuiltWhileAwayOpensItsPreview() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-built-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let builder = L21StudioBuilder()
+    builder.setForTests(.done(L21StudioFiles.root.appendingPathComponent("scan-1/model.usdz")))
+    let flow = L21StudioFlow(initial: "normal", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: true, builder: builder)
+    #expect(flow.startPage == "preview")
+    #expect(flow.candidate?.relativePath == "scan-1/model.usdz")
+    #expect(flow.draft.model == nil)
+    builder.setForTests(.failed)
+    #expect(flow.startPage == "process-error")
+    builder.setForTests(.building)
+    #expect(flow.startPage == "processing")
+    builder.setForTests(.idle)
+    #expect(flow.startPage == "intro")
+}
+#endif

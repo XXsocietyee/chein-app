@@ -27,8 +27,10 @@ import Foundation
     private var loaded = false
     private var lang: (String, String) -> String = { zh, _ in zh }
 
-    init(initial: String, source: L21StudioSource, store: L21StudioDraftStore = .standard, canScan: Bool, now: @escaping () -> Date = Date.init) {
+    init(initial: String, source: L21StudioSource, store: L21StudioDraftStore = .standard, canScan: Bool,
+         builder: L21StudioBuilder = .shared, now: @escaping () -> Date = Date.init) {
         self.source = source
+        self.builder = builder
         self.store = store
         self.now = now
         self.canScan = canScan
@@ -68,9 +70,28 @@ import Foundation
         }
     }
 
-    /// Where a new collectible starts: the camera on a phone that can scan, the file picker otherwise.
+    /// A model scanned or picked but not yet chosen with 用这个. The draft's model stays until then.
+    @Published var candidate: L21StudioModelFile?
+    let builder: L21StudioBuilder
+
+    /// A model finished while the shop was on other pages: it is waiting for 用这个.
+    func takeBuilt() {
+        guard case .done(let url) = builder.phase else { return }
+        let relative = L21StudioFiles.relativePath(of: url)
+        guard candidate?.relativePath != relative, draft.model?.relativePath != relative else { return }
+        let bytes = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        candidate = L21StudioModelFile(relativePath: relative, displayName: lang("扫描的模型", "Scanned model"), bytes: bytes, origin: .scan)
+    }
+
+    /// Where a new collectible starts: a build that went on while the shop was away, else the camera on a phone that
+    /// can scan, the file picker otherwise.
     var startPage: String {
-        if L21StudioBuilder.shared.isBuilding { return "processing" }
+        switch builder.phase {
+        case .building: return "processing"
+        case .done: takeBuilt(); return "preview"
+        case .failed: return "process-error"
+        case .idle: break
+        }
         if draft.model != nil || draft.modelAssetID != nil || draft.itemID != nil { return "details" }
         return canScan ? "intro" : "no-lidar"
     }
@@ -158,7 +179,7 @@ import Foundation
     /// After sending: the files go, the draft goes.
     private func sent() {
         L21StudioFiles.removeAll()
-        L21StudioBuilder.shared.reset()
+        builder.reset()
         store.clear()
         let today = L21StudioDay(now(), in: zone)
         draft = L21StudioDraft(today: today)
@@ -167,10 +188,27 @@ import Foundation
     /// The person gives up the scan or the file: pictures and models go; typed text stays.
     func giveUpFiles() {
         L21StudioFiles.removeAll()
-        L21StudioBuilder.shared.reset()
+        builder.reset()
         draft.model = nil
         draft.thumbnailPath = nil
         save()
+    }
+
+    /// 用这个: the new model replaces the draft's one (whose folder goes only now).
+    func useCandidate() {
+        guard let new = candidate else { return }
+        if let old = draft.model, old.relativePath != new.relativePath { L21StudioFiles.removeFolder(of: old) }
+        use(model: new)
+        candidate = nil
+        // The finished build is now the draft's model: keep its folder, forget the build.
+        if case .done = builder.phase { builder.reset() }
+    }
+
+    /// 再扫一次 / 换一个文件 on a model not chosen yet: only that model goes; the draft's model stays.
+    func dropCandidate() {
+        if let candidate { L21StudioFiles.removeFolder(of: candidate) }
+        candidate = nil
+        if case .done = builder.phase { builder.reset() }
     }
 
     func use(model: L21StudioModelFile) {
