@@ -76,7 +76,7 @@ final class L19CityPlayLive: L19CityPlayData {
     func l19CrewLeave(teamID: Int) async -> L19CityResult<Bool> {
         guard teamID > 0 else { return .failure(.badRequest) }
         return await call(.post("api/play/crew/leave", ["teamId": teamID])).flatMap { data in
-            L19CityPlayDecode.left(data).map { .success($0) } ?? .failure(.failed)
+            L19CityPlayDecode.left(data).map { L19CityResult<Bool>.success($0) } ?? .failure(.failed)
         }
     }
 
@@ -86,7 +86,7 @@ final class L19CityPlayLive: L19CityPlayData {
         var body: [String: Any] = ["scope": scope.json]
         if let visible { body["visible"] = visible }
         return await call(.post("api/play/presence", body)).flatMap { data in
-            L19CityPlayDecode.presence(data).map { .success($0) } ?? .failure(.failed)
+            L19CityPlayDecode.presence(data).map { L19CityResult<L19CityPresence>.success($0) } ?? .failure(.failed)
         }
     }
 
@@ -100,13 +100,13 @@ final class L19CityPlayLive: L19CityPlayData {
         guard Self.safeRef(personRef) else { return .failure(.personUnavailable) }
         let body: [String: Any] = ["requestId": requestID.uuidString.lowercased(), "scope": scope.json, "personRef": personRef]
         return await call(.post("api/play/invites", body)).flatMap { data in
-            L19CityPlayDecode.sentInvite(data).map { .success($0) } ?? .failure(.failed)
+            L19CityPlayDecode.sentInvite(data).map { L19CityResult<L19CitySentInvite>.success($0) } ?? .failure(.failed)
         }
     }
 
     func l19Invites() async -> L19CityResult<L19CityInviteLists> {
         await call(.get("api/play/invites", [])).flatMap { data in
-            L19CityPlayDecode.inviteLists(data).map { .success($0) } ?? .failure(.failed)
+            L19CityPlayDecode.inviteLists(data).map { L19CityResult<L19CityInviteLists>.success($0) } ?? .failure(.failed)
         }
     }
 
@@ -155,7 +155,7 @@ final class L19CityPlayLive: L19CityPlayData {
 
     private func team(_ route: Route) async -> L19CityResult<L19CityTeam> {
         await call(route).flatMap { data in
-            L19CityPlayDecode.team(data).map { .success($0) } ?? .failure(.failed)
+            L19CityPlayDecode.team(data).map { L19CityResult<L19CityTeam>.success($0) } ?? .failure(.failed)
         }
     }
 
