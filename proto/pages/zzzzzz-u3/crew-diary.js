@@ -210,7 +210,7 @@
         <div class="u3-g">${tg('club')}${tg('friends')}</div>
         <div class="u3-what"><div>${ic('check', 20)}${T('去过的地方、照片和印章', 'Places you went, photos and stamps')}</div><div class="no">${ic('x', 20)}${T('不会显示实时位置和走过的路线', 'Never your live location or the route you walked')}</div></div>
         ${first ? '' : `<button type="button" class="u3-del" data-del>${T('删除我的位置记录', 'Delete my location records')}</button>`}
-        <div class="u3-ft">${first ? `<button type="button" class="wbtn" data-go${any() ? '' : ' aria-disabled="true"'}>${T('开始分享', 'Start sharing')}</button><button type="button" class="tbtn" data-x>${T('先不用', 'Not now')}</button>`
+        <div class="u3-ft">${first ? `${T('<p class="u3-law">依据《个人信息保护法》，行踪轨迹属于敏感个人信息，这里需要你单独同意。</p>', '')}<button type="button" class="wbtn" data-go${any() ? '' : ' aria-disabled="true"'}>${T('开始分享', 'Start sharing')}</button><button type="button" class="tbtn" data-x>${T('先不用', 'Not now')}</button>`
           : `<button type="button" class="wbtn" data-done>${T('完成', 'Done')}</button>`}</div></div>`;
       const go = o.querySelector('[data-go]');
       const shut = (save) => {
@@ -425,6 +425,7 @@ ${S} .u3-tg:focus-visible{outline:2px solid #fff;outline-offset:3px}
 ${S} .u3-what{display:grid;gap:12px;padding:22px 26px 0;font-size:15px;color:#d1d1d6}
 ${S} .u3-what div{display:flex;gap:12px;align-items:center}${S} .u3-what .no{color:#8e8e93}
 ${S} .u3-del{all:unset;cursor:pointer;color:#ff6961;font-size:15px;min-height:44px;display:flex;align-items:center;padding:10px 26px 0}
+${S} .u3-law{margin:0 0 10px;font-size:13px;line-height:1.45;color:#8e8e93;text-align:center}
 ${S} .u3-ft{margin-top:auto;padding:16px 16px 26px;display:grid;gap:4px}
 ${S} .wbtn{all:unset;box-sizing:border-box;cursor:pointer;height:54px;border-radius:27px;background:#fff;color:#000;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;transition:opacity .2s,transform .2s}
 ${S} .wbtn:active{transform:scale(.97)}${S} .wbtn[aria-disabled]{opacity:.35;cursor:default}
