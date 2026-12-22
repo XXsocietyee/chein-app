@@ -89,7 +89,8 @@ enum QuestCertCopy {
     static let expiredTitle = CheinCopy(zh: "这条链接过期了", en: "This link expired")
     static let expiredLine = CheinCopy(zh: "已经打不开了", en: "It no longer opens")
     static let noLink = CheinCopy(zh: "还没有链接", en: "No link yet")
-    static let copy = CheinCopy(zh: "拷贝链接", en: "Copy link")
+    /// Opens the system share sheet (which has Copy in it).
+    static let send = CheinCopy(zh: "发给别人", en: "Share")
     static let revoke = CheinCopy(zh: "收回链接", en: "Take back link")
     static let open = CheinCopy(zh: "开一条链接", en: "Open a link")
     static let renew = CheinCopy(zh: "开一条新的", en: "Open a new one")
@@ -711,7 +712,7 @@ struct QuestCertShow: View {
                     ShareLink(item: link.url,
                               subject: Text(QuestCertCopy.brand.text(lang)),
                               message: Text(verbatim: QuestCertRules.shared(card, en: lang == .en))) {
-                        Label(QuestCertCopy.copy.text(lang), systemImage: "doc.on.doc")
+                        Label(QuestCertCopy.send.text(lang), systemImage: "square.and.arrow.up")
                     }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 } else {
