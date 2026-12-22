@@ -128,7 +128,7 @@ struct U3PushAskHost: ViewModifier {
 
     @State private var presented = false
     @State private var showsSample = false
-    /// The success page's own event (`event`, `detail` in the note); no sample when it sent none.
+    /// The success page's own event (`event` in the note); no sample when it sent none.
     @State private var sample: U3PushSample?
     @State private var busy = false
     @State private var pending: Task<Void, Never>?
@@ -175,8 +175,6 @@ struct U3PushAskHost: ViewModifier {
         guard enabled else { return }
         let moment: U3PushAskMoment = (note.userInfo?["moment"] as? String) == "signedUp" ? .signedUp : .bought
         let event = (note.userInfo?["event"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        let detail = note.userInfo?["detail"] as? String ?? ""
-        let picture = note.userInfo?["picture"] as? String
         pending?.cancel()
         pending = Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(U3PushAskPolicy.delay * 1_000_000_000))
@@ -187,8 +185,7 @@ struct U3PushAskHost: ViewModifier {
                   let account else { return }
             U3PushAskPolicy.recordShown(account: account, store: store)
             sample = event.map {
-                U3PushSample(kind: .start, title: CheinCopy(zh: "\($0)快开始了", en: "\($0) starts soon"), when: U3PushCopy.now,
-                             body: CheinCopy(zh: detail, en: detail), thumbnail: picture)
+                U3PushSamples.start(event: CheinCopy(zh: $0, en: $0))
             }
             show()
         }

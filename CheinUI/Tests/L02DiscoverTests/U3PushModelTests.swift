@@ -93,7 +93,10 @@ import Testing
     let chat = U3PushPayload(aps: .init(category: U3PushContract.messageCategory), page: "subpackageB/pages/im/chat/index?id=9", conversationID: "9")
     #expect(U3PushTap.destination(for: chat) == .chat(conversationID: "9"))
     let start = U3PushPayload(aps: .init(category: U3PushContract.startCategory), page: "pages/activity/detail?id=12")
-    #expect(U3PushTap.destination(for: start) == .eventRoute(page: "pages/activity/detail?id=12"))
+    #expect(U3PushTap.destination(for: start) == .page("pages/activity/detail?id=12"))
+    // With the id the reminder opens its own event; the server does not send one yet.
+    let known = U3PushPayload(aps: .init(category: U3PushContract.startCategory), page: "subpackageMember/order/order", activityID: "12")
+    #expect(U3PushTap.destination(for: known) == .event(activityID: "12"))
     let refund = U3PushPayload(page: "/subpackageMember/orderinfo/orderinfo?id=5")
     #expect(U3PushTap.destination(for: refund) == .page("/subpackageMember/orderinfo/orderinfo?id=5"))
     let roster = U3PushPayload(page: "pages/club/enroll/index?topicId=3")
@@ -129,6 +132,16 @@ import Testing
         #expect(!shown.title.contains(secret))
         #expect(shown.body == (english ? U3PushDisplay.messageBodyEn : U3PushDisplay.messageBodyZh))
     }
+    // As the server really sends it: no title, the name inside the fixed sentence.
+    let real = U3PushPayload(aps: .init(alert: .init(title: nil, body: "小王发来一条消息"), category: U3PushContract.messageCategory), conversationID: "55")
+    let realShown = U3PushDisplay.text(for: real, english: false)
+    #expect(realShown.title == "小王")
+    #expect(realShown.body == U3PushDisplay.messageBodyZh)
+    // Any other body without a title is dropped.
+    let odd = U3PushPayload(aps: .init(alert: .init(title: nil, body: secret), category: U3PushContract.messageCategory), conversationID: "55")
+    let oddShown = U3PushDisplay.text(for: odd, english: false)
+    #expect(oddShown.title.isEmpty)
+    #expect(oddShown.body == U3PushDisplay.messageBodyZh)
     // Other kinds keep their body.
     let refund = U3PushPayload(aps: .init(alert: .init(title: "退款已到账", body: "¥48 · 苏州河胶片计划")))
     #expect(U3PushDisplay.text(for: refund, english: false).body == "¥48 · 苏州河胶片计划")

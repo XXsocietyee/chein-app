@@ -23,6 +23,8 @@ enum U3PushContract {
     static let startTicketAction = "event.start.ticket"
     /// Every push: where a tap goes.
     static let pageKey = "page"
+    /// Asked for on the start reminder, not sent yet: without it nobody can tell which event the reminder is about.
+    static let activityKey = "activityId"
     /// Server-side names of the five kinds. They are never in the payload; listed so the app and the server
     /// agree on what exists. The app tells them apart by `page` and `category` only.
     static let serverKinds = ["BEFORE_START", "WAITLIST_OFFER", "SIGNUP_SUCCESS", "REFUND", "IM_MESSAGE"]
@@ -43,6 +45,8 @@ enum U3PushCapability {
     #else
     static let serverContract = false
     #endif
+    /// 导航过去 / 打开票 on the start reminder. Off everywhere until the server sends `activityId` with it.
+    static let startActions = false
 }
 
 // MARK: - Ask once
@@ -132,25 +136,27 @@ struct U3PushPayload: Decodable, Equatable {
     var aps: APS?
     var page: String?
     var conversationID: String?
+    var activityID: String?
 
-    enum CodingKeys: String, CodingKey { case aps, page, conversationID = "conversationId" }
+    enum CodingKeys: String, CodingKey { case aps, page, conversationID = "conversationId", activityID = "activityId" }
 
-    init(aps: APS? = nil, page: String? = nil, conversationID: String? = nil) {
-        self.aps = aps; self.page = page; self.conversationID = conversationID
+    init(aps: APS? = nil, page: String? = nil, conversationID: String? = nil, activityID: String? = nil) {
+        self.aps = aps; self.page = page; self.conversationID = conversationID; self.activityID = activityID
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         aps = try? c.decodeIfPresent(APS.self, forKey: .aps)
         page = try? c.decodeIfPresent(String.self, forKey: .page)
-        // conversationId may arrive as a number or a string.
-        if let text = try? c.decodeIfPresent(String.self, forKey: .conversationID) {
-            conversationID = text
-        } else if let number = try? c.decodeIfPresent(Int64.self, forKey: .conversationID) {
-            conversationID = String(number)
-        } else {
-            conversationID = nil
-        }
+        conversationID = Self.id(c, .conversationID)
+        activityID = Self.id(c, .activityID)
+    }
+
+    /// An id may arrive as a number or a string.
+    private static func id(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> String? {
+        if let text = try? c.decodeIfPresent(String.self, forKey: key) { return text }
+        if let number = try? c.decodeIfPresent(Int64.self, forKey: key) { return String(number) }
+        return nil
     }
 
     /// `UNNotificationContent.userInfo` / `didReceiveRemoteNotification` hand over `[AnyHashable: Any]`.
@@ -176,9 +182,9 @@ struct U3PushPayload: Decodable, Equatable {
 enum U3PushDestination: Equatable {
     /// The chat itself (by conversationId).
     case chat(conversationID: String)
-    /// The event page in its route view: the start reminder arrives in the last hour before the start.
-    case eventRoute(page: String)
-    /// Any other page the existing mini-program tap router knows (order, sign-up list, event).
+    /// The event the start reminder is about; only when the push says which one.
+    case event(activityID: String)
+    /// Any other page the existing mini-program tap router knows (orders, the event's sign-up page).
     case page(String)
     /// Nothing usable: the app just opens where it was.
     case none
@@ -195,8 +201,9 @@ enum U3PushTap {
 
     static func destination(for payload: U3PushPayload) -> U3PushDestination {
         if payload.isMessage, let id = payload.conversationID, !id.isEmpty { return .chat(conversationID: id) }
+        if payload.isStartReminder, let id = payload.activityID, !id.isEmpty { return .event(activityID: id) }
         guard let page = payload.page?.trimmingCharacters(in: .whitespacesAndNewlines), isMiniProgramPath(page) else { return .none }
-        return payload.isStartReminder ? .eventRoute(page: page) : .page(page)
+        return .page(page)
     }
 
     /// The app is open on this same chat: no banner (the chat shows it already).
@@ -215,15 +222,21 @@ enum U3PushTap {
 // MARK: - What is shown
 
 enum U3PushDisplay {
-    static let messageBodyZh = "发来一条新消息"
-    static let messageBodyEn = "sent you a new message"
+    /// The server's own ending of a chat push: `<name>发来一条消息`, body only, no title.
+    static let messageBodyZh = "发来一条消息"
+    static let messageBodyEn = "sent you a message"
 
     /// Title and body as shown. A message shows who sent it and the fixed line, never the text of the message,
     /// whatever the payload carries.
     static func text(for payload: U3PushPayload, english: Bool) -> (title: String, body: String) {
         let title = payload.aps?.alert?.title ?? ""
-        if payload.isMessage { return (title, english ? messageBodyEn : messageBodyZh) }
-        return (title, payload.aps?.alert?.body ?? "")
+        let body = payload.aps?.alert?.body ?? ""
+        if payload.isMessage {
+            // The name comes from the title, or from the server's fixed sentence. Any other body is dropped.
+            let name = title.isEmpty && body.hasSuffix(messageBodyZh) ? String(body.dropLast(messageBodyZh.count)) : title
+            return (name, english ? messageBodyEn : messageBodyZh)
+        }
+        return (title, body)
     }
 }
 
