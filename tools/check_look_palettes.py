@@ -45,6 +45,8 @@ def read_wxss(path):
         style, pal = m.group(1), m.group(2)
         if style not in STYLES or pal not in PALETTES:
             continue
+        if '--lk-bg' not in line:
+            continue  # other per-palette overrides on the same selector (e.g. r17-L32 status colours) carry no look tokens
         vals = {}
         for k in KEYS:
             v = re.search(r'--lk-' + re.escape(k) + r':\s*#([0-9A-Fa-f]{6})', line)
