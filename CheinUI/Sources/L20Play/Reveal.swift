@@ -895,7 +895,7 @@ struct RevealPicture: View {
 
     @ViewBuilder private var remote: some View {
         if let url {
-            CheinRemotePicture(url: url, title: L20Copy.both("图片没有加载出来", "Couldn't load the picture").text(lang), fill: CheinColor.raised, ink: CheinColor.textSecondary)
+            CheinRemotePicture(url: url, title: L20Copy.both("图片加载失败", "Image unavailable").text(lang), fill: CheinColor.raised, ink: CheinColor.textSecondary)
         } else if let sample {
             CheinPicture(sample)
         } else {

@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 struct SettingsView: View {
@@ -381,8 +382,11 @@ struct SettingsView: View {
                     AccountComplianceMarketingSettingsEntry(coordinator: session.accountComplianceCoordinator, market: session.operationalMarket)
                     SettingsPostGovernanceEntry(session: session).environment(\.settingsTileTint, SettingsTint.red)
                     // mp-mine r3: personal location sharing (app-only, moved here from 我的) follows the MP rows of this group.
-                    PersonalLocationShareOfferedLink(recipientId: nil, titleKey: "personalLocationShare.title.management", identifier: "settings.personalLocationShare")
-                        .environment(\.settingsTileTint, SettingsTint.green)
+                    // 1.0: personal sharing is not served (`api/location-share/personal/*`, CheinUnservedFeature.personalLocation).
+                    if CheinUnservedFeature.personalLocation.isShown {
+                        PersonalLocationShareOfferedLink(recipientId: nil, titleKey: "personalLocationShare.title.management", identifier: "settings.personalLocationShare")
+                            .environment(\.settingsTileTint, SettingsTint.green)
+                    }
                 }
                 .environment(\.settingsGroupedRows, true)
                 .buttonStyle(.plain)

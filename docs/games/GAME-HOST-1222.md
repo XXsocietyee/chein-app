@@ -104,8 +104,9 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 
 - Owner, 12-22: the game fills the screen. The app adds one button, for the channel. The pet has its own button inside the game.
   No switcher, no swipe screens, no messages screen (they were built first and taken out again).
-- The button (`L19CityChannelButton`, 48 pt, bottom leading) takes the place of the 队伍 button once `L19CityPlay.shared.available`
-  is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
+- The button (`L19CityChannelButton`, 46 pt, the kit's `.glass-btn`) stands in one column with the game's own round button at the
+  right, 10 pt above it, and goes while one of the game's own sheets (navigation, photo stop, players, share card) or its 外观与章节 panel is open (QA-348). Bottom left would lie on the pet's text field. The
+  队伍 button has the same place, size and style (`L19GameColumn`), so nothing moves. The channel button replaces it once `L19CityPlay.shared.available` is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
   this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
 - It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
   language, `close` and `signIn`. A page from another module is set in `CheinApp.install`: `CheinCityShell.shared.channelPage`.
@@ -114,7 +115,13 @@ Waits for #614 (usage records only with consent). Do not add any counting before
   `.cheinHoldsCityGame(while:)`; each holder lets go for itself, and the game goes on when none is left.
 - The channel hears "game opened" and "game closed" from `L19CityVisitMark`, not from onAppear / onDisappear: the full page may
   count as the button disappearing, and leaving the game ends the player's open invites on the server.
-- An arriving invite is drawn under the bar over the game (`L19CityInviteNotice`).
-- The game starts below the bar, like Monopoly and Mist: under the bar its own title row was dimmed.
+- An arriving invite is drawn under the game's first row (`L19CityInviteNotice`).
+- The frame is the approved page (`proto/pages/core/zz-games.js`): the game fills the screen and one round back button lies over
+  it (12 from the left, 56 from the top). There is no navigation bar: it would take the taps of the game's own first row
+  (back, sound, music). Monopoly and Mist start below the button, because it would cover their name and first counter.
+- One back arrow at a time (`L19GameBack`): City Orienteering has its own arrow in the same place on every screen after the theme
+  list. A page script reports it (it only reads the page), and the app's button goes until the arrow is gone. So the arrow leads
+  chapter -> theme list -> out of the game. Tried in a browser with the owner's file: theme list, story, gallery, panel.
+- 本地试玩 lies over the game for the first 4 seconds of a visit; it covered the map's name and the pet's name.
 - To check on an iPhone: the game is not reloaded when the page opens and closes, sound stops and returns, an invite that was sent
-  stays open while the page is open, the title row is free of the bar.
+  stays open while the page is open, the buttons in the title row react.

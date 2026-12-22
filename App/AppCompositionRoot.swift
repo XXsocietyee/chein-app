@@ -585,7 +585,7 @@ extension KeychainTokenStore: AppTokenStorage {}
             self.profileFavoriteRemovalAccesses = { [gates] context, scope in
                 gates.profileFavoriteRemoval(context, scope: scope)
             }
-            self.memberRoleInfoReadApproval = { [gates] context in gates.playerReads.memberRole(context) }; self.ownMediaReadApproval = { [gates] context in gates.playerReads.ownMediaList(context) }
+            self.memberRoleInfoReadApproval = { [gates] context in gates.playerReads.memberRole(context) }; self.ownMediaReadApproval = { [gates] context in gates.playerReads.ownMediaList(context) }; self.profileFollowListApproval = { [gates] context in gates.playerReads.followList(context) }
             self.roamPrivateToolsWriteAccess = { [gates] context in
                 gates.roamPrivateToolsWrite(context)
             }
@@ -2659,6 +2659,16 @@ extension KeychainTokenStore: AppTokenStorage {}
     }
     static let expiryReportDelayNanoseconds: UInt64 = 300_000_000
 
+    /// A signed-in route admitted as a whole (TEST host or release review): the current viewer's own token, nothing else.
+    private func sendSignedInRoute(_ request: URLRequest) async throws -> (Data, Int) {
+        guard let captured = current(), let token = captured.token else { throw APIError.notConfigured }
+        guard request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) == Data(token.utf8) else { throw CancellationError() }
+        try Task.checkCancellation()
+        let result = try await underlying.send(request)
+        guard current() == captured else { throw CancellationError() }
+        return result
+    }
+
     private func guardedSend(_ request: URLRequest) async throws -> (Data, Int) {
         if merchantDeskAnchorOnly {
             guard let scope = merchantDeskAnchorScope else { throw APIError.notConfigured }
@@ -2678,12 +2688,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         }
         // QA round 13: TEST-host signed-in routes (`TestHostOnlyRouteAdmission.signedInRoutes`); the viewer's own token must be the one sent.
         if deployment.regional.market == .china, TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) {
-            guard let captured = current(), let token = captured.token else { throw APIError.notConfigured }
-            guard request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) == Data(token.utf8) else { throw CancellationError() }
-            try Task.checkCancellation()
-            let result = try await underlying.send(request)
-            guard current() == captured else { throw CancellationError() }
-            return result
+            return try await sendSignedInRoute(request)
         }
         let merchantGamePlayer = MerchantGamePlayerReadRoute(request: request, baseURL: api.baseURL)
         let merchantOverview = MerchantOverviewScope.accepts(request, baseURL: api.baseURL)
@@ -2698,6 +2703,22 @@ extension KeychainTokenStore: AppTokenStorage {}
         guard !merchantProjectBrowseOnly || merchantProjectBrowse else { throw APIError.notConfigured }
         let nearbyMerchant = NearbyMerchantCompositionScope.accepts(request, baseURL: api.baseURL)
         guard !nearbyMerchantOnly || nearbyMerchant else { throw APIError.notConfigured }
+        // Release review 12-22: `ReleaseReviewedRouteAdmission`, the routes chengyin master serves, on in Release below the
+        // narrowed transports above, behind the reviewed gates and a signed-in viewer of the right role. Own token only.
+        if deployment.regional.market == .china, deployment.productionGatesEnabled, deployment.playerWritesEnabled,
+           current().map({ $0.isSignedInContentViewer && ReleaseReviewedRouteAdmission.admitsViewer(role: $0.role, request: request, baseURL: api.baseURL) }) == true,
+           ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) {
+            return try await sendSignedInRoute(request)
+        }
+        // Coordinator 2026-12-22 (#823): a guest reads the five `@Anonymous` community routes; no Authorization is sent at all.
+        if deployment.regional.market == .china, deployment.productionGatesEnabled,
+           ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(request, baseURL: api.baseURL) {
+            guard let captured = current() else { throw CancellationError() }
+            try Task.checkCancellation()
+            let result = try await underlying.send(request)
+            guard current() == captured else { throw CancellationError() }
+            return result
+        }
         let selectedArea = manualMapSelection?.snapshot
         let manualRead = selectedArea.flatMap { ManualMapReadRoute(request: request, baseURL: api.baseURL, area: $0.area) }
         let publicLayers = selectedArea.map { Self.acceptsPublicLayers(request, baseURL: api.baseURL, area: $0.area) } ?? false
@@ -2764,6 +2785,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         let auth = authPaths.contains(url)
         let appleAuth = url == api.url(for: .apple), weChatAuth = url == api.url(for: .wechatApp) // P0-5: same one-field form shape
         let appleNonceAuth = url == api.url(for: .appleNonce)
+        let passwordAuth = url == api.url(for: .phonePassword)
         let publicHome = PublicMerchantHomeCompositionScope.accepts(request, baseURL: api.baseURL)
         let roamShareSnapshot = ReviewedRoamShareSnapshotReadRoute.accepts(request, baseURL: api.baseURL)
         let publicTopicsRoute = ClubPublicTopicsRoute(request: request, baseURL: api.baseURL)
@@ -2797,6 +2819,13 @@ extension KeychainTokenStore: AppTokenStorage {}
                   : deployment.appleSignInApproved && Self.acceptsAppleLogin(request, configuration: api) else { throw APIError.notConfigured }
         } else if appleNonceAuth {
             guard deployment.appleSignInApproved, AuthChannelService.isAppleNonceRequest(request, configuration: api) else { throw APIError.notConfigured }
+        } else if passwordAuth {
+            // chengyin docs/api/password-sign-in.md: the phone sign-in's own condition, and exactly `phone` and `password`.
+            guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
+                  PasswordSignInContract.acceptsSignIn(request, configuration: api) else { throw APIError.notConfigured }
+        } else if PasswordSignInContract.acceptsMember(request, configuration: api, token: captured.token) {
+            guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
+                  captured.isSignedInContentViewer else { throw APIError.notConfigured }
         } else if let rewardPledgeOperation {
             guard captured.isSignedInContentViewer, rewardPledgePermit(rewardPledgeOperation) else { throw APIError.notConfigured }
             let permit = rewardPledgePermit
@@ -3706,7 +3735,7 @@ extension KeychainTokenStore: AppTokenStorage {}
                   captured.isPublicTemplateViewer,
                   PublicPlayTemplateReadRoute.accepts(request, baseURL: api.baseURL) || reads.contains(where: { api.baseURL.appendingPathComponent($0) == url }) else { throw APIError.notConfigured }
         }
-        if !auth && !appleAuth && !weChatAuth && !appleNonceAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
+        if !auth && !appleAuth && !weChatAuth && !appleNonceAuth && !passwordAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
         try Task.checkCancellation()
         guard current() == captured, readApprovalStillValid?() != false else { throw CancellationError() }
         do {
@@ -4005,6 +4034,8 @@ extension CompositionHTTPTransport {
         let boundary = String(type.dropFirst(prefix.count))
         // Apple only: optional givenName / familyName / rawNonce / authorizationCode in the service's exact shape.
         if endpoint == .apple { return AuthChannelService.appleLoginFormFields(body, url: url, boundary: boundary) != nil }
+        // st-devices: WeChat `code` plus optional deviceName / systemVersion in SignInDeviceFields' exact shape.
+        if endpoint == .wechatApp { return WeChatAppLoginForm.accepts(body, url: url, boundary: boundary) }
         let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"\r\n\r\n"
         guard let range = text.range(of: marker),
               let end = text[range.upperBound...].range(of: "\r\n") else { return false }

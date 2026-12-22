@@ -982,6 +982,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "Core/TopicSelfPlayStart.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Self-play start without contact details: member scope key, route id and request id of a start whose answer is not known yet; no name, phone or token (selfplay.start.v1.*)",
+      "retention": "until the order is confirmed, the server refuses it, or a route read says signed up",
+      "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
       "file": "Core/UGCContentSafetyService.swift",
       "kinds": [
         "userDefaults"

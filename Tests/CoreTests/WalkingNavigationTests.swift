@@ -80,6 +80,23 @@ import XCTest
         XCTAssertEqual(h.targets.calls, 1); XCTAssertEqual(h.planner.calls, 1)
         XCTAssertEqual(h.model.progress?.remainingMeters, 0)
     }
+    func testArrivalOfferExpiresWithFixPermissionOrOwner() async throws {
+        let h = try WalkingHarness()
+        await h.model.start()
+        h.location.fix = try h.fix(point: h.targets.value.coordinate.point)
+        await h.model.update()
+        XCTAssertNotNil(h.model.verificationRevision)
+        h.time = h.time.addingTimeInterval(16)
+        XCTAssertNil(h.model.verificationRevision)
+        h.location.fix = try h.fix(point: h.targets.value.coordinate.point)
+        await h.model.update()
+        XCTAssertNotNil(h.model.verificationRevision)
+        h.location.authorization = .denied
+        XCTAssertNil(h.model.verificationRevision)
+        h.location.authorization = .authorized
+        h.current = false
+        XCTAssertNil(h.model.verificationRevision)
+    }
     func testWeakGPSDuringNavigationHidesArrivalAndProgress() async throws {
         let h = try WalkingHarness(); await h.model.start()
         h.location.fix = try h.fix(point: h.targets.value.coordinate.point, accuracy: 200)

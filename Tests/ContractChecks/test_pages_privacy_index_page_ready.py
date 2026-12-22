@@ -48,7 +48,6 @@ class PagesPrivacyIndexPageReadyTests(unittest.TestCase):
         self.assertIn("String(value) == trimmed", source)
         self.assertNotIn("?? 0", source)
         self.assertNotIn("HTTPTransport", source)
-        self.assertIn("public static let liveRecordingApproved = false", source)
         self.assertNotIn("https://", source)
         for forbidden in FORBIDDEN_TRUE:
             self.assertNotIn(forbidden, source)

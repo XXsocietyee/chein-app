@@ -17,6 +17,7 @@ struct QuestifyApp: App {
         QuestWidgetBoardPublisher.installControlRoute()
         MyDataCopyCleanup.purge() // st-data-copy: no data-copy file survives a launch
         CheinAgeGateLive.install() // per-market AgePolicy, teen access off (phase 1)
+        CheinRoutePrice.market = { RegionalLaunchConfiguration.storefrontMarket?.rawValue }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-language") {
             UserDefaults.standard.set(AppLanguage.system.rawValue,forKey:"preferences.language")
@@ -367,17 +368,21 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
             .environmentObject(session)
             .modifier(NativeSessionServices(session: session))
+            .modifier(ApplePassSessionTasks(session: session)) // the pass sold through Apple (US)
             .modifier(CityRetentionRootModifier(session: session)) // r17-L16 festival overlay, daily lesson, author funnel, 遇到问题
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .modifier(QuestAppIntentIntake(open: $open))
             .modifier(PlatformDiagnosticsUploadTrigger(session: session))
+            .modifier(UsageConsentRecordTrigger(session: session, accountID: session.account?.id))
             // st-privacy: a 使用数据 choice made while signed out goes out with /set as soon as an account is active.
             .modifier(PrivacyAnalyticsSignInSync(session: session))
             // QA-195: no link outlives the account that received it — a shell built after sign-out sees no request.
             // QA-273: an expired or ended session also drops the account's blocked-member list, so no page keeps it.
             .onChange(of: session.account == nil) { _, signedOut in
                 if signedOut { open = nil; CheinBlocked.shared.replace([]) }
+                // #791: a notification tap still waiting at sign-out never opens the old account's page for the next person.
+                if signedOut { _ = QuestAppIntentInbox.shared.take() }
             }
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
@@ -551,7 +556,10 @@ extension MPParityRoute {
         case CheinSessionPage.externalGameImport:
             // QA-175 (owner #16 / #50): 导入游戏 from the publish menu / 我的模板 — link, QR or package file, 提交审核, 我的提交.
             // A form that was open when the session expired stays, with what was typed (`ExpiredPageHold`).
-            if session.account == nil && !(openedSignedIn && session.expiredPages.isHeld) {
+            // Owner 2026-12-22 (#823): hidden in the App Store build; a direct call does not open the form either.
+            if !CheinSessionPage.gameImportLive {
+                CheinUnavailable()
+            } else if session.account == nil && !(openedSignedIn && session.expiredPages.isHeld) {
                 NativeLoginHost(session: session)
             } else {
                 PlayerGameImport(session: session)

@@ -42,7 +42,7 @@ public enum L10Teams {
         CheinPageSpec(
             id: "pickup-teams",
             title: "找队友",
-            states: ["normal", "unverified", "joined", "leader", "all-full", "ended", "no-ticket"]
+            states: ["normal", "unverified", "joined", "leader", "all-full", "ended", "no-ticket", "table", "asking", "refused", "start", "code", "wrong-code", "empty", "no-area", "loading", "error", "signed-out", "failed", "just-full"]
         )
     ]
 }

@@ -24,6 +24,17 @@ public struct U3ChannelLiveClub: Sendable, Equatable, Identifiable {
 
 /// One conversation.
 public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
+    /// What the chat page is opened with; `kind` lets it open in its own look at once (rows for a group, bubbles for one person).
+    var route: [String: String] {
+        let look = switch kind {
+        case .direct, .merchant: "direct"
+        case .system: "system"
+        case .team: "team"
+        case .group: "group"
+        }
+        return ["conversation": String(id), "kind": look]
+    }
+
     public enum Kind: Sendable, Equatable { case direct, system, merchant, team, group }
 
     public let id: Int

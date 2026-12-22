@@ -15,6 +15,11 @@ on:
         description: 'Only the checks that run on Linux; no Mac, no app build'
         type: boolean
         default: false
+      runner:
+        description: 'Mac for the app build. The Intel Macs have their own queue: use them when no Apple-silicon Mac is free. Same arm64 simulator app, slower build'
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
 permissions:
   contents: read
 concurrency:
@@ -43,12 +48,19 @@ jobs:
       - name: Members declared twice
         if: ${{ !cancelled() }}
         run: python3 Tests/ContractChecks/check_duplicate_members.py
+      - name: Functions and getters that end without their result
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_missing_return.py
+      - name: Names used after they were removed
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_missing_names.py
       - name: Types used without importing their module
+        if: ${{ !cancelled() }}
         run: python3 -B Tests/ContractChecks/check_module_imports.py
       - name: Test lines the Swift Testing macros refuse to compile
         if: ${{ !cancelled() }}
         run: python3 -B Tests/ContractChecks/check_expect_traps.py
-      - name: Native-rules and default-styling ratchets (counts only go down)
+      - name: Native-rules, default-styling and plain-picture ratchets (counts only go down)
         if: ${{ !cancelled() }}
         run: |
           status=0
@@ -56,6 +68,7 @@ jobs:
             --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
           python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
             --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_plain_async_image.py CheinUI/Sources || status=1
           exit $status
       - name: Release and project files (test shards, sample data, excludes, privacy, Info.plist)
         if: ${{ !cancelled() }}
@@ -67,19 +80,23 @@ jobs:
             python3 -B "tools/$check.py" || status=1
           done
           exit $status
+      - name: Release routes against the server's master routes (TEST-only list, allow list, not-on-master ratchet)
+        if: ${{ !cancelled() }}
+        run: python3 -B -m unittest Tests/ContractChecks/test_check_release_routes.py && python3 -B Tests/ContractChecks/check_release_routes.py
   app:
     needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 170 || 90 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
       - uses: actions/cache@v4
         with:
           path: DerivedData-App
-          key: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
-          restore-keys: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-
+          # Macro plugins are built for the Mac itself, so Intel and Apple silicon never share a cache.
+          key: app-dd-${{ runner.os }}${{ runner.arch == 'X64' && '-intel' || '' }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
+          restore-keys: app-dd-${{ runner.os }}${{ runner.arch == 'X64' && '-intel' || '' }}-${{ hashFiles('tools/generate_project.py') }}-
       - name: Generate project
         run: python3 tools/generate_project.py
       - name: Build app (iOS Simulator, no signing)
@@ -97,7 +114,7 @@ jobs:
       - name: Pack the simulator app (ad-hoc signed if possible)
         id: simapp
         if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
-        timeout-minutes: 25
+        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 45 || 25 }}
         run: |
           set -uo pipefail
           products=DerivedData-App/Build/Products/Debug-iphonesimulator

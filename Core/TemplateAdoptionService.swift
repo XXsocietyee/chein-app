@@ -87,7 +87,7 @@ public struct TemplateAdoptionService {
                 // Receipt first: PENDING/UNKNOWN resubmits the SAME command, anything else is accepted as-is.
                 guard let receipt = try? await client.read(try client.getRequest(Self.receiptPath,
                         query: [("requestId", record.requestId), ("scope", scope)])) else {
-                    return .unconfirmed("原采用请求查询失败，恢复记录保留")
+                    return .unconfirmed("采用结果查询失败，记录已保留")
                 }
                 if receipt["requestId"].string == record.requestId, ["PENDING", "UNKNOWN"].contains(receipt["status"].string ?? "") {
                     return await submit(&record, save: save, clear: clear)
@@ -102,7 +102,7 @@ public struct TemplateAdoptionService {
         }
         record = Record(schemaVersion: 1, owner: String(owner), scope: scope, requestId: Self.newRequestID(),
                         sourceVersion: version, originalTemplateId: sourceID, draftId: nil)
-        do { try save(record) } catch { return .unconfirmed("采用恢复记录保存失败，原稿保留") }
+        do { try save(record) } catch { return .unconfirmed("保存失败，原稿已保留") }
         return await submit(&record, save: save, clear: clear)
     }
 
@@ -111,7 +111,7 @@ public struct TemplateAdoptionService {
         do { result = .success(try await client.write(try adoptRequest(record))) }
         catch let failure as PlayerCapabilityFailure {
             if case .rejected(let code, _) = failure, [404, 405].contains(code) {
-                return .unconfirmed("当前服务尚未支持采用请求，请更新服务后重查原请求")
+                return .unconfirmed("暂不支持采用，请稍后查询结果")
             }
             result = .failure(failure)
         } catch { result = .failure(.outcomeUnknown) }
@@ -125,36 +125,36 @@ public struct TemplateAdoptionService {
         case .success(let value): facts = value
         case .failure(.rejected(_, let message)):
             // P-39: an explicit refusal means the adoption did not happen; the journal is cleared.
-            clear(); return .rejected(message ?? "原采用未通过内容、玩法能力或资产资格校验")
-        case .failure: return .unconfirmed("采用结果未确认；重试会查询原请求")
+            clear(); return .rejected(message ?? "采用未通过内容、玩法能力或素材资格检查")
+        case .failure: return .unconfirmed("采用结果待确认，重试会先查询结果")
         }
         guard facts["requestId"].string == record.requestId, facts["sourceVersion"].string == record.sourceVersion,
               Self.exactID(facts["originalTemplateId"]) == record.originalTemplateId else {
-            return .unconfirmed("原采用结果未确认，请按原请求重试")
+            return .unconfirmed("采用结果待确认，重试会先查询结果")
         }
         if facts["status"].string == "REJECTED" {
             clear()
             switch facts["reason"].string {
-            case "SOURCE_VERSION_CONFLICT": return .rejected("原采用被拒绝：来源已改变或下架，请重新选择")
+            case "SOURCE_VERSION_CONFLICT": return .rejected("采用未通过：来源已更改或下架，请重新选择")
             case "ADOPTION_CAPABILITY_LOCKED": return .rejected("当前身份还没解锁这款玩法用到的分支或计时能力")
-            default: return .rejected("原采用未通过内容、玩法能力或资产资格校验")
+            default: return .rejected("采用未通过内容、玩法能力或素材资格检查")
             }
         }
         guard facts["status"].string == "COMPLETED", let draft = Self.exactID(facts["draftId"]) else {
-            return .unconfirmed("原采用尚未确认完成")
+            return .unconfirmed("采用结果待确认")
         }
         record.draftId = draft
-        do { try save(record) } catch { return .unconfirmed("采用恢复记录保存失败，原稿保留") }
+        do { try save(record) } catch { return .unconfirmed("保存失败，原稿已保留") }
         return await loadDraft(record, draftID: draft, clear: clear)
     }
 
     private func loadDraft(_ record: Record, draftID: String, clear: () -> Void) async -> Outcome {
         guard let detail = try? await client.read(try client.getRequest(Self.detailPath,
                 query: [("requestId", record.requestId), ("scope", record.scope)])) else {
-            return .unconfirmed("原采用详情读取失败，请按原请求重试")
+            return .unconfirmed("采用详情加载失败，请重试")
         }
         guard Self.exactID(detail["id"]) == draftID, case .object(let fields) = detail, fields["advancedConfigJson"] != nil else {
-            return .unconfirmed("原采用草稿详情或版本未确认，原稿保留")
+            return .unconfirmed("草稿未能加载，原稿已保留")
         }
         clear()
         return .ready(detail)

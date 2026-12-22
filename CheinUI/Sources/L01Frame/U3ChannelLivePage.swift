@@ -476,7 +476,7 @@ struct U3ChannelLivePage: View {
 
     private func open(_ chat: U3ChannelLiveChat) {
         store.opened(chat.id)
-        place.open("im-chat", ["conversation": String(chat.id)])
+        place.open("im-chat", chat.route)
     }
 
     private func read(_ chat: U3ChannelLiveChat) { readAll([chat], done: CheinCopy(zh: "已标为已读", en: "Marked as read")) }

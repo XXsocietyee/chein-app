@@ -137,6 +137,27 @@ struct ClubDetailPage: View {
         if !sheetPile.isEmpty { sheetPile.removeLast() }
     }
 
+    /// A live 活动 row is a club theme (`api/club/topics`), not an event: `activity/info` answers 活动不存在 for its id
+    /// (QA-372). MP detail `goTopic` sends a manager to the project page instead, but `club-topic-detail` has no live
+    /// read yet, so everyone gets the theme page.
+    private func openTheme(_ id: String) {
+        if live == nil {
+            go("activity-detail", params: ["id": id, "clubId": club.id])
+        } else {
+            go("topic-detail", params: ["id": id, "via": "session", "clubId": club.id])
+        }
+    }
+
+    /// A manager's 项目 row. The project console (`club-topic-detail`) has no live page in 1.0 and shows 链接已失效, so a
+    /// live row opens the theme page. Samples keep the console.
+    private func openProject(_ id: String) {
+        if live == nil {
+            go("club-topic-detail", params: ["topicId": id, "clubId": club.id])
+        } else {
+            openTheme(id)
+        }
+    }
+
     /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
     /// state), every other lane's page through `CheinRoutedPage` with the prototype's params.
     private func go(_ page: String, state: String = "normal", params: [String: String] = [:]) {
@@ -1489,7 +1510,7 @@ struct ClubDetailPage: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !holdLock else { return }
-                go("activity-detail", params: ["id": event.id, "clubId": club.id])
+                openTheme(event.id)
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(event.name.text(lang)))
@@ -2111,7 +2132,7 @@ struct ClubDetailPage: View {
                 }
                 VStack(spacing: 0) {
                     ForEach(eventRows) { event in
-                        Button { go("club-topic-detail", params: ["topicId": event.id]) } label: {
+                        Button { openProject(event.id) } label: {
                             HStack {
                                 L08Text(copy: event.name, style: .body, weight: .semibold)
                                 Spacer(minLength: CheinSpace.side)
@@ -2133,7 +2154,7 @@ struct ClubDetailPage: View {
             VStack(spacing: 0) {
                 ForEach(eventRows) { event in
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        Button { go("club-topic-detail", params: ["topicId": event.id, "clubId": club.id]) } label: {
+                        Button { openProject(event.id) } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
                                 L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
                                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -2270,7 +2291,7 @@ struct ClubDetailPage: View {
         case .run, .execution:
             go("club-event-ops", params: clubParams)
         case .accepted:
-            go("club-topic-detail", params: ["topicId": eventRows.first?.id ?? "a1", "clubId": club.id])
+            openProject(eventRows.first?.id ?? "a1")
         case .price:
             go("topic-pricing", params: ["id": eventRows.first?.id ?? "a1"])
         case .pending:
@@ -2603,7 +2624,7 @@ struct ClubDetailPage: View {
         if live != nil {
             return [
                 L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare(shareLine) },
-                L08DtMenuItem(title: CheinCopy(zh: "预览", en: "Preview"), symbol: "eye") { go("activity-detail", params: ["id": id, "clubId": club.id]) }
+                L08DtMenuItem(title: CheinCopy(zh: "预览", en: "Preview"), symbol: "eye") { openTheme(id) }
             ]
         }
         return [

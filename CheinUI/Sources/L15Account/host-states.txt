@@ -1,0 +1,10 @@
+settings@howto
+app-update@normal
+support-requests@steps
+my-data-copy@confirm
+settings@password-set
+settings@password-unset
+login-password@normal
+login-password@filled
+login-password@code-error
+login-password@too-simple

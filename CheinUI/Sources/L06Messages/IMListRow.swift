@@ -100,7 +100,7 @@ struct L06IMListRow: View {
         if item.unread > 0 { parts.append(CheinCopy(zh: "未读", en: "Unread").text(lang)) }
         if item.muted { parts.append(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)) }
         if let invite = item.invite { parts.append(invite.status.text(lang)) }
-        if let delivery = item.delivery { parts.append(delivery.label.text(lang)) }
+        if let delivery = L06UnservedGate.delivery(item.delivery) { parts.append(delivery.label.text(lang)) }
         return parts.joined(separator: "，")
     }
 
@@ -266,7 +266,7 @@ struct L06IMListRow: View {
                     .background(item.muted ? CheinColor.swipePin : CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
                     .fixedSize()
                     .transition(.scale.combined(with: .opacity))
-            } else if item.mineLast, item.lastRead {
+            } else if L06UnservedGate.showsReadPill(mineLast: item.mineLast, lastRead: item.lastRead) {
                 pill(CheinCopy(zh: "已读", en: "Read"), tone: .neutral)
             }
         case .note:
@@ -280,7 +280,7 @@ struct L06IMListRow: View {
         case .invite, .outvite:
             EmptyView()
         case .sent:
-            if let delivery = item.delivery {
+            if let delivery = L06UnservedGate.delivery(item.delivery) {
                 pill(delivery.label, tone: delivery.tone, symbol: delivery == .failed ? "exclamationmark.triangle.fill" : nil)
             }
         }

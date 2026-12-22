@@ -626,7 +626,7 @@ struct L06ChatView: View {
                 pressable(bubble) { bubbleBody(bubble) }
                 reactRow(bubble, room: false)
                 if mine, bubble.id == lastMineID, !bubble.sending, !bubble.failed {
-                    L06Label(bubble.read ? CheinCopy(zh: "已读", en: "Read") : CheinCopy(zh: "已送达", en: "Delivered"), style: .caption, color: L06ChatInk.muted)
+                    L06Label(L06UnservedGate.showsReadMark(read: bubble.read) ? CheinCopy(zh: "已读", en: "Read") : CheinCopy(zh: "已送达", en: "Delivered"), style: .caption, color: L06ChatInk.muted)
                         .transition(.opacity)
                 }
             }
@@ -1447,9 +1447,11 @@ struct L06ChatView: View {
             HStack(alignment: .bottom, spacing: 6) {
                 plusButton
                     .dynamicTypeSize(composerIconSize)
-                voiceToggle
-                    .dynamicTypeSize(composerIconSize)
-                if model.voice {
+                if L06UnservedGate.showsVoice() {
+                    voiceToggle
+                        .dynamicTypeSize(composerIconSize)
+                }
+                if model.voice && L06UnservedGate.showsVoice() {
                     voiceHold
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else {
@@ -1705,16 +1707,24 @@ struct L06ChatView: View {
     func plus() {
         withAnimation(CheinMotion.pop) { plusTurn = true }
         later(400) { withAnimation(CheinMotion.pop) { plusTurn = false } }
-        session.showMenu(CheinCopy(zh: "发送", en: "Send"), items: [
+        session.showMenu(CheinCopy(zh: "发送", en: "Send"), items: plusMenuItems)
+    }
+
+    private var plusMenuItems: [L06MenuItem] {
+        var items = [
             L06MenuItem("图片", "Photo") { sheet = .photos },
             L06MenuItem("拍摄", "Camera") { sheet = .photos },
             L06MenuItem("位置", "Location") { sheet = .location },
-            L06MenuItem("路线", "Route") { sheet = .routes },
-            L06MenuItem("语音", "Voice") {
+            L06MenuItem("路线", "Route") { sheet = .routes }
+        ]
+        // 1.0: voice messages are not served (`CheinUnservedFeature.voiceVideoFileMessages`).
+        if L06UnservedGate.plusItems().contains("voice") {
+            items.append(L06MenuItem("语音", "Voice") {
                 withAnimation(CheinMotion.glass) { model.voice = true }
                 fieldFocused = false
-            }
-        ])
+            })
+        }
+        return items
     }
 
     func more() {
@@ -1903,7 +1913,7 @@ struct L06ChatView: View {
                 L06Label(model.notice ?? CheinCopy(zh: "暂无公告", en: "No announcements yet"))
                 HStack(spacing: CheinRadius.s) {
                     CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary, haptic: .selection) { sheet = nil }
-                    if model.roomOwner {
+                    if L06UnservedGate.showsChannelSettings(owner: model.roomOwner) {
                         CheinButton(CheinCopy(zh: "编辑", en: "Edit").text(lang)) {
                             sheet = nil
                             session.go("channel-info", context: ["channel": model.serverID])
@@ -2183,7 +2193,7 @@ final class L06ChatBox: ObservableObject {
     init(kind: L06ChatView.Kind, state: String) {
         self.kind = kind
         phase = Self.isInviteState(state) ? "normal" : state
-        if state == "voice" { voice = true }
+        if L06UnservedGate.startsInVoice(state: state) { voice = true }
         if state == "muted" { muted = true }
     }
 

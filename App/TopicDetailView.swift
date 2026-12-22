@@ -1,3 +1,4 @@
+import CheinRoute
 import MapKit
 import SwiftUI
 
@@ -15,6 +16,9 @@ struct TopicDetailView: View {
     /// Guest 收藏 / buy / review. Nil for a signed-in reader.
     var guestSignIn: (() -> Void)? = nil
     @State private var showsReview = false
+    /// US: start without a form, or the pass that opens the route. Nil keeps the bar as it was.
+    var startHost: TopicStartHost? = nil
+    @State private var startModel = TopicStartModel()
     var selfPlayDestination: ((TopicDetail) -> AnyView)? = nil
     /// mp-home r3 (release-readiness 14, P27): whether this build can sell the self-play pass at all. When it cannot,
     /// the price, 立即解锁 and the bar's buy button render nothing instead of opening the "unavailable" sheet. Nil = on sale only
@@ -187,6 +191,7 @@ struct TopicDetailView: View {
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
         }
+        .modifier(TopicStartPresentation(model: startModel, host: startHost, reload: { loads.start { await load() } }))
         .onChange(of: key) { _, _ in showingSelfPlay = false; showingSessionSelection = false; showingTickets = false; showingPlay = false; showsEditor = false }
         .navigationDestination(isPresented: $showingPlay) {
             if let playDestination { playDestination(id) }
@@ -596,6 +601,7 @@ struct TopicDetailView: View {
                               openEditor: editorDestination == nil ? nil : { showsEditor = true },
                               preferSession: preferSession,
                               selfPlayOnSale: selfPlayOnSale(value),
+                              start: startModel.bar(value, host: startHost, reload: { await loads.run { await load() }; return detail }),
                               openTickets: ticketWalletDestination == nil ? nil : { barSheetOrigin = .tickets; showingTickets = true },
                               shareURL: PublicContentShareLink.topic(id: value.id),
                               shareTitle: value.name,
@@ -913,6 +919,12 @@ struct TopicDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// A price line follows `CheinRoutePrice`; every other line stays.
+    private static func showsDepartItem(_ item: TopicDepartNotes.Item) -> Bool {
+        guard case .price(_, let amount, _, _) = item else { return true }
+        return CheinRoutePrice.shows(amount)
+    }
+
     /// pp7 (MP pages/topic/index/index.wxml:158-349): 详情 runs title + 一句话 → 参与商家 → 开局前准备 → 节点介绍 →
     /// 活动内容 → 出发前 → 场次 → 参与品牌 → 组队 → 评价 → 举报 → 查看场次. The 「含 …」 includes line lives inside 出发前
     /// (`depart-notes.js`), and the audio guide row was removed from this tab (V-22, audio plays in the game only).
@@ -941,7 +953,8 @@ struct TopicDetailView: View {
                     .accessibilityIdentifier("topic.story")
             }
         }
-        TopicDepartSection(items: TopicDepartNotes.items(for: value))
+        TopicDepartSection(items: TopicDepartNotes.items(for: value, hidesPrices: startHost?.passIncluded(value) ?? false)
+            .filter(Self.showsDepartItem))
         if value.productType == 2 {
             sessionsSectionCard(value)
         }
@@ -2034,6 +2047,7 @@ struct TopicDetailView: View {
         do {
             let result = try await reader.topicDetail(id: id)
             try Task.checkCancellation()
+            startHost?.read(result)
             guard operation == generation, captured == key, !Task.isCancelled else { return }
             phase = .loaded(result); loadedKey = captured
         } catch is CancellationError { }

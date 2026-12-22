@@ -32,7 +32,8 @@ class NotificationTapTests(unittest.TestCase):
         ids |= set(re.findall(r'return "([a-z0-9-]+)"', body))
         ids |= set(re.findall(r'static let \w+ = "([a-z0-9-]+)"', body))
         self.assertTrue({'im-chat', 'im-list', 'activity-detail', 'ticket-detail', 'ticket-wallet', 'order-list',
-                         'settings', 'notify-settings', 'home', 'roam', 'template', 'clubs', 'me'} <= ids, ids)
+                         'settings', 'notify-settings', 'home', 'roam', 'template', 'clubs', 'me', 'my-projects',
+                         'club-workbench', 'official-detail', 'play-session'} <= ids, ids)
         pages = registered_pages()
         for page in ids:
             self.assertIn(page, pages, page)
@@ -69,6 +70,25 @@ class NotificationTapTests(unittest.TestCase):
         self.assertIn('c.scheme == nil, c.host == nil, c.user == nil', body)
         self.assertNotIn('openURL', body)
         self.assertNotIn('http', body)
+
+    def test_server_paths_have_rows(self):
+        body = table(read(ROUTER))
+        for mp in ['subpackageA/pages/myproject/index', 'pages/club/workbench/index', 'pages/activity/official-detail/index',
+                   'subpackageB/pages/im/list/index', 'pages/shezhi/shezhi', 'subpackageB/pages/im/chat/index']:
+            self.assertIn('"%s"' % mp, body, mp)
+        self.assertIn('IslandRoutes.coopInvitePage: Row(page: "im-list")', body)
+        self.assertIn('static let playPage = "pages/play/index"', body)
+        self.assertIn('static let coopInvitePage = "pages/coop/invite-detail/index"', read('App/NativeR2/Island/IslandSources.swift'))
+        # The play page reads only the vetted scope.
+        self.assertIn('["activityId", "topicId"].contains(entry.key)', read('CheinUI/Sources/CheinApp/CheinAppRoot.swift'))
+        tests = read('Tests/AppUnitTests/MPParityDeepLinkRouteTests.swift')
+        for mp in ['pages/index/index', 'subpackageMember/order/order', 'pages/coop/list/index', 'pages/coop/list/index?tab=sent',
+                   'subpackageA/pages/myproject/index', 'pages/play/index', 'pages/merchant/ledger/index',
+                   'pages/merchant/index/index', 'pages/club/workbench/index', 'pages/roam/index',
+                   'pages/activity/official-detail/index?id=', 'subpackageB/pages/im/list/index',
+                   'pages/coop/invite-detail/index?inviteId=', 'pages/shezhi/shezhi']:
+            self.assertIn(mp, tests, mp)
+        self.assertIn('func testAWaitingTapIsDroppedAtSignOut()', tests)
 
     def test_later_and_dismiss_open_nothing(self):
         source = read(ROUTER)

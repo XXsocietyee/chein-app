@@ -148,7 +148,7 @@ struct MarketPassScreen: View {
                     }
                     .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { payBar }
                 case "not-open":
-                    L12Unavailable(seal: "证", title: L12Copy.notOpen.text(lang), detail: L12Copy.notifyOpen.text(lang))
+                    L12Unavailable(seal: "证", title: L12Copy.notOpen.text(lang))
                         .frame(maxHeight: .infinity, alignment: .top)
                 default:
                     EmptyView()

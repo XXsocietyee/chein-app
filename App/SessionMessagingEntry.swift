@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// A normal render is not a new messaging issuance. Keep the exact factory
@@ -47,10 +48,13 @@ import SwiftUI
                 if Self.showsMoreMenu(signedIn: session.account != nil) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        // 1.0: the server has no friend routes; 好友 is not drawn (举报结果 keeps the menu non-empty).
+                        if CheinUnservedFeature.friends.isShown {
                         Button { showsFriends = true } label: {
                             Label { Text("friend.title", tableName: "NativeFriend") } icon: { Image(systemName: "person.2") }
                         }
                         .accessibilityIdentifier("friend.entry")
+                        }
                         Button { showsReportResults = true } label: {
                             Label { Text("d7.messagingHome.reportResults") } icon: { Image(systemName: "clock.arrow.circlepath") }
                         }
@@ -61,7 +65,7 @@ import SwiftUI
                 }
                 }
             }
-            .navigationDestination(isPresented: $showsFriends) { NativeFriendSessionDestination(session: session) }
+            .navigationDestination(isPresented: $showsFriends) { if CheinUnservedFeature.friends.isShown { NativeFriendSessionDestination(session: session) } }
             .navigationDestination(isPresented: $showsReportResults) { NativeChannelReportRecoveryEntry(session: session) }
             // A sign-out while 好友 / 举报结果 is open pops it with the menu.
             .onChange(of: session.account == nil) { _, signedOut in if signedOut { showsFriends = false; showsReportResults = false } }

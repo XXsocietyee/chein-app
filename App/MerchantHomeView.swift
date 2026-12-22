@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 
@@ -333,11 +334,17 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
         return items
     }
 
+    /// 1.0: merchant authoring is not served (`api/merchant/authoring/*`, CheinUnservedFeature.merchantAuthoring). Without
+    /// it the row is not drawn, and 其他工具 shows only when another row remains.
+    private var shownMerchantAuthoringDestination: (@MainActor () -> AnyView)? {
+        UnservedFeatureEntries.gated(merchantAuthoringDestination, shown: CheinUnservedFeature.merchantAuthoring.isShown)
+    }
+
     /// Native-only tools section (below 我的消息) has at least one row.
     private var showsOtherTools: Bool {
         if showsRecordLinks && (access.allows(.orders) || access.allows(.projects)) { return true }
         if businessReader != nil || marketingModel != nil || engagementReader != nil { return true }
-        if merchantAuthoringDestination != nil || coopCenterDestination != nil { return true }
+        if shownMerchantAuthoringDestination != nil || coopCenterDestination != nil { return true }
         return contentService != nil || cooperationFlowReader != nil
     }
 
@@ -567,7 +574,7 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                         MerchantMarketingEntry(model: marketingModel, isSourceVisible: true, suggestionDestination: marketingDestination,
                             recommendationOrigin: .init(merchantID: access.merchantID, readerScope: operationsReader?.scope))
                     }
-                    if let merchantAuthoringDestination {
+                    if let merchantAuthoringDestination = shownMerchantAuthoringDestination {
                         // Store AI drafts. Hidden until composition supplies an adopted authoring coordinator.
                         NavigationLink {
                             merchantAuthoringDestination()

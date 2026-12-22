@@ -710,7 +710,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法确认结果。请勿重复提交，先查看原记录。"
+            "value": "暂时无法确认结果。请先查看记录，不要重复提交。"
           }
         }
       }
@@ -2778,13 +2778,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Expiration supplied to server"
+            "value": "Expiration"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交给服务端的到期时间"
+            "value": "到期时间"
           }
         }
       }
@@ -2982,13 +2982,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amount as supplied by server"
+            "value": "Amount paid"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端提供的金额"
+            "value": "已付金额"
           }
         }
       }
@@ -2999,13 +2999,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source-computed score"
+            "value": "Overall score"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端综合分"
+            "value": "综合分"
           }
         }
       }
@@ -3339,13 +3339,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server permits retry"
+            "value": "Can be submitted again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端允许重试"
+            "value": "可重新提交"
           }
         }
       }
@@ -3492,13 +3492,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server-visible contact"
+            "value": "Visible contact"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端允许显示的联系方式"
+            "value": "可显示的联系方式"
           }
         }
       }

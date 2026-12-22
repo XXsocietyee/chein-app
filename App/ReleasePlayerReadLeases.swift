@@ -24,6 +24,7 @@ enum ReleasePlayerReadGrant {
     private var weeklyPointsByContext: [String: ProfileWeeklyPointsReadApproval] = [:]
     private var publicInfoByContext: [String: ProfilePublicInfoReadAccess] = [:]
     private var guideByContext: [String: ProfileGuideReadAccess] = [:]
+    private var followListByContext: [String: ProfileFollowListApproval] = [:]
     private var memberRoleByContext: [String: MemberRoleInfoReadApproval] = [:]
     private var ownMediaByContext: [String: OwnMediaReadApproval] = [:]
     private var manualMapByContext: [String: ManualMapReadApproval] = [:]
@@ -63,6 +64,16 @@ enum ReleasePlayerReadGrant {
         if let existing = publicInfoByContext[id], existing.matches(context) { return existing }
         guard let issued = try? ProfilePublicInfoReadAccess(context: context, approval: approval) else { return nil }
         publicInfoByContext[id] = issued
+        return issued
+    }
+
+    /// 关注 / 粉丝 of the signed-in account. The server answers for the viewer only (`GET api/user/follow-list`).
+    func followList(_ context: RuntimeDependencyContext) -> ProfileFollowListApproval? {
+        guard ownAccount(context), let approval = endpoint(context, paths: ProfileFollowListApproval.paths) else { return nil }
+        let id = key(context)
+        if let existing = followListByContext[id], existing.matches(context) { return existing }
+        guard let issued = try? ProfileFollowListApproval(endpoint: approval, expiresAt: Date().addingTimeInterval(3600)) else { return nil }
+        followListByContext[id] = issued
         return issued
     }
 

@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original server draft"
+            "value": "Reload saved draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读原服务端草稿"
+            "value": "刷新已保存的草稿"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original server draft"
+            "value": "Saved draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端原草稿"
+            "value": "已保存的草稿"
           }
         }
       }
@@ -678,13 +678,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original server draft could not be read in this session."
+            "value": "The saved draft couldn’t be loaded."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前会话未能回读原服务端草稿。"
+            "value": "无法加载已保存的草稿。"
           }
         }
       }
@@ -2694,13 +2694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The attribute source changed. The original project could not safely save its current draft before re-reading. The draft and original request journals were not replaced."
+            "value": "The attribute source changed. The current draft couldn’t be saved safely first, so it wasn’t reloaded. The draft and request records weren’t replaced."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "属性来源已改变。原项目未能先安全保存当前草稿，因此尚未重新读取；草稿和原请求账均未被替换。"
+            "value": "属性来源已改变。当前草稿未能先安全保存，因此尚未重新加载；草稿和请求记录均未被替换。"
           }
         }
       }

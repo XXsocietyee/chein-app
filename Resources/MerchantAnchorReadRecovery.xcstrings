@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current information is unavailable. Retry reads only; verified original results appear separately."
+            "value": "Current information is unavailable. Retrying only refreshes; confirmed results are shown separately."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前信息暂不可用。重试只读取；已核实的原结果单独展示。"
+            "value": "当前信息暂不可用。重试只会刷新；已确认的结果单独显示。"
           }
         }
       }
@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Access was withdrawn. Private information was cleared. Original requests remain on disk for authorized recovery."
+            "value": "Access was withdrawn and private information was cleared. Your requests are kept and can be checked once access is granted again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "权限已撤回，私密信息已清除。原请求记录保留，待重新获准后回读。"
+            "value": "权限已撤回，私密信息已清除。请求记录已保留，重新获准后可查询。"
           }
         }
       }
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is unconfirmed. Keep its identity and read its result; do not resubmit."
+            "value": "Not confirmed yet. The request is kept; only the result is checked, and it isn't resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果尚未确认。保留原请求身份，只回读，不重发。"
+            "value": "结果待确认，请求已保留，只查询结果，不会重复提交。"
           }
         }
       }

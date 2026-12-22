@@ -146,7 +146,7 @@ final class ClubDetailPageReadyTests: XCTestCase {
         XCTAssertFalse(member.showsRoleManagement)
         XCTAssertTrue(member.showsAppealEntry)
         XCTAssertTrue(member.showsChat)
-        // G7-routes (docs/parity-g7/routes-confirmed-missing.txt:70): `/api/club/channels` has no backend controller
+        // G7-routes (docs/parity-g7/routes-confirmed-missing.txt:69): `/api/club/channels` has no backend controller
         // and MP club/detail never calls it, so Channels stays hidden even for members.
         XCTAssertFalse(member.showsChannels)
         XCTAssertTrue(member.showsLeaderboard)
@@ -221,7 +221,7 @@ final class ClubDetailPageReadyTests: XCTestCase {
         XCTAssertEqual(readyClub.levelText, "L3")
         XCTAssertEqual(readyClub.joinPolicyKey, "club.detail.joinPolicy.review")
         XCTAssertTrue(readyClub.showsChat)
-        XCTAssertFalse(readyClub.showsChannels)  // G7-routes: /api/club/channels is .missing (docs/parity-g7/routes-confirmed-missing.txt:70)
+        XCTAssertFalse(readyClub.showsChannels)  // G7-routes: /api/club/channels is .missing (docs/parity-g7/routes-confirmed-missing.txt:69)
 
         let unknown = try ready(ClubDetailPageFixtureData.unknownNumbers)
         XCTAssertEqual(unknown.memberCountText, dash)

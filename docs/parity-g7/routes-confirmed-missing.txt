@@ -65,7 +65,6 @@
 /api/club/activity/cancel
 /api/club/activity/detail
 /api/club/activity/join
-/api/club/admission/receipt
 /api/club/badge/original-receipt
 /api/club/channels
 /api/club/event-ops/series/original-result
@@ -82,8 +81,6 @@
 /api/club/post/operation/
 /api/club/post/operation/comment/
 /api/club/post/operation/receipt
-/api/club/roles/assign-receipt
-/api/club/roles/revoke-receipt
 /api/club/settings/notify-level
 /api/club/settlements
 /api/club/settlements/export
@@ -242,11 +239,6 @@
 /api/merchant/offer-withdrawal/request/withdraw
 /api/merchant/poi/detail
 /api/merchant/shop/apply
-/api/native/blacklist/current
-/api/native/blacklist/list
-/api/native/blacklist/receipt
-/api/native/blacklist/settle
-/api/native/blacklist/unblock
 /api/native/channels/read-through
 /api/native/device/enroll
 /api/native/device/enrollment-challenge
@@ -320,7 +312,6 @@
 /api/us/auth/apple/challenges
 /api/us/auth/apple/exchange
 /api/us/auth/session
-/api/user/follow-list
 /api/user/sms/send
 /api/welcome-screen/get
 /api/workshop/owned

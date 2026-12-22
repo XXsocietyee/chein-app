@@ -130,7 +130,7 @@ Left out, because the code does not use them:
 | Search History / 搜索历史 | Search terms go to `api/search/unified` (`Core/MPGap/PlayerContent/PlayerContentRound2Service.swift`), `api/im/search`, `api/map/place-search` with the session. |
 | Gameplay Content / 游戏内容 | Play runs and endings saved to `api/play/run-session/save` (`Core/PlayRuntimeGap.swift`) and `api/play/ending`. |
 | Customer Support / 客户支持 | Play feedback `/api/play/feedback/submit` (`Core/JourneyLoopSource.swift`) and profile complaints. |
-| Other Data Types / 其他数据类型 | Resident ID number (`idCard`) for China real-name publisher registration (`Core/PublisherIdentityRegistration.swift`). |
+| Other Data Types / 其他数据类型 | Resident ID number (`idCard`) for China real-name publisher registration (`Core/PublisherIdentityRegistration.swift`). Phone model (market name, e.g. iPhone 17) and iOS version, sent as `deviceName` / `systemVersion` with SMS, password, Apple and WeChat sign-in (`SignInDeviceFields` in `Core/AuthChannelService.swift`) to show 登录的设备 and keep the account safe; never the name the person gave the phone. |
 
 Required-reason APIs are unchanged and re-verified against source: User Defaults `CA92.1` and `1C8F.1` (the app-group widget store; the English "left out" row above is stale); File Timestamp `C617.1` (own container: `App/IMVoiceDevice.swift`, `App/MerchantNPCVoiceDevice.swift`, the `Core/*Journal.swift` `attributesOfItem` checks) and `3B52.1` (user-picked documents); System Boot Time `35F9.1` (`ProcessInfo.processInfo.systemUptime` for in-app elapsed time). No disk-space or active-keyboard API. The Live Activity extension uses none of these APIs.
 

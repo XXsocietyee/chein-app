@@ -219,3 +219,14 @@ private final class Script: U3ChannelLiveData {
         #expect(unread(store, 1) == 0 && script.writes.isEmpty)
     }
 }
+
+@Test func aChatOpensWithItsIDAndLook() {
+    func route(_ kind: U3ChannelLiveChat.Kind) -> [String: String] {
+        U3ChannelLiveChat(id: 7, kind: kind, title: "", at: nil, unread: 0, muted: false).route
+    }
+    #expect(route(.group) == ["conversation": "7", "kind": "group"])
+    #expect(route(.team)["kind"] == "team")
+    #expect(route(.system)["kind"] == "system")
+    #expect(route(.direct)["kind"] == "direct")
+    #expect(route(.merchant)["kind"] == "direct")
+}

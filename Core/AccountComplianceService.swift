@@ -245,6 +245,19 @@ import FoundationNetworking
         try journal.resolve(scope: session.journalScope, operation: subject.operation)
         return result
     }
+    /// One app_launch record of the user agreement or the privacy policy. `UsageConsentPolicy` keeps the request ID until
+    /// the answer confirms it, so this needs no journal entry and never blocks another consent write.
+    public func recordUsageConsent(_ record: UsageConsentRecordRequest, session: ComplianceSession) async throws -> UsageConsentEcho {
+        guard readsEnabled, writesEnabled else { throw ComplianceFailure.unavailable }
+        guard record.accountID == session.accountID else { throw ComplianceFailure.staleSession }
+        let body = ["docType": record.document.rawValue, "scene": record.scene, "eventType": record.eventType,
+                    "requestId": record.requestID, "docVersion": record.docVersion]
+        let data = try await send(request("/api/compliance/consents", body: body, session: session), session: session)
+        guard let row = data as? [String: Any] else { throw ComplianceFailure.malformed }
+        return UsageConsentEcho(requestID: row["requestId"] as? String, docType: row["docType"] as? String,
+                                scene: row["scene"] as? String, eventType: row["eventType"] as? String,
+                                docVersion: row["docVersion"] as? String)
+    }
     /// Reconcile truth without retrying the mutation; exact scene/scope/event required.
     public func reconcileConsent(_ subject: ComplianceSubject, event: ComplianceEvent, session: ComplianceSession) async throws -> ComplianceConsent {
         // A legacy cancellation consent has no original-result GET. Never settle it from latest.

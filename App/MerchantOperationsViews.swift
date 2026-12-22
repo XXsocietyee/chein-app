@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor
@@ -35,7 +36,9 @@ struct MerchantOperationsHomeView: View {
         List {
             MerchantOperationsBoundary(isExample: reader.isOfflineExample)
             if loadedScope == reader.scope, let access {
-                if access.identity.active && access.profileWrite && access.identity.allows(.basicRead), let cityMerchantFactory {
+                // 1.0: city game merchant operations are not served (`api/city-game/merchant/operations/*`).
+                if CheinUnservedFeature.merchantAuthoring.isShown,
+                   access.identity.active && access.profileWrite && access.identity.allows(.basicRead), let cityMerchantFactory {
                     NavigationLink { SessionCityMerchantIntentView(factory: cityMerchantFactory) } label: {
                         Label { Text("cityMerchant.entry", tableName: "CityMerchantOperations") } icon: { Image(systemName: "storefront") }
                     }.accessibilityIdentifier("merchant.operations.cityEntry")

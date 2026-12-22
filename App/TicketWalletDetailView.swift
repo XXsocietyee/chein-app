@@ -88,6 +88,9 @@ import SwiftUI
         }
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.vertical, CYDS.Space.x4)
+        // The scroll host can flatten a screen-level identifier. Group its content, keeping each action accessible.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ticketWallet.detail")
         }
         .cyLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
@@ -115,8 +118,6 @@ import SwiftUI
             guard let current, model.accepts(current, currentOwner: key) else { return }
             await model.refresh(presentation: current, currentOwner: key) { await load(presentation: $0) }
         }
-        .onAppear { isVisible = true; refreshOnActive = false; playEntry.appear(); replacePresentation() }
-        .onDisappear { isVisible = false; model.endPresentation(); playEntry.disappear() }
         .onChange(of: playProvider?.owner) { _, _ in playEntry.retire() }
         .onChange(of: ObjectIdentifier(reader)) { _, _ in playEntry.retire() }
         .onChange(of: key) { _, _ in playEntry.retire() }
@@ -127,8 +128,6 @@ import SwiftUI
                 destination
             }
         }
-        .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
-        .accessibilityIdentifier("ticketWallet.detail")
         .background {
             if !reader.isOfflineExample, let ticket = model.value(owner: key), ticket.id == id,
                let memberID = ticket.memberID, !memberID.isEmpty {
@@ -146,6 +145,11 @@ import SwiftUI
                 Color.black.ignoresSafeArea().onAppear { presenting = false }
             }
         }
+        // Observe the pushed screen, outside the content which is redacted and covered on background.
+        // Appearance and activation can arrive in either order. Only their intersection may start a read.
+        .onAppear { isVisible = true; playEntry.appear() }
+        .onDisappear { isVisible = false; model.endPresentation(); playEntry.disappear() }
+        .onChange(of: isVisible ? scenePhase : .inactive, initial: true) { _, phase in handleScenePhase(phase) }
     }
     private func handleScenePhase(_ phase: ScenePhase) {
         if phase == .background { refreshOnActive = true; model.endPresentation() }
@@ -159,7 +163,11 @@ import SwiftUI
         else { Label { Text("playerJourney.start") } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
     }
     private func replacePresentation() {
-        guard isVisible, scenePhase == .active else { model.endPresentation(preservingValues: false); return }
+        guard isVisible, scenePhase == .active else {
+            if isVisible { refreshOnActive = true }
+            model.endPresentation(preservingValues: false)
+            return
+        }
         schedule(model.beginPresentation(owner: key))
     }
     private func schedule(_ permit: TicketWalletReadPresentation?, confirmPlay: Bool = false) {

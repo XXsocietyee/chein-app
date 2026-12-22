@@ -17,7 +17,7 @@ struct L14InvoiceList: View {
                 L14StateBox.invoicesClosed(session)
             case "loading":
                 // proto: seg + `.r2-pad` (28) + `R2.skeleton('list')` (8 pt top of its own).
-                VStack(alignment: .leading, spacing: CheinPaperMetric.side) {
+                VStack(alignment: .leading, spacing: CheinRadius.card) {
                     filter(selected: 0, locked: true)
                     L14Skeleton(label: session.t(L14Copy.loadingMore))
                 }

@@ -18,6 +18,8 @@ struct AuthChannelView: View {
     /// The dial codes the country chip lists. The sign-in sheet passes the ones its server accepts.
     private let countries: [PhoneCountryCode]
     private let embedded: Bool
+    /// The server's `passwordSignIn` flag, read when the page opens.
+    private let passwordOffered: @MainActor () async -> Bool
 
     init(coordinator: AuthChannelCoordinator, sessionSnapshot: AuthChannelSessionSnapshot,
          domesticPhoneVisible:Bool=true, legalReleaseContentVerified: Bool = false,
@@ -29,11 +31,13 @@ struct AuthChannelView: View {
         self.legalReleaseContentVerified = legalReleaseContentVerified
         self.onOpenAgreement = onOpenAgreement; self.onOpenPrivacy = onOpenPrivacy
         embedded = false
+        passwordOffered = { false }
     }
 
     /// Pushed inside the sign-in sheet's navigation stack; the sheet owns `model` and clears it when it closes.
     init(embeddedModel: AuthChannelModel, sessionSnapshot: AuthChannelSessionSnapshot, domesticPhoneVisible: Bool = true,
-         countries: [PhoneCountryCode] = PhoneCountryCode.allCases) {
+         countries: [PhoneCountryCode] = PhoneCountryCode.allCases,
+         passwordOffered: @escaping @MainActor () async -> Bool = { false }) {
         _model = StateObject(wrappedValue: embeddedModel)
         self.sessionSnapshot = sessionSnapshot
         self.domesticPhoneVisible = domesticPhoneVisible
@@ -41,6 +45,7 @@ struct AuthChannelView: View {
         legalReleaseContentVerified = false
         onOpenAgreement = nil; onOpenPrivacy = nil
         embedded = true
+        self.passwordOffered = passwordOffered
     }
 
     var body: some View {
@@ -69,13 +74,14 @@ struct AuthChannelView: View {
             issueIsSoft: model.state.issue == .appleIncomplete,
             requiresAppUpdate: model.state.requiresAppUpdate && model.state.issue != .upgradeRequired,
             cooldown: model.coordinator.smsCooldownRemaining, cooldownUntil: model.state.nextSMSAllowedAt,
-            isSending: model.state.work == .sendingSMS, isSigningIn: model.state.work == .phoneLogin,
+            isSending: model.state.work == .sendingSMS, isSigningIn: model.state.work == .phoneLogin || model.state.work == .passwordLogin,
             canStart: model.canStart, hasSentBefore: model.state.nextSMSAllowedAt != nil,
             notConfigured: !model.coordinator.isConfigured, showsApple: !embedded && model.coordinator.appleConfigurationVerified,
             signedIn: model.state.signedIn,
             onSend: { model.sendCode() }, onSignIn: { model.signIn() },
             onAgreement: onOpenAgreement, onPrivacy: onOpenPrivacy,
-            showsLegalFootnote: !embedded
+            showsLegalFootnote: !embedded,
+            password: passwordOption
         ) {
             VStack(spacing: 8) {
                 AuthChannelAppleButton(model: model)
@@ -87,6 +93,8 @@ struct AuthChannelView: View {
                 }
             }
         }
+        .modifier(PhonePasswordLifetime(model: model, offered: passwordOffered))
+        .onDisappear { model.leavePage() }
         .onAppear {
             // The model starts on the market's own dial code; without it, on the first one that can be used.
             if !countries.contains(model.country), let first = countries.first { model.country = first }
@@ -103,6 +111,16 @@ struct AuthChannelView: View {
             model.clear()
             if !embedded { dismiss() }
         }
+    }
+}
+
+extension AuthChannelView {
+    /// nil while the flag is off, was not read yet, or the country is not +86.
+    private var passwordOption: PhonePasswordOption? {
+        guard model.offersPassword(for: model.country) else { return nil }
+        return PhonePasswordOption(isActive: model.usesPassword, text: $model.password,
+                                   lockedMinutes: { model.passwordLockMinutes(at: $0) },
+                                   onSwitch: { model.switchPasswordForm() }, onSignIn: { model.signInWithPassword() })
     }
 }
 
@@ -137,27 +155,30 @@ struct PhoneSignInForm<AppleContent: View>: View {
     var onPrivacy: (() -> Void)? = nil
     /// False when the page is pushed inside the sign-in sheet, whose first screen already carries the legal note.
     var showsLegalFootnote = true
+    var password: PhonePasswordOption? = nil
     @ViewBuilder var apple: () -> AppleContent
     @Environment(\.locale) private var locale
     @FocusState private var focus: Field?
     @State private var shakes = 0
-    private enum Field { case phone, code }
+    private enum Field { case phone, code, password }
+    private var usesPassword: Bool { password?.isActive == true }
 
     /// Liquid Dark (12-10, refs 1694 / 1709 + Revolut "Check your messages"): a large left-aligned title that collapses
     /// into the bar on scroll, the country capsule beside the phone pill field, the code cells, and the white primary
     /// pinned 16 pt above the keyboard with the legal line over it. No grouped Form.
     var body: some View {
-        CYLargeTitleScroll(title: Text("auth.channels.phoneTitle"), subtitle: phoneEnabled ? Text("auth.phone.subtitle") : nil) {
+        CYLargeTitleScroll(title: Text("auth.channels.phoneTitle"), subtitle: phoneEnabled && !usesPassword ? Text("auth.phone.subtitle") : nil) {
             if phoneEnabled {
                 VStack(alignment: .leading, spacing: CYDS.Liquid.fieldGap) {
                     HStack(alignment: .top, spacing: CYDS.Space.x2) {
                         countryMenu
                         phoneInput
                     }
-                    sendButton
-                    if !(smsSent || !code.isEmpty || issueKey != nil) { status }
+                    if let password, password.isActive { passwordFields(password) } else { sendButton }
+                    if let password { passwordSwitch(password) }
+                    if !usesPassword, !(smsSent || !code.isEmpty || issueKey != nil) { status }
                 }
-                if smsSent || !code.isEmpty || issueKey != nil {
+                if !usesPassword, smsSent || !code.isEmpty || issueKey != nil {
                     VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                         Text("auth.phone.codeHint")
                             .cyText(.label)
@@ -255,7 +276,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
             keyboard: .phonePad
         )
         .monospacedDigit()
-        .textContentType(.telephoneNumber)
+        .textContentType(usesPassword ? .username : .telephoneNumber)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .submitLabel(.next)
@@ -277,6 +298,49 @@ struct PhoneSignInForm<AppleContent: View>: View {
             .disabled(!canSend(cooldown: remaining))
             .accessibilityIdentifier("auth.channels.sendCode")
         }
+    }
+
+    @ViewBuilder private func passwordFields(_ password: PhonePasswordOption) -> some View {
+        PhonePasswordField(label: "auth.password", text: password.text, hasError: hasError, onSubmit: { signIn(password) })
+            .focused($focus, equals: .password)
+            .disabled(locked)
+            .accessibilityIdentifier("auth.channels.password")
+        if password.lockedMinutes(Date()) != nil {
+            // The minutes count down while the page is open; the line goes when the wait is over.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let minutes = password.lockedMinutes(context.date) {
+                    Label("auth.password.lockedMinutes \(minutes)", systemImage: "exclamationmark.circle")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Liquid.errorInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("auth.channels.error")
+                }
+            }
+        } else if issueKey != nil, issueKey != AuthChannelIssue.passwordLocked.localizationKey {
+            status
+        }
+    }
+
+    private func passwordSwitch(_ password: PhonePasswordOption) -> some View {
+        Button { focus = nil; password.onSwitch() } label: {
+            Text(password.isActive ? "auth.password.useCode" : "auth.password.usePassword")
+                .cyText(.bodyCompact, weight: .medium)
+                .foregroundStyle(CYDS.Liquid.inlineLink)
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
+        .accessibilityIdentifier("auth.channels.passwordSwitch")
+    }
+
+    private func signIn(_ password: PhonePasswordOption) {
+        guard canSignIn(password, at: Date()) else { return }
+        focus = nil
+        password.onSignIn()
+    }
+    private func canSignIn(_ password: PhonePasswordOption, at date: Date) -> Bool {
+        canStart && validPhone && !password.text.wrappedValue.isEmpty && !isSigningIn && password.lockedMinutes(date) == nil
     }
 
     private var hasError: Bool { issueKey != nil && !issueIsSoft }
@@ -309,7 +373,23 @@ struct PhoneSignInForm<AppleContent: View>: View {
         }
     }
 
-    private var primary: some View {
+    @ViewBuilder private var primary: some View {
+        if let password, password.isActive {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Button { signIn(password) } label: {
+                    Text(isSigningIn ? "auth.phone.verifying" : "auth.signIn")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cyLiquid(.primary, isLoading: isSigningIn))
+                .disabled(!canSignIn(password, at: context.date))
+                .accessibilityIdentifier("auth.channels.phoneSignIn")
+            }
+        } else {
+            codePrimary
+        }
+    }
+
+    private var codePrimary: some View {
         Button { focus = nil; onSignIn() } label: {
             Text(isSigningIn ? "auth.phone.verifying" : "auth.signIn")
                 .frame(maxWidth: .infinity)

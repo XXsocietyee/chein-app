@@ -12,7 +12,7 @@ public enum L01Frame {
         CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error", "merchant", "merchant-locked", "merchant-error", "publish-error"]),
         CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "error", "signed-out"]),
         CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out", "live", "live-dm"]),
-        CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "code", "code-filled", "code-error", "code-loading", "consent"]),
+        CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "code", "code-filled", "code-error", "code-loading", "consent"] + L01LoginFixture.passwordStates),
         CheinPageSpec(id: "onb-hero", title: "欢迎", states: ["normal"]),
         CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
         CheinPageSpec(id: "onb-stamp", title: "第一枚印", states: ["normal", "stamp-approx", "stamp-manual", "stamp-done"]),

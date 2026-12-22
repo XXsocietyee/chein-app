@@ -116,13 +116,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Use at most 100 characters; some symbols count as two. Your input is kept."
+          "value": "Use at most 100 characters; some symbols count as two. Your input is saved."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "最多100个字符，部分符号计为两个字符；已保留原输入。"
+          "value": "最多100个字符，部分符号计为两个字符；填写的内容已保留。"
         }
       }
     }
@@ -132,13 +132,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Use at most 500 characters; some symbols count as two. Your input is kept."
+          "value": "Use at most 500 characters; some symbols count as two. Your input is saved."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "最多500个字符，部分符号计为两个字符；已保留原输入。"
+          "value": "最多500个字符，部分符号计为两个字符；填写的内容已保留。"
         }
       }
     }

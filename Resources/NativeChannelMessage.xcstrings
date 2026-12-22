@@ -982,13 +982,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "频道 %@ · 消息 %@ · 版本 %@。仅取消置顶，不删除原消息；结果不明时只查询原请求。"
+            "value": "频道 %@ · 消息 %@ · 版本 %@。仅取消置顶，不删除消息；结果待确认时只查询结果。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Channel %@ · Message %@ · Version %@. This only unpins the message; it does not delete it. If the outcome is unknown, only look up the original request."
+            "value": "Channel %@ · Message %@ · Version %@. This only unpins the message; it does not delete it. If it isn't confirmed, only the result is checked."
           }
         }
       }
@@ -1030,13 +1030,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request to verify: %@ · %@ · Message %@"
+            "value": "Not confirmed yet: %@ · %@ · Message %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待核原请求：%@ · %@ · 消息 %@"
+            "value": "待确认：%@ · %@ · 消息 %@"
           }
         }
       }
@@ -1046,13 +1046,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前列表不能判定该请求是否执行；仅按原 UUID 查询回执，不重发。"
+            "value": "当前列表无法确认该请求是否已生效；只查询结果，不会重复提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current list cannot establish whether the request was applied. Look up its receipt using the original UUID; do not resend."
+            "value": "The current list can't show whether the request went through. Only the result is checked; nothing is sent again."
           }
         }
       }
@@ -1078,13 +1078,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同一 UUID 回执：%@"
+            "value": "编号 %@ 的结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Receipt for the same UUID: %@"
+            "value": "Result for reference number %@"
           }
         }
       }
@@ -1110,13 +1110,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current pinned list: matches this operation’s target; this is not the original request receipt."
+            "value": "Current pinned list: matches this operation’s target; this isn’t the request result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前置顶列表：与本次操作目标一致；这不是原请求回执。"
+            "value": "当前置顶列表：与本次操作目标一致；这不是请求结果。"
           }
         }
       }
@@ -1126,13 +1126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current pinned list: differs from this operation’s target, possibly due to later changes; the original request outcome remains confirmed."
+            "value": "Current pinned list: differs from this operation’s target, possibly due to later changes; the request result is still confirmed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前置顶列表：与本次操作目标不一致，可能是之后又有变化；原请求结果仍为已确认。"
+            "value": "当前置顶列表：与本次操作目标不一致，可能是之后又有变化；请求结果仍为已确认。"
           }
         }
       }

@@ -63,15 +63,15 @@ import SwiftUI
                             Text(verbatim: request)
                                 .textSelection(.enabled)
                         } label: {
-                            Text(verbatim: copy("原请求", "Original request"))
-                            Text(verbatim: copy("结果未确定时只回读原请求，不重发，也不会另建请求覆盖它。", "While the outcome is pending, only the original request is read back; it is not resent or overwritten."))
+                            Text(verbatim: copy("编号", "Reference number"))
+                            Text(verbatim: copy("结果待确认时只查询结果，不会重复提交。", "While it isn't confirmed, the app only checks the result and doesn't submit it again."))
                         }
                     }
                     if let rejected = model.sharedDefaultRejection {
                         Label(
                             rejected == "CLUB_DEFAULT_VERSION_EXHAUSTED"
-                                ? copy("原请求未写入：政策版本已不可递增。", "Original request not applied: policy version cannot be incremented.")
-                                : copy("原请求已明确拒绝；不会自动重试。请核对最新政策后重新确认。", "Original request was rejected and will not auto-retry. Please review the latest policy and confirm again."),
+                                ? copy("未保存：通知设置无法再更新。", "Not saved: the notification setting can't be updated any more.")
+                                : copy("未通过，不会自动重试。请查看最新设置后重新确认。", "Not accepted and won't be retried automatically. Check the latest setting and confirm again."),
                             systemImage: "exclamationmark.triangle"
                         )
                         .foregroundStyle(CYColor.dangerText)
@@ -96,7 +96,7 @@ import SwiftUI
                         .disabled(reloadDisabled(model))
                     }
                 } header: {
-                    Text(verbatim: copy("原请求与当前状态", "Original request & current status"))
+                    Text(verbatim: copy("当前状态", "Current status"))
                 }
             } else if attempted {
                 ContentUnavailableView {
@@ -170,7 +170,7 @@ import SwiftUI
         Task { await model.refresh() }
     }
     private func reloadTitle(_ model: NativeChannelNotificationCoordinator) -> String {
-        model.pendingRequestID == nil ? copy("重新读取当前政策", "Reload current policy") : copy("回读原请求", "Read back original request")
+        model.pendingRequestID == nil ? copy("重新读取当前政策", "Reload current policy") : copy("查询结果", "Check result")
     }
     private func reloadDisabled(_ model: NativeChannelNotificationCoordinator) -> Bool {
         model.isBusy || (model.pendingRequestID != nil && !model.canCheckReceipt)
@@ -183,13 +183,13 @@ import SwiftUI
     }
     private func status(_ state: NativeChannelNotificationState) -> String {
         switch state {
-        case .applied: return copy("原请求已写入；展示来自重新读取的当前政策。", "Original request applied; displaying the freshly reloaded policy.")
-        case .appliedRedacted: return copy("原请求已完成，当前已无权读取结果内容。", "Original request completed; you no longer have permission to read the result.")
-        case .pending, .outcomeUnknown: return copy("原请求结果待核对，未认定成功或失败。", "Original request outcome pending verification; neither confirmed nor failed.")
-        case .persistenceFailed: return copy("原请求存储不可确认；已停止提交。", "Original request persistence could not be verified; submission stopped.")
+        case .applied: return copy("已保存，下面是最新设置。", "Saved. The latest setting is shown.")
+        case .appliedRedacted: return copy("已完成，你已无权查看结果。", "Done. You no longer have access to the result.")
+        case .pending, .outcomeUnknown: return copy("结果待确认", "Not confirmed yet")
+        case .persistenceFailed: return copy("保存失败，内容未提交", "Couldn't save, so nothing was sent")
         case .accessClosed: return copy("原权限已关闭，当前政策已清除。", "Permission closed; current policy cleared.")
         case .refreshFailed, .failed: return copy("加载失败，请重试", "Couldn’t load. Please try again.")
-        default: return copy("仅使用当前原服务及原请求回执。", "Uses only the live service and original request receipt.")
+        default: return copy("显示当前设置", "Showing the current setting")
         }
     }
     private func statusLine(_ state: NativeChannelNotificationState) -> String? {

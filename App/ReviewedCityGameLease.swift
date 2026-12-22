@@ -1,3 +1,4 @@
+import CheinRoute
 import Foundation
 import Observation
 
@@ -135,6 +136,9 @@ extension ReviewedProductionGateLeases {
 
     /// Lease for the shipped China production host only.
     static func cityGameLease(context: RuntimeDependencyContext, region: String?) -> CityGameProductionLease? {
+        // 1.0: the server does not serve the city board (CheinUnservedFeature.territoryGame); no lease, so no board,
+        // territory, season, title or fairness request is sent and every entry built from the lease stays away.
+        guard CheinUnservedFeature.territoryGame.isShown else { return nil }
         guard context.market == .china, let region,
               context.baseURL.absoluteString == ReviewedMarketLaunch.chinaProductionBaseURL,
               let host = context.baseURL.host else { return nil }

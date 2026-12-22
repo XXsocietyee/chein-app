@@ -28,7 +28,9 @@ import XCTest
     func testFixtureHostMountsEveryNonMoneyEntry() throws {
         let fixture = try XCTUnwrap(URL(string: "https://example.test"))
         XCTAssertEqual(
-            BundleCommerceCatalog.visible(baseURL: fixture, capabilityAvailable: true),
+            // 1.0: the money extras (shelf, voucher, transfer, renewal, appeal) are hidden by CheinUnservedFeature; this
+            // checks the mount with them shown (UnservedFeatureEntriesTests checks the hidden answer).
+            BundleCommerceCatalog.visible(baseURL: fixture, capabilityAvailable: true, moneyExtrasShown: true),
             // B: owner 2026-12-01 v1 without IAP (07edb0114): 续期意向 is hidden while payment is closed.
             BundleCommerceEntry.allCases.filter { $0 != .renewal }
         )

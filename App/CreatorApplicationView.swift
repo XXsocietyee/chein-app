@@ -81,9 +81,9 @@ import SwiftUI
                         busy = true; let result = await coordinator.confirm(review, approved: true)
                         switch result {
                         case .submitted(let updated): center = updated; message = zh ? "申请已提交，正在等待审核。" : "Application submitted. It's now under review."; onCenterRefresh()
-                        case .notSaved: message = zh ? "服务器未保存申请。" : "The server did not save this application."
+                        case .notSaved: message = zh ? "申请未保存。" : "This application wasn’t saved."
                         case .notSent: message = zh ? "未发送。提交权限未启用或审阅过期。" : "Not sent. Submission is disabled or review expired."
-                        case .unknown: message = zh ? "结果未知。请刷新核实，勿重复提交。" : "Outcome unknown. Refresh to verify; do not resubmit."
+                        case .unknown: message = zh ? "结果待确认。请刷新查看，不要重复提交。" : "Not confirmed yet. Refresh to check; don’t submit again."
                         case .rejected(let text): message = text
                         }
                         self.review = nil; busy = false

@@ -62,27 +62,38 @@ public struct SquareCommunityFeatures: Equatable {
         if current != snapshot { snapshot = current; stamp = UUID() }
         return stamp
     }
-    public init(service: SquareService?, currentSession: @escaping () -> SquareReadSession?, onUnauthorized: @escaping (SquareReadSession) -> Void = { _ in }) {
-        self.service = service; self.currentSession = currentSession; self.onUnauthorized = onUnauthorized
+    /// `now` is the clock of the guest hold (tests set it).
+    public init(service: SquareService?, currentSession: @escaping () -> SquareReadSession?, onUnauthorized: @escaping (SquareReadSession) -> Void = { _ in },
+                now: @escaping () -> Date = { Date() }) {
+        self.service = service; self.currentSession = currentSession; self.onUnauthorized = onUnauthorized; self.now = now
         snapshot = currentSession()
     }
     public func squareFeed(query: SquareQuery, cursor: SquareCursor?) async throws -> SquareFeedPage {
-        try requireSessionForLatest(query.mode)
-        return try await read { try await $0.feed(query: query, cursor: cursor, token: $1) }
+        try await readFeed(query.mode) { try await $0.feed(query: query, cursor: cursor, token: $1) }
     }
-    /// QA-121: the backend refuses `GET api/v1/community/feeds/LATEST` without a signed-in session. A LATEST read
-    /// before the session exists is refused here, with no request, so a screen that reloads on every appear can
-    /// never turn into a stream of refused requests.
-    private func requireSessionForLatest(_ mode: SquareFeedMode) throws {
-        guard mode == .latest, currentSession() == nil else { return }
-        throw SquareReadFailure.signInRequired
+    /// Guests read the public feed (owner decision PG-001; the server marks the read `@Anonymous`). QA-121: when a server
+    /// refuses a guest all the same, the next LATEST reads are refused here without a request for `guestHold`, so a
+    /// screen that reloads on every appear never turns into a stream of refused requests. A signed-in read is never held.
+    private func readFeed(_ mode: SquareFeedMode, _ operation: (SquareService, String?) async throws -> SquareFeedPage) async throws -> SquareFeedPage {
+        guard mode == .latest, currentSession() == nil else { return try await read(operation) }
+        if let guestRefusedAt, now().timeIntervalSince(guestRefusedAt) < Self.guestHold { throw SquareReadFailure.signInRequired }
+        do {
+            let page = try await read(operation)
+            guestRefusedAt = nil
+            return page
+        } catch {
+            if error as? APIError == .unauthorized { guestRefusedAt = now() }
+            throw error
+        }
     }
+    public static let guestHold: TimeInterval = 60
+    private let now: () -> Date
+    private var guestRefusedAt: Date?
     /// Relation feed lane: GET `api/v1/community/feeds/LATEST` with `limit=20`, the rewrite of
     /// `/api/creativesquare/list` when `is_my` is 0.
     public func relationCreativeSquare(cursor: Int?) async throws -> SquareFeedPage {
-        try requireSessionForLatest(.latest)
         let feedCursor = cursor.map { SquareCursor(id: $0) }
-        return try await read { try await $0.feed(query: .init(mode: .latest), cursor: feedCursor, token: $1, limit: 20) }
+        return try await readFeed(.latest) { try await $0.feed(query: .init(mode: .latest), cursor: feedCursor, token: $1, limit: 20) }
     }
     public func squareDetail(id: Int) async throws -> SquarePost {
         try await read { try await $0.detail(id: id, token: $1) }

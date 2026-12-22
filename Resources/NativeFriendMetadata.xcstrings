@@ -684,7 +684,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认结果或终止原请求"
+            "value": "确认结果或关闭上次修改"
           }
         }
       }
@@ -700,7 +700,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认终局化原请求？"
+            "value": "关闭上次修改？"
           }
         }
       }
@@ -748,7 +748,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若原请求已执行，将保留其结果；否则永久取消原请求，迟到请求也不能再执行。此操作不会重新提交修改。"
+            "value": "若上次修改已生效，将保留其结果；否则会永久取消，之后也不会生效。此操作不会重新提交修改。"
           }
         }
       }
@@ -892,7 +892,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "上次修改"
           }
         }
       }
@@ -908,7 +908,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法读取原请求身份，不能执行终局化。"
+            "value": "找不到上次修改，无法关闭。"
           }
         }
       }

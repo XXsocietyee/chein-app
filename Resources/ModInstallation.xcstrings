@@ -30,7 +30,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分已选资源发生变化或不再匹配此锚点。请核对可用资源并重新选择，尚未执行安装。"
+            "value": "部分已选资源发生变化或不再匹配此锚点。请核对可用资源并重新选择，尚未安装。"
           }
         }
       }
@@ -177,13 +177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server will resolve this original request. Closing the screen is not cancellation, and cancellation does not revoke or refund the purchase."
+            "value": "Closing the screen doesn't cancel the installation, and canceling doesn't revoke the license or refund the purchase."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端将处理此原始请求。关闭页面不等于取消；取消安装也不会撤销授权或退款。"
+            "value": "关闭页面不等于取消；取消安装也不会撤销授权或退款。"
           }
         }
       }
@@ -245,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm this exact version, store, anchor and binding receipt. No purchase, publication, execution or review approval is implied."
+            "value": "Confirm this version, store, anchor and bound content. This isn't a new purchase, publication, run or review approval."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请确认此原始版本、门店、锚点和绑定回执。本操作不代表再次购买、发布、执行或审核通过。"
+            "value": "请确认此版本、门店、锚点和绑定内容。本操作不代表再次购买、发布、执行或审核通过。"
           }
         }
       }
@@ -330,13 +330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation couldn't be confirmed. Check the original request before trying another action."
+            "value": "Cancellation isn't confirmed yet. Check the result before trying another action."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚无法确认取消结果，请先查询原请求再继续。"
+            "value": "取消结果待确认，请先查询结果再继续。"
           }
         }
       }
@@ -347,13 +347,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The installation receipt is retained, but current fact confirmation is not verified. Read current facts to recover; edits require a new review."
+            "value": "The installation is saved, but the current store details aren't confirmed yet. Reload them; after edits, review and confirm again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安装回执已保留，但尚无法确认当前事实状态。请读取当前事实恢复；改稿后需重新阅读确认。"
+            "value": "安装记录已保留，但当前门店信息待确认。请重新加载门店信息；改稿后需重新阅读确认。"
           }
         }
       }
@@ -364,13 +364,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current receipt is saved, but installation history could not be refreshed."
+            "value": "The installation is saved, but installation history couldn't be refreshed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前回执已保存，但暂时无法刷新安装历史。"
+            "value": "安装记录已保存，但暂时无法刷新安装历史。"
           }
         }
       }
@@ -381,13 +381,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The install result is unknown. Check the original request to recover its authoritative result."
+            "value": "The installation isn't confirmed yet. Check the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安装结果未知，请查询原请求以恢复服务端最终结果。"
+            "value": "安装结果待确认，请查询结果。"
           }
         }
       }
@@ -415,13 +415,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A saved original request must be recovered before another installation can begin."
+            "value": "An installation isn't confirmed yet. Another one can't start until it is."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有原请求待恢复，完成恢复前不能开始另一次安装。"
+            "value": "有一次安装的结果待确认，确认前不能开始另一次安装。"
           }
         }
       }
@@ -432,13 +432,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparation could not be confirmed. Only check the saved original request; do not create a replacement."
+            "value": "Preparation isn't confirmed yet. Check the result first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚无法确认准备结果。请仅查询已保存的原请求，不要创建替代请求。"
+            "value": "准备结果待确认，请先查询结果。"
           }
         }
       }
@@ -449,13 +449,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request could not be verified. Its saved identity is retained; refresh to check again."
+            "value": "The result couldn't be confirmed. The reference number is kept; refresh to check again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法确认原请求，已保留原始编号，请刷新重查。"
+            "value": "暂时无法确认结果，编号已保留，请刷新后再查询。"
           }
         }
       }
@@ -466,13 +466,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has not confirmed the saved original request. Keep this request and refresh; no replacement will be created."
+            "value": "Not confirmed yet. Refresh to check; no new request is created."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端尚未确认已保存的原请求。请保留此请求并刷新，不会另建替代请求。"
+            "value": "结果待确认。请刷新查询，不会创建新的请求。"
           }
         }
       }
@@ -1044,13 +1044,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original server receipt"
+            "value": "Installation result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端原始回执"
+            "value": "安装结果"
           }
         }
       }
@@ -1061,13 +1061,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepare installation receipt"
+            "value": "Prepare installation"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "准备安装回执"
+            "value": "准备安装"
           }
         }
       }
@@ -1078,13 +1078,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request and refresh"
+            "value": "Check result and refresh"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求并刷新"
+            "value": "查询结果并刷新"
           }
         }
       }
@@ -1095,13 +1095,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Interrupted or uncertain operations keep their original request ID across closing and relogin. Refresh never installs, cancels or creates a new request."
+            "value": "Interrupted or unconfirmed actions keep their reference number after closing or signing in again. Refreshing only checks; it never installs, cancels or starts a new request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "中断或结果未知的操作会在关闭、重新登录后保留原请求编号。刷新只查询，不会安装、取消或新建请求。"
+            "value": "中断或待确认的操作在关闭或重新登录后仍保留编号。刷新只查询，不会安装、取消或新建请求。"
           }
         }
       }
@@ -1163,13 +1163,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原始请求编号"
+            "value": "编号"
           }
         }
       }
@@ -1180,13 +1180,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check and restore original receipt"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询并恢复原回执"
+            "value": "查询结果"
           }
         }
       }
@@ -1197,13 +1197,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review original receipt"
+            "value": "Review installation"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对原始回执"
+            "value": "核对安装内容"
           }
         }
       }
@@ -1367,13 +1367,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request may have reached the server. Check its status before taking another action."
+            "value": "The request may have gone through. Check the result before taking another action."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求可能已经送达服务端，请先查询原请求状态，不要新建请求。"
+            "value": "请求可能已送达，请先查询结果，不要新建请求。"
           }
         }
       }
@@ -1383,13 +1383,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry this original request"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试这一原请求"
+            "value": "重新提交"
           }
         }
       }
@@ -1433,13 +1433,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The exact bound content could not be loaded. Refresh this request before installing."
+            "value": "The bound content couldn't be loaded. Refresh before installing."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未能读取这一请求的完整绑定内容。请刷新原请求后再安装。"
+            "value": "未能加载这次请求的完整绑定内容。请刷新后再安装。"
           }
         }
       }
@@ -1972,13 +1972,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every node, option, edge and fallback is preserved in the native topic draft. Existing host authoring policies apply, including XP configuration. No reward is granted and nothing is published by installation. Review the full saved facts before submitting through the original content review and W02 release flow."
+            "value": "Every node, option, connection and fallback is saved to the topic draft. Existing authoring rules apply, including XP settings. Installing grants no reward and publishes nothing. After saving, check everything, then submit through the usual content review and release flow."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有节点、选项、边与回退均保存到原生主题草稿。沿用现有主机创作规则，包括 XP 配置；安装不发奖、不发布。保存后请回读全部事实，再走原内容审核及 W02 发布流程。"
+            "value": "所有节点、选项、连线与回退都会保存到主题草稿，沿用现有创作规则（包括 XP 配置）；安装不发奖励、不发布。保存后请检查全部内容，再按原有内容审核和发布流程提交。"
           }
         }
       }
@@ -1988,13 +1988,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文本答题 · 单语言 · 导入 XP 为 0。后续编辑仍须通过原事实确认、审核和发布。答题次数耗尽在既有原生流程表示“答完”，不等于“答对”；后继仅按服务器完成回执推进。"
+            "value": "文本答题 · 单语言 · 导入 XP 为 0。后续编辑仍须经过信息确认、审核和发布。答题次数用完表示“答完”，不等于“答对”；只有确认完成后才会进入下一步。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text questions · One language · Imported XP is 0. Edits still require fact confirmation, review and publication. In the existing native flow, exhausted attempts mean finished, not correct. Only the server completion receipt advances the route."
+            "value": "Text questions · One language · Imported XP is 0. Edits still require confirmation, review and publication. Using up all tries means finished, not correct. The route moves on only after completion is confirmed."
           }
         }
       }
@@ -2084,13 +2084,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只更新此私有草稿的原题目，不创建副本、不发布、不扣安装配额。保存后重新回读并确认商户事实；不改变源模组或已发布版本。"
+            "value": "只更新此私有草稿中的题目，不创建副本、不发布、不扣安装配额。保存后请重新确认门店信息；不改变源模组或已发布版本。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update the original question in this private draft only. No copy, publication or installation quota use. Read back and reconfirm merchant facts after saving; the licensed source and published versions remain unchanged."
+            "value": "Updates the question in this private draft only. No copy, publication or installation quota use. After saving, confirm the store details again; the source mod and published versions stay unchanged."
           }
         }
       }
@@ -2132,13 +2132,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原编辑回执已确认，请返回重新确认当前事实"
+            "value": "修改已确认，请返回重新确认当前信息"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original edit receipt confirmed. Return to review the current facts."
+            "value": "Edit confirmed. Go back and review the current details."
           }
         }
       }
@@ -2148,13 +2148,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果尚未确认。退出或重启后先查原编辑回执，不更换请求。"
+            "value": "结果待确认。退出或重启后请先查询结果，再重新提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result unconfirmed. After exit or restart, read the original edit receipt before retrying the same request."
+            "value": "Not confirmed yet. After leaving or restarting, check the result before submitting again."
           }
         }
       }
@@ -2180,13 +2180,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前题目暂不可编辑，请回读原回执与草稿；账号、归属或草稿状态可能已改变"
+            "value": "当前题目暂不可编辑，请刷新草稿；账号、归属或草稿状态可能已改变"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This question cannot currently be edited. Read the original receipt and draft again; account, ownership or draft state may have changed."
+            "value": "This question can't be edited right now. Refresh the draft; your account, ownership or draft state may have changed."
           }
         }
       }
@@ -2292,13 +2292,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅编辑此安装回执所属的原私有草稿，不新建副本，不再次占用安装配额。类别、验证方式、媒体奖励与已编译图保持原样。"
+            "value": "仅编辑此次安装的私有草稿，不新建副本，不再次占用安装配额。类别、验证方式、媒体奖励与已编译图保持原样。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit only the original private draft owned by this installation receipt. No duplicate or additional installation quota. Categories, validation method, media, rewards and compiled graph stay unchanged."
+            "value": "Edits only this installation's private draft. No duplicate and no extra installation quota. Categories, validation method, media, rewards and compiled graph stay unchanged."
           }
         }
       }
@@ -2452,13 +2452,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已回读原操作回执"
+            "value": "已收到操作结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original action receipt recovered"
+            "value": "Action result received"
           }
         }
       }
@@ -2468,13 +2468,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，保留原请求。恢复时先读取原回执，不换请求重复保存或提审。"
+            "value": "结果待确认，请求已保留。请先查询结果，再重新提交；不会重复保存或提审。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unknown. The original request is retained. Recovery reads its receipt before any same-request retry."
+            "value": "Not confirmed yet. The request is kept. Check the result before submitting again; it won't be saved or submitted for review twice."
           }
         }
       }
@@ -2484,13 +2484,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前账号、私有草稿状态、事实或编辑权限不可用，请回读。"
+            "value": "当前账号、草稿状态、内容或编辑权限不可用，请刷新。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current account, private draft state, facts or edit permission is unavailable. Reload to verify."
+            "value": "The account, draft state, content or edit permission isn’t available. Refresh to check."
           }
         }
       }
@@ -2601,13 +2601,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading the original request and installation history…"
+            "value": "Loading the request and installation history…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取原请求与原安装历史…"
+            "value": "正在加载请求与安装历史…"
           }
         }
       }
@@ -2635,13 +2635,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This only reads the original request and installation history. It does not load new installation options, resubmit prepare/install/cancel, or edit or run installed content. Revocation or delisting does not mean the original request never happened; an old receipt does not restore installation or runtime rights."
+            "value": "This only shows the request and installation history. It doesn't load new installation options, resubmit preparing, installing or canceling, or edit or run installed content. Revoking or delisting doesn't mean the request never happened; an old record doesn't restore installation or run rights."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里只读原请求与原安装历史，不读取新安装选项、不重发 prepare/install/cancel，不编辑或执行安装内容。撤权和下架不等于原请求未发生；旧回执也不恢复安装或运行权利。"
+            "value": "这里只查看请求与安装历史，不加载新的安装选项、不重新提交准备、安装或取消，也不编辑或运行安装内容。撤销授权或下架不代表请求未发生；旧记录也不会恢复安装或运行权利。"
           }
         }
       }
@@ -2652,13 +2652,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original local request · same key"
+            "value": "Request on this device"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机原请求 · 不换键"
+            "value": "此设备上的请求"
           }
         }
       }
@@ -2669,13 +2669,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved historical receipt · not this read’s result"
+            "value": "Result saved on this device · not this check’s result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机留存历史回执 · 不是本次读取结果"
+            "value": "此设备保存的结果 · 不是本次查询结果"
           }
         }
       }
@@ -2686,13 +2686,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No original request record was found on this device. This does not prove that no installation occurred on the server. You can still read your original installation history."
+            "value": "There's no request record on this device. That doesn't mean nothing was installed. You can still view your installation history."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机没有可读取的原请求记录；不据此认定服务端从未安装。可继续读取本人原安装历史。"
+            "value": "此设备上没有请求记录；这不代表从未安装。仍可查看本人安装历史。"
           }
         }
       }
@@ -2703,13 +2703,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original local request journal is unavailable. Its records haven't been cleared or replaced."
+            "value": "Request records on this device can't be read right now. They haven't been cleared or replaced."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机原请求记录暂不可读；未清理或替换原记录。"
+            "value": "此设备上的请求记录暂不可读；记录未被清除或替换。"
           }
         }
       }
@@ -2720,13 +2720,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read didn't confirm the original request’s result (UNKNOWN). A 404, failure or timeout doesn't authorize a new installation request."
+            "value": "This check didn't confirm the result. A failed or timed-out check doesn't allow a new installation request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求本次结果 UNKNOWN。404、失败或超时均不授权新建安装请求。"
+            "value": "本次查询未确认结果。查询失败或超时都不代表可以新建安装请求。"
           }
         }
       }
@@ -2737,13 +2737,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request result from this read"
+            "value": "Result of this check"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次明确读取的原请求结果"
+            "value": "本次查询结果"
           }
         }
       }
@@ -2788,13 +2788,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this exact original request"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "明确读取这一原请求"
+            "value": "查询结果"
           }
         }
       }
@@ -2822,13 +2822,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original history or selected request could not be confirmed in this read. An empty list or historical row is not a completed result."
+            "value": "This check couldn't confirm the history or the selected request. An empty list or a past entry doesn't mean it's done."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原历史或所选原请求本次读取未确认；不会从空列表或历史行制造完成结果。"
+            "value": "本次未能确认安装历史或所选请求；空列表或历史记录不代表已完成。"
           }
         }
       }
@@ -2839,13 +2839,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh the same original request and history"
+            "value": "Refresh request and history"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新同一原请求与原历史"
+            "value": "刷新请求与历史"
           }
         }
       }
@@ -2862,7 +2862,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是该原请求的服务端回执，不代表下方最新状态仍可提交；次数耗尽不等于答对。"
+            "value": "这是你上次作答的结果，不代表下方仍可作答；次数用完不等于答对。"
           }
         }
       }
@@ -2873,13 +2873,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "编号"
           }
         }
       }

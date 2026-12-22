@@ -172,14 +172,14 @@ public struct ModVenueIssuedCode: Decodable, Equatable {
                 } catch {
                     guard visible(ticket, error: error) else { return }
                     originalUnknown = true
-                    issue = "原请求回读未确认；已知回执仅保留为历史，不能由当前同意替代。 / Original receipt reread unconfirmed; current consent is not its result."
+                    issue = "本次查询未确认结果；之前的结果仅供参考，不能由当前同意替代。 / This check didn't confirm the result; current consent isn't its result."
                 }
             }
             try await readWorkspace(ticket)
         } catch {
             guard visible(ticket, error: error) else { return }
             workspaceFresh = false
-            issue = "当前读取不可用；原同意与原请求未更改。 / Current read unavailable; original consent and request are unchanged."
+            issue = "暂时无法加载；之前的同意与请求未更改。 / Couldn't load right now; your earlier consent and request are unchanged."
         }
     }
     /// Capture the displayed consent version synchronously, before the confirmation Task.
@@ -213,7 +213,7 @@ public struct ModVenueIssuedCode: Decodable, Equatable {
             guard visible(ticket, error: error) else { return }
             workspaceFresh = false
             if pending?.receipt == nil, pending != nil { originalUnknown = true }
-            issue = "审阅版本已变化或提交未确认；没有替换原请求。请回读后重新明确审阅。 / Review changed or submission unconfirmed; no replacement request was made. Reread before reviewing again."
+            issue = "审阅版本已变化或提交未确认；没有创建新的请求。请刷新后重新审阅。 / Review changed or submission unconfirmed; no new request was made. Refresh before reviewing again."
         }
     }
     public func retryExact() async {
@@ -233,7 +233,7 @@ public struct ModVenueIssuedCode: Decodable, Equatable {
         } catch {
             guard visible(ticket, error: error) else { return }
             if pending?.receipt == nil { originalUnknown = true }
-            issue = "原请求未确认；仅保留原 UUID，不自动重发。 / Original request unconfirmed; retain its UUID without automatic retry."
+            issue = "结果待确认；请求已保留，不会自动重复提交。 / Not confirmed yet; the request is kept and won't be resent automatically."
         }
     }
     private func dispatch(_ original: ModVenueOperationPending, ticket: UUID) async throws {

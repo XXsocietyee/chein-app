@@ -32,7 +32,7 @@ struct Studio2VersionsNoteView: View {
             if let version = store.version(versionID) {
                 page(version)
             } else {
-                ContentUnavailableView(t("没有审核意见", "No review"), systemImage: "text.badge.checkmark")
+                ContentUnavailableView(t("无意见", "No notes"), systemImage: "text.badge.checkmark")
             }
         }
         .background(.background)
@@ -88,8 +88,7 @@ struct Studio2VersionsNoteView: View {
         switch version.appeal?.state {
         // Accepted: the version goes back to review; it is not approved.
         case .accepted: return t("已接受，重新审核中", "Accepted, back in review")
-        case .refused: return t("还是要改 \(count) 处", "Still \(count) to change")
-        default: return t("有 \(count) 处要改", "\(count) to change")
+        default: return t("\(count) 处待修改", "\(count) to revise")
         }
     }
 
@@ -184,7 +183,7 @@ struct Studio2VersionsNoteView: View {
 
     private func quietRow(_ quiet: [Int]) -> some View {
         let names = quiet.map { String($0 + 1) }.joined(separator: t("、", ", "))
-        let label = t("第 \(names) 章没有意见", "No notes on chapters \(names)")
+        let label = t("第 \(names) 章无意见", "No notes on chapters \(names)")
         return Group {
             if typeSize.isAccessibilitySize {
                 Text(label)
@@ -199,7 +198,7 @@ struct Studio2VersionsNoteView: View {
                             .frame(minWidth: dot, minHeight: dot)
                             .overlay(Circle().stroke(.tertiary, lineWidth: 1.5))
                     }
-                    Text(t("没有意见", "No notes"))
+                    Text(t("无意见", "No notes"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -263,6 +262,7 @@ struct Studio2VersionsAppealSheet: View {
     @ObservedObject var store: Studio2VersionsStore
     let versionID: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var sentTick = 0
@@ -336,9 +336,12 @@ struct Studio2VersionsAppealSheet: View {
             } footer: {
                 let count = Studio2VersionsLogic.appealLength(store.appealText)
                 if store.appealFailed {
-                    Text(t("没能提交，再试一次", "Couldn't send. Try again."))
+                    Text(t("未成功，请重试", "Failed. Try again"))
                 } else if count > Studio2VersionsLogic.appealLimit.upperBound {
-                    Text(t("太长了 · \(count)/1000", "Too long · \(count)/1000")).monospacedDigit()
+                    Text(verbatim: "\(count)/1000")
+                        .monospacedDigit()
+                        .foregroundStyle(CheinPalette.resolved(palette, scheme: .light).destructive)
+                        .accessibilityLabel(t("超出字数，\(count)/1000", "Over the limit, \(count) of 1000"))
                 } else if count >= 900 {
                     Text(verbatim: "\(count)/1000").monospacedDigit()
                 }
@@ -359,12 +362,8 @@ struct Studio2VersionsAppealSheet: View {
             Text(t("已提交", "Sent"))
                 .font(.title3.weight(.bold))
                 .accessibilityAddTraits(.isHeader)
-            Text(t("结果会发到你的消息里。", "The decision will arrive in your messages."))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
             if store.appealFailed {
-                Text(t("没能撤回，再试一次", "Couldn't withdraw. Try again."))
+                Text(t("未成功，请重试", "Failed. Try again"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

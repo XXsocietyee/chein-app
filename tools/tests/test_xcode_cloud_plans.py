@@ -144,10 +144,12 @@ class XcodeCloudPlanTests(unittest.TestCase):
         for relative, raw in before.items():
             self.assertEqual((ROOT / relative).read_bytes(), raw)
 
-    def test_ci_scripts_do_not_generate_sign_or_store_secrets(self):
+    def test_ci_scripts_generate_the_project_but_do_not_sign_or_store_secrets(self):
+        # Post-clone runs the generator (the committed project should already match) and warns when it differed.
+        # Per-workflow behaviour: Tests/ContractChecks/test_xcode_cloud_ci_scripts.py.
         post_clone = (ROOT / 'ci_scripts/ci_post_clone.sh').read_text()
         post_build = (ROOT / 'ci_scripts/ci_post_xcodebuild.sh').read_text()
-        self.assertNotRegex(post_clone, r'(?m)^(?!#).*generate_project\.py')
+        self.assertRegex(post_clone, r'(?m)^(?!#).*generate_project\.py')
         self.assertIn('xcode_cloud_prepare.py --checkout', post_clone)
         self.assertIn('CI_XCODEBUILD_ACTION', post_build)
         self.assertIn('swift test', post_build)
@@ -178,11 +180,14 @@ class XcodeCloudPlanTests(unittest.TestCase):
                 path.write_bytes(raw)
             (checkout / 'tools').mkdir()
             shutil.copyfile(ROOT / 'tools/xcode_cloud_prepare.py', checkout / 'tools/xcode_cloud_prepare.py')
+            (checkout / 'tools/generate_project.py').write_text('# no-op stand-in for the generator\n')
             script_dir = checkout / 'ci_scripts'
             script_dir.mkdir()
             shutil.copyfile(ROOT / 'ci_scripts/ci_post_clone.sh', script_dir / 'ci_post_clone.sh')
             env = dict(os.environ)
             env['CI_PRIMARY_REPOSITORY_PATH'] = str(checkout)
+            env['CI_WORKFLOW'] = 'Release tests'
+            env.pop('XCODE_XCCONFIG_FILE', None)
             subprocess.run(['sh', str(script_dir / 'ci_post_clone.sh')], check=True, cwd=checkout, env=env)
             written = (script_dir / 'ci-simulator-arch.xcconfig').read_text()
             settings = [line for line in written.splitlines() if line and not line.startswith('//')]

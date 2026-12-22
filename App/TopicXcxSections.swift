@@ -677,6 +677,8 @@ struct TopicXcxActionBar: View {
     /// mp-home r3 (release-readiness 14): false when this build cannot sell the pass; the bar then shows no price and
     /// says 暂未开售 instead of a buy button that only opens the "unavailable" sheet.
     var selfPlayOnSale = true
+    /// US: replaces the self-play button and its price (TopicStartHost.swift). Nil everywhere else.
+    var start: TopicBarStart? = nil
     var openTickets: (() -> Void)? = nil
     var shareURL: URL? = nil
     var shareTitle: String? = nil
@@ -713,7 +715,8 @@ struct TopicXcxActionBar: View {
             case .locked, .closed:
                 EmptyView()
             case .selfPlay(let price):
-                if selfPlayOnSale { priceText(price).cyText(.numericTitle).foregroundStyle(CYDS.Tone.text) }
+                if let start, start.hasLine { TopicBarStartLine(start: start) }
+                else if selfPlayOnSale { priceText(price).cyText(.numericTitle).foregroundStyle(CYDS.Tone.text) }
                 // mp-home r3 (MP topic/index.wxml:339): 查看场次 only when the topic has sessions (activityList).
                 if topic.activities?.isEmpty == false {
                 Button(action: openSessions) {
@@ -782,7 +785,7 @@ struct TopicXcxActionBar: View {
         case .locked, .closed:
             return false
         case .selfPlay(let price):
-            return (selfPlayOnSale && price != nil) || topic.activities?.isEmpty == false
+            return start?.hasLine == true || (selfPlayOnSale && price != nil) || topic.activities?.isEmpty == false
         case .signUp:
             return !signUpBrowseOnly && lowestTicketPrice != nil
         }
@@ -853,7 +856,10 @@ struct TopicXcxActionBar: View {
                         Text("topicXcx.cta.closed").frame(maxWidth: .infinity).foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("topic.cta.closed")
                     case .selfPlay:
-                        if selfPlayOnSale {
+                        if let start, start.replacesButton {
+                            TopicBarStartButton(start: start, fillsWidth: !hasSocialOrLeading)
+                                .pageTemplateReadingOrder(1)
+                        } else if selfPlayOnSale {
                         Button(action: openSelfPlay) {
                             Text("topicXcx.cta.selfPlayNoPrice")
                                 .frame(maxWidth: hasSocialOrLeading ? nil : .infinity)

@@ -18,6 +18,16 @@ public struct L19GamesRoot: View {
     }
 
     public var body: some View {
+        if L19StoryHostPage.ids.contains(model.pageID) {
+            // ui-1 play-story / play-chapter: reachable as host pages on their sample (L19StoryFork.swift).
+            L19StoryHostPage()
+                .environmentObject(model)
+        } else {
+            lane
+        }
+    }
+
+    private var lane: some View {
         CheinLaneStack(path: $model.pushes) {
             L19Stage()
                 .environmentObject(model)

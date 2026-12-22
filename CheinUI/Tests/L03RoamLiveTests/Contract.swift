@@ -10,7 +10,8 @@ enum L03RoamLiveContract {
         "roam-nearby",
         "poi-detail",
         "official-routes",
-        "official-route"
+        "official-route",
+        "place-card"
     ]
 }
 

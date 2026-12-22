@@ -1202,6 +1202,7 @@ final class U3ChatLiveStore: ObservableObject {
         pending.remove(at: index)
         U3ChatLiveNames.localPictures[localID] = nil
         push()
+        return true
     }
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }

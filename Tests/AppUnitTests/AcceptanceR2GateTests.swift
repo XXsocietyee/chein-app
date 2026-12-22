@@ -165,16 +165,109 @@ import Core
         XCTAssertEqual(wire.requests.count, 3)
     }
 
+    /// Coordinator 2026-12-22 (#823; name kept for the CI manifest): without the TEST host a guest reads exactly the five
+    /// `@Anonymous` community routes; the member-only reads and every write stay closed, and a wrong token is refused.
     func testWithoutTheTestHostTheGuestFeedStaysClosed() async throws {
         TestHostOnlyRouteAdmission.testHostActive = false
         let wire = Wire()
         let transport = try shippedChinaComposition(wire: wire).transport()
         transport.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil, viewerRevision: 1) }
+        _ = try await transport.send(try feedRequest(token: nil))
+        for entry in ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes {
+            _ = try await transport.send(try reviewedRequest(entry, token: nil))
+        }
+        XCTAssertEqual(wire.requests.count, 1 + ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes.count)
+        XCTAssertTrue(wire.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+        for entry in ["GET /api/v1/community/me/posts", "GET /api/v1/community/drafts", "GET /api/v1/community/notifications",
+                      "POST /api/v1/community/reports"] {
+            do { _ = try await transport.send(try reviewedRequest(entry, token: nil)); XCTFail(entry) } catch {}
+        }
+        transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
+        do { _ = try await transport.send(try feedRequest(token: "someone-else")); XCTFail("a wrong token stays refused") } catch {}
+        XCTAssertEqual(wire.requests.count, 1 + ReleaseReviewedRouteAdmission.guestCommunityReadRawRoutes.count)
+    }
+
+    // MARK: Release route review 12-22
+
+    private func reviewedRequest(_ entry: String, token: String?) throws -> URLRequest {
+        let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
+        let relative = String(parts[1].dropFirst()).replacingOccurrences(of: "{}", with: "42")
+        var request = URLRequest(url: try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL)).appendingPathComponent(relative))
+        request.httpMethod = parts[0]
+        if let token { request.setValue(token, forHTTPHeaderField: "Authorization") }
+        if parts[0] == "POST" {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data("{}".utf8)
+            // Server #438 blacklist writes (12-22 b): the route's own audit reason and the `NativeBlacklistCommand` body.
+            if parts[1].hasPrefix("/api/native/blacklist/") {
+                request.setValue(parts[1].hasSuffix("/settle") ? "SELF_CONFIRMED_SETTLE" : "SELF_CONFIRMED_UNBLOCK",
+                                 forHTTPHeaderField: "X-Audit-Log-Reason")
+                request.httpBody = Data(#"{"expected_block_id":30,"peer_id":9,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#.utf8)
+            }
+        }
+        return request
+    }
+
+    /// With the TEST host off, as in Release, the shipped China composition sends every route chengyin master serves that
+    /// used to be TEST-only: the composition gate, the scoped gates it skips for exactly these routes, and the production
+    /// wire guard under it all pass, once per request, with the viewer's own token. A foreign token and a guest do not.
+    func testTheShippedCompositionSendsTheReleaseReviewedRoutesWithoutTheTestHost() async throws {
+        TestHostOnlyRouteAdmission.testHostActive = false
+        let wire = Wire()
+        let transport = try shippedChinaComposition(wire: wire).transport()
+        let entries = ReleaseReviewedRouteAdmission.signedInRawRoutes + ReleaseReviewedRouteAdmission.communityReadRawRoutes
+        for entry in entries {
+            let role = entry.contains(" /api/merchant/") ? "merchant" : "player"
+            transport.current = { .init(epoch: 1, accountID: 7, role: role, token: Self.token, viewerRevision: 1) }
+            _ = try await transport.send(try reviewedRequest(entry, token: Self.token))
+        }
+        XCTAssertEqual(wire.requests.count, entries.count)
+        // Review of #823: a club or player account that checks tickets for a shop asks the shop access question too.
+        for role in ["player", "club"] {
+            transport.current = { .init(epoch: 1, accountID: 7, role: role, token: Self.token, viewerRevision: 1) }
+            _ = try await transport.send(try reviewedRequest("POST /api/merchant/access/me", token: Self.token))
+        }
+        XCTAssertEqual(wire.requests.count, entries.count + 2)
+        transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
         do {
-            _ = try await transport.send(try feedRequest(token: nil))
-            XCTFail("production keeps the guest feed behind its own gates")
+            _ = try await transport.send(try reviewedRequest("POST /api/im/send", token: "someone-else"))
+            XCTFail("a foreign token must not ride the release-reviewed admission")
         } catch {}
+        transport.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil, viewerRevision: 1) }
+        do {
+            _ = try await transport.send(try reviewedRequest("POST /api/im/send", token: nil))
+            XCTFail("a guest has no signed-in route")
+        } catch {}
+        XCTAssertEqual(wire.requests.count, entries.count + 2)
+        // What chengyin master does not serve stays closed without the TEST host.
+        transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
+        for path in TestHostOnlyRouteAdmission.rawPaths {
+            do { _ = try await transport.send(try reviewedRequest("POST " + path, token: Self.token)); XCTFail(path) } catch {}
+        }
+        XCTAssertEqual(wire.requests.count, entries.count + 2)
+    }
+
+    /// Review of #823: a transport cut down to one task (here the merchant overview) never sends a release-reviewed route.
+    func testANarrowedMerchantOverviewTransportRefusesTheReleaseReviewedRoutes() async throws {
+        TestHostOnlyRouteAdmission.testHostActive = false
+        let wire = Wire()
+        let root = try shippedChinaComposition(wire: wire)
+        let transport = root.transport()
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
+        let context = RuntimeDependencyContext(market: .china, baseURL: base, role: "player",
+            session: try PlayExperienceSession(accountID: 7, epoch: 1, namespace: root.reviewed?.storageScope.service ?? "unconfigured",
+                token: Self.token, role: "player"))
+        let narrowed = transport.scopedForMerchantOverview(approval: try .init(market: .china, baseURL: base,
+            namespace: root.reviewed?.storageScope.service ?? "unconfigured", accountID: 7), context: context, approved: { true })
+        narrowed.current = transport.current
+        for entry in ["POST /api/im/send", "POST /api/user/update", "GET /api/v1/community/feeds/LATEST"] {
+            do { _ = try await narrowed.send(try reviewedRequest(entry, token: Self.token)); XCTFail(entry) } catch {}
+        }
         XCTAssertTrue(wire.requests.isEmpty)
+        // The same request on the full transport goes out.
+        _ = try await transport.send(try reviewedRequest("POST /api/im/send", token: Self.token))
+        XCTAssertEqual(wire.requests.count, 1)
     }
 
     // MARK: F-16 merchant workbench reads
