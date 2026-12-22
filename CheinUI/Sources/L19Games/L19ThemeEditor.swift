@@ -526,7 +526,7 @@ enum L19Proto {
     private static let english: [String: String] = [
         "主题没加载出来": "Theme didn't load",
         "网络开小差了，请稍后重试": "Connection hiccup. Try again in a moment.",
-        "网络未连接，显示的是上次缓存的内容": "No connection; showing content cached last time",
+        "网络未连接，显示上次内容": "Offline. Showing last saved content",
         "分钟": " min",
         "章": " chapters",
         "圈下真实的店，别人来打卡就付你租金": "Claim real shops and earn rent when others check in",

@@ -23,9 +23,9 @@ enum L19Copy {
     static let sealBrand = CheinCopy(zh: "城瘾", en: "Chein")
     static let sealGlyph = CheinCopy(zh: "定", en: "Seal")
     static let postedChannel = CheinCopy(zh: "已发到频道", en: "Posted to the channel")
-    static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection. Showing what was saved last time")
+    static let offline = CheinCopy(zh: "网络未连接，显示上次内容", en: "Offline. Showing last saved content")
     static let networkBlip = CheinCopy(zh: "网络开小差了，请稍后重试", en: "The network zoned out. Try again in a moment")
-    static let gameMissing = CheinCopy(zh: "这局游戏的文件不在本机", en: "This game's file is not on this device")
+    static let gameMissing = CheinCopy(zh: "游戏未下载到本机", en: "Game not downloaded")
     static let choose = CheinCopy(zh: "选择", en: "Select")
     static let library = CheinCopy(zh: "组件库", en: "Component library")
     static let cityGames = CheinCopy(zh: "城市玩法", en: "City games")
@@ -194,7 +194,7 @@ enum L19Copy {
     static let unknownRoad = CheinCopy(zh: "前路未知", en: "The road ahead is unknown")
     static let unknownRoadMessage = CheinCopy(zh: "走到附近 300 米内，或扫店里的码解锁。", en: "Come within 300 meters, or scan the code in the shop to unlock it.")
     static let scanUnlock = CheinCopy(zh: "扫码解锁", en: "Scan to unlock")
-    static let noCode = CheinCopy(zh: "（演示）没有识别到门店码", en: "(Demo) No shop code was recognized")
+    static let noCode = CheinCopy(zh: "没有识别到门店码", en: "No shop code recognized")
     static let doneCount = CheinCopy(zh: "已完成", en: "Done")
     static let myPerks = CheinCopy(zh: "我的权益", en: "My perks")
     static let entryCode = CheinCopy(zh: "入场码", en: "Entry code")
@@ -351,7 +351,7 @@ enum L19Copy {
     static let resetTitle = CheinCopy(zh: "恢复主题默认外观？", en: "Restore the look the author chose?")
     static let resetMessage = CheinCopy(zh: "会回到作者给这条线配的外观和配色。", en: "This returns to the look and colors the author set for this route.")
     static let resetConfirm = CheinCopy(zh: "恢复默认", en: "Restore")
-    static let restored = CheinCopy(zh: "已恢复作者给这条线配的外观", en: "Restored the look the author set for this route")
+    static let restored = CheinCopy(zh: "已恢复默认外观", en: "Default look restored")
     static let saveLook = CheinCopy(zh: "保存外观", en: "Save this look")
     static let lookSaved = CheinCopy(zh: "已保存 · 下次进入这条线就用这套外观", en: "Saved. This route will use this look next time")
     static let lookFailed = CheinCopy(zh: "没保存上，网络开小差了", en: "It didn't save. The network zoned out")
@@ -438,7 +438,7 @@ enum L19Copy {
     static let studio = CheinCopy(zh: "永嘉路照相馆", en: "Yongjia Road photo studio")
     static let teaRoom = CheinCopy(zh: "老洋房茶室", en: "The old house tea room")
     static let playingLine = CheinCopy(zh: "人正在玩这条线", en: "people are on this route")
-    static let handoffNote = CheinCopy(zh: "这一页属于别的分区，从这里接上去。", en: "This page lives in another part of Chein. Continue from here.")
+    static let handoffNote = CheinCopy(zh: "此页面暂不可用", en: "This page isn't available")
 }
 
 enum L19LookTable {
