@@ -702,6 +702,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func pickPicture(conversationID id: Int) async -> U3ChatLivePick {
         sync()
         guard let session, let upload = session.imImageUploadCoordinator(for: id), upload.isCurrent, upload.isConfigured else { return .unavailable }
+        // A picture still uploading (the chat was closed and opened again) is left alone: clear() would turn it into
+        // an unknown outcome and abandonFailedUpload() would then drop an upload that is still running.
+        if upload.visibleState == .uploading { return .unavailable }
         let captured = accountKey
         upload.clear()
         // A failed or unanswered upload never became a message: record it rejected so a new choice can open.
