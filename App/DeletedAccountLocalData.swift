@@ -7,8 +7,8 @@ import L09ClubOffice
 /// again, so the clean-up in `AppSession.logout()` does not run then.
 enum DeletedAccountLocalData {
     /// Per-account folders under Application Support: story drafts with their pictures (`Studio2DraftStore`), re-test
-    /// plans (`Studio2ResultsPlanStore`), place checks with their photos (`Studio2SiteStore`).
-    static let studioFolders = ["Studio2Drafts", "Studio2Results", "Studio2Site"]
+    /// plans (`Studio2ResultsPlanStore`), place checks with their photos (`Studio2SiteStore`), the post draft with its pictures (`L06PostComposeDraftStore`).
+    static let studioFolders = ["Studio2Drafts", "Studio2Results", "Studio2Site", "PostComposeDrafts"]
 
     /// The copies no other member may see: sign-out, account deletion and a changed member (`AppSession.forgetMember`).
     @MainActor static func clearCaches(defaults: UserDefaults = .standard) {
