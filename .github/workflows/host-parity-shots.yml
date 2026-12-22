@@ -1,6 +1,7 @@
 name: Host parity shots
 # Closes the loop for cloud UI lanes that cannot run a simulator: builds CheinHost on a macOS runner, captures every
-# page of the lanes this branch changed (all pages when CheinDesign changed or on manual dispatch with pages=all),
+# page of the lanes this branch changed (all pages when CheinDesign changed or on manual dispatch with pages=all; lang=en
+# shoots English, text_size sets Dynamic Type, e.g. accessibility-extra-large for AX3),
 # and uploads reference | native pairs as an artifact. Lanes download it with:
 #   gh run download <run-id> -n parity-pairs -D pairs/   (or, from a cloud session: git fetch origin parity-pairs/<branch> && git checkout FETCH_HEAD -- . into an empty dir)
 # References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
@@ -20,6 +21,14 @@ on:
         default: 'no'
       set:
         description: 'gameplay = shoot every gameplay reference in handoff/parity-ref-1220/gameplay (states + theme x look matrix) for the chosen lanes'
+        required: false
+        default: ''
+      lang:
+        description: 'zh (default) or en = launch CheinHost with --en (English copy check)'
+        required: false
+        default: 'zh'
+      text_size:
+        description: 'Simulator Dynamic Type, e.g. accessibility-extra-large (AX3); empty = default (large)'
         required: false
         default: ''
 permissions:
@@ -89,6 +98,7 @@ jobs:
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl ui "$udid" appearance dark
+          if [ -n "${{ github.event.inputs.text_size }}" ]; then xcrun simctl ui "$udid" content_size "${{ github.event.inputs.text_size }}"; fi
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
@@ -110,6 +120,7 @@ jobs:
       - name: Shoot pages
         run: |
           udid=${{ steps.sim.outputs.udid }}
+          langarg=""; [ "${{ github.event.inputs.lang }}" = "en" ] && langarg="--en"
           app=$(ls -d DerivedData-Host/Build/Products/Debug-iphonesimulator/CheinHost.app)
           bid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$udid" "$app"
@@ -122,9 +133,9 @@ jobs:
             id=${base%%@*}; st=normal; [[ "$base" == *@* ]] && st=${base#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
             if [ -n "$look" ]; then
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
             else
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
             fi
             # The embedded games (play-session / orienteering / monopoly / city-fog) load a 1.5 MB page + assets in a WKWebView,
             # and their review sheets present after it: give them longer before the shot.
@@ -164,6 +175,9 @@ jobs:
         run: |
           set -e
           dest="parity-pairs/${{ github.ref_name }}"
+          # English / large-text runs publish next to the default pairs instead of over them.
+          [ "${{ github.event.inputs.lang }}" = "en" ] && dest="$dest-en"
+          [ -n "${{ github.event.inputs.text_size }}" ] && dest="$dest-${{ github.event.inputs.text_size }}"
           rm -rf /tmp/pp && mkdir -p /tmp/pp && cp pairs/*.jpg /tmp/pp/
           cd /tmp/pp
           git init -q && git checkout -q -b pairs

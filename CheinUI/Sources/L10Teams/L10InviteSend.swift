@@ -561,7 +561,7 @@ struct L10InviteSendSheet: View {
                     Text(club.name.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
-                    Text(CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) members").text(lang))
+                    Text(CheinCopy(zh: "\(club.members) 位成员", en: club.members == 1 ? "1 member" : "\(club.members) members").text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink3)
                 }

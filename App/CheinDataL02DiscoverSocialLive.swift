@@ -382,7 +382,7 @@ import L02Discover
 
     private static func name(_ raw: String?) -> String {
         let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? "城瘾玩家" : value
+        return value.isEmpty ? cheinLiveText("chein.live.player.fallbackName") : value
     }
 }
 
