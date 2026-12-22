@@ -48,7 +48,7 @@
   const when = (e) => `${e.wd} ${e.time || '时间还没定'}`;
   const tickable = (e) => !e.cancelled && !!e.time;
   const label = (e) => [e.t, `${e.mo}月${e.d}日`, when(e), e.p, answer(e)].filter(Boolean).join('，');
-  const pastLabel = (e) => [`${e.mo}月${e.d}日 ${e.wd}`, e.t, e.went === true ? '去过' : ''].filter(Boolean).join('，');
+  const pastLabel = (e) => [e.t, `${e.mo}月${e.d}日 ${e.wd}`, e.went === true ? '去过' : ''].filter(Boolean).join('，');
 
   /* ---------- drawing ---------- */
   const digits = (e) => {
@@ -134,7 +134,7 @@
       $('.ccal-list').addEventListener('click', (e) => {
         const b = e.target.closest('[data-e]'); if (b) return open(b);
         const p = e.target.closest('[data-p]');
-        if (p) P.nav.push('topic-detail', { via: 'session', id: p.dataset.p, clubId: CLUB.id }, 'club-ended');
+        if (p) P.nav.push('club-event', { id: p.dataset.p, clubId: CLUB.id }, 'ended');
       });
 
       /* ----- 加到日历: ticked events go to the system calendar ----- */
