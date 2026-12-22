@@ -95,9 +95,9 @@ struct L01Screen: View {
         // the old screen once a provider is registered. `onb-stamp` is native too (local-only stamp camera, no
         // server call). `impact-memory` keeps its old screen (owner decision: not built natively yet).
         if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.pathUnlessNative(for: id) {
-            sessionPage(path).id(path)
+            sessionPage(path).id(path).cheinPageMarker(id)
         } else {
-            localPage
+            localPage.cheinPageMarker(id)
         }
     }
 

@@ -659,47 +659,6 @@ struct SettingsEntrySection<Content: View>: View {
     }
 }
 
-/// Account header row, as the Apple Account row at the top of iOS Settings: round avatar, name, level.
-struct SettingsAccountCard: View {
-    let nickname: String
-    let level: Int
-    /// User-info `avatar` (https only). Nil or a failed load keeps the MP default avatar (`d_profile`), as the Me card.
-    var avatar: String? = nil
-    let tappable: Bool
-    /// Merchant view: MP `icon_lc_store` in place of the initial.
-    var brandMark = false
-    @Environment(\.locale) private var locale
-    /// a11y-dt r3: the initial is `.title`, so the 60 pt circle grows with it instead of clipping at AX sizes.
-    @ScaledMetric(relativeTo: .title) private var avatarSide: CGFloat = 60
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Group {
-                if brandMark {
-                    MPAsset.FeatureIcon.iconLcStore.resizable().scaledToFit().padding(16)
-                } else {
-                    // mp-mine r3 (ADA e4-settings): one avatar object — the Me card's photo / MP default, not a lettermark.
-                    SettingsAccountAvatar(url: MemberIdentityCardSection.remoteAvatarURL(avatar))
-                }
-            }
-                .font(.title.weight(.semibold)).foregroundStyle(CYDS.Tone.text2)
-                .frame(width: avatarSide, height: avatarSide)
-                .background(.quaternary, in: Circle())
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                PageTemplateVoiceOver.spoken(nickname.isEmpty ? "\u{2014}" : nickname, locale: locale).font(.title3.weight(.semibold)).foregroundStyle(CYDS.Tone.text)
-                    .cyWrapText()
-                Text("settings.account.subtitle \(level)").font(.subheadline).foregroundStyle(CYDS.Tone.text2)
-                    .cyWrapText()
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(tappable ? .isButton : .isStaticText)
-    }
-}
-
 /// Settings account row avatar: MP default `d_profile` underneath, the remote photo over it once it loads.
 private struct SettingsAccountAvatar: View {
     let url: URL?

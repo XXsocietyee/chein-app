@@ -98,9 +98,24 @@ public struct L19PlayStation: Sendable, Equatable {
     /// The station runs a playkit (qa pick, dice, hint ladder, photo check…) or a task this page does not draw:
     /// it opens the app's full station page (`L19GamesData.l19StationPage`), as MP pages/play opens advanced-game.
     public let kit: Bool
+    /// O5: the place is closed (已打烊 / weather lock) or unsafe right now; the page offers a safe way on, never "go there".
+    public let closed: Bool
+    /// The server's words for `closed` (营业状态, weather), else empty.
+    public let closedReason: String
+    /// The server lets this closed station be skipped (archived, 0 points) instead of played.
+    public let skippable: Bool
+    /// ui-1 play-story: the station's playkit is a branch (`branch:choose`); it opens the fork card.
+    public private(set) var fork: Bool
+    /// The chapter the station belongs to (`chapterId`), for the chapter narration; nil when the server sends none.
+    public let chapterID: Int?
+    /// ui-1 play-story: the branch was read this launch, still open and not chosen (the player closed the card). Only
+    /// then the story shows the entry card; a branch not read yet or already ended draws none.
+    public private(set) var forkOpen: Bool
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
-                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false) {
+                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
+                closed: Bool = false, closedReason: String = "", skippable: Bool = false,
+                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false) {
         self.id = id
         self.name = name
         self.address = address
@@ -115,7 +130,33 @@ public struct L19PlayStation: Sendable, Equatable {
         self.needsArrival = needsArrival
         self.arrived = arrived
         self.kit = kit
+        self.closed = closed
+        self.closedReason = closedReason
+        self.skippable = skippable
+        self.fork = fork
+        self.chapterID = chapterID
+        self.forkOpen = forkOpen
     }
+
+    /// The same station once its branch kit has ended (no fork card, no entry card; the station page and its base
+    /// task follow).
+    /// Copies the value and changes only the fork fields, so fields added later are never reset.
+    public func withoutFork() -> L19PlayStation {
+        var copy = self
+        copy.fork = false
+        copy.forkOpen = false
+        return copy
+    }
+
+    /// The same station with its branch read as open and not chosen yet (the entry card shows).
+    public func withOpenFork() -> L19PlayStation {
+        var copy = self
+        copy.forkOpen = fork
+        return copy
+    }
+
+    /// The story's entry card (先不选 · 还没选) is drawn for this station.
+    public var showsForkEntry: Bool { fork && forkOpen && !done && !locked }
 }
 
 /// The last command of this run that the server has not settled for the page yet (journal + original receipt).
@@ -145,6 +186,12 @@ public enum L19Refusal: Sendable, Equatable {
     case scanRequired
     /// The station cannot take this command now (locked, done, needs arrival first, not this build).
     case notOpen
+    /// O5: the camera was refused (the scan falls back to the typed code).
+    case cameraOff
+    /// O5: the recognition model this station needs is unavailable.
+    case modelUnavailable
+    /// O5: the place is closed or unsafe now.
+    case placeClosed
 }
 
 /// Result of one play command. Progress on the page only changes from `read`, never locally.
@@ -166,13 +213,24 @@ public struct L19PlayRead: Sendable, Equatable {
     public let summary: String
     public let mode: L19PlayMode
     public let availability: L19PlayAvailability
-    public let stations: [L19PlayStation]
+    public private(set) var stations: [L19PlayStation]
     public let doneCount: Int
     /// The activity to sign up for when `availability == .registrationRequired`.
     public let activityID: Int?
     /// This build holds the reviewed write grant for this play; false shows the stations read-only.
     public let canSubmit: Bool
     public let submission: L19Submission?
+    /// The run's dice seed from the server, when the server sends one: online D20 checks roll on it
+    /// (`L19StoryRun.online`), so a roll is the same on every device and after a reinstall.
+    public let rollSeed: String?
+    /// O5: the unsettled command may be sent again with its journaled request id (the runtime verified the readback).
+    public let retryAllowed: Bool
+    /// O5: the play's content version; a change mid-play asks the player before the run goes on.
+    public let contentVersion: String?
+    /// ui-1 play-story: chapters that have a narration recording (https only). Empty draws no bar.
+    public let narrations: [L19ChapterNarration]
+    /// ui-1 play-story: the server's decision log (own route), as plain data for the run report. Empty when none.
+    public let decisions: [L19StoryDecision]
 
     public init(
         scope: L19PlayScope,
@@ -184,7 +242,12 @@ public struct L19PlayRead: Sendable, Equatable {
         doneCount: Int,
         activityID: Int?,
         canSubmit: Bool = false,
-        submission: L19Submission? = nil
+        submission: L19Submission? = nil,
+        rollSeed: String? = nil,
+        retryAllowed: Bool = false,
+        contentVersion: String? = nil,
+        narrations: [L19ChapterNarration] = [],
+        decisions: [L19StoryDecision] = []
     ) {
         self.scope = scope
         self.title = title
@@ -196,6 +259,36 @@ public struct L19PlayRead: Sendable, Equatable {
         self.activityID = activityID
         self.canSubmit = canSubmit
         self.submission = submission
+        self.rollSeed = rollSeed
+        self.retryAllowed = retryAllowed
+        self.contentVersion = contentVersion
+        self.narrations = narrations
+        self.decisions = decisions
+    }
+
+    /// The same read with other stations (used by the live side to close ended forks).
+    /// Copies the value and changes only `stations`, so fields added later are never reset.
+    public func replacingStations(_ stations: [L19PlayStation]) -> L19PlayRead {
+        var copy = self
+        copy.stations = stations
+        return copy
+    }
+
+    /// The same read with what this launch learned about the branch kits: an `ended` station is no longer a fork (its
+    /// station page opens), an `open` one shows the entry card. Stations in neither set stay as the server read them.
+    public func markingForks(ended: Set<Int>, open: Set<Int>) -> L19PlayRead {
+        guard stations.contains(where: { $0.fork && (ended.contains($0.id) || open.contains($0.id)) }) else { return self }
+        return replacingStations(stations.map { station in
+            guard station.fork else { return station }
+            if ended.contains(station.id) { return station.withoutFork() }
+            return open.contains(station.id) ? station.withOpenFork() : station
+        })
+    }
+
+    /// The narration of a station's chapter, when that chapter has one.
+    public func narration(for station: L19PlayStation) -> L19ChapterNarration? {
+        guard let chapter = station.chapterID else { return nil }
+        return narrations.first { $0.id == chapter }
     }
 }
 
@@ -217,8 +310,31 @@ public protocol L19GamesData: AnyObject {
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView?
     /// The full station page for a `kit` station (playkit first, then its base task), on the same run as `l19Play`.
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// O5: an opaque key of the signed-in account (memory only, never logged or sent). A change drops the open run.
+    var l19AccountKey: String? { get }
+    /// O5: send the unsettled command again with its journaled request id, only when `L19PlayRead.retryAllowed`.
+    /// Never called automatically.
+    func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome
+    /// O5: pause the run's clock and keep its journal before leaving. False when the save could not be confirmed.
+    func l19SaveAndExit(scope: L19PlayScope) async -> Bool
+    /// O5: skip a closed / unsafe station where the server allows it (`L19PlayStation.skippable`).
+    func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome
+    /// ui-1 play-story: the branch playkit of a `fork` station, read through the same playkit runtime as the station
+    /// page. `.empty` when the station has no branch kit for this account or build; `.failed` is retryable.
+    func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead>
+    /// `CHOOSE` with the option id, through the station's playkit runtime (one command, one idempotency key).
+    func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome
+    /// Settles or replays the frozen command after an unknown result: same key, never a new choice.
+    func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
 }
 
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public var l19AccountKey: String? { nil }
+    public func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { .unavailable(.notOpen) }
+    public func l19SaveAndExit(scope: L19PlayScope) async -> Bool { true }
+    public func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .unavailable(.notOpen) }
+    public func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> { .empty }
+    public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
+    public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
 }

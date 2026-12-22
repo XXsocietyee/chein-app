@@ -4,7 +4,7 @@ import Foundation
 /// Sign-off Dashboard across `交接文档_20261020.md`, `落地清单.md`, and `工单-统一实施版.md`.
 public enum MasterReleaseSignoffDashboardContract {
     public static let totalRequiredPillars = 15
-    public static let forbiddenLegacyHost = "47.103.124.64"
+    public static let forbiddenLegacyHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
 
     public enum PillarID: Int, CaseIterable, Equatable, Hashable, Sendable {
         case wave2TwentyOneScopes = 1
@@ -40,7 +40,7 @@ public enum MasterReleaseSignoffDashboardContract {
             case .appStoreSubmissionReadiness:
                 return "IOS-REL-01..08"
             case .regionalEndpointAllowlist:
-                return "CN/US != 47.103.124.64"
+                return "CN/US != prod-db-host"
             case .localizationCompleteness:
                 return "en + zh-Hans (0 missing)"
             case .voiceOverAndWCAGAccessibility:
@@ -75,7 +75,7 @@ public enum MasterReleaseSignoffDashboardContract {
             case .appStoreSubmissionReadiness:
                 return "App Store 提审合规自检 (IOS-REL-01..08)"
             case .regionalEndpointAllowlist:
-                return "CN/US 区域路由白名单与禁用旧主机拦截 (!= 47.103.124.64)"
+                return "CN/US 区域路由白名单与禁用旧主机拦截 (!= 生产库主机)"
             case .localizationCompleteness:
                 return "中英双语本地化完整性 (en + zh-Hans, 0 缺失键)"
             case .voiceOverAndWCAGAccessibility:
@@ -129,7 +129,7 @@ public enum MasterReleaseSignoffDashboardContract {
 
     public struct HighRiskGatePosture: Equatable, Sendable {
         public let paymentAndCashDisabled: Bool
-        public let legacyHost4710312464Rejected: Bool
+        public let forbiddenProductionHostRejected: Bool
         public let locationSharingDefaultOff: Bool
         public let meetingNFCDormant: Bool
         public let h5ContainerRejectedAsDesignOnly: Bool
@@ -137,14 +137,14 @@ public enum MasterReleaseSignoffDashboardContract {
 
         public init(
             paymentAndCashDisabled: Bool = true,
-            legacyHost4710312464Rejected: Bool = true,
+            forbiddenProductionHostRejected: Bool = true,
             locationSharingDefaultOff: Bool = true,
             meetingNFCDormant: Bool = true,
             h5ContainerRejectedAsDesignOnly: Bool = true,
             unreviewedWriteEndpointsBlocked: Bool = true
         ) {
             self.paymentAndCashDisabled = paymentAndCashDisabled
-            self.legacyHost4710312464Rejected = legacyHost4710312464Rejected
+            self.forbiddenProductionHostRejected = forbiddenProductionHostRejected
             self.locationSharingDefaultOff = locationSharingDefaultOff
             self.meetingNFCDormant = meetingNFCDormant
             self.h5ContainerRejectedAsDesignOnly = h5ContainerRejectedAsDesignOnly
@@ -155,7 +155,7 @@ public enum MasterReleaseSignoffDashboardContract {
 
         public var allHighRiskGatesFailClosed: Bool {
             paymentAndCashDisabled
-                && legacyHost4710312464Rejected
+                && forbiddenProductionHostRejected
                 && locationSharingDefaultOff
                 && meetingNFCDormant
                 && h5ContainerRejectedAsDesignOnly
@@ -223,7 +223,7 @@ public enum MasterReleaseSignoffDashboardContract {
                 pillar: .regionalEndpointAllowlist,
                 completedUnits: 2,
                 requiredUnits: 2,
-                evidenceSummary: "CN/US 双区白名单隔离且 47.103.124.64 历史裸 IP 严格阻断。"
+                evidenceSummary: "CN/US 双区白名单隔离且生产库主机（历史裸 IP）严格阻断。"
             ),
             PillarAssessment(
                 pillar: .localizationCompleteness,

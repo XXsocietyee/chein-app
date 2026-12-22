@@ -15,6 +15,8 @@ struct AuthChannelView: View {
     private let onOpenPrivacy: (() -> Void)?
     private let legalReleaseContentVerified: Bool
     private let domesticPhoneVisible:Bool
+    /// The dial codes the country chip lists. The sign-in sheet passes the ones its server accepts.
+    private let countries: [PhoneCountryCode]
     private let embedded: Bool
 
     init(coordinator: AuthChannelCoordinator, sessionSnapshot: AuthChannelSessionSnapshot,
@@ -23,16 +25,19 @@ struct AuthChannelView: View {
         _model = StateObject(wrappedValue: AuthChannelModel(coordinator: coordinator))
         self.sessionSnapshot = sessionSnapshot
         self.domesticPhoneVisible=domesticPhoneVisible
+        countries = PhoneCountryCode.allCases
         self.legalReleaseContentVerified = legalReleaseContentVerified
         self.onOpenAgreement = onOpenAgreement; self.onOpenPrivacy = onOpenPrivacy
         embedded = false
     }
 
     /// Pushed inside the sign-in sheet's navigation stack; the sheet owns `model` and clears it when it closes.
-    init(embeddedModel: AuthChannelModel, sessionSnapshot: AuthChannelSessionSnapshot, domesticPhoneVisible: Bool = true) {
+    init(embeddedModel: AuthChannelModel, sessionSnapshot: AuthChannelSessionSnapshot, domesticPhoneVisible: Bool = true,
+         countries: [PhoneCountryCode] = PhoneCountryCode.allCases) {
         _model = StateObject(wrappedValue: embeddedModel)
         self.sessionSnapshot = sessionSnapshot
         self.domesticPhoneVisible = domesticPhoneVisible
+        self.countries = countries
         legalReleaseContentVerified = false
         onOpenAgreement = nil; onOpenPrivacy = nil
         embedded = true
@@ -57,7 +62,7 @@ struct AuthChannelView: View {
 
     private var form: some View {
         PhoneSignInForm(
-            phone: $model.phone, code: $model.code, country: $model.country,
+            phone: $model.phone, code: $model.code, country: $model.country, countries: countries,
             phoneEnabled: domesticPhoneVisible, locked: model.state.isWorking,
             smsSent: model.state.smsSent,
             issueKey: model.state.issue?.localizationKey,
@@ -82,6 +87,10 @@ struct AuthChannelView: View {
                 }
             }
         }
+        .onAppear {
+            // The model starts on the market's own dial code; without it, on the first one that can be used.
+            if !countries.contains(model.country), let first = countries.first { model.country = first }
+        }
         .onChange(of: model.phone) { _, _ in model.phoneChanged() }
         .onChange(of: model.state.signedIn) { _, signedIn in
             guard signedIn else { return }
@@ -105,6 +114,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
     @Binding var code: String
     /// i18n r1: country code chip (+86 / +1). Fixtures keep the China default.
     var country: Binding<PhoneCountryCode> = .constant(.china)
+    var countries: [PhoneCountryCode] = PhoneCountryCode.allCases
     var phoneEnabled = true
     var locked = false
     var smsSent = false
@@ -210,7 +220,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
     private var countryMenu: some View {
         Menu {
             Picker(selection: country) {
-                ForEach(PhoneCountryCode.allCases) { option in
+                ForEach(countries) { option in
                     (Text(LocalizedStringKey(option.nameKey)) + Text(verbatim: " " + option.dialCode)).tag(option)
                 }
             } label: {

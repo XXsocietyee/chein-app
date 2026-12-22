@@ -95,23 +95,6 @@ struct E1CoverArt: View {
     #endif
 }
 
-/// Frosted capsule used on top of covers (duration, distance, stops, status).
-struct E1GlassChip: View {
-    let systemImage: String
-    let text: String
-    var body: some View {
-        Label { Text(verbatim: text).monospacedDigit() } icon: { Image(systemName: systemImage) }
-            .font(.caption.weight(.semibold))
-            .labelStyle(.titleAndIcon)
-            .lineLimit(1)
-            .foregroundStyle(CYDS.Tone.onMedia)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            // a11y-dt r3: dark ultra-thin glass let white caption text fall near 2:1 on bright covers; dark thick glass keeps it at 4.5:1 or more.
-            .background(.thickMaterial, in: Capsule(style: .continuous))
-            .environment(\.colorScheme, .dark)
-    }
-}
-
 enum E1Money {
     /// `¥12.5`; nil when the amount is unknown (never rendered as 0).
     /// i18n r1: Chinese keeps `¥12.5`; other languages go through `LocaleDisplay.money` (narrow `¥12.50`).
@@ -168,19 +151,6 @@ struct E1IconHeader: View {
     }
 }
 
-/// Dashed ticket perforation with two side notches (registration ticket card).
-struct E1Perforation: View {
-    @Environment(\.cyPalette) private var palette
-    var body: some View {
-        Rectangle().fill(.clear).frame(height: 1)
-            .overlay(Line().stroke(palette.borderStrong, style: StrokeStyle(lineWidth: 1, dash: [5, 4])).padding(.horizontal, CYSpacing.lg))
-            .accessibilityHidden(true)
-    }
-    private struct Line: Shape {
-        func path(in rect: CGRect) -> Path { var p = Path(); p.move(to: CGPoint(x: rect.minX, y: rect.midY)); p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)); return p }
-    }
-}
-
 // MARK: - Tail helpers (Form / List screens restyled with the kit; presentation only)
 
 extension View {
@@ -198,15 +168,3 @@ extension View {
     }
 }
 
-/// Label-only pill content for a NavigationLink styled with CYPillButtonStyle.
-struct CYPillButtonLabel: View {
-    private let title: LocalizedStringKey
-    private let systemImage: String?
-    init(_ title: LocalizedStringKey, systemImage: String? = nil) { self.title = title; self.systemImage = systemImage }
-    var body: some View {
-        HStack(spacing: CYSpacing.sm) {
-            if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
-            Text(title)
-        }
-    }
-}

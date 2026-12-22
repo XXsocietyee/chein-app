@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used to set your home city, confirm check-ins when you arrive at a spot, and record your roam route. Your location is used only when you choose to roam, play a location-based activity or find nearby places. When you tap I'm Here, your location is read once to confirm you're near the start or the place you're visiting. During a roam walk you started, your route keeps recording in the background, even with the screen locked, and iOS shows the location indicator; it stops when you pause or finish the walk, sign out, or turn off roam location in Privacy. During a city orienteering run you started, your walking distance keeps counting in the background with the same indicator until the run ends. Your location is shared with other players only if you turn on nearby sharing during a roam: nearby players then see your rough location until you pause or leave."
+            "value": "Used to set your home city, show nearby places, teams and events, confirm check-ins and on-site play, and record your roam route. When you tap I'm Here, your location is read once to confirm you're near the start or the place you're visiting. During a roam walk you started, your route keeps recording in the background, even with the screen locked, and iOS shows the location indicator; it stops when you pause or finish the walk, sign out, or turn off roam location in Privacy. During a city orienteering run you started, your walking distance keeps counting in the background with the same indicator until the run ends. Your location is shared with other players only if you turn on sharing: during a roam, nearby players see your rough location until you pause or leave; during a team activity, teams in the same session see your location until you stop sharing or the run ends."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于确定首页城市、到点打卡判定与漫游足迹记录。仅在你主动选择漫游、参与基于位置的玩法或查找附近地点时使用你的位置。点「我已到达」时只读取一次位置，用来确认你在起点或要到访的地点附近。你开启的漫游进行中，锁屏后仍会记录轨迹，系统会显示定位指示；暂停或结束漫游、退出登录或在隐私页撤回漫游定位后即停止。你开始的城市定向赛进行中，锁屏后仍会累计步行距离，系统会显示定位指示；比赛结束即停止。只有在漫游中你开启附近可见后，附近玩家才会看到你的大致位置；暂停或离开即停止分享。"
+            "value": "用于确定首页城市、显示附近的地点、队伍和活动、到点打卡与现场玩法判定，以及记录漫游足迹。点「我已到达」时只读取一次位置，用来确认你在起点或要到访的地点附近。你开启的漫游进行中，锁屏后仍会记录轨迹，系统会显示定位指示；暂停或结束漫游、退出登录或在隐私页撤回漫游定位后即停止。你开始的城市定向赛进行中，锁屏后仍会累计步行距离，系统会显示定位指示；比赛结束即停止。只有你开启共享，其他玩家才能看到你的位置：漫游中，附近玩家会看到你的大致位置，暂停或离开即停止；组队活动中，同场队伍会看到你的位置，停止共享或本局结束即停止。"
           }
         }
       }
@@ -71,13 +71,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save your first stamp photo, a walk card, a medal card, a city stamp slip, or a club game code to Photos when you choose to save it to Photos."
+            "value": "Save your first stamp photo, a walk card, a medal card, a city stamp slip, a club game code, or a game picture to Photos when you choose to save it to Photos."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅在你选择存到相册时，将第一枚印章照片、足迹卡、勋章卡、城市签小票或俱乐部游戏码添加到相册。"
+            "value": "仅在你选择存到相册时，将第一枚印章照片、足迹卡、勋章卡、城市签小票、俱乐部游戏码或游戏图片添加到相册。"
           }
         }
       }

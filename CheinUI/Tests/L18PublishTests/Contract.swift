@@ -3,6 +3,7 @@ import Testing
 
 enum L18PublishContract {
     static let ids = [
+        "studio2-place",
         "publish-template",
         "template-editor",
         "publish-activity",

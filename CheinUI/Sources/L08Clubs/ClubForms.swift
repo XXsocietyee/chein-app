@@ -1129,6 +1129,7 @@ struct ClubApplyPage: View {
     @State private var failTicks = 0
     /// Live mode only: the page state the host status decided (overrides the prototype `state`).
     @State private var live: String?
+    @State private var signInResume: String?
     @State private var liveStarted = false
     @State private var allowance: Int?
     /// Live: the last submit's result is unconfirmed (`.unknown`), so the inline error offers 重新检查, never a resend.
@@ -1137,15 +1138,22 @@ struct ClubApplyPage: View {
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
 
+    #if DEBUG
+    private static let samplePhone = "138 0000 0000"
+    #else
+    private static let samplePhone = ""
+    #endif
+
     init(state: String) {
         self.state = state
-        let filled = ["step2", "step3", "step4", "failed", "submitting", "success"].contains(state)
+        // Prefilled sample applicant only in previews / CheinHost; a live form starts empty.
+        let filled = CheinData.samplesAllowed && ["step2", "step3", "step4", "failed", "submitting", "success"].contains(state)
         let step = ["step1": 1, "step2": 2, "step3": 3, "step4": 4, "failed": 4, "submitting": 4][state] ?? 1
         let blocked = ["loading", "error", "signed-out", "merchant", "status-unconfirmed", "merchant-inactive"].contains(state)
         _mode = State(initialValue: state == "success" ? "done" : (state == "normal" || blocked ? "intro" : "form"))
         _step = State(initialValue: step)
         _leaderName = State(initialValue: filled ? "阿柚" : "")
-        _phone = State(initialValue: filled ? "138 0000 0000" : "")
+        _phone = State(initialValue: filled ? Self.samplePhone : "")
         _identity = State(initialValue: filled ? "户外领队" : "")
         _coFounders = State(initialValue: "")
         _experience = State(initialValue: filled ? "5-20场" : "")
@@ -1263,6 +1271,7 @@ struct ClubApplyPage: View {
             liveStarted = true
             await loadStatus(first: true)
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .l08FmLeave {
             token = UUID()
             submitting = false
@@ -1777,6 +1786,7 @@ struct ClubApplyPage: View {
             say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
         case .signedOut:
             failTicks += 1
+            signInResume = "normal"
             live = "signed-out"
         case .rejected(let message), .notSent(let message):
             failTicks += 1
@@ -1880,6 +1890,7 @@ struct ClubCreatePage: View {
     @FocusState private var nameFocused: Bool
     /// Live mode only: the page state the create eligibility decided (overrides the prototype `state`).
     @State private var live: String?
+    @State private var signInResume: String?
     @State private var liveStarted = false
     @State private var createdClubID: String?
     /// Live: the last create is unconfirmed (`.unknown`); the inline error opens 我的俱乐部 instead of 重试.
@@ -2042,6 +2053,7 @@ struct ClubCreatePage: View {
             liveStarted = true
             await loadEligibility(first: true)
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .l08FmLeave {
             token = UUID()
             submitting = false
@@ -2609,6 +2621,7 @@ struct ClubCreatePage: View {
             }
         case .signedOut:
             failTicks += 1
+            signInResume = "normal"
             live = "signed-out"
         case .rejected(let message), .notSent(let message):
             failTicks += 1
@@ -2902,9 +2915,13 @@ struct ClubEditPage: View {
             if live == nil && state == "f-focused" {
                 let ticket = token
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(350))
-                    guard ticket == token else { return }
-                    nameFocused = true
+                    // Parity club-edit@f-focused showed no keyboard: a single 350 ms request could land before the
+                    // pushed page finished settling. Ask again once the transition is over.
+                    for delay in [350, 550] {
+                        try? await Task.sleep(for: .milliseconds(delay))
+                        guard ticket == token else { return }
+                        nameFocused = true
+                    }
                 }
             }
         }

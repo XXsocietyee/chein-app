@@ -29,7 +29,6 @@ public struct ClubChannelMessagingView: View {
     @State private var showRoutePickerSheet: Bool = false
     @State private var showPlusSheet: Bool = false
     @State private var showMoreSheet: Bool = false
-    @State private var peerReportMemberID: Int?
     /// Message report and delete wait for a confirmation. Block and hide stay on the IM history.
     @State private var pendingMessageReport: MessagingMessage?
     @State private var pendingMessageDelete: MessagingMessage?
@@ -53,10 +52,16 @@ public struct ClubChannelMessagingView: View {
         var id: String { rawValue }
     }
 
-    /// Live `moreItems` rows this screen can run without a second block or hide implementation.
+    /// QA-244 (OD #47): the club channel's ⋯ is the group channel menu — 成员, 通知 (所有消息 / 频道免打扰 over
+    /// api/im/mute), 搜索消息, 置顶消息 — then 举报这条消息. A channel has no single 对方, so the 1-to-1 rows
+    /// (举报对方, 拉黑, 隐藏会话) are not offered here.
     private enum ChannelMoreAction: Hashable {
+        case members
+        case mute
+        case unmute
+        case search
+        case pins
         case reportMessage
-        case reportPeer
     }
 
     private let rawListing: ChannelDirectoryListing
@@ -257,13 +262,6 @@ public struct ClubChannelMessagingView: View {
                 }
             }
         }
-        .cySheet(isPresented: Binding(get: { peerReportMemberID != nil }, set: { if !$0 { peerReportMemberID = nil } })) {
-            if let peerReportMemberID {
-                CommunityMemberReportSheet(memberID: peerReportMemberID)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
-            }
-        }
     }
 
     /// MP im/chat plus sheet: title 发送, items 图片 / 位置 / 路线, immediate select.
@@ -275,13 +273,29 @@ public struct ClubChannelMessagingView: View {
         ]
     }
 
-    /// MP `moreItems` rows this screen can run: 举报这条消息 and 举报对方.
-    /// Block and hide stay on the IM history.
+    /// QA-244: the group channel menu. Each row is offered only when this screen can run it: 搜索消息 / 置顶消息 need
+    /// the host's destination (api/im/search and api/im/pins are `.missing` on chengyin, so the production host passes
+    /// none and the rows stay hidden instead of dead); 通知 needs the safety service that sends api/im/mute.
     private var moreSheetItems: [CYOptionSheetItem<ChannelMoreAction>] {
-        [
-            CYOptionSheetItem(id: .reportMessage, title: appLocalized("im.chat.more.report", locale: locale), isDanger: true, identifier: "im.chat.more.report"),
-            CYOptionSheetItem(id: .reportPeer, title: appLocalized("im.chat.more.reportPeer", locale: locale), isDanger: true, identifier: "im.chat.more.reportPeer")
+        var items: [CYOptionSheetItem<ChannelMoreAction>] = [
+            CYOptionSheetItem(id: .members, title: appLocalized("club.channel.members", locale: locale), systemImage: "person.2", identifier: "im.chat.more.members")
         ]
+        if safetyService != nil {
+            let muted = moderationCoordinator.mutedChannelIDs.contains(selectedChannelID)
+            items.append(muted
+                ? CYOptionSheetItem(id: .unmute, title: appLocalized("club.channel.unmute", locale: locale), systemImage: "bell", identifier: "im.chat.more.unmute")
+                : CYOptionSheetItem(id: .mute, title: appLocalized("club.channel.mute", locale: locale), systemImage: "bell.slash", identifier: "im.chat.more.mute"))
+        }
+        if messageSearchDestination != nil {
+            items.append(CYOptionSheetItem(id: .search, title: appLocalized("club.channel.search", locale: locale), systemImage: "magnifyingglass", identifier: "im.chat.more.search"))
+        }
+        if pinnedMessagesDestination != nil {
+            items.append(CYOptionSheetItem(id: .pins, title: appLocalized("club.channel.pins", locale: locale), systemImage: "pin", identifier: "im.chat.more.pins"))
+        }
+        if latestOtherMessage != nil {
+            items.append(CYOptionSheetItem(id: .reportMessage, title: appLocalized("im.chat.more.report", locale: locale), isDanger: true, identifier: "im.chat.more.report"))
+        }
+        return items
     }
 
     private func openPlusItem(_ item: IMComposerPlusItem) {
@@ -296,13 +310,20 @@ public struct ClubChannelMessagingView: View {
 
     private func openMoreItem(_ action: ChannelMoreAction) {
         switch action {
+        case .members:
+            showMemberRosterSheet = true
+        case .mute, .unmute:
+            let channelID = Int(selectedChannelID)
+            let muted = action == .mute
+            let locale = locale
+            Task { await moderationCoordinator.muteChannel(conversationID: channelID, muted: muted, locale: locale) }
+        case .search:
+            activeChannelTool = .search
+        case .pins:
+            activeChannelTool = .pins
         case .reportMessage:
             if let message = latestOtherMessage {
                 pendingMessageReport = message
-            }
-        case .reportPeer:
-            if let senderID = latestOtherMessage?.senderID, senderID > 0 {
-                peerReportMemberID = senderID
             }
         }
     }
@@ -490,8 +511,7 @@ public struct ClubChannelMessagingView: View {
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            // MP im/chat nav: one 更多 control. Pins, progress, the roster and channel mute are not `moreItems`.
-            // Block and hide stay on the IM history.
+            // QA-244: one 更多 control holding the group channel menu (members, notifications, search, pins, report).
             Button {
                 showMoreSheet = true
             } label: {

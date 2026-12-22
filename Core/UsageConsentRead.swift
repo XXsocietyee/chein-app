@@ -70,6 +70,10 @@ public struct UsageConsentEvidence: Decodable, Equatable, Identifiable {
     public let eventType: String
     public let requestId: String
     public let occurredAt: Int?
+    /// st-privacy (backend draft #440): `document.availability` on each list row. Nil from a server that does not send it;
+    /// only `SOURCE_AVAILABLE` lets 我同意过的 open the original text.
+    public let document: UsageConsentListDocument?
+    public var sourceAvailable: Bool { document?.availability == "SOURCE_AVAILABLE" }
     /// Preserve raw milliseconds. An unsupported display range is not clamped into a false date.
     public var displayDate: Date? {
         guard let occurredAt, occurredAt >= 0, occurredAt < 1_000_000_000_000_000 else { return nil }
@@ -85,6 +89,9 @@ public struct UsageConsentEvidence: Decodable, Equatable, Identifiable {
               !docVersion.isEmpty, docVersion.utf16.count <= 32, ["AGREE", "REVOKE"].contains(eventType),
               UsageConsentReadRoute.validKey(requestId), occurredAt == nil || occurredAt! >= 0 else { throw UsageConsentReadFailure.malformed }
     }
+}
+public struct UsageConsentListDocument: Decodable, Equatable {
+    public let availability: String
 }
 public struct UsageConsentSourceDocument: Decodable, Equatable {
     public let docType: String
@@ -178,6 +185,8 @@ public struct UsageConsentOriginalEvidence: Decodable, Equatable {
         catch { guard isCurrent else { throw UsageConsentReadFailure.stale }; throw error }
         try Task.checkCancellation()
         guard isCurrent else { throw UsageConsentReadFailure.stale }
+        // st-privacy: the server answers 403 while the usage-records feature is off. That is "not offered", not an error.
+        guard result.1 != 403, result.1 != 404 else { throw UsageConsentReadFailure.unavailable }
         guard (200..<300).contains(result.1) else { throw UsageConsentReadFailure.failed }
         guard result.0.count <= 8_388_608, let raw = String(data: result.0, encoding: .utf8),
               (try? ContentDraftJSON.parse(raw)) != nil else { throw UsageConsentReadFailure.malformed }

@@ -755,8 +755,8 @@ enum ReviewedPlayerReadRoute {
         "api/map/geocode", "api/map/place-search", "api/search/unified", "api/free-explore/bundle/exit-decision",
         // G7/G8 owner-approved non-money player routes (PlayerGapService.paths).
         "api/official/active-for-roam", "api/official/signup-command", "api/official/signup-command/query",
-        "api/official/signup-command/cancel", "api/team/invite-qrcode", "api/team/trail/state",
-        "api/team/trail/consent", "api/team/trail/sync", "api/registration/join_info", "api/city/nodes/favorites",
+        "api/official/signup-command/cancel", "api/team/invite-qrcode", "api/team/area/state",
+        "api/team/area/consent", "api/team/area/sync", "api/registration/join_info", "api/city/nodes/favorites",
         "api/city/nodes/merchant/{}", "api/activity/publish_precheck", "api/media/asset/attribution",
         "api/object-card/rename", "api/user/player-code", "api/club/event-ops/host/request",
         "api/club/lead/arrive", "api/club/lead/broadcast", "api/club/post/like-state",
@@ -814,7 +814,7 @@ enum ReviewedPlayerReadRoute {
         "api/topic/cancel_preview", "api/activity/cancel_preview", "api/club/detail"
     ]
     /// A play-grant path, templated segments normalized. The composition lets such a GET carry its query (G1/G7/G8/parity-b
-    /// reads such as `team/trail/state?activityId=`); the lease still checks method, body and grant.
+    /// reads such as `team/area/state?activityId=`); the lease still checks method, body and grant.
     static func isPlayGrantPath(_ relative: String) -> Bool {
         if playPaths.contains(relative) { return true }
         let key = ChinaReviewedRouteCapability.normalized("/" + relative)

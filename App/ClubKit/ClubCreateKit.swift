@@ -50,37 +50,6 @@ struct ClubR1OptionCard: View {
     }
 }
 
-/// Selectable capsule chip: DS pill; selected = primary.
-struct ClubR1Chip: View {
-    let title: Text
-    var icon: Image? = nil
-    let isSelected: Bool
-    let action: () -> Void
-    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 16
-
-    var body: some View {
-        if isSelected {
-            button.buttonStyle(.cy(.primary))
-        } else {
-            button.buttonStyle(.cy(.secondary))
-        }
-    }
-
-    private var button: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                // Round 2 MP asset: the MP chip shows the tag-library icon before the label (create wxml:82).
-                if let icon {
-                    icon.resizable().renderingMode(.template).scaledToFit()
-                        .frame(width: iconSide, height: iconSide).accessibilityHidden(true)
-                }
-                title
-            }
-        }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
 /// Flow layout that wraps chips onto new lines.
 struct ClubR1WrapLayout: Layout {
     var spacing: CGFloat = 8
@@ -115,21 +84,6 @@ struct ClubR1WrapLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
-    }
-}
-
-/// Inline error under a field (never a disabled primary).
-struct ClubR1FieldError: View {
-    let text: String
-    var body: some View {
-        Label {
-            Text(verbatim: text)
-        } icon: {
-            Image(systemName: "exclamationmark.circle.fill")
-        }
-        .font(.footnote)
-        .foregroundStyle(CYColor.dangerText)
-        .accessibilityElement(children: .combine)
     }
 }
 

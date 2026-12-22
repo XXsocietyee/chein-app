@@ -105,6 +105,9 @@ enum L19LiveCopy {
         case .locationOff: return locationOff
         case .scanRequired: return scanRequired
         case .notOpen: return notOpen
+        case .cameraOff: return noCamera
+        case .modelUnavailable: return L19RecoveryCopy.detail(.model)
+        case .placeClosed: return L19RecoveryCopy.detail(.closed)
         }
     }
 }

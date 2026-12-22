@@ -10,6 +10,7 @@ struct L01RoamSettleScreen: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @ScaledMetric(relativeTo: .footnote) private var pillGlyph: CGFloat = 15
     @State private var resubmitting = false
     @State private var taps = 0
 
@@ -174,8 +175,9 @@ struct L01RoamSettleScreen: View {
                 go("passport")
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                        .font(.chein(.footnote, weight: .semibold))
+                    L01RouteGlyph()
+                        .stroke(CheinColor.textPrimary, style: StrokeStyle(lineWidth: pillGlyph / 12, lineCap: .round, lineJoin: .round))
+                        .frame(width: pillGlyph, height: pillGlyph)
                         .accessibilityHidden(true)
                     L01Text(CheinCopy(zh: "查看漫游数据", en: "View roam data"))
                         .font(.chein(.footnote, weight: .bold))

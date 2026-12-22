@@ -587,7 +587,7 @@ public struct JourneyLoopSource {
         if let number = value as? NSNumber {
             if CFGetTypeID(number as CFTypeRef) == CFBooleanGetTypeID() { return nil }
             let double = number.doubleValue
-            guard double.rounded() == double, abs(double) <= Double(Int.max) else { return nil }
+            guard double.rounded() == double, abs(double) < Double(Int.max) else { return nil }
             return String(Int(double))
         }
         return nil

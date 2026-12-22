@@ -32,9 +32,11 @@ struct L06ChatLift: Equatable {
 struct L06ChatDots: View {
     var tint: Color = CheinColor.textTertiary
     var size: CGFloat = 7
+    /// PERF-1224: the bounce pauses while the dots are off screen (chat scrolled away or covered).
+    @State private var onScreen = false
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             HStack(spacing: size * 0.6) {
                 ForEach(0..<3, id: \.self) { index in
@@ -48,6 +50,8 @@ struct L06ChatDots: View {
             }
         }
         .accessibilityHidden(true)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 
     static func lift(_ time: TimeInterval, delay: Double) -> Double {

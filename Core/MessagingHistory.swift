@@ -153,7 +153,7 @@ public struct IMChatCountFact: Equatable {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return .unknown }
         if CFNumberIsFloatType(number) {
             let raw = number.doubleValue
-            guard raw.isFinite, abs(raw) <= Double(Int.max) else { return .unknown }
+            guard raw.isFinite, abs(raw) < Double(Int.max) else { return .unknown }
             let int = Int(raw)
             guard Double(int) == raw else { return .unknown }
             return .known(int)

@@ -318,7 +318,7 @@ private struct PlayGapTransport: HTTPTransport {
 
 private struct PlayGapURLSessionTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, Int) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await HTTPGetCoalescer.aroundWrite(request) { try await URLSession.shared.data(for: request) }
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }

@@ -236,6 +236,8 @@ final class L14Session: ObservableObject {
     @Published var routes: [L14Route]
     // Only while adding a title from the current title list. Never cache the tax ID.
     var newTitleDraft: (name: String, company: Bool, isDefault: Bool)?
+    /// The server refused the tax ID on the last title save (`INVOICE_TAX_NO_INVALID`): 税号 shows its inline error.
+    @Published var titleTaxRejected = false
     @Published var titles: [L14Title]
     @Published var invoices: [L14Invoice]
     @Published var selectedTitleID: String
@@ -249,7 +251,11 @@ final class L14Session: ObservableObject {
     @Published var loadingOlderWithdrawals = false
     @Published var pickedPointID: String?
     @Published var pickedWithdrawID = "x1"
+    #if DEBUG
     @Published var email = "tanxz@example.com"
+    #else
+    @Published var email = ""
+    #endif
     @Published var showContact = false
     /// The organiser / merchant who settles this player's earnings offline (OD #41). Samples carry one;
     /// live has no counterpart read yet, so the page shows no withdrawal entry.
@@ -467,8 +473,11 @@ final class L14Session: ObservableObject {
         case "invoice-apply": return t(L14Copy.requestInvoice)
         case "invoice-detail": return t(L14Copy.invoiceDetails)
         case "invoice-titles": return t(L14Copy.invoiceTitles)
-        // proto nav: 编辑抬头 when editing, 新增抬头 otherwise (every state, incl. loading / error / signed-out).
-        case "invoice-title-edit": return t(editingTitle ? L14Copy.editTitleShort : L14Copy.addTitleShort)
+        // proto forms-1219g: the form (kit states and normal / edit, which map onto them) is headed 发票抬头; the
+        // other states keep the nav title 编辑抬头 when editing, 新增抬头 otherwise.
+        case "invoice-title-edit":
+            if L14InvoiceTitleEdit.formStates.contains(route.state) { return t(L14Copy.titleFormHeading) }
+            return t(editingTitle ? L14Copy.editTitleShort : L14Copy.addTitleShort)
         case "points-history": return t(L14Copy.pointsHistory)
         case "withdraw-history": return t(L14Copy.withdrawHistory)
         case "withdraw-apply": return t(L14Copy.withdraw)
@@ -859,6 +868,7 @@ final class L14Session: ObservableObject {
         // QA-150: live rows are filtered first and then windowed, so 获得 / 使用 show their first 20 matches and
         // 加载更多 reveals more of them; windowing first could leave a filtered window empty while matches remain.
         if let livePoints { return livePointWindow(filteredPoints(livePoints)) }
+        if live != nil { return [] }
         var groups = L14Fixture.recentPoints
         if showOlderPoints { groups.append(L14Fixture.olderPoints) }
         return filteredPoints(groups)
@@ -882,7 +892,7 @@ final class L14Session: ObservableObject {
     }
 
     func pickedPoint() -> L14Point? {
-        let all = (livePoints ?? (L14Fixture.recentPoints + [L14Fixture.olderPoints])).flatMap(\.rows)
+        let all = (livePoints ?? (live != nil ? [] : L14Fixture.recentPoints + [L14Fixture.olderPoints])).flatMap(\.rows)
         return all.first { $0.id == pickedPointID }
     }
 
@@ -900,6 +910,7 @@ final class L14Session: ObservableObject {
 
     func withdrawals() -> [L14Withdrawal] {
         if let liveWithdrawals { return liveWithdrawals }
+        if live != nil { return [] }
         return showOlderWithdrawals ? L14Fixture.withdrawals + L14Fixture.olderWithdrawals : L14Fixture.withdrawals
     }
 

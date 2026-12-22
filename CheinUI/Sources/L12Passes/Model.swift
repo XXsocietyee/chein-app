@@ -66,6 +66,8 @@ struct L12Record: Identifiable {
     let voucher: Bool
     /// thumbnail picture, relative to `assets/` (the prototype's `records[].img`)
     let img: String
+    /// Route stops (`records[].desc` → 路线); empty when the record has no route (live records).
+    var stops: [CheinCopy] = []
 }
 
 enum L12Tone {
@@ -194,11 +196,12 @@ enum L12Data {
         L12Theme(id: "lib-4", topicID: "t1", title: L12Copy.streetFood, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.foodFour, tags: [L12Copy.freeExplore], img: "flavor-tour.jpg")
     ]
 
+    /// proto ticketing-a/participation.js `records` (c96 · c-peak · c-ark): all three finished, so 未开始 and 进行中
+    /// are empty filters.
     static let records: [L12Record] = [
-        L12Record(id: "r1", activityID: "a1", name: L12Copy.nightFull, shortName: L12Copy.nightWalk, status: L12Copy.inProgress, tone: .success, tab: 2, date: L12Copy.rangeAugust, type: L12Copy.orienteering, address: L12Copy.bundDeck, verify: L12Copy.redeemed, voucher: true, img: "fe-night.jpg"),
-        L12Record(id: "r2", activityID: "a3", name: L12Copy.hunter, shortName: L12Copy.hunter, status: L12Copy.notStarted, tone: .accent, tab: 1, date: L12Copy.dec14, type: L12Copy.orienteering, address: L12Copy.yuGarden, verify: L12Copy.awaitingRedeem, voucher: true, img: "treasure-hunter.jpg"),
-        L12Record(id: "r3", activityID: "a2", name: L12Copy.cameraWalk, shortName: L12Copy.cameraWalk, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov23, type: L12Copy.photoGame, address: L12Copy.wukang, verify: nil, voucher: false, img: "city-camera.jpg"),
-        L12Record(id: "r4", activityID: "a1", name: L12Copy.creekFilm, shortName: L12Copy.creekFilm, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov2, type: L12Copy.freeExplore, address: L12Copy.creek, verify: nil, voucher: false, img: "shanghai-slice.jpg")
+        L12Record(id: "c96", activityID: "a1", name: L12Copy.xmasName, shortName: L12Copy.xmasName, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.jan3, type: L12Copy.orienteering, address: L12Copy.jakcAddress, verify: L12Copy.redeemed, voucher: true, img: "gameplay/cover-9914601.jpg", stops: L12Copy.xmasStops),
+        L12Record(id: "c-peak", activityID: "a1", name: L12Copy.peakName, shortName: L12Copy.peakName, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.noDate, type: L12Copy.orienteering, address: L12Copy.nanjingAddress, verify: L12Copy.redeemed, voucher: true, img: "gameplay/xm-sh-peninsula.jpg"),
+        L12Record(id: "c-ark", activityID: "a1", name: L12Copy.arkName, shortName: L12Copy.arkName, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.noDate, type: L12Copy.orienteering, address: L12Copy.tilanqiaoAddress, verify: L12Copy.redeemed, voucher: true, img: "gameplay/xm-sh.jpg")
     ]
 
     static func record(_ id: String?) -> L12Record {

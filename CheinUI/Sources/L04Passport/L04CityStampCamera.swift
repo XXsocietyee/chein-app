@@ -85,7 +85,7 @@ struct L04RemotePicture: View {
 
     var body: some View {
         if let link = URL(string: url), url.isEmpty == false {
-            AsyncImage(url: link) { phase in
+            CheinAsyncImage(url: link) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {

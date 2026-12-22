@@ -27,64 +27,6 @@ enum QuickPublishingPalette {
     static func selection(in domain: ThemeDomain) -> Color { CYColor.brand }
 }
 
-/// Native r2: the MP interest bubbles have no Apple equivalent; the closest system control is a
-/// multi-select list of rows with a checkmark (Settings / Reminders pattern). Row-shaped: host it in a Section.
-struct QuickPublishingInterestPicker: View {
-    let selected: Set<String>
-    let toggle: (String) -> Void
-    @Environment(\.locale) private var locale
-    private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
-    var body: some View {
-        ForEach(QuickPublishingInterest.all) { item in interest(item) }
-    }
-    private func interest(_ item: QuickPublishingInterest) -> some View {
-        let on = selected.contains(item.id)
-        return Button { toggle(item.id) } label: {
-            HStack {
-                Label(item.title(chinese: chinese), systemImage: item.symbol)
-                    .foregroundStyle(.primary)
-                Spacer()
-                if on { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
-            }
-        }
-            .accessibilityLabel(Text(verbatim: item.title(chinese: chinese)))
-            .accessibilityValue(on ? Text("publishModes.selected") : Text("publishModes.notSelected"))
-            .accessibilityAddTraits(on ? .isSelected : [])
-            .accessibilityIdentifier("publishModes.quick.interest." + item.id)
-    }
-}
-
-/// Native r2: the reference's decorative canvas is gone; the ground is the system grouped background.
-struct QuickPublishingCanvas: View {
-    var body: some View {
-        Color(.systemGroupedBackground)
-            .allowsHitTesting(false).accessibilityHidden(true)
-    }
-}
-
-/// Presentation helpers shared only by the publishing journey. They own no state,
-/// permissions or request callbacks.
-/// Native r2: a system form row — the label as the system draws it (`LabeledContent`), the control trailing.
-struct PublishingField<Content: View>: View {
-    let title: Text
-    let content: Content
-    var required = false
-    init(_ key: LocalizedStringKey, required: Bool = false, @ViewBuilder content: () -> Content) {
-        title = Text(key); self.required = required; self.content = content()
-    }
-    init(title: Text, required: Bool = false, @ViewBuilder content: () -> Content) {
-        self.title = title; self.required = required; self.content = content()
-    }
-    var body: some View {
-        LabeledContent {
-            content
-        } label: {
-            title
-                .accessibilityLabel(required ? title + Text("publishing.field.requiredSuffix") : title)
-        }
-    }
-}
-
 struct PublishingStatusRow: View {
     let title: Text
     var symbol = "info.circle"

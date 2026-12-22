@@ -344,8 +344,15 @@ struct JourneyLandingView: View {
                 CYLoadingStateView(rows: 3).padding(CYSpacing.pageHorizontal).frame(maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("journeyLanding.loading")
             case .missing:
-                CYEmptyState(systemImage: "link", "mp.common.linkExpired", messageIdentifier: "journeyLanding.missing",
-                             actionTitle: "action.back", actionIdentifier: "journeyLanding.back", action: { missingBack() }).frame(maxHeight: .infinity)
+                // QA-226: MP landing onStateCta: back when a page is below, else 首页. The landing's 先逛逛 goes home
+                // (`onBrowse`), so a link opened on its own leaves through it.
+                if let onBrowse {
+                    CYEmptyState(systemImage: "link", "mp.common.linkExpired", messageIdentifier: "journeyLanding.missing",
+                                 actionTitle: "topic.detail.backHome", actionIdentifier: "journeyLanding.back", action: onBrowse).frame(maxHeight: .infinity)
+                } else {
+                    CYEmptyState(systemImage: "link", "mp.common.linkExpired", messageIdentifier: "journeyLanding.missing",
+                                 actionTitle: "action.back", actionIdentifier: "journeyLanding.back", action: { missingBack() }).frame(maxHeight: .infinity)
+                }
             case .failed:
                 CYErrorState("mp.landing.error", onRetry: onRetry).frame(maxHeight: .infinity).accessibilityIdentifier("journeyLanding.error")
             case .invalid(let reason, let success):

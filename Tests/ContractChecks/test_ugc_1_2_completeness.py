@@ -1,5 +1,6 @@
 """App Store Guideline 1.2 (UGC completeness) source and grant verification."""
 import json
+import re
 import pathlib
 import unittest
 
@@ -83,6 +84,18 @@ class UGC12CompletenessContractTests(unittest.TestCase):
     def test_appsession_ratchet_not_violated(self):
         lines = len(self.read("App/AppSession.swift").splitlines())
         self.assertLessEqual(lines, 8171)
+
+    def test_no_safety_action_hides_its_failure(self):
+        """`try? await …blockUser(…)` made a refused request look like a success."""
+        hidden = re.compile(
+            r"try\?\s*await\s+[\w.?!]*\.(?:blockUser|unblockUser|submitReport|report\w*|mute\w*|unmute\w*"
+            r"|follow\w*|unfollow\w*|setFollow|leave\w*|quit\w*)\("
+        )
+        self.assertTrue(hidden.search("try? await safety?.unblockUser(memberID: 1)"))
+        for folder in ("App", "CheinUI/Sources"):
+            for path in sorted((ROOT / folder).rglob("*.swift")):
+                found = hidden.search(path.read_text(encoding="utf-8"))
+                self.assertIsNone(found, f"{path.relative_to(ROOT)}: {found and found.group()}")
 
 
 if __name__ == "__main__":

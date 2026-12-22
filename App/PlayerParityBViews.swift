@@ -21,16 +21,23 @@ extension EnvironmentValues {
 extension AppSession {
     /// One queue per account and session epoch, as `analytics.js` keys its queue by account.
     var analyticsEventClient: AnalyticsEventClient? {
-        guard let service = playerGapService, let context = currentRuntimeDependencyContext else {
+        // No usage agreement on this device (never asked, refused or withdrawn): track nothing, send nothing.
+        guard UsageConsentEnvironment.policy.granted, let service = playerGapService, let context = currentRuntimeDependencyContext else {
             AnalyticsEventClientCache.client = nil; return nil
         }
         let epoch = context.session.epoch, account = context.session.accountID
         let key = "\(account):\(epoch)"
         if let cached = AnalyticsEventClientCache.client, cached.key == key { return cached.value }
         let client = AnalyticsEventClient(accountID: account, store: AnalyticsDefaultsQueueStore(), isCurrent: { [weak self] in
-            guard let now = self?.currentRuntimeDependencyContext else { return false }
+            // No event is queued or posted before the privacy agreement is accepted, or after it is withdrawn.
+            guard UsageConsentEnvironment.policy.granted, let now = self?.currentRuntimeDependencyContext else { return false }
             return now.session.epoch == epoch && now.session.accountID == account
-        }, post: { await service.postAnalyticsBatch($0) })
+        }, mayTrack: { PrivacyAnalyticsGate.shared.mayTrack(accountID: account) },
+           mayFlush: { PrivacyAnalyticsGate.shared.mayFlush(accountID: account) },
+           post: { [weak self] events in
+            let attribution = await self?.analyticsBatchAttribution() ?? [:]
+            return await service.postAnalyticsBatch(events, attribution: attribution)
+        })
         AnalyticsEventClientCache.client = (key, client)
         return client
     }

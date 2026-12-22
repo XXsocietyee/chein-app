@@ -314,7 +314,9 @@ struct RoamShareLinkDormantNotice: View {
         let recordedAt = Date(timeIntervalSince1970: Double(snapshot.ts) / 1000)
         let medals = [snapshot.medal, snapshot.shopMedalName].filter { !$0.isEmpty }
         return VStack(alignment: .leading, spacing: 20) {
+            // QA-261: a shared trail reads the walk's China day, as the record and the share card do.
             Text(recordedAt, format: .dateTime.month().day().weekday(.abbreviated))
+                .environment(\.timeZone, RoamShanghaiCalendar.timeZone)
                 .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
                 .accessibilityIdentifier("roamSub.w208.shared.date")
             RoamExperienceCard {
@@ -324,6 +326,7 @@ struct RoamShareLinkDormantNotice: View {
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 8)
                         Text(recordedAt, format: .dateTime.month().day().weekday(.abbreviated))
+                            .environment(\.timeZone, RoamShanghaiCalendar.timeZone)
                             .cyText(.caption).foregroundStyle(CYColor.textSecondary)
                     }
                     Text(verbatim: snapshot.routeName).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)

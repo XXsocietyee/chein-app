@@ -252,6 +252,7 @@ struct CheckoutSuccessView: View {
             L11DockButton(title: t("查看票夹", "View wallet"), systemImage: "ticket.fill") {
                 store.go(CheinLink.to("ticket-wallet"))
             }
+            .accessibilityIdentifier("checkout.success.wallet")
         }
     }
 

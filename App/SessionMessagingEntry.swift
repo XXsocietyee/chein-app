@@ -43,6 +43,8 @@ import SwiftUI
             // Friends and report results share one … menu so the trailing toolbar stays short.
             // Both stay reachable even when the conversation/history reader is unavailable.
             .toolbar {
+                // QA-311: 好友 and 举报结果 are the account's own pages; a guest gets the 登录后查看消息 gate and no ⋯.
+                if Self.showsMoreMenu(signedIn: session.account != nil) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { showsFriends = true } label: {
@@ -57,10 +59,16 @@ import SwiftUI
                         Label { Text("d7.messagingHome.more") } icon: { Image(systemName: "ellipsis.circle") }
                     }
                 }
+                }
             }
             .navigationDestination(isPresented: $showsFriends) { NativeFriendSessionDestination(session: session) }
             .navigationDestination(isPresented: $showsReportResults) { NativeChannelReportRecoveryEntry(session: session) }
+            // A sign-out while 好友 / 举报结果 is open pops it with the menu.
+            .onChange(of: session.account == nil) { _, signedOut in if signedOut { showsFriends = false; showsReportResults = false } }
     }
+
+    /// QA-311: the ⋯ menu (好友, 举报结果) is for a signed-in account only.
+    static func showsMoreMenu(signedIn: Bool) -> Bool { signedIn }
 }
 
 extension SessionMessagingHome {

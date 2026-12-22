@@ -262,18 +262,18 @@ final class L06MessagesLive: L06MessagesData {
 
     /// V17: what the upload actually hit, instead of a bare 发布失败 (`uploadOSS` 503 arrives as a dropped mutation).
     private static func uploadFailure(_ error: Error, index: Int, total: Int) -> String {
-        let which = total > 1 ? "第 \(max(1, index))/\(total) 张图片" : "图片"
+        let which = total > 1 ? cheinLiveText("chein.live.upload.photoOf \(max(1, index)) \(total)") : cheinLiveText("chein.live.upload.photo")
         let reason: String
         if case .rejected(let code)? = error as? SquareWorkspaceFailure {
-            reason = "服务器拒绝了上传（代码 \(code)）"
+            reason = cheinLiveText("chein.live.upload.rejected \(String(code))")
         } else if (error as? SquareWorkspaceFailure) == .pending {
-            reason = "上一次上传还没结束"
+            reason = cheinLiveText("chein.live.upload.pending")
         } else if error is URLError {
-            reason = "网络连接中断"
+            reason = cheinLiveText("chein.live.upload.offline")
         } else {
-            reason = "服务器暂时没有接收（可能正忙）"
+            reason = cheinLiveText("chein.live.upload.busy")
         }
-        return "\(which)上传失败：\(reason)。文字和图片已保留，可以点「发布」重试。"
+        return cheinLiveText("chein.live.upload.failed \(which) \(reason)")
     }
 
     func cancelPost() {
@@ -469,14 +469,15 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLiveSend(clientID: clientID, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
     }
 
-    func retry(clientID: String, text: String, conversationID id: Int) async -> U3ChatLiveSend {
+    func retry(clientID: String, text: String, refused: Bool, conversationID id: Int) async -> U3ChatLiveSend {
         sync()
         guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else {
             return U3ChatLiveSend(clientID: nil, result: .failed)
         }
         if sender.pendingClientMessageID != clientID {
-            // The engine holds a newer message: this one was refused (a not confirmed one blocks new sends, so it is
-            // always the engine's pending one). The server never stored it, so it goes out as a new message.
+            // The engine no longer holds this id. Only a refused message (never stored) may go out as a new one; a not
+            // confirmed one may already be on the server, so it stays not confirmed and is never sent twice.
+            guard refused else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
             return await send(text: text, conversationID: id)
         }
         guard ledger.storedIDs(owner: String(identity.accountID), conversation: String(id)).contains(clientID) else {

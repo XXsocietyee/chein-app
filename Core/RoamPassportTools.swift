@@ -9,6 +9,19 @@ public enum RoamShanghaiCalendar {
     public static let offsetSeconds = 8 * 3600
     /// QA-260: the zone China roam dates are shown in (list, detail, 开始漫游), never the phone's.
     public static let timeZone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: offsetSeconds)!
+    /// QA-261: a record / share-card date printed in `timeZone`, so a card made on a PST phone shows the same day as
+    /// the record (12-21), not the phone's (12-20). The style's own zone is replaced; its fields and locale are kept.
+    public static func formatted(_ date: Date, _ style: Date.FormatStyle) -> String {
+        var style = style
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
+    /// Whether `date` falls on today's China day (今天 on a record or share card).
+    public static func isToday(_ date: Date, now: Date = Date()) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.isDate(date, inSameDayAs: now)
+    }
     public struct Day: Equatable { public let year: Int; public let month: Int; public let day: Int }
     public static func day(atMilliseconds ms: Int64) -> Day {
         var calendar = Calendar(identifier: .gregorian)

@@ -181,35 +181,6 @@ private struct CYStampSlam: ViewModifier {
     }
 }
 
-/// Collection progress ring (earned of total). Total 0 shows an empty ring and a dash, never a fake zero percent.
-struct CYCountRing: View {
-    var value: Int
-    var total: Int
-    var size: CGFloat = 56
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var shown = false
-    private var fraction: CGFloat { total > 0 ? CGFloat(min(value, total)) / CGFloat(total) : 0 }
-    /// At accessibility sizes the ring grows with the title beside it (1.6x, a11y-dt r3) so "3/6" stays readable.
-    private var ringSize: CGFloat { dynamicTypeSize.isAccessibilitySize ? size * 1.6 : size }
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(.quaternary, lineWidth: 6) // track visible on grouped backgrounds (a11y-dt r3)
-            Circle().trim(from: 0, to: shown || reduceMotion ? fraction : 0)
-                .stroke(AngularGradient(colors: [Color(red: 1.0, green: 0.84, blue: 0.40), Color(red: 0.95, green: 0.60, blue: 0.20)], center: .center),
-                        style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text(verbatim: total > 0 ? "\(value)/\(total)" : "—")
-                .font(.system(size: ringSize * 0.26, weight: .bold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(CYColor.textPrimary).minimumScaleFactor(0.6)
-        }
-        .frame(width: ringSize, height: ringSize)
-        .onAppear { withAnimation(reduceMotion ? nil : CYMotion.reveal) { shown = true } }
-        .accessibilityHidden(true)
-    }
-}
-
 /// One locked look for every badge / medal image (ds-consistency r3 run 56, ADA "one collection object"): the badge's
 /// own art desaturated and dimmed to 0.55. Text next to it keeps its own colour (secondary when locked), so it stays
 /// readable. Apply it once, on the art only; the stamp album (`CYAlbum`) keeps its text-bearing 0.78 card.

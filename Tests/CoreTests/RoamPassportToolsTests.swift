@@ -172,4 +172,15 @@ private actor RoamToolsWire: HTTPTransport {
         XCTAssertNil(signedOut.identity)
         do { _ = try await signedOut.monthlyRecap(.init(month: "2026-10")); XCTFail() } catch { XCTAssertEqual(error as? APIError, .unauthorized) }
     }
+    /// QA-261: share cards print the walk's China day, not the phone's (a PST phone read 12-20 for a 12-21 walk).
+    func testShareCardDatesUseTheChinaDayOnAnyPhoneZone() {
+        let walk = Date(timeIntervalSince1970: 1_797_793_200) // 2026-12-20 19:00 UTC = 12-21 03:00 Shanghai = 12-20 11:00 PST
+        var phone = Date.FormatStyle.dateTime.day(.twoDigits).locale(Locale(identifier: "en_US_POSIX"))
+        phone.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        XCTAssertEqual(walk.formatted(phone), "20")
+        XCTAssertEqual(RoamShanghaiCalendar.formatted(walk, phone), "21")
+        XCTAssertEqual(RoamShanghaiCalendar.today(now: walk).day, 21)
+        XCTAssertTrue(RoamShanghaiCalendar.isToday(walk, now: walk.addingTimeInterval(20 * 3600)))   // 12-21 23:00 Shanghai
+        XCTAssertFalse(RoamShanghaiCalendar.isToday(walk, now: walk.addingTimeInterval(-4 * 3600)))  // 12-20 23:00 Shanghai
+    }
 }

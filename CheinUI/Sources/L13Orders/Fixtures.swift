@@ -81,6 +81,16 @@ public enum L13OrderStatus: String, Sendable {
     }
 }
 
+/// 发票 on the order detail (`zzz-r2-1219f.js` order-detail `inv`): 未申请 / 开具中 / 已开具 / 退款核对中 / 暂不可申请.
+public enum L13InvoiceStatus: String, Sendable {
+    case can
+    case issuing
+    case issued
+    case paused
+    /// The organiser has no invoicing entity yet (开票单位开通后可申请).
+    case blocked
+}
+
 public struct L13Order: Identifiable, Sendable {
     public let id: String
     let title: CheinCopy
@@ -109,17 +119,19 @@ public struct L13Order: Identifiable, Sendable {
     var paymentLabel: String?
     /// Live only: the activity / topic cover (https). Nil in samples, which keep the bundled picture.
     var coverURL: String?
+    /// Live only: the server's invoice status for this order. Nil derives it from the order status.
+    var invoice: L13InvoiceStatus?
 
     public init(id: String, title: CheinCopy, mode: CheinCopy, modeTone: L13Tone, when: CheinCopy, address: CheinCopy?,
                 status: L13OrderStatus, price: Double, qty: Int, points: Int, pointYuan: Double, number: String,
                 ticket: CheinCopy, org: CheinCopy, team: Bool, free: Bool, reason: CheinCopy?,
                 transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil,
-                paymentLabel: String? = nil, coverURL: String? = nil) {
+                paymentLabel: String? = nil, coverURL: String? = nil, invoice: L13InvoiceStatus? = nil) {
         self.id = id; self.title = title; self.mode = mode; self.modeTone = modeTone; self.when = when
         self.address = address; self.status = status; self.price = price; self.qty = qty; self.points = points
         self.pointYuan = pointYuan; self.number = number; self.ticket = ticket; self.org = org; self.team = team
         self.free = free; self.reason = reason; self.transactionID = transactionID; self.canRefund = canRefund
-        self.facts = facts; self.paymentLabel = paymentLabel; self.coverURL = coverURL
+        self.facts = facts; self.paymentLabel = paymentLabel; self.coverURL = coverURL; self.invoice = invoice
     }
 
     var gross: Double { price * Double(qty) }
@@ -253,11 +265,11 @@ enum L13Money {
 enum L13Fixtures {
     static let orders: [L13Order] = [
         L13Order(id: "o1", title: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.12 19:30 – 21:30", en: "12.12 19:30 – 21:30"), address: CheinCopy(zh: "外滩老码头 · 中山东二路 22 号", en: "Bund Old Dock · 22 Zhongshan East 2nd Road"), status: .notStarted, price: 68, qty: 2, points: 1000, pointYuan: 10, number: "CY202612101930120", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), team: true, free: false, reason: nil),
-        L13Order(id: "o2", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), mode: CheinCopy(zh: "自由探索", en: "Free Explore"), modeTone: .ok, when: CheinCopy(zh: "12.14 10:00 – 12.26 23:59", en: "12.14 10:00 – 12.26 23:59"), address: nil, status: .pendingPayment, price: 39, qty: 1, points: 0, pointYuan: 0, number: "CY202612110812551", ticket: CheinCopy(zh: "单人通行证", en: "Solo pass"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: nil),
+        L13Order(id: "o2", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), mode: CheinCopy(zh: "自由探索", en: "Free Explore"), modeTone: .ok, when: CheinCopy(zh: "12.14 10:00 – 12.26 23:59", en: "12.14 10:00 – 12.26 23:59"), address: nil, status: .pendingPayment, price: 39, qty: 1, points: 0, pointYuan: 0, number: "CY202612110812551", ticket: CheinCopy(zh: "单人票", en: "Single ticket"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: nil),
         L13Order(id: "o3", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.09 09:00 – 01.09 23:59", en: "12.09 09:00 – 01.09 23:59"), address: CheinCopy(zh: "苏州河 · 四行仓库", en: "Suzhou Creek · Sihang Warehouse"), status: .inProgress, price: 49, qty: 2, points: 0, pointYuan: 0, number: "CY202612090911032", ticket: CheinCopy(zh: "亲子票（1 大 1 小）", en: "Family ticket (1 adult, 1 child)"), org: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), team: false, free: false, reason: nil),
         L13Order(id: "o4", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.20 14:00 – 18:00", en: "12.20 14:00 – 18:00"), address: CheinCopy(zh: "浦东 · 世纪大道 100 号", en: "Pudong · 100 Century Avenue"), status: .refunding, price: 59, qty: 1, points: 0, pointYuan: 0, number: "CY202611211402118", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: L13Copy.reasonPlans),
         L13Order(id: "o5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.02 13:00 – 16:00", en: "12.02 13:00 – 16:00"), address: CheinCopy(zh: "徐汇 · 武康路 393 号", en: "Xuhui · 393 Wukang Road"), status: .completed, price: 39, qty: 1, points: 0, pointYuan: 0, number: "CY202612021300087", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: nil),
-        L13Order(id: "o6", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), mode: CheinCopy(zh: "自由探索", en: "Free Explore"), modeTone: .ok, when: CheinCopy(zh: "11.18 10:00 – 11.30 23:59", en: "11.18 10:00 – 11.30 23:59"), address: nil, status: .refunded, price: 29, qty: 1, points: 300, pointYuan: 3, number: "CY202611181000776", ticket: CheinCopy(zh: "单人通行证", en: "Solo pass"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: L13Copy.reasonWrong),
+        L13Order(id: "o6", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), mode: CheinCopy(zh: "自由探索", en: "Free Explore"), modeTone: .ok, when: CheinCopy(zh: "11.18 10:00 – 11.30 23:59", en: "11.18 10:00 – 11.30 23:59"), address: nil, status: .refunded, price: 29, qty: 1, points: 300, pointYuan: 3, number: "CY202611181000776", ticket: CheinCopy(zh: "单人票", en: "Single ticket"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: L13Copy.reasonWrong),
         L13Order(id: "o7", title: CheinCopy(zh: "城市相机漫步", en: "City Camera walk"), mode: CheinCopy(zh: "活动", en: "Events"), modeTone: .mute, when: CheinCopy(zh: "12.13 14:00 – 16:00", en: "12.13 14:00 – 16:00"), address: CheinCopy(zh: "武康路 · 武康大楼", en: "Wukang Road · Wukang Mansion"), status: .notStarted, price: 0, qty: 1, points: 0, pointYuan: 0, number: "CY202612081400213", ticket: CheinCopy(zh: "免费票", en: "Free ticket"), org: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), team: false, free: true, reason: nil),
         L13Order(id: "o8", title: CheinCopy(zh: "寻宝猎人", en: "Treasure Hunter"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.20 10:00 – 12:30", en: "12.20 10:00 – 12:30"), address: CheinCopy(zh: "豫园 · 九曲桥", en: "Yu Garden · Nine-Turn Bridge"), status: .nonRefundable, price: 88, qty: 1, points: 0, pointYuan: 0, number: "CY202612051000654", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), team: false, free: false, reason: nil),
         L13Order(id: "o9", title: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "11.28 19:30 – 21:30", en: "11.28 19:30 – 21:30"), address: CheinCopy(zh: "外滩老码头 · 中山东二路 22 号", en: "Bund Old Dock · 22 Zhongshan East 2nd Road"), status: .manualRefund, price: 68, qty: 1, points: 0, pointYuan: 0, number: "CY202611281930441", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), team: false, free: false, reason: nil)
@@ -306,9 +318,9 @@ enum L13Fixtures {
 
     static func status(for state: String, order: L13Order) -> L13OrderStatus {
         switch state {
-        case "pending": return .pendingPayment
+        case "pending", "paying": return .pendingPayment
         case "in-progress": return .inProgress
-        case "done", "expired": return .completed
+        case "done", "expired", "wallet-expired": return .completed
         case "refunding": return .refunding
         case "refunded": return .refunded
         case "closed": return .cancelled
@@ -316,6 +328,31 @@ enum L13Fixtures {
         case "manual": return .manualRefund
         default: return order.status
         }
+    }
+
+    /// `STATE_ORDER` (zzz-r2-1219f.js order-detail): the sample order a state opens on when no order is pushed.
+    /// Only the states added with their own sample; the older states keep the current sample.
+    static func sampleOrderID(for state: String) -> String? {
+        switch state {
+        case "paying": return "o2"
+        case "free": return "o7"
+        case "wallet-expired": return "o5"
+        default: return nil
+        }
+    }
+
+    /// `createdOf(o, plus)`: the sample order time read from the order number (CY yyyyMMddHHmm…), `plus` minutes.
+    static func createdOf(_ order: L13Order, plus: Int = 0) -> CheinCopy {
+        let digits = Array(order.number.dropFirst(2))
+        guard order.number.hasPrefix("CY"), digits.count >= 12, digits.prefix(12).allSatisfy(\.isNumber) else {
+            return CheinCopy(zh: "12月10日 19:00", en: "Dec 10, 19:00")
+        }
+        func number(_ from: Int, _ to: Int) -> Int { Int(String(digits[from..<to])) ?? 0 }
+        let month = number(4, 6), day = number(6, 8), hour = String(digits[8..<10])
+        let minute = String(format: "%02d", number(10, 12) + plus)
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let monthName = (1...12).contains(month) ? months[month - 1] : "\(month)"
+        return CheinCopy(zh: "\(month)月\(day)日 \(hour):\(minute)", en: "\(monthName) \(day), \(hour):\(minute)")
     }
 
     static func transaction(for id: String) -> String {

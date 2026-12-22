@@ -62,8 +62,19 @@ for required in ('PreciseLocation', 'UserID', 'PurchaseHistory', 'PhoneNumber'):
     if 'NSPrivacyCollectedDataType' + required not in collected:
         fail(f'collected type {required} is not declared')
 
+# MetricKit upload (App/MetricKitReporter.swift) is off unless QuestifyMetricKitUpload is set true.
+# Turning it on sends crash and performance diagnostics, so the manifest must say so.
+plist_sources = [ROOT / 'Config/Info.plist', *sorted((ROOT / 'Config').glob('*.xcconfig'))]
+metrickit_on = any(re.search(r'QuestifyMetricKitUpload(?:</key>\s*<true/>|\s*=\s*(?:YES|true|1)\b)', p.read_text(errors='ignore'))
+                   for p in plist_sources if p.exists())
+if metrickit_on:
+    for required in ('CrashData', 'PerformanceData'):
+        if 'NSPrivacyCollectedDataType' + required not in collected:
+            fail(f'QuestifyMetricKitUpload is on but collected type {required} is not declared')
+
 # Required-reason APIs: scan first-party source
-CODE = [p for d in ('App', 'Core') for p in (ROOT / d).rglob('*.swift')]
+# The app binary links QuestifyCore (Core/) and the CheinUI package (CheinUI/Sources/).
+CODE = [p for d in ('App', 'Core', 'CheinUI/Sources') for p in (ROOT / d).rglob('*.swift')]
 text = {p: p.read_text(errors='ignore') for p in CODE}
 def used(pattern):
     rx = re.compile(pattern)
@@ -97,7 +108,32 @@ for cat, pattern in CATEGORY.items():
     if used(pattern) and cat not in declared:
         fail(f'{cat} is used in source but not declared')
     if cat in declared and not used(pattern):
-        fail(f'{cat} is declared but no use was found in App/ or Core/ (drop it or cite the use)')
+        fail(f'{cat} is declared but no use was found in App/, Core/ or CheinUI/Sources/ (drop it or cite the use)')
+
+# Live Activity widget extension: its own manifest must cover what its sources use.
+WIDGET_MANIFEST = ROOT / 'LiveActivityWidget/PrivacyInfo.xcprivacy'
+gen_text = (ROOT / 'tools/generate_project.py').read_text()
+shared = re.search(r"live_activity_shared_sources\s*=\s*\[(.*?)\]", gen_text)
+widget_code = list((ROOT / 'LiveActivityWidget').glob('*.swift'))
+widget_code += [ROOT / p for p in re.findall(r"ROOT/'([^']+\.swift)'", shared.group(1) if shared else '')]
+widget_text = [p.read_text(errors='ignore') for p in widget_code if p.is_file()]
+if not WIDGET_MANIFEST.exists():
+    fail('LiveActivityWidget/PrivacyInfo.xcprivacy is missing')
+else:
+    widget = plistlib.loads(WIDGET_MANIFEST.read_bytes())
+    if widget.get('NSPrivacyTracking') is not False:
+        fail('widget: NSPrivacyTracking must be false')
+    widget_declared = {}
+    for item in widget.get('NSPrivacyAccessedAPITypes', []):
+        cat = item.get('NSPrivacyAccessedAPIType')
+        reasons = item.get('NSPrivacyAccessedAPITypeReasons') or []
+        widget_declared[cat] = reasons
+        if cat not in REASONS or not reasons or any(r not in REASONS[cat] for r in reasons):
+            fail(f'widget: {cat} reasons missing or not valid: {reasons}')
+    for cat, pattern in CATEGORY.items():
+        rx = re.compile(pattern)
+        if any(rx.search(t) for t in widget_text) and cat not in widget_declared:
+            fail(f'widget: {cat} is used in LiveActivityWidget sources but not declared in its manifest')
 
 # Bundled in the app target (generator + checked-in project)
 gen = (ROOT / 'tools/generate_project.py').read_text()

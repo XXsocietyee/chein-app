@@ -164,6 +164,8 @@ enum L11Fixtures {
     static let maxPerOrder = 5
     static let promoDiscount = 8.0
 
+    // Review host only (CheinAppRoot previewPage): Release keeps the names and phone numbers out of the binary.
+    #if DEBUG
     static let people: [L11Person] = [
         L11Person(id: "u1", name: CheinCopy(zh: "阿柚", en: "A-You")),
         L11Person(id: "u2", name: CheinCopy(zh: "林野", en: "Lin Ye")),
@@ -180,6 +182,11 @@ enum L11Fixtures {
         L11Participant(id: "p2", name: "阿柚", phone: "13912345678"),
         L11Participant(id: "p3", name: "小满", phone: "13711112222")
     ]
+
+    #else
+    static let people: [L11Person] = []
+    static let participants: [L11Participant] = []
+    #endif
 
     static let coupons: [L11Coupon] = [
         L11Coupon(id: "c1", name: CheinCopy(zh: "满 60 减 10", en: "Spend 60, get 10 off"), off: 10, rate: nil, minSpend: 60, until: CheinCopy(zh: "12月31日到期", en: "Expires Dec 31"), scope: CheinCopy(zh: "全部活动可用", en: "Available for all events"), expired: false, nightOnly: false),

@@ -239,7 +239,7 @@ struct CityPropertySheet: View {
         }
         .task(id: place.id) {
             card = await store.card(for: place)
-            if let captureFix { fix = try? await captureFix() }
+            if UsageConsentLocationGate.allows, let captureFix { fix = try? await captureFix() }
         }
         .accessibilityIdentifier("city.property.sheet")
     }

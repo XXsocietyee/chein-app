@@ -19,10 +19,16 @@ import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import forbidden_hosts  # noqa: E402  (digest-only production host deny-list; hashlib/os only)
+
 ROLLBACK_SHA256_PREFIX = "655a377a"
 ROLLBACK_COMMIT = "014fc0d8"
 BACKEND_REPO = "liboyang42-cpu/chengyin"
-FORBIDDEN_HOSTS = ("47.103.124.64", "chengyinhub.com", "chengyinhub.cn")
+# The production DB host is matched by SHA-256 digest (tools/forbidden_hosts.py), never by literal.
+FORBIDDEN_HOSTS = ("chengyinhub.com", "chengyinhub.cn")
+# Planted TEST-NET host stands in for the production DB host in the self-check (same digest path).
+PLANTED_FORBIDDEN_HOST = ".".join(str(octet) for octet in (203, 0, 113, 77))
 AMBIENT_KEYS = (
     "DATABASE_URL",
     "MYSQL_PWD",
@@ -72,6 +78,8 @@ def repo_root() -> Path:
 
 def guard_text(text: str) -> None:
     lowered = text.lower()
+    if forbidden_hosts.contains_forbidden_host(lowered):
+        raise Refusal("production-host")
     for host in FORBIDDEN_HOSTS:
         if host in lowered:
             raise Refusal("production-host")
@@ -423,6 +431,7 @@ def assert_source_boundaries() -> None:
 
 def self_check() -> None:
     assert_source_boundaries()
+    os.environ[forbidden_hosts.EXTRA_HOSTS_ENV] = PLANTED_FORBIDDEN_HOST
     secret = "fixture-secret-not-a-real-credential"
     good = """
 -- local schema copy
@@ -456,7 +465,8 @@ UNLOCK TABLES;
         ("INSERT INTO place VALUES (1);", "row-data"),
         ("CREATE TABLE place AS SELECT 1 AS id;", "row-data"),
         ("CREATE USER app IDENTIFIED BY hidden;", "secret-like-material"),
-        ("-- host 47.103.124.64\nCREATE TABLE t (id int);", "production-host"),
+        (f"-- host {PLANTED_FORBIDDEN_HOST}\nCREATE TABLE t (id int);", "production-host"),
+        ("-- host chengyinhub.com\nCREATE TABLE t (id int);", "production-host"),
         (f"-- password={secret}\nCREATE TABLE t (id int);", "secret-like-material"),
         ("ssh staging\nCREATE TABLE t (id int);", "remote-shell"),
         ("SET PASSWORD FOR app = 'hidden';", "secret-like-material"),

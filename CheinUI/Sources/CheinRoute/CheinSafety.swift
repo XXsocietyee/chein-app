@@ -79,7 +79,8 @@ public struct CheinBlockedMember: Sendable, Identifiable, Equatable {
 
 public struct CheinBlockedList: Sendable, Equatable {
     public let members: [CheinBlockedMember]
-    /// True while the server has no list endpoint: only blocks made on this device are known.
+    /// True when the server list route is absent on this host (not allowlisted or 404): only blocks made on this
+    /// device are known, and the page says so.
     public let deviceOnly: Bool
 
     public init(members: [CheinBlockedMember], deviceOnly: Bool) {

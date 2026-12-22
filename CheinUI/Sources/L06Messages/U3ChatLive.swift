@@ -290,8 +290,9 @@ public protocol U3ChatLiveData: AnyObject {
 
     func send(text: String, conversationID: Int) async -> U3ChatLiveSend
     /// Same client message id: the engine reads the receipt first and sends again only when it was not found.
-    /// A refused message whose id the engine no longer holds goes out as a new message (`text`), with a new id.
-    func retry(clientID: String, text: String, conversationID: Int) async -> U3ChatLiveSend
+    /// `refused`: the row failed (the server refused it, so it was never stored). Only then may a message whose id the
+    /// engine no longer holds go out as a new message (`text`, new id); a not confirmed one stays not confirmed.
+    func retry(clientID: String, text: String, refused: Bool, conversationID: Int) async -> U3ChatLiveSend
 
     /// Silent: no answer is shown either way. `afterNewMessages`: a re-read just brought someone else's message, so
     /// the list's unread count is out of date and must not stop the mark.
@@ -584,6 +585,8 @@ final class U3ChatLiveStore: ObservableObject {
     var now: () -> Date = { Date() }
 
     private var sessionKey: String?
+    /// When the newest page was last read (open or re-read).
+    private(set) var lastRead: Date?
     /// False while the page is mounted off screen: no re-read and no read mark.
     private(set) var visible = true
     /// A read mark held back while off screen; sent when the page shows. `afterNew`: a re-read brought news.
@@ -678,6 +681,7 @@ final class U3ChatLiveStore: ObservableObject {
         guard current() else { return }
         switch read {
         case .loaded(let page):
+            lastRead = now()
             apply(page, mode: .replace)
             phase = .ready
             push()
@@ -692,11 +696,15 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// The old screen's way of getting new messages: the newest page every `interval` while the page is visible and
     /// the app is active (the caller's task is cancelled otherwise), backing off 1, 3 and 7 ticks after failures.
+    /// Coming back (a swipe back, the app active again) with a read older than one interval reads first, then sleeps.
     func pollWhileVisible(interval: Duration = .seconds(8)) async {
         var skip = 0
         var failures = 0
+        let parts = interval.components
+        let seconds = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+        var readFirst = lastRead.map { now().timeIntervalSince($0) >= seconds } ?? true
         while !Task.isCancelled {
-            try? await Task.sleep(for: interval)
+            if readFirst { readFirst = false } else { try? await Task.sleep(for: interval) }
             guard !Task.isCancelled, current(), visible else { return }
             guard phase == .ready, !loadingOlder, !pending.contains(where: { $0.state == .sending }) else { continue }
             if skip > 0 { skip -= 1; continue }
@@ -717,6 +725,7 @@ final class U3ChatLiveStore: ObservableObject {
         guard current() else { return false }
         switch read {
         case .loaded(let page):
+            lastRead = now()
             let known = Set(messages.map(\.id))
             apply(page, mode: .latest)
             push()
@@ -912,7 +921,9 @@ final class U3ChatLiveStore: ObservableObject {
                 answer = await withTimeout(localID) { await data.send(attachment, conversationID: self.conversationID) }
             }
         } else if let clientID = row.clientID {
-            answer = await withTimeout(localID) { await data.retry(clientID: clientID, text: row.text, conversationID: self.conversationID) }
+            answer = await withTimeout(localID) {
+                await data.retry(clientID: clientID, text: row.text, refused: row.state == .failed, conversationID: self.conversationID)
+            }
         } else {
             // Nothing left the device the first time: this is the first real send.
             answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }

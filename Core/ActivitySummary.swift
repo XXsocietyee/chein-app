@@ -36,7 +36,8 @@ public struct ActivitySummary: Decodable, Equatable, Identifiable {
         let c=try decoder.container(keyedBy:CodingKeys.self)
         id=try c.decode(Int.self,forKey:.id)
         guard id > 0 else { throw APIError.malformedResponse }
-        name=try c.decode(String.self,forKey:.name)
+        // K2: cms_activity.name is nullable (`DEFAULT NULL`); one unnamed row must not fail the whole list.
+        name=try c.decodeIfPresent(String.self,forKey:.name) ?? ""
         description=try c.decodeIfPresent(String.self,forKey:.description)
         imageURL=try c.decodeIfPresent(String.self,forKey:.imgUrl)
         addressName=try c.decodeIfPresent(String.self,forKey:.addressName)

@@ -2,6 +2,9 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// 队伍状态 (`proto/pages/clubs-b/club-live-board.js`, owner round 3 12-19): one vertical list of team cards on the
 /// one dark palette (owner-1219g: operator pages use the 首页 / 设置 tokens; `r3.LIGHT` is empty). Head: ● 进行中 · topic; stat row 在路上 / 已完成 / 到场 n/m (meter); then a card per
@@ -17,6 +20,8 @@ struct LiveBoardScreen: View {
     @State private var board: L09LiveBoard?
     @State private var refreshTick = 0
     @State private var refreshing = false
+    /// O10: the 15 s poll and a manual refresh can overlap; only the newest reply is applied.
+    @State private var sequencer = L09BoardSequencer()
     /// The team whose full-screen detail is open (owner: tap a card → full-screen modal, Close leading).
     @State private var openTeam: L09BoardTeam?
     @Environment(\.cheinLang) private var lang
@@ -75,7 +80,7 @@ struct LiveBoardScreen: View {
         .cheinHaptic(.light, trigger: refreshTick)
         .cheinHaptic(.selection, trigger: openTeam?.id)
         .l09TeamCover(item: $openTeam) { team in
-            L09LiveBoardTeamDetail(team: team, board: board, ended: board?.ended ?? false, sample: live == nil)
+            L09LiveBoardTeamDetail(team: team, board: board, ended: board?.ended ?? false, sample: live == nil && CheinData.samplesAllowed)
         }
         .task {
             guard live != nil else { return }
@@ -104,8 +109,15 @@ struct LiveBoardScreen: View {
             return
         }
         if spinner { refreshing = true }
+        let ticket = sequencer.next()
         let result: CheinLoad<L09LiveBoard> = await live.l09LiveBoard(activityID: activityID)
+        // A slower, older reply must never overwrite a newer board.
+        guard sequencer.accept(ticket) else { return }
         refreshing = false
+        if case .loaded(let value) = result,
+           let line = L09BoardDiff.announcement(L09BoardDiff.changes(from: board, to: value)) {
+            L09LiveAnnounce.post(line.text(lang))
+        }
         withAnimation(CheinMotion.push) {
             switch result {
             case .loaded(let value):
@@ -625,14 +637,9 @@ struct L09LiveBoardTeamDetail: View {
         }
     }
 
-    /// `.tsb-hero`: the dark route map with the 实时 chip (fixture only; the live projection carries no positions).
+    /// `.tsb-hero`: the system map with the team's route and faces (fixture only; the live projection carries no positions).
     private var mapHero: some View {
-        CheinPicture("gameplay/map-9914601-dark.jpg")
-            .frame(maxWidth: .infinity)
-            .frame(height: 360)
-            .clipped()
-            .accessibilityElement()
-            .accessibilityLabel(Text(CheinCopy(zh: "队伍位置", en: "Team positions").text(lang)))
+        L09LiveBoardMapHero(done: team.done, faces: detail?.members.map(\.face) ?? [])
     }
 
     /// `.tsb-group`: one row per member — face, name (+ 队长), minutes since the last position · near the stop.
@@ -730,4 +737,14 @@ struct L09LiveBoardTeamDetail: View {
 
 #Preview("club-live-board · ended") {
     NavigationStack { LiveBoardScreen(state: "ended") }
+}
+
+
+/// VoiceOver line for what changed on a live refresh (status lives on the cards; this only speaks the change).
+enum L09LiveAnnounce {
+    @MainActor static func post(_ text: String) {
+        #if canImport(UIKit)
+        UIAccessibility.post(notification: .announcement, argument: text)
+        #endif
+    }
 }

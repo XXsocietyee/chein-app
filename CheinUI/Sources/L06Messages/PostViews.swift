@@ -158,8 +158,11 @@ struct PostDetailView: View {
                     L06Back { session.back() }
                 }
                 Spacer()
-                L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {
-                    session.toast("已开启这条帖文的通知", "Notifications on for this post")
+                // No per-post notification write yet: the bell only toasted a sample success, so live sessions hide it.
+                if CheinData.samplesAllowed {
+                    L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {
+                        session.toast("已开启这条帖文的通知", "Notifications on for this post")
+                    }
                 }
                 L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }
             }
@@ -503,8 +506,11 @@ struct PostDetailView: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "添加回复", en: "Add a reply").text(lang)))
                 }
                 HStack(spacing: CheinRadius.xs) {
-                    barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
-                    barIcon("GIF", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
+                    // Photo / GIF only toast; live sessions keep the full editor entry alone.
+                    if CheinData.samplesAllowed {
+                        barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
+                        barIcon("GIF", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
+                    }
                     barIcon("arrow.down.left.and.arrow.up.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -553,9 +559,9 @@ struct PostDetailView: View {
     private func holdMenu(_ item: DetailPost) {
         stageMenu(item.name, items: [
             L06MenuItem("分享", "Share") { stageShare() },
-            L06MenuItem("收藏", "Save") { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") },
+            CheinData.samplesAllowed ? L06MenuItem("收藏", "Save", action: { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") }) : nil,
             session.copyLinkItem,
-            L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
+            CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
             L06MenuItem("举报", "Report", destructive: true) { session.report(target: item.id == postID ? postTarget : nil) }
         ].compactMap { $0 })
     }
@@ -1145,7 +1151,11 @@ struct PostDetailView: View {
 
     private func blockAuthor() {
         guard let safety = CheinSafety.data else {
-            session.toast("已屏蔽", "Blocked")
+            if CheinData.samplesAllowed {
+                session.toast("已屏蔽", "Blocked")
+            } else {
+                session.toast("这里暂时还不能屏蔽", "Blocking isn't available here yet", haptic: .warning)
+            }
             return
         }
         guard let item = livePost, let member = Self.memberID(item.authorID) else {
@@ -1225,7 +1235,7 @@ struct PostDetailView: View {
                 return
             }
             posts?.remove(id: "live-\(id)")
-            session.toast("帖文已删除", "Post deleted")
+            session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
             if session.canGoBack { session.back() } else { withAnimation(CheinMotion.push) { phase = "missing" } }
         }
     }
@@ -1344,7 +1354,7 @@ struct PostDetailView: View {
     private func navMore() {
         stageMenu(nil, items: [
             session.copyLinkItem,
-            L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
+            CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
             L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
         ].compactMap { $0 })
     }
@@ -1363,7 +1373,7 @@ struct PostDetailView: View {
                     }
                     stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
                         posts?.remove(id: postID)
-                        session.toast("动态已删除", "Post deleted")
+                        session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
                         withAnimation(CheinMotion.push) { phase = "empty" }
                     }
                 }
@@ -1379,9 +1389,9 @@ struct PostDetailView: View {
             return
         }
         stageMenu(nil, items: [
-            L06MenuItem("保存", "Save") { session.toast("已保存", "Saved") },
+            CheinData.samplesAllowed ? L06MenuItem("保存", "Save", action: { session.toast("已保存", "Saved") }) : nil,
             session.copyLinkItem,
-            L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
+            CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
             L06MenuItem("屏蔽", "Block") { blockAuthor() },
             L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
         ].compactMap { $0 })
@@ -1389,13 +1399,13 @@ struct PostDetailView: View {
 
     private func viewerMore() {
         stageMenu(nil, items: [
-            L06MenuItem("保存图片", "Save image") { session.toast("已保存到相册", "Saved to Photos") },
-            L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
+            CheinData.samplesAllowed ? L06MenuItem("保存图片", "Save image", action: { session.toast("已保存到相册", "Saved to Photos") }) : nil,
+            CheinData.samplesAllowed ? L06MenuItem("识别图中二维码", "Scan QR code in image", action: { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) }) : nil,
             L06MenuItem("举报", "Report") {
                 showViewer = false
                 session.report(target: postTarget)
             }
-        ])
+        ].compactMap { $0 })
     }
 
     private func openProfile(_ item: DetailPost) {

@@ -109,35 +109,19 @@ public enum TopicPricingXcx {
         return ("¥" + moneyText(decimal: value.fee) + "（" + percent + "%）", "¥" + moneyText(decimal: value.takeHome))
     }
 
-    /// `money()` in pages/topic/pricing/index.js, which is `money-format` `decimalText`.
-    /// Missing, blank, and non-numeric values are `0`. Whole yuan has no fraction. A real 0 stays `0`.
-    /// The page paints `¥` in front of this body.
+    /// Topic price, fee and chapter revshare money in the shared two-decimal body (`MoneyDisplay`, owner 2026-11-24):
+    /// `12` -> `12.00`, `35.3` -> `35.30`. A literal zero stays `0.00`. Missing, blank, and non-numeric
+    /// amounts are `unknownMoney`, never `0`. The page paints `¥` in front of this body.
     public static func moneyText(_ raw: String?) -> String {
         let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmed.isEmpty, let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN else { return "0" }
+        guard !trimmed.isEmpty, let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) else { return unknownMoney }
         return moneyText(decimal: value)
     }
 
-    /// Same body as `moneyText(_:)`. A missing decimal is `0`, never an em dash and never `0.00`.
+    /// Same body as `moneyText(_:)`. A missing decimal is `unknownMoney`; a real 0 is `0.00`.
     public static func moneyText(decimal value: Decimal?) -> String {
-        guard let value, !value.isNaN else { return "0" }
-        var scaled = value * 100
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &scaled, 0, .plain)
-        if rounded == 0 { return "0" }
-        let negative = rounded < 0
-        if negative { rounded = -rounded }
-        let cents = NSDecimalNumber(decimal: rounded).int64Value
-        let body: String
-        if cents % 100 == 0 {
-            body = String(cents / 100)
-        } else if cents % 10 == 0 {
-            body = "\(cents / 100).\(cents % 100 / 10)"
-        } else {
-            let fraction = cents % 100
-            body = "\(cents / 100).\(fraction < 10 ? "0" : "")\(fraction)"
-        }
-        return (negative ? "-" : "") + body
+        guard let value, !value.isNaN else { return unknownMoney }
+        return MoneyDisplay.plain(value, rule: .twoDecimals)
     }
 
     /// The page stays hidden when the existing preview route is not offered, and on the player-first entry.
@@ -251,7 +235,7 @@ public enum TopicPricingXcx {
                              canSubmit: submit, lineupEmpty: preview.lineup.isEmpty))
     }
 
-    /// Partner share and fixed fee. Distinct from `moneyText`: this page's price body is `decimalText`, and a missing price is `0`.
+    /// Partner share and fixed fee. Distinct from `moneyText`, which formats a topic price to two decimals.
     /// `UNKNOWN`, null, and a non-numeric share or fee stay an em dash, never 0. A literal 0 stays "0".
     public static func partnerMoneyText(_ raw: String?) -> String {
         guard let raw else { return unknownMoney }

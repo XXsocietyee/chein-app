@@ -4,6 +4,7 @@ import SwiftUI
     @ObservedObject var session: AppSession
     let topic: TopicDetail
     var ticketSource: TopicClubShareLink? = nil
+    @State private var countedOpen = false
     var body: some View {
         if let flow = session.topicSelfPlayFlow(topic: topic) {
             TopicSelfPlaySheet(flow: flow,
@@ -35,6 +36,8 @@ import SwiftUI
                 .id(session.sessionRevision)
                 .onAppear {
                     flow.ticketAttribution = ticketSource?.topicID == topic.id ? ticketSource : nil
+                    flow.onUsage = { [weak session, id = topic.id] in session?.recordUsage(.checkout($0, topicID: id)) }
+                    if !countedOpen { countedOpen = true; session.recordUsage(.checkoutOpened(topicID: topic.id)) }
                 }
         } else { TopicSelfPlayUnavailableSheet(topic: topic) }
     }

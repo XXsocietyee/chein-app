@@ -612,6 +612,9 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             "distance": record.distanceMeters / 1000, "shops": fact.result!.sessionShops!, "track": [], "pois": [], "photos": []]
         if let medal = fact.result?.medal { fields["medal"] = medal }
         if let name = fact.result?.shopMedal?.name { fields["shopMedalName"] = name }
+        // QA-260: the record reads the same settled counts the finish recap shows.
+        if let tiles = fact.result?.newTiles { fields["newTiles"] = tiles }
+        if let pois = fact.result?.newPois { fields["newPois"] = pois }
         let archived = try JSONDecoder().decode(RoamHistoryRecord.self, from: JSONSerialization.data(withJSONObject: fields))
         try history.prependSettled(archived, fact: fact)
         try journal.clear(scope: record.scope)

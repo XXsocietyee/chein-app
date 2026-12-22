@@ -1159,7 +1159,7 @@ enum PlatformPassJSON {
     }
 
     static func int(_ value: Any?) -> Int? {
-        guard let double = number(value), double.rounded() == double, double <= Double(Int.max), double >= Double(Int.min) else { return nil }
+        guard let double = number(value), double.rounded() == double, double < Double(Int.max), double >= Double(Int.min) else { return nil }
         return Int(double)
     }
 

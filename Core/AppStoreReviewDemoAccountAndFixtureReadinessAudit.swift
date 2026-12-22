@@ -34,14 +34,14 @@ public struct AppStoreReviewerScenarioCheck: Sendable, Equatable, Identifiable {
 /// multi-role reviewer walkthrough (`USER`, `MERCHANT`, `CLUB_ADMIN`), and zero infinite-spinner
 /// or blank screens when unauthenticated.
 public struct AppStoreReviewDemoAccountAndFixtureReadinessAudit: Sendable, Equatable {
-    public static let canonicalScenarioNames: [String] = [
+    public static let canonicalScenarioNames: [String] = [ // release-sample-ok: audit scenario ids, never shown
         "guest-browse-and-city-roam-preview",
         "authenticated-player-story-and-stamps",
         "merchant-store-and-insight-walkthrough",
         "club-admin-enrollment-and-settlement-walkthrough"
     ]
 
-    public static let canonicalScenarios: [AppStoreReviewerScenarioCheck] = [
+    public static let canonicalScenarios: [AppStoreReviewerScenarioCheck] = [ // release-sample-ok: audit checklist rows, never shown
         AppStoreReviewerScenarioCheck(
             id: "guest-browse-and-city-roam-preview",
             roleOrScenario: "guest-browse-and-city-roam-preview",

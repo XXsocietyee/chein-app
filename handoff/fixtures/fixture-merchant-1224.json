@@ -1,0 +1,207 @@
+{
+  "_note": "Fixture world (DEBUG only): light merchant side — club office (owned clubs, settlement, direct ledger, funds, payout, event ops) and wallet (invoices, points, withdrawals). All data invented. Top level is the member view; roles.<role> keys override it.",
+  "ownedClubs": [],
+  "settlementClubs": [],
+  "summaries": [],
+  "ledger": [],
+  "funds": null,
+  "payout": [],
+  "eventOps": [],
+  "withdrawals": [],
+  "withdrawalsMore": [],
+
+  "invoiceTitles": [
+    { "id": "fx-title-1", "company": false, "name": "测试玩家A", "masked": null, "isDefault": true },
+    { "id": "fx-title-2", "company": true, "name": "示例科技有限公司（测试）", "masked": "91****0000", "isDefault": false }
+  ],
+  "invoiceGroups": [
+    {
+      "id": "fx-issuer-1", "name": "示例俱乐部A", "blocked": false,
+      "orders": [
+        { "id": "fx-ord-101", "name": "外滩夜行 · 单人票", "amount": 100 },
+        { "id": "fx-ord-102", "name": "外滩夜行 · 双人票", "amount": 200 }
+      ]
+    },
+    {
+      "id": "fx-issuer-2", "name": "示例俱乐部B", "blocked": false,
+      "orders": [
+        { "id": "fx-ord-201", "name": "西湖断桥寻踪 · 单人票", "amount": 80 }
+      ]
+    },
+    {
+      "id": "fx-issuer-blocked", "name": null, "blocked": true,
+      "orders": [
+        { "id": "fx-ord-301", "name": "故宫午门晨读 · 单人票", "amount": 50 }
+      ]
+    }
+  ],
+  "invoices": [
+    {
+      "id": "fx-inv-1", "status": "SUBMITTED", "key": "ing", "titleId": "fx-title-1", "titleName": "测试玩家A", "company": false,
+      "createdZH": "12月20日 14:00", "createdEN": "Dec 20 14:00", "issuer": "示例俱乐部A",
+      "orders": [ { "id": "fx-ord-001", "name": "人民广场解谜 · 单人票", "amount": 100 } ], "total": 100
+    },
+    {
+      "id": "fx-inv-2", "status": "PAUSED", "key": "paused", "titleId": "fx-title-2", "titleName": "示例科技有限公司（测试）", "company": true, "masked": "91****0000",
+      "createdZH": "12月18日 10:00", "createdEN": "Dec 18 10:00", "issuer": "示例俱乐部B",
+      "orders": [ { "id": "fx-ord-002", "name": "西湖断桥寻踪 · 双人票", "amount": 160 } ], "total": 160
+    },
+    {
+      "id": "fx-inv-3", "status": "ISSUED", "key": "issued", "titleId": "fx-title-1", "titleName": "测试玩家A", "company": false,
+      "createdZH": "12月10日 09:30", "createdEN": "Dec 10 09:30", "issuer": "示例俱乐部A",
+      "orders": [
+        { "id": "fx-ord-003", "name": "外滩夜行 · 单人票", "amount": 100 },
+        { "id": "fx-ord-004", "name": "外滩夜行 · 单人票", "amount": 100 }
+      ],
+      "total": 200, "invoiceNo": "FX00000001", "issuedZH": "12月12日 16:00", "issuedEN": "Dec 12 16:00"
+    },
+    {
+      "id": "fx-inv-4", "status": "REJECTED", "key": "rejected", "titleId": "fx-title-2", "titleName": "示例科技有限公司（测试）", "company": true, "masked": "91****0000",
+      "createdZH": "12月05日 11:00", "createdEN": "Dec 5 11:00", "issuer": "示例俱乐部B",
+      "orders": [ { "id": "fx-ord-005", "name": "故宫午门晨读 · 单人票", "amount": 50 } ], "total": 50,
+      "reason": "测试数据：抬头与税号不一致"
+    },
+    {
+      "id": "fx-inv-5", "status": "CANCELLED", "key": "cancelled", "titleId": "fx-title-1", "titleName": "测试玩家A", "company": false,
+      "createdZH": "12月01日 08:00", "createdEN": "Dec 1 08:00", "issuer": "示例俱乐部A",
+      "orders": [ { "id": "fx-ord-006", "name": "人民广场解谜 · 双人票", "amount": 200 } ], "total": 200
+    }
+  ],
+  "points": [
+    { "id": "fx-pt-1", "reason": "完成外滩夜行", "timeZH": "12月20日 21:00", "timeEN": "Dec 20 21:00", "month": "2026-12", "delta": 100, "after": 600 },
+    { "id": "fx-pt-2", "reason": "兑换周边徽章", "timeZH": "12月15日 12:00", "timeEN": "Dec 15 12:00", "month": "2026-12", "delta": -200, "after": 500 },
+    { "id": "fx-pt-3", "reason": "签到奖励", "timeZH": "11月30日 09:00", "timeEN": "Nov 30 09:00", "month": "2026-11", "delta": 50, "after": 700 },
+    { "id": "fx-pt-4", "reason": "历史调整（测试）", "timeZH": "—", "timeEN": "—", "month": "", "delta": null, "after": null }
+  ],
+
+  "roles": {
+    "member": {},
+    "leader": {},
+    "director": {
+      "ownedClubs": [ { "id": 9101, "name": "示例俱乐部A" } ],
+      "settlementClubs": [ { "id": 9101, "name": "示例俱乐部A" } ],
+      "summaries": [
+        {
+          "clubId": 9101, "settledAmountText": "¥1,000.00", "unverifiedCount": 1, "isOwner": true, "personal": true,
+          "topics": [
+            { "id": 501, "name": "外滩夜行", "amountText": "¥800.00", "originalAmountText": "¥1,000.00", "executedAdjustmentText": "-¥200.00", "netAmountText": "¥800.00", "arrivedText": "已到账 ¥800.00", "paidText": "已打款", "status": "settled" },
+            { "id": 502, "name": "人民广场解谜", "amountText": null, "originalAmountText": "¥200.00", "executedAdjustmentText": "¥0.00", "netAmountText": "¥200.00", "arrivedText": "待核验", "paidText": "暂未打款", "status": "settled" }
+          ],
+          "sessions": [
+            { "activityId": 7001, "name": "外滩夜行 · 12月20日场", "dateText": "12月20日", "netText": "¥200.00", "payeeText": "Fixture 店长", "grossText": "¥220.00", "feeText": "¥20.00", "feeRateText": "10%", "merchantFeeText": "¥0.00" }
+          ]
+        }
+      ],
+      "ledger": [
+        { "clubId": 9101, "id": 1, "redemptionId": 880001, "amountText": "¥100.00", "status": "OPEN", "claimNumber": "FX-CLAIM-0001", "voucher": "FX-V-0001", "timeText": "12月20日 20:00" },
+        { "clubId": 9101, "id": 2, "redemptionId": 880002, "amountText": "¥100.00", "status": "SETTLED", "claimNumber": "FX-CLAIM-0002", "voucher": "FX-V-0002", "timeText": "12月18日 20:00" }
+      ],
+      "funds": {
+        "amountsKnown": true, "pendingText": "¥200.00", "disputedText": "¥0.00", "withdrawableText": "¥500.00", "withdrawablePositive": true,
+        "complaintPeriod": [ { "amountText": "¥200.00", "availableDate": "2026-12-27" } ]
+      },
+      "payout": [ { "clubId": 9101, "state": "normal", "payoutPending": true, "canUnbind": false } ],
+      "eventOps": [
+        {
+          "clubId": 9101, "canManage": true, "canCheckin": true,
+          "topics": [
+            { "id": 501, "name": "外滩夜行", "rangeZh": "12月1日–12月31日", "rangeEn": "Dec 1 – Dec 31", "ownClub": true, "priceText": "100", "free": false, "meetingPoint": "外滩观景平台", "sessionTicketCount": 2, "paymentNotice": "" }
+          ],
+          "series": [ { "id": 3001, "topicId": 501, "topicName": "外滩夜行", "recurrence": "WEEKLY", "waitlistEnabled": true } ],
+          "roster": {
+            "registered": [ { "id": 1, "name": "测试玩家A", "phone": "138****0000" } ],
+            "waitlist": [], "arrived": [], "noShow": [],
+            "correctionStart": "12月20日 20:00", "correctionEnd": "12月21日 20:00"
+          }
+        }
+      ],
+      "withdrawals": [
+        { "id": "fx-wd-d1", "time": "2026-12-15 10:00", "amount": 500, "status": 1 },
+        { "id": "fx-wd-d2", "time": "2026-12-01 10:00", "amount": 300, "status": 1 },
+        { "id": "fx-wd-d3", "time": "2026-12-20 10:00", "amount": 200, "status": 0 }
+      ],
+      "withdrawalsMore": []
+    },
+    "merchant": {
+      "ownedClubs": [ { "id": 9201, "name": "示例俱乐部B" }, { "id": 9202, "name": "示例俱乐部C" } ],
+      "settlementClubs": [ { "id": 9201, "name": "示例俱乐部B" }, { "id": 9202, "name": "示例俱乐部C" } ],
+      "summaries": [
+        {
+          "clubId": 9201, "settledAmountText": "¥5,000.00", "unverifiedCount": 1, "isOwner": true, "personal": true,
+          "topics": [
+            { "id": 601, "name": "西湖断桥寻踪", "amountText": "¥3,000.00", "originalAmountText": "¥3,000.00", "executedAdjustmentText": "¥0.00", "netAmountText": "¥3,000.00", "arrivedText": "已到账 ¥3,000.00", "paidText": "已打款", "status": "settled" },
+            { "id": 602, "name": "故宫午门晨读", "amountText": "¥2,000.00", "originalAmountText": "¥2,000.00", "executedAdjustmentText": "¥0.00", "netAmountText": "¥2,000.00", "arrivedText": "待入账", "paidText": "暂未打款", "status": "pending" },
+            { "id": 603, "name": "人民广场解谜（已下架）", "amountText": "¥0.00", "originalAmountText": "¥500.00", "executedAdjustmentText": "-¥500.00", "netAmountText": "¥0.00", "arrivedText": "已作废", "paidText": "不打款", "status": "void" },
+            { "id": 604, "name": "外滩夜行（合作）", "amountText": null, "originalAmountText": "¥1,000.00", "executedAdjustmentText": "¥0.00", "netAmountText": "¥1,000.00", "arrivedText": "待核验", "paidText": "暂未打款", "status": "settled" }
+          ],
+          "sessions": [
+            { "activityId": 8001, "name": "西湖断桥寻踪 · 12月19日场", "dateText": "12月19日", "netText": "¥900.00", "payeeText": "Fixture 店长", "grossText": "¥1,000.00", "feeText": "¥100.00", "feeRateText": "10%", "merchantFeeText": "¥0.00" },
+            { "activityId": 8002, "name": "故宫午门晨读 · 12月21日场", "dateText": "12月21日", "netText": "¥400.00", "payeeText": "Fixture 店长", "grossText": null, "feeText": null, "feeRateText": null, "merchantFeeText": null }
+          ]
+        },
+        { "clubId": 9202, "settledAmountText": null, "unverifiedCount": 0, "isOwner": true, "personal": true, "topics": [], "sessions": [] }
+      ],
+      "ledger": [
+        { "clubId": 9201, "id": 11, "redemptionId": 990001, "amountText": "¥300.00", "status": "OPEN", "claimNumber": "FX-CLAIM-1001", "voucher": "FX-V-1001", "timeText": "12月21日 19:00" },
+        { "clubId": 9201, "id": 12, "redemptionId": 990002, "amountText": "¥300.00", "status": "SETTLED", "claimNumber": "FX-CLAIM-1002", "voucher": "FX-V-1002", "timeText": "12月20日 19:00" },
+        { "clubId": 9201, "id": 13, "redemptionId": 990003, "amountText": "¥200.00", "status": "VOID", "claimNumber": null, "voucher": null, "timeText": "12月19日 19:00" },
+        { "clubId": 9201, "id": 14, "redemptionId": 990004, "amountText": "¥100.00", "status": "REFUND_DUE", "claimNumber": "FX-CLAIM-1004", "voucher": "FX-V-1004", "timeText": "12月18日 19:00" },
+        { "clubId": 9201, "id": 15, "redemptionId": 990005, "amountText": "¥100.00", "status": "REFUNDED", "claimNumber": "FX-CLAIM-1005", "voucher": "FX-V-1005", "timeText": "12月17日 19:00" },
+        { "clubId": 9201, "id": 16, "redemptionId": 990006, "amountText": "¥500.00", "status": "SETTLED", "claimNumber": "FX-CLAIM-1006", "voucher": "FX-V-1006", "timeText": "12月16日 19:00" }
+      ],
+      "funds": {
+        "amountsKnown": true, "pendingText": "¥2,000.00", "disputedText": "¥100.00", "withdrawableText": "¥3,000.00", "withdrawablePositive": true,
+        "complaintPeriod": [
+          { "amountText": "¥1,000.00", "availableDate": "2026-12-26" },
+          { "amountText": "¥1,000.00", "availableDate": "2026-12-29" }
+        ]
+      },
+      "payout": [
+        { "clubId": 9201, "state": "bound", "payoutPending": false, "canUnbind": true },
+        { "clubId": 9202, "state": "paused", "payoutPending": false, "canUnbind": true }
+      ],
+      "eventOps": [
+        {
+          "clubId": 9201, "canManage": true, "canCheckin": true,
+          "topics": [
+            { "id": 601, "name": "西湖断桥寻踪", "rangeZh": "12月1日–12月31日", "rangeEn": "Dec 1 – Dec 31", "ownClub": true, "priceText": "100", "free": false, "meetingPoint": "西湖断桥东侧", "sessionTicketCount": 3, "paymentNotice": "" },
+            { "id": 605, "name": "故宫午门晨读", "rangeZh": null, "rangeEn": null, "ownClub": false, "priceText": "0", "free": true, "meetingPoint": "故宫午门广场", "sessionTicketCount": 0, "paymentNotice": "测试数据：该主题暂不支持线上支付" }
+          ],
+          "series": [
+            { "id": 4001, "topicId": 601, "topicName": "西湖断桥寻踪", "recurrence": "WEEKLY", "waitlistEnabled": true },
+            { "id": 4002, "topicId": 605, "topicName": null, "recurrence": "CUSTOM_DATES", "waitlistEnabled": false },
+            { "id": 4003, "topicId": 601, "topicName": "西湖断桥寻踪", "recurrence": "ONCE", "waitlistEnabled": null }
+          ],
+          "roster": {
+            "registered": [
+              { "id": 1, "name": "测试玩家A", "phone": "138****0000" },
+              { "id": 2, "name": "测试玩家B", "phone": null }
+            ],
+            "waitlist": [
+              { "id": 3, "name": "测试玩家C", "phone": null, "waitState": "WAITING" },
+              { "id": 4, "name": "测试玩家D", "phone": null, "waitState": "OFFERED" },
+              { "id": 5, "name": null, "phone": null, "waitState": "CLAIMED" }
+            ],
+            "arrived": [ { "id": 6, "name": "测试玩家E", "phone": "139****0000" } ],
+            "noShow": [ { "id": 7, "name": "测试玩家F", "phone": null } ],
+            "correctionStart": "12月21日 10:00", "correctionEnd": "12月22日 10:00"
+          }
+        },
+        {
+          "clubId": 9202, "canManage": false, "canCheckin": true, "topics": [], "series": [],
+          "cancelled": true, "cancelReason": "测试数据：场地维护，本场取消"
+        }
+      ],
+      "withdrawals": [
+        { "id": "fx-wd-m1", "time": "2026-12-21 10:00", "amount": 1000, "status": 0 },
+        { "id": "fx-wd-m2", "time": "2026-12-15 10:00", "amount": 2000, "status": 1 },
+        { "id": "fx-wd-m3", "time": "2026-12-10 10:00", "amount": 500, "status": 2 },
+        { "id": "fx-wd-m4", "time": "2026-12-05 10:00", "amount": null, "status": 3 }
+      ],
+      "withdrawalsMore": [
+        { "id": "fx-wd-m5", "time": "2026-11-20 10:00", "amount": 1500, "status": 1 },
+        { "id": "fx-wd-m6", "time": "2026-11-01 10:00", "amount": 800, "status": 1 }
+      ]
+    }
+  }
+}

@@ -219,15 +219,4 @@ import SwiftUI
         terminal[command.requestID] = result; return result
     }
 }
-@MainActor struct NativeFriendRemovalFixtureHost: View {
-    @StateObject private var state = NativeFriendRemovalFixtureState()
-    var body: some View {
-        VStack {
-            NavigationStack {
-                NativeFriendHomeView(flow: state.home, removalFactory: { state.makeRemoval(item: $0) }, conversation: { _ in AnyView(Text(verbatim: "Existing synthetic chat")) })
-            }
-            Text(verbatim: "\(state.removeCount)/\(state.receiptCount)/\(state.settleCount)").accessibilityIdentifier("friendRemoval.fixture.counts")
-        }
-    }
-}
 #endif

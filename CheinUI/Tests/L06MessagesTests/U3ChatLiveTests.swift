@@ -54,8 +54,10 @@ private final class FakeChatData: U3ChatLiveData {
         held = nil
     }
 
-    func retry(clientID: String, text: String, conversationID: Int) async -> U3ChatLiveSend {
+    private(set) var retriedRefused: [Bool] = []
+    func retry(clientID: String, text: String, refused: Bool, conversationID: Int) async -> U3ChatLiveSend {
         retriedIDs.append(clientID)
+        retriedRefused.append(refused)
         return retryAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .notConfirmed) : retryAnswers.removeFirst()
     }
 
@@ -677,4 +679,50 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     quiet.latestPages = [page([])]
     let (closed, _) = await openStore(quiet)
     #expect(closed.attach == .none)
+}
+
+// MARK: - Review (ui-3, 12-22, second read)
+
+@MainActor
+@Test func onlyARefusedMessageMayGoOutAsANewOne() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "u1", result: .notConfirmed)]
+    let (store, _) = await openStore(data)
+    _ = await store.send("one")
+    await store.retry(store.pending[0].localID)
+    // A not confirmed row tells the provider it was not refused.
+    #expect(data.retriedRefused == [false])
+    #expect(store.pending.map(\.state) == [.notConfirmed])
+
+    let refused = FakeChatData()
+    refused.latestPages = [page([])]
+    refused.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed)]
+    let (other, _) = await openStore(refused)
+    _ = await other.send("two")
+    await other.retry(other.pending[0].localID)
+    #expect(refused.retriedRefused == [true])
+}
+
+@MainActor
+@Test func comingBackReadsFirstWhenTheLastReadIsOld() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "a")]), page([text(1, "a"), text(2, "b")])]
+    let (store, box) = await openStore(data)
+    let opened = Date()
+    store.now = { opened.addingTimeInterval(30) }
+    let loop = Task { @MainActor in await store.pollWhileVisible(interval: .seconds(3600)) }
+    for _ in 0..<50 where data.latestCalls.count < 2 { await Task.yield() }
+    #expect(data.latestCalls == [true, false])
+    #expect(box.messages.map(\.id) == ["live-1", "live-2"])
+    loop.cancel()
+
+    // A fresh read: the loop sleeps first.
+    let fresh = FakeChatData()
+    fresh.latestPages = [page([]), page([])]
+    let (recent, _) = await openStore(fresh)
+    let quiet = Task { @MainActor in await recent.pollWhileVisible(interval: .seconds(3600)) }
+    for _ in 0..<50 { await Task.yield() }
+    #expect(fresh.latestCalls == [true])
+    quiet.cancel()
 }
