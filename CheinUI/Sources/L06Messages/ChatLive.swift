@@ -1,0 +1,525 @@
+import CheinAssets
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+/// A real conversation in the approved chat pages: the bubbles of im-chat for one person, the rows of channel-chat for a
+/// group or a team. `L06ChatView` draws both; `U3ChatLiveStore` reads and sends. What the server has no answer for
+/// (presence, roles, members, reactions, replies, pinned notices, saving a picture) is not drawn here.
+extension L06ChatView {
+    static let unconfirmedLine = CheinCopy(zh: "还没确认是否发出，点此再查", en: "Not confirmed yet. Tap to check.")
+
+    // MARK: - Reading
+
+    func openLive() {
+        live.attach(model)
+        Task { @MainActor in await live.open() }
+    }
+
+    /// New messages are read while the page is on screen, the app is active and the chat is loaded.
+    var livePollKey: String? {
+        guard live.isOn, scenePhase == .active, live.phase == .ready else { return nil }
+        return "\(live.conversationID)"
+    }
+
+    func liveLayer(_ page: some View) -> some View {
+        page
+            .task(id: livePollKey) {
+                guard livePollKey != nil else { return }
+                await live.pollWhileVisible()
+            }
+            .sheet(isPresented: $pollForm) {
+                L06ChatPollForm(close: { pollForm = false }, send: { question, options, deadline in
+                    pollForm = false
+                    createLivePoll(question: question, options: options, deadline: deadline)
+                })
+                .environmentObject(session)
+            }
+    }
+
+    /// Older messages go in front; the first one on screen stays where it was (`keepTop`).
+    func loadLiveEarlier() {
+        let top = model.messages.first?.id
+        Task { @MainActor in
+            model.keepTop = top
+            await live.loadOlder()
+            model.keepTop = nil
+        }
+    }
+
+    // MARK: - People
+
+    /// The member behind an author id (`u<member id>`), when a page can show them.
+    func liveMember(_ id: String) -> Int? {
+        guard id.hasPrefix("u"), let member = Int(id.dropFirst()), member > 0, CheinRoute.canOpen("member-profile") else { return nil }
+        return member
+    }
+
+    var liveMentionMarks: [String] {
+        ["@所有人", "@Everyone"] + (U3ChatLiveNames.name("me").map { ["@" + $0] } ?? [])
+    }
+
+    // MARK: - Channel header
+
+    /// The server's name for the group. No second line and no settings page behind it.
+    var liveRoomTitle: some View {
+        HStack(spacing: CheinRadius.xs / 2) {
+            Image(systemName: channelIcon(model.channelType))
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            Text(model.channelName.text(lang))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    var liveRoomTrailing: some View {
+        if live.phase == .ready {
+            HStack(spacing: 6) {
+                L06IconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索消息", en: "Search messages"), glass: true) { sheet = .search }
+                if live.allowed.mute {
+                    L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) {
+                        session.showMenu(nil, items: [liveMuteItem])
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Menus
+
+    var liveMuteItem: L06MenuItem {
+        let muted = live.muted
+        let title = kind == .room
+            ? (muted ? CheinCopy(zh: "恢复通知", en: "Restore notifications") : CheinCopy(zh: "频道免打扰", en: "Mute channel"))
+            : (muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "消息免打扰", en: "Do not disturb"))
+        return L06MenuItem(title.zh, title.en) { setLiveMuted(!muted) }
+    }
+
+    var liveMoreItems: [L06MenuItem] {
+        guard live.phase == .ready else { return [] }
+        var items: [L06MenuItem] = []
+        if !isSystem {
+            if liveMember(model.peer) != nil {
+                items.append(L06MenuItem("查看对方主页", "View their profile") { openProfile(model.peer) })
+            }
+            items.append(L06MenuItem("查找聊天记录", "Search chat history") { sheet = .search })
+            if live.allowed.mute { items.append(liveMuteItem) }
+            if live.allowed.report {
+                items.append(L06MenuItem("举报对方", "Report them") { reportLive(messageID: nil) })
+            }
+            if live.allowed.block {
+                let blocked = model.phase == "blocked"
+                items.append(L06MenuItem(blocked ? "解除拉黑" : "拉黑", blocked ? "Unblock" : "Block", destructive: !blocked) {
+                    if blocked { confirmUnblock() } else { confirmLiveBlock() }
+                })
+            }
+        }
+        if live.allowed.hide {
+            items.append(L06MenuItem("隐藏会话", "Hide chat", destructive: true) { hideLive() })
+        }
+        return items
+    }
+
+    /// What ＋ can send in this conversation; a team's chat has no routes, only groups have polls.
+    var livePlusItems: [L06MenuItem] {
+        guard live.phase == .ready else { return [] }
+        var items: [L06MenuItem] = []
+        if live.attach.picture {
+            items.append(L06MenuItem("图片", "Photo") { Task { @MainActor in reportPick(await live.sendPicture()) } })
+        }
+        if live.attach.route {
+            items.append(L06MenuItem("路线", "Route") { sheet = .routes })
+        }
+        if kind == .room, live.allowed.poll {
+            items.append(L06MenuItem("投票", "Poll") { pollForm = true })
+        }
+        return items
+    }
+
+    var livePlusLabel: CheinCopy {
+        let names = livePlusItems.map(\.title)
+        return CheinCopy(zh: "添加" + names.map(\.zh).joined(separator: "、"), en: "Add: " + names.map(\.en).joined(separator: ", "))
+    }
+
+    func liveLiftItems(_ bubble: L06Bubble) -> [L06ChatMenuItem] {
+        var items: [L06ChatMenuItem] = []
+        if bubble.kind == .text {
+            items.append(L06ChatMenuItem(id: "copy", title: CheinCopy(zh: "复制", en: "Copy"), icon: "doc.on.doc"))
+        }
+        if bubble.author != "me", live.allowed.report, U3ChatLive.serverID(bubble.id) != nil {
+            items.append(L06ChatMenuItem(id: "report", title: CheinCopy(zh: "举报", en: "Report"), icon: "exclamationmark.triangle", destructive: true))
+        }
+        return items
+    }
+
+    // MARK: - Taps
+
+    /// A card opens only what it names: a route or a sign-up its theme, a place the map.
+    func tapLive(_ bubble: L06Bubble) {
+        switch bubble.kind {
+        case .location:
+            let address = bubble.detail?.text(lang) ?? ""
+            let place = [bubble.text.text(lang), address].filter { !$0.isEmpty }
+            session.showMenu(CheinCopy(zh: place.joined(separator: " · "), en: place.joined(separator: " · ")), items: [
+                L06MenuItem("Apple 地图", "Apple Maps") {
+                    var parts = URLComponents(string: "https://maps.apple.com/")
+                    parts?.queryItems = [URLQueryItem(name: "q", value: place.joined(separator: " "))]
+                    if let url = parts?.url { openURL(url) }
+                },
+                L06MenuItem("复制地址", "Copy address") {
+                    L06Paste.copy(address.isEmpty ? bubble.text.text(lang) : address)
+                    session.toast("地址已复制", "Address copied")
+                }
+            ])
+        case .route, .card:
+            if let topic = bubble.topicID { session.go("topic-detail", context: ["topic": topic], zoom: true) }
+        default:
+            break
+        }
+    }
+
+    /// A picture at its place in the chat: a real one has its own proportions once it is read.
+    @ViewBuilder
+    func photo(_ bubble: L06Bubble, width: CGFloat, maxHeight: CGFloat) -> some View {
+        if live.isOn {
+            U3ChatLiveThumbnail(path: L06ChatPhoto.path(for: bubble), width: width, maxHeight: maxHeight)
+        } else {
+            L06ChatPhoto(bubble: bubble).thumbnail(width: width, maxHeight: maxHeight)
+        }
+    }
+
+    // MARK: - Polls
+
+    func livePoll(_ bubble: L06Bubble) -> U3ChannelChatPoll? {
+        guard live.isOn, let id = U3ChatLive.serverID(bubble.id), let poll = live.polls[id] else { return nil }
+        return U3ChatLiveStore.pollItem(poll, author: bubble.author)
+    }
+
+    /// A real chat's system lines are about messages, not about people joining.
+    func liveSystemIcon(_ bubble: L06Bubble) -> String? {
+        guard live.isOn else { return nil }
+        return live.isPoll(bubble.id) ? "chart.bar" : "info.circle"
+    }
+
+    func dcPoll(_ poll: U3ChannelChatPoll, bubble: L06Bubble, index: Int) -> some View {
+        let canClose = U3ChatLive.serverID(bubble.id).flatMap { live.polls[$0]?.canClose } ?? false
+        return HStack(alignment: .top, spacing: 10) {
+            profileFace(bubble, size: 40, label: dcName(bubble.author))
+            VStack(alignment: .leading, spacing: 2) {
+                dcHeader(bubble, index: index, role: model.role(bubble.author))
+                L06ChatPollEmbed(poll: poll, busy: live.busy, vote: { voteLive(poll.id, $0) },
+                                 end: canClose ? { endLivePoll(poll.id) } : nil)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, -2)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+        .padding(.bottom, 2)
+    }
+
+    /// Shown only after the server's read; nothing moves before.
+    func voteLive(_ pollID: String, _ option: Int) {
+        Task { @MainActor in
+            if await live.vote(pollItemID: pollID, index: option) {
+                session.bump(.success)
+            } else {
+                session.toast("投票没有成功，请重试", "Your vote didn't go through. Try again.", haptic: .error)
+            }
+        }
+    }
+
+    func endLivePoll(_ pollID: String) {
+        session.ask(CheinCopy(zh: "结束投票？", en: "End this poll?"), message: CheinCopy(zh: "结束后不能再投票。", en: "No one can vote after it ends."), confirm: CheinCopy(zh: "结束投票", en: "End poll")) {
+            Task { @MainActor in
+                if await live.closePoll(pollItemID: pollID) {
+                    session.bump(.success)
+                } else {
+                    session.toast("投票没有结束，请重试", "The poll didn't end. Try again.", haptic: .error)
+                }
+            }
+        }
+    }
+
+    func createLivePoll(question: String, options: [String], deadline: Date?) {
+        Task { @MainActor in
+            let outcome = await live.createPoll(question: question, options: options, deadline: deadline)
+            liveOutcome(outcome, done: CheinCopy(zh: "投票已发起", en: "Poll started"), failed: CheinCopy(zh: "投票没有发起", en: "The poll wasn't started"))
+        }
+    }
+
+    // MARK: - Sending
+
+    func sendLiveDraft() {
+        let value = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        model.draft = ""
+        sendLive(value)
+    }
+
+    /// On screen at once as sending; sent only with the server's answer.
+    func sendLive(_ text: String) {
+        Task { @MainActor in
+            let result = await live.send(text)
+            // Nothing started: the text goes back into the field.
+            if result == nil || result == .busy, model.draft.isEmpty { model.draft = text }
+            reportSend(result)
+        }
+    }
+
+    func sendLiveRoute(_ route: U3ChatLiveRoute) {
+        Task { @MainActor in reportSend(await live.sendAttachment(.route(route))) }
+    }
+
+    func loadLiveRoutes(_ keyword: String, _ page: Int) async -> U3ChatLiveRoutePage? {
+        await live.data?.routes(keyword: keyword, page: page, conversationID: live.conversationID)
+    }
+
+    /// A picture send, and a line when the picker could not open at all.
+    func reportPick(_ result: U3ChatLiveSendResult?) {
+        if result == nil, live.pickUnavailable {
+            session.toast("暂时不能选择图片", "Can't choose a photo right now", haptic: .warning)
+            return
+        }
+        reportSend(result)
+    }
+
+    /// One line about a send that did not go through.
+    func reportSend(_ result: U3ChatLiveSendResult?) {
+        switch result {
+        case .busy?: session.toast("上一条消息还没有发出", "Your last message hasn't been sent yet", haptic: .warning)
+        case .failed?: session.toast("发送失败，点红色图标重试", "Couldn't send. Tap the red icon to retry.", haptic: .error)
+        case .notConfirmed?: session.toast(Self.unconfirmedLine, haptic: .warning)
+        case .closed?: session.toast("聊天已结束，消息没有发出", "The chat has ended. The message wasn't sent", haptic: .error)
+        case .sent?: session.bump(.light)
+        case nil: break
+        }
+    }
+
+    /// Failed: send again, or choose the picture again when its upload failed (the engine uploads only what its picker
+    /// returned). Not confirmed: check only; it may already be on the server, so it cannot be deleted here.
+    func resendLive(_ id: String) {
+        guard let state = live.sendState(id), state != .sending else { return }
+        if state == .notConfirmed {
+            session.showMenu(CheinCopy(zh: "还没确认这条消息是否发出", en: "Not confirmed yet"), items: [
+                L06MenuItem("再查一次", "Check again") { Task { @MainActor in await live.retry(id) } }
+            ])
+            return
+        }
+        let again = live.needsChoosingAgain(id)
+            ? L06MenuItem("重新选择图片", "Choose again") { Task { @MainActor in reportPick(await live.chooseAgain(id)) } }
+            : L06MenuItem("重新发送", "Resend") { Task { @MainActor in await live.retry(id) } }
+        session.showMenu(CheinCopy(zh: "这条消息没有发送成功", en: "This message wasn't sent"), items: [
+            again,
+            L06MenuItem("删除", "Delete", destructive: true) {
+                if !live.discard(id) { session.toast("没有删除，请重试", "Couldn't delete it. Try again.", haptic: .error) }
+            }
+        ])
+    }
+
+    // MARK: - Mute, report, block, hide
+
+    func setLiveMuted(_ value: Bool) {
+        Task { @MainActor in
+            let outcome = await live.setMuted(value)
+            liveOutcome(outcome,
+                        done: value ? CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on") : CheinCopy(zh: "已关闭免打扰", en: "Do Not Disturb turned off"),
+                        failed: value ? CheinCopy(zh: "免打扰没有开启", en: "Couldn't mute") : CheinCopy(zh: "免打扰没有关闭", en: "Couldn't unmute"))
+        }
+    }
+
+    func confirmLiveBlock() {
+        let person = peerName
+        session.ask(CheinCopy(zh: "拉黑\(person.zh)？", en: "Block \(person.en)?"), message: CheinCopy(zh: "拉黑后，对方将无法给你发消息。", en: "Once blocked, they can't message you."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
+            setLiveBlocked(true)
+        }
+    }
+
+    func setLiveBlocked(_ value: Bool) {
+        Task { @MainActor in
+            let outcome = await live.setBlocked(value)
+            liveOutcome(outcome,
+                        done: value ? CheinCopy(zh: "已拉黑", en: "Blocked") : CheinCopy(zh: "已解除拉黑", en: "Unblocked"),
+                        failed: value ? CheinCopy(zh: "没有拉黑", en: "Couldn't block") : CheinCopy(zh: "没有解除拉黑", en: "Couldn't unblock"))
+        }
+    }
+
+    /// `messageID` nil (from 更多): the latest message the other person sent, and the question says so.
+    func reportLive(messageID: Int?) {
+        let title = messageID == nil
+            ? CheinCopy(zh: "举报对方最近的一条消息？", en: "Report their latest message?")
+            : CheinCopy(zh: "举报这条消息？", en: "Report this message?")
+        session.ask(title, message: CheinCopy(zh: "提交后由平台处理。", en: "We'll review it."), confirm: CheinCopy(zh: "举报", en: "Report")) {
+            Task { @MainActor in
+                let outcome = await live.report(messageID: messageID)
+                liveOutcome(outcome, done: CheinCopy(zh: "举报已提交", en: "Report submitted"), failed: CheinCopy(zh: "举报没有提交", en: "The report wasn't submitted"))
+            }
+        }
+    }
+
+    func hideLive() {
+        session.ask(CheinCopy(zh: "隐藏这个会话？", en: "Hide this chat?"), message: CheinCopy(zh: "有新消息时会重新出现在消息列表。", en: "It will reappear in your message list when there's a new message."), confirm: CheinCopy(zh: "隐藏", en: "Hide")) {
+            Task { @MainActor in
+                let outcome = await live.hide()
+                if outcome == .done { session.back() }
+                liveOutcome(outcome, done: CheinCopy(zh: "已隐藏会话", en: "Chat hidden"), failed: CheinCopy(zh: "没有隐藏", en: "Couldn't hide"))
+            }
+        }
+    }
+
+    /// A success line only after the server answered.
+    func liveOutcome(_ outcome: U3ChatLiveOutcome, done: CheinCopy, failed: CheinCopy) {
+        switch outcome {
+        case .done: session.toast(done, haptic: .success)
+        case .notConfirmed: session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
+        case .notApplied, .failed: session.toast(CheinCopy(zh: failed.zh + "，请重试", en: failed.en + ". Try again."), haptic: .error)
+        case .unavailable: session.toast("暂时不能这样操作", "This isn't available right now", haptic: .warning)
+        }
+    }
+}
+
+/// Opens a real conversation. The list says what kind it is; from elsewhere the conversation is read first.
+@MainActor
+struct U3ChatLiveEntry: View {
+    @EnvironmentObject private var session: L06Session
+    let conversationID: Int
+    let route: L06Route
+    @State private var kind: U3ChatLiveKind?
+
+    init(conversationID: Int, route: L06Route) {
+        self.conversationID = conversationID
+        self.route = route
+        _kind = State(initialValue: U3ChatLiveKind(param: route.params["kind"]))
+    }
+
+    var body: some View {
+        if let kind {
+            L06ChatView(kind: kind == .group || kind == .team ? .room : .direct, route: route, liveKind: kind)
+        } else {
+            VStack(spacing: 0) {
+                HStack {
+                    L06Back { session.back() }
+                    Spacer()
+                }
+                .frame(minHeight: CheinHit.minimum)
+                L06ChatSkeleton()
+                    .frame(maxHeight: .infinity)
+            }
+            .background(CheinAmbientGround().ignoresSafeArea())
+            .cheinHidesDockWhileVisible()
+            .task { kind = await U3ChatLive.data?.conversation(id: conversationID)?.kind ?? .direct }
+        }
+    }
+}
+
+/// 选择路线 with real themes: the approved sheet's search and rows. A tap sends.
+struct L06ChatLiveRoutes: View {
+    @Environment(\.cheinLang) private var lang
+    let load: @MainActor (_ keyword: String, _ page: Int) async -> U3ChatLiveRoutePage?
+    let choose: (U3ChatLiveRoute) -> Void
+
+    @State private var query = ""
+    @State private var rows: [U3ChatLiveRoute] = []
+    @State private var nextPage = 1
+    @State private var hasMore = false
+    @State private var loading = true
+    @State private var failed = false
+
+    private var keyword: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $query)
+            if failed {
+                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线没有加载", en: "Routes didn't load"), detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
+                                actionTitle: CheinCopy(zh: "重试", en: "Retry")) { Task { await read(reset: true) } }
+            } else if rows.isEmpty, loading {
+                ProgressView().tint(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在加载路线", en: "Loading routes").text(lang)))
+            } else if rows.isEmpty {
+                L06ChatStateBox(icon: "magnifyingglass", title: CheinCopy(zh: "没有找到路线", en: "No routes found"), detail: CheinCopy(zh: "换个关键词试试", en: "Try another keyword"))
+            } else {
+                list
+            }
+        }
+        .task(id: keyword) {
+            // A short pause while typing, then one read from the first page.
+            if !keyword.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
+            guard !Task.isCancelled else { return }
+            await read(reset: true)
+        }
+    }
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                Button { choose(row) } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        CheinAsyncImage(url: row.cover) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            CheinColor.raised
+                        }
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                            L06Label(CheinCopy(zh: row.title, en: row.title), style: .subhead, weight: .semibold)
+                            if !row.detail.isEmpty {
+                                L06Label(CheinCopy(zh: row.detail, en: row.detail), style: .footnote, color: CheinColor.textSecondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L06PressStyle())
+            }
+            if hasMore {
+                Button { Task { await read(reset: false) } } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        if loading { ProgressView().controlSize(.small) }
+                        L06Label(CheinCopy(zh: "加载更多", en: "Load more"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(loading)
+            }
+        }
+    }
+
+    private func read(reset: Bool) async {
+        let asked = keyword
+        let page = reset ? 1 : nextPage
+        loading = true
+        failed = false
+        if reset { rows = [] }
+        let answer = await load(asked, page)
+        // A newer search replaced this one.
+        guard !Task.isCancelled, asked == keyword else { return }
+        loading = false
+        guard let answer else {
+            // The rows already on screen stay; 加载更多 can be tapped again.
+            failed = rows.isEmpty
+            return
+        }
+        let known = Set(rows.map(\.topicID))
+        rows += answer.routes.filter { $0.topicID > 0 && !known.contains($0.topicID) }
+        hasMore = answer.hasMore
+        nextPage = page + 1
+    }
+}

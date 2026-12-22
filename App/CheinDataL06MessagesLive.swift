@@ -331,7 +331,7 @@ enum L06MessagesLiveRegistration {
     }
 }
 
-/// Live data for the u3 chat pages (U3ChannelChatView, U3TeamChat), on the same engine the old `MessagingHistoryView`
+/// Live data for the chat pages (L06ChatView with a real conversation), on the same engine the old `MessagingHistoryView`
 /// uses: `messagingReader` + `MessagingHistory` for history, `messageSender(for:)` (`MessageActionCoordinator`) for text,
 /// `imExpandedCoordinator` for read and mute, `imSafetyCoordinator` for report / block / hide, `groupPollCoordinator`
 /// for polls and `socialMessageMediaReader` for pictures. No new endpoint; nothing is answered without the server.
@@ -731,7 +731,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
                                                                       pageNumber: page),
               still(captured) else { return nil }
         let rows = result.rows.filter { $0.id > 0 }.map {
-            U3ChatLiveRoute(topicID: $0.id, title: $0.name, detail: $0.addressName ?? "")
+            U3ChatLiveRoute(topicID: $0.id, title: $0.name, detail: $0.addressName ?? "",
+                            cover: $0.imageURL.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil })
         }
         return U3ChatLiveRoutePage(routes: rows, hasMore: result.hasMore)
     }
@@ -968,7 +969,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .system: kind = .system
         // The only place Core names the group bizKey: GroupPollContracts.swift `supportsGroupPolls` accepts exactly
         // `team_<id>` and `club_<id>` (the poll SQL snapshots team / club membership). A team is that parse with `team`;
-        // anything else stays a group. U3TeamChat says `team` itself and does not depend on this.
+        // anything else stays a group.
         case .group: kind = row.supportsGroupPolls && (row.counterparty?.bizKey ?? "").hasPrefix("team_") ? .team : .group
         case .direct, .merchant, .unknown: kind = .direct
         }

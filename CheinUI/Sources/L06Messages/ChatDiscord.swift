@@ -16,13 +16,18 @@ extension L06ChatView {
         }
     }
 
-    func dcName(_ id: String) -> CheinCopy { id == "you" ? name(id) : L06People.name(id) }
+    func dcName(_ id: String) -> CheinCopy { live.isOn || id == "you" ? name(id) : L06People.name(id) }
 
     func openChannelSettings() {
         session.go("dc-channel-settings", context: ["channel": model.roomID], outcome: CheinCopy(zh: "已打开频道设置", en: "Channel settings opened"))
     }
 
+    @ViewBuilder
     var roomTitle: some View {
+        if live.isOn { liveRoomTitle } else { sampleRoomTitle }
+    }
+
+    var sampleRoomTitle: some View {
         Button { openChannelSettings() } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: CheinRadius.xs / 2) {
@@ -56,7 +61,12 @@ extension L06ChatView {
         .accessibilityHint(Text(CheinCopy(zh: "打开频道设置", en: "Opens channel settings").text(lang)))
     }
 
+    @ViewBuilder
     var roomTrailing: some View {
+        if live.isOn { liveRoomTrailing } else { sampleRoomTrailing }
+    }
+
+    var sampleRoomTrailing: some View {
         HStack(spacing: 6) {
             L06IconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索消息", en: "Search messages"), glass: true) {
                 session.go("dc-search", context: ["channel": model.serverID], outcome: CheinCopy(zh: "已打开搜索", en: "Search opened"))
@@ -111,7 +121,7 @@ extension L06ChatView {
     var roomHead: some View {
         if showsPinned { pinnedNotice }
         if model.muted || model.phase == "muted" { mutedBanner }
-        welcomeBlock
+        if showsHistory { historyControl } else { welcomeBlock }
         if model.messages.isEmpty {
             L06ChatStateBox(
                 icon: "bubble.left",
@@ -119,7 +129,8 @@ extension L06ChatView {
                 detail: CheinCopy(zh: "发第一条消息，和大家打个招呼吧", en: "Send the first message and say hi to everyone"),
                 actionTitle: hasReadonly ? nil : CheinCopy(zh: "👋 打个招呼", en: "👋 Say hi")
             ) {
-                model.send(text: CheinCopy(zh: "大家好 👋", en: "Hi everyone 👋"), session: session)
+                let hello = CheinCopy(zh: "大家好 👋", en: "Hi everyone 👋")
+                if live.isOn { sendLive(hello.text(lang)) } else { model.send(text: hello, session: session) }
             }
         }
     }
@@ -156,9 +167,13 @@ extension L06ChatView {
             Image(systemName: "bell.slash")
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.accent)
-            L06Label(CheinCopy(zh: "已开启免打扰，@提及仍会提醒", en: "Do Not Disturb on; @mentions still notify you"), style: .footnote, color: CheinColor.textSecondary)
+            L06Label(live.isOn ? CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on") : CheinCopy(zh: "已开启免打扰，@提及仍会提醒", en: "Do Not Disturb on; @mentions still notify you"), style: .footnote, color: CheinColor.textSecondary)
             Spacer(minLength: CheinRadius.xs)
             Button {
+                if live.isOn {
+                    setLiveMuted(false)
+                    return
+                }
                 withAnimation(CheinMotion.sheet) { model.muted = false }
                 session.toast("已关闭免打扰", "Do Not Disturb turned off", haptic: .selection)
             } label: {
@@ -190,7 +205,7 @@ extension L06ChatView {
                 .background(CheinColor.surface, in: Circle())
                 .padding(.bottom, 6)
             L06Label(CheinCopy(zh: "欢迎来到 #\(channel.zh)！", en: "Welcome to #\(channel.en)!"), style: .title3, weight: .bold)
-            L06Label(CheinCopy(zh: "这是「\(model.roomName.zh)」#\(channel.zh) 频道的开始。\(suffix.zh)", en: "This is the start of #\(channel.en) in “\(model.roomName.en)”.\(suffix.en)"), style: .footnote, color: CheinColor.textTertiary)
+            L06Label(live.isOn ? CheinCopy(zh: "这是 #\(channel.zh) 的开始。", en: "This is the start of #\(channel.en).") : CheinCopy(zh: "这是「\(model.roomName.zh)」#\(channel.zh) 频道的开始。\(suffix.zh)", en: "This is the start of #\(channel.en) in “\(model.roomName.en)”.\(suffix.en)"), style: .footnote, color: CheinColor.textTertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
@@ -211,7 +226,11 @@ extension L06ChatView {
             case .recalled:
                 dcSys(icon: "arrow.uturn.backward", text: recallText(bubble), editable: bubble.author == "me" && !bubble.text.zh.isEmpty ? bubble : nil)
             case .system, .notice:
-                dcSys(icon: "person.badge.plus", text: bubble.text, editable: nil)
+                if let poll = livePoll(bubble) {
+                    dcPoll(poll, bubble: bubble, index: index)
+                } else {
+                    dcSys(icon: liveSystemIcon(bubble) ?? "person.badge.plus", text: bubble.text, editable: nil)
+                }
             default:
                 dcMessage(bubble, index: index)
             }
@@ -276,7 +295,7 @@ extension L06ChatView {
     }
 
     func dcMentionsMe(_ bubble: L06Bubble) -> Bool {
-        let marks = ["@探索者", "@所有人", "@Explorer", "@Everyone"]
+        let marks = live.isOn ? liveMentionMarks : ["@探索者", "@所有人", "@Explorer", "@Everyone"]
         return marks.contains { bubble.text.zh.contains($0) || bubble.text.en.contains($0) }
     }
 
@@ -402,8 +421,7 @@ extension L06ChatView {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .image:
-            L06ChatPhoto(bubble: bubble)
-                .thumbnail(width: 220, maxHeight: 260)
+            photo(bubble, width: 220, maxHeight: 260)
                 .overlay {
                     if let progress = bubble.progress, progress < 100 {
                         ZStack {
@@ -455,6 +473,7 @@ extension L06ChatView {
     func dcEmbedFooter(_ bubble: L06Bubble) -> CheinCopy? {
         switch bubble.kind {
         case .location: return CheinCopy(zh: "导航过去 ›", en: "Navigate there ›")
+        case .card where live.isOn && bubble.topicID == nil: return nil
         case .card:
             return bubble.topicID == "activity-detail" ? CheinCopy(zh: "查看活动 ›", en: "View event ›") : CheinCopy(zh: "查看详情 ›", en: "View details ›")
         default: return nil
@@ -487,7 +506,7 @@ extension L06ChatView {
                 }
             }
             .padding(.vertical, 6)
-            if bubble.kind == .route {
+            if bubble.kind == .route, !live.isOn {
                 L06ChatPhoto(bubble: bubble)
                     .frame(height: 112)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
@@ -525,7 +544,7 @@ extension L06ChatView {
                     .offset(y: 5)
                     .padding(.leading, 19)
                     .padding(.trailing, 2)
-                L06ChatFace(id: author, size: 16)
+                L06ChatFace(id: author, size: 16, live: live.isOn)
                 Text(dcName(author).text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -553,13 +572,15 @@ extension L06ChatView {
             .padding(.top, 3)
             .transition(.opacity)
         } else if bubble.author == "me", bubble.failed {
+            let unconfirmed = live.unconfirmed.contains(bubble.id)
+            let ink = unconfirmed ? CheinColor.textSecondary : CheinColor.destructive
             Button { resend(bubble) } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    Image(systemName: unconfirmed ? "questionmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.chein(.caption))
-                    L06Label(CheinCopy(zh: "发送失败，点此重试", en: "Couldn't send. Tap to retry."), style: .caption, weight: .semibold, color: CheinColor.destructive)
+                    L06Label(unconfirmed ? L06ChatView.unconfirmedLine : CheinCopy(zh: "发送失败，点此重试", en: "Couldn't send. Tap to retry."), style: .caption, weight: .semibold, color: ink)
                 }
-                .foregroundStyle(CheinColor.destructive)
+                .foregroundStyle(ink)
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
             }

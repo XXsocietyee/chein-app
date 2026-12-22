@@ -412,7 +412,7 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     #expect(routeBubble.kind == .route)
     #expect(routeBubble.topicID == "12")
     // No bundled cover stands in for a real route.
-    #expect(U3ChatLive.cover(routeBubble) == U3ChatLive.noCover)
+    #expect(routeBubble.src == nil)
 }
 
 @MainActor
@@ -458,8 +458,8 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
 @MainActor
 @Test func liveNamesReplaceSampleNames() {
     U3ChatLiveNames.table["u42"] = "阿柚"
-    #expect(U3ChannelChatNames.display("u42").zh == "阿柚")
-    #expect(U3ChannelChatNames.display("u43").zh == "用户")
+    #expect(U3ChatLiveNames.display("u42").zh == "阿柚")
+    #expect(U3ChatLiveNames.display("u43").zh == "用户")
     U3ChatLiveNames.clear()
 }
 
@@ -653,7 +653,7 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(store.pending.isEmpty)
     #expect(U3ChatLiveNames.localPictures[local] == nil)
     #expect(box.messages.map(\.id) == ["live-40"])
-    #expect(store.picturePaths.map(\.path) == ["live-picture:7:40"])
+    #expect(store.bubbles().map(\.src) == ["live-picture:7:40"])
 }
 
 @MainActor
@@ -800,19 +800,73 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
 }
 
 @MainActor
-@Test func theViewerFollowsAPictureToItsServerID() async {
+@Test func aSentPictureKeepsItsPlaceAndSize() async {
     let data = FakeChatData()
     data.latestPages = [page([])]
     data.attachmentAnswers = [U3ChatLiveSend(clientID: "p3", result: .notConfirmed),
                               U3ChatLiveSend(clientID: nil, result: .sent(U3ChatLiveMessage(id: 40, sender: me, body: .picture, sentAt: nil)))]
-    let (store, _) = await openStore(data)
+    let (store, box) = await openStore(data)
     _ = await store.sendPicture()
     let local = store.pending[0].localID
-    #expect(store.picturePaths.map(\.id) == [local])
+    U3ChatLiveNames.aspects[U3ChatLive.localPicturePath(local)] = 0.75
+    #expect(box.messages.map(\.src) == [U3ChatLive.localPicturePath(local)])
     await store.retry(local)
-    #expect(store.picturePaths.map(\.id) == ["live-40"])
-    #expect(store.pictureID(following: local) == "live-40")
-    #expect(store.pictureID(following: "live-7") == "live-7")
+    // The open viewer counts by place, so the picture stays the same one under its server path.
+    #expect(box.messages.map(\.src) == ["live-picture:7:40"])
+    #expect(U3ChatLiveNames.aspects["live-picture:7:40"] == 0.75)
+}
+
+// MARK: - The approved pages with a real conversation
+
+@MainActor
+@Test func aRealGroupTakesNothingFromTheSampleRooms() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "夜跑搭子", peerID: nil, muted: false)
+    data.latestPages = [page([text(1, "hi")])]
+    let store = U3ChatLiveStore(conversationID: 7, data: data, kind: .group)
+    let box = L06ChatBox(kind: .room, state: "normal", live: true)
+    #expect(box.phase == "loading")
+    #expect(box.roomName.zh == "群聊")
+    store.attach(box)
+    await store.open()
+    #expect(box.roomName.zh == "夜跑搭子")
+    #expect(box.channelName.zh == "夜跑搭子")
+    #expect(box.notice == nil)
+    #expect(box.members.isEmpty)
+    #expect(box.club == nil)
+    #expect(box.roomOwner == false)
+    #expect(box.roomReadonly == false)
+    #expect(box.role("u42") == "member")
+    #expect(box.role("me") == "member")
+}
+
+@MainActor
+@Test func aSampleRoomStaysAsDrawn() {
+    let box = L06ChatBox(kind: .room, state: "normal")
+    #expect(box.phase == "normal")
+    #expect(box.roomName.zh == "外滩夜行俱乐部")
+    #expect(box.role("host") == "owner")
+}
+
+@MainActor
+@Test func theListSaysWhichLookAChatOpensIn() {
+    #expect(U3ChatLiveKind(param: "group") == .group)
+    #expect(U3ChatLiveKind(param: "direct") == .direct)
+    #expect(U3ChatLiveKind(param: nil) == nil)
+    #expect(U3ChatLiveKind(param: "club") == nil)
+    let route = L06Route(pageID: "im-chat", state: "normal", params: ["conversation": "7"])
+    #expect(U3ChatLiveStore(route: route, kind: .group, data: FakeChatData()).kind == .group)
+    #expect(U3ChatLiveStore(route: L06Route(pageID: "im-chat", state: "normal", params: [:]), data: FakeChatData()).isOn == false)
+}
+
+@MainActor
+@Test func onlyThePollLineCountsAsAPoll() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "hi"), U3ChatLiveMessage(id: 2, sender: peer, body: .poll(question: "?"), sentAt: nil)])]
+    let (store, _) = await openStore(data, kind: .group)
+    #expect(store.isPoll("live-2"))
+    #expect(!store.isPoll("live-1"))
+    #expect(!store.isPoll("live-local-1"))
 }
 
 // MARK: - Review of e755bdd19 (ui-3, 12-22)
