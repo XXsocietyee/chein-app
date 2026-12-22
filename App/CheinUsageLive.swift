@@ -7,7 +7,8 @@ import QuestifyCore
 
 extension AppSession {
     /// Records a moment for the signed-in account, only while the privacy agreement stands accepted.
-    func recordUsage(_ moment: UsageMoment) {
+    /// True when the moment's events are in the queue (see `UsageMomentRecorder.record`).
+    @discardableResult func recordUsage(_ moment: UsageMoment) -> Bool {
         UsageRecorderCache.recorder(for: self).record(moment)
     }
 }

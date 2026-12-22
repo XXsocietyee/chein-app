@@ -70,6 +70,25 @@ import XCTest
         XCTAssertEqual(base.notes, [.left])
     }
 
+    /// Owner 12-22: with no run id the usage event is the whole report. STUCK is held for older servers, so it is not
+    /// 已收到; a queued choice is.
+    func testStuckWithoutARunIsNotReceived() {
+        final class Memory: AnalyticsQueueStoring {
+            var queue: [AnalyticsQueuedEvent] = []
+            func load(accountID: Int) -> [AnalyticsQueuedEvent]? { queue }
+            func save(_ queue: [AnalyticsQueuedEvent], accountID: Int) -> Bool { self.queue = queue; return true }
+        }
+        let memory = Memory()
+        let client = AnalyticsEventClient(accountID: 7, store: memory, isCurrent: { true }, post: { _ in false })
+        let recorder = UsageMomentRecorder(consented: { true }, client: { client })
+        let noRun = PlayFeedbackContext(topicID: "9", chapterID: "2", nodeID: "3", runID: nil, surface: .chapterEnd)
+        XCTAssertEqual(L19GamesLive.reportWithoutRun(noRun, choice: .stuck) { recorder.record($0) }, .failed(""))
+        XCTAssertTrue(memory.queue.isEmpty)
+        XCTAssertEqual(L19GamesLive.reportWithoutRun(noRun, choice: .notFound) { recorder.record($0) }, .received)
+        XCTAssertEqual(memory.queue.count, 1)
+        XCTAssertEqual(L19GamesLive.reportWithoutRun(noRun, choice: .notFound) { _ in false }, .failed(""), "not queued is not received")
+    }
+
     func testLessonMapping() {
         let grid = DailyGrid(text: "", cells: [.hit, .miss], streak: 2)
         let result = DailyAnswerResult(correct: true, correctOptionID: "b", teaseTopicID: 12, grid: grid)

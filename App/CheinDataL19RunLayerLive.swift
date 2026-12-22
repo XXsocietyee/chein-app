@@ -12,7 +12,8 @@ extension L19GamesLive {
     // MARK: Clocks and festival (r17-L16)
 
     func l19Extras(scope: L19PlayScope) async -> L19PlayExtras? {
-        guard let session, let runtime = session.playExperience(for: Self.core(scope)),
+        // 1.0: festival overlay and progress clocks are not served (CheinUnservedFeature.playExtras), as in PlayRetentionLayer.
+        guard CheinUnservedFeature.playExtras.isShown, let session, let runtime = session.playExperience(for: Self.core(scope)),
               let topicID = runtime.snapshot?.result.topicID, topicID > 0 else { return nil }
         var activityID: Int?
         if case .activity(let id) = scope { activityID = id }
@@ -68,9 +69,7 @@ extension L19GamesLive {
               let picked = PlayReportChoice(rawValue: choice.rawValue) else { return .failed("") }
         let context = Self.feedbackContext(runtime, scope: scope, stationID: stationID)
         guard let runID = context.runID, let draft = PlayFeedbackLoop.feedbackDraft(context, choice: picked, note: "") else {
-            guard let event = PlayFeedbackLoop.issueEvent(context, choice: picked) else { return .failed("") }
-            session.recordUsage(.playFeedback(event))
-            return .received
+            return Self.reportWithoutRun(context, choice: picked) { session.recordUsage($0) }
         }
         guard let source = runFeedbackSource(), let token = session.token, AuthRequestBuilder.isValidToken(token) else { return .failed("") }
         if let earlier = pendingFeedback[runID] {
@@ -90,6 +89,14 @@ extension L19GamesLive {
             pendingFeedback[runID] = nil
             return .failed("")
         }
+    }
+
+    /// No run id yet (nothing arrived): the usage event is the whole report, so it counts only when it was queued.
+    /// A held value (STUCK on an older server), no consent or a full queue is a failure, never a false 已收到.
+    static func reportWithoutRun(_ context: PlayFeedbackContext, choice: PlayReportChoice,
+                                 record: (UsageMoment) -> Bool) -> L19IssueOutcome {
+        guard let event = PlayFeedbackLoop.issueEvent(context, choice: choice), record(.playFeedback(event)) else { return .failed("") }
+        return .received
     }
 
     private func settle(_ envelope: JourneyEnvelope, runID: String) -> L19IssueOutcome {

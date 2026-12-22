@@ -119,6 +119,16 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         // r17-L22 feedback loop (`PlayFeedbackLoop`): stage_issue_report, play_start and route_finish are already in
         // `allowedEvents`; these five are not on the server list yet and wait the same way.
         "route_survey", "play_hide", "verdict_wait", "flow_dead_end", "client_error"]
+    /// Values the server list does not take yet inside an event it does take. The master / r16-z25 servers accept
+    /// `stage_issue_report.issueKind` ALT_MATERIAL, NOT_FOUND, UNREADABLE and LOGIC_ERROR only; STUCK is new in r17 and an
+    /// older server refuses the whole batch for it. `track` refuses these the same way as `awaitingServerEvents`; move
+    /// a value out together with that server list.
+    public static let awaitingServerValues: [String: [String: Set<String>]] = ["stage_issue_report": ["issueKind": ["STUCK"]]]
+
+    static func awaitsServer(_ eventName: String, _ properties: [String: PlayWireValue]) -> Bool {
+        guard let held = awaitingServerValues[eventName] else { return false }
+        return held.contains { key, values in properties[key]?.text.map(values.contains) ?? false }
+    }
     /// The server refuses a batch holding an event older than 14 days; one day of margin.
     static let maxAge: TimeInterval = 13 * 24 * 60 * 60
 
@@ -202,7 +212,7 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         // The server ties these two to a registration of the same activity or topic and refuses the batch otherwise.
         if ["signup_submit", "payment_success"].contains(eventName),
            bizID == nil || (properties["registrationId"]?.integer ?? 0) <= 0 { return false }
-        guard Self.allowedEvents.contains(eventName), !droppedEvents.contains(eventName), isCurrent(),
+        guard Self.allowedEvents.contains(eventName), !Self.awaitsServer(eventName, properties), !droppedEvents.contains(eventName), isCurrent(),
               mayTrack(), var queue = store.load(accountID: accountID).map(pruned),
               queue.count < Self.maxQueue else { return false }
         sequence += 1

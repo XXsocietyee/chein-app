@@ -168,25 +168,32 @@ public struct UsageEvent: Equatable, Sendable {
         self.consented = consented; self.client = client; self.defaults = defaults
     }
 
-    public func record(_ moment: UsageMoment) {
-        guard consented(), let client = client() else { return }
+    /// True when every event of the moment is in the queue (or, for a once-only event, was already sent).
+    @discardableResult public func record(_ moment: UsageMoment) -> Bool {
+        guard consented(), let client = client() else { return false }
+        var queued = true
         for event in moment.events {
             switch event.once {
             case nil:
-                send(event, client, key: event.key)
+                if !send(event, client, key: event.key) { queued = false }
             case .launch(let key)?:
                 let scoped = "\(client.accountID):\(key)"
-                if !launchKeys.contains(scoped), send(event, client) { launchKeys.insert(scoped) }
+                if !launchKeys.contains(scoped) {
+                    if send(event, client) { launchKeys.insert(scoped) } else { queued = false }
+                }
             case .account(let key)?:
                 // The server refuses a repeated key whose time or session differs, with its whole batch, so the
                 // repeat is stopped here and never sent.
                 let store = "\(Self.storePrefix):\(client.accountID)"
                 let sent = defaults.stringArray(forKey: store) ?? []
-                if !sent.contains(key), send(event, client, key: "ios_\(key)") {
-                    defaults.set(Array((sent + [key]).suffix(Self.storeLimit)), forKey: store)
+                if !sent.contains(key) {
+                    if send(event, client, key: "ios_\(key)") {
+                        defaults.set(Array((sent + [key]).suffix(Self.storeLimit)), forKey: store)
+                    } else { queued = false }
                 }
             }
         }
+        return queued
     }
 
     @discardableResult private func send(_ event: UsageEvent, _ client: AnalyticsEventClient, key: String? = nil) -> Bool {

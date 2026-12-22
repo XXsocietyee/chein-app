@@ -287,8 +287,7 @@ struct L19LiveStopSheet: View {
             L19Banner(text: L19LiveCopy.offline.text(lang), icon: "wifi.slash")
                 .accessibilityIdentifier("play.live.offlineStop")
         } else if !canSubmit {
-            L19Banner(text: (model.livePlay?.offline == true ? L19RunCopy.offline : L19LiveCopy.readOnly).text(lang), tone: CheinColor.textSecondary,
-                      icon: model.livePlay?.offline == true ? "wifi.slash" : "eye")
+            L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
         } else if station.task == .arrive || (station.needsArrival && !station.arrived) {
             arrival(station)
         } else if station.task == .scan {

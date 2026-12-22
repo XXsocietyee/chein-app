@@ -92,6 +92,27 @@ final class PlayFeedbackLoopTests: XCTestCase {
         }
     }
 
+    /// Owner 12-22: the master / r16-z25 servers take four issueKinds; STUCK (r17 only) would refuse the whole batch.
+    @MainActor func testStuckIssueReportIsHeldUntilTheServerListTakesIt() throws {
+        final class Memory: AnalyticsQueueStoring {
+            var queue: [AnalyticsQueuedEvent] = []
+            func load(accountID: Int) -> [AnalyticsQueuedEvent]? { queue }
+            func save(_ queue: [AnalyticsQueuedEvent], accountID: Int) -> Bool { self.queue = queue; return true }
+        }
+        let memory = Memory()
+        let client = AnalyticsEventClient(accountID: 7, store: memory, isCurrent: { true }, post: { _ in false })
+        let recorder = UsageMomentRecorder(consented: { true }, client: { client })
+        let stuck = try XCTUnwrap(PlayFeedbackLoop.issueEvent(ctx, choice: .stuck))
+        XCTAssertFalse(recorder.record(.playFeedback(stuck)))
+        XCTAssertTrue(memory.queue.isEmpty)
+        for choice in [PlayReportChoice.notFound, .altMaterial, .logicError] {
+            let event = try XCTUnwrap(PlayFeedbackLoop.issueEvent(ctx, choice: choice))
+            XCTAssertTrue(recorder.record(.playFeedback(event)), choice.rawValue)
+        }
+        XCTAssertEqual(memory.queue.count, 3)
+        XCTAssertEqual(AnalyticsEventClient.awaitingServerValues, ["stage_issue_report": ["issueKind": ["STUCK"]]])
+    }
+
     func testContextDropsNonIDs() {
         let bad = PlayFeedbackContext(topicID: "13800138000abc", chapterID: "0", nodeID: "-1", runID: "")
         XCTAssertNil(bad.topicID); XCTAssertNil(bad.chapterID); XCTAssertNil(bad.nodeID); XCTAssertNil(bad.runID)
