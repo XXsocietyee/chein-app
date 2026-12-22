@@ -54,6 +54,20 @@ struct L09DirInvite: Identifiable {
     }
 }
 
+extension L09DirInvite {
+    /// The sheet's rows as invitation-book entries (reply window from the recruiting deadline, not tracked here).
+    var bookEntry: L09MerchantInvite {
+        let state: L09MerchantInvite.Status = switch status {
+        case .invited: .pending
+        case .declined: .declined
+        case .expired: .expired
+        case .accepted: .accepted
+        }
+        return L09MerchantInvite(id: id, merchantID: shop.zh, stopID: id, status: state,
+                                 sentAt: .distantPast, replyBy: .distantFuture)
+    }
+}
+
 enum L09DirMerchantFixture {
     static let deadline = CheinCopy(zh: "8月30日", en: "Aug 30")
 
@@ -126,6 +140,8 @@ struct L09DirMerchantsSheet: View {
     @State private var withdrawn: Set<String> = []
     @State private var asking: L09DirInvite?
     @State private var confirmWithdraw = false
+    /// O10: withdrawals go through the invitation rules and land in the 邀请记录 audit trail.
+    @State private var book = L09InviteBook(invites: L09DirMerchantFixture.invites.map(\.bookEntry))
 
     private var stops: [L09DirStop] { L09DirMerchantFixture.stops }
     private var takenCount: Int { stops.filter { $0.taken == .taken }.count + (applied ? 1 : 0) }
@@ -159,6 +175,14 @@ struct L09DirMerchantsSheet: View {
                         ForEach(L09DirMerchantFixture.invites) { invite in inviteRow(invite) }
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    if !book.audit.isEmpty {
+                        label(CheinCopy(zh: "邀请记录", en: "Invitation log"))
+                        card {
+                            ForEach(Array(book.audit.reversed().enumerated()), id: \.offset) { index, entry in
+                                auditRow(entry, first: index == 0)
+                            }
+                        }
+                    }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -191,8 +215,14 @@ struct L09DirMerchantsSheet: View {
                     cancelTitle: CheinCopy(zh: "再想想", en: "Not now"),
                     onConfirm: {
                         confirmWithdraw = false
-                        withdrawn.insert(invite.id)
-                        office.report(CheinCopy(zh: "已撤回邀约", en: "Invitation withdrawn"), .success)
+                        // The desk is only reachable with a director grant; the sample console is the owner's.
+                        switch book.revoke(invite.id, by: "director", grants: [.owner], at: Date()) {
+                        case .success:
+                            withdrawn.insert(invite.id)
+                            office.report(CheinCopy(zh: "已撤回邀约", en: "Invitation withdrawn"), .success)
+                        case .failure:
+                            office.report(CheinCopy(zh: "对方已回复，不能撤回", en: "Already answered — can't withdraw"), .error)
+                        }
                     }
                 )
             }
@@ -270,6 +300,19 @@ struct L09DirMerchantsSheet: View {
         .overlay(alignment: .top) {
             if !first { Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, CheinSpace.side) }
         }
+    }
+
+    private func auditRow(_ entry: L09InviteAudit, first: Bool) -> some View {
+        let shop = L09DirMerchantFixture.invites.first { $0.id == entry.inviteID }?.shop ?? CheinCopy(zh: "商家", en: "Merchant")
+        let time = entry.at.formatted(date: .omitted, time: .shortened)
+        let who: CheinCopy = switch entry.actor {
+        case .director: CheinCopy(zh: "你", en: "You")
+        case .merchant: shop
+        case .system: CheinCopy(zh: "系统", en: "System")
+        }
+        return row(title: CheinCopy(zh: "\(entry.action.copy.zh) · \(shop.zh)", en: "\(entry.action.copy.en) · \(shop.en)"),
+                   detail: CheinCopy(zh: "\(who.zh) · \(time)", en: "\(who.en) · \(time)"), first: first) { EmptyView() }
+            .accessibilityElement(children: .combine)
     }
 
     private func inviteRow(_ invite: L09DirInvite) -> some View {

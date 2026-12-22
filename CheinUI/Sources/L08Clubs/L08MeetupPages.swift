@@ -892,6 +892,9 @@ struct MeetupCheckinPage: View {
     @State private var scanning = false
     @State private var stamped = false
     @State private var scanUnsupported = false
+    /// O10: one check-in per session, one stamp per check-in (`L08ArrivalLedger`, `L08StampBook`).
+    @State private var ledger = L08ArrivalLedger()
+    @State private var stamps = L08StampBook()
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var current: String { shown.isEmpty ? state : shown }
@@ -911,7 +914,7 @@ struct MeetupCheckinPage: View {
             #if os(iOS)
             .fullScreenCover(isPresented: $scanning) {
                 L08ScanCover(title: CheinCopy(zh: "扫描现场签到码", en: "Scan the on-site code"),
-                             onCode: { _ in finishScan() },
+                             onCode: { code in finishScan(code: code) },
                              onClose: { scanning = false })
             }
             .fullScreenCover(isPresented: $stamped) { stampCover }
@@ -1102,14 +1105,34 @@ struct MeetupCheckinPage: View {
             scanning = true
         } else {
             // Review host on the simulator has no scanner: show the result the scan leads to.
-            stamped = true
+            finishScan(code: nil)
         }
     }
 
-    private func finishScan() {
+    /// The sample attempt for the shown state: the prototype's 200 m ring, 1.2 km when away, check-in open.
+    private func attempt(code: String?) -> L08ArrivalAttempt {
+        let now = Date()
+        return L08ArrivalAttempt(
+            now: now,
+            opensAt: current == "early" ? now.addingTimeInterval(1800) : now.addingTimeInterval(-1800),
+            endsAt: now.addingTimeInterval(7200),
+            registered: true,
+            distance: current == "no-location" ? nil : (near ? 60 : 1200),
+            scannedCode: code
+        )
+    }
+
+    private func finishScan(code: String?) {
         scanning = false
+        let outcome = ledger.checkIn(session: event.id, attempt(code: code))
+        guard stamps.earn(session: event.id, from: outcome) else {
+            // Duplicate, wrong place, wrong code…: the status shows inline, no second stamp.
+            if let next = outcome.pageState { shown = next }
+            session.say(outcome.copy)
+            return
+        }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
+            if code != nil { try? await Task.sleep(for: .milliseconds(450)) }
             stamped = true
         }
     }
