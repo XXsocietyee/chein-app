@@ -98,6 +98,7 @@ const only = arg('--branch');
 if (!only) { const files = [...walk(path.join(ui, LOGIC)), ...walk(path.join(ui, VIEW))].filter(f => f.endsWith('.swift')).map(f => ({ file: 'CheinUI/' + path.relative(ui, f), text: fs.readFileSync(f, 'utf8') })), all = scan(files), let_ = all.filter(h => ALLOW.some(a => a.rule === h.rule && a.file.test(h.file) && a.text === h.text)), hits = all.filter(h => !let_.includes(h)); for (const h of let_) console.log(`  放过 ${h.rule} ${h.file}:${h.line}\t${ALLOW.find(a => a.text === h.text).why}`); for (const r of RULES) report(r.name, r.from, hits.filter(h => h.rule === r.name), files.length + ' 个文件'); }
 try {
   const ref = only ?? 'HEAD', name = only ?? git('rev-parse', '--abbrev-ref', 'HEAD'), changed = changedBy(ref), hits = strangers(name, changed), b = briefs()[name.replace(/^origin\//, '')];
+  if (only && !changed.length) { console.log(`未到\t${name} 改了哪些文件\t[第二节]\t没有比集成分支多的提交（已经合进去了，或者还没写），没东西可查`); process.exit(0); }
   for (const r of ['共用文件被改', '别人目录被改']) report(r, '第二节「其他文件一律不动」', hits.filter(h => h.rule === r), `${name} 改了 ${changed.length} 个文件${b ? '，按 ' + b.brief : r === '别人目录被改' ? '，没有对应的任务书，这条没查' : ''}`);
 } catch (e) { console.log(`未到\t共用文件、别人目录有没有被改\t[第二节]\t取不到 ${INTEG}，先 git fetch`); }
 process.exitCode = bad ? 1 : 0;
