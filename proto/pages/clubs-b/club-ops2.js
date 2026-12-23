@@ -57,16 +57,16 @@
       const head = B.pt('活动运营');
       if (state === 'loading') return head + B.loading('正在加载活动运营');
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能运营活动', detail: '当前角色没有活动运营或本场核销权限' });
+      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能运营活动', detail: '' });
       if (state === 'error') return head + ui.error({ title: '活动运营暂时不可用', detail: '活动权限暂时不可用，请稍后重试', label: '重新加载' });
       if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
-      if (state === 'empty') return head + ui.empty({ icon: 'calendar', title: '暂无可开场的主题', detail: '先发布或承接一个主题，再来排场次', action: { label: '发布主题', on: { push: 'publish-topic' } } });
+      if (state === 'empty') return head + ui.empty({ icon: 'calendar', title: '暂无可开场的主题', action: { label: '发布主题', on: { push: 'publish-topic' } } });
       const withActivity = state !== 'hub' && state !== 'editing' && state !== 'series-error' && state !== 'topics-error';
       const editing = state === 'editing' ? (EO.editing || 's1') : null;
       let html = head;
       if (withActivity) {
         let cancelRow;
-        if (state === 'cancelled') cancelRow = `<div class="clubs-b-row static"><div class="tx"><b>本场已取消</b><span>原因：讲解员临时生病</span><span>退款任务已受理；通知已进入队列</span></div><span class="v danger">本场已取消</span></div>`;
+        if (state === 'cancelled') cancelRow = `<div class="clubs-b-row static"><div class="tx"><b>本场已取消</b><span>讲解员临时生病 · 退款已受理</span></div><span class="clubs-b-badge danger">已取消</span></div>`;
         else if (state === 'cancel-failed') cancelRow = `<div style="padding:4px 0 14px">${B.inlineErr({ title: '本场取消未完成', sub: '取消失败，请稍后重试' })}<div class="pad" style="margin-top:10px"><button class="btn danger" data-sheet="cancel">重试取消本场</button></div></div>`;
         else if (state === 'cancel-readback') cancelRow = `<div style="padding:4px 0 14px">${B.inlineErr({ title: '本场取消未完成', sub: '取消状态刷新失败，请重试' })}<div class="pad" style="margin-top:10px"><button class="btn secondary"${B.cb('eoReadback')}>刷新</button></div></div>`;
         else cancelRow = B.row({ title: '取消本场', on: { sheet: 'cancel' }, danger: true });
@@ -76,17 +76,17 @@
         const total = EO.roster.registered.length + EO.roster.arrived.length + EO.roster.noShow.length;
         let rosterBody;
         if (state === 'roster-error') rosterBody = B.inlineErr({ title: '名册加载失败', sub: '网络异常，请重试', action: '重试', on: { state: 'normal' } });
-        else if (!list.length) rosterBody = `<div class="clubs-b-card" style="padding:22px;text-align:center"><span class="small muted">这一段暂时没有成员</span></div>`;
-        else rosterBody = `<div class="clubs-b-card" id="clubs-b-roster">${list.map((m) => `<div class="clubs-b-member clubs-b-ins" data-mid="${m.id}">${B.mark(m.name)}<div class="tx"><b>${esc(m.name)}</b><span>${esc(EO.tab === 'waitlist' ? m.state : m.phone || '未留号码')}</span></div>${m.phone ? `<button class="clubs-b-call"${B.at({ asheet: B.phoneSheet(m.name, m.phone) })} aria-label="拨打 ${esc(m.name)} 的电话">${I('handset', 17)}</button>` : ''}${EO.tab !== 'waitlist' ? `<button class="clubs-b-mini${EO.tab === 'arrived' ? '' : ' pri'}"${B.cb('eoMark', m.id)}${state === 'cancelled' ? ' disabled' : ''}>${EO.tab === 'arrived' ? '更正未到' : '标记到场'}</button>` : ''}</div>`).join('')}</div>`;
+        else if (!list.length) rosterBody = `<div class="clubs-b-card" style="padding:22px;text-align:center"><span class="small muted">暂无成员</span></div>`;
+        else rosterBody = `<div class="clubs-b-card" id="clubs-b-roster">${list.map((m) => `<div class="clubs-b-member clubs-b-ins" data-mid="${m.id}">${B.mark(m.name)}<div class="tx" role="button" style="cursor:pointer"${B.at({ push: 'club-customer-detail', params: { memberId: m.id } })}><b>${esc(m.name)}</b><span>${esc(EO.tab === 'waitlist' ? m.state : m.phone || '未留号码')}</span></div>${m.phone ? `<button class="clubs-b-call"${B.at({ asheet: B.phoneSheet(m.name, m.phone) })} aria-label="拨打 ${esc(m.name)} 的电话">${I('handset', 17)}</button>` : ''}${EO.tab !== 'waitlist' ? `<button class="clubs-b-mini${EO.tab === 'arrived' ? '' : ' pri'}"${B.cb('eoMark', m.id)}${state === 'cancelled' ? ' disabled' : ''}>${EO.tab === 'arrived' ? '更正未到' : '标记到场'}</button>` : ''}</div>`).join('')}</div>`;
         html += `${B.sec(`本场名册${state === 'roster-error' ? '' : ` · ${total} 人`}`, '<button class="link" data-push="club-customers">全部客户 ' + B.chev() + '</button>')}
-          <div class="clubs-b-note warn" style="margin:-2px 16px 10px">签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30</div>
-          <div class="chips" role="tablist" style="margin-bottom:10px">${ROSTER_TABS.map(([k, l]) => `<button class="${EO.tab === k ? 'sel' : ''}" role="tab" aria-selected="${EO.tab === k}"${B.cb('eoTab', k)}>${l}${EO.roster[k].length ? ' ' + EO.roster[k].length : ''}</button>`).join('')}</div>${rosterBody}`;
+          <div class="seg cyt cyt-segmented" role="tablist" data-seg style="margin-bottom:12px"><span class="thumb"></span>${ROSTER_TABS.map(([k, l], i) => `<button class="${EO.tab === k ? 'sel' : ''}" role="tab" data-p="${i}" aria-selected="${EO.tab === k}"${B.cb('eoTab', k)}>${l}${EO.roster[k].length ? ' ' + EO.roster[k].length : ''}</button>`).join('')}</div>${rosterBody}
+          <div class="clubs-b-note">${P.lang && P.lang() === 'en' ? 'Correctable until Dec 15 22:30' : '可更正至 12月15日 22:30'} <button class="link small" style="vertical-align:middle"${B.at({ dialog: { title: '签到更正', msg: '活动开始至结束后 48 小时内可更正。本场：12月13日 19:30 – 12月15日 22:30', ok: '知道了' } })} aria-label="规则">${I('info', 14)}</button></div>`;
       }
       // date list (series)
       let series;
       if (state === 'series-error') series = B.inlineErr({ title: '系列列表加载失败', sub: '系列列表加载失败', action: '重试', on: { state: 'hub' } });
       else series = SERIES.map((s) => `${B.row({ title: s.title, sub: '候补' + (s.waitlist ? '开启' : '关闭'), value: editing === s.id ? '编辑中' : '编辑未来场次', tone: editing === s.id ? 'ok' : '', raw: B.cb('eoEdit', s.id) })}
-          <div class="clubs-b-sub" role="button" tabindex="0"${B.cb('eoExpand', s.id)} aria-label="${EO.expanded === s.id ? '收起日期清单' : '展开日期清单'}"><span style="flex:1">日期清单（含已过去与已取消的场次）</span>${I('down', 14).replace('<svg', `<svg style="transition:transform .3s var(--spring);transform:rotate(${EO.expanded === s.id ? 180 : 0}deg)"`)}</div>
+          <div class="clubs-b-sub" role="button" tabindex="0"${B.cb('eoExpand', s.id)} aria-label="${EO.expanded === s.id ? '收起日期清单' : '展开日期清单'}"><span style="flex:1">全部日期</span>${I('down', 14).replace('<svg', `<svg style="transition:transform .3s var(--spring);transform:rotate(${EO.expanded === s.id ? 180 : 0}deg)"`)}</div>
           ${EO.expanded === s.id ? `<div class="clubs-b-occ clubs-b-ins">${s.occ.map(([d, m, b, c]) => `<div role="button" tabindex="0" data-toast="${esc(d)} · ${esc(b)}"><div><b>${esc(d)}</b><span>${esc(m)}</span></div><span class="clubs-b-badge ${c}">${esc(b)}</span></div>`).join('')}</div>` : ''}`).join('');
       html += `${B.sec('日期清单')}<div class="clubs-b-card">${state === 'series-error' ? `<div style="padding-bottom:12px">${series}</div>` : series}${B.row({ title: '添加日期', raw: B.cb('eoNew'), right: I('plus', 18), chev: false })}</div>`;
       // form
@@ -97,7 +97,7 @@
       form += `<label class="clubs-b-field-l">主题<i>*</i></label>${editing ? `<div class="clubs-b-picker locked">${esc(t.name)}<small>已锁定</small></div>` : `<button class="clubs-b-picker" data-sheet="topic">${esc(t.name)} · ${t.range} · ${t.src}${I('chev', 14)}</button>`}
         <div class="clubs-b-note">${esc(t.facts)}</div>${t.pay ? `<div class="clubs-b-note warn">${esc(t.pay)}</div>` : ''}
         <label class="clubs-b-field-l">重复方式<i>*</i></label>
-        <div class="pad"><div class="seg" data-seg style="margin:0"><span class="thumb"></span>${REC.map(([k, l]) => `<button class="${EO.rec === k ? 'sel' : ''}"${B.cb('eoRec', k)} aria-pressed="${EO.rec === k}">${l}</button>`).join('')}</div></div>`;
+        <div><div class="seg cyt cyt-segmented" data-seg><span class="thumb"></span>${REC.map(([k, l]) => `<button class="${EO.rec === k ? 'sel' : ''}"${B.cb('eoRec', k)} aria-pressed="${EO.rec === k}">${l}</button>`).join('')}</div></div>`;
       if (EO.rec !== 'CUSTOM_DATES') form += `<label class="clubs-b-field-l">首次日期<i>*</i></label><button class="clubs-b-picker"${B.cb('eoPickDate', -1)}>${EO.startDate}${I('chev', 14)}</button>`;
       if (EO.rec === 'WEEKLY') form += `<label class="clubs-b-field-l">场次数<i>*</i></label><div class="row pad"><input class="clubs-b-input" id="clubs-b-eo-count" style="margin:0;flex:1" inputmode="numeric" value="${esc(EO.count)}" placeholder="1–64" aria-label="场次数"><div class="stepper"><button${B.cb('eoCount', -1)} aria-label="减少">−</button><button${B.cb('eoCount', 1)} aria-label="增加">+</button></div></div>`;
       if (EO.rec === 'CUSTOM_DATES') form += `<label class="clubs-b-field-l">日期清单<i>*</i></label><div class="gap8">${EO.customDates.map((d, i) => `<div class="row pad clubs-b-ins"><button class="clubs-b-picker" style="margin:0;flex:1"${B.cb('eoPickDate', i)}>${d}${I('chev', 14)}</button><button class="clubs-b-mini danger"${EO.customDates.length <= 1 ? ' disabled' : ''}${B.cb('eoRemoveDate', i)} aria-label="移除 ${d}">移除</button></div>`).join('')}</div><div class="pad" style="margin-top:8px"><button class="btn secondary small"${B.cb('eoAddDate')}>${I('plus', 14)}添加日期</button></div>`;
@@ -196,31 +196,31 @@
       const head = B.pt(title);
       if (state === 'loading') return head + B.loading('正在加载治理记录');
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能管理成员', detail: '仅主理人与管理员可进行成员治理' });
+      if (state === 'no-permission') return head + ui.noPermission({ title: '仅主理人与管理员可用', detail: '' });
       if (state === 'error') return head + ui.error({ title: '治理功能暂时不可用', detail: '治理权限暂时不可用', label: '重新加载' });
       if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
-      if (state === 'empty') return head + ui.empty({ icon: 'people', title: '暂无可治理成员', detail: '俱乐部有成员加入后，可以在这里处理封禁与转让' });
-      const cases = `${B.sec('我的平台工单')}${GV.cases.length ? `<div class="clubs-b-card">${GV.cases.map((c) => `<div class="clubs-b-row" style="align-items:flex-start" role="button" tabindex="0" data-toast="${esc(c.type)} · ${ST[c.status][0]}"><div class="tx"><b>${esc(c.type)}</b><span>${esc(c.reason)}</span><span>提交于 ${esc(c.at)}</span>${c.decision ? `<span>平台说明：${esc(c.decision)}</span>` : ''}</div><span class="v ${ST[c.status][1]}" style="padding-top:12px">${ST[c.status][0]}</span></div>`).join('')}</div>` : '<div class="clubs-b-card" style="padding:20px;text-align:center"><span class="small muted">暂无已提交工单</span></div>'}`;
+      if (state === 'empty') return head + ui.empty({ icon: 'people', title: '暂无可治理成员' });
+      const cases = `${B.sec('我的平台工单')}${GV.cases.length ? `<div class="clubs-b-card">${GV.cases.map((c) => `<div class="clubs-b-row" style="align-items:flex-start" role="button" tabindex="0" data-toast="${esc(c.type)} · ${ST[c.status][0]}"><div class="tx"><b>${esc(c.type)}</b><span>${esc(c.at)} · ${esc(c.decision || c.reason)}</span></div><span class="clubs-b-badge ${ST[c.status][1]}">${ST[c.status][0]}</span></div>`).join('')}</div>` : '<div class="clubs-b-card" style="padding:20px;text-align:center"><span class="small muted">暂无工单</span></div>'}`;
       if (state === 'report') {
-        return `${head}${B.sec('向平台提交治理举报')}<div class="clubs-b-card">${B.row({ title: '举报目标', sub: '成员「夜猫子」', on: { sheet: 'member' } })}</div>
+        return `${head}${B.sec('举报对象')}<div class="clubs-b-card">${B.row({ title: '举报目标', sub: '成员「夜猫子」', on: { sheet: 'member' } })}</div>
           <div class="clubs-b-cta"><button class="btn primary" data-sheet="report">填写事实并提交平台</button></div>${cases}<div class="spacer"></div>`;
       }
       if (state === 'appeal' || state === 'appeal-none') {
         const body = state === 'appeal-none'
-          ? `<div class="clubs-b-card" style="padding:22px;text-align:center"><b class="small">当前没有可申诉的封禁</b><div class="tiny faint" style="margin-top:4px">仅限期封禁可申诉</div></div>`
-          : `<div class="clubs-b-card">${B.row({ title: '封禁中的这条', sub: '俱乐部治理 · 11月20日 · 至 12月20日' })}<div class="pad small faint" style="padding-bottom:12px;margin-top:-6px">封禁原因：活动中多次无故缺席</div></div>
+          ? `<div class="clubs-b-card" style="padding:22px;text-align:center"><b class="small">没有可申诉的封禁</b></div>`
+          : `<div class="clubs-b-card">${B.row({ title: '活动中多次无故缺席', sub: '俱乐部治理 · 11月20日 至 12月20日', right: '<span class="clubs-b-badge danger">封禁中</span>' })}</div>
             <div class="clubs-b-note">申诉通过后解封，需重新入会</div><div class="clubs-b-cta"><button class="btn primary" data-sheet="appeal">填写理由并提交申诉</button></div>`;
-        return `${head}${B.sec('对当前有效封禁提出申诉')}${body}${cases}<div class="spacer"></div>`;
+        return `${head}${B.sec('当前封禁')}${body}${cases}<div class="spacer"></div>`;
       }
       const owner = state !== 'admin';
-      const bans = GV.bans.length ? `<div class="clubs-b-card">${GV.bans.map((b) => `<div class="clubs-b-row static clubs-b-ins" style="align-items:flex-start"><div class="tx"><b>成员「${esc(b.name)}」</b><span>${esc(b.src)} · ${esc(b.at)} · ${esc(P.lang() === 'en' ? b.exp.replace(/^至\s*/, 'until ') : b.exp)}${b.status === 'active' && b.platform ? ' · 仅平台可解封' : ''}</span>${b.note ? `<span>解封说明：${esc(b.note)}</span>` : ''}</div><div style="text-align:right;padding-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="small" style="color:${b.status === 'active' ? 'var(--red)' : 'var(--ink3)'}">${ST[b.status][0]}</span>${b.status === 'active' && b.canUnban ? `<button class="link" style="font-weight:600;color:var(--ink)"${B.cb('gvAskUnban', b.id)}>解封</button>` : ''}</div></div>`).join('')}</div>` : '<div class="clubs-b-card" style="padding:20px;text-align:center"><span class="small muted">暂无治理记录</span></div>';
+      const bans = GV.bans.length ? `<div class="clubs-b-card">${GV.bans.map((b) => `<div class="clubs-b-row static clubs-b-ins" style="align-items:flex-start"><span style="margin-top:12px;flex:0 0 auto">${B.mark(b.name, null, 40)}</span><div class="tx"><b>${esc(b.name)}</b><span>${esc(b.src)} · ${esc(b.at)} · ${esc(P.lang() === 'en' ? b.exp.replace(/^至\s*/, 'until ') : b.exp)}${b.status === 'active' && b.platform ? ' · 仅平台可解封' : ''}</span>${b.note ? `<span>解封说明：${esc(b.note)}</span>` : ''}</div><div style="text-align:right;padding-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="clubs-b-badge ${b.status === 'active' ? 'danger' : ''}">${ST[b.status][0]}</span>${b.status === 'active' && b.canUnban ? `<button class="link" style="font-weight:600;color:var(--ink)"${B.cb('gvAskUnban', b.id)}>解封</button>` : ''}</div></div>`).join('')}</div>` : '<div class="clubs-b-card" style="padding:20px;text-align:center"><span class="small muted">暂无治理记录</span></div>';
       const m = B.members[GV.member];
       return `${head}${B.sec('治理记录')}${bans}
         ${B.sec('对成员执行')}<div class="clubs-b-card">
           ${B.row({ title: '选择成员', value: m ? m.name : '未选择', on: { sheet: 'member' } })}
           ${B.row({ title: '选择期限', value: DUR[GV.dur], on: { sheet: 'dur' } })}
           <div class="clubs-b-row" style="${m ? '' : 'opacity:.45'}"${m ? ' data-sheet="ban"' : ' data-toast="先选择一位成员"'} role="button" tabindex="0" aria-disabled="${!m}"><div class="tx"><b>封禁原因</b></div><span class="v danger">填写原因并封禁</span></div>
-          ${owner ? `<div class="clubs-b-row" data-sheet="transfer" role="button" tabindex="0"><div class="tx"><b>转让主理人</b><span>转让后你将失去主理人权限</span></div><span class="v warn">选择成员</span></div>` : ''}
+          ${owner ? `<div class="clubs-b-row" data-sheet="transfer" role="button" tabindex="0"><div class="tx"><b>转让主理人</b></div><span class="v warn">选择成员</span></div>` : ''}
         </div>
         <div class="clubs-b-sec"><span>平台</span></div><div class="clubs-b-card">${B.row({ title: '向平台举报成员', on: { state: 'report' } })}${B.row({ title: '对封禁提出申诉', on: { state: 'appeal' } })}</div>
         <div class="spacer"></div>`;

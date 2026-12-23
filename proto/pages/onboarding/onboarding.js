@@ -30,6 +30,27 @@
 
   const st = document.createElement('style');
   st.textContent = `
+/* owner-1219f R1 · direction A 朱印: warm paper-black canvas, cinnabar seal, serif moment titles, no step-pill row */
+.screen[data-page^="onb-"]{background:#15110D}
+.onb-full,.screen[data-page^="onb-"] .onb-full{background:#15110D;color:#F2EBDF}
+.screen[data-page^="onb-"] .onb-steps{display:none!important}
+.screen[data-page^="onb-"] .onb-page{background:radial-gradient(120% 60% at 50% 0%,#2A1F17 0%,#15110D 62%)!important;color:#F2EBDF}
+.screen[data-page^="onb-"] .onb-shade{background:linear-gradient(180deg,rgba(21,17,13,.55) 0%,rgba(21,17,13,0) 18%,rgba(21,17,13,0) 42%,rgba(21,17,13,.82) 66%,#15110D 86%)!important}
+.screen[data-page^="onb-"] .onb-acts{background:linear-gradient(rgba(21,17,13,0),#15110D 28%)!important}
+.screen[data-page^="onb-"] .onb-h1,.screen[data-page^="onb-"] .onb-h2{font-family:var(--a1-serif,serif);font-weight:900;letter-spacing:.5px}
+.screen[data-page^="onb-"] .onb-sub{color:#D8CFC2;font-size:17px}
+.screen[data-page^="onb-"] .btn.primary{background:#F2EBDF;color:#15110D}
+.screen[data-page^="onb-"] .btn.secondary{background:rgba(242,235,223,.08);border:0;color:#F2EBDF}
+.screen[data-page^="onb-"] .onb-why .ic.blue{background:rgba(184,40,31,.22);color:#FF6F61}
+.screen[data-page^="onb-"] .onb-why em.rec{background:rgba(184,40,31,.24);color:#FF8A7F}
+.screen[data-page^="onb-"] .onb-why span{font-size:15px;color:#B3A797}
+.screen[data-page^="onb-"] .onb-why b{font-size:17px}
+.screen[data-page^="onb-"] .onb-list{background:#231D17;border-radius:20px}
+.screen[data-page^="onb-"] .onb-prev{background:#1E1813;box-shadow:inset 0 0 0 .5px rgba(242,235,223,.12)}
+.screen[data-page^="onb-"] .onb-loc,.screen[data-page^="onb-"] .onb-city{background:rgba(35,29,23,.72)}
+.screen[data-page^="onb-"] .onb-chips button{background:rgba(242,235,223,.1);color:#F2EBDF}
+.screen[data-page^="onb-"] .onb-chips button.sel,.screen[data-page^="onb-"] .onb-chips button[aria-pressed="true"]{background:#F2EBDF;color:#15110D}
+.onb-acct .onb-acct-badge .ink{background:#B8281F!important;color:#FFF3EA!important;font-family:var(--a1-serif,serif)!important}
 .onb-full{position:absolute;left:0;right:0;top:0;min-height:100%;overflow:hidden;background:#0B0D12;color:#fff}
 .onb-world{position:absolute;inset:0;isolation:isolate;overflow:hidden}
 .onb-mapimg{position:absolute;inset:0;background:center 40%/cover no-repeat;filter:brightness(1.55) contrast(1.12) saturate(.9);z-index:0}
@@ -225,7 +246,7 @@
         <div class="onb-brand onb-rise" style="--i:0">${I('logo', 30)}<b translate="no">城瘾</b><span translate="no">CHEIN</span></div>
         <div class="onb-city onb-rise" style="--i:1">${I('pin', 14)}上海 · 316 格迷雾，一格都还没拨开</div>
         <h1 class="onb-h1 onb-rise" style="--i:2">你的城市，<br>还在雾里。</h1>
-        <p class="onb-sub onb-rise" style="--i:3">出门走走，雾就散了。走到哪里，就在哪里盖下一枚印。</p>
+        <p class="onb-sub onb-rise" style="--i:3">走到哪里，就在哪里盖一枚印。</p>
         <div class="onb-rise" style="--i:4"><button class="btn primary onb-cta" data-push="onb-location">开始</button></div>
         <p class="onb-fine onb-rise" style="--i:5">不用注册，30 秒盖下第一枚印</p>
       </div></div>`,
@@ -267,23 +288,23 @@
       let body;
       if (state === 'loc-allowed') {
         const once = FR.grant === 'once';
-        body = `<h1 class="onb-h2 onb-rise">雾，开始散了</h1><p class="onb-sub onb-rise" style="--i:1">定位已开启。现在，在你站的地方盖下第一枚印。</p>${prev}
+        body = `<h1 class="onb-h2 onb-rise">雾，开始散了</h1><p class="onb-sub onb-rise" style="--i:1">在你站的地方，盖第一枚印。</p>${prev}
           <div class="onb-ok onb-rise" style="--i:2" role="status"><i aria-hidden="true">${I('check', 16)}</i><div>${once ? '已允许 · 仅这一次' : '已允许 · 使用 App 期间'}<small>${once ? '下次打开城瘾时，系统会再问你一次。' : '精确位置已开启，街道会沿着你的脚步亮起来。'}</small></div></div>
           <div class="onb-acts onb-rise" style="--i:3"><button class="btn primary onb-cta" data-push="onb-stamp">盖第一枚印</button></div>`;
       } else if (state === 'loc-reduced') {
-        body = `<h1 class="onb-h2 onb-rise">你开启的是大致位置</h1><p class="onb-sub onb-rise" style="--i:1">没关系，照样能玩。只是有几件事，需要知道你在哪条街上。</p>${prev}
+        body = `<h1 class="onb-h2 onb-rise">你开启的是大致位置</h1><p class="onb-sub onb-rise" style="--i:1">照样能玩，少数玩法要精确位置。</p>${prev}
           <ul class="onb-list onb-rise" style="--i:2">${li(true, '盖下你所在街区的印章')}${li(true, '按街区粗略点亮迷雾')}${li(true, '浏览附近的主题和活动')}${li(false, '沿着你走过的街道点亮迷雾')}${li(false, '到站打卡（要知道你走到了门口）')}</ul>
           <div class="onb-acts onb-rise" style="--i:3"><button class="btn primary onb-cta" data-state="loc-precise">打开精确位置</button><button class="btn secondary" data-push="onb-stamp" data-pstate="stamp-approx">先用大致位置继续</button></div>`;
       } else if (state === 'loc-denied') {
-        body = `<h1 class="onb-h2 onb-rise">不开定位，也能玩</h1><p class="onb-sub onb-rise" style="--i:1">想好了随时可以在「设置 › 城瘾 › 位置」里打开。在那之前：</p>${prev}
+        body = `<h1 class="onb-h2 onb-rise">不开定位，也能玩</h1><p class="onb-sub onb-rise" style="--i:1">随时可在设置里打开。</p>${prev}
           <ul class="onb-list onb-rise" style="--i:2">${li(true, '选一座城市，在地图上自由漫游')}${li(true, '浏览主题、活动和俱乐部')}${li(true, '选你现在所在的区，盖一枚起点印')}${li(false, '边走边点亮迷雾、到站打卡')}</ul>
           <div class="onb-acts onb-rise" style="--i:3"><button class="btn primary onb-cta" data-push="onb-stamp" data-pstate="stamp-manual">选择所在区域</button><button class="btn secondary" data-onb-settings>去设置开启</button></div>`;
       } else {
-        body = `<h1 class="onb-h2 onb-rise">让雾跟着你散开</h1><p class="onb-sub onb-rise" style="--i:1">城瘾用你的位置点亮走过的街道。只在你打开 App 时需要。</p>${prev}
+        body = `<h1 class="onb-h2 onb-rise">让雾跟着你散开</h1><p class="onb-sub onb-rise" style="--i:1">用来点亮你走过的街道。</p>${prev}
           <div class="onb-why onb-rise" style="--i:2">
-            <div><span class="ic blue" aria-hidden="true">${I('pin', 18)}</span><div><b>使用 App 期间<em class="rec">推荐</em></b><span>打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。</span></div></div>
-            <div><span class="ic" aria-hidden="true">${I('route', 18)}</span><div><b>始终<em>可选</em></b><span>只有你打开「后台漫游记录」时才会再问。不开，一样能玩。</span></div></div>
-            <div><span class="ic" aria-hidden="true">${I('lock', 18)}</span><div><b>只用来玩</b><span>位置不出售、不做广告。你的足迹默认只有你自己看得到。</span></div></div>
+            <div><span class="ic blue" aria-hidden="true">${I('pin', 18)}</span><div><b>使用 App 期间<em class="rec">推荐</em></b><span>点亮街道、到站盖印</span></div></div>
+            <div><span class="ic" aria-hidden="true">${I('route', 18)}</span><div><b>始终<em>可选</em></b><span>开启后台漫游记录时才问</span></div></div>
+            <div><span class="ic" aria-hidden="true">${I('lock', 18)}</span><div><b>只用来玩</b><span>不出售、不做广告</span></div></div>
           </div>
           <div class="onb-acts onb-rise" style="--i:3"><button class="btn primary onb-cta" data-state="loc-alert">继续</button><button class="btn secondary" data-state="loc-denied">先不开定位</button></div>`;
       }
@@ -312,7 +333,7 @@
           P.nav.setState(FR.precise ? 'loc-allowed' : 'loc-reduced');
           return;
         }
-        if (e.target.closest('[data-onb-settings]')) P.toast('演示：将打开「设置 › 城瘾 › 位置」');
+        if (e.target.closest('[data-onb-settings]')) P.toast('将打开「设置 › 城瘾 › 位置」');
       });
       // after a real grant, move on by itself — the 4th tap is the stamp, not another 继续
       if (ctx.state === 'loc-allowed' && FR.autoNext) {
@@ -360,7 +381,7 @@
               <div class="ft"><span>1 枚印章</span><span>上海 1 / 16 区</span></div>
             </div>
             <h1 class="onb-h2 onb-rise" style="--i:1">第一枚，盖好了。</h1>
-            <p class="onb-sub onb-rise" style="--i:2;margin-bottom:22px">${en() ? `A little of ${P.t ? P.t(d.d) : d.d}'s fog has lifted. Walk a few blocks and whole streets will light up.` : `${esc(d.d)}的雾散开了一小块。出门走几步，整条街都会亮起来。`}</p>
+            <p class="onb-sub onb-rise" style="--i:2;margin-bottom:22px">${en() ? `A little of ${P.t ? P.t(d.d) : d.d}'s fog has lifted.` : `${esc(d.d)}的雾散开了一小块。`}</p>
             <div class="onb-rise" style="--i:3;display:flex;flex-direction:column;gap:10px"><button class="btn primary onb-cta" data-tab="roam" data-onb-finish>去漫游</button><button class="btn secondary" data-push="onb-account">保存到账号</button></div>
             <p class="onb-note onb-rise" style="--i:4">印章先存在这台手机上。稍后注册也可以，换手机不会丢。</p>
           </div></div>`;
@@ -431,15 +452,15 @@
     const d = here(); const n = Math.max(1, P.data.sealCount || 1);
     const label = actionLabel || '保存印章';
     const msg = en()
-      ? `Sign in and we'll ${P.t ? P.t(label) : label} right after. Your stamps and lit streets move to your account, so a new phone won't lose them.`
-      : `登录后，会接着帮你${label}。你的印章和点亮的街道会一起存进账号，换手机也不丢。`;
+      ? `Sign in to ${P.t ? P.t(label) : label}; your stamps move to your account.`
+      : `登录后接着${label}，印章存进账号。`;
     const badge = en() ? `${n} stamp${n > 1 ? 's' : ''} on this phone<br>Not backed up yet` : `这台手机上有 ${n} 枚印章<br>还没有备份`;
     as.innerHTML = `<div class="rv-card onb-acct" role="dialog" aria-modal="true" aria-labelledby="onb-acct-t"><span class="rv-grab"></span>
       <div class="onb-acct-badge"><span class="ink" translate="no" aria-hidden="true">${esc(d.g)}</span><small>${badge}</small></div>
       <b class="rv-t" id="onb-acct-t">保存你的印章</b><p class="rv-p">${esc(msg)}</p>
+      <p class="legal-pin">继续即表示同意城瘾的 <button class="link" data-push="legal">用户协议</button> 和 <button class="link" data-push="legal">隐私政策</button></p>
       <div class="rv-acts"><button class="rv-btn pri" data-onb-acct="apple"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>通过 Apple 继续</button>
-        <button class="rv-btn" data-onb-acct="wechat">微信登录</button><button class="rv-btn" data-onb-acct="phone">手机号登录</button><button class="rv-btn ghost" data-close>以后再说</button></div>
-      <p class="legal">继续即表示同意城瘾的用户协议和隐私政策</p></div>`;
+        <button class="rv-btn sec" data-onb-acct="wechat">微信登录</button><button class="rv-btn sec" data-onb-acct="phone">手机号登录</button><button class="rv-btn sec" data-close>以后再说</button></div></div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => as.classList.add('on'));
     buzz(6);
   };
@@ -464,7 +485,7 @@
     nav: { title: '' },
     // AUDIT-5 P1-19: the normal state is the player moment itself (save your first stamp) and opens straight on the account sheet;
     // the other two triggers stay reachable as a small secondary review row
-    render: () => `<div class="onb-page" style="padding-top:12px;background:none"><h1 class="onb-h2">保存你的印章</h1><p class="onb-sub">印章先存在这台手机上。登录后会存进账号，换手机也不会丢。</p>
+    render: () => `<div class="onb-page" style="padding-top:12px;background:none"><h1 class="onb-h2">保存你的印章</h1><p class="onb-sub">登录后存进账号，换手机不丢。</p>
       <div class="onb-acts" style="position:static;margin:18px 0 0;padding:0;background:none"><button class="btn primary onb-cta" data-onb-demo="save">登录并保存</button><button class="btn secondary" data-back>以后再说</button></div>
       <div class="onb-review"><div class="tiny muted">审阅：其他需要登录的时刻</div><div class="row">${Object.entries(DEMO).filter(([k]) => k !== 'save').map(([k, t]) => `<button class="btn small secondary" data-onb-demo="${k}">${t}</button>`).join('')}</div></div></div>`,
     bind: (root, ctx) => {

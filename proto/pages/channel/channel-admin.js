@@ -32,23 +32,21 @@
       return `${state === 'failed' ? `<div class="banner err">${I('warn', 16)}创建失败：群名称包含敏感词，请修改后重试</div>` : ''}
         <div class="channel-ihead"><span class="big" data-big style="background:${d.color}" ${CH.act('cycleColor')} role="button" aria-label="更换群头像颜色">${esc((d.name || '群').slice(0, 1))}</span></div>
         <div class="channel-colors" role="radiogroup" aria-label="群头像颜色">${COLORS.map((c) => `<button class="${c === d.color ? 'sel' : ''}" data-c="${c}" style="background:${c}" ${CH.act('pickColor', c)} aria-label="颜色 ${c}"></button>`).join('')}</div>
-        <div class="field${state === 'failed' ? ' err' : ''}"><label>群名称</label><input data-cname maxlength="20" placeholder="例如：周末城市漫游小队" value="${esc(d.name || (state === 'failed' ? '免费送票群' : ''))}"><div class="hint"><span data-cerr>${state === 'failed' ? '请换一个群名称' : '2–20 个字'}</span><span data-ccount>${(d.name || '').length}/20</span></div></div>
-        ${ui.group([{ icon: 'people', title: '关联俱乐部', value: (P.data.clubs.find((c) => c.id === d.club) || { name: '不关联' }).name, on: { sheet: 'clubPick' } }, { icon: 'lock', title: '入群需要审核', toggle: d.review }, { icon: 'globe', title: '允许通过链接加入', toggle: d.pub }], '', '关联俱乐部后，俱乐部成员可以在「频道」里直接找到这个群聊。')}
+        ${CH.f.sec(CH.f.input({ attrs: 'data-cname', ph: '例如：周末城市漫游小队', value: d.name || (state === 'failed' ? '免费送票群' : ''), max: 20, label: '群名称' }), { h: '群名称', err: state === 'failed', foot: state === 'failed' ? '请换一个群名称' : '2–20 个字', max: 20, cnt: (d.name || (state === 'failed' ? '免费送票群' : '')).length })}
+        <div style="height:28px"></div>${ui.group([{ icon: 'people', title: '关联俱乐部', value: (P.data.clubs.find((c) => c.id === d.club) || { name: '不关联' }).name, on: { sheet: 'clubPick' } }, { icon: 'lock', title: '入群需要审核', toggle: d.review }, { icon: 'globe', title: '允许通过链接加入', toggle: d.pub }])}
         <div class="group-title">邀请成员 · 已选 <span data-pcount>${d.picks.length}</span></div>
-        ${friends}
-        <div class="cta"><button class="btn primary${busy ? ' busy' : ''}" ${CH.act('createGo')}>${busy ? '' : '创建'}</button></div>`;
+        ${friends}<div style="height:40px"></div>${busy ? '<div class="r3e-busy" aria-live="polite"></div>' : ''}`;
     },
     bind: (root, ctx) => {
       const inp = root.querySelector('[data-cname]');
       if (!inp) return;
       inp.addEventListener('input', () => {
         CH.draft.name = inp.value;
-        root.querySelector('[data-ccount]').textContent = inp.value.length + '/20';
+        CH.f.count(inp);
         root.querySelector('[data-big]').textContent = (inp.value || '群').slice(0, 1);
-        inp.closest('.field').classList.remove('err');
-        root.querySelector('[data-cerr]').textContent = '2–20 个字';
+        CH.f.ok(inp, '2–20 个字');
       });
-      if (ctx.state === 'submitting') setTimeout(() => { if (root.isConnected) CH.acts.createFinish(); }, 1200);
+      if (ctx.state === 'submitting') { const nb = root.querySelector('.nav .side.r button, .nav .side.r .glass-btn'); if (nb) { nb.classList.add('busy'); nb.style.opacity = '.5'; } setTimeout(() => { if (root.isConnected) CH.acts.createFinish(); }, 1200); }
     },
   });
   CH.acts.togglePick = (k) => {
@@ -68,10 +66,10 @@
     const inp = top.querySelector('[data-cname]');
     if (!inp) return;
     const name = inp.value.trim();
-    if (name.length < 2) { inp.closest('.field').classList.add('err'); top.querySelector('[data-cerr]').textContent = '请填写 2–20 个字的群名称'; inp.focus(); P.toast('请先填写群名称'); return; }
+    if (name.length < 2) { CH.f.err(inp, '请填写 2–20 个字的群名称'); inp.focus(); return; }
     if (/免费|送票|代购/.test(name)) { CH.draft.name = name; P.nav.setState('failed'); return; }
     CH.draft.name = name;
-    const btn = top.querySelector('.cta .btn'); btn.classList.add('busy'); btn.textContent = '';
+    const btn = top.querySelector('.nav .side.r button, .nav .side.r .glass-btn'); if (btn) { btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true'); btn.style.opacity = '.5'; }
     setTimeout(() => CH.acts.createFinish(), 1100);
   };
   CH.acts.createFinish = () => {

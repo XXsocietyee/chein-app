@@ -301,7 +301,7 @@ textarea.gameplay-input{height:96px;padding:12px 14px;resize:none}
   /* lane state names (added, not edited in data.js) */
   Object.assign(P.stateNames, {
     intro: '开场', flight: '路线飞行', leg: '章间路段', gate: '章节翻页', hold: '等待放行', journal: '旅程手记', story: '故事', finish: '通关', free: '自由探索',
-    'need-pass': '需通行证', signup: '未报名', 'missing-param': '缺参数', 'not-found': '找不到', photo: '拍照', quiz: '答题', repeat: '重复完成', 'too-far': '距离太远',
+    'need-pass': '需购票', signup: '未报名', 'missing-param': '缺参数', 'not-found': '找不到', photo: '拍照', quiz: '答题', repeat: '重复完成', 'too-far': '距离太远',
     arrived: '已到店', 'receipt-unknown': '结果待确认', 'supply-exited': '门店调整中', catalog: '权益目录', reserve: '预约中', choosing: '选择对局',
     running: '进行中', paused: '已暂停', checkpoint: '到达检查点', detail: '路线详情', book: '图鉴', flip: '出发翻牌', hunting: '寻树中', 'xmas-finale': '圣诞卡', 'map-failed': '地图失败',
     property: '空店', mine: '我的店', other: '别人的店', claim: '圈地', claimed: '已圈下', challenge: '挑战', 'dice-win': '掷赢', 'dice-lose': '掷输', chance: '机会卡', 'my-shops': '我的地盘', rent: '收租明细', season: '赛季目标',

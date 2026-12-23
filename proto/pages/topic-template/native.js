@@ -58,24 +58,15 @@ body .topic-template-xb-chiprow,body .topic-template-tpd-chips,body .topic-templ
 body .topic-template-xb-chiprow::-webkit-scrollbar,body .topic-template-tpd-chips::-webkit-scrollbar,body .topic-template-tpd-cast::-webkit-scrollbar{display:none}
 body .topic-template-xb-chiprow>*,body .topic-template-tpd-chips>*,body .topic-template-tpd-cast>*{flex:0 0 auto;scroll-snap-align:start}
 /* ---------- story character pop-up card ---------- */
-.tt-cpop{position:absolute;inset:0;z-index:66;display:grid;place-items:center;padding:24px}
-.tt-cpop .scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;transition:opacity .3s}
-.tt-cpop.on .scrim{opacity:1}
-.tt-cpop .cd{position:relative;width:100%;max-width:340px;border-radius:32px;overflow:hidden;background:rgba(28,28,30,.9);backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);border:.5px solid rgba(255,255,255,.16);box-shadow:0 30px 80px rgba(0,0,0,.55);transform:scale(.82) translateY(24px);opacity:0;transition:transform .55s cubic-bezier(.34,1.42,.5,1),opacity .25s}
-.tt-cpop.on .cd{transform:none;opacity:1}
-.tt-cpop .ph{height:230px;background:center/cover #222;position:relative}
-.tt-cpop .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(28,28,30,.95))}
-.tt-cpop .x{position:absolute;right:12px;top:12px;z-index:2;width:34px;height:34px;border-radius:16px;border:0;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;display:grid;place-items:center;cursor:pointer}
-.tt-cpop .bd{padding:0 20px 20px;margin-top:-46px;position:relative;z-index:1}
-.tt-cpop .role{display:inline-block;font:600 12px var(--sys);letter-spacing:.06em;padding:3px 9px;border-radius:8px;background:rgba(10,132,255,.22);color:#64A8FF}
-.tt-cpop h3{margin:8px 0 2px;font:700 24px var(--sysd)}
-.tt-cpop .id{color:var(--ink2);font-size:13px}
-.tt-cpop .story{margin:14px 0 0;font-size:15px;line-height:1.55;color:var(--ink)}
-.tt-cpop .quote{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.07);font-size:15px;line-height:1.5;color:var(--ink2);border-left:3px solid #0A84FF}
-.tt-cpop .chs{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
-.tt-cpop .chs span{font:500 12px var(--sys);padding:4px 10px;border-radius:12px;background:rgba(118,118,128,.24)}
-.tt-cpop .acts{display:flex;gap:10px;margin-top:18px}
-@media (prefers-reduced-motion:reduce){.tt-cpop .cd,.tt-cpop .scrim{transition:none}}
+.tt-cpop-sh .ph{height:230px;margin:0 16px;border-radius:24px;background:center/cover #222;position:relative;overflow:hidden}
+.tt-cpop-sh .bd{padding:14px 20px 8px}
+.tt-cpop-sh .role{display:inline-block;font:600 12px var(--sys);letter-spacing:.06em;padding:3px 9px;border-radius:8px;background:rgba(10,132,255,.22);color:#64A8FF}
+.tt-cpop-sh h3{margin:8px 0 2px;font:700 24px var(--sysd)}
+.tt-cpop-sh .id{color:var(--ink2);font-size:13px}
+.tt-cpop-sh .story{margin:14px 0 0;font-size:15px;line-height:1.55;color:var(--ink)}
+.tt-cpop-sh .quote{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.07);font-size:15px;line-height:1.5;color:var(--ink2);border-left:3px solid #0A84FF}
+.tt-cpop-sh .chs{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.tt-cpop-sh .chs span{font:500 12px var(--sys);padding:4px 10px;border-radius:12px;background:rgba(118,118,128,.24)}
 /* ---------- theme entry "welcome" hero ---------- */
 body .tt-wel .kb{filter:saturate(1.05)}
 body .tt-wel::after{background:linear-gradient(180deg,rgba(0,0,0,.35) 0,rgba(0,0,0,.05) 22%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 68%,rgba(0,0,0,.92) 100%)}
@@ -124,27 +115,24 @@ body .tt-wel .tt-wel-cta:active{transform:scale(.96)}
     c3: { role: '邮差', story: '阿福送了一辈子信，每封信的年份都记得。他会在你最迷路的时候出现，递给你下一条线索。', quote: '「这封信，晚到了八十年。」', chapters: ['第二章', '第三章'] },
   };
   tt.charLore = LORE;
-  function openChar(d) {
-    const phone = document.getElementById('phone'); if (!phone) return;
-    const L = LORE[d.id] || { role: '角色', story: d.identity || '', quote: '', chapters: [] };
-    const el = document.createElement('div');
-    el.className = 'tt-cpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', d.name);
-    el.innerHTML = `<div class="scrim" data-tt-cpop-close></div><div class="cd"><div class="ph" style="background-image:url(${esc(d.face)})"></div><button class="x" data-tt-cpop-close aria-label="关闭">${I('xmark', 15)}</button>
-      <div class="bd"><span class="role">${esc(L.role)}</span><h3>${esc(d.name)}</h3><div class="id">${esc(d.identity)}</div>
+  /* character card: 12-19 pop-up audit — was a custom centred card with its own scrim and ×; content-heavy detail, so
+     it is the kit's D tall sheet now (large title, round ×, parent scales back, primary pinned in the dock) */
+  let charD = null;
+  P.sheets = P.sheets || {};
+  P.sheets['tt-char'] = () => {
+    const d = charD || {}; const L = LORE[d.id] || { role: '角色', story: d.identity || '', quote: '', chapters: [] };
+    return { tall: true, title: d.name || '', sub: d.identity || '', html: `<div class="tt-cpop-sh"><div class="ph" style="background-image:url(${esc(d.face || '')})" role="img" aria-label="${esc(d.name || '')}"></div>
+      <div class="bd"><span class="role">${esc(L.role)}</span>
       <p class="story">${esc(L.story)}</p>${L.quote ? `<div class="quote">${esc(L.quote)}</div>` : ''}
-      ${L.chapters.length ? `<div class="chs">${L.chapters.map((c) => `<span>出场 · ${esc(c)}</span>`).join('')}</div>` : ''}
-      <div class="acts"><button class="btn secondary" style="height:46px" data-tt-cpop-close>关闭</button><button class="btn primary" style="height:46px" data-tt-cpop-close data-tt-cpop-route>看他的路线</button></div></div></div>`;
-    phone.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
-    const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 320); };
-    el.addEventListener('click', (e) => {
-      const c = e.target.closest('[data-tt-cpop-close]'); if (!c) return;
-      e.stopPropagation(); close();
-      if (c.hasAttribute('data-tt-cpop-route')) { const b = document.querySelector('#stack > .screen:last-child [data-pane="tptab"] button[data-p="2"]'); if (b) setTimeout(() => b.click(), 200); }
-    });
-    const esc2 = (e) => { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc2); } };
-    document.addEventListener('keydown', esc2);
-  }
+      ${L.chapters.length ? `<div class="chs">${L.chapters.map((c) => `<span>出场 · ${esc(c)}</span>`).join('')}</div>` : ''}</div></div>
+      <div class="dock-legal"><button class="btn primary" data-tt-cpop-route>看他的路线</button></div>` };
+  };
+  function openChar(d) { charD = d; P.openSheet('tt-char'); }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#sheet [data-tt-cpop-route]')) return;
+    P.closeOverlays();
+    const b = document.querySelector('#stack > .screen:last-child [data-pane="tptab"] button[data-p="2"]'); if (b) setTimeout(() => b.click(), 260);
+  });
   tt.openChar = openChar;
 
   /* ---------- welcome deck ---------- */

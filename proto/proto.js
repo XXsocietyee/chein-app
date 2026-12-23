@@ -63,6 +63,110 @@
   const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', posts: 'post-feed', publish: 'template', me: 'me', channel: 'channel' };
   P.roots = ROOTS;
 
+  /* ---------------- page hierarchy (owner 12-19 round 4, lane N) ----------------
+     The one parent table. Every page that is not a tab root names the page that presents it in the app; a page's
+     chain is root → … → parent → page. Deep links (#/<id>), the review panel, whats-new and #/flow-map build this real
+     stack, so Back always lands on the actual parent and only a tab root has no Back. In-app pushes keep the stack the
+     person really walked (a profile opened from a post goes back to that post). '' = review-only page (not in the app),
+     opened over 首页. Pages with present:'sheet' | 'cover' open as a pop-up over their parent instead of a page. */
+  P.parents = {
+    // 首页
+    'home-feed': 'home', 'activity-list': 'home', 'activity-detail': 'home', 'topic-list': 'home', 'topic-detail': 'home',
+    'merchant-intro': 'home', 'club-apply': 'home', 'city-picker': 'home', search: 'home', 'xmas-intro': 'home',
+    'official-detail': 'activity-list', 'official-inbox': 'activity-list', 'official-mine': 'activity-list', 'official-organizer': 'official-mine',
+    'participation-detail': 'activity-detail', 'character': 'participation-detail', 'orient-score': 'participation-detail', 'participant-pick': 'checkout',
+    'topic-tickets': 'topic-detail', 'topic-merchant-info': 'topic-detail', 'topic-merchant-apply': 'topic-merchant-info', 'checkout': 'topic-detail',
+    'checkout-success': 'checkout', 'participation-list': 'checkout', 'coupon-wallet': 'checkout', 'coupon-detail': 'coupon-wallet',
+    'pickup-teams': 'topic-detail', 'meetup-checkin': 'topic-detail', 'roam-map': 'topic-detail',
+    'search-results': 'search', 'search-map': 'search', 'square': 'search-results',
+    'xmas-hunt': 'xmas-intro', 'journey-landing': 'xmas-intro', 'journey-promo': 'xmas-intro', 'journey-xmas': 'xmas-intro', 'journey-xmas-city': 'journey-xmas',
+    'journey-seats': 'journey-landing',
+    // 漫游
+    'passport-sets': 'roam', 'stamp-set': 'passport-sets', 'set-reward': 'stamp-set', 'stamp-earn': 'stamp-set',
+    'p3-stamp-album': 'roam', 'p3-stamp-camera': 'p3-stamp-album', 'roam-history': 'roam', 'roam-record': 'roam-history',
+    'tools-monthly-recap': 'roam-history', 'tools-anniversary': 'roam-history', 'tools-export': 'roam-history',
+    'game-recap': 'tools-monthly-recap', 'crew-diary': 'tools-monthly-recap', 'roam-nearby': 'roam', 'city-stamp': 'roam', 'tools-goals': 'roam',
+    'official-routes': 'roam', 'official-route': 'official-routes', 'poi-detail': 'roam-map', 'poi-challenge': 'poi-detail', 'citynode-code': 'roam-map',
+    'play-hub': 'roam', 'roam-start': 'play-hub', 'roam-session': 'roam-start', 'p3-badge-wall': 'roam-session', 'p3-badge-3d': 'p3-badge-wall',
+    'play-recap': 'play-hub', 'theme-picker': 'play-hub', 'theme-editor': 'theme-picker', 'city-fog': 'theme-picker', monopoly: 'theme-picker',
+    orienteering: 'theme-picker', 'orient-world': 'orienteering', 'free-explore': 'theme-picker', 'fe-play': 'free-explore', 'play-circle': 'free-explore',
+    'play-kit': 'theme-picker', 'playkit-holder': 'play-kit', 'play-session': 'theme-picker',
+    'play-nav': 'play-session', 'play-arrive': 'play-session', 'play-scan': 'play-session', 'play-proof': 'play-session', 'play-lead': 'play-session',
+    'play-sensor': 'play-session', 'journey-report': 'play-session', 'journey-settle': 'journey-report',
+    // 俱乐部
+    'club-detail': 'clubs', 'club-mine': 'clubs', 'club-create': 'clubs', notifications: 'clubs', 'notify-settings': 'notifications',
+    'club-members': 'club-detail', 'club-roles': 'club-members', 'club-group-code': 'club-detail', 'club-badges': 'club-detail',
+    'club-workbench': 'club-detail', 'club-customers': 'club-detail', 'club-customer-detail': 'club-customers', 'club-settlement': 'club-detail',
+    'club-payout': 'club-settlement', 'club-event-ops': 'club-detail', 'club-topic-detail': 'club-detail', 'club-checkin': 'club-topic-detail',
+    'club-topic-story': 'club-topic-detail', 'club-event': 'club-detail', 'club-calendar': 'club-detail', 'publish-activity': 'club-detail', report: 'club-detail',
+    'club-director': 'club-workbench', 'club-live-board': 'club-director', 'club-edit': 'club-workbench', 'club-notify': 'club-workbench',
+    'club-transfer': 'club-workbench', 'club-ai-plan': 'club-workbench', 'club-governance': 'club-workbench', 'club-join-requests': 'club-workbench',
+    'club-enroll': 'club-workbench', 'play-merchant': 'club-director',
+    // owner example: 俱乐部 → 俱乐部详情 → 队伍 → 队伍详情
+    'my-teams': 'club-detail', 'team-detail': 'my-teams', 'team-join': 'my-teams', 'team-create': 'my-teams', 'team-invites': 'my-teams',
+    // 帖文
+    'post-detail': 'post-feed', 'post-compose': 'post-feed', 'friend-profile': 'post-feed', 'publish-topic': 'post-feed',
+    'template-editor': 'publish-topic', 'publish-map': 'publish-topic', 'station-reveal': 'template-editor',
+    // 发布 (模板)
+    'template-detail': 'template', 'template-shelf': 'template-detail', 'topic-preview': 'template-shelf', 'topic-template-detail': 'topic-preview',
+    'my-templates': 'template', 'game-import': 'my-templates', 'publish-template': 'my-templates', publishkit: 'template',
+    'sc-merchant-home': 'template', 'sc-make': 'sc-merchant-home',
+    // 频道
+    'channel-chat': 'channel', 'dc-events': 'channel', 'dc-event': 'dc-events', 'dc-calendar': 'dc-events', 'dc-event-create': 'dc-events',
+    'dc-channel-create': 'channel', 'dc-category-create': 'dc-channel-create', 'dc-server-create': 'channel', 'dc-join': 'dc-server-create',
+    'dc-search': 'channel', 'im-new': 'channel', 'channel-create': 'im-new', 'scan-entry': 'im-new', 'ar-reveal': 'scan-entry',
+    'im-list': 'channel', 'im-chat': 'channel', 'channel-info': 'channel-chat', 'dc-channel-settings': 'channel-chat', 'dc-roles': 'dc-channel-settings',
+    'dc-role-edit': 'dc-roles', 'dc-server-profile': 'channel-chat', 'dc-notify': 'channel-chat',
+    // 我的
+    'profile-edit': 'me', crop: 'profile-edit', 'follow-list': 'me', 'ticket-wallet': 'me', 'ticket-detail': 'ticket-wallet',
+    'order-list': 'me', 'order-detail': 'order-list', refund: 'order-detail', 'my-projects': 'me', 'project-detail': 'my-projects',
+    'project-edit': 'project-detail', 'topic-pricing': 'project-detail', 'topic-pricing-partner': 'topic-pricing', earnings: 'project-detail',
+    'income-detail': 'project-detail', 'earnings-analysis': 'earnings', 'withdraw-history': 'earnings', 'withdraw-apply': 'earnings',
+    'published-coupons': 'project-detail', 'video-bounty': 'me', 'points-history': 'me', leaderboard: 'me', 'user-profile': 'leaderboard',
+    'collection-book': 'me', 'sc-collection': 'collection-book', 'sc-item': 'sc-collection', 'sc-find': 'sc-item', 'p3-object-cards': 'collection-book',
+    'impact-month': 'me', 'impact-memory': 'impact-month', 'roam-passport': 'me', badges: 'me', 'badge-3d': 'badges', growth: 'me', login: 'me',
+    settings: 'me', about: 'settings', marketing: 'settings', privacy: 'settings', legal: 'settings', deregister: 'settings', 'report-list': 'settings',
+    'report-detail': 'report-list', complaint: 'settings', appeal: 'settings', invite: 'settings', 'minor-mode': 'settings', 'age-gate': 'minor-mode',
+    'guardian-auth': 'minor-mode', 'invoice-list': 'settings', 'invoice-detail': 'invoice-list', 'invoice-apply': 'invoice-list',
+    'invoice-titles': 'invoice-list', 'invoice-title-edit': 'invoice-titles', 'my-likes': 'settings', 'widgets-gallery': 'settings',
+    'address-list': 'settings', 'address-edit': 'address-list', 'social-privacy': 'privacy', 'privacy-nearby': 'privacy', 'blocked-users': 'privacy',
+    'safety-share': 'privacy-nearby', 'info-guide': 'settings', 'info-detail': 'info-guide',
+    'onb-hero': 'settings', 'onb-location': 'onb-hero', 'onb-stamp': 'onb-location', 'onb-account': 'onb-stamp',
+    // retired 通行证 pages, kept for reference
+    market: 'me', 'market-pass': 'market', 'market-pass-order': 'market', 'market-membership': 'market', 'market-library': 'market',
+    'market-gift': 'market', 'pass-reveal': 'market-membership',
+    // review-only pages (not part of the app)
+    'whats-new-1218': '', 'popup-rules': '', 'design-direction': '', 'flow-map': '',
+  };
+  /* Redirect stubs: ids kept for old links whose content lives on another page (the mini-program had no such
+     screen). Opening one opens the target in place — no blank page in the stack, and Back never lands on a stub. */
+  P.aliases = { 'ticket-detail': 'ticket-wallet', publishkit: 'template' };
+  /* How the person gets there, where it is not simply "a row on the parent" (flow map labels). */
+  P.entryLabels = {
+    notifications: ['俱乐部 · 右上角铃铛', 'Clubs · bell'], settings: ['我的 · 右上角齿轮', 'Me · gear'], 'city-picker': ['首页 · 城市按钮', 'Home · city button'],
+    search: ['首页 · 搜索栏', 'Home · search bar'], login: ['任意页 · 未登录时', 'Any page · when signed out'], 'play-hub': ['漫游 · 继续游戏条', 'Roam · resume bar'],
+    report: ['⋯ 菜单 · 举报', '⋯ menu · Report'], 'friend-profile': ['点头像', 'Tap an avatar'], 'post-compose': ['帖文 · ＋', 'Posts · +'],
+    'poi-detail': ['地图点位', 'Map pin'], 'my-teams': ['俱乐部详情 · 队伍', 'Club detail · Teams'], 'team-detail': ['我的队伍 · 队伍行', 'My teams · team row'],
+    'club-workbench': ['俱乐部详情 ⋯ · 管理', 'Club detail ⋯ · Manage'], 'club-director': ['俱乐部管理 · 导演台', 'Manage · Director'],
+    'scan-entry': ['新消息 · 扫一扫', 'New message · Scan'], 'im-chat': ['消息 · 会话行 / 通知', 'Messages · thread / notification'],
+    'dc-notify': ['频道 ⋯ · 通知', 'Channel ⋯ · Notifications'], 'channel-info': ['频道 · 标题', 'Channel · title'],
+    'onb-hero': ['首次打开 / 设置 · 重看引导', 'First launch / Settings · replay'], 'checkout-success': ['支付完成后', 'After payment'],
+  };
+  P.parentOf = (id) => (Object.prototype.hasOwnProperty.call(P.parents, id) ? P.parents[id] : (P.pages[id] && P.pages[id].parent) || null);
+  P.isRoot = (id) => Object.values(ROOTS).includes(id);
+  /* root → … → id. A page missing from the table (or review-only) hangs under 首页. Cycles are cut. */
+  P.chainOf = (id) => {
+    const chain = [id]; let cur = id; const seen = new Set([id]);
+    while (!P.isRoot(cur)) {
+      const p = P.parentOf(cur);
+      if (!p || seen.has(p) || !(P.pages[p] || P.isRoot(p))) { chain.unshift('home'); break; }
+      chain.unshift(p); seen.add(p); cur = p;
+    }
+    return chain;
+  };
+  P.tabOf = (id) => { const r = P.chainOf(id)[0]; return Object.keys(ROOTS).find((k) => ROOTS[k] === r) || 'home'; };
+  P.presentKind = (id) => { const d = P.pages[id]; if (!d) return 'push'; if (d.present) return d.present; if (P.isRoot(id)) return 'tab'; const n = typeof d.nav === 'function' ? null : d.nav; return n === false ? 'full' : 'push'; };
+
   /* ---------------- helpers for page modules ---------------- */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   P.esc = esc;
@@ -244,7 +348,21 @@
     stagger(el); progressive(el); requestAnimationFrame(() => floorText(el));
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
+    reserveDock(el);
     return el;
+  }
+  /* Agreement text is position:fixed against #stack (see proto.css), so it stays put while the page scrolls.
+     Leave room under the last field so the dock never covers it. */
+  function reserveDock(el) {
+    const dock = el.querySelector('.dock-legal');
+    if (!dock) { el.style.removeProperty('padding-bottom'); return; }
+    const apply = () => {
+      const h = dock.offsetHeight || 120;
+      const base = el.classList.contains('with-tab') ? 170 : 20;
+      el.style.paddingBottom = (base + h) + 'px';
+    };
+    apply();
+    requestAnimationFrame(apply);
   }
   /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
   function floorText(root) {
@@ -281,8 +399,28 @@
   }
 
   /* ---------------- navigation ---------------- */
-  function hashFor(entry) { return '#/' + entry.id + (entry.state && entry.state !== 'normal' ? '?state=' + entry.state : ''); }
-  function syncHash() { const top = stack[stack.length - 1]; if (top) history.replaceState(null, '', hashFor(top)); refreshPanel(); }
+  /* #/<id>?state=…&sheet=…&via=a,b — via is written only when the stack the person walked differs from the canonical
+     chain (P.parents), so a copied link reopens exactly what they saw. */
+  function hashFor(entry, sheet) {
+    const q = [];
+    if (entry.state && entry.state !== 'normal') q.push('state=' + entry.state);
+    if (sheet) q.push('sheet=' + sheet);
+    const walked = stack.slice(0, -1).map((e) => e.id); const canon = P.chainOf(entry.id).slice(0, -1);
+    if (stack[stack.length - 1] === entry && walked.length && walked.join(',') !== canon.join(',')) q.push('via=' + walked.join(','));
+    return '#/' + entry.id + (q.length ? '?' + q.join('&') : '');
+  }
+  function syncHash() {
+    const top = stack[stack.length - 1]; if (!top) return;
+    const sn = sheetEl.classList.contains('on') ? sheetEl.dataset.sheetName || '' : '';
+    history.replaceState(null, '', /^__page:/.test(sn) ? '#/' + sn.slice(7) : hashFor(top, sn && !/^__/.test(sn) ? sn : ''));
+    refreshPanel();
+  }
+  function parseHash(h) {
+    const m = String(h || '').match(/^#\/([\w-]+)(?:\?(.*))?$/); if (!m) return null;
+    const q = {}; (m[2] || '').split('&').forEach((kv) => { const [k, v] = kv.split('='); if (k) q[k] = decodeURIComponent(v || ''); });
+    return { id: m[1], state: q.state || 'normal', sheet: q.sheet || '', via: q.via ? q.via.split(',').filter(Boolean) : null, cover: 'cover' in q };
+  }
+  P.parseHash = parseHash;
   function updateTabbar() {
     tabbar.classList.remove('mini', 'gone');
     dockPlus.classList.remove('on');
@@ -322,11 +460,21 @@
     const pr = phone.getBoundingClientRect(); const r = el.getBoundingClientRect(); const z = pr.width / phone.offsetWidth || 1;
     return { t: (r.top - pr.top) / z, l: (r.left - pr.left) / z, b: (pr.bottom - r.bottom) / z, r: (pr.right - r.right) / z, w: r.width / z, h: r.height / z };
   }
-  function push(id, params, state) {
+  function push(id, params, state, opts) {
+    if (P.aliases[id]) { const al = P.aliases[id]; if (stack.some((e) => e.id === al)) { if (stack[stack.length - 1].id !== al) popTo(al); return; } id = al; state = 'normal'; }
     if (!P.pages[id]) { toast('页面未完成：' + id); return; }
+    if (P.isRoot(id)) { switchTab(Object.keys(ROOTS).find((k) => ROOTS[k] === id), { state, params }); return; }
+    // a page declared as a pop-up opens over whatever presents it (HIG: the parent stays visible behind)
+    const pk = P.pages[id].present;
+    if (pk === 'sheet' || pk === 'cover') { lastOrigin = null; openSheet('__page:' + id, false, pk === 'cover', false, { params: params || {}, state: state || 'normal' }); return; }
     const entry = { id, params: params || {}, state: state || 'normal' };
     const el = render(entry, false); if (!el) return;
     const prev = stack[stack.length - 1];
+    if (opts && opts.instant) { // building a deep-linked stack: no motion, the page below simply sits under
+      lastOrigin = null; stackEl.appendChild(el); entry.el = el; if (prev) prev.el.classList.add('under'); stack.push(entry);
+      if (!opts.quiet) { updateTabbar(); syncHash(); }
+      return;
+    }
     const origin = lastOrigin && lastOrigin.isConnected && lastOrigin.closest('.pcard,.card,.lrow,.th-post,.ticket,.club-card,[data-zoom]') ? lastOrigin.closest('.pcard,.card,.lrow,.th-post,.ticket,.club-card,[data-zoom]') : null;
     lastOrigin = null;
     stackEl.appendChild(el); entry.el = el;
@@ -389,7 +537,50 @@
     prev.classList.add('out'); setTimeout(() => prev.remove(), 300);
     syncHash();
   }
-  P.nav = { push, pop, switchTab, setState };
+  /* Open a page with its real stack: tab root → … → parent (instant) → page (animated push, or the pop-up over its
+     parent). via overrides the canonical chain with the stack the person actually walked. */
+  function open(id, o) {
+    o = o || {};
+    if (P.aliases[id]) { id = P.aliases[id]; o = Object.assign({}, o, { state: 'normal' }); }
+    if (!P.pages[id]) { toast('页面未完成：' + id); return; }
+    closeOverlays();
+    let chain = o.via && o.via.length ? o.via.filter((x) => P.pages[x]).concat([id]) : P.chainOf(id);
+    if (!P.isRoot(chain[0])) chain = P.chainOf(chain[0]).slice(0, -1).concat(chain);
+    const root = chain[0]; const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === root) || 'home';
+    const target = chain[chain.length - 1];
+    const sheetOver = o.sheet || '';
+    if (chain.length === 1) { switchTab(tab, { state: o.state }); if (sheetOver) openLater(sheetOver, o.cover); return; }
+    switchTab(tab);
+    const mids = chain.slice(1, -1);
+    mids.forEach((x) => push(x, {}, 'normal', { instant: true, quiet: true }));
+    const pk = P.pages[target].present;
+    if (o.animate === false || (pk !== 'sheet' && pk !== 'cover' && !o.animate)) push(target, o.params || {}, o.state || 'normal', { instant: true });
+    else push(target, o.params || {}, o.state || 'normal');
+    updateTabbar(); syncHash();
+    if (sheetOver) openLater(sheetOver, o.cover);
+  }
+  // ?sheet= from a link: a page state may open that pop-up itself (e.g. my-teams?state=invite-open) — never twice
+  function openLater(name, cover) { setTimeout(() => { if (!sheetEl.classList.contains('on') && !asheetEl.classList.contains('on') && !dialogEl.classList.contains('on')) openSheet(name, false, !!cover); }, 1100); }
+  /* Pop back to an entry already on the stack (used when a link targets a page the person came from). */
+  function popTo(id) { const i = stack.map((e) => e.id).lastIndexOf(id); if (i < 0) return false; while (stack.length - 1 > i + 1) { const t = stack.pop(); t.el.remove(); } if (stack.length - 1 > i) pop(); return true; }
+  P.nav = { push, pop, switchTab, setState, open, popTo, stack: () => stack.map((e) => ({ id: e.id, state: e.state, params: e.params })), tab: () => currentTab };
+
+  /* Notification banner (iOS push style): slides down under the island; tapping runs its action over the page the
+     person is on (e.g. a team invitation sheet), swipe up or wait 5 s to dismiss.
+     P.notify({ title, body, icon|img, app, on: { sheet: 'teamInviteCard' } }) */
+  const banner = document.createElement('div'); banner.className = 'nf-banner'; banner.setAttribute('role', 'status'); phone.appendChild(banner);
+  { const st = document.createElement('style'); st.textContent = '.nf-banner{position:absolute;left:10px;right:10px;top:54px;z-index:80;display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:22px;background:rgba(40,40,44,.72);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);transform:translateY(-140%);opacity:0;transition:transform .5s cubic-bezier(.2,1.2,.3,1),opacity .3s;cursor:pointer}.nf-banner.on{transform:none;opacity:1}.nf-banner .nf-ic{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;background:#C8102E;overflow:hidden}.nf-banner .nf-ic img{width:100%;height:100%;object-fit:cover}.nf-banner .nf-tx{flex:1;min-width:0}.nf-banner .nf-tx small{display:flex;justify-content:space-between;font-size:12px;opacity:.6}.nf-banner .nf-tx b{display:block;font-size:15px;line-height:1.3}.nf-banner .nf-tx span{display:block;font-size:14px;line-height:1.3;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.reduce-motion .nf-banner{transition:opacity .2s}'; document.head.appendChild(st); }
+  let nfT; let nfOn = null; let nfY = null;
+  P.notify = (cfg) => {
+    nfOn = cfg.on || null;
+    const ic = cfg.img ? `<img src="${esc(cfg.img)}" alt="">` : P.icon(cfg.icon || 'logo', 22);
+    banner.innerHTML = `<span class="nf-ic">${ic}</span><span class="nf-tx"><small><em style="font-style:normal">${esc(cfg.app || '城瘾')}</em><em style="font-style:normal">${esc(cfg.when || '现在')}</em></small><b>${esc(cfg.title || '')}</b>${cfg.body ? `<span>${esc(cfg.body)}</span>` : ''}</span>`;
+    banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on'); P.haptic && P.haptic('light');
+    clearTimeout(nfT); nfT = setTimeout(() => banner.classList.remove('on'), cfg.stay || 5000);
+  };
+  banner.addEventListener('pointerdown', (e) => { nfY = e.clientY; });
+  banner.addEventListener('pointerup', (e) => { if (nfY != null && nfY - e.clientY > 20) { banner.classList.remove('on'); nfY = null; } });
+  banner.addEventListener('click', (e) => { e.stopPropagation(); banner.classList.remove('on'); clearTimeout(nfT); if (nfOn) run(Object.assign({}, nfOn), null); });
 
   /* ---- Physics (design standards P0 #1): one spring integrator for everything that settles.
      response = seconds for one period, damping = 1 critically damped (<1 bounces), v0 in units/second.
@@ -475,26 +666,32 @@
     let d = null;
     sheetEl.addEventListener('pointerdown', (e) => {
       if (!sheetEl.classList.contains('on') || sheetEl.classList.contains('pop')) return;
-      const handle = e.target.closest('.grab, h4, .topic-template-pt-eh, .topic-template-fabu-sheethd, .tt-eh');
-      const atTop = sheetEl.scrollTop <= 0 && !e.target.closest('input,textarea,button,a,[data-dnd-grab]');
+      const handle = e.target.closest('.grab, h4, .tall-hd, .tall-title, .topic-template-pt-eh, .topic-template-fabu-sheethd, .tt-eh');
+      const scroller = sheetEl.querySelector(':scope > .dock-scroll') || sheetEl;
+      const atTop = scroller.scrollTop <= 0 && !e.target.closest('input,textarea,button,a,[data-dnd-grab],.dock-legal');
       if (!handle && !atTop) return;
-      d = { y0: e.clientY, z: phone.getBoundingClientRect().height / phone.offsetHeight || 1, dy: 0, pts: [[e.timeStamp, 0]], on: false, h: sheetEl.offsetHeight };
+      d = { y0: e.clientY, z: phone.getBoundingClientRect().height / phone.offsetHeight || 1, dy: 0, pts: [[e.timeStamp, 0]], on: false, h: sheetEl.offsetHeight, tall: sheetEl.classList.contains('tall') };
     });
+    // the page behind follows the drag: card stack eases back to full size as the sheet goes down
+    const follow = (y, h) => { const p = Math.max(0, Math.min(1, 1 - Math.max(0, y) / h)); scrim.style.opacity = String(p); phone.style.setProperty('--tp', String(p)); };
     window.addEventListener('pointermove', (e) => {
       if (!d) return; const raw = (e.clientY - d.y0) / d.z;
-      if (!d.on) { if (Math.abs(raw) < 6) return; d.on = true; sheetEl.style.transition = 'none'; }
-      d.dy = raw < 0 ? -Math.pow(-raw, 0.7) : raw; // resist upward
+      if (!d.on) { if (Math.abs(raw) < 6) return; d.on = true; sheetEl.style.transition = 'none'; phone.classList.add('tall-drag'); }
+      d.dy = raw < 0 ? -Math.pow(-raw, 0.7) : raw; // 1:1 down, rubber-band up
       d.pts.push([e.timeStamp, d.dy]); if (d.pts.length > 6) d.pts.shift();
-      sheetEl.style.transform = `translateY(${d.dy}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));
+      sheetEl.style.transform = `translateY(${d.dy}px)`; follow(d.dy, d.h);
     }, { passive: true });
     const up = () => {
       if (!d) return; const s = d; d = null; if (!s.on) return;
       const a = s.pts[0], b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000;
       const proj = s.dy + v * 0.2;
-      const finish = () => { sheetEl.style.transition = ''; sheetEl.style.transform = ''; scrim.style.opacity = ''; };
-      if (proj > s.h * 0.45) { if (P.haptic) P.haptic('light'); P.spring({ from: s.dy, to: s.h + 40, v0: v, response: 0.3, damping: 1, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - y / s.h)); }, onDone: () => { closeTop(); setTimeout(finish, 60); } }); return; }
+      const finish = () => { sheetEl.style.transition = ''; sheetEl.style.transform = ''; scrim.style.opacity = ''; phone.style.removeProperty('--tp'); phone.classList.remove('tall-drag'); };
+      // tall: past 25% of its height, or a downward flick, dismisses (Apple large detent); medium keeps 45%
+      const gone = s.tall ? (s.dy > s.h * 0.25 || (v > 700 && s.dy > 12)) : proj > s.h * 0.45;
+      if (gone && sheetEl.dataset.dirty) { P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; follow(y, s.h); }, onDone: finish }); confirmDiscard(); return; }
+      if (gone) { if (P.haptic) P.haptic('light'); P.spring({ from: s.dy, to: s.h + 40, v0: v, response: 0.3, damping: 1, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; follow(y, s.h); }, onDone: () => { closeTop(true); setTimeout(finish, 60); } }); return; }
       if (proj < -40 && !sheetEl.classList.contains('full') && !sheetEl.classList.contains('large')) { sheetEl.classList.add('large'); if (P.haptic) P.haptic('selection'); }
-      P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, y) / s.h)); }, onDone: finish });
+      P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; follow(y, s.h); }, onDone: finish });
     };
     window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   })();
@@ -525,29 +722,165 @@
      pushes the first one back, scaled), and a full-screen cover type. closeOverlays() closes everything;
      data-close / scrim tap closes only the top layer. */
   const sheetStack = []; // ghost layers holding the moved DOM of covered sheets
+  /* Pop-ups v3 (owner 12-18, Apple HIG modality / sheets / alerts / action sheets). Every pop-up is one of six types:
+     A alert (openDialog) · B action sheet (openActionSheet) · C medium sheet · D tall sheet (large detent only)
+     · E full-screen cover · F push (a page, not a pop-up). presentAs() below is the one place that picks C vs D. */
+  P.popupTypes = { A: '居中提醒', B: '操作菜单', C: '中等弹层', D: '高弹层', E: '全屏覆盖', F: '推入页面' };
+  // iOS card stack: while a tall sheet (or a medium sheet dragged to large) is up, the page behind scales back
+  function syncStack() {
+    const up = sheetEl.classList.contains('on') && !sheetEl.classList.contains('cover') && !sheetEl.classList.contains('pop') && (sheetEl.classList.contains('tall') || sheetEl.classList.contains('large'));
+    phone.classList.toggle('tall-on', up);
+  }
+  new MutationObserver(syncStack).observe(sheetEl, { attributes: true, attributeFilter: ['class'] });
   function closeOverlays() {
     sheetStack.splice(0).forEach((g) => g.remove());
-    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large', 'pop'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'tall', 'collapsed', 'cover', 'large', 'pop', 'pick', 'verify', 'has-dock'); delete sheetEl.dataset.dirty; sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+    if (stack.length) syncHash();
   }
-  function closeTop() {
+  // Unsaved input: swiping or × first asks (HIG sheets: "confirm before discarding changes")
+  function confirmDiscard() {
+    openActionSheet({ items: [{ t: '放弃修改', destructive: true, discard: '' }, { t: '保存草稿', draft: '' }], cancel: '继续编辑' });
+  }
+  P.confirmDiscard = confirmDiscard;
+  function closeTop(force) {
     if (dialogEl.classList.contains('on') || asheetEl.classList.contains('on')) { dialogEl.classList.remove('on'); asheetEl.classList.remove('on'); if (!sheetEl.classList.contains('on')) scrim.classList.remove('on'); return; }
+    if (!force && sheetEl.classList.contains('on') && sheetEl.dataset.dirty) { confirmDiscard(); return; }
     if (sheetStack.length) {
       const g = sheetStack.pop();
       sheetEl.classList.remove('on');
-      setTimeout(() => { sheetEl.replaceChildren(...g.childNodes); sheetEl.className = g.dataset.cls; g.remove(); sheetEl.classList.add('on'); }, 260);
+      setTimeout(() => { sheetEl.replaceChildren(...g.childNodes); sheetEl.className = g.dataset.cls; if (g.dataset.dirty) sheetEl.dataset.dirty = '1'; else delete sheetEl.dataset.dirty; g.remove(); sheetEl.classList.add('on'); }, 260);
       return;
     }
     closeOverlays();
   }
   P.closeTop = closeTop;
-  function openSheet(name, full, cover, pop) {
+  sheetEl.addEventListener('input', (e) => { if (!e.target.closest('.pick-bar, .searchf, [data-no-dirty]')) sheetEl.dataset.dirty = '1'; });
+  /* §1 rule. C (medium) only for short content: one info card, a picker of ≤ 6 options, quick toggles, a one-line
+     input. Anything else is D (tall): forms / compose, search + list pickers, lists > 6 rows, details, rules text,
+     and anything that would scroll at the medium detent (checked again after render). */
+  function presentAs(res, html, flags) {
+    if (flags.cover) return 'cover';
+    if (flags.pop) return 'pop';
+    if (res && res.tall) return 'tall';
+    if (res && (res.medium || res.fit)) return 'medium';
+    if (flags.full || (res && res.full)) return 'tall';
+    if (flags.pick) return 'tall';
+    const fields = (html.match(/<(input|textarea|select)\b[^>]*>/gi) || []).filter((t) => !/type="(checkbox|radio|hidden)"/.test(t));
+    if (/<textarea\b/i.test(html) || fields.length > 1) return 'tall';
+    // a search field means a search + list picker (D), even when its rows are custom markup
+    if (/class="[^"]*\bsearchf\b/.test(html) || fields.some((t) => /type="search"|placeholder="[^"]*(搜索|查找)/.test(t))) return 'tall';
+    const rows = (html.match(/class="[^"]*\b(cell|lrow|opt)\b/g) || []).length;
+    if (rows > 6) return 'tall';
+    return 'medium';
+  }
+  P.presentAs = presentAs;
+  /* D chrome: grabber, round × top-right (optional round secondary button top-left), large left title that collapses
+     into a small centred inline title once the body scrolls. Sheets that draw their own header keep it. */
+  /* 12-19 audit (owner: pop-ups must look the same everywhere): a tall sheet whose page drew its own header row
+     (P.ui.sheetHead's × / title / ✓, the publish flow's fabu header, …) gets the one D header instead. The page's
+     own controls keep their actions: its × (or 退出) becomes the round × top right, a ‹ back becomes the round
+     secondary button top left, and its ✓ / 完成 becomes the primary pill in the pinned dock unless the sheet
+     already has one. Returns null when there is no such header. */
+  const OWN_HEAD = '.ios-sh, .topic-template-fabu-sheethd, .topic-template-pt-eh, .xm-pd-sh, .gi-sh > .hd, .tto-hd';
+  function adoptHeader() {
+    const top0 = sheetEl.getBoundingClientRect().top;
+    const h = [...sheetEl.querySelectorAll(OWN_HEAD)].find((x) => !x.closest('.dock-legal') && x.getBoundingClientRect().top - top0 < 140);
+    if (!h) return null;
+    const kids = [...h.children];
+    const tEl = h.querySelector(':scope > h4, :scope > b');
+    const btn = (k) => k && k !== tEl && k.matches('button, [role="button"]') && !k.hidden ? k : null;
+    const left = btn(kids[0]); const right = kids.length > 1 ? btn(kids[kids.length - 1]) : null;
+    const isBack = (k) => k && /返回|back/i.test((k.getAttribute('aria-label') || '') + k.textContent);
+    const isX = (k) => k && /关闭|close/i.test(k.getAttribute('aria-label') || '');
+    const back = isBack(left) ? left : null;
+    const rx = right && right !== left && isX(right) ? right : null;
+    return { el: h, title: tEl ? tEl.textContent.trim() : '', lead: back, close: rx || (back ? null : left), ok: right && right !== left && !rx ? right : null };
+  }
+  /* the same for a C medium sheet: a page-drawn header row takes the kit's C header look (round × left, centred
+     title, round blue ✓ right — P.ui.sheetHead), controls and their actions unchanged */
+  function adoptMediumHeader() {
+    const own = adoptHeader(); if (!own || own.el.classList.contains('ios-sh')) return;
+    own.el.classList.add('ios-sh', 'ios-adopt');
+    const x = own.close || own.lead;
+    if (x) { x.classList.add('ios-x'); if (!own.close) x.classList.add('ios-back'); if (!x.querySelector('svg')) x.innerHTML = P.icon(own.close ? 'xmark' : 'back', 16); if (!x.getAttribute('aria-label')) x.setAttribute('aria-label', own.close ? '关闭' : '返回'); }
+    if (own.ok && !own.ok.classList.contains('btn')) { own.ok.classList.add('ios-ok'); if (!own.ok.querySelector('svg')) { own.ok.setAttribute('aria-label', own.ok.textContent.trim() || '完成'); own.ok.innerHTML = P.icon('check', 16); } }
+  }
+  function tallChrome(res, ownClose, own) {
+    const r = res && typeof res === 'object' ? Object.assign({}, res) : {};
+    if (own && !r.title) r.title = own.title;
+    const grab = sheetEl.querySelector(':scope > .grab');
+    let t = null;
+    if (r.title) {
+      t = document.createElement('div'); t.className = 'tall-title';
+      t.innerHTML = `<b class="tall-t">${esc(r.title)}</b>${r.sub ? `<span class="tall-sub">${esc(r.sub)}</span>` : ''}`;
+    } else {
+      const h = sheetEl.querySelector(':scope > h4, :scope > .pad > h4:first-child');
+      if (h) { h.classList.add('tall-t'); t = h; }
+    }
+    // a sheet that draws its own header with its own close control keeps it; every other tall sheet gets the round ×
+    const ownX = [...sheetEl.querySelectorAll('[data-close-own], [data-close][aria-label]')].some((x) => !x.classList.contains('sh-x') && !x.closest('.dock-legal') && x.getBoundingClientRect().top - sheetEl.getBoundingClientRect().top < 90);
+    if (!own && ownClose && ownX && !r.title) { if (grab) grab.classList.add('tall-grab'); return; }
+    const hd = document.createElement('div'); hd.className = 'tall-hd';
+    const lead = r.lead ? `<button class="tall-lead" aria-label="${esc(r.lead.label || '更多')}"${attrs(r.lead.on || {})}>${P.icon(r.lead.icon || 'ellipsis', 18)}</button>` : '<span></span>';
+    hd.innerHTML = `${lead}<span class="tall-inline" aria-hidden="true">${esc(r.title || (t ? t.textContent.trim() : ''))}</span>`;
+    let x = sheetEl.querySelector(':scope > .sh-x');
+    if (own) {
+      if (own.lead) { own.lead.className = 'tall-lead'; own.lead.innerHTML = P.icon('back', 18); own.lead.setAttribute('aria-label', '返回'); hd.firstElementChild.replaceWith(own.lead); }
+      if (own.close) { x = own.close; x.className = 'sh-x'; x.innerHTML = P.icon('xmark', 16); }
+      if (own.ok) {
+        const label = own.ok.textContent.trim() || '完成';
+        const acts = [...own.ok.attributes].some((a) => /^data-(?!ios-|close-own)/.test(a.name));
+        if (!acts) own.ok.setAttribute('data-close', '');
+        if (!sheetEl.querySelector('.btn.primary:not(.small), .dock-legal')) {
+          own.ok.className = 'btn primary'; own.ok.removeAttribute('hidden'); own.ok.textContent = label; own.ok.removeAttribute('aria-label');
+          const dk = document.createElement('div'); dk.className = 'dock-legal tall-dock'; dk.appendChild(own.ok); sheetEl.appendChild(dk);
+        } else own.ok.remove();
+      }
+      own.el.remove();
+    }
+    if (!x) x = Object.assign(document.createElement('button'), { className: 'sh-x', innerHTML: P.icon('xmark', 16) });
+    if (!own || !own.close) x.setAttribute('data-close', '');
+    x.setAttribute('aria-label', '关闭'); hd.appendChild(x);
+    if (grab) { grab.classList.add('tall-grab'); hd.prepend(grab); }
+    sheetEl.prepend(hd);
+    if (t && !t.parentNode) hd.after(t);
+  }
+  /* Primary action lives in a bottom dock: if a tall sheet ends with its primary pill (and nothing but other pills
+     after it), lift those pills into the pinned dock. Content inside the sheet is not changed. */
+  function autoDock() {
+    if (sheetEl.querySelector('.dock-legal')) return;
+    const all = [...sheetEl.querySelectorAll('.btn.primary:not(.small)')];
+    const btn = all[all.length - 1]; if (!btn || btn.closest('.tall-hd')) return;
+    const group = [btn]; let n = btn.nextElementSibling;
+    while (n && n.matches('.btn:not(.small)')) { group.push(n); n = n.nextElementSibling; }
+    let p = btn.previousElementSibling; // a secondary pill right before the primary goes with it
+    if (p && p.matches('.btn.secondary:not(.small), .btn.line')) group.unshift(p);
+    const last = group[group.length - 1];
+    const w = document.createTreeWalker(sheetEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    w.currentNode = last; let nx = last;
+    while ((nx = w.nextNode())) {
+      if (last.contains(nx)) continue;
+      if (nx.nodeType === 3 ? nx.textContent.trim() : nx.matches('input,textarea,select,img,button,svg')) return;
+    }
+    const dock = document.createElement('div'); dock.className = 'dock-legal tall-dock';
+    group.forEach((g) => dock.appendChild(g));
+    sheetEl.appendChild(dock);
+  }
+  function openSheet(name, full, cover, pop, own) {
     const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
-    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
+    // a page declared present:'sheet' renders its own body (its own params / state) as the pop-up over the current page
+    const pg = /^__page:/.test(name) ? P.pages[name.slice(7)] : null;
+    const fn = pg ? (c) => { const r = pg.render(c); const n = typeof pg.nav === 'function' ? pg.nav(c) : pg.nav; return Object.assign({ title: (n && n.title) || pg.title }, pg.sheetOpts || {}, { html: typeof r === 'string' ? r : (r && r.html) || '' }); }
+      : (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]) || SYS_SHEETS[name];
     if (!fn) { toast('未定义的弹层：' + name); return; }
-    const res = fn(ctxFor(top));
+    const res = fn(pg ? Object.assign(ctxFor(top || { params: {} }), { params: (own && own.params) || {}, state: (own && own.state) || 'normal' }) : ctxFor(top));
+    // 12-19 audit: a "sheet" that is really a destructive / irreversible confirm opens as the A centred alert
+    if (res && res.alert) { openDialog(Object.assign({ danger: true, alert: true }, res.alert)); return; }
     const html = typeof res === 'string' ? res : res.html;
-    if (sheetEl.classList.contains('on')) { // layer: move current sheet into a ghost that sits behind, scaled back
-      const g = document.createElement('div'); g.className = sheetEl.className + ' behind'; g.dataset.cls = sheetEl.className.replace(/\bon\b/, '').trim();
+    // card stack is at most two levels (HIG + mini-program P-6): a third sheet replaces the top one
+    if (sheetEl.classList.contains('on') && sheetStack.length >= 1) { sheetEl.className = 'sheet'; delete sheetEl.dataset.dirty; }
+    else if (sheetEl.classList.contains('on')) { // layer: move current sheet into a ghost that sits behind, scaled back
+      const g = document.createElement('div'); g.className = sheetEl.className + ' behind'; g.dataset.cls = sheetEl.className.replace(/\bon\b/, '').trim(); if (sheetEl.dataset.dirty) g.dataset.dirty = '1'; delete sheetEl.dataset.dirty;
       g.append(...sheetEl.childNodes); phone.insertBefore(g, sheetEl); sheetStack.push(g);
       sheetStack.forEach((x, i) => x.style.setProperty('--depth', String(sheetStack.length - i)));
       sheetEl.className = 'sheet';
@@ -557,17 +890,51 @@
     sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
     // owner 12-12: a form (or anything taller than the medium detent) is never shown cut off at half height — it opens full screen
     const isPop = !!(pop || (res && res.pop));
-    const formy = !isPop && /<(input|textarea|select)\b/i.test(html);
-    sheetEl.classList.toggle('full', !!(full || (res && res.full) || formy));
+    // A search field plus a list (cells / groups) is a picker. Composer rows that only reuse .searchf are not.
+    const isPick = !isCover && !isPop && /class="[^"]*\bsearchf\b/.test(html) && /class="[^"]*\b(?:cell|group|lrow)\b/.test(html);
+    const isVerify = isCover && !/data-ct\b/.test(html) && !/<(input|textarea|select)\b/i.test(html) && !/pst-wrap/.test(html);
+    const kind = presentAs(res, html, { cover: isCover, pop: isPop, pick: isPick, full });
+    sheetEl.classList.toggle('full', kind === 'tall');
+    sheetEl.classList.toggle('tall', kind === 'tall');
+    sheetEl.classList.toggle('collapsed', false);
+    delete sheetEl.dataset.dirty;
+    sheetEl.dataset.sheetName = name;
     sheetEl.classList.toggle('cover', isCover);
-    sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
+    sheetEl.classList.toggle('pop', isPop);
+    sheetEl.classList.toggle('pick', isPick);
+    sheetEl.classList.toggle('verify', isVerify);
+    if (isPick) {
+      const sf = sheetEl.querySelector('.searchf');
+      if (sf && !sf.closest('.pick-bar')) {
+        const bar = document.createElement('div');
+        bar.className = 'pick-bar';
+        sf.parentNode.insertBefore(bar, sf);
+        bar.appendChild(sf);
+        let x = sheetEl.querySelector(':scope > .sh-x');
+        if (!x) {
+          x = document.createElement('button');
+          x.className = 'sh-x';
+          x.setAttribute('data-close', '');
+          x.setAttribute('aria-label', '关闭');
+          x.innerHTML = P.icon('xmark', 16);
+        }
+        bar.appendChild(x);
+      }
+    }
+    sheetEl.classList.toggle('fit', !!(res && res.fit));
+    // content taller than the medium detent never shows cut off: it opens as D (decided before the chrome is built)
+    // a one-line input is C only while the sheet stays small; an input sheet past half the screen is a form (D)
+    const grown = kind === 'medium' && /<(input|textarea|select)\b/i.test(html) && sheetEl.scrollHeight > phone.offsetHeight * 0.5;
+    if (kind === 'medium' && !(res && (res.fit || res.medium)) && (grown || sheetEl.scrollHeight > sheetEl.clientHeight + 8)) { sheetEl.classList.add('full', 'tall'); }
+    // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the tall style
+    if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full', 'tall'); }
+    if (sheetEl.classList.contains('tall')) { if (!isPick) tallChrome(res, ownClose, adoptHeader()); autoDock(); }
+    else if (!isCover && !isPop) adoptMediumHeader();
+    pinSheetDock(sheetEl);
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
-    sheetEl.classList.toggle('fit', !!(res && res.fit));
-    if (!isPop && !isCover && !(res && res.fit) && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
-    // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the full-screen style
-    if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full'); }
-    scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
+    scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => { sheetEl.classList.add('on'); syncHash(); }));
+    if (pg && pg.bind) { try { pg.bind(sheetEl, ctxFor({ params: (own && own.params) || {}, state: (own && own.state) || 'normal' })); } catch (e) { console.error(e); } }
   }
   // create-theme colour sheet behaviour
   function bindCreateTheme(root) {
@@ -591,25 +958,69 @@
     requestAnimationFrame(() => { sw.scrollLeft = btns[0].offsetLeft + btns[0].offsetWidth / 2 - sw.clientWidth / 2; paint(); });
   }
   sheetEl.addEventListener('scroll', () => { if (!sheetEl.classList.contains('large') && sheetEl.scrollTop > 12 && sheetEl.scrollHeight > sheetEl.clientHeight + 40) sheetEl.classList.add('large'); }, { passive: true });
+  // D: the large title collapses into the small inline title once the body scrolls (iOS large titles)
+  sheetEl.addEventListener('scroll', (e) => { if (!sheetEl.classList.contains('tall')) return; const sc = e.target === sheetEl || (e.target.classList && e.target.classList.contains('dock-scroll')) ? e.target : null; if (sc) sheetEl.classList.toggle('collapsed', sc.scrollTop > 34); }, { passive: true, capture: true });
   sheetEl.addEventListener('click', (e) => { if (e.target.closest('.grab')) sheetEl.classList.toggle('large'); });
   // Revolut-style pop-ups: no blue text buttons — a dark rounded card, bold title, grey explanation, full-width pills (white primary, grey secondary)
   const RV_IC = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#5E9BFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', error: '<path d="M6 6l12 12M18 6L6 18" stroke="#FF6B6B" stroke-width="2.6" stroke-linecap="round" fill="none"/>', warn: '<path d="M12 4l9 16H3z" stroke="#FFB340" stroke-width="2.2" stroke-linejoin="round" fill="none"/><path d="M12 10v4.5M12 17.2v.3" stroke="#FFB340" stroke-width="2.2" stroke-linecap="round"/>' };
   const rvIcon = (k) => (k && RV_IC[k] ? `<svg class="rv-ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">${RV_IC[k]}</svg>` : '');
+  /* A search+list sheet pins its agreement (if any) and keeps the close control beside the field.
+     A full-height sheet with a .dock-legal keeps that dock at the bottom while the rest scrolls. */
+  function pinSheetDock(sheet) {
+    const dock = sheet.querySelector('.dock-legal');
+    const bar = sheet.querySelector(':scope > .pick-bar');
+    if (!dock && !bar) { sheet.classList.remove('has-dock'); return; }
+    if (dock && dock.parentElement !== sheet) sheet.appendChild(dock);
+    const stay = (ch) => ch.nodeType === 1 && (ch.classList.contains('sh-x') || ch.classList.contains('cover-x') || ch.classList.contains('grab') || ch.classList.contains('tall-hd') || ch.classList.contains('pick-bar') || ch.classList.contains('ios-sh') || ch.classList.contains('dock-legal') || (ch.tagName === 'H4' && !ch.classList.contains('tall-t')));
+    const scroll = document.createElement('div');
+    scroll.className = 'dock-scroll';
+    [...sheet.childNodes].forEach((ch) => { if (!stay(ch)) scroll.appendChild(ch); });
+    if (dock) sheet.insertBefore(scroll, dock);
+    else sheet.appendChild(scroll);
+    sheet.classList.add('has-dock');
+  }
+  /* B action sheet: choices about an action the person just started. ≤ 6 rows, never scrolls; the destructive row is
+     red and sits at the top. More than 6 rows is a list, so it opens as a D tall sheet instead. */
+  let stash = null;
+  // kept private: data.js replaces P.sheets after this file loads
+  const SYS_SHEETS = {};
+  SYS_SHEETS.__asTall = () => ({ tall: true, title: stash.title || '', sub: stash.msg || '', html: `<div class="group tall-list">${stash.items.map((it) => `<button class="cell as-row${it.destructive ? ' danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}><span class="tx"><b>${esc(it.t)}</b></span></button>`).join('')}</div>` });
+  SYS_SHEETS.__alertTall = () => ({ tall: true, title: stash.title || '', html: `<div class="pad tall-alert">${String(stash.msg || '').split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('')}</div><div class="dock-legal"><button class="btn primary${stash.danger ? ' danger' : ''}"${attrs(Object.assign({}, stash.then || { toast: stash.ok || '确定' }))}>${esc(stash.ok || '确定')}</button>${stash.cancel === false ? '' : `<button class="btn line" data-close>${esc(stash.cancel || '取消')}</button>`}</div>` });
   function openActionSheet(cfg) {
-    const items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
-    const solo = items.length === 1;
-    asheetEl.innerHTML = `<div class="rv-card"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${items.map((it) => `<button class="rv-btn ${solo && !it.destructive ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}<button class="rv-btn ghost" data-close>${solo && !items.some((x) => x.destructive) && cfg.icon ? '完成' : '取消'}</button></div></div>`;
+    let items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
+    items = items.filter((x) => x.destructive).concat(items.filter((x) => !x.destructive));
+    if (items.length > 6) { stash = Object.assign({}, cfg, { items }); asheetEl.classList.remove('on'); openSheet('__asTall'); return; }
+    const info = !!(cfg.info || cfg.icon || cfg.msg) && items.length <= 1 && !items.some((x) => x.destructive);
+    if (info && !items.length) items = [{ t: '知道了' }];
+    const one = info && items.length === 1;
+    const btns = items.map((it) => `<button class="rv-btn ${one || (items.length === 1 && !it.destructive) ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('');
+    const cancel = one ? '' : `<button class="rv-btn sec" data-close>${esc(cfg.cancel || '取消')}</button>`;
+    asheetEl.innerHTML = `<div class="rv-card${one ? ' info' : ''}"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${btns}${cancel}</div></div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => asheetEl.classList.add('on'));
   }
+  /* A alert: needs an answer now (destructive confirm, payment confirm, blocking error). Two HIG guards decide the
+     container here so every page inherits them:
+     - an alert that only informs (one OK button, not destructive, no follow-up action) is a C info card (知道了 style);
+     - an alert that would scroll or fill most of the screen becomes a D tall sheet with the same buttons docked. */
   function openDialog(cfg) {
     const ok = cfg.ok || '确定';
-    const okOn = Object.assign({}, cfg.then || { toast: ok });
+    const then = cfg.then || null;
+    const passive = !then || Object.keys(then).every((k) => k === 'close' || k === 'toast');
+    if (cfg.cancel === false && !cfg.danger && cfg.icon !== 'error' && cfg.icon !== 'warn' && passive && !cfg.alert) {
+      // long rules / explanations read better as a tall sheet than as a card that would have to scroll
+      if (String(cfg.msg || '').length > 120) { stash = Object.assign({}, cfg, { then: then && then.toast ? { toast: then.toast } : { close: '' } }); openSheet('__alertTall'); return; }
+      return openActionSheet({ info: true, icon: cfg.icon, title: cfg.title, msg: cfg.msg, items: [Object.assign({ t: ok }, then && then.toast ? { toast: then.toast } : { close: '' })] });
+    }
+    const okOn = Object.assign({}, then || { toast: ok });
     const icon = cfg.icon || (cfg.danger ? 'warn' : '');
-    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.alt ? `<button class="rv-btn sec"${attrs(cfg.alt.on || {})}>${esc(cfg.alt.t)}</button>` : ''}${cfg.cancel === false ? '' : `<button class="rv-btn sec" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    if (!cfg.alert && (dialogEl.offsetHeight > phone.offsetHeight * 0.6 || dialogEl.scrollHeight > dialogEl.clientHeight + 2)) {
+      stash = cfg; dialogEl.innerHTML = ''; openSheet('__alertTall'); return;
+    }
     scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
   }
   let tt;
-  function toast(text) { toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 1600); }
+  function toast(text) { if (P.c7 && P.c7.toast) { toastEl.textContent = text; P.c7.toast(text); return; } toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 1600); }
   // A tap's toast says what HAPPENED, never repeats the button's label (final audit P0-7/8)
   const OUTCOME = { 复制链接: '已复制链接', 复制: '已复制', 保存图片: '已保存到相册', 微信好友: '已发送给微信好友', 朋友圈: '已分享到朋友圈', 生成海报: '海报已生成', 收藏: '已收藏', 不感兴趣: '将减少类似内容', 举报: null, 置顶: '已置顶', 静音: '已静音', 刷新票夹: '票夹已是最新', 拍照: '打开相机', 从相册选择: '打开相册', 扫一扫加入: '打开扫码' };
   P.outcomeFor = (label) => { if (label === '分享到…' || label === '分享') return { sheet: 'share' }; if (label === '举报') return { push: 'report' }; return { toast: OUTCOME[label] || (/^已/.test(label) ? label : '已' + label.replace(/^(去|立即)/, '')) }; };
@@ -621,7 +1032,7 @@
     let done = false; const close = (u) => { if (done) return; done = true; el.classList.remove('on'); setTimeout(() => el.remove(), 300); if (u) undo && undo(); else commit && commit(); };
     el.querySelector('button').addEventListener('click', () => close(true)); setTimeout(() => close(false), 4000);
   };
-  P.toast = toast; P.openSheet = openSheet; P.openDialog = openDialog; P.openActionSheet = openActionSheet; P.closeOverlays = closeOverlays;
+  P.run = (d, el) => run(d, el || null); P.toast = toast; P.openSheet = openSheet; P.openDialog = openDialog; P.openActionSheet = openActionSheet; P.closeOverlays = closeOverlays;
 
   /* ---------------- declarative actions ---------------- */
   function parse(v) { if (v == null || v === '') return null; try { return JSON.parse(v); } catch (_) { return v; } }
@@ -629,6 +1040,8 @@
     const inOverlay = el && el.closest('.sheet,.asheet,.dialog');
     const next = () => {
       if (inOverlay && !('keep' in d) && !d.sheet) closeOverlays();
+      if ('discard' in d) return closeOverlays();
+      if ('draft' in d) { closeOverlays(); return toast('已保存草稿'); }
       if ('back' in d) return pop();
       if (d.tab) return switchTab(d.tab, { state: d.state });
       if (d.push) return push(d.push, parse(d.params) || {}, d.pstate || 'normal');
@@ -653,13 +1066,15 @@
     if (e.target === scrim) { closeTop(); return; }
     const tog = e.target.closest('[data-toggle]');
     if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); P.haptic && P.haptic('selection'); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : (tog.dataset.toggleOff || ('已关闭' + tog.dataset.toggle.replace(/^已(开启|打开|设为|设置)?/, '')))); e.stopPropagation(); return; }
-    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
+    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy],[data-discard],[data-draft]');
     if (!t || t.classList.contains('ti')) return;
     e.preventDefault();
+    if (t.dataset.push && !t.closest('.sheet,.asheet,.dialog')) { const scr = t.closest('.screen'); const src = scr && scr.dataset.page;
+      if (src && P.parentOf(src) === '' && P.pages[t.dataset.push]) { open(t.dataset.push, { state: t.dataset.pstate || 'normal', params: parse(t.dataset.params) || {}, sheet: t.dataset.psheet || '', animate: true }); return; } }
     if (t.dataset.push) { P.setOrigin(t); t.classList.add('tap-hl'); setTimeout(() => t.classList.remove('tap-hl'), 260); setTimeout(() => run(t.dataset, t), 90); return; }
     run(t.dataset, t);
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlays(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTop(); });
 
   /* tab bar lens (Telegram iOS 26 reference): one shared highlight that travels between tabs. While it travels it
      swells into a clear glass droplet that overlaps the neighbours, then shrinks back onto the new tab. It can also be
@@ -808,6 +1223,7 @@
   P.t = (str) => (lang === 'en' ? tr(str) : str);
   let translating = false;
   function translateTree(root) {
+    if (!root) return;
     if (lang !== 'en' || !root) return;
     translating = true;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -835,6 +1251,7 @@
   document.getElementById('pp-lang').addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b && b.dataset.lang !== lang) P.setLang(b.dataset.lang); });
 
   /* ---------------- review panel ---------------- */
+  const REVIEW_MODE = !/[?&]phone\b/.test(location.search) || /[?&]review=1\b/.test(location.search);
   const panelTitle = document.getElementById('pp-title');
   const panelRoute = document.getElementById('pp-route');
   const panelStates = document.getElementById('pp-states');
@@ -846,30 +1263,50 @@
     const def = P.pages[top.id];
     panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
     { const r = (P.review || {})[def.id]; let b = document.getElementById('pp-review'); if (!b) { b = document.createElement('div'); b.id = 'pp-review'; panelTitle.parentNode.appendChild(b); }
-      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${r.note}` : ''; }
-    panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
+      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; const bt = r && r.bet && (P.reviewBets || {})[r.bet]; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'}${bt ? ' · ' + bt.zh : ''} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${typeof r.why === 'string' ? r.why + (r.ext ? '（对应：' + r.ext + '；入口：' + r.entry + '）' : '') + ' ｜ ' : ''}${r.note}` : ''; }
+    panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id + '\n' + stack.map((e) => (P.pages[e.id] && P.pages[e.id].title) || e.id).join(' › ') + (P.parentOf(def.id) === '' ? '  (审阅页)' : '');
+    panelRoute.style.whiteSpace = 'pre-line';
+    { const r = (P.review || {})[def.id]; const bt = r && (P.reviewBets || {})[r.bet]; let bn = document.getElementById('rv-banner');
+      if (!bn) { bn = document.createElement('div'); bn.id = 'rv-banner'; bn.setAttribute('aria-hidden', 'true'); phone.appendChild(bn); }
+      const on = REVIEW_MODE && r && r.kind === 'new' && r.status === 'pending' && bt;
+      bn.hidden = !on; bn.textContent = on ? (lang === 'en' ? `NEW · ${bt.en} · pending review` : `新 · ${bt.zh} · 待审`) : ''; }
     panelStates.innerHTML = def.states.map((s) => `<button class="${s === top.state ? 'sel' : ''}" data-st="${esc(s)}">${esc((P.stateNames && P.stateNames[s]) || s)}</button>`).join('');
     const ref = def.refs && (def.refs[top.state] || def.refs.normal);
     panelRef.innerHTML = ref ? `<img src="refs/${esc(ref)}.jpg" alt="小程序参考：${esc(def.title || def.id)}" loading="lazy">` : '<div class="none">此状态没有小程序截图</div>';
     renderList();
   }
+  /* 12-18 integration: "新增 · 待审 (N)" filter chip; new pages grouped by feature (P.review[id].bet); the
+     whats-new-1218 index pinned first. Redesigns pending review stay listed under their own head. */
+  let rvFilter = 'all';
+  const rvChips = document.createElement('div'); rvChips.className = 'rv-chips'; panelFilter.parentNode.insertBefore(rvChips, panelList);
+  rvChips.addEventListener('click', (e) => { const b = e.target.closest('[data-rvf]'); if (!b) return; rvFilter = b.dataset.rvf; renderList(); });
   function renderList() {
     const q = (panelFilter.value || '').trim().toLowerCase();
     const top = stack[stack.length - 1];
+    const R = P.review || {}; const B = P.reviewBets || {};
+    const order = [...new Set(P.order)].filter((id) => P.pages[id]);
+    const hit = (d) => !q || (d.id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase().includes(q);
     const groups = {};
-    P.order.forEach((id) => { const d = P.pages[id]; const hay = (id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase(); if (q && !hay.includes(q)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
-    const R = P.review || {};
+    order.forEach((id) => { const d = P.pages[id]; if (id === 'whats-new-1218' || !hit(d)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
     const badge = (id) => { const r = R[id]; if (!r) return ''; return `<i class="rv-badge ${r.kind} ${r.status}">${r.kind === 'new' ? '新' : '改'}${r.status === 'pending' ? ' · 待审' : ''}</i>`; };
     const row = (d) => `<button class="${top && top.id === d.id ? 'cur' : ''}${R[d.id] ? ' rv-' + R[d.id].status : ''}" data-open="${d.id}">${esc(d.title || d.id)}${badge(d.id)}<small>${d.states.length} 态</small></button>`;
-    const pend = P.order.filter((id) => R[id] && R[id].status === 'pending' && P.pages[id]).map((id) => P.pages[id]);
-    const head = !q && pend.length ? `<div class="area rv-area">待你审核 · 新设计 ${pend.length}</div>` + pend.map(row).join('') + '<div class="rv-sep"></div>' : '';
-    panelList.innerHTML = head + Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map(row).join('')).join('');
+    const newPend = order.filter((id) => R[id] && R[id].kind === 'new' && R[id].status === 'pending');
+    const rePend = order.filter((id) => R[id] && R[id].kind !== 'new' && R[id].status === 'pending').map((id) => P.pages[id]).filter(hit);
+    rvChips.innerHTML = `<button data-rvf="all" class="${rvFilter === 'all' ? 'sel' : ''}">全部页面</button><button data-rvf="new" class="${rvFilter === 'new' ? 'sel' : ''}">新增 · 待审 (${newPend.length})</button>`;
+    const byBet = {}; newPend.map((id) => P.pages[id]).filter(hit).forEach((d) => { const k = R[d.id].bet || '_'; (byBet[k] = byBet[k] || []).push(d); });
+    const betKeys = (P.reviewBetOrder || []).filter((k) => byBet[k]).concat(Object.keys(byBet).filter((k) => !(P.reviewBetOrder || []).includes(k)));
+    const newHtml = betKeys.map((k) => `<div class="area rv-area rv-feat">${esc(k === '_' ? '其他新页面（更早）' : (B[k] ? B[k].zh : k))} · ${byBet[k].length}</div>` + byBet[k].map(row).join('')).join('');
+    const wn = P.pages['whats-new-1218'];
+    const pin = wn && hit(wn) ? `<button class="rv-pin${top && top.id === wn.id ? ' cur' : ''}" data-open="${wn.id}">${esc(wn.title)}<small>索引</small></button>` : '';
+    if (rvFilter === 'new') { panelList.innerHTML = pin + (newHtml || '<div class="area">没有匹配的新页面</div>'); return; }
+    const head = !q && (newPend.length || rePend.length)
+      ? `<div class="area rv-area">新增 · 待审 ${newPend.length}</div>` + newHtml + (rePend.length ? `<div class="area rv-area">改版 · 待审 ${rePend.length}</div>` + rePend.map(row).join('') : '') + '<div class="rv-sep"></div>' : '';
+    panelList.innerHTML = pin + head + Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map(row).join('')).join('');
   }
   panelStates.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st); });
   panelList.addEventListener('click', (e) => {
     const b = e.target.closest('[data-open]'); if (!b) return;
-    const id = b.dataset.open; const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
-    if (tab) switchTab(tab); else { if (stack.length > 1) { stack.slice(1).forEach((s) => s.el.remove()); stack = stack.slice(0, 1); stack[0].el.classList.remove('under'); } push(id); }
+    open(b.dataset.open, { animate: true });
   });
   panelFilter.addEventListener('input', renderList);
   document.getElementById('pp-count').textContent = '';
@@ -893,9 +1330,16 @@
     if (P.pages['post-feed']) { P.pages['post-feed'].large = true; P.pages['post-feed'].dockHide = true; }
     ['post-detail', 'post-compose'].forEach((k) => { if (P.pages[k]) P.pages[k].dockHide = true; });
     if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
+    document.body.classList.toggle('rv-mode', REVIEW_MODE); // review marks: off in ?phone clean shots unless &review=1
     // QA: ?pop=asheet | dialog | done — show the Revolut-style pop-ups
     const pq = location.search.match(/[?&]pop=(\w+)/);
-    if (pq) setTimeout(() => { if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] }); else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true }); else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。', items: ['查看票夹'] }); }, 1500);
+    if (pq) setTimeout(() => {
+      if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] });
+      else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true });
+      else if (pq[1] === 'verify') openSheet('__glassVerify', false, true);
+      else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。' });
+    }, 1500);
+    P.sheets.__glassVerify = () => ({ cover: true, html: `<div class="verify-body"><span class="verify-ic">${P.icon('check', 36)}</span><b>验证完成</b><p>手机号已验证，可以继续。</p></div><div class="dock-legal"><button class="btn primary" data-close>继续</button><button class="btn line" data-close>返回</button></div>` });
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
     const sh = location.search.match(/[?&]sheet=([\w-]+)/); if (sh) setTimeout(() => openSheet(sh[1], false, /[?&]cover\b/.test(location.search)), 700);
@@ -903,15 +1347,15 @@
     const tour = location.search.match(/[?&]tour=([^&]+)/);
     if (tour) { const list = decodeURIComponent(tour[1]).split(','); let k = 0;
       const step = () => { const [idst0, sc2] = list[k].split('@'); const [idst, pq] = idst0.split('~'); const [id, st] = idst.split(':'); const prm = pq ? Object.fromEntries([pq.split('=').map((v, j) => (j ? (isNaN(+v) ? v : +v) : v))]) : {}; closeOverlays();
-        const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === id); if (tab) switchTab(tab, { state: st }); else { switchTab('home'); push(id, prm, st || 'normal'); }
+        open(id, { state: st || 'normal', params: prm });
         if (sc2) setTimeout(() => { stack[stack.length - 1].el.scrollTop = +sc2; }, 700); k++; if (k < list.length) setTimeout(step, 4500); };
       setTimeout(step, 800); }
-    window.addEventListener('hashchange', () => { const m2 = location.hash.match(/^#\/([\w-]+)/); if (m2 && P.pages[m2[1]] && (!stack.length || stack[stack.length - 1].id !== m2[1])) { const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === m2[1]); if (tab) switchTab(tab); else push(m2[1]); } });
+    window.addEventListener('hashchange', () => { const h = parseHash(location.hash); if (!h || !P.pages[h.id]) return; const t2 = stack[stack.length - 1];
+      if (t2 && t2.id === h.id && !h.via) { if (t2.state !== h.state) setState(h.state); if (h.sheet && !sheetEl.classList.contains('on')) openSheet(h.sheet, false, h.cover); return; }
+      open(h.id, { state: h.state, via: h.via, sheet: h.sheet, cover: h.cover, animate: true }); });
     const sc = location.search.match(/[?&]scroll=(\d+)/); if (sc) setTimeout(() => { const t = stack[stack.length - 1]; if (t) t.el.scrollTop = +sc[1]; }, 600);
     document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
-    const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
-    const id = m && P.pages[m[1]] ? m[1] : 'home';
-    const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
-    if (tab) switchTab(tab, { state: m && m[2] }); else { switchTab('home'); push(id, {}, (m && m[2]) || 'normal'); }
+    const h = parseHash(location.hash);
+    if (h && P.pages[h.id]) open(h.id, { state: h.state, via: h.via, sheet: h.sheet, cover: h.cover }); else switchTab('home');
   };
 })();

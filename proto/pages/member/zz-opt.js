@@ -125,11 +125,15 @@
     render: ({ state, params }) => {
       // state gap (create area): the book is the player's own collection — needs sign-in, the request can fail
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看你收集的印章和卡片' });
-      if (state === 'error') return ui.error({ detail: '收集册没有加载出来，检查网络后重试' });
+      if (state === 'error') return ui.error({ detail: ' ' });
       if (state === 'loading') return `<div class="pad gap12">${'<div class="sk" style="height:160px"></div>'.repeat(3)}</div>`;
-      if (state === 'empty') return ui.empty({ icon: 'star', title: '收集册还是空的', detail: '完成第一次打卡，就会收到第一枚印章。', action: { label: '开始漫游', on: { push: 'play-hub' } } });
+      if (state === 'empty') return ui.empty({ icon: 'star', title: '收集册还是空的', action: { label: '开始漫游', on: { push: 'play-hub' } } });
+      // R5 · A 朱印: the book opens on an NRC stat row (affectui · Stat Card), then one section per deck; seals are
+      // cinnabar seals on card tiles (DESIGN-DIRECTION A signature), other decks are photo cards; locked = dashed seal
       const order = params.deck ? [params.deck].concat(Object.keys(DECKS).filter((k) => k !== params.deck)) : Object.keys(DECKS);
-      return order.map((k) => { const d = DECKS[k]; return `<section class="cb-deck" aria-label="${d.t}，已收集 ${d.items.length} 个，未解锁 ${d.locked} 个"><div class="hd"><b>${d.t}</b><span>${d.items.length} / ${d.items.length + d.locked}</span></div><div class="cb-grid">${d.items.map((n, i) => d.seal ? `<button class="cb-card cb-seal" aria-label="印章 ${esc(n)}" data-toast="${esc(n)} · 已盖印"><em translate="no" aria-hidden="true">${esc(n[0])}</em><span style="color:#5a4a3a;text-shadow:none">${esc(n)}</span></button>` : `<button class="cb-card" style="background-image:url(${IMG[i % IMG.length]})" aria-label="${d.t} ${esc(n)}" data-toast="${esc(n)}"><span>${esc(n)}</span></button>`).join('')}${Array.from({ length: d.locked }, () => '<button class="cb-card locked" aria-label="未解锁" data-toast="继续探索解锁"><span>未解锁</span></button>').join('')}</div></section>`; }).join('');
+      const R = P.r5;
+      const rots = [-6, 4, -3, 7, -5, 3, -2, 6, -4];
+      return R.stats(Object.keys(DECKS).map((k) => ({ v: String(DECKS[k].items.length), l: DECKS[k].t }))) + order.map((k) => { const d = DECKS[k]; return `<section class="cb-deck r5-deck" aria-label="${d.t}，已收集 ${d.items.length} 个，未解锁 ${d.locked} 个"><div class="r5-sec"><h3>${d.t}</h3><span class="r5-iv">${d.items.length} / ${d.items.length + d.locked}</span></div><div class="cb-grid">${d.items.map((n, i) => d.seal ? `<button class="cb-card r5-cbs" aria-label="印章 ${esc(n)}" ${at(k === 'seal' ? { push: 'stamp-set' } : { toast: n })}>${R.seal(n[0], { z: 52, rot: rots[i % 9] })}<span>${esc(n)}</span></button>` : `<button class="cb-card" style="background-image:url(${IMG[i % IMG.length]})" aria-label="${d.t} ${esc(n)}" data-toast="${esc(n)}"><span>${esc(n)}</span></button>`).join('')}${Array.from({ length: d.locked }, () => d.seal ? `<button class="cb-card r5-cbs locked" aria-label="未解锁" data-toast="继续探索解锁">${R.seal('?', { z: 52, off: true })}<span>未解锁</span></button>` : '<button class="cb-card locked" aria-label="未解锁" data-toast="继续探索解锁"><span>未解锁</span></button>').join('')}</div></section>`; }).join('') + '<div style="height:40px"></div>';
     },
   });
 })(window.Proto);

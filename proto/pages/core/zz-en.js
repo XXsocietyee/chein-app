@@ -227,7 +227,7 @@ html[lang="en"] [class*="-step"] span,html[lang="en"] [class*="steps"] span{hyph
 
   const phone = document.getElementById('phone') || document.body;
   let queued = new Set(); let raf = 0;
-  const flush = () => { raf = 0; const q = queued; queued = new Set(); passSeen = new Set(); q.forEach((el) => { if (el.isConnected) pass(el); }); };
+  const flush = () => { raf = 0; const q = queued; queued = new Set(); passSeen = new Set(); q.forEach((el) => { if (el && el.isConnected) pass(el); }); };
   new MutationObserver((ms) => {
     if (busy || !isEn()) return;
     ms.forEach((m) => {

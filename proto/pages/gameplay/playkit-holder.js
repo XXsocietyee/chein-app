@@ -18,6 +18,6 @@
     states: ['normal'],
     large: false,
     nav: false,
-    render: () => '<div class="xm-pk"><b>页面不存在</b><button class="btn primary" data-back>返回</button></div>',
+    render: () => '<div class="xm-pk"><b>页面不存在</b><button class="btn primary" data-tab="home">去首页</button></div>',
   });
 })(window.Proto);

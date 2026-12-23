@@ -353,7 +353,7 @@
     const ap = S.appealed[id];
     const can = p.status === '未通过' && !ap;
     return `<h4>审核记录</h4><div class="topic-template-tl">${rows.length ? rows.map((r) => `<div class="topic-template-tl-row"><i class="topic-template-tl-dot ${r[0]}"></i><div><b>${esc(r[1])}</b><span>${esc(r[2])}</span></div></div>`).join('') : '<div class="muted small" style="text-align:center;padding:12px 0">暂无记录</div>'}${ap ? `<div class="topic-template-tl-row"><i class="topic-template-tl-dot now"></i><div><b>申诉</b><span>已提交，等待平台复核${ap.n ? ' · ' + ap.n + ' 张图片' : ''}</span></div></div>` : ''}</div>
-      <div class="pad gap8" style="margin-top:14px">${can ? `<button class="btn primary" data-sheet="appeal" data-ttcur="${esc(id)}">申诉</button>` : ''}${ap ? `<button class="btn secondary" data-toast="原申诉结果：平台复核中">读取原申诉结果</button>` : ''}<button class="btn secondary" data-close>关闭</button></div>`;
+      <div class="pad gap8" style="margin-top:14px">${can ? `<button class="btn primary" data-sheet="appeal" data-ttcur="${esc(id)}">申诉</button>` : ''}${ap ? `<button class="btn secondary" data-toast="原申诉结果：平台复核中">读取原申诉结果</button>` : ''}</div>`;
   };
   const appealSheet = () => {
     appeal.text = ''; appeal.imgs = [];

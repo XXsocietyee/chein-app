@@ -18,9 +18,9 @@
     nav: (ctx) => {
       const c = CH.conv(ctx.params);
       const sys = ctx.state === 'system' || c.sys;
-      if (sys) return { title: '城瘾小助手', right: [{ text: '更多', label: '更多', on: { asheet: { title: '更多', items: [{ t: '隐藏会话', dialog: { title: '隐藏这个会话？', msg: '有新消息时会重新出现在消息列表。', ok: '隐藏', danger: true, then: { chanact: 'hideConv', chanarg: 'sys' } } }] } } }] };
+      if (sys) return { title: '城瘾小助手', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { title: '更多', items: [{ t: '隐藏会话', dialog: { title: '隐藏这个会话？', msg: '有新消息时会重新出现在消息列表。', ok: '隐藏', danger: true, then: { chanact: 'hideConv', chanarg: 'sys' } } }] } } }] };
       const blockT = ctx.state === 'blocked' ? { t: '解除拉黑', chanact: 'unblock' } : { t: '拉黑', destructive: true, dialog: { title: '拉黑' + c.name + '？', msg: '拉黑后，对方将无法给你发消息，也看不到你的动态。', ok: '拉黑', danger: true, then: { state: 'blocked' } } };
-      return { title: '', right: [{ icon: 'person', label: '查看主页', on: { chanact: 'profile', chanarg: c.peer } }, { text: '更多', label: '更多', on: { asheet: { title: '更多', items: [{ t: '查看对方主页', chanact: 'profile', chanarg: c.peer }, { t: '查找聊天记录', sheet: 'chanSearch' }, { t: c.muted ? '恢复提醒' : '消息免打扰', chanact: 'muteConv', chanarg: c.id }, { t: '举报这条消息', chanact: 'reportOpen' }, { t: '举报对方', push: 'report' }, blockT, { t: '隐藏会话', destructive: true, dialog: { title: '隐藏这个会话？', msg: '有新消息时会重新出现在消息列表。', ok: '隐藏', danger: true, then: { chanact: 'hideConv', chanarg: c.id } } }] } } }] };
+      return { title: '', right: [{ icon: 'person', label: '查看主页', on: { chanact: 'profile', chanarg: c.peer } }, { icon: 'ellipsis', label: '更多', on: { asheet: { title: '更多', items: [{ t: '查看对方主页', chanact: 'profile', chanarg: c.peer }, { t: '查找聊天记录', sheet: 'chanSearch' }, { t: c.muted ? '恢复提醒' : '消息免打扰', chanact: 'muteConv', chanarg: c.id }, { t: '举报这条消息', chanact: 'reportOpen' }, { t: '举报对方', push: 'report' }, blockT, { t: '隐藏会话', destructive: true, dialog: { title: '隐藏这个会话？', msg: '有新消息时会重新出现在消息列表。', ok: '隐藏', danger: true, then: { chanact: 'hideConv', chanarg: c.id } } }] } } }] };
     },
     sheets: Object.assign({}, CH.chatSheets, {
       chanSearch: () => `<h4>查找聊天记录</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索" aria-label="搜索聊天记录" data-chan-filter=".channel-srow"></div><div class="channel-sheet-list">${(CH.session ? CH.session.c.msgs : []).filter((m) => m.type === 'text').map((m) => `<div class="channel-srow" ${CH.act('jumpTo', m.id)} role="button"><div class="tx"><b>${esc(m.from === 'me' ? '我' : CH.person(m.from).name)}</b><span>${esc(m.text)}</span></div></div>`).join('')}<div class="state-box" data-chan-none hidden style="margin:10px 16px;padding:20px"><b style="font-size:15px">没有找到相关记录</b></div></div>`,
@@ -34,9 +34,9 @@
       if (state === 'signed-out') return ui.signedOut();
       let body;
       if (state === 'loading') body = loading();
-      else if (state === 'missing') body = ui.empty({ icon: 'warn', title: '链接参数不完整', detail: '没有找到要打开的会话', action: { label: '返回', on: { back: '' } } });
-      else if (state === 'ended') body = ui.empty({ icon: 'flag', title: '这个组局已结束', action: { label: '返回消息列表', on: { back: '' } } });
-      else if (state === 'no-permission') body = ui.empty({ icon: 'lock', title: '这个会话无法打开', detail: '对方已注销或会话已失效', action: { label: '返回消息列表', on: { back: '' } } });
+      else if (state === 'missing') body = ui.empty({ icon: 'warn', title: '找不到这个会话' });
+      else if (state === 'ended') body = ui.empty({ icon: 'flag', title: '这个组局已结束' });
+      else if (state === 'no-permission') body = ui.empty({ icon: 'lock', title: '这个会话无法打开', detail: '对方已注销或会话已失效' });
       else if (state === 'error') body = ui.error({ title: '消息加载失败', detail: '网络开小差了，请稍后重试' });
       else if (state === 'empty') body = ui.empty({ icon: 'bubble', title: '还没有消息', detail: '打个招呼吧' });
       else if (sys) body = `<div class="channel-entry" data-push="report-list" role="button" aria-label="我的举报，1 条新进度"><b>我的举报</b><span class="badge">1</span>${I('chev', 14)}</div>${sc.msgs.map((m) => CH.msgHtml(sc, m, {})).join('')}<div class="card" style="margin:12px"><b>审核未通过</b><p class="small muted">你提交的内容未通过审核</p><button class="btn secondary" ${CH.act('openReview')}>查看生成时记录</button></div>`;
@@ -105,4 +105,13 @@
   });
   CH.acts.mention = (name) => { const S = CH.session; if (!S || !S.ta) return; S.ta.value = S.ta.value.replace(/@?$/, '@' + name + ' '); S.sync(); S.ta.focus(); };
   CH.acts.hello = () => { const S = CH.session; if (S) CH.send(S, { type: 'text', text: '大家好 👋' }); };
+  /* R3 owner-1219f: Telegram chat frame — neutral 'load earlier' link, bubbles on direction A tokens */
+  if (!document.getElementById('r3-chat-1219f')) {
+    const st = document.createElement('style'); st.id = 'r3-chat-1219f';
+    st.textContent = `
+.screen:is([data-page="im-chat"],[data-page="channel-chat"]) .channel-loadmore{color:var(--ink3);font-weight:500}
+`;
+    document.head.appendChild(st);
+  }
+  Object.assign(window.__EN || {}, { '找不到这个会话': "Can't find this chat" });
 })(window.Proto);

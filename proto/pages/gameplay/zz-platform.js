@@ -212,7 +212,7 @@
   /* ---------------- 自由探索 data (theme card pack) ---------------- */
   const FE = {
     title: '自由探索 · 城市附近发现',
-    sub: '六家互补的小店，一张 30 天的权益地图。不分先后，不用一天走完，只去一家也算数。',
+    sub: '6 家小店 · 30 天内任意顺序',
     cover: 'assets/gameplay/ch-9914611.jpg',
     nodes: [
       { id: 'n1', name: '一只猫咖啡', chap: '第一章', img: 'assets/gameplay/ch-9914611.jpg', play: '手冲一杯 · 店猫陪坐', open: ['营业中', ''], dist: '320 m', hook: '店猫芋圆认得常来的人，你还不算。坐满二十分钟它会过来闻你一下。', game: ['店猫观察', '在店里找到芋圆，拍一张它的照片。'], kind: 'photo' },
@@ -227,9 +227,9 @@
 
   /* ---------------- play hub ---------------- */
   const GAMES = [
-    { mode: 'orient', title: '城市定向', en: 'CITY ORIENTEERING', img: 'assets/gameplay/cover-9913601.jpg', tint: '#FF8A3D', tag: '主题路线 · 按顺序', rule: '跟着主题故事一站一站走：到点打卡、解谜，过章节门开下一章。也可以玩限时的计分定向。' },
-    { mode: 'explore', title: '自由探索', en: 'FREE EXPLORE', img: 'assets/gameplay/ch-9914611.jpg', tint: '#B07CFF', tag: '主题卡包 · 不分先后', rule: '拆开主题卡包，几家互补的店和地点一次发给你。想去哪家先去哪家，体验一家盖一枚章。' },
-    { mode: 'monopoly', title: '城市大富翁', en: 'CITY MONOPOLY', img: 'assets/gameplay/cover-9914601.jpg', tint: '#E5484D', tag: '仅 App', rule: '街上的店就是地产格。到店拍照打卡占下它，别人来打卡付你租金；对手的店用 d20 挑战。' },
+    { mode: 'orient', title: '城市定向', en: 'CITY ORIENTEERING', img: 'assets/gameplay/cover-9913601.jpg', tint: '#FF8A3D', tag: '主题路线 · 按顺序', line: '跟着故事，一站一站解锁', rule: '跟着主题故事一站一站走：到点打卡、解谜，过章节门开下一章。也可以玩限时的计分定向。' },
+    { mode: 'explore', title: '自由探索', en: 'FREE EXPLORE', img: 'assets/gameplay/ch-9914611.jpg', tint: '#B07CFF', tag: '主题卡包 · 不分先后', line: '几家好店，想去哪家先去哪家', rule: '拆开主题卡包，几家互补的店和地点一次发给你。想去哪家先去哪家，体验一家盖一枚章。' },
+    { mode: 'monopoly', title: '城市大富翁', en: 'CITY MONOPOLY', img: 'assets/gameplay/cover-9914601.jpg', tint: '#E5484D', tag: '仅 App', line: '到店打卡，占下整条街', rule: '街上的店就是地产格。到店拍照打卡占下它，别人来打卡付你租金；对手的店用 d20 挑战。' },
   ];
   const RULES = {
     orient: [['主题路线', '按故事顺序走站点，下一站写在故事里。'], ['打卡', '到点 40 米内打卡，解谜或拍照完成本站。'], ['章节门', '每章结束有一座黑色三棱镜，过关进入下一章。'], ['计分定向', '检查点顺序不限，越快分越高。']],
@@ -259,7 +259,7 @@
           <span class="art" style="background-image:url(${g.img})"></span>
           <button class="rules" data-pf="rules" data-mode="${g.mode}" aria-label="${g.title}规则">${I('info', 18)}</button>
           <div class="body"><span class="tag"><i></i>${g.tag}</span>
-            <h2>${g.title}</h2><div class="en">${g.en}</div><p>${g.rule}</p>
+            <h2>${g.title}</h2><div class="en">${g.en}</div><p>${g.line || g.rule}</p>
             <div class="row2"><button class="go${isAct ? ' cont' : ''}" data-pf="game" data-mode="${g.mode}">${isAct ? I('play', 16) + '继续' : '开始'}</button>${last ? `<div class="last"><b>上次 · ${esc(last.title)}</b>${esc(last.line)}</div>` : ''}</div></div></div>`;
       };
       return `<div class="pf-hub">${act}${GAMES.map(card).join('')}

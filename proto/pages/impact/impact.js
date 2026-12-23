@@ -52,218 +52,190 @@
   };
   const md = (s) => P.fmtDate(s, { style: 'md' });
 
-  /* ---------------- styles ---------------- */
+  /* ---------------- styles (R5 owner-1219f · direction A 朱印, dark) ---------------- */
   const css = `
-.imp{--imp-serif:ui-serif,"New York","Songti SC","STSong",Georgia,serif;--imp-warm:#FFB86B;--imp-mine:#FFD60A}
-.imp-eyebrow{margin:-4px 16px 0;font:600 13px var(--sys);color:var(--ink3);letter-spacing:.02em}
-.imp-hero{margin:22px 16px 6px}
-.imp-hero .l1{font:400 20px/1.35 var(--imp-serif);color:var(--ink2)}
-.imp-num{display:flex;align-items:baseline;gap:6px;margin:2px 0 4px;font:800 104px/0.92 var(--sysd);letter-spacing:-5px;font-variant-numeric:tabular-nums;color:#fff}
-.imp-num small{font:700 34px var(--sysd);letter-spacing:-1px;color:var(--ink2)}
-.imp-num .dec{font-size:56px;letter-spacing:-2px;color:var(--ink2)}
-.imp-hero .l2{font:400 24px/1.35 var(--imp-serif);color:var(--ink)}
-.imp-hero .l2 b{font:800 34px var(--sysd);letter-spacing:-1px;color:#fff;padding:0 2px;font-variant-numeric:tabular-nums}
-.imp-spark{display:flex;align-items:flex-end;gap:3px;height:46px;margin:20px 16px 4px}
-.imp-spark i{flex:1;border-radius:3px;background:rgba(255,255,255,.88);min-height:3px;transform-origin:bottom;animation:impGrow .7s var(--ease) both}
-.imp-spark i.z{background:rgba(255,255,255,.16)}
-.imp-spark i.f{background:none;border-bottom:2px dotted rgba(255,255,255,.18);border-radius:0;animation:none}
-.imp-spark-l{display:flex;justify-content:space-between;margin:0 16px;font:500 12px var(--sys);color:var(--ink3)}
+.imp{--paper:#15110D;--card:#231D17;--card2:#2E261F;--ink:#F2EBDF;--ink2:#B3A797;--ink3:#948878;--accent:#FF6F61;--seal:#B8281F;--on-seal:#FFF3EA;--gold:#D9B54A;--jade:#5FC2A4;--line:rgba(242,235,223,.10)}
+.imp-hero{margin:8px 20px 0}
+.imp-hero .l1{font:400 17px var(--sys);color:var(--ink2)}
+.imp-num{display:flex;align-items:baseline;gap:4px;margin:4px 0 6px;font:800 112px/0.9 var(--sysd);letter-spacing:-5px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.imp-num .dec{font-size:60px;letter-spacing:-2px;color:var(--ink)}
+.imp-num small{font:700 28px var(--sysd);letter-spacing:0;color:var(--ink2);margin-left:6px}
+.imp-hero .l2{font:900 24px/1.3 var(--serif,"DD Serif","Songti SC",serif);color:var(--ink)}
+.imp-hero .l2 b{color:var(--accent);font-variant-numeric:tabular-nums}
+/* evilcharts-style daily bars: rounded columns, baseline grid, today marker */
+.imp-chart{margin:24px 20px 0;padding:16px 16px 12px;border-radius:26px;background:var(--card)}
+.imp-chart-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.imp-chart-h b{font:600 15px var(--sys)}.imp-chart-h span{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.imp-bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:84px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 42px}
+.imp-bars i{flex:1;border-radius:4px 4px 1px 1px;background:var(--accent);min-height:3px;transform-origin:bottom;animation:impGrow .7s var(--ease) both}
+.imp-bars i.z{background:rgba(242,235,223,.12);min-height:3px;height:3px!important}
+.imp-bars i.f{background:none;animation:none}
+.imp-bars i.t{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--accent)}
+.imp-bars-l{display:flex;justify-content:space-between;margin-top:8px;font:500 12px var(--sys);color:var(--ink3)}
 @keyframes impGrow{from{transform:scaleY(0)}}
-.imp-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:22px 16px 6px}
-.imp-metrics>div{padding:14px 12px 12px;border-radius:16px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.08)}
-.imp-metrics b{display:block;font:800 28px var(--sysd);letter-spacing:-.8px;font-variant-numeric:tabular-nums}
-.imp-metrics span{font:500 12px var(--sys);color:var(--ink3)}
-.imp-h{display:flex;align-items:baseline;justify-content:space-between;margin:34px 16px 4px}
-.imp-h h3{margin:0;font:700 20px var(--sysd);letter-spacing:-.2px}
-.imp-h span{font:500 13px var(--sys);color:var(--ink3)}
-.imp-lede{margin:2px 16px 14px;font:400 15px/1.45 var(--imp-serif);color:var(--ink2)}
-.imp-shop{display:flex;gap:14px;align-items:center;padding:10px 16px;cursor:pointer;min-height:44px}
-.imp-shop:active{background:rgba(255,255,255,.05)}
-.imp-shop img{width:72px;height:72px;border-radius:16px;object-fit:cover;flex:0 0 auto;background:#222}
-.imp-shop .tx{flex:1;min-width:0}
-.imp-shop .tx b{display:block;font:600 17px var(--sysd)}
-.imp-shop .tx .w{display:block;font:500 12px var(--sys);color:var(--ink3);margin-top:1px}
-.imp-shop .tx .d{display:block;font:400 13px/1.35 var(--sys);color:var(--ink2);margin-top:5px}
-.imp-shop .vt{font:600 12px var(--sys);color:var(--ink3);text-align:right;flex:0 0 auto}
-.imp-shop .vt svg{display:block;margin:6px 0 0 auto;opacity:.45}
-.imp-note{margin:8px 16px 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);font:400 13px/1.45 var(--sys);color:var(--ink3)}
-.imp-card{margin:0 16px;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);cursor:pointer;position:relative}
+.imp-first{display:flex;gap:14px;align-items:center;margin:16px 20px 0;padding:16px 18px;border-radius:22px;background:var(--card)}
+.imp-first b{display:block;font:600 17px var(--sys)}.imp-first span{font-size:14px;color:var(--ink2)}
+/* heritage card */
+.imp-card{all:unset;box-sizing:border-box;display:block;width:calc(100% - 40px);margin:0 20px;border-radius:26px;overflow:hidden;background:var(--card);cursor:pointer;transition:transform .25s var(--spring)}
 .imp-card:active{transform:scale(.985)}
-.imp-card{transition:transform .25s var(--spring)}
-.imp-her{display:grid;grid-template-columns:1fr 118px;gap:0}
-.imp-her .tx{padding:18px 16px 16px}
-.imp-her .q{font:400 20px/1.4 var(--imp-serif)}
-.imp-her .q b{font:800 24px var(--sysd);color:#fff;letter-spacing:-.5px}
-.imp-her .q em{font-style:normal;color:#fff;white-space:nowrap}
-.imp-her .mm{position:relative;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) 58% 30%/300% no-repeat}
-.imp-her .mm i{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--imp-mine);box-shadow:0 0 0 3px rgba(255,214,10,.22)}
-.imp-tl{position:relative;height:58px;margin:0 16px 14px}
-.imp-tl::before{content:"";position:absolute;left:0;right:0;top:26px;border-top:1px solid rgba(255,255,255,.18)}
-.imp-tl i{position:absolute;top:22px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--imp-mine);box-shadow:0 0 0 2px #1b1b1e}
-.imp-tl i.p{background:#1b1b1e;border:1.5px solid var(--imp-mine)}
-.imp-tl span{position:absolute;top:38px;font:600 12px var(--sys);color:var(--ink3);transform:translateX(-50%);font-variant-numeric:tabular-nums}
-.imp-club{display:flex;gap:14px;align-items:center;padding:14px 16px}
-.imp-club img.c{width:60px;height:60px;border-radius:16px;object-fit:cover}
-.imp-club .q{flex:1;font:400 17px/1.4 var(--imp-serif)}
-.imp-club .q b{font:800 24px var(--sysd);color:#fff}
-.imp-walks{display:flex;gap:8px;padding:0 16px 16px;flex-wrap:wrap}
-.imp-walks span{font:500 12px var(--sys);padding:6px 10px;border-radius:100px;background:rgba(255,255,255,.08);color:var(--ink2)}
-.imp-faces{display:flex;padding-left:8px}
-.imp-faces img{width:28px;height:28px;border-radius:50%;margin-left:-8px;border:2px solid #222;background:#444}
-.imp-pills{display:flex;gap:8px;flex-wrap:wrap;margin:30px 16px 0}
-.imp-pill{height:44px;padding:0 18px;border-radius:100px;border:0;display:inline-flex;align-items:center;gap:8px;font:600 15px var(--sys);cursor:pointer;background:rgba(255,255,255,.1);color:var(--ink);transition:transform .2s var(--spring)}
-.imp-pill:active{transform:scale(.95)}
-.imp-pill.pri{background:#F8F8F8;color:#0A0A0A}
-.imp-pill svg{width:18px;height:18px}
-.imp-cta{margin:14px 16px 0}
-.imp-link{display:flex;align-items:center;justify-content:center;gap:4px;margin:18px 16px 0;min-height:44px;font:500 13px var(--sys);color:var(--ink3);cursor:pointer}
-.imp-first{margin:18px 16px 0;padding:16px;border-radius:22px;background:linear-gradient(135deg,rgba(255,184,107,.16),rgba(255,184,107,.04));border:.5px solid rgba(255,184,107,.25)}
-.imp-first b{display:block;font:700 17px var(--sysd);margin-bottom:4px}
-.imp-first p{margin:0;font:400 13px/1.45 var(--sys);color:var(--ink2)}
-/* share card */
-.imp-sc{margin:4px 16px 16px;border-radius:28px;overflow:hidden;position:relative;aspect-ratio:4/5;background:#0d1320;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
-.imp-sc .bg{position:absolute;inset:0;background:url(assets/gameplay/map-9914601-dark.jpg) center/cover;opacity:.55}
-.imp-sc .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,19,32,.1),rgba(13,19,32,.92) 70%)}
+.imp-her{display:grid;grid-template-columns:1fr 124px}
+.imp-her .tx{padding:18px 18px 12px;display:flex;flex-direction:column;gap:4px}
+.imp-her .tx b{font:800 40px/1 var(--sysd);font-variant-numeric:tabular-nums}
+.imp-her .tx span{font-size:15px;color:var(--ink2)}
+.imp-her .mm{position:relative;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) 58% 30%/300% no-repeat;filter:sepia(.3)}
+.imp-her .mm i{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:2px;background:var(--seal);box-shadow:0 0 0 1.5px var(--on-seal);transform:rotate(-6deg)}
+.imp-tl{position:relative;height:56px;margin:0 18px 12px}
+.imp-tl::before{content:"";position:absolute;left:0;right:0;top:24px;border-top:1px solid rgba(242,235,223,.18)}
+.imp-tl i{position:absolute;top:19px;width:10px;height:10px;margin-left:-5px;border-radius:2px;background:var(--seal);transform:rotate(-6deg)}
+.imp-tl i.p{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.imp-tl span{position:absolute;top:36px;font:500 12px var(--sys);color:var(--ink3);transform:translateX(-50%);font-variant-numeric:tabular-nums}
+/* share card (sheet) */
+.imp-sc{margin:4px 20px 16px;border-radius:28px;overflow:hidden;position:relative;aspect-ratio:4/5;background:#15110D;color:#F2EBDF;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.imp-sc .bg{position:absolute;inset:0;background:url(assets/gameplay/map-9914601-dark.jpg) center/cover;opacity:.4;filter:sepia(.4)}
+.imp-sc .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(21,17,13,.1),rgba(21,17,13,.94) 68%)}
 .imp-sc .in{position:absolute;inset:0;padding:22px;display:flex;flex-direction:column}
-.imp-sc .top{display:flex;justify-content:space-between;font:600 12px var(--sys);letter-spacing:.08em;color:rgba(255,255,255,.75)}
-.imp-sc .big{margin-top:auto;font:800 78px/0.9 var(--sysd);letter-spacing:-4px}
-.imp-sc .big small{font:700 24px var(--sysd);letter-spacing:-.5px;color:rgba(255,255,255,.75)}
-.imp-sc .s{font:400 17px/1.4 var(--imp-serif);margin-top:8px}
-.imp-sc .s b{color:var(--imp-warm);font:800 20px var(--sysd)}
-.imp-sc .row3{display:flex;gap:18px;margin-top:14px;padding-top:12px;border-top:.5px solid rgba(255,255,255,.2);font:500 12px var(--sys);color:rgba(255,255,255,.75)}
-.imp-sc .row3 b{display:block;font:800 20px var(--sysd);color:#fff}
+.imp-sc .top{display:flex;justify-content:space-between;align-items:center;font:600 12px var(--sys);letter-spacing:.08em;color:rgba(242,235,223,.75)}
+.imp-sc .big{margin-top:auto;font:800 80px/0.9 var(--sysd);letter-spacing:-4px}
+.imp-sc .big small{font:700 24px var(--sysd);letter-spacing:0;color:rgba(242,235,223,.7)}
+.imp-sc .s{font:900 19px/1.4 var(--serif,"DD Serif","Songti SC",serif);margin-top:8px}
+.imp-sc .s b{color:#FF6F61}
+.imp-sc .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px;padding-top:12px;border-top:.5px solid rgba(242,235,223,.2);font:500 12px var(--sys);color:rgba(242,235,223,.7)}
+.imp-sc .row3 b{display:block;font:800 22px var(--sysd);color:#F2EBDF}
 .imp-sc svg.rt{position:absolute;left:0;top:0;width:100%;height:62%}
-.imp-share-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 16px 10px}
-.imp-share-acts button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink2);font:500 12px var(--sys);cursor:pointer;min-height:44px}
-.imp-share-acts button span{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff}
+.imp-sc-foot{margin:0 24px 8px;text-align:center;font-size:13px;color:var(--ink3)}
 /* 老城记忆 map */
-.imp-map{position:relative;margin:6px 16px 0;border-radius:22px;overflow:hidden;aspect-ratio:1/1.02;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) center/cover}
-.imp-map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 60% 40%,transparent 55%,rgba(10,10,11,.35))}
-/* AUDIT-5 P1-20: the dots sit on the real roam dark city tiles (same asset as the 漫游 root), lifted so the streets read */
-.imp-mapimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.9) contrast(1.15) saturate(1.1);pointer-events:none}
+.imp-map{position:relative;margin:4px 20px 0;border-radius:26px;overflow:hidden;aspect-ratio:1/1.02;background:#0d1320}
+.imp-mapimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.7) contrast(1.1) sepia(.35);pointer-events:none}
+.imp-map::after{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(21,17,13,.18)}
 .imp-dot{position:absolute;width:44px;height:44px;margin:-22px;border:0;padding:0;background:none;cursor:pointer;z-index:1;display:grid;place-items:center;transition:opacity .3s,transform .3s var(--spring)}
-.imp-dot i{width:7px;height:7px;border-radius:50%;background:var(--imp-warm);opacity:.62;box-shadow:0 0 8px rgba(255,184,107,.55)}
+.imp-dot i{width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:.6}
 .imp-dot.me{z-index:2}
-.imp-dot.me i{width:11px;height:11px;opacity:1;background:var(--imp-mine);box-shadow:0 0 0 3px rgba(255,214,10,.28),0 0 14px rgba(255,214,10,.7)}
-.imp-dot.me.p i{background:#0d1320;border:2px solid var(--imp-mine)}
+.imp-dot.me i{width:12px;height:12px;border-radius:2.5px;opacity:1;background:var(--seal);box-shadow:0 0 0 1.5px var(--on-seal),0 2px 6px rgba(0,0,0,.5);transform:rotate(-6deg)}
+.imp-dot.me.p i{background:#15110D;box-shadow:inset 0 0 0 1.5px var(--gold),0 0 0 1.5px rgba(21,17,13,.6)}
 .imp-dot.off{opacity:.08;transform:scale(.6);pointer-events:none}
-.imp-dot.sel i{transform:scale(1.5)}
-.imp-pop{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px 14px;border-radius:16px;background:rgba(28,28,30,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);display:flex;gap:12px;align-items:center;transform:translateY(8px);opacity:0;transition:transform .35s var(--spring),opacity .2s;pointer-events:none}
+.imp-dot.sel i{transform:scale(1.5) rotate(-6deg)}
+.imp-pop{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px 16px;border-radius:20px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.4);display:flex;gap:14px;align-items:center;transform:translateY(8px);opacity:0;transition:transform .35s var(--spring),opacity .2s;pointer-events:none}
 .imp-pop.on{transform:none;opacity:1;pointer-events:auto}
-.imp-pop .yr{font:800 28px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--imp-mine)}
-.imp-pop .yr.c{color:var(--imp-warm)}
+.imp-pop .yr{font:800 28px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.imp-pop .yr.c{color:var(--gold)}
 .imp-pop .tx{flex:1;min-width:0}
 .imp-pop .tx b{display:block;font:600 15px var(--sys)}
-.imp-pop .tx span{display:block;font:400 12px var(--sys);color:var(--ink2)}
-.imp-legend{display:flex;gap:16px;margin:12px 16px 0;font:500 12px var(--sys);color:var(--ink3)}
-.imp-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
-.imp-stat{display:flex;gap:22px;margin:18px 16px 0}
-.imp-stat b{display:block;font:800 28px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums}
-.imp-stat span{font:500 12px var(--sys);color:var(--ink3)}
-.imp-hist{display:flex;align-items:flex-end;gap:5px;height:96px;margin:14px 16px 0}
+.imp-pop .tx span{display:block;font-size:13px;color:var(--ink2)}
+.imp-legend{display:flex;gap:18px;margin:12px 20px 0;font:500 13px var(--sys);color:var(--ink2)}
+.imp-legend i{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px}
+.imp-legend .m{background:var(--seal);border-radius:2px}.imp-legend .c{background:var(--gold);border-radius:50%;opacity:.7}.imp-legend .p{border-radius:2px;box-shadow:inset 0 0 0 1.5px var(--gold)}
+.imp-segw{margin:18px 0 0}
+.imp-hist{display:flex;align-items:flex-end;gap:5px;height:96px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 48px}
 .imp-hist>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
-.imp-hist .c{background:rgba(255,184,107,.34);border-radius:4px 4px 0 0;animation:impGrow .7s var(--ease) both}
-.imp-hist .m{position:absolute;left:0;right:0;bottom:0;background:var(--imp-mine);border-radius:4px 4px 0 0}
-.imp-hist-l{display:flex;gap:5px;margin:6px 16px 0}
+.imp-hist .c{background:rgba(217,181,74,.38);border-radius:4px 4px 0 0;animation:impGrow .7s var(--ease) both}
+.imp-hist .m{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:4px 4px 0 0}
+.imp-hist-l{display:flex;gap:5px;margin-top:8px}
 .imp-hist-l span{flex:1;text-align:center;font:500 12px var(--sys);color:var(--ink3);font-variant-numeric:tabular-nums}
-.imp-yr{display:flex;align-items:center;gap:14px;padding:11px 16px;min-height:44px}
-.imp-yr+.imp-yr{border-top:.5px solid var(--line)}
-.imp-yr .y{font:800 20px var(--sysd);width:58px;font-variant-numeric:tabular-nums;color:var(--imp-mine);letter-spacing:-.5px}
-.imp-yr .tx{flex:1;min-width:0}
-.imp-yr .tx b{display:block;font:500 15px var(--sys)}
-.imp-yr .tx span{display:block;font:400 12px var(--sys);color:var(--ink3)}
-.imp-how{margin:0 16px;counter-reset:h}
-.imp-how>div{display:flex;gap:14px;padding:14px 0}
-.imp-how>div+div{border-top:.5px solid var(--line)}
-.imp-how>div::before{counter-increment:h;content:counter(h);flex:0 0 28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font:700 13px var(--sysd)}
-.imp-how b{display:block;font:600 15px var(--sys);margin-bottom:3px}
-.imp-how p{margin:0;font:400 13px/1.5 var(--sys);color:var(--ink2)}
-@media (prefers-reduced-motion: reduce){.imp-spark i,.imp-hist .c{animation:none}.imp-dot,.imp-pop{transition:opacity .2s}}
-.phone.reduce-motion .imp-spark i,.phone.reduce-motion .imp-hist .c{animation:none}
+.imp-danger .r5-it b{color:#FF6961;font-weight:500}
+.imp-yr{font:800 20px var(--sysd);font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:-.4px}
+@media (prefers-reduced-motion: reduce){.imp-bars i,.imp-hist .c{animation:none}.imp-dot,.imp-pop{transition:opacity .2s}}
+#phone.reduce-motion .imp-bars i,#phone.reduce-motion .imp-hist .c{animation:none}
 `;
   const st = document.createElement('style'); st.id = 'imp-style'; st.textContent = css; document.head.appendChild(st);
+
+  Object.assign(window.__EN = window.__EN || {}, {
+    '本月足迹': 'This month', '2026 年 12 月 · 上海': 'December 2026 · Shanghai', '这个月你走了': 'This month you walked',
+    '每日距离': 'Daily distance', '建筑年份': 'Building years', '俱乐部同行': 'Club walks', '新点亮街区': 'New blocks lit',
+    '独立小店': 'Independent shops', '非连锁 · 店主自营 · 经城瘾核实': 'Not a chain · owner-run · verified by Chein',
+    '老城记忆': 'Old City Memory', '个建筑年份已上图': 'building years on the map', '和俱乐部一起走': 'Walks with your club',
+    '外滩夜行俱乐部': 'Bund Night Walk Club', '一起走了 3 次': '3 walks together', '本月路线': 'This month\'s routes',
+    '完整月度数据': 'Full monthly stats', '分享足迹卡': 'Share card', '第一个月': 'Your first month', '每一步都算数': 'Every step counts',
+    '这个月还没有出门': 'No walks yet this month', '开始漫游': 'Start roaming', '老城记忆地图': 'Old City Memory map',
+    '找俱乐部': 'Find a club', '还没加入俱乐部': 'Not in a club yet', '足迹卡': 'Share card', '分享': 'Share',
+    '不含路线、位置和时间': 'No routes, places or times', '你的发现': 'Your finds', '其他玩家': 'Other players', '待确认': 'Pending',
+    '个年份已上图': 'years on the map', '位玩家贡献': 'contributors', '来自你': 'from you', '上海的年轮': 'Shanghai by decade',
+    '按年代': 'by decade', '你的贡献': 'Your finds', '已上图': 'On the map', '还没有贡献年份': 'No years found yet',
+    '试试「老建筑年份线索」': 'Try the building-year clue', '贡献怎么被使用': 'How finds are used', '署名方式': 'Credit as',
+    '撤回我的全部贡献': 'Withdraw all my finds', '收录': 'Collected', '确认': 'Confirmed', '不收录': 'Never collected', '用途': 'Use',
+    '照片里读到的年份 + 建筑大致位置': 'The year read from your photo + rough building location', '2 位玩家拍到同一年份': 'Two players photograph the same year',
+    '人脸、车牌、轨迹、账号': 'Faces, plates, tracks, account', '免费开放，不出售，不做广告': 'Free to all; never sold or used for ads',
+    '研究使用会先通知你，可退出': 'Research use is announced first; you can opt out', '一个已确认': 'confirmed',
+  });
 
   /* ---------------- impact-month ---------------- */
   const heroHtml = (d) => {
     const whole = Math.floor(d.km); const dec = Math.round((d.km - whole) * 10);
-    const l1 = en() ? 'This month you walked' : '这个月你走了';
-    const l2 = en() ? `and supported <b>${d.shops}</b> independent ${d.shops === 1 ? 'shop' : 'shops'}` : `光顾了 <b>${d.shops}</b> 家独立小店`;
+    const l2 = en() ? `<b>${d.shops}</b> independent ${d.shops === 1 ? 'shop' : 'shops'} supported` : `光顾了 <b>${d.shops}</b> 家独立小店`;
     return `<div class="imp-hero" role="text" aria-label="${esc(en() ? `This month you walked ${d.km} km and supported ${d.shops} independent shops` : `这个月你走了 ${d.km} 公里，光顾了 ${d.shops} 家独立小店`)}">
-      <div class="l1">${l1}</div>
+      <div class="l1">这个月你走了</div>
       <div class="imp-num"><span data-imp-count="${whole}">${whole}</span><span class="dec">.${dec}</span><small>km</small></div>
       <div class="l2">${l2}</div></div>`;
   };
-  const sparkHtml = (d) => {
-    const max = Math.max(...d.daily, 1);
+  const chartHtml = (d) => {
+    const max = Math.max(...d.daily, 1); const today = d.daily.length - 1;
     const bars = Array.from({ length: 31 }, (_, i) => {
       if (i >= d.daily.length) return '<i class="f"></i>';
-      const v = d.daily[i]; return `<i class="${v ? '' : 'z'}" style="height:${v ? Math.max(8, (v / max) * 100) : 6}%;animation-delay:${(i * 0.025).toFixed(3)}s"></i>`;
+      const v = d.daily[i]; return `<i class="${v ? '' : 'z'}${i === today && v ? ' t' : ''}" style="height:${v ? Math.max(8, (v / max) * 100) : 4}%;animation-delay:${(i * 0.025).toFixed(3)}s"></i>`;
     }).join('');
-    return `<div class="imp-spark" aria-hidden="true">${bars}</div><div class="imp-spark-l"><span>${en() ? 'Dec 1' : '12月1日'}</span><span>${en() ? 'Today' : '今天'}</span><span>${en() ? 'Dec 31' : '12月31日'}</span></div>`;
+    const days = d.daily.filter(Boolean).length;
+    return `<div class="imp-chart" role="img" aria-label="${esc(en() ? `Walked on ${days} days` : `走了 ${days} 天`)}"><div class="imp-chart-h"><b>每日距离</b><span>${en() ? `${days} days` : `${days} 天`}</span></div><div class="imp-bars">${bars}</div><div class="imp-bars-l"><span>${en() ? 'Dec 1' : '12月1日'}</span><span>${en() ? 'Today' : '今天'}</span><span>${en() ? 'Dec 31' : '12月31日'}</span></div></div>`;
   };
-  const metricsHtml = (d) => `<div class="imp-metrics">
-    <div><b>${d.years}</b><span>建筑年份</span></div>
-    <div><b>${d.club}</b><span>俱乐部同行</span></div>
-    <div><b>${d.lit}</b><span>新点亮街区</span></div></div>`;
-  const shopRow = (s) => `<div class="imp-shop" role="link"${A(s.on)} aria-label="${esc(s.n)}"><img src="${s.img}" alt="" loading="lazy"><div class="tx"><b>${esc(s.n)}</b><span class="w">${esc(s.where)}</span><span class="d">${esc(s.did)}</span></div><div class="vt">${md(s.when)}${s.visits > 1 ? `<br>${en() ? `${s.visits} visits` : `去了 ${s.visits} 次`}` : ''}${I('chev', 14)}</div></div>`;
-  const shopsHtml = (d) => `<div class="imp-h"><h3>你光顾的独立小店</h3></div>
-    <div class="imp-lede">每一站都是店主自己开的小店。你走进去，城市就多了一点生意。</div>
-    <div class="group" style="padding:6px 0">${d.list.map(shopRow).join('')}</div>
-    <div class="imp-note">「独立小店」指非连锁、由店主自己经营的门店：入驻时由商家申报，城瘾到店核实后才会标注。</div>`;
+  const clubOn = () => ({ push: 'club-detail', params: { id: (P.data && P.data.clubs && P.data.clubs[0] && P.data.clubs[0].id) || 'c1' } });
+  const statsHtml = (d) => P.r5.stats([
+    { v: String(d.years), l: '建筑年份', on: { push: 'impact-memory' } },
+    { v: String(d.club), l: '俱乐部同行', on: d.club ? clubOn() : { tab: 'clubs' } },
+    { v: String(d.lit), l: '新点亮街区', on: { push: 'roam-history' } },
+  ]);
+  const shopsHtml = (d) => `${P.r5.sec('独立小店', { t: en() ? `${d.list.length}` : `${d.list.length} 家`, on: { push: 'roam-history' } })}
+    ${P.r5.list(d.list.map((s) => ({ media: s.img, title: s.n, sub: s.did, value: `${md(s.when)}${s.visits > 1 ? ` ×${s.visits}` : ''}`, on: s.on })), { foot: '非连锁 · 店主自营 · 经城瘾核实' })}`;
   const timelineHtml = (list) => {
     const y0 = 1860, y1 = 1950; const pos = (y) => ((y - y0) / (y1 - y0)) * 100;
     return `<div class="imp-tl" aria-hidden="true">${list.map((m) => `<i class="${m.ok ? '' : 'p'}" style="left:${pos(m.y).toFixed(1)}%"></i>`).join('')}${[1870, 1900, 1930].map((y) => `<span style="left:${pos(y)}%">${y}</span>`).join('')}</div>`;
   };
-  const heritageHtml = (d, list) => `<div class="imp-h"><h3>老城记忆</h3></div>
-    <div class="imp-card"${A({ push: 'impact-memory' })} role="link" aria-label="${esc(en() ? 'Open the Old City Memory map' : '打开老城记忆地图')}">
-      <div class="imp-her"><div class="tx"><div class="q">${en() ? `You uncovered <b>${d.years}</b> building years, now part of the <em>Old City Memory</em> map` : `你发现了 <b>${d.years}</b> 个建筑年份，已收入<em>「老城记忆」</em>地图`}</div></div>
+  const heritageHtml = (d, list) => `${P.r5.sec('老城记忆')}
+    <button type="button" class="imp-card"${A({ push: 'impact-memory' })} aria-label="${esc(en() ? 'Open the Old City Memory map' : '打开老城记忆地图')}">
+      <div class="imp-her"><div class="tx"><b>${d.years}</b><span>个建筑年份已上图</span></div>
         <div class="mm" aria-hidden="true">${list.map((m) => `<i style="left:${Math.min(92, Math.max(8, (m.x - 40) * 3)).toFixed(0)}%;top:${Math.min(92, Math.max(8, (m.yy - 10) * 1.6)).toFixed(0)}%"></i>`).join('')}</div></div>
-      ${timelineHtml(list)}</div>`;
+      ${timelineHtml(list)}</button>`;
   const clubHtml = (d) => {
-    if (!d.club) {
-      return `<div class="imp-h"><h3>和俱乐部一起走</h3></div><div class="imp-card" style="cursor:default"><div class="imp-club"><span style="width:60px;height:60px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center">${I('people', 26)}</span><div class="q" style="font-size:15px">夜里结伴走更安心，也更好玩。找一个附近的俱乐部，下次一起出发。</div></div><div style="padding:0 16px 16px"><button class="imp-pill"${A({ tab: 'clubs' })}>找俱乐部</button></div></div>`;
-    }
+    if (!d.club) return `${P.r5.sec('和俱乐部一起走')}${P.r5.list([{ icon: 'people', tint: '#3A3129', title: '还没加入俱乐部', sub: '', value: '找俱乐部', on: { tab: 'clubs' } }])}`;
     const c = P.data.clubs[0];
-    return `<div class="imp-h"><h3>和俱乐部一起走</h3></div>
-    <div class="imp-card"${A({ push: 'club-detail', params: { id: c.id } })} role="link" aria-label="${esc(c.name)}">
-      <div class="imp-club"><img class="c" src="${c.img}" alt=""><div class="q">${en() ? `You walked with <em style="font-style:normal">${esc('外滩夜行俱乐部')}</em> <b>${d.club}</b> times` : `你和外滩夜行俱乐部一起走了 <b>${d.club}</b> 次`}</div></div>
-      <div class="imp-walks"><span>${md('2026-12-03')} · 外滩源</span><span>${md('2026-12-06')} · 苏州河</span><span>${md('2026-12-10')} · 北外滩</span><span class="imp-faces" style="background:none;padding:0 0 0 6px"><img src="assets/member/memoji-1.webp" alt=""><img src="assets/member/memoji-2.webp" alt=""><img src="assets/member/memoji-3.webp" alt=""></span></div></div>`;
+    const faces = P.c7 && P.c7.avatars ? P.c7.avatars(['assets/member/memoji-1.webp', 'assets/member/memoji-2.webp', 'assets/member/memoji-3.webp'], { size: 26, total: 5, spread: false }) : '';
+    return `${P.r5.sec('和俱乐部一起走')}${P.r5.list([
+      { media: c.img, title: '外滩夜行俱乐部', sub: '一起走了 3 次', trail: faces, on: clubOn() },
+      { icon: 'route', tint: '#7A2A22', title: '外滩源', value: md('2026-12-03'), on: { push: 'roam-history' } },
+      { icon: 'route', tint: '#7A2A22', title: '苏州河', value: md('2026-12-06'), on: { push: 'roam-history' } },
+      { icon: 'route', tint: '#7A2A22', title: '北外滩', value: md('2026-12-10'), on: { push: 'roam-history' } },
+    ])}`;
   };
 
   P.page({
     id: 'impact-month', title: '本月足迹', area: '漫游工具', route: null,
     states: ['normal', 'first-month', 'empty', 'loading', 'error', 'signed-out'],
-    bg: 'assets/fe-night.jpg',
     nav: { right: [{ icon: 'share', label: '分享本月足迹卡', on: { sheet: 'impact-card' } }] },
     render: ({ state }) => {
-      const eyebrow = `<div class="imp-eyebrow">${en() ? 'December 2026 · Shanghai' : '2026 年 12 月 · 上海'}</div>`;
-      // state gap (create area): the month is the player's own data — it loads, can fail, and needs sign-in
-      if (state === 'loading') return `<div class="imp">${eyebrow}${ui.skeleton('cards')}</div>`;
-      if (state === 'error') return `<div class="imp">${eyebrow}${ui.error({ detail: '本月足迹没有加载出来，检查网络后重试' })}</div>`;
-      if (state === 'signed-out') return `<div class="imp">${eyebrow}${ui.signedOut({ detail: '登录后查看你这个月走过的路、光顾的小店' })}</div>`;
+      const kick = `<div class="r5-hero" style="padding-top:0"><span class="r5-kick">2026 年 12 月 · 上海</span></div>`;
+      if (state === 'loading') return `<div class="imp">${kick}<div class="pad"><div class="sk" style="height:120px;width:70%;margin:12px 0"></div><div class="sk" style="height:140px;border-radius:26px"></div></div>${ui.skeleton('list')}</div>`;
+      if (state === 'error') return `<div class="imp">${kick}${ui.error({ detail: '检查网络后重试' })}</div>`;
+      if (state === 'signed-out') return `<div class="imp">${kick}${ui.signedOut({ detail: '登录后查看本月足迹' })}</div>`;
       if (state === 'empty') {
-        return `<div class="imp">${eyebrow}<div style="height:40px"></div>${ui.empty({ icon: 'route', title: '这个月还没有出门', detail: '走一段路，这里会记下你光顾的小店、发现的老建筑和一起走过的人。', action: { label: '开始漫游', on: { tab: 'roam' } } })}
-          <div class="imp-link"${A({ push: 'impact-memory' })}>看看大家的老城记忆地图 ${I('chev', 12)}</div></div>`;
+        return `<div class="imp">${kick}${P.r5.empty({ seal: '足', title: '这个月还没有出门', action: { t: '开始漫游', on: { tab: 'roam' } } })}
+          ${P.r5.list([{ icon: 'map', tint: '#7A5E0E', title: '老城记忆地图', on: { push: 'impact-memory' } }])}</div>`;
       }
       const d = MONTH[state] || MONTH.normal; const mine = state === 'first-month' ? MINE.slice(0, 2) : MINE;
-      return `<div class="imp">${eyebrow}${heroHtml(d)}${sparkHtml(d)}${metricsHtml(d)}
-        ${state === 'first-month' ? '<div class="imp-first"><b>你在城瘾的第一个月</b><p>数字还小，但每一步都算数。多走几次，这一页会越来越满。</p></div>' : ''}
+      return `<div class="imp">${kick}${heroHtml(d)}${chartHtml(d)}${statsHtml(d)}
+        ${state === 'first-month' ? `<div class="imp-first">${P.r5.seal('初', { z: 40, rot: -6 })}<div><b>第一个月</b><span>每一步都算数</span></div></div>` : ''}
         ${shopsHtml(d)}${heritageHtml(d, mine)}${clubHtml(d)}
-        <div class="imp-pills"><button class="imp-pill pri"${A({ sheet: 'impact-card' })}>${I('share', 18)}分享本月足迹卡</button><button class="imp-pill"${A({ push: 'roam-history' })}>${I('route', 18)}本月路线</button></div>
-        <div class="imp-link"${A({ push: 'tools-monthly-recap' })}>查看完整月度数据 ${I('chev', 12)}</div><div style="height:120px"></div></div>`;
+        <div class="r5-gap"></div>${P.r5.list([{ icon: 'route', tint: '#2F6E5C', title: '本月路线', on: { push: 'roam-history' } }, { icon: 'calendar', tint: '#3A3129', title: '完整月度数据', on: { push: 'tools-monthly-recap' } }])}
+        ${P.r5.cta('分享足迹卡', { sheet: 'impact-card' })}</div>`;
     },
     sheets: {
       'impact-card': ({ state }) => {
         const d = MONTH[state] || MONTH.normal;
-        return { full: true, html: `<h4>本月足迹卡</h4>
+        return { full: true, html: `<h4>足迹卡</h4>
           <div class="imp"><div class="imp-sc" role="img" aria-label="${esc(en() ? `Share card: ${d.km} km, ${d.shops} independent shops, ${d.years} building years` : `足迹卡：${d.km} 公里，${d.shops} 家独立小店，${d.years} 个建筑年份`)}"><div class="bg"></div>
-            <svg class="rt" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M18 78 C30 60 34 64 44 52 S60 40 58 28 S70 18 82 20" fill="none" stroke="#FFB86B" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="0.1 3.2" vector-effect="non-scaling-stroke"/></svg>
-            <div class="in"><div class="top"><span>CHEIN · 城瘾</span><span>${en() ? 'DEC 2026' : '2026.12'}</span></div>
+            <svg class="rt" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M18 78 C30 60 34 64 44 52 S60 40 58 28 S70 18 82 20" fill="none" stroke="#FF6F61" stroke-width="1.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+            <div class="in"><div class="top"><span>CHEIN · 城瘾</span>${P.r5.seal('印', { z: 30, rot: -6 })}</div>
               <div class="big">${d.km}<small> km</small></div>
-              <div class="s">${en() ? `and <b>${d.shops}</b> independent shops along the way` : `一路光顾了 <b>${d.shops}</b> 家独立小店`}</div>
-              <div class="row3"><div><b>${d.years}</b>${en() ? 'building years' : '建筑年份'}</div><div><b>${d.club}</b>${en() ? 'club walks' : '俱乐部同行'}</div><div><b>${d.lit}</b>${en() ? 'new blocks' : '新街区'}</div></div></div></div></div>
-          <div class="imp-share-acts">${[['微信好友', 'bubble'], ['朋友圈', 'sparkle'], ['小红书', 'heart'], ['保存图片', 'down']].map(([t, ic]) => `<button${A({ toast: (en() ? 'Ready: ' : '已准备：') + t })}><span>${I(ic, 22)}</span>${t}</button>`).join('')}</div>
-          <div class="group-foot" style="margin:6px 24px 24px;text-align:center">卡片不显示具体路线、家附近的位置和时间，只显示本月总数。</div>` };
+              <div class="s">${en() ? `<b>${d.shops}</b> independent shops along the way` : `一路光顾了 <b>${d.shops}</b> 家独立小店`}</div>
+              <div class="row3"><div><b>${d.years}</b>${en() ? 'building years' : '建筑年份'}</div><div><b>${d.club}</b>${en() ? 'club walks' : '俱乐部同行'}</div><div><b>${d.lit}</b>${en() ? 'new blocks' : '新街区'}</div></div></div></div>
+          <div class="imp-sc-foot">不含路线、位置和时间</div>
+          <div class="pad" style="padding-bottom:24px"><button class="btn primary"${A({ 'bp-share-cfg': { title: en() ? `${d.km} km this month` : `本月 ${d.km} 公里`, sub: en() ? 'Chein · This month' : '城瘾 · 本月足迹' } })}>${I('share', 18)}分享</button></div></div>` };
       },
     },
     bind: (root) => {
@@ -280,37 +252,37 @@
   P.page({
     id: 'impact-memory', title: '老城记忆', area: '漫游工具', route: null,
     states: ['normal', 'mine-empty', 'loading', 'error'],
-    bg: 'assets/gameplay/map-9914601-dark.jpg',
-    nav: { right: [{ icon: 'info', label: '贡献怎么被使用', on: { toast: '向下滑动查看说明' } }] },
+    nav: { right: [{ icon: 'info', label: '贡献怎么被使用', on: { sheet: 'imp-how' } }] },
+    sheets: {
+      'imp-how': () => `<h4>贡献怎么被使用</h4><div class="imp" style="padding-bottom:24px">${P.r5.kv([
+        ['收录', '照片里读到的年份 + 建筑大致位置'], ['确认', '2 位玩家拍到同一年份'], ['不收录', '人脸、车牌、轨迹、账号'], ['用途', '免费开放，不出售，不做广告'], ['研究', '研究使用会先通知你，可退出'],
+      ])}</div>`,
+    },
     render: ({ state }) => {
-      // state gap (create area): the community map is fetched — a first open waits, a dropped network fails
-      if (state === 'loading') return `<div class="imp">${ui.skeleton('detail')}</div>`;
-      if (state === 'error') return `<div class="imp">${ui.error({ detail: '老城记忆地图没有加载出来，检查网络后重试' })}</div>`;
+      if (state === 'loading') return `<div class="imp"><div class="pad"><div class="sk" style="aspect-ratio:1/1.02;border-radius:26px"></div><div class="sk" style="height:36px;margin-top:18px;border-radius:10px"></div></div>${ui.skeleton('list')}</div>`;
+      if (state === 'error') return `<div class="imp">${ui.error({ detail: '检查网络后重试' })}</div>`;
       const mine = state === 'mine-empty' ? [] : MINE;
       const dots = COMMUNITY.map((c, i) => `<button class="imp-dot" style="left:${c.x}%;top:${c.yy}%" data-imp-dot="c${i}" data-y="${c.y}" aria-label="${esc(en() ? `Community find: ${c.y}` : `社区贡献：${c.y} 年`)}"><i></i></button>`).join('')
         + mine.map((m, i) => `<button class="imp-dot me${m.ok ? '' : ' p'}" style="left:${m.x}%;top:${m.yy}%" data-imp-dot="m${i}" data-y="${m.y}" aria-label="${esc(en() ? `Your find: ${m.y}` : `你的发现：${m.b} ${m.y} 年`)}"><i></i></button>`).join('');
       const counts = DECADES.map((d) => COMMUNITY.filter((c) => c.y >= d && c.y < d + 10).length);
       const mineC = DECADES.map((d) => mine.filter((m) => m.y >= d && m.y < d + 10).length);
       const max = Math.max(...counts.map((c, i) => c + mineC[i]), 1);
-      const hist = `<div class="imp-hist" aria-hidden="true">${DECADES.map((d, i) => `<div><span class="c" style="display:block;height:${((counts[i] + mineC[i]) / max) * 100}%;animation-delay:${i * 0.04}s"></span>${mineC[i] ? `<span class="m" style="height:${(mineC[i] / max) * 100}%"></span>` : ''}</div>`).join('')}</div><div class="imp-hist-l">${DECADES.map((d, i) => `<span>${i % 3 === 0 ? d : ''}</span>`).join('')}</div>`;
-      const list = mine.map((m) => `<div class="imp-yr"><span class="y">${m.y}</span><div class="tx"><b>${esc(m.b)}</b><span>${md(m.d)} · ${m.ok ? '已确认' : '等待第 2 位玩家确认'}</span></div>${m.ok ? `<span class="chip green">${I('check', 12)}已上图</span>` : '<span class="chip">待确认</span>'}</div>`).join('');
+      const hist = `<div class="r5-card"><div class="imp-hist" aria-hidden="true">${DECADES.map((d, i) => `<div><span class="c" style="display:block;height:${((counts[i] + mineC[i]) / max) * 100}%;animation-delay:${i * 0.04}s"></span>${mineC[i] ? `<span class="m" style="height:${(mineC[i] / max) * 100}%"></span>` : ''}</div>`).join('')}</div><div class="imp-hist-l">${DECADES.map((d, i) => `<span>${i % 3 === 0 ? d : ''}</span>`).join('')}</div></div>`;
+      const ok = mine.filter((m) => m.ok).length;
+      const list = P.r5.list(mine.map((m) => ({ trail: '', title: m.b, sub: md(m.d), badge: m.ok ? ['ok', '已上图'] : ['wait', '待确认'], value: `<span class="imp-yr">${m.y}</span>` })));
       return `<div class="imp">
-        <div class="lede imp-lede" style="margin-top:-2px">玩家在门牌、奠基石和铭牌上读到的年份，一点点拼出这座城的年轮。</div>
         <div class="imp-map" data-imp-map><img class="imp-mapimg" src="assets/gameplay/map-9914601-dark.jpg" alt="" aria-hidden="true">${dots}<div class="imp-pop" data-imp-pop aria-live="polite"></div></div>
-        <div class="imp-legend"><span><i style="background:#FFD60A"></i>${en() ? 'Your finds' : '你的发现'}</span><span><i style="background:#FFB86B;opacity:.7"></i>${en() ? 'Other players' : '其他玩家'}</span><span><i style="border:1.5px solid #FFD60A"></i>${en() ? 'Pending' : '待确认'}</span></div>
-        <div style="margin:16px 16px 0">${ui.seg(en() ? ['All', 'Before 1900', '1900–1929', '1930 on'] : ['全部', '1900 前', '1900–1929', '1930 后'], 0, null, 'segmented').replace('data-seg', 'data-seg data-imp-era')}</div>
-        <div class="imp-stat"><div><b>3,482</b><span>${en() ? 'years on the map' : '个年份已上图'}</span></div><div><b>1,206</b><span>${en() ? 'contributors' : '位玩家贡献'}</span></div><div><b>${mine.length}</b><span>${en() ? 'from you' : '来自你'}</span></div></div>
-        <div class="imp-h"><h3>上海的年轮</h3><span>${en() ? 'by decade' : '按年代'}</span></div>${hist}
-        <div class="imp-h"><h3>你的贡献</h3>${mine.length ? `<span>${en() ? `${mine.filter((m) => m.ok).length} confirmed` : `${mine.filter((m) => m.ok).length} 个已确认`}</span>` : ''}</div>
-        ${mine.length ? `<div class="group" style="margin-top:10px">${list}</div>` : `<div class="imp-note" style="margin-top:10px">你还没有贡献年份。下次走到老建筑门口，留意门楣、奠基石或铭牌上的数字，打卡时拍下来就会出现在这里。</div><div class="imp-cta"><button class="btn primary"${A({ push: 'topic-detail' })}>试试「老建筑年份线索」</button></div>`}
-        <div class="imp-h"><h3>你的贡献怎么被使用</h3></div>
-        <div class="imp-how">
-          <div><div><b>收录什么</b><p>只收录你在打卡照片里读到的年份，和这栋建筑的大致位置。</p></div></div>
-          <div><div><b>怎么确认</b><p>至少 2 位玩家拍到同一个年份才会上图。还没对上的标「待确认」，不会算你答错。</p></div></div>
-          <div><div><b>不收录什么</b><p>照片里的人脸和车牌上传前会自动打码；你的轨迹、到达时间和账号信息都不进入这张地图。</p></div></div>
-          <div><div><b>用在哪里</b><p>地图对所有玩家免费开放。我们不出售这些数据，也不拿来做广告。如果档案馆或学校想用于研究，会先在这里告诉你，你可以退出。</p></div></div>
-        </div>
-        <div class="group" style="margin-top:18px">${ui.cell({ title: '署名方式', value: '探索者', on: { asheet: { title: '在地图上怎么署名', items: [{ t: '显示我的昵称', toast: '署名：探索者' }, { t: '匿名', toast: '之后的贡献将匿名显示' }] } } })}${ui.cell({ title: '撤回我的全部贡献', destructive: true, chev: false, on: { dialog: { title: '撤回全部贡献？', msg: '你发现的年份会从地图上移除；已经被其他玩家确认的年份会保留，但不再显示你的署名。', ok: '撤回', danger: true, then: { toast: '已撤回，地图会在几分钟内更新' } } } })}</div>
+        <div class="imp-legend"><span><i class="m"></i>你的发现</span><span><i class="c"></i>其他玩家</span><span><i class="p"></i>待确认</span></div>
+        <div class="imp-segw">${ui.seg(en() ? ['All', 'Before 1900', '1900–1929', '1930 on'] : ['全部', '1900 前', '1900–1929', '1930 后'], 0, null, 'segmented').replace('data-seg', 'data-seg data-imp-era')}</div>
+        ${P.r5.stats([{ v: '3,482', l: '个年份已上图', raw: true }, { v: '1,206', l: '位玩家贡献', raw: true }, { v: String(mine.length), l: '来自你' }])}
+        ${P.r5.sec('上海的年轮')}${hist}
+        ${P.r5.sec('你的贡献', mine.length ? { t: en() ? `${ok} confirmed` : `${ok} 个已确认`, on: { toast: en() ? `${ok} confirmed` : `${ok} 个已确认` } } : null)}
+        ${mine.length ? list : `${P.r5.empty({ seal: '年', title: '还没有贡献年份', action: { t: '试试「老建筑年份线索」', on: { push: 'topic-detail' } } })}`}
+        <div class="r5-gap"></div>${P.r5.list([
+          { icon: 'info', tint: '#3A3129', title: '贡献怎么被使用', on: { sheet: 'imp-how' } },
+          { icon: 'person', tint: '#3A3129', title: '署名方式', value: '探索者', on: { asheet: { title: '在地图上怎么署名', items: [{ t: '显示我的昵称', toast: '署名：探索者' }, { t: '匿名', toast: '之后的贡献将匿名显示' }] } } },
+        ])}
+        <div class="r5-gap" style="height:16px"></div>${P.r5.list([{ cls: 'imp-danger', title: '撤回我的全部贡献', chev: false, on: { dialog: { title: '撤回全部贡献？', msg: '已被其他玩家确认的年份会保留，但不再显示你的署名。', ok: '撤回', danger: true, then: { toast: '已撤回，地图会在几分钟内更新' } } } }])}
         <div style="height:120px"></div></div>`;
     },
     bind: (root, { state }) => {
@@ -322,13 +294,12 @@
         btn.classList.add('sel');
         const k = btn.dataset.impDot; const isMe = k[0] === 'm'; const o = isMe ? mine[+k.slice(1)] : COMMUNITY[+k.slice(1)];
         const title = isMe ? esc(o.b) : (en() ? 'Found by other players' : '其他玩家的发现');
-        const sub = isMe ? (en() ? `You found it on ${md(o.d)} · ${o.ok ? 'confirmed' : 'waiting for a second player'}` : `你在 ${md(o.d)} 发现 · ${o.ok ? '已确认' : '等待第 2 位玩家确认'}`) : (en() ? `Confirmed by ${o.c} players` : `${o.c} 位玩家确认`);
+        const sub = isMe ? (en() ? `Found ${md(o.d)} · ${o.ok ? 'on the map' : 'pending'}` : `${md(o.d)} · ${o.ok ? '已上图' : '待确认'}`) : (en() ? `Confirmed by ${o.c} players` : `${o.c} 位玩家确认`);
         pop.innerHTML = `<span class="yr${isMe ? '' : ' c'}">${o.y}</span><div class="tx"><b>${title}</b><span>${sub}</span></div>`;
         pop.classList.add('on');
-        try { (window.Proto && window.Proto.haptic ? window.Proto.haptic('light') : 0); } catch (_) { /* haptic: selection tick (native: UISelectionFeedbackGenerator) */ }
+        try { (window.Proto && window.Proto.haptic ? window.Proto.haptic('light') : 0); } catch (_) { /* haptic: selection */ }
       };
       map.addEventListener('click', (e) => { const b = e.target.closest('.imp-dot'); show(b && !b.classList.contains('sel') ? b : null); });
-      // first open: point at the player's newest find
       if (mine.length) setTimeout(() => { if (root.isConnected) show(map.querySelector('[data-imp-dot="m8"]')); }, reduce() ? 0 : 700);
       const seg = root.querySelector('[data-imp-era]');
       if (seg) seg.addEventListener('click', (e) => {

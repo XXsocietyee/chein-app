@@ -54,11 +54,11 @@
   };
   B.orders = [
     { id: 'o1', title: '外滩夜行', mode: '城市定向', img: img('fe-night.jpg'), when: '12.12 19:30 – 21:30', addr: '外滩老码头 · 中山东二路 22 号', status: 'not_started', price: 68, qty: 2, points: 1000, pointYuan: 10, no: 'CY202612101930120', ticket: '成人票', org: '外滩夜行俱乐部', team: true },
-    { id: 'o2', title: '街头寻味猎人', mode: '自由探索', img: img('flavor-tour.jpg'), when: '12.14 10:00 – 12.26 23:59', addr: '', status: 'pending_payment', price: 39, qty: 1, points: 0, pointYuan: 0, no: 'CY202612110812551', ticket: '单人通行证', org: '城瘾官方' },
+    { id: 'o2', title: '街头寻味猎人', mode: '自由探索', img: img('flavor-tour.jpg'), when: '12.14 10:00 – 12.26 23:59', addr: '', status: 'pending_payment', price: 39, qty: 1, points: 0, pointYuan: 0, no: 'CY202612110812551', ticket: '单人票', org: '城瘾官方' },
     { id: 'o3', title: '苏州河胶片计划', mode: '城市定向', img: img('shanghai-slice.jpg'), when: '12.09 09:00 – 01.09 23:59', addr: '苏州河 · 四行仓库', status: 'in_progress', price: 49, qty: 2, points: 0, pointYuan: 0, no: 'CY202612090911032', ticket: '亲子票（1 大 1 小）', org: '苏州河摄影社' },
     { id: 'o4', title: '高温末日逃生', mode: '城市定向', img: img('heat-escape.jpg'), when: '12.20 14:00 – 18:00', addr: '浦东 · 世纪大道 100 号', status: 'refunding', price: 59, qty: 1, points: 0, pointYuan: 0, no: 'CY202611211402118', ticket: '成人票', org: '城瘾官方', reason: '行程有变，去不了了' },
     { id: 'o5', title: '中年的一天', mode: '城市定向', img: img('midlife-day.jpg'), when: '12.02 13:00 – 16:00', addr: '徐汇 · 武康路 393 号', status: 'completed', price: 39, qty: 1, points: 0, pointYuan: 0, no: 'CY202612021300087', ticket: '成人票', org: '城瘾官方' },
-    { id: 'o6', title: '反预制人生实验', mode: '自由探索', img: img('treasure-hunter.jpg'), when: '11.18 10:00 – 11.30 23:59', addr: '', status: 'refunded', price: 29, qty: 1, points: 300, pointYuan: 3, no: 'CY202611181000776', ticket: '单人通行证', org: '城瘾官方', reason: '买错场次或票种' },
+    { id: 'o6', title: '反预制人生实验', mode: '自由探索', img: img('treasure-hunter.jpg'), when: '11.18 10:00 – 11.30 23:59', addr: '', status: 'refunded', price: 29, qty: 1, points: 300, pointYuan: 3, no: 'CY202611181000776', ticket: '单人票', org: '城瘾官方', reason: '买错场次或票种' },
     { id: 'o7', title: '城市相机漫步', mode: '活动', img: img('city-camera.jpg'), when: '12.13 14:00 – 16:00', addr: '武康路 · 武康大楼', status: 'not_started', price: 0, qty: 1, points: 0, pointYuan: 0, no: 'CY202612081400213', ticket: '免费票', org: '苏州河摄影社', free: true },
     { id: 'o8', title: '寻宝猎人', mode: '城市定向', img: img('treasure-hunter.jpg'), when: '12.20 10:00 – 12:30', addr: '豫园 · 九曲桥', status: 'non_refundable', price: 88, qty: 1, points: 0, pointYuan: 0, no: 'CY202612051000654', ticket: '成人票', org: '寻味城市小队' },
     { id: 'o9', title: '外滩夜行', mode: '城市定向', img: img('fe-night.jpg'), when: '11.28 19:30 – 21:30', addr: '外滩老码头 · 中山东二路 22 号', status: 'manual_refund', price: 68, qty: 1, points: 0, pointYuan: 0, no: 'CY202611281930441', ticket: '成人票', org: '外滩夜行俱乐部' },
@@ -84,9 +84,9 @@
   B.titleLine = (t) => [t.type === 'COMPANY' ? '单位' : '个人', t.masked, t.def ? '默认' : ''].filter(Boolean).join(' · ');
   B.invoices = [
     { id: 'i1', status: 'SUBMITTED', key: 'ing', title: 'h1', created: '12月10日 20:14', issuer: '外滩夜行俱乐部', orders: [{ t: '外滩夜行 · 成人票', a: 136 }], total: 136 },
-    { id: 'i2', status: 'ISSUED', key: 'issued', title: 'h1', created: '12月2日 18:30', issuer: '城瘾官方', orders: [{ t: '中年的一天 · 成人票', a: 39 }, { t: '街头寻味猎人 · 单人通行证', a: 39 }], total: 78, invoiceNo: '26312000000041183572', issued: '12月3日 10:22' },
+    { id: 'i2', status: 'ISSUED', key: 'issued', title: 'h1', created: '12月2日 18:30', issuer: '城瘾官方', orders: [{ t: '中年的一天 · 成人票', a: 39 }, { t: '街头寻味猎人 · 单人票', a: 39 }], total: 78, invoiceNo: '26312000000041183572', issued: '12月3日 10:22' },
     { id: 'i3', status: 'REJECTED', key: 'rejected', title: 'h2', created: '11月26日 09:12', issuer: '苏州河摄影社', orders: [{ t: '苏州河胶片计划 · 亲子票', a: 98 }], total: 98, reason: '抬头名称与付款人信息不一致，请核对后重新申请' },
-    { id: 'i4', status: 'CANCELLED', key: 'cancelled', title: 'h2', created: '11月20日 15:47', issuer: '城瘾官方', orders: [{ t: '反预制人生实验 · 单人通行证', a: 29 }], total: 29 },
+    { id: 'i4', status: 'CANCELLED', key: 'cancelled', title: 'h2', created: '11月20日 15:47', issuer: '城瘾官方', orders: [{ t: '反预制人生实验 · 单人票', a: 29 }], total: 29 },
     { id: 'i5', status: 'PAUSED', key: 'paused', title: 'h1', created: '11月22日 11:05', issuer: '城瘾官方', orders: [{ t: '高温末日逃生 · 成人票', a: 59 }], total: 59 },
   ];
   B.invoiceStatus = { ing: '开具中', paused: '退款核对中', issued: '已开具', rejected: '已驳回', cancelled: '已撤回' };
@@ -107,6 +107,8 @@
 
   /* ---------- deterministic fake QR (finder patterns + seeded modules + centre logo) ---------- */
   B.qr = function (seed, size, dark) {
+    // §7 · kobra QR Code (dot ripple) — round modules ripple in from the centre whenever a code is drawn or refreshed
+    if (P.c7 && P.c7.qr && !dark) return P.c7.qr(seed, { size, cls: 'ticketing-b-qrsvg', bg: '#fff', label: '动态二维码' });
     const N = 29; let s = 0;
     for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);

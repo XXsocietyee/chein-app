@@ -10,6 +10,7 @@
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const buzz = (p) => { try { (window.Proto && window.Proto.haptic ? window.Proto.haptic((Array.isArray(p) ? 'success' : (p >= 20 ? 'rigid' : p >= 12 ? 'medium' : 'light'))) : 0); } catch (_) { /* no haptics on web */ } };
   const OP = (P.opPlay = P.opPlay || {});
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
 
   const css = `
 .op-wrap{min-height:100%;padding:0 16px 140px;display:flex;flex-direction:column;gap:14px}
@@ -73,6 +74,9 @@
     'too-far': { d: 612, acc: 22, me: [14, 90], tag: ['err', '太远了'], ring: 160 },
     'weak-gps': { d: 140, acc: 260, me: [40, 60], tag: ['warn', '定位不准'], ring: 160 },
     guard: { d: 41, acc: 11, me: [48, 53], tag: ['err', '未通过平台核验'], ring: 160 },
+    blocked: { d: 36, acc: 10, me: [49, 52], tag: ['err', '本次到达未记录'], ring: 160 },
+    reverify: { d: 22, acc: 8, me: [50, 50], tag: ['ok', '申诉已通过'], ring: 160, hl: true },
+    rejected: { d: 36, acc: 10, me: [49, 52], tag: ['err', '申诉未通过'], ring: 160 },
     appeal: { d: 41, acc: 11, me: [48, 53], tag: ['warn', '申诉中'], ring: 160 },
     'appeal-sent': { d: 41, acc: 11, me: [48, 53], tag: ['warn', '申诉已提交'], ring: 160 },
     pending: { d: 28, acc: 8, me: [49, 51], tag: ['warn', '结果待确认'], ring: 160, hl: true },
@@ -91,7 +95,7 @@
   /* ---------------- play-arrive ---------------- */
   P.page({
     id: 'play-arrive', title: '到达核验', area: '玩法', route: '/pages/play/index (arrive)', large: false,
-    states: ['approaching', 'in-range', 'too-far', 'weak-gps', 'guard', 'appeal', 'appeal-sent', 'pending', 'passed', 'offline'],
+    states: ['approaching', 'in-range', 'too-far', 'weak-gps', 'guard', 'blocked', 'appeal', 'appeal-sent', 'reverify', 'rejected', 'pending', 'passed', 'offline'],
     nav: { title: '到达核验', clear: true, right: [{ icon: 'qr', label: '扫码到达', on: { push: 'play-scan' } }] },
     sheets: {
       opAppeal: () => `<h4>申诉这次到达</h4><div class="pad gap12">
@@ -99,48 +103,81 @@
         <div class="field"><label>发生了什么</label><textarea placeholder="例如：我站在老码头 3 号门口，定位一直漂到江对岸">我在老码头门口，手机定位漂到了江边。</textarea></div>
         <div class="op-photo" style="background-image:url(assets/fe-night.jpg)" role="img" aria-label="已附现场照片"><span class="op-tag ok stamp">已附现场照片</span></div>
         <button class="btn primary" data-state="appeal-sent">提交申诉</button></div>`,
+      // 12-19 v4: 移动速度异常 → 申诉 (reason + text) → 复核 → 原局重验. Words: play/index.js appealArrivalFromSheet / reverifyGuardArrival, guard-appeal.js
+      opAppealReason: () => { const R = OP.apr || (OP.apr = { r: -1, t: '' });
+        const reasons = [L('定位漂移，我当时就在站点', 'GPS drifted, I was at the stop'), L('坐车 / 骑车到附近后步行到达', 'Rode nearby, then walked in'), L('手机切到后台后回来', 'Phone was in the background'), L('其他原因', 'Other')];
+        return `<h4>${L('申诉这次到达', 'Appeal this arrival')}</h4><div class="pad gap12">
+        <p class="op-p" style="margin:0">${L('24 小时内给出结论。', 'You get a decision within 24 hours.')} ${L('结果会显示在「我的申诉」。', 'The result shows in My appeals.')}</p>
+        <div class="op-card" style="padding:10px 14px"><div class="op-row"><span>${L('站点', 'Stop')}</span><b>${esc(STATION.name)}</b></div><div class="op-row"><span>${L('拦下原因', 'Blocked for')}</span><b>${L('移动速度异常', 'Unusual movement speed')}</b></div><div class="op-row"><span>${L('时间', 'Time')}</span><b>20:14</b></div></div>
+        <div><div class="small muted" style="margin-bottom:2px">${L('申诉原因', 'Reason')}</div><div class="opr-chips" role="radiogroup" aria-label="${L('申诉原因', 'Reason')}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${reasons.map((t, i) => `<button class="chip${R.r === i ? ' on' : ''}" role="radio" aria-checked="${R.r === i}" data-opr-chip="${i}" style="white-space:normal;text-align:left">${esc(t)}</button>`).join('')}</div></div>
+        <div class="c7-field" style="margin:0"><label for="opr-t">${L('补充说明', 'Details')}</label><div class="c7-box"><textarea id="opr-t" class="c7-in" rows="4" maxlength="500" placeholder="${L('当时发生了什么', 'What happened')}">${esc(R.t)}</textarea></div><div class="c7-help"><span id="opr-h" aria-live="polite">${L('提交成功不代表已采纳', 'Submitting isn’t acceptance')}</span><span class="c7-cnt">${R.t.length}/500</span></div></div><!-- §7 · kobra Textarea / affectui Form Field -->
+        <button class="btn primary" data-opr-submit>${L('提交申诉', 'Submit appeal')}</button></div>`; },
       opWhy: () => `<h4>为什么还不能到达</h4><div class="pad gap12">
         <div class="op-card"><div class="op-row"><span>开局判定</span><b>300 米内，精度放宽最多 200 米</b></div><div class="op-row"><span>站点提示</span><b>50 米内点亮「我已到达」</b></div><div class="op-row"><span>定位精度</span><b>超过 200 米视为定位不准</b></div></div>
         <p class="op-p">端上只做预检，最终以服务器为准。走近一点，或在开阔处重新定位；实在不行就扫现场的码。</p><button class="btn secondary" data-close>知道了</button></div>`,
     },
     render: ({ state: st0 }) => { const state = st0 === 'normal' ? 'approaching' : st0;
       const a = ARRIVE[state] || ARRIVE.approaching;
-      if (state === 'offline') return `<div class="op-wrap" style="padding-top:110px">${ui.offline()}<div class="op-card"><div class="op-h">网络没连上</div><p class="op-p">到达需要联网核验。你的位置已暂存，恢复网络后点重试会自动提交，不会丢。</p></div><div class="op-bar"><button class="btn primary" data-busy data-busy-then='{"state":"in-range"}'>重试</button></div></div>`;
+      if (state === 'offline') return `<div class="op-wrap" style="padding-top:110px">${ui.offline()}<div class="op-card"><div class="op-h">网络没连上</div><p class="op-p">离线 · 位置已暂存，联网后提交</p></div><div class="op-bar"><button class="btn primary" data-busy data-busy-then='{"state":"in-range"}'>重试</button></div></div>`;
       const body = {
-        approaching: `<div class="op-h">往老码头走</div><p class="op-p">沿中山南路向南 236 米，看到红色铸铁路灯就到了。走到站点 50 米内，「我已到达」会亮起。</p>`,
+        approaching: `<div class="op-h">往老码头走</div><p class="op-p">沿中山南路向南 236 米 · 红色铸铁路灯处</p>`,
         'in-range': `<div class="op-h">你已在站点旁</div><p class="op-p">绿圈就是站点范围。确认你就在门口，再按住盖印。</p>`,
-        'too-far': `<div class="op-h">离站点还太远</div><p class="op-p">现在离老码头 612 米，超出了 300 米的开局范围。到附近再试，或者换一条离你近的路线。</p>`,
-        'weak-gps': `<div class="op-h">定位不准</div><p class="op-p">现在的精度是 ±260 米，超过 200 米就无法判断你在哪。到开阔处等几秒，或直接扫现场的码到达。</p>`,
+        'too-far': `<div class="op-h">离站点还太远</div><p class="op-p">离老码头 612 米 · 开局范围 300 米</p>`,
+        'weak-gps': `<div class="op-h">定位不准</div><p class="op-p">定位精度 ±260 米 · 到开阔处或扫码到达</p>`,
         guard: `<div class="op-h">本次到达未通过平台核验</div><p class="op-p">请重新获取定位，或使用现场扫码。此结果不是作弊判定。</p>`,
+        blocked: `<div class="op-h">${L('移动速度异常，本次到达未记录', 'Unusual movement speed — this arrival was not recorded')}</div><p class="op-p">${L('如有误判可申诉。此结果不是作弊判定；已到过的站和本局进度都还在。', 'If this is a mistake you can appeal. This is not a cheating verdict; your earlier stops and progress are kept.')}</p>`,
+        reverify: `<div class="op-h">${L('申诉已通过，请在本节点重新确认到达', 'Appeal accepted — confirm your arrival at this stop again')}</div><p class="op-p">${L('原局重验 · 只取一次当前位置', 'Re-check in the original session: your location is read once; the same on-site, speed and distance checks apply, and no rewards are re-issued.')}</p>`,
+        rejected: `<div class="op-h">${L('申诉未通过', 'Appeal not accepted')}</div><p class="op-p">${L('40 秒移动 1.2 公里，不像步行 · 可扫码到达', 'Review: two fixes 40 s and 1.2 km apart — not walking speed. You can still scan the code on site.')}</p>`,
         appeal: `<div class="op-h">可以申诉</div><p class="op-p">可读取原局申诉资格并提交理由；当前尚未提交申诉。</p>`,
-        'appeal-sent': `<div class="op-h">申诉已提交</div><p class="op-p">人工复核一般 24 小时内完成，结果会出现在通知里。你可以先继续下一站，这一站的进度会保留。</p>`,
+        'appeal-sent': `<div class="op-h">申诉已提交</div><p class="op-p">24 小时内出结果 · 可以先去下一站</p><p class="op-p tiny faint" style="margin:0">${L('复核中 · 申诉已提交，等待处理', 'Under review · submitted, waiting to be handled')}</p><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link small" data-state="reverify">${L('复核结果 · 已通过', 'Review result · accepted (demo)')}</button><button class="link small" data-state="rejected">${L('复核结果 · 未通过', 'Review result · not accepted (demo)')}</button></div>`,
         pending: `<div class="op-card op-pending" role="status" aria-live="polite"><div class="op-spin" aria-hidden="true"></div><div class="op-h">结果待确认</div><p class="op-p">网络不稳，服务器还没回复。我们不会把它当成失败，<b data-op-cd>5</b> 秒后自动重试。</p><button class="btn secondary small" data-busy data-busy-then='{"state":"passed"}'>现在重试</button></div>`,
         passed: `<div class="op-h">已到达老码头</div><p class="op-p">第三章 · 老码头的灯 已解锁。故事会告诉你下一站。</p>`,
       }[state] || '';
       const steps = ['approaching', 'in-range', 'passed'].indexOf(state);
+      const ast = ['blocked', 'appeal-sent', 'reverify', 'rejected'].includes(state) ? { blocked: 0, 'appeal-sent': 2, reverify: 3, rejected: 2 }[state] : -1;
+      // §7 · bencho Progress tracker (horizontal)
+      const apSteps = ast < 0 ? '' : `<div class="opr-steps" aria-label="${L('申诉进度', 'Appeal progress')}">${P.c7.steps([L('被拦下', 'Blocked'), L('申诉', 'Appeal'), L('复核', 'Review'), L('原局重验', 'Re-check')], ast, { tone: ({ blocked: '#FF453A', 'appeal-sent': '#FF9F0A', reverify: '#30D158', rejected: '#FF453A' })[state] })}</div>`;
       const bar = {
         approaching: `<button class="btn primary" disabled>我已到达 · 走近后点亮</button><button class="btn secondary" data-gp="tn-open" data-tn="station">开始导航</button><button class="btn secondary" data-sheet="opWhy">为什么还不能到达</button>`,
         'in-range': `<button class="btn primary" data-op-arrive>按住盖印 · 我已到达</button><button class="btn secondary" data-push="play-scan">扫现场的码</button>`,
         'too-far': `<button class="btn primary" data-push="play-hub">换一条近的路线</button><button class="btn secondary" data-gp="tn-open" data-tn="station">开始导航</button><button class="btn secondary" data-sheet="opWhy">判定规则</button>`,
         'weak-gps': `<button class="btn primary" data-push="play-scan">扫码到达</button><button class="btn secondary" data-busy data-busy-then='{"state":"in-range"}'>重新定位</button>`,
         guard: `<button class="btn primary" data-push="play-scan">现场扫码</button><button class="btn secondary" data-state="appeal">申诉</button>`,
+        blocked: `<button class="btn primary" data-opr-open>${L('申诉', 'Appeal')}</button><button class="btn secondary" data-push="play-scan">${L('扫码到达', 'Scan to arrive')}</button><button class="btn secondary" data-push="play-session" data-pstate="leg">${L('先去下一站', 'Go to the next stop')}</button>`,
+        reverify: `<button class="btn primary" data-dialog='${esc(JSON.stringify({ title: L('重新现场核验', 'Re-check on site'), msg: L('仅本次获取当前位置；仍执行原现场条件和速度距离守卫，不补发奖励。', 'Your location is read once; the same on-site, speed and distance checks apply, and no rewards are re-issued.'), ok: L('确定', 'OK'), then: { state: 'passed', toast: L('已到达', 'Arrived') } }))}'>${L('我已到达此站', 'I am at this stop')}</button><button class="btn secondary" data-push="appeal">${L('查看我的申诉', 'My appeals')}</button>`,
+        rejected: `<button class="btn primary" data-push="play-scan">${L('扫码到达', 'Scan to arrive')}</button><button class="btn secondary" data-push="appeal">${L('查看我的申诉', 'My appeals')}</button>`,
         appeal: `<button class="btn primary" data-sheet="opAppeal">填写申诉</button><button class="btn secondary" data-back>先不申诉</button>`,
-        'appeal-sent': `<button class="btn primary" data-push="play-session" data-pstate="leg">继续下一站</button>`,
+        'appeal-sent': `<button class="btn primary" data-push="play-session" data-pstate="leg">继续下一站</button><button class="btn secondary" data-push="appeal">${L('查看我的申诉', 'My appeals')}</button>`,
         pending: `<button class="btn secondary" data-back>稍后再看</button>`,
         passed: `<button class="btn primary" data-push="play-session" data-pstate="story">看故事</button>`,
       }[state];
       return `<div class="op-wrap">${mapHtml(a)}${steps >= 0 ? `<div class="op-steps" aria-label="到达进度">${[0, 1, 2].map((i) => `<span class="${i <= steps ? 'on' : ''}"></span>`).join('')}</div>` : ''}
-        <div><span class="op-tag ${a.tag[0]}">${esc(a.tag[1])}</span></div>${body}
+        ${apSteps}<div><span class="op-tag ${a.tag[0]}">${esc(L(a.tag[1], ({ '本次到达未记录': 'Arrival not recorded', '申诉已通过': 'Appeal accepted', '申诉未通过': 'Appeal not accepted' })[a.tag[1]] || a.tag[1]))}</span></div>${body}
         <div class="op-card"><div class="op-row"><span>站点</span><b>${esc(STATION.name)}</b></div><div class="op-row"><span>地址</span><b>${esc(STATION.addr)}</b></div><div class="op-row"><span>章节</span><b>${esc(STATION.chapter)}</b></div></div>
         <div class="op-bar">${bar}</div></div>`;
     },
     bind: (root, ctx) => {
       const b = root.querySelector('[data-op-arrive]');
       if (b) { const go = () => { buzz(30); P.nav.setState(Math.random() < 0.35 ? 'pending' : 'passed'); }; if (P.sealHold) P.sealHold(b, { glyph: '码', title: '老码头', sub: '第 3 站 · 已到达' }); b.addEventListener('click', go); }
+      const ob = root.querySelector('[data-opr-open]'); if (ob) ob.addEventListener('click', () => { OP.apr = { r: -1, t: '' }; P.openSheet('opAppealReason'); });
       const cd = root.querySelector('[data-op-cd]');
       if (cd && ctx.state === 'pending') { let n = 5; const t = setInterval(() => { if (!root.isConnected) { clearInterval(t); return; } n -= 1; cd.textContent = String(n); if (n <= 0) { clearInterval(t); P.nav.setState('passed'); } }, 1000); }
     },
   });
+
+  if (!OP.aprBound) { OP.aprBound = true;
+    document.addEventListener('click', (e) => {
+      const c = e.target.closest('[data-opr-chip]');
+      if (c) { const R = OP.apr || (OP.apr = { r: -1, t: '' }); R.r = +c.dataset.oprChip; c.parentNode.querySelectorAll('[data-opr-chip]').forEach((b) => { const on = b === c; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); return; }
+      const s = e.target.closest('[data-opr-submit]'); if (!s) return;
+      const R = OP.apr || (OP.apr = { r: -1, t: '' }); const ta = document.getElementById('opr-t'); const h = document.getElementById('opr-h');
+      R.t = ta ? ta.value.trim() : '';
+      if (R.r < 0) { h.textContent = L('请选择申诉原因', 'Pick a reason'); h.style.color = '#FF6961'; const g = document.querySelector('.opr-chips'); if (g) { g.classList.remove('c7-shake'); void g.offsetWidth; g.classList.add('c7-shake'); } return; }
+      if (!R.t) { h.textContent = L('请填写申诉理由', 'Please write your reason'); h.closest('.c7-field').classList.add('err'); ta.focus(); return; }
+      s.classList.add('busy'); s.textContent = '';
+      setTimeout(() => { P.closeOverlays(); P.nav.setState('appeal-sent'); P.toast(L('申诉已提交，等待处理', 'Appeal submitted')); }, 700);
+    });
+  }
 
   /* ---------------- play-scan ---------------- */
   P.page({
@@ -169,7 +206,7 @@
     nav: { title: '拍照证明' },
     render: ({ state }) => {
       const task = `<div class="op-card"><span class="op-tag">任务</span><div class="op-h" style="font-size:17px;margin-top:8px">拍下门牌上的年份</div><p class="op-p">门牌在老码头 3 号门左侧，铜色，数字要清楚。</p></div>`;
-      if (state === 'consent') return `<div class="op-wrap">${task}<div class="op-card"><div class="op-h" style="font-size:17px">照片怎么用</div><p class="op-p">照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。</p></div><div class="op-bar"><button class="btn primary" data-state="capture">同意并拍照</button><button class="btn secondary" data-push="play-scan">改用扫码</button></div></div>`;
+      if (state === 'consent') return `<div class="op-wrap">${task}<div class="op-card"><div class="op-h" style="font-size:17px">照片怎么用</div><p class="op-p">只用于判定本站 · 不公开 · 30 天后删除</p></div><div class="op-bar"><button class="btn primary" data-state="capture">同意并拍照</button><button class="btn secondary" data-push="play-scan">改用扫码</button></div></div>`;
       if (state === 'capture') return `<div class="op-cam" style="background-image:url(assets/fe-night.jpg)" aria-hidden="true"></div><div class="op-cam-ui"><b style="font:700 20px var(--sysd)">把门牌放进框里</b><span style="opacity:.8;margin-top:6px;font-size:13px">数字清楚、不要反光</span><div class="op-frame" style="height:180px"><i></i><i></i><i></i><i></i></div><div class="op-cam-btns"><button data-toast="已打开相册" aria-label="从相册选">${I('image', 22)}</button><button class="op-shutter" aria-label="拍照" data-state="scoring"></button><button data-toast="已切换镜头" aria-label="切换镜头">${I('camera', 22)}</button></div></div>`;
       if (state === 'scoring') return `<div class="op-wrap"><div class="op-photo" style="background-image:url(assets/fe-night.jpg)" role="img" aria-label="你拍的照片"></div><div class="op-card op-pending" role="status" aria-live="polite"><div class="op-spin" aria-hidden="true"></div><div class="op-h" style="font-size:17px">正在看照片…</div><p class="op-p">一般 3 秒内出结果</p></div></div>`;
       if (state === 'pending') return `<div class="op-wrap"><div class="op-photo" style="background-image:url(assets/fe-night.jpg)"></div><div class="op-card op-pending" role="status"><div class="op-spin" aria-hidden="true"></div><div class="op-h" style="font-size:17px">结果待确认</div><p class="op-p">照片已上传，判定结果还没回来。不会算失败，回到故事里也会继续等。</p><button class="btn secondary small" data-busy data-busy-then='{"state":"pass"}'>现在重试</button></div></div>`;

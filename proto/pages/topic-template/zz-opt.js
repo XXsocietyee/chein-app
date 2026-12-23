@@ -136,7 +136,7 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
       <div class="tto-src" role="tablist">${[['album', '相册', 'image'], ['camera', '拍照', 'camera'], ['library', '图库', 'sparkle']].map(([k, t, ic]) => `<button role="tab" aria-selected="${src === k}" class="${src === k ? 'on' : ''}" data-tto-a="src" data-v="${k}">${I(ic, 15)}${t}</button>`).join('')}</div>
       ${body}<p class="tto-note">${src === 'library' ? '城瘾图库里的图片可以免费用于你的主题' : src === 'camera' ? '横着拿手机拍，之后可以裁成竖图' : '选一张，下一步可以调整裁切'}</p></div>`;
   }
-  function redrawSheet(html) { const sh = document.getElementById('sheet'); const box = sh && sh.querySelector('[data-tto]'); if (box) box.outerHTML = html; }
+  function redrawSheet(html) { const sh = document.getElementById('sheet'); const box = sh && sh.querySelector('[data-tto]'); if (box) box.outerHTML = html; if (sh && sh.classList.contains('tall') && sh.querySelector('.tall-hd')) sh.querySelectorAll('[data-tto] > .tto-hd').forEach((h) => h.remove()); } // 12-19: tall sheets keep the kit header
 
   /* ---------------------------------------------------------------- 3. date & time picker */
   const DT = { key: null, y: 2026, m: 11, d: 20, h: 9, mi: 0, vy: 2026, vm: 11 };

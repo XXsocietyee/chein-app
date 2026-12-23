@@ -34,10 +34,10 @@
       const cl = A.club(params);
       const head = A.pageTitle('报名名册');
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'no-permission') return head + box('lock', '没有权限查看报名名册', '仅主理人或管理员可查看报名名册', '<button class="btn primary" data-back>返回</button>');
+      if (state === 'no-permission') return head + box('lock', '没有权限查看报名名册', '仅主理人或管理员可查看报名名册', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       if (state === 'error') return head + ui.error({ title: '报名名册加载失败', label: '重新加载' });
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', label: '重新加载' });
-      if (state === 'empty') return head + box('flag', '还没有城市定向团', cl.name, '<button class="btn primary" data-back>返回</button>');
+      if (state === 'empty') return head + box('flag', '还没有城市定向团', cl.name, '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       return `${head}<div class="clubs-a-sub" style="margin-top:-6px">${esc(cl.name)} · ${TEAMS.length} 个团</div>
         ${state === 'refreshing' ? `<div class="clubs-a-pill" data-refreshing><span class="btn busy" style="background:none;color:var(--ink2);height:16px;width:16px"></span>正在更新报名名册…</div>` : ''}
         ${state === 'stale' ? `<div data-stale>${A.inlineErr('报名名册暂未更新', '显示的是 3 分钟前的名册', '重试更新', 'data-ca="stale-retry"')}</div>` : ''}
@@ -57,7 +57,7 @@
       });
     },
   });
-  P.sheets['clubs-a-enroll-search'] = () => `<h4>搜索报名人</h4><div class="searchf" style="margin-bottom:12px">${I('search', 15)}<input placeholder="昵称或手机号后四位" aria-label="搜索报名人" autofocus></div><div class="group">${['阿柚', 'Kiki', '夜猫子'].map((n, i) => `<div class="cell" ${at({ push: 'club-checkin', params: { registrationId: String(i + 1) } })}><div class="tx"><b>${n}</b><span>外滩夜行档案 · 单人票</span></div>${chev()}</div>`).join('')}</div><div style="height:12px"></div>`;
+  P.sheets['clubs-a-enroll-search'] = () => `<h4>搜索报名人</h4><div class="searchf" style="margin-bottom:12px">${I('search', 15)}<input placeholder="昵称或手机号后四位" aria-label="搜索报名人"></div><div class="group">${['阿柚', 'Kiki', '夜猫子'].map((n, i) => `<div class="cell" ${at({ push: 'club-checkin', params: { registrationId: String(i + 1) } })}><div class="tx"><b>${n}</b><span>外滩夜行档案 · 单人票</span></div>${chev()}</div>`).join('')}</div><div style="height:12px"></div>`;
 
   /* =============================== 入会申请 =============================== */
   const REQS = [
@@ -76,7 +76,7 @@
       if (state === 'error') return head + ui.error({ title: '入会申请加载失败', detail: '服务暂时不可用', label: '重新加载' });
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能审核入会', detail: '仅主理人或被委派的运营可以处理入会申请', action: { label: '返回', on: { back: '' } } });
-      const empty = box('people', '暂无待审申请', '', '<button class="btn secondary" data-back>返回</button>');
+      const empty = box('people', '暂无待审申请', '', '');
       if (state === 'empty') return head + empty;
       return `${head}<div class="clubs-a-sub" style="margin-top:-6px" data-count>${REQS.length} 条待处理</div>
         ${state === 'stale' ? `<div data-stale>${A.inlineErr('入会申请暂未更新', '显示的是上次读取的申请', '重试', 'data-ca="stale-retry"')}</div>` : ''}
@@ -120,8 +120,8 @@
       const ev = state === 'event-scope';
       const head = A.pageTitle('角色与权限', ev ? '外滩夜行档案 · 12月12日 19:30 场' : '');
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'expired') return head + box('warn', '链接已失效', '', '<button class="btn primary" data-back>返回</button>');
-      if (state === 'no-permission') return head + box('lock', '当前身份不能管理角色', '', '<button class="btn primary" data-back>返回</button>');
+      if (state === 'expired') return head + box('warn', '链接已失效', '', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
+      if (state === 'no-permission') return head + box('lock', '当前身份不能管理角色', '', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
       if (state === 'error') return head + ui.error({ title: '角色管理暂时不可用', detail: '服务暂时不可用', label: '重新加载' });
       if (state === 'empty') return head + ui.empty({ icon: 'people', title: '暂无成员', detail: '有成员加入后才能分配角色', action: { label: '邀请成员', on: { sheet: 'share' } } });
@@ -134,7 +134,7 @@
           <div class="cell" data-ca="pick-member" aria-label="选择成员"><div class="tx"><b>选择成员</b></div><span class="val" data-sel="member">${esc(pre || '未选择')}</span>${chev()}</div>
           <div class="cell" data-ca="pick-role" aria-label="选择角色"><div class="tx"><b>角色</b><span data-sel="summary"></span></div><span class="val" data-sel="role">未选择</span>${chev()}</div>
           <div class="cell" data-phone hidden style="cursor:default"><div class="tx"><b>可见客户手机号</b><span>仅对活动核销员生效，默认关闭</span></div><button class="toggle" data-toggle aria-label="可见客户手机号"></button></div></div>
-        <div class="group-foot">${ev ? '场次角色只在本场有效，结束后自动收回。' : '活动与现场权限按场次单独委派：在「项目 › 场次工具」里分配。'}</div>
+        <div class="group-foot">${ev ? '仅本场有效' : ''}</div>
         <div class="pad" style="margin-top:18px"><button class="btn primary" data-ca="assign">分配</button></div>`;
     },
     bind: (root, ctx) => {
@@ -181,8 +181,8 @@
       const inner = state === 'loading' ? '<div class="sk" style="width:220px;height:220px;margin:14px auto;border-radius:16px"></div>'
         : state === 'error' ? `<div style="height:220px;display:grid;place-items:center"><div>${I('warn', 28)}<div style="margin:8px 0 12px">出码失败</div><button class="btn secondary small" data-state="ready">重试</button></div></div>`
           : `<div class="qr" data-qr>${A.qr(name + Date.now())}</div><div class="num" data-num>${String(100000 + Math.floor(Math.random() * 899999))}</div><div class="small muted" style="margin-top:8px" data-cd>30s 后自动刷新</div>`;
-      return `${A.pageTitle('活动核验团码')}<div class="clubs-a-code clubs-a-rise"><b>${esc(name)} · 团核销码</b><div class="small muted" style="margin-top:4px">合作商家扫码登记</div>${inner}</div>
-        ${state === 'ready' ? `<div class="row pad" style="gap:10px;margin-top:16px"><button class="btn secondary" data-ca="save">${I('down', 18)}保存到相册</button><button class="btn secondary" data-ca="refresh">刷新</button></div><div class="group-foot" style="text-align:center">有些玩法要把码打印出来贴在站点上，现场靠纸质码核销</div>` : ''}`;
+      return `${A.pageTitle('团核销码')}<div class="clubs-a-code clubs-a-rise"><b>${esc(name)}</b><div class="small muted" style="margin-top:4px">合作商家扫码登记</div>${inner}</div>
+        ${state === 'ready' ? `<div class="row pad" style="gap:10px;margin-top:16px"><button class="btn secondary" data-ca="save">${I('down', 18)}保存到相册</button><button class="btn secondary" data-ca="refresh">刷新</button></div>` : ''}`;
     },
     bind: (root, ctx) => {
       let left = 30;
@@ -209,7 +209,7 @@
       const owner = state !== 'member';
       const head = A.pageTitle('俱乐部勋章', cl.name);
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络开小差了，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button><button class="btn secondary" data-back>返回</button>');
+      if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络开小差了，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button>');
       const unknown = state === 'create-unknown';
       const create = owner ? `<div class="pad" style="margin-bottom:14px"><button class="btn secondary" data-ca="create"${unknown ? ' aria-disabled="true"' : ''}>${I('plus', 18)}创建勋章</button></div>` : '';
       if (state === 'empty') return head + create + `<div data-blist>${box('medal', '还没有俱乐部勋章', owner ? '创建一枚，颁给为俱乐部出力的成员' : '')}</div>`;
@@ -263,18 +263,18 @@
       const ev = !!(params && params.activityId);
       const head = A.pageTitle('群发通知', ev ? '外滩夜行档案 · 12月12日 19:30 场' : '');
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'no-permission') return head + box('lock', '当前身份不能发通知', '', '<button class="btn primary" data-back>返回</button>');
+      if (state === 'no-permission') return head + box('lock', '当前身份不能发通知', '', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
       if (state === 'error') return head + ui.error({ title: '通知工具暂时不可用', detail: '服务暂时不可用', label: '重新加载' });
       const filled = state !== 'normal';
-      return `${head}<div class="group-title" style="margin-top:4px">选择受众</div><div class="clubs-a-aud">${AUD.map(([k, t, evOnly], i) => `<button class="${i === 0 ? 'on' : ''}" data-ca="aud" data-i="${i}"${evOnly && !ev ? ' disabled title="仅在场次通知里可选"' : ''}>${t}</button>`).join('')}</div>
-        ${ev ? '' : '<div class="group-foot" style="margin-top:2px">「本场」三类受众只在场次工具里发通知时可选</div>'}
+      return `${head}<div class="group-title" style="margin-top:4px">选择受众</div><div class="clubs-a-aud">${AUD.map(([k, t, evOnly], i) => (evOnly && !ev ? '' : `<button class="${i === 0 ? 'on' : ''}" data-ca="aud" data-i="${i}">${t}</button>`)).join('')}</div>
+        
         <div class="group-title">内容</div>
         <div class="field" data-fbox="title"><label>标题</label><input data-f="title" maxlength="90" placeholder="例如：周六集合提醒" value="${filled ? '周五集合点改到老码头东门' : ''}"><div class="hint"><span data-ferr="title"></span><span data-cnt="title">${filled ? 12 : 0}/80</span></div></div>
         <div class="field" data-fbox="content"><label>内容</label><textarea data-f="content" maxlength="1100" placeholder="写清集合时间、地点与需要准备的物品">${filled ? '本周五 19:30 老码头东门集合，记得带充电宝和一件外套，江边风大。' : ''}</textarea><div class="hint"><span data-ferr="content"></span><span data-cnt="content">${filled ? 32 : 0}/1000</span></div></div>
         <div class="pad" style="margin-bottom:6px"><button class="btn secondary" data-ca="preview">预览受众</button></div><div data-preview>${filled ? previewHtml(26) : ''}</div>
         <div data-deliv>${['delivered', 'partial-failed', 'sending'].includes(state) ? '' : ''}</div>
-        <div class="clubs-a-bottom"><button class="btn primary" data-ca="send" aria-disabled="${filled ? 'false' : 'true'}">发送站内通知</button><div class="tiny faint" style="text-align:center;margin-top:8px">站内通知会出现在成员的消息中心；不会发微信订阅消息</div></div>`;
+        <div class="clubs-a-bottom"><button class="btn primary" data-ca="send" aria-disabled="${filled ? 'false' : 'true'}">发送站内通知</button></div>`;
     },
     bind: (root, ctx) => {
       const ev = !!(ctx.params && ctx.params.activityId);
@@ -331,7 +331,7 @@
 
   /* =============================== 我的 / 附近俱乐部 (/pages/talent/list 俱乐部分区) =============================== */
   A.clubs.c4 = { id: 'c4', name: '武康路城市相机', type: '内容创作团队', city: '上海', members: 31, joinPolicy: 0, leader: 'Kiki', cover: 'assets/city-camera.jpg', logo: 'assets/city-camera.jpg', intro: '用一卷胶片记住一座城。每周六下午武康路出发。', welcome: '', topics: 2, pending: 0 };
-  const clubRow = (c, i) => `<div class="clubs-a-clubrow" style="animation-delay:${i * 60}ms" ${at({ push: 'club-detail', params: { id: c.id }, pstate: c.mine ? (c.owner ? 'owner' : 'normal') : (c.joinPolicy === 1 ? 'guest-review' : 'guest') })}><img src="${c.logo || A.img('d_logo.png')}" alt=""><div class="mn"><b>${esc(c.name)}</b><span>${esc(c.type)} · ${c.members} 名成员 · ${c.joinPolicy === 1 ? '需审核加入' : '公开加入'}</span></div>${c.owner ? '<span class="chip blue">主理人</span>' : ''}${chev()}</div>`;
+  const clubRow = (c, i) => `<div class="clubs-a-clubrow" style="animation-delay:${i * 60}ms" ${at({ push: 'club-detail', params: { id: c.id }, pstate: c.mine ? (c.owner ? 'owner' : 'normal') : (c.joinPolicy === 1 ? 'guest-review' : 'guest') })}><img src="${c.logo || A.img('d_logo.png')}" alt=""><div class="mn"><b>${esc(c.name)}</b><span>${c.members} 名成员 · ${c.joinPolicy === 1 ? '需审核' : '公开加入'}</span></div>${c.owner ? (P.r3 ? P.r3.dot('live', '主理人') : '主理人') : ''}${chev()}</div>`;
   P.page({
     id: 'club-mine', title: '俱乐部', area: '俱乐部', route: '/pages/talent/list/index (俱乐部 › 我的 · 附近)',
     states: ['normal', 'mine-empty', 'nearby-empty', 'loading', 'error', 'signed-out', 'no-permission'],
@@ -340,13 +340,12 @@
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('list');
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看我的俱乐部', detail: '' });
-      if (state === 'no-permission') return ui.noPermission({ title: '当前身份不能查看俱乐部', detail: '商家账号请在商家端查看合作俱乐部', action: { label: '返回', on: { back: '' } } });
+      if (state === 'no-permission') return ui.noPermission({ title: '当前身份不能查看俱乐部', detail: '', action: { label: '返回', on: { back: '' } } });
       if (state === 'error') return ui.error({ title: '俱乐部列表加载失败', label: '重新加载' });
       const mine = [Object.assign({ mine: true, owner: true }, A.clubs.c1), Object.assign({ mine: true }, A.clubs.c2)];
       const near = [A.clubs.c3, A.clubs.c4];
-      return `<div class="row" style="margin:0 16px 14px;gap:10px"><button class="btn secondary small" data-push="club-create">创建俱乐部</button><button class="btn secondary small" data-push="club-apply">成为主理人</button><button class="btn secondary small" ${at({ push: 'market' })}>获取通票</button></div>
-        <div class="sec" style="margin-top:6px"><h3>我的</h3></div>${state === 'mine-empty' ? ui.empty({ icon: 'people', title: '还没有俱乐部', detail: '加入一个附近的俱乐部，或者自己建一个', action: { label: '创建俱乐部', on: { push: 'club-create' } } }) : `<div class="group">${mine.map(clubRow).join('')}</div>`}
-        <div class="sec"><h3>附近<span>上海</span></h3><button class="link" data-push="city-picker">${I('pin', 14)}切换城市</button></div>${state === 'nearby-empty' ? ui.empty({ icon: 'pin', title: '本城还没有俱乐部', detail: '换个城市看看，或者成为本城第一个主理人', action: { label: '成为主理人', on: { push: 'club-apply' } } }) : `<div class="group">${near.map(clubRow).join('')}</div>`}<div style="height:24px"></div>`;
+      return `<div class="sec" style="margin-top:6px"><h3>我的</h3><button class="link" data-push="club-apply">成为主理人</button></div>${state === 'mine-empty' ? ui.empty({ icon: 'people', title: '还没有俱乐部', detail: '', action: { label: '创建俱乐部', on: { push: 'club-create' } } }) : `<div class="group">${mine.map(clubRow).join('')}</div>`}
+        <div class="sec"><h3>附近<span>上海</span></h3><button class="link" data-push="city-picker">${I('pin', 14)}切换城市</button></div>${state === 'nearby-empty' ? ui.empty({ icon: 'pin', title: '本城还没有俱乐部', detail: '', action: { label: '成为主理人', on: { push: 'club-apply' } } }) : `<div class="group">${near.map(clubRow).join('')}</div>`}<div style="height:24px"></div>`;
     },
   });
 })(window.Proto);

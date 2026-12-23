@@ -15,7 +15,7 @@
     },
     render: (ctx) => {
       const { state, params } = ctx;
-      if (state === 'missing') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'warn', title: '链接参数不完整', detail: '没有找到这位玩家', action: { label: '返回', on: { back: '' } } })}`;
+      if (state === 'missing') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'warn', title: '没有找到这位玩家' })}`;
       if (state === 'loading') return ui.skeleton('profile');
       /* State gap (account area): the player's profile request failed (network or server). */
       if (state === 'error') return `<div class="lt">个人主页</div>${ui.error({ title: '主页加载失败', detail: '网络开小差了，请稍后重试' })}`;
@@ -29,16 +29,16 @@
       const posts = empty ? [] : P.data.posts.filter((x) => (p.posts || []).includes(x.id) || x.who === p.name);
       const hero = p.avatar || 'assets/shanghai-slice.jpg';
       const postsHtml = posts.length
-        ? posts.map((x) => `<div class="card" style="margin:0 16px 12px" data-push="post-detail" data-params='${esc(JSON.stringify({ id: x.id }))}'><div class="tiny faint" style="margin-bottom:6px">${esc(x.where)} · ${esc(x.when)}</div><p style="margin:0 0 10px">${esc(x.text)}</p>${x.img ? `<div class="pcard" style="height:150px;background-image:url(${x.img})"></div>` : ''}<div class="row" style="margin-top:10px;gap:18px;color:var(--ink2);font-size:13px">${I('heart-o', 16)} ${x.likes}<span style="margin-left:12px">${I('comment', 16)} ${x.comments}</span></div></div>`).join('')
+        ? posts.map((x) => `<div class="card" style="margin:0 20px 12px;cursor:pointer" role="button" data-push="post-detail" data-params='${esc(JSON.stringify({ id: x.id }))}'><div class="tiny faint" style="margin-bottom:6px">${esc(x.where)} · ${esc(x.when)}</div><p style="margin:0 0 10px">${esc(x.text)}</p>${x.img ? `<div class="pcard" style="height:150px;background-image:url(${x.img})"></div>` : ''}<div class="row" style="margin-top:10px;gap:18px;color:var(--ink2);font-size:13px">${I('heart-o', 16)} ${x.likes}<span style="margin-left:12px">${I('comment', 16)} ${x.comments}</span></div></div>`).join('')
         : `<div style="text-align:center;font:600 15px var(--sys);padding:36px 0">还没有帖文</div>`;
       const achv = empty ? '<div style="text-align:center;font:600 15px var(--sys);padding:36px 0">还没有成就</div>' : `<div style="height:14px"></div><div class="group">${ui.cell({ icon: 'medal', title: '城市点亮 8%', sub: p.city + ' · 已点亮 21 个街区', on: { toast: '仅本人可查看详细点亮地图' } })}${ui.cell({ icon: 'star', title: '徽章', sub: '已获得 4 枚', on: { sheet: 'badgesOther' } })}</div>`;
       const about = `<div style="height:14px"></div><div class="group">${ui.cell({ title: '个人简介', sub: p.bio || '这个人很懒，什么都没写', chev: false, on: {} })}${ui.cell({ title: '常驻城市', value: p.city || '上海', chev: false, on: {} })}${ui.cell({ title: '加入城瘾', value: '2025年3月', chev: false, on: {} })}</div>`;
       return `<div class="channel-pf-hero" style="background-image:url(${hero})"></div><div class="channel-pf-fade"></div><div class="channel-pf">
         <div class="id"><div class="ring" data-sheet="avatar" role="button" aria-label="查看头像">${p.avatar ? `<img src="${p.avatar}" alt="">` : `<span style="display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:${p.color};font:700 28px var(--sysd);border:2px solid var(--bg)">${esc(p.letter)}</span>`}<i class="${blocked ? 'off' : ''}"></i></div><div class="nm"><b>${esc(p.name)}</b><span>${esc(empty ? 'Lv.1 城市探索者' : p.level || 'Lv.1 城市探索者')}</span><small>${I('compass', 13)}${esc(p.city || '上海')}</small></div></div>
-        <div class="stats"><div data-push="follow-list" data-params='{"tab":0}'><b>${empty ? 0 : p.following}</b><span>关注</span></div><div data-push="follow-list" data-params='{"tab":1}'><b data-fans>${empty ? 0 : p.fans + (following ? 1 : 0)}</b><span>粉丝</span></div></div>
+        <div class="stats"><div data-push="follow-list" data-params='{"tab":0}' role="button"><b>${empty ? 0 : p.following}</b><span>关注</span></div><div data-push="follow-list" data-params='{"tab":1}' role="button"><b data-fans>${empty ? 0 : p.fans + (following ? 1 : 0)}</b><span>粉丝</span></div><div><b>${posts.length}</b><span>帖文</span></div></div>
         ${blocked ? `<div class="banner err">${I('lock', 16)}你已拉黑对方 <button class="link" style="margin-left:auto" data-dialog='{"title":"解除拉黑？","ok":"解除","then":{"state":"normal"}}'>解除</button></div>` : ''}
-        <div class="acts"><button class="btn primary${following ? ' on' : ''}" ${so ? 'data-push="login"' : blocked ? 'data-toast="已拉黑，无法关注"' : CH.act('pfFollow', k)} data-follow>${following ? `${I('check', 18)}已关注` : '关注'}</button><button class="sq" ${CH.act('pfMore', { k, blocked, so })} aria-label="更多">${I('ellipsis', 20)}</button></div>
-        ${ui.seg(['帖文', '成就', '关于'], 0, 'pft')}
+        <div class="acts"><button class="btn primary${following ? ' on' : ''}" ${so ? 'data-push="login"' : blocked ? 'data-toast="已拉黑，无法关注"' : CH.act('pfFollow', k)} data-follow>${following ? `${I('check', 18)}已关注` : '关注'}</button><button class="btn secondary r3-msg" ${so ? 'data-push="login"' : blocked ? 'data-toast="已拉黑，无法发消息"' : `data-push="im-chat" data-params='${esc(JSON.stringify({ peer: k }))}'`}>私信</button><button class="sq" ${CH.act('pfMore', { k, blocked, so })} aria-label="更多">${I('ellipsis', 20)}</button></div>
+        ${ui.seg(['帖文', '成就', '关于'], 0, 'pft', 'segmented')}
         <div style="height:14px"></div>
         ${ui.pane('pft', 0, postsHtml)}${ui.pane('pft', 1, achv)}${ui.pane('pft', 2, about)}
         <div style="height:40px"></div></div>`;
@@ -66,4 +66,27 @@
     if (a.so) return P.nav.push('login');
     P.openActionSheet({ items: [{ t: '发私信', push: 'im-chat', params: { peer: a.k } }, { t: '分享主页', sheet: 'share' }, { t: '举报', push: 'report' }, a.blocked ? { t: '解除拉黑', dialog: { title: '解除拉黑？', ok: '解除', then: { state: 'normal' } } } : { t: '拉黑', destructive: true, dialog: { title: '拉黑 ' + CH.person(a.k).name + '？', msg: '拉黑后对方无法关注你、给你发消息，也看不到你的动态。', ok: '拉黑', danger: true, then: { state: 'blocked' } } }] });
   };
+  /* R3 owner-1219f: NRC/Strava profile — big stat numbers left-aligned, follow + message + more */
+  if (!document.getElementById('r3-pf-1219f')) {
+    const st = document.createElement('style'); st.id = 'r3-pf-1219f';
+    st.textContent = `
+.screen[data-page="friend-profile"] .channel-pf .id{padding:8px 20px 0;gap:16px}
+.screen[data-page="friend-profile"] .channel-pf .ring{width:84px;height:84px;background:linear-gradient(135deg,var(--r3-accent),#B8281F)}
+.screen[data-page="friend-profile"] .channel-pf .nm b{font:700 24px var(--sysd)}
+.screen[data-page="friend-profile"] .channel-pf .nm small{color:var(--ink3);font-size:13px}
+.screen[data-page="friend-profile"] .channel-pf .stats{margin:26px 20px 22px;gap:36px}
+.screen[data-page="friend-profile"] .channel-pf .stats>div{flex:0 0 auto;text-align:left}
+.screen[data-page="friend-profile"] .channel-pf .stats>div+div{border-left:0}
+.screen[data-page="friend-profile"] .channel-pf .stats b{font:800 30px/1.05 var(--sysd);font-variant-numeric:tabular-nums}
+.screen[data-page="friend-profile"] .channel-pf .stats span{font-size:13px;color:var(--ink3)}
+.screen[data-page="friend-profile"] .channel-pf .acts{padding:0 20px 24px}
+.screen[data-page="friend-profile"] .channel-pf .acts .btn{height:46px}
+.screen[data-page="friend-profile"] .channel-pf .acts .btn.primary.on{background:var(--raised);color:var(--ink)}
+.screen[data-page="friend-profile"] .channel-pf .acts .r3-msg{flex:0 0 96px;width:96px}
+.screen[data-page="friend-profile"] .channel-pf .acts .sq{border-radius:23px;background:var(--glass);color:var(--ink);border:.5px solid var(--glass-edge)}
+.screen[data-page="friend-profile"] .channel-pf .group{margin-left:20px;margin-right:20px}
+`;
+    document.head.appendChild(st);
+  }
+  Object.assign(window.__EN || {}, { '没有找到这位玩家': "Can't find this player", '私信': 'Message', '已拉黑，无法发消息': "You blocked this player" });
 })(window.Proto);

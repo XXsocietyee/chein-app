@@ -36,89 +36,90 @@
   const avatar = (c, size) => c.a ? `<img src="${c.a}" alt="" width="${size}" height="${size}">` : `<span class="ini" style="background:${c.c}">${esc(c.init)}</span>`;
 
   /* ---------------- styles ---------------- */
+  Object.assign(window.__EN = window.__EN || {}, {
+    '分享实时路线': 'Share live route', '分享给': 'Share with', '共享多久': 'Duration', '对方能看到': 'They can see', '始终包含': 'Always on',
+    '开始共享': 'Start sharing', '结束后 24 小时内删除路线': 'Route deleted within 24 h after', '紧急情况': 'Emergency', '拨打 110': 'Call 110',
+    '通话时，实时路线继续分享给已选的朋友。': 'During the call, your live route keeps sharing with the friends you chose.', '更多': 'More', '添加联系人': 'Add a contact',
+    '还没有可以分享的好友': 'No friends to share with yet', '对方会立刻看不到你的位置。': 'They will stop seeing your location right away.', '后结束': ' ',
+    '默认不出现在「附近的局」': 'Hidden from Nearby games by default', '你看到的': 'You see', '别人看到的': 'Others see', '范围随机偏移 · 每 15 分钟更新': 'Randomly offset · updates every 15 min',
+    '没有人': 'Nobody', '互相关注的好友': 'Mutual follows', '同俱乐部成员': 'Club members', '任何时间': 'Any time', '拉黑与举报规则': 'Block and report rules',
+    '附近': 'Nearby', '对方看不到你': 'They can\'t see you', '帖文与组局': 'Posts and games', '对方看不到': 'Hidden from them', '私信': 'Messages', '对方不能私信你': 'They can\'t message you',
+    '通知': 'Notice', '对方不会收到': 'They aren\'t notified', '入口': 'Where', '主页、消息或附近的局里长按': 'Long-press on a profile, message or Nearby game', '处理': 'Handled', '24 小时内': 'Within 24 hours',
+    '匿名': 'Anonymous', '对方看不到是谁举报': 'They don\'t see who reported', '直接拨打 110': 'Call 110 directly', '实时路线': 'Live route', '手机电量': 'Battery', '预计到达时间': 'ETA', '预计到达': 'ETA',
+    '我已安全到达': 'I\'m safe', '延长 30 分钟': 'Extend 30 min', '停止共享': 'Stop sharing', '分钟后结束': 'min left', '2 分钟前看过': 'Viewed 2 min ago',
+  });
   const css = `
-.sfy{--sfy-ok:#30D158}
-.sfy-head{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 24px 8px}
-.sfy-head .badge{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(160deg,#2c3a55,#141a26);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);color:#fff;margin-bottom:12px}
-.sfy-head b{font:700 20px/1.25 var(--sysd);letter-spacing:-.2px}
-.sfy-head p{margin:6px 0 0;font:400 15px/1.45 var(--sys);color:var(--ink2)}
-.sfy-lab{margin:20px 20px 8px;font:600 13px var(--sys);color:var(--ink3)}
+/* R5 owner-1219f · direction A (dark). Tokens live on .sfy so the global sheet keeps them over any page. */
+.sfy{--sfy-ok:#5FC2A4;--paper:#15110D;--card:#231D17;--card2:#2E261F;--ink:#F2EBDF;--ink2:#B3A797;--ink3:#948878;--accent:#FF6F61;--seal:#B8281F;--on-seal:#FFF3EA;--gold:#D9B54A;--line:rgba(242,235,223,.10);color:var(--ink)}
+.sfy .group{margin:0 20px;background:var(--card)!important;border-radius:26px}
+.sfy .cell{min-height:56px;padding:12px 18px}
+.sfy .cell+.cell::before{left:18px;border-color:var(--line)}.sfy .cell.icon+.cell.icon::before{left:60px}
+.sfy .cell .tx span,.sfy .cell .val{color:var(--ink2)}
+.sfy .cell .ic{background:#3A3129}
+.sfy .group-title,.sfy-lab{margin:28px 36px 8px;font:400 13px var(--sys);color:var(--ink2)}
+.sfy .group-foot{margin:8px 36px 0;color:var(--ink3)}
+.sfy .btn.primary{background:#FFF7EE;color:#1F1A15}
+.sfy .btn.secondary{background:rgba(242,235,223,.08);border-color:rgba(242,235,223,.12)}
+.sfy .btn.danger{background:rgba(255,105,97,.14);color:#FF8A7F}
+.sfy .seg{margin:0 20px;height:36px;padding:2px;border-radius:10px;background:rgba(242,235,223,.08)}
+.sfy .seg button{height:32px;border-radius:8px;font:600 14px var(--sys);color:var(--ink2)}.sfy .seg button.sel{color:var(--ink)}
+.sfy .seg .thumb{top:2px;bottom:2px;border-radius:8px;background:#4A3F35}
+.sfy-head{display:flex;align-items:center;gap:14px;padding:4px 20px 0}
+.sfy-head .badge{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:#1F6E5A;color:#E6FFF6;flex:0 0 auto}
+.sfy-head b{font:700 22px/1.25 var(--sysd)}
 .sfy-people{display:flex;gap:14px;overflow-x:auto;padding:4px 20px 6px;scrollbar-width:none}
 .sfy-people::-webkit-scrollbar{display:none}
-.sfy-p{flex:0 0 auto;width:64px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink);cursor:pointer;padding:0;font:500 13px var(--sys)}
-.sfy-p .av{position:relative;width:60px;height:60px;border-radius:50%;padding:3px;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .25s}
-.sfy-p .av img,.sfy-p .av .ini{width:54px;height:54px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#3a3a3e;font:700 20px var(--sysd);color:#fff}
-.sfy-p.sel .av{box-shadow:inset 0 0 0 2px #fff}
-.sfy-p .av .ck{position:absolute;right:-2px;bottom:-2px;width:22px;height:22px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;opacity:0;transform:scale(.4);transition:transform .3s var(--spring),opacity .2s;box-shadow:0 0 0 2px #1d1d20}
+.sfy-p{flex:0 0 auto;width:66px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink);cursor:pointer;padding:0;font:500 13px var(--sys)}
+.sfy-p .av{position:relative;width:62px;height:62px;border-radius:50%;padding:3px;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .25s}
+.sfy-p .av img,.sfy-p .av .ini{width:56px;height:56px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#3A3129;font:700 20px var(--sysd);color:#fff}
+.sfy-p.sel .av{box-shadow:inset 0 0 0 2px var(--ink)}
+.sfy-p .av .ck{position:absolute;right:-2px;bottom:-2px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#1F1A15;display:grid;place-items:center;opacity:0;transform:scale(.4);transition:transform .3s var(--spring),opacity .2s;box-shadow:0 0 0 2px var(--paper)}
 .sfy-p.sel .av .ck{opacity:1;transform:none}
 .sfy-p small{font:400 12px var(--sys);color:var(--ink3);white-space:nowrap;max-width:72px;overflow:hidden;text-overflow:ellipsis}
-.sfy-p.more .av{display:grid;place-items:center;background:rgba(255,255,255,.08)}
-.sfy-seg{margin:0 16px}
-.sfy-durnote{margin:8px 20px 0;font:400 13px var(--sys);color:var(--ink3);min-height:18px}
-.sfy-see .cell .ic{background:rgba(255,255,255,.1)}
-.sfy-lock{font:500 12px var(--sys);color:var(--ink3);display:flex;align-items:center;gap:4px}
-.sfy-bubble{margin:16px 16px 0;padding:14px;border-radius:16px;background:rgba(255,255,255,.05);display:flex;gap:10px}
-.sfy-bubble .ava img,.sfy-bubble .ava .ini{width:32px;height:32px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 13px var(--sysd);color:#fff}
-.sfy-bubble small{display:block;font:500 12px var(--sys);color:var(--ink3);margin-bottom:4px}
-.sfy-bubble .msg{padding:10px 12px;border-radius:4px 16px 16px 16px;background:#2a2a2e;font:400 13px/1.45 var(--sys)}
-.sfy-foot{margin:12px 20px 0;font:400 12px/1.5 var(--sys);color:var(--ink3);text-align:center}
-.sfy-act{padding:18px 16px 26px;display:flex;flex-direction:column;gap:10px}
+.sfy-p.more .av{display:grid;place-items:center;background:var(--card)}
+.sfy-durnote{margin:8px 36px 0;font:400 13px var(--sys);color:var(--ink3);min-height:18px}
+.sfy-lock{font:500 13px var(--sys);color:var(--ink3);display:flex;align-items:center;gap:4px}
+.sfy-prev{margin:0 20px;display:flex;gap:10px;align-items:flex-end}
+.sfy-prev .ava img,.sfy-prev .ava .ini{width:32px;height:32px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 13px var(--sysd);color:#fff}
+.sfy-prev .r5-quote{flex:1}
+.sfy-act{padding:22px 20px 0;display:flex;flex-direction:column;gap:10px}
+.sfy-cap{margin:10px 36px 0;font:400 13px var(--sys);color:var(--ink3);text-align:center}
 .sfy-btn{gap:6px!important;padding:0 14px!important;font:600 15px var(--sys);color:var(--ink)}
 .sfy-btn svg{width:19px!important;height:19px!important}
 .sfy-btn.icon{padding:0!important}
-.sfy-btn.on{background:rgba(48,209,88,.28)!important;color:#7CF29B;box-shadow:inset 0 0 0 .5px rgba(48,209,88,.6)}
+.sfy-btn.on{background:rgba(95,194,164,.28)!important;color:#8FE3C9;box-shadow:inset 0 0 0 .5px rgba(95,194,164,.6)}
 /* live capsule behind the clock (iOS "location in use" pattern) */
-.sfy-live{position:absolute;top:14px;left:27px;height:27px;width:82px;border-radius:12px;background:#0A84FF;z-index:88;border:0;padding:0;cursor:pointer;opacity:0;transform:scale(.6);pointer-events:none;transition:transform .45s var(--spring),opacity .2s;box-shadow:0 0 0 0 rgba(10,132,255,.5)}
+.sfy-live{position:absolute;top:14px;left:27px;height:27px;width:82px;border-radius:12px;background:#0A84FF;z-index:88;border:0;padding:0;cursor:pointer;opacity:0;transform:scale(.6);pointer-events:none;transition:transform .45s var(--spring),opacity .2s}
 .sfy-live::before{content:"";position:absolute;inset:-9px -6px}
-.sfy-live.on{opacity:1;transform:none;pointer-events:auto;animation:sfyPulse 2.4s ease-out infinite}
+.sfy-live.on{opacity:1;transform:none;pointer-events:auto}
 .sfy-live svg{position:absolute;right:7px;top:7px;width:13px;height:13px;color:#fff}
-@keyframes sfyPulse{0%{box-shadow:0 0 0 0 rgba(10,132,255,.5)}70%,100%{box-shadow:0 0 0 8px rgba(10,132,255,0)}}
-.phone.reduce-motion .sfy-live.on{animation:none}
-@media (prefers-reduced-motion: reduce){.sfy-live.on{animation:none}}
 /* manage (sharing) */
-.sfy-live-card{margin:4px 16px 0;padding:18px;border-radius:22px;background:linear-gradient(160deg,rgba(48,209,88,.16),rgba(48,209,88,.03));border:.5px solid rgba(48,209,88,.35)}
+.sfy-live-card{margin:4px 20px 0;padding:18px;border-radius:26px;background:var(--card)}
 .sfy-live-card .top{display:flex;align-items:center;gap:12px}
 .sfy-live-card .top img,.sfy-live-card .top .ini{width:48px;height:48px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 17px var(--sysd);color:#fff}
-.sfy-live-card .top b{display:block;font:700 17px var(--sysd)}
-.sfy-live-card .top span{font:400 13px var(--sys);color:var(--ink2)}
-.sfy-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sfy-ok);margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(48,209,88,.25)}
-.sfy-left{margin-top:14px;font:800 40px var(--sysd);letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
-.sfy-left small{font:500 13px var(--sys);letter-spacing:0;color:var(--ink2);margin-left:6px}
-.sfy-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-.sfy-chips span{display:inline-flex;align-items:center;gap:5px;font:500 12px var(--sys);padding:6px 10px;border-radius:100px;background:rgba(255,255,255,.1)}
-.sfy-chips svg{width:13px;height:13px}
-.sfy-sos{margin:16px 16px 0;padding:14px 16px;border-radius:16px;background:rgba(255,69,58,.1);display:flex;align-items:center;gap:12px}
-.sfy-sos div{flex:1;font:400 13px/1.4 var(--sys);color:var(--ink2)}
-.sfy-sos b{display:block;font:600 15px var(--sys);color:#FF8A80}
-.sfy-sos button{height:44px;padding:0 16px;border-radius:100px;border:0;background:#FF453A;color:#fff;font:600 15px var(--sys);cursor:pointer}
+.sfy-live-card .top b{display:block;font:600 17px var(--sys)}
+.sfy-live-card .top span{font:400 14px var(--sys);color:var(--ink2)}
+.sfy-left{margin-top:16px;font:800 56px/1 var(--sysd);letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.sfy-left small{font:500 15px var(--sys);letter-spacing:0;color:var(--ink2);margin-left:8px}
+.sfy-chips{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}
 /* privacy-nearby */
-.sfy-fuzz{margin:6px 16px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sfy-fz{position:relative;aspect-ratio:1/1.08;border-radius:22px;overflow:hidden;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) 46% 52%/260%;transition:filter .3s}
-.sfy-fz::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 50% 45%,transparent 30%,rgba(10,10,11,.6))}
+.sfy-intro{margin:-8px 20px 16px;font:400 15px var(--sys);color:var(--ink2)}
+.sfy-fuzz{margin:0 20px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sfy-fz{position:relative;aspect-ratio:1/1.08;border-radius:22px;overflow:hidden;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) 46% 52%/260%;filter:sepia(.25)}
+.sfy-fz::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 50% 45%,transparent 30%,rgba(21,17,13,.6))}
 .sfy-fz .cap{position:absolute;left:12px;right:12px;bottom:10px;z-index:2}
-.sfy-fz .cap b{display:block;font:600 13px var(--sys)}
-.sfy-fz .cap span{font:400 12px var(--sys);color:var(--ink2)}
+.sfy-fz .cap b{display:block;font:600 14px var(--sys)}
 .sfy-pin{position:absolute;left:50%;top:42%;width:16px;height:16px;margin:-8px;border-radius:50%;background:#0A84FF;border:3px solid #fff;box-shadow:0 0 0 8px rgba(10,132,255,.22),0 2px 6px rgba(0,0,0,.5);z-index:1}
-.sfy-zone{position:absolute;left:58%;top:36%;width:104px;height:104px;margin:-52px;border-radius:50%;background:radial-gradient(circle,rgba(255,184,107,.38),rgba(255,184,107,.12) 62%,rgba(255,184,107,0) 72%);border:1.5px dashed rgba(255,184,107,.7);z-index:1;transition:opacity .3s,transform .4s var(--spring)}
-.sfy-zone i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:600 12px var(--sys);font-style:normal;color:#FFD3A1;white-space:nowrap}
+.sfy-zone{position:absolute;left:58%;top:36%;width:104px;height:104px;margin:-52px;border-radius:50%;background:radial-gradient(circle,rgba(217,181,74,.36),rgba(217,181,74,.1) 62%,rgba(217,181,74,0) 72%);border:1.5px dashed rgba(217,181,74,.75);z-index:1;transition:opacity .3s,transform .4s var(--spring)}
+.sfy-zone i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:600 12px var(--sys);font-style:normal;color:#F3DC97;white-space:nowrap}
 .sfy-fz .ghost{position:absolute;left:50%;top:42%;width:10px;height:10px;margin:-5px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.35);z-index:1}
-.sfy-fz .hide{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,10,11,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:600 13px var(--sys);color:var(--ink2);text-align:center;padding:0 12px}
+.sfy-fz .hide{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(21,17,13,.7);font:600 14px var(--sys);color:var(--ink2);text-align:center;padding:0 12px}
 .sfy-fuzz.none .sfy-fz.them .hide{display:flex}
 .sfy-fuzz.none .sfy-zone{opacity:0;transform:scale(.4)}
 .sfy-scale{position:absolute;right:12px;top:12px;z-index:2;font:600 12px var(--sys);color:var(--ink2);display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 .sfy-scale i{display:block;width:52px;height:5px;border:1.5px solid rgba(255,255,255,.6);border-top:0}
-.sfy-who .cell{min-height:56px}
-.sfy-radio{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.3);flex:0 0 auto;display:grid;place-items:center;transition:box-shadow .2s}
-.sfy-radio::after{content:"";width:12px;height:12px;border-radius:50%;background:#fff;transform:scale(0);transition:transform .3s var(--spring)}
-.sfy-who .cell.on .sfy-radio{box-shadow:inset 0 0 0 2px #fff}
-.sfy-who .cell.on .sfy-radio::after{transform:none}
-.sfy-rb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 16px}
-.sfy-rb>div{padding:16px 14px;border-radius:22px;background:var(--elev)}
-.sfy-rb .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px}
-.sfy-rb b{display:block;font:700 15px var(--sysd);margin-bottom:4px}
-.sfy-rb p{margin:0;font:400 13px/1.45 var(--sys);color:var(--ink2)}
-.sfy-rb ul{margin:8px 0 0;padding:0 0 0 16px;font:400 13px/1.5 var(--sys);color:var(--ink2)}
-.sfy-intro{margin:-2px 16px 14px;font:400 15px/1.45 ui-serif,"New York","Songti SC",Georgia,serif;color:var(--ink2)}
+.sfy-who .cell .sfy-ck{color:var(--accent);opacity:0;transition:opacity .2s;display:flex}
+.sfy-who .cell.on .sfy-ck{opacity:1}
 `;
   const st = document.createElement('style'); st.id = 'sfy-style'; st.textContent = css; document.head.appendChild(st);
 
@@ -147,41 +148,41 @@
     if (S.see.battery) parts.push('手机电量 64%。');
     return { to: c.n, text: parts.join('') };
   };
-  const seeRow = (k, ic, t, sub, locked) => `<div class="cell icon"><span class="ic">${I(ic, 18)}</span><div class="tx"><b>${t}</b><span>${sub}</span></div>${locked ? `<span class="sfy-lock">${I('lock', 12)}始终包含</span>` : `<button class="toggle${S.see[k] ? ' on' : ''}" data-sfy-see="${k}" aria-label="${t}" aria-pressed="${S.see[k]}"></button>`}</div>`;
+  const seeRow = (k, ic, t, sub, locked) => `<div class="cell icon"><span class="ic">${I(ic, 18)}</span><div class="tx"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</div>${locked ? `<span class="sfy-lock">${I('lock', 12)}始终包含</span>` : `<button class="toggle${S.see[k] ? ' on' : ''}" data-sfy-see="${k}" aria-label="${t}" aria-pressed="${S.see[k]}"></button>`}</div>`;
   const shareForm = (noContacts) => {
     const pv = previewMsg(); const c = contact(S.pick);
     return `<div class="sfy">
-      <div class="sfy-head"><span class="badge">${I('sfy-shield', 30)}</span><b>把实时路线分享给朋友</b><p>夜里走路时，让一个信任的人知道你在哪。只有对方能看到，结束后立刻停止。</p></div>
+      <div class="sfy-head"><span class="badge">${I('sfy-shield', 28)}</span><b>分享实时路线</b></div>
       <div class="sfy-lab">分享给</div>
-      ${noContacts ? `<div class="imp-note" style="margin:0 16px">${esc('还没有可以分享的好友。加一位好友，或设置一位紧急联系人。')}</div><div style="padding:10px 16px 0"><button class="btn secondary" data-push="im-new">添加联系人</button></div>`
-        : `<div class="sfy-people" role="radiogroup" aria-label="分享给">${CONTACTS.map((x) => `<button class="sfy-p${x.id === S.pick ? ' sel' : ''}" role="radio" aria-checked="${x.id === S.pick}" data-sfy-pick="${x.id}"><span class="av">${avatar(x, 54)}<span class="ck">${I('check', 13)}</span></span>${esc(x.n)}<small>${esc(x.s)}</small></button>`).join('')}<button class="sfy-p more" data-push="im-new"><span class="av">${I('plus', 22)}</span>更多<small>通讯录</small></button></div>`}
+      ${noContacts ? `<div class="group">${ui.cell({ icon: 'plus', title: '添加联系人', sub: '还没有可以分享的好友', on: { push: 'im-new' } })}</div>`
+        : `<div class="sfy-people" role="radiogroup" aria-label="分享给">${CONTACTS.map((x) => `<button class="sfy-p${x.id === S.pick ? ' sel' : ''}" role="radio" aria-checked="${x.id === S.pick}" data-sfy-pick="${x.id}"><span class="av">${avatar(x, 56)}<span class="ck">${I('check', 13)}</span></span>${esc(x.n)}<small>${esc(x.s)}</small></button>`).join('')}<button class="sfy-p more" data-push="im-new"><span class="av">${I('plus', 22)}</span>更多<small>通讯录</small></button></div>`}
       <div class="sfy-lab">共享多久</div>
-      <div class="sfy-seg">${ui.seg(DUR(), S.dur, null, 'segmented').replace('data-seg', 'data-seg data-sfy-dur')}</div>
+      ${ui.seg(DUR(), S.dur, null, 'segmented').replace('data-seg', 'data-seg data-sfy-dur')}
       <div class="sfy-durnote" data-sfy-durnote>${esc(durNote(S.dur))}</div>
       <div class="sfy-lab">对方能看到</div>
-      <div class="group sfy-see">${seeRow('route', 'route', '实时路线', '你走过的路和现在的位置', true)}${seeRow('battery', 'sfy-battery', '手机电量', '电量低于 15% 时也会提醒对方')}${seeRow('eta', 'clock', '预计到达时间', '按你的步速估算')}</div>
-      ${noContacts ? '' : `<div class="sfy-bubble" aria-live="polite"><span class="ava">${avatar(c, 32)}</span><div style="flex:1"><small data-sfy-to>${esc(en() ? `${pv.to} will receive` : `${pv.to} 会收到`)}</small><div class="msg" data-sfy-msg>${esc(pv.text)}</div></div></div>`}
+      <div class="group sfy-see">${seeRow('route', 'route', '实时路线', '', true)}${seeRow('battery', 'sfy-battery', '手机电量', '')}${seeRow('eta', 'clock', '预计到达时间', '')}</div>
+      ${noContacts ? '' : `<div class="sfy-lab" data-sfy-to>${esc(en() ? `${pv.to} will receive` : `${pv.to} 会收到`)}</div><div class="sfy-prev" aria-live="polite"><span class="ava">${avatar(c, 32)}</span><figure class="r5-quote"><blockquote data-sfy-msg>${esc(pv.text)}</blockquote></figure></div>`}
       <div class="sfy-act"><button class="btn primary" data-sfy-start${noContacts ? ' disabled' : ''}>${I('sfy-arrow', 18)}开始共享</button></div>
-      <div class="sfy-foot" style="margin-top:-8px">城瘾不会把你的位置给其他任何人。共享结束后，这段路线 24 小时内从服务器删除。</div>
+      <div class="sfy-cap">结束后 24 小时内删除路线</div>
       ${sosHtml()}<div style="height:18px"></div></div>`;
   };
-  const sosHtml = () => `<div class="sfy-sos"><div><b>遇到危险</b>请先报警，再告诉朋友。</div><button data-dialog='${esc(JSON.stringify({ title: '拨打 110？', msg: '将用电话拨打 110。通话时，你的实时路线会继续分享给已选的朋友。', ok: '拨打 110', danger: true, then: { toast: '正在呼叫 110（演示）' } }))}'>拨打 110</button></div>`;
+  const sosHtml = () => `<div class="sfy-lab">紧急情况</div><div class="group">${ui.cell({ icon: 'phone', title: '拨打 110', destructive: true, chev: false, on: { dialog: { title: '拨打 110？', msg: '通话时，实时路线继续分享给已选的朋友。', ok: '拨打 110', danger: true, then: { toast: '正在呼叫 110' } } } })}</div>`;
   const remain = () => {
     const sh = S.sharing; if (!sh) return '';
-    if (sh.dur === 0) return en() ? `<span style="font-size:24px">Until you arrive</span><small>${dest() === '外滩源' ? 'the Bund Origin' : esc(dest())}</small>` : `<span style="font-size:24px">到达${esc(dest())}</span><small>后自动结束</small>`;
-    if (sh.dur === 2) return en() ? '<span style="font-size:24px">Until you stop</span>' : '<span style="font-size:24px">直到你关闭</span>';
+    if (sh.dur === 0) return en() ? `<span style="font-size:30px;letter-spacing:-.5px">Until you arrive</span>` : `<span style="font-size:30px;letter-spacing:-.5px">到达${esc(dest())}</span><small>后结束</small>`;
+    if (sh.dur === 2) return en() ? '<span style="font-size:30px;letter-spacing:-.5px">Until you stop</span>' : '<span style="font-size:30px;letter-spacing:-.5px">直到你关闭</span>';
     const left = Math.max(0, Math.ceil((sh.ends - Date.now()) / 60000));
     return `<span data-sfy-left>${left}</span><small>${en() ? 'min left' : '分钟后结束'}</small>`;
   };
   const manage = () => {
     const sh = S.sharing; const c = contact(sh.who);
-    const chips = [['route', 'route', '实时路线'], ['battery', 'sfy-battery', '手机电量'], ['eta', 'clock', '预计到达']].filter(([k]) => k === 'route' || sh.see[k]).map(([, ic, t]) => `<span>${I(ic, 13)}${t}</span>`).join('');
-    return `<div class="sfy"><div class="sfy-live-card"><div class="top">${avatar(c, 48)}<div><b><span class="sfy-dot"></span>${esc(en() ? `Sharing with ${c.n}` : `正在与${c.n}共享`)}</b><span>${esc(en() ? `${c.n} viewed your route 2 min ago` : `${c.n} 2 分钟前看过你的路线`)}</span></div></div>
+    const chips = [['route', '实时路线'], ['battery', '手机电量'], ['eta', '预计到达']].filter(([k]) => k === 'route' || sh.see[k]).map(([, t]) => P.r5.badge('#5FC2A4', t)).join('');
+    return `<div class="sfy"><div class="sfy-live-card"><div class="top">${avatar(c, 48)}<div><b>${esc(en() ? `Sharing with ${c.n}` : `正在与${c.n}共享`)}</b><span>${esc(en() ? 'Viewed 2 min ago' : '2 分钟前看过')}</span></div></div>
         <div class="sfy-left">${remain()}</div><div class="sfy-chips">${chips}</div></div>
       <div class="sfy-act">
         <button class="btn primary" data-sfy-arrived>${I('check', 18)}我已安全到达</button>
         ${sh.dur === 1 ? '<button class="btn secondary" data-sfy-extend>延长 30 分钟</button>' : ''}
-        <button class="btn danger" data-dialog='${esc(JSON.stringify({ title: '停止共享？', msg: '对方会立刻看不到你的位置，并收到一条「已停止共享」的通知。', ok: '停止共享', danger: true, then: { sfystop: '' } }))}'>停止共享</button>
+        <button class="btn danger" data-dialog='${esc(JSON.stringify({ title: '停止共享？', msg: '对方会立刻看不到你的位置。', ok: '停止共享', danger: true, then: { sfystop: '' } }))}'>停止共享</button>
       </div>${sosHtml()}<div style="height:18px"></div></div>`;
   };
   const sheetHtml = () => (S.sharing ? manage() : shareForm(false));
@@ -227,7 +228,7 @@
   });
   function updPreview(root) {
     if (!root) return; const pv = previewMsg();
-    const to = root.querySelector('[data-sfy-to]'); const m = root.querySelector('[data-sfy-msg]'); const av = root.querySelector('.sfy-bubble .ava');
+    const to = root.querySelector('[data-sfy-to]'); const m = root.querySelector('[data-sfy-msg]'); const av = root.querySelector('.sfy-prev .ava');
     if (to) to.textContent = en() ? `${pv.to} will receive` : `${pv.to} 会收到`;
     if (m) m.textContent = pv.text;
     if (av) av.innerHTML = avatar(contact(S.pick), 32);
@@ -260,11 +261,11 @@
     },
     bind: () => sync(),
   });
-  const footLinks = () => `<div class="group" style="margin-top:8px">${ui.cell({ icon: 'sfy-eyeoff', title: '附近可见与位置模糊', on: { push: 'privacy-nearby' } })}${ui.cell({ icon: 'sfy-block', title: '黑名单', on: { push: 'blocked-users' } })}${ui.cell({ icon: 'sfy-flag', title: '我的举报', on: { push: 'report-list' } })}</div><div style="height:120px"></div>`;
+  const footLinks = () => `<div class="sfy"><div class="sfy-lab">更多</div><div class="group">${ui.cell({ icon: 'sfy-eyeoff', title: '附近可见与位置模糊', on: { push: 'privacy-nearby' } })}${ui.cell({ icon: 'sfy-block', title: '黑名单', on: { push: 'blocked-users' } })}${ui.cell({ icon: 'sfy-flag', title: '我的举报', on: { push: 'report-list' } })}</div></div><div style="height:120px"></div>`;
 
   /* ---------------- privacy-nearby ---------------- */
   const PV = { who: 0, night: true, roamHide: false };
-  const WHO = [['没有人', '默认。附近的局里不会出现你'], ['好友', '只有互相关注的好友能看到你在附近'], ['俱乐部成员', '同一个俱乐部的成员能看到你在附近']];
+  const WHO = [['没有人'], ['互相关注的好友'], ['同俱乐部成员']];
   P.page({
     id: 'privacy-nearby', title: '附近可见', area: '我的', route: null,
     states: ['normal', 'visible', 'signed-out'],
@@ -274,27 +275,26 @@
       if (state === 'normal' && PV._st !== 'normal') PV.who = 0;
       PV._st = state;
       return `<div class="sfy">
-        <div class="sfy-intro">「附近的局」能帮你找到一起走的人。是否出现在里面，由你决定，默认不出现。</div>
+        <div class="sfy-intro">默认不出现在「附近的局」</div>
         <div class="sfy-fuzz${PV.who === 0 ? ' none' : ''}" data-sfy-fuzz>
-          <div class="sfy-fz"><span class="sfy-pin"></span><div class="cap"><b>你的真实位置</b><span>只有你自己能看到</span></div></div>
-          <div class="sfy-fz them"><span class="sfy-scale">200 m<i></i></span><span class="ghost"></span><span class="sfy-zone"><i>约 200 米</i></span><div class="cap"><b>别人看到的</b><span>一个模糊范围</span></div><div class="hide">${I('sfy-eyeoff', 24)}没有人能看到你</div></div>
+          <div class="sfy-fz"><span class="sfy-pin"></span><div class="cap"><b>你看到的</b></div></div>
+          <div class="sfy-fz them"><span class="sfy-scale">200 m<i></i></span><span class="ghost"></span><span class="sfy-zone"><i>约 200 米</i></span><div class="cap"><b>别人看到的</b></div><div class="hide">${I('sfy-eyeoff', 24)}没有人能看到你</div></div>
         </div>
-        <div class="group-foot" style="margin:10px 20px 0">别人只能看到一个约 200 米的范围，圆心还会随机偏移，看不出你在哪栋楼；位置每 15 分钟才更新一次，看不出你往哪走。</div>
+        <div class="group-foot" style="margin:10px 36px 0">范围随机偏移 · 每 15 分钟更新</div>
         <div class="group-title">谁可以在附近看到我</div>
-        <div class="group sfy-who" role="radiogroup" aria-label="谁可以在附近看到我">${WHO.map(([t, s], i) => `<div class="cell${PV.who === i ? ' on' : ''}" role="radio" aria-checked="${PV.who === i}" tabindex="0" data-sfy-who="${i}"><div class="tx"><b>${t}</b><span>${s}</span></div><span class="sfy-radio"></span></div>`).join('')}</div>
+        <div class="group sfy-who" role="radiogroup" aria-label="谁可以在附近看到我">${WHO.map(([t], i) => `<div class="cell${PV.who === i ? ' on' : ''}" role="radio" aria-checked="${PV.who === i}" tabindex="0" data-sfy-who="${i}"><div class="tx"><b>${t}</b></div><span class="sfy-ck">${I('check', 18)}</span></div>`).join('')}</div>
         <div class="group-title">夜间</div>
         <div class="group">
-          <div class="cell"><div class="tx"><b>夜里漫游时隐藏我</b><span>每晚 21:00 – 次日 06:00 开始漫游后，附近的人看不到你</span></div><button class="toggle${PV.night ? ' on' : ''}" data-sfy-pv="night" aria-label="夜里漫游时隐藏我" aria-pressed="${PV.night}"></button></div>
-          <div class="cell"><div class="tx"><b>漫游时一律隐藏</b><span>只要在漫游，任何时间都不出现在附近</span></div><button class="toggle${PV.roamHide ? ' on' : ''}" data-sfy-pv="roamHide" aria-label="漫游时一律隐藏" aria-pressed="${PV.roamHide}"></button></div>
-          ${ui.cell({ icon: 'sfy-shield', title: '分享实时路线给朋友', sub: '只给你选的人看，和「附近」无关', on: { push: 'safety-share' } })}
+          <div class="cell"><div class="tx"><b>夜里漫游时隐藏我</b><span>21:00 – 06:00</span></div><button class="toggle${PV.night ? ' on' : ''}" data-sfy-pv="night" aria-label="夜里漫游时隐藏我" aria-pressed="${PV.night}"></button></div>
+          <div class="cell"><div class="tx"><b>漫游时一律隐藏</b><span>任何时间</span></div><button class="toggle${PV.roamHide ? ' on' : ''}" data-sfy-pv="roamHide" aria-label="漫游时一律隐藏" aria-pressed="${PV.roamHide}"></button></div>
+          ${ui.cell({ icon: 'sfy-shield', title: '分享实时路线给朋友', on: { push: 'safety-share' } })}
         </div>
         <div class="group-title">举报与拉黑</div>
-        <div class="sfy-rb">
-          <div><span class="ic" style="background:rgba(255,255,255,.1)">${I('sfy-block', 20)}</span><b>拉黑</b><p>对方马上看不到你：</p><ul><li>不出现在对方的「附近」</li><li>看不到你的帖文和组局</li><li>不能私信你</li></ul><p style="margin-top:8px">对方不会收到通知。</p></div>
-          <div><span class="ic" style="background:rgba(255,69,58,.16);color:#FF6961">${I('sfy-flag', 20)}</span><b>举报</b><p>在对方主页、消息或「附近的局」里长按即可举报。</p><ul><li>在 24 小时内处理</li><li>对方看不到是谁举报的</li><li>可以同时拉黑</li></ul><p style="margin-top:8px">紧急情况请直接拨打 110。</p></div>
-        </div>
-        <div class="group" style="margin-top:12px">${ui.cell({ icon: 'sfy-block', title: '黑名单', on: { push: 'blocked-users' } })}${ui.cell({ icon: 'sfy-flag', title: '我的举报', on: { push: 'report-list' } })}</div>
+        <div class="group">${ui.cell({ icon: 'sfy-block', title: '黑名单', on: { push: 'blocked-users' } })}${ui.cell({ icon: 'sfy-flag', title: '我的举报', on: { push: 'report-list' } })}${ui.cell({ icon: 'info', title: '拉黑与举报规则', on: { sheet: 'sfy-rules' } })}</div>
         <div style="height:120px"></div></div>`;
+    },
+    sheets: {
+      'sfy-rules': () => `<h4>拉黑与举报规则</h4><div class="sfy" style="padding-bottom:24px"><div class="sfy-lab" style="margin-top:8px">拉黑</div>${P.r5.kv([['附近', '对方看不到你'], ['帖文与组局', '对方看不到'], ['私信', '对方不能私信你'], ['通知', '对方不会收到']])}<div class="sfy-lab">举报</div>${P.r5.kv([['入口', '主页、消息或附近的局里长按'], ['处理', '24 小时内'], ['匿名', '对方看不到是谁举报'], ['紧急情况', '直接拨打 110']])}</div>`,
     },
     bind: (root) => {
       const fuzz = root.querySelector('[data-sfy-fuzz]');
@@ -302,7 +302,7 @@
         PV.who = +cell.dataset.sfyWho;
         root.querySelectorAll('[data-sfy-who]').forEach((c) => { const on = c === cell; c.classList.toggle('on', on); c.setAttribute('aria-checked', String(on)); });
         if (fuzz) fuzz.classList.toggle('none', PV.who === 0);
-        vib(6); P.toast(PV.who === 0 ? (en() ? 'Nobody nearby can see you' : '附近没有人能看到你') : (en() ? `Visible to: ${['', 'Friends', 'Club members'][PV.who]} · about 200 m` : `${WHO[PV.who][0]}可以看到你 · 约 200 米范围`));
+        vib(6); P.toast(PV.who === 0 ? (en() ? 'Nobody nearby can see you' : '附近没有人能看到你') : (en() ? `Visible to: ${['', 'Mutual follows', 'Club members'][PV.who]} · about 200 m` : `${WHO[PV.who][0]}可以看到你 · 约 200 米范围`));
       };
       root.querySelectorAll('[data-sfy-who]').forEach((c) => {
         c.addEventListener('click', () => pickWho(c));

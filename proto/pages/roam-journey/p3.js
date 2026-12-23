@@ -44,12 +44,12 @@
       badge: () => {
         const b = WALL[+RJ.arg] || WALL[0];
         if (b.quiet) return '';
-        return `<div class="between pad" style="margin-bottom:6px"><b style="font:700 20px var(--sysd)">${esc(b.name)}</b><button class="glass-btn" data-close aria-label="关闭">${I('xmark', 16)}</button></div>
-          <img class="bw-pin" src="${b.pin}" alt="">
+        // D tall sheet with the kit's large title and round × (12-19 pop-up audit; was its own title row + ×)
+        return { tall: true, title: b.name, html: `<img class="bw-pin" src="${b.pin}" alt="">
           ${b.rar ? `<span class="bw-rar" style="color:${b.col}">${esc(b.rar)}</span>` : ''}
           ${b.desc ? `<p class="bw-desc">${esc(b.desc)}</p>` : ''}
           <div class="bw-meta"><div class="bw-sm"><span>获得时间</span><b>${esc(b.meta || '—')}</b></div>${b.cond ? `<div class="bw-sm wide"><span>获得条件</span><p>${esc(b.cond)}</p></div>` : ''}</div>
-          <div class="pad" style="margin-top:16px"><button class="btn primary" data-push="p3-badge-3d" data-params='{"i":${+RJ.arg},"wall":1}'>查看 3D 徽章 ${I('chev', 14)}</button></div>`;
+          <div class="pad" style="margin-top:16px"><button class="btn primary" data-push="p3-badge-3d" data-params='{"i":${+RJ.arg},"wall":1}'>查看 3D 徽章 ${I('chev', 14)}</button></div>` };
       },
     },
     bind: (root) => { const r = RJ.q(root, '.§ring'); if (!r) return; const n = +r.dataset.lit; setTimeout(() => r.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i < n)), 200); },
@@ -118,7 +118,7 @@
       const shot = state !== 'normal' && state !== 'shutter-fail' && !camErr;
       const errCard = state === 'cam-denied' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没有打开</b><span class="small muted">需要相机权限才能拍邮票</span><button class="btn primary small" data-dialog='{"title":"去设置里开启相机？","ok":"去设置","then":{"state":"normal"}}'>去设置里开启</button></div>`
         : state === 'cam-fail' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没能启动</b><button class="btn primary small" data-dialog='{"title":"去设置里开启相机？","ok":"去设置","then":{"state":"normal"}}'>去设置里开启</button></div>`
-        : state === 'cam-noset' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没能启动</b><button class="btn secondary small" data-back>返回上一页</button></div>` : '';
+        : state === 'cam-noset' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没能启动</b><button class="btn secondary small" data-state="normal">重试</button></div>` : '';
       const saveBanner = state === 'save-error' ? ['没有存进去', '网络开小差了，照片还在'] : state === 'save-blocked' ? ['暂时未能存入', '暂时无法安全保存，请稍后重试'] : state === 'pending' || state === 'confirm-pending' ? ['入册结果待确认', '保存结果待确认，请重试'] : null;
       const card = `<div class="§cam" style="top:110px;height:440px;background-image:url(${RJ.covers[3]})">${errCard || (shot ? '' : '<div class="live"></div><div class="§hint">邮票比例 4 : 5 · 双指缩放</div><div class="flash" data-h="flash"></div>')}
         ${state === 'shutter-fail' ? '<div class="banner err" style="position:absolute;left:12px;right:12px;bottom:12px">拍摄失败</div>' : ''}

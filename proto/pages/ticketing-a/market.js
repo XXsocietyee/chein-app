@@ -18,12 +18,12 @@
 
   /* ====================== 通行证 (市场首页) ====================== */
   P.page({
-    id: 'market', title: '通行证', area: '票务 · 通行证', route: '/subpackageMember/market/passes/index',
+    id: 'market', title: '通行证（已退役）', area: '票务 · 通行证', route: '/subpackageMember/market/passes/index',
     states: ['normal', 'loading', 'error', 'empty', 'signed-out'],
     refs: { normal: 'F304-market-passes-normal' },
     nav: { title: '', right: [{ icon: 'qr', label: '兑换码', on: { push: 'market-gift', params: { mode: 'code' } } }] },
     render: ({ state }) => {
-      if (state === 'signed-out') return `<div class="lt">通行证</div>${ui.signedOut({ detail: '登录后查看可购买的通行证和你的订单' })}`;
+      if (state === 'signed-out') return `<div class="lt">通行证（已退役）</div>${ui.signedOut({ detail: '登录后查看可购买的通行证和你的订单' })}`;
       const bal = `<div class="ticketing-a-bal"${on({ push: 'points-history' })} aria-label="积分 ${A.points}，查看积分记录"><div><small>积分</small><b>${A.points}</b></div><span>积分记录${I('chev', 13)}</span></div>`;
       const body = (pane) => {
         if (state === 'loading') return ui.skeleton('list');
@@ -42,7 +42,7 @@
         return `<div class="group-title">我送出的</div><div class="group">${ui.cell({ title: '外滩夜行 7 日通票', sub: '待领取 · 领取前你和对方都不能游玩', value: '12月9日', on: { asheet: { title: '外滩夜行 7 日通票', items: [{ t: '再次发给好友', sheet: 'share' }, { t: '撤销礼品', destructive: true, dialog: { title: '撤销这份礼品？', msg: '撤销后通行证退回给你。', ok: '撤销', danger: true, then: { toast: '已撤销 · 退回给你' } } }] } } })}${ui.cell({ title: '河畔咖啡', sub: '已领取', value: '11月20日', on: { toast: '好友已领取' } })}</div>
           <div class="group-title">我领取的</div><div class="group">${ui.cell({ title: '城市相机通票', sub: '已领取', value: '11月11日', on: { push: 'market-library' } })}</div>`;
       };
-      return `<div class="lt">通行证</div>${state === 'loading' || state === 'error' ? '' : bal}${ui.seg(['可购买', '我的订单', '礼品'], 0, 'mkt')}<div style="height:14px"></div>${[0, 1, 2].map((i) => ui.pane('mkt', i, body(i))).join('')}`;
+      return `<div class="lt">通行证（已退役）</div>${state === 'loading' || state === 'error' ? '' : bal}${ui.seg(['可购买', '我的订单', '礼品'], 0, 'mkt')}<div style="height:14px"></div>${[0, 1, 2].map((i) => ui.pane('mkt', i, body(i))).join('')}`;
     },
   });
 
@@ -57,7 +57,7 @@
     return `<button class="btn primary" data-ta="pass-buy" data-ta-mode="cash" data-ta-id="${p.id}">支付 ${esc(p.price)}</button>${p.points ? `<button class="btn secondary" data-ta="pass-buy" data-ta-mode="points" data-ta-id="${p.id}">${p.points} 积分兑换${A.points < p.points ? '（积分不足）' : ''}</button>` : ''}${gift ? '<div class="tiny faint" style="text-align:center">买好后发给好友，好友领取后才能游玩</div>' : ''}`;
   }
   P.page({
-    id: 'market-pass', title: '通行证详情', area: '票务 · 通行证', route: '/subpackageMember/market/pass/index',
+    id: 'market-pass', title: '通行证详情（已退役）', area: '票务 · 通行证', route: '/subpackageMember/market/pass/index',
     states: ['normal', 'gift', 'signed-out', 'unavailable', 'requote', 'checkout', 'loading', 'error', 'missing-param'],
     refs: { 'missing-param': 'F305-market-pass-missing-param' },
     nav: { title: '' },
@@ -116,12 +116,12 @@
 
   /* ====================== 通行证订单 ====================== */
   P.page({
-    id: 'market-pass-order', title: '通行证订单', area: '票务 · 通行证', route: '/subpackageMember/market/pass-order/index',
+    id: 'market-pass-order', title: '通行证订单（已退役）', area: '票务 · 通行证', route: '/subpackageMember/market/pass-order/index',
     states: ['normal', 'pending', 'refund-form', 'refunding', 'refunded', 'refund-rejected', 'loading', 'error', 'missing-param', 'signed-out'],
     refs: { 'missing-param': 'F316-market-pass-order-missing-param' },
     nav: { title: '' },
     render: ({ state }) => {
-      const head = '<div class="lt">通行证订单</div>';
+      const head = '<div class="lt">通行证订单（已退役）</div>';
       if (state === 'loading') return head + ui.skeleton('list');
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '缺少订单信息', action: { label: '返回', on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '加载失败' });
@@ -157,10 +157,10 @@
 
   /* ====================== 城瘾30天通行证 ====================== */
   P.page({
-    id: 'market-membership', title: '城瘾30天通行证', area: '票务 · 通行证', route: '/subpackageMember/market/membership/index',
+    id: 'market-membership', title: '城瘾30天通行证（已退役）', area: '票务 · 通行证', route: '/subpackageMember/market/membership/index',
     states: ['normal', 'active', 'not-open', 'merchant', 'loading', 'error'],
     refs: { 'not-open': 'F307-market-membership-normal' },
-    nav: { title: '城瘾30天通行证', clear: true },
+    nav: { title: '城瘾30天通行证（已退役）', clear: true },
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('list');
       if (state === 'error') return ui.error({ title: '加载失败' });
@@ -197,12 +197,12 @@
     { id: 't1', title: '街头寻味猎人', city: '上海', kind: 2, free: true, data: '美食 · 4 小时', tags: ['自由探索'], img: 'flavor-tour.jpg' },
   ];
   P.page({
-    id: 'market-library', title: '游戏主题库', area: '票务 · 通行证', route: '/subpackageMember/market/library/index',
+    id: 'market-library', title: '游戏主题库（已退役）', area: '票务 · 通行证', route: '/subpackageMember/market/library/index',
     states: ['normal', 'loading', 'empty', 'error'],
     refs: { normal: 'F308-market-library-normal' },
     nav: { title: '' },
     render: ({ state }) => {
-      const head = `<div class="lt">游戏主题库</div>${ui.seg(['全部', '城市定向', '自由探索'], M.kind, 'lib')}<div style="height:14px"></div>`;
+      const head = `<div class="lt">游戏主题库（已退役）</div>${ui.seg(['全部', '城市定向', '自由探索'], M.kind, 'lib')}<div style="height:14px"></div>`;
       if (state === 'loading') return head + ui.skeleton('cards');
       if (state === 'error') return head + ui.error({ title: '主题库暂未加载', detail: '网络异常，请重试' });
       const cards = (k) => { const l = state === 'empty' ? [] : lib.filter((x) => !k || x.kind === k); return l.length ? l.map((x, i) => `<div class="ticketing-a-lib" style="background-image:url(assets/${x.img});animation-delay:${i * 60}ms"${on({ push: 'topic-detail', params: { id: x.id } })} aria-label="查看主题：${esc(x.title)}"><div class="tp"><span class="lg">城</span>${x.free ? '<span class="chip green">¥0 可玩</span>' : ''}<span style="margin-left:auto" class="tiny">${I('pin', 12)} ${x.city}</span></div><div class="bt"><b>${esc(x.title)}</b><span>${esc(x.data)}</span><div class="between" style="margin-top:6px"><span>${x.tags.map((t) => `<span class="chip">${t}</span>`).join(' ')}</span>${I('chev', 14)}</div></div></div>`).join('') : ui.empty({ icon: 'flag', title: '这一类还没有主题' }); };
@@ -212,7 +212,7 @@
 
   /* ====================== 领取礼品 / 兑换码 ====================== */
   P.page({
-    id: 'market-gift', title: '领取礼品', area: '票务 · 通行证', route: '/subpackageMember/market/gift/index',
+    id: 'market-gift', title: '领取礼品（已退役）', area: '票务 · 通行证', route: '/subpackageMember/market/gift/index',
     states: ['normal', 'claimed', 'failed', 'unknown', 'code', 'missing-param'],
     refs: { 'missing-param': 'F306-market-gift-missing-param' },
     nav: (ctx) => ({ title: ctx.state === 'code' || ctx.params.mode === 'code' ? '兑换码' : '领取礼品' }),
@@ -269,7 +269,7 @@
     at(3400, () => show('.eb')); at(3550, () => show('.h')); at(3750, () => show('.p')); at(4050, () => { show('.go'); ky.querySelector('.skip').classList.remove('on'); });
   }
   P.page({
-    id: 'pass-reveal', title: '通行证', area: '票务 · 通行证', route: '/subpackagePass/reveal/index',
+    id: 'pass-reveal', title: '通行证开场（已退役）', area: '票务 · 通行证', route: '/subpackagePass/reveal/index',
     states: ['normal', 'active', 'merchant'],
     refs: { normal: 'F314-pass-reveal-normal' },
     nav: (ctx) => (ctx.state === 'merchant' ? { title: '' } : { title: '', clear: true }),
