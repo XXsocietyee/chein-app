@@ -143,8 +143,8 @@ public struct QZOrderBoard: Equatable, Sendable {
     public mutating func setUnsent(_ on: Bool) { unsent = on }
     public mutating func release() { guard isWaiting else { return }; wipeOff(); unsent = false; hold = nil }
 
-    /// 哪几条缝接不上：服务器给的是缝下面那条。没说就是空的，不猜。
     private var isMiss: Bool { verdict?.outcome == .wrong || verdict?.outcome == .ended }
+    /// 哪几条缝接不上：服务器给的是缝下面那条。没说就是空的，不猜。
     private var broken: Set<Int> { Set((isMiss ? verdict?.wrongIDs ?? [] : []).compactMap { id in strips.first { $0.id == id }?.slot }.filter { $0 > 0 }) }
 
     // MARK: 每一帧
