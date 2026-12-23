@@ -10,7 +10,7 @@ import SwiftUI
 /// 还没有画面的题：空着，只有一个「继续」，按下去就照服务器的规矩交一份对的。只在调试包里有。
 /// 哪种题的画面合进来，就从 `kinds` 里拿掉；拿空了删这个。
 struct StoryHostBlank: View {
-    static let kinds: Set<QZKind> = [.choice, .image, .spell, .match, .sorting, .story]
+    static let kinds: Set<QZKind> = [.choice, .sorting, .story]
     let kind: QZKind, skin: Skin, pass: () async -> Void
     @State private var isBusy = false
     var body: some View {

@@ -159,12 +159,28 @@ public struct StoryRunView: View {
         QZQuestionScreen(question: one.ask.question, scope: "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")", look: look, palette: palette, pet: pet,
                          shown: isShown, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
                          judge: run?.judges["\(one.stop)"].map(QZJudge.init), reducedMotion: reduced, outbox: outbox,
-                         host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { one.stop == 0 ? nil : await source.hint(one.stop) }, feel: feel.play,
+                         host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,
                                               lockBack: { isDragging = $0 }, hideStory: { isTextHidden = $0 }, finished: { done(one, $0) }),
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
                          feel: { _ in EmptyView() })
             .id("\(one.stop)|\(one.ask.question.id)")
+    }
+
+    /// 支线点了就给，不扣东西；主线先用一点幸运换，换到了再照现有接口去看。
+    private func hint(_ stop: Int) async -> String? {
+        guard let now = run else { return await source.hint(stop) }
+        guard stop == 0 else {
+            if now.passes["\(stop)"] == nil {
+                guard await store.send(.hint(stop: stop, seq: now.swaps)), store.failure == nil else { return nil }
+            }
+            let line = await source.hint(stop)
+            await store.reload()
+            return line
+        }
+        let seen = now.side?.hints.count ?? 0
+        await store.send(.hint(stop: 0, seq: seen))
+        return run?.side?.hints.last
     }
 
     private func done(_ one: Opened, _ result: QZFinished) {
@@ -252,7 +268,8 @@ public struct StoryRunView: View {
     private func openSide() {
         guard let side = run?.side, !side.done, let config = side.question else { return }
         if opened?.stop != 0 {
-            guard let question = QZQuestion(side: config, id: "side") ?? source.sideQuestion(config) else { return }
+            guard var question = QZQuestion(side: config, id: "side") ?? source.sideQuestion(config) else { return }
+            question.canHint = side.hintLeft > 0 || !side.hints.isEmpty
             opened = Opened(stop: 0, ask: StoryRunQuestion(question, missedBefore: side.tries > 0 && config.kind != .story))
         }
         host.openSide(run)

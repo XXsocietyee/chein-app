@@ -103,7 +103,8 @@ public struct RunLeg: Codable, Equatable, Sendable {
     public struct Ask: Codable, Equatable, Sendable {
         public struct Back: Codable, Equatable, Sendable { public var t: String, say: String }
         public struct Item: Codable, Equatable, Sendable { public var q: String, say: String, back: [Back]? }
-        public var open: String?, more: String?, items: [Item]
+        // items 写在前面：这个编译器遇到「一行里可空的在前、不可空的在最后」会误报没有初始化
+        public var items: [Item], open: String?, more: String?
     }
     public var stop: Int
     /// 立着的东西；没有就是 word 那几个字。
