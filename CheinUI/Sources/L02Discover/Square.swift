@@ -1289,9 +1289,12 @@ struct L02Square: View {
             .padding(.horizontal, CheinRadius.xs)
             .onChange(of: viewerIndex) { _, _ in buzz(.selection) }
             HStack(spacing: L02SQMetric.gap) {
-                L02SQBusyPill(title: CheinCopy(zh: "保存", en: "Save").text(lang), system: "arrow.down", primary: false, wide: true, haptic: .light) {
-                    say(L02Copy.savedPhotos)
-                    buzz(.success)
+                // Nothing is written to Photos here, so the save stays in previews only.
+                if CheinData.samplesAllowed {
+                    L02SQBusyPill(title: CheinCopy(zh: "保存", en: "Save").text(lang), system: "arrow.down", primary: false, wide: true, haptic: .light) {
+                        say(L02Copy.savedPhotos)
+                        buzz(.success)
+                    }
                 }
                 L02SQBusyPill(title: L02Copy.share.text(lang), system: "square.and.arrow.up", primary: false, wide: true, haptic: .light) {
                     share = true

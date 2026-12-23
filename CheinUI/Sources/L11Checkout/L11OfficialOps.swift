@@ -903,12 +903,15 @@ struct OfficialOrganizerView: View {
                 Text(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
                 Text(CheinCopy(zh: "结果待确认，填写的内容已保留", en: "Not confirmed yet. Your input is saved.").text(lang))
                     .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
-                Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
-                    store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
+                // The sample request has no number to copy: previews only.
+                if CheinData.samplesAllowed {
+                    Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
+                        store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
+                    }
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.coral)
+                    .frame(minHeight: CheinHit.minimum)
                 }
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinPaper.coral)
-                .frame(minHeight: CheinHit.minimum)
                 CheinButton(CheinCopy(zh: "查询发布结果", en: "Check publish result").text(lang), kind: .secondary, haptic: .light) {
                     store.toast(CheinCopy(zh: "已查询发布结果", en: "Publish result checked").text(lang))
                 }
