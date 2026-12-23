@@ -27,6 +27,7 @@ public struct QZChoiceDotView: View {
     @State private var model = QZChoiceDotModel()
     @GestureState private var pressing = false
     @Environment(\.qzChoiceDotStory) private var story
+    @Environment(\.qzQuestionReady) private var ready
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
@@ -55,7 +56,10 @@ public struct QZChoiceDotView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
-        .onAppear { send(model.open(question, phase, context)); model.say(story.hint) }
+        .onAppear {
+            send(model.open(question, phase, context)); model.say(story.hint)
+            if model.isOpen { ready?() }
+        }
         .task(id: context.look) { await model.wear(context.look) }
         .onChange(of: phase) { sync() }
         .onChange(of: context) { model.fit(question, context); sync() }
@@ -155,7 +159,13 @@ final class QZChoiceDotModel {
             if case let .pick(index, _)? = question.confirmed, items.indices.contains(index) { done = index } else { return [.settled] }
         }
         var made = QZChoiceDotDesk(options: items, confirmed: done, layout: layout, context: context)
-        var events = made.sync(phase: phase, refusals: context.refusals)
+        // 杀掉重进：上次选的那一个先胀回去，回执来了就在它身上演
+        var events: [QZEvent]
+        if done == nil, let last = context.lastPick {
+            events = made.pickUp(last, phase: phase, refusals: context.refusals)
+        } else {
+            events = made.sync(phase: phase, refusals: context.refusals)
+        }
         if done != nil { events.append(.settled) }
         desk = made; isOpen = true
         refresh()
