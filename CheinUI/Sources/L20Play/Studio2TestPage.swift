@@ -110,7 +110,8 @@ struct Studio2TestPage: View {
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .sheet(isPresented: $cluesShown) {
+                // The kit's medium sheet, as tall as the clues (`cheinSheetBody`), scrolling past the large height.
+                .cheinSheet(isPresented: $cluesShown) {
                     Studio2TestClueBook(clues: engine?.clues ?? [])
                 }
         }
@@ -527,33 +528,28 @@ struct Studio2TestClueBook: View {
     let clues: [Studio2TestClue]
 
     @ViewBuilder var body: some View {
-        CheinNavigationRoot {
-            List {
+        CheinSheetRoot {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 if clues.isEmpty {
                     Txt(copy: Studio2TestCopy.noClues, role: .secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     ForEach(Array(clues.enumerated()), id: \.offset) { _, clue in
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                             Txt(clue.title, weight: .semibold)
                             Txt(clue.body, style: .footnote, role: .secondary)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(CheinSpace.side)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         .accessibilityElement(children: .combine)
                     }
                 }
             }
-            .cheinListSkin()
-            .navigationTitle(Studio2TestCopy.clueBook.text(lang))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(Studio2TestCopy.close.text(lang)) { dismiss() }
-                }
-            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .cheinSheetBody()
+            .cheinSheetBar(Studio2TestCopy.clueBook.text(lang)) { dismiss() }
         }
-        .cheinOwnsNavigation()
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 }
