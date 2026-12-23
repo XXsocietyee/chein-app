@@ -45,9 +45,9 @@ public struct QZJudge: Codable, Equatable, Sendable {
             ids = bad.compactMap { if let n = $0.whole, slots.indices.contains(n) { String(slots[n].index) } else { nil } }
         } else { ids = bad.compactMap(\.string) }
         switch result {
-        case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
-        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body), rounds: rounds, word: word)
-        case "wrong": return QZVerdict(.wrong, wrongIDs: ids, seq: seq, confirmed: confirmed(for: body), rounds: rounds, peek: shown(for: body))
+        case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body), rounds: rounds(for: body))
+        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body), rounds: rounds(for: body), word: word)
+        case "wrong": return QZVerdict(.wrong, wrongIDs: ids, seq: seq, confirmed: confirmed(for: body), rounds: rounds(for: body), peek: shown(for: body))
         default: return nil
         }
     }
@@ -62,9 +62,10 @@ public struct QZJudge: Codable, Equatable, Sendable {
         return value.fits(ids) ? value : nil
     }
 
-    private var rounds: Int? {
-        guard case let .object(o) = done, case let .object(cats)? = o["cats"] else { return nil }
-        return cats.count
+    /// 分类做完了几轮。服务器只给 `placement`，一类一类按次序判：认下的条目里排得最后的那一类，就是做到了第几轮。
+    private func rounds(for body: QZBody) -> Int? {
+        guard case let .sorting(bins, _) = body, case let .placement(map)? = confirmed(for: body) else { return nil }
+        return bins.lastIndex { map.values.contains($0.id) }.map { $0 + 1 }
     }
 
     /// 已经判对的；`solved` 以后就是要照现有接口交的整份。

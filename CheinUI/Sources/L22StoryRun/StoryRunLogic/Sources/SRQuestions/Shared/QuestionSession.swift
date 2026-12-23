@@ -91,7 +91,7 @@ public struct QZSession: Equatable, Sendable {
         pending = nil
         if let n = verdict.seq { seq = n }
         if let all = verdict.confirmed { question.confirmed = all }
-        if let n = verdict.rounds { question.rounds = n } else if case .round = sent, verdict.outcome != .wrong { question.rounds += 1 }
+        if case .round = sent, verdict.outcome != .wrong { question.rounds = max(question.rounds + 1, verdict.rounds ?? 0) } else if let n = verdict.rounds { question.rounds = max(question.rounds, n) }
         keep(verdict)
         switch verdict.outcome {
         case .right:
