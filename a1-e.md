@@ -33,3 +33,11 @@ A1-e 预览入口与总验收清单（A7 的准备）。你不写产品组件，
    界面在这里编译不了，逐个核对类型。
 3. 网页参考图存成拼图（四主题一行），不进产品仓库的正式资源，放 PR 说明里或单独分支 `dice/a1-e-refs`，体积 ≤ 8 MB。
 算完成：总表里每条都有主人和对应的截图编号；画廊覆盖 shots.json 里每一条。
+
+【派出时的最新情况】
+- `dice/app-integ` 已有：`Samples.run("状态名", pet: .gudu)` 换宠物；`Core/PetSheets` 的 `PetPicture` 画宠物；`run.road`、`run.judge`、`run.items` 等合同最新字段。合同状态 26 个，以 `dice/m2-contract` 的 samples.json 为准。
+- 五只宠物的名字：阿蓬、豆芽、咕嘟、麻薯、绵绵。「我的资产」里有「我的伙伴」卡片和面板（`Sources/L22StoryRun/PetPick/`，pets5 组在做），清单里要有它，归 base。
+- 各组分支：`dice/app-story-integ`、`dice/app-dice-integ`、`dice/app-questions-integ`，写清单时看它们已有哪些视图和名字，画廊按真名登记；还没有的写空底，不猜名字。
+- 本机会用 iOS SDK 做类型检查，你这边跑不了，写「未编译」。
+- 所有提交和 PR 标题都带 `[skip ci]`，草稿 PR 开到 `dice/app-integ`。
+- 45 分钟内交；先把 `shots.json` 和网页元素总表推上去，再写画廊。
