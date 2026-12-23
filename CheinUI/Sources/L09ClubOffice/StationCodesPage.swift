@@ -159,6 +159,7 @@ struct StationCodesPage: View {
     @State private var confirmRenew = false
     @State private var printFailed = false
     @State private var sizeTick = 0
+    @State private var printTick = 0
     @State private var toggleTick = 0
     /// The session and account the codes on screen belong to. `.task(id:)` also runs again when the check page
     /// pops; the same key then reads and seeds nothing.
@@ -214,6 +215,7 @@ struct StationCodesPage: View {
                 StationCodesCheckView(store: store, startState: isSample ? state : "normal")
             }
             .cheinHaptic(.selection, trigger: sizeTick)
+            .cheinHaptic(.medium, trigger: printTick)
             .cheinHaptic(.selection, trigger: toggleTick)
             .task(id: readKey) {
                 guard loadedKey != readKey else { return }
@@ -291,28 +293,18 @@ struct StationCodesPage: View {
             .overlay { ProgressView() }
             .accessibilityLabel(Text(t("正在加载", "Loading")))
         case .error:
-            ContentUnavailableView {
-                Label(t("加载失败", "Couldn't load"), systemImage: "exclamationmark.triangle")
-            } actions: {
-                Button(t("重试", "Retry")) {
-                    Task { @MainActor in await store.load(sessionID: StationCodesSources.sessionID(params) ?? (isSample ? 1222 : nil)) }
-                }
-                .buttonStyle(.cheinSecondary)
-            }
+            OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                         actionTitle: CheinCopy(zh: "重试", en: "Retry"), action: {
+                Task { @MainActor in await store.load(sessionID: StationCodesSources.sessionID(params) ?? (isSample ? 1222 : nil)) }
+            })
         case .notOpen:
             CheinUnavailable(.notOpen, actionTitle: CheinCopy(zh: "返回", en: "Back")) { office.back() }
         case .noPermission:
-            ContentUnavailableView {
-                Label(t("无权限", "No access"), systemImage: "lock")
-            } actions: {
-                Button(t("返回", "Back")) { office.back() }.buttonStyle(.cheinSecondary)
-            }
+            OfficeStatus(symbol: "lock", title: CheinCopy(zh: "无权限", en: "No access"),
+                         actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, hugAction: true, action: { office.back() })
         case .missingParam:
-            ContentUnavailableView {
-                Label(t("场次不存在", "Session not found"), systemImage: "calendar.badge.exclamationmark")
-            } actions: {
-                Button(t("返回", "Back")) { office.back() }.buttonStyle(.cheinSecondary)
-            }
+            OfficeStatus(symbol: "calendar.badge.exclamationmark", title: CheinCopy(zh: "场次不存在", en: "Session not found"),
+                         actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, hugAction: true, action: { office.back() })
         case .ready:
             layout
         }
@@ -364,7 +356,10 @@ struct StationCodesPage: View {
                 .accessibilityHidden(true)
             }
         }
-        .shadow(color: .black.opacity(0.6), radius: 25, y: 18)
+        // One soft shadow under the whole sheet (review: the old 0.6 / 25 pt shadow was too heavy and fell on every
+        // code and label), the office's card shadow.
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.large) // the paper is a picture of the print; the controls around it scale
         // Alongside the scroll view's own pan: only a mostly horizontal drag turns the sheet.
@@ -456,6 +451,7 @@ struct StationCodesPage: View {
                     printFailed = true
                     return
                 }
+                printTick += 1
             } label: {
                 Label(t("打印", "Print"), systemImage: "printer")
             }
@@ -750,41 +746,31 @@ struct StationCodesTypeSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    HStack(spacing: 0) {
-                        Text(verbatim: StationCodesFormat.prefix)
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .accessibilityHidden(true)
-                        TextField(t("编码", "Code"), text: $text)
-                            .focused($focused)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.characters)
-                            .keyboardType(.asciiCapable)
-                            #endif
-                            .submitLabel(.done)
-                            .onSubmit(submit)
-                            .accessibilityLabel(Text(t("码下面的字母", "Letters under the code")))
+            // The kit's field and button (no system Form), as the office's other sheets.
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    if refused {
+                        OfficeText(copy: CheinCopy(zh: "相机未开启", en: "Camera is off"), style: .footnote, color: CheinColor.textSecondary)
                     }
-                    .font(.chein(.title3))
-                    .fontDesign(.monospaced)
-                } header: {
-                    if refused { Text(t("相机未开启", "Camera is off")) }
-                } footer: {
-                    if showsError {
-                        Text(t("编码格式不正确", "Invalid code"))
-                    }
-                }
-                #if canImport(UIKit) && os(iOS)
-                if refused {
-                    Section {
-                        Button(t("打开设置", "Open Settings")) {
+                    CheinTextField(
+                        t("码下面的字母", "Letters under the code"),
+                        text: $text,
+                        error: showsError ? t("编码格式不正确", "Invalid code") : nil,
+                        prefix: StationCodesFormat.prefix,
+                        keyboard: .capitals,
+                        submitLabel: .done,
+                        focus: $focused,
+                        onSubmit: submit
+                    )
+                    #if canImport(UIKit) && os(iOS)
+                    if refused {
+                        CheinButton(t("打开设置", "Open Settings"), kind: .secondary) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     }
+                    #endif
                 }
-                #endif
+                .padding(CheinSpace.side)
             }
             .scrollContentBackground(.hidden)
             .background(CheinColor.sheet.ignoresSafeArea())
