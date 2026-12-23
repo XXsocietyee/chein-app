@@ -398,6 +398,20 @@ import XCTest
         XCTAssertEqual(access.sent.count, 2)
     }
 
+    func testAnotherConflictOnTheResendStaysLockedAndIsNotCreated() async throws {
+        for message in ["系列创建冲突", "系列创建失败", "系列场次创建失败", "系列场次关联失败", "默认负责人绑定失败", nil] as [String?] {
+            let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
+            access.writeFailure = .conflict(message: message)
+            let settlement = await coordinator.settleUnconfirmed(command)
+            XCTAssertEqual(settlement, .unknown, "\(String(describing: message))")
+            XCTAssertNotEqual(settlement, .arrivedElsewhere)
+            XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        }
+        XCTAssertTrue(ClubGovernanceCoordinator.isRequestIDReplay("requestId 已用于不同系列配置"))
+        XCTAssertFalse(ClubGovernanceCoordinator.isRequestIDReplay("系列创建冲突"))
+        XCTAssertFalse(ClubGovernanceCoordinator.isRequestIDReplay(nil))
+    }
+
     func testAnotherRefusalOfTheResendStaysLocked() async throws {
         let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
         access.writeFailure = .rejected(code: 400, message: "容量需为 1–10000")
