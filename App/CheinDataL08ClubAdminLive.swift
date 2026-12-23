@@ -433,6 +433,12 @@ final class L08ClubAdminLive: L08ClubAdminData {
             return .signedOut
         case .rejected(let message):
             return message == L08LiveFail.forbidden ? .noPermission : .failed
+        case .unknown:
+            // Issuing stores nothing: a lock left by an older build is released, so 重试 issues a new code.
+            if let session, let command: ClubGovernanceCommand = try? draft.command() {
+                _ = await session.clubGovernanceCoordinator.settleUnconfirmed(command)
+            }
+            return .failed
         default:
             return .failed
         }

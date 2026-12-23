@@ -68,6 +68,8 @@ public enum ClubGovernanceSettlement: Equatable {
     /// While 查看结果 sends a stored create again: its reserved key, which prepare / confirm may pass.
     private var resending: String?
     private let now: () -> Date
+    /// When a host application was last sent, by its reserved key. In memory only: after a restart the lock counts as old.
+    private var sentAt: [String: Date] = [:]
     public private(set) var state: ClubGovernanceWriteState = .idle
     /// Writes whose lock a definite answer releases. Default: never released. An operation opts in with one line here
     /// once its server makes a repeat harmless (a repeated `requestId` returns the same result or 409, or the body
@@ -77,7 +79,29 @@ public enum ClubGovernanceSettlement: Equatable {
         .createSeries,
         .updateSeries,
         .correctAttendance,
+        // ClubEventNotificationServiceImpl.send: a repeated requestId returns the first campaign.
+        .sendNotification,
+        // ClubCrmAppServiceImpl.saveTagRemark overwrites tags and remark; the customer detail shows them.
+        .saveCustomer,
+        // ClubEventNotificationServiceImpl.retryFailed claims only deliveries still pending or failed.
+        .retryNotification,
+        // GroupCodeServiceImpl.issue signs a new code (VerifyDynCodeUtil.issue, an HMAC) and stores nothing.
+        .issueGroupCode,
+        // ClubServiceImpl.saveLeaderProfileWithinIdentityMutex overwrites the profile and sets the club role.
+        .hostApply,
+        // ClubGovernanceServiceImpl.ban: one transaction; a second ban while one is active is refused with 409.
+        .ban,
+        // ClubGovernanceServiceImpl.unban: one transaction; unbanCas compares the version.
+        .unban,
+        // ClubGovernanceServiceImpl.submitAppeal: one transaction; a second appeal on the same ban is refused with 409.
+        .appeal,
     ]
+    /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
+    /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
+    static let conflictKeepsLock: Set<ClubGovernanceMutation> = [.sendNotification]
+    /// Writes that leave nothing behind on the server, whatever the answer: every answer, and no answer, releases.
+    /// `issueGroupCode` signs a code (an HMAC with an expiry) without storing it, counting it or limiting its use.
+    static let releasedOnAnyAnswer: Set<ClubGovernanceMutation> = [.issueGroupCode]
     /// Writes whose in-transaction refusal (HTTP 200, code 500 / 501, a Chinese sentence; see
     /// `ClubGovernanceService.transactionalRefusal`) is a definite answer: the write runs in one transaction that
     /// rolls back on any exception. Default: none. An operation opts in with one line, and must be releasable too.
@@ -85,6 +109,13 @@ public enum ClubGovernanceSettlement: Equatable {
         .createSeries,
         .updateSeries,
         .correctAttendance,
+        // ClubGovernanceServiceImpl.ban / unban / submitAppeal: @Transactional(rollbackFor = Exception.class).
+        .ban,
+        .unban,
+        .appeal,
+        // ApiClubController.becomeLeader refuses before any write; the write is
+        // ClubServiceImpl.saveLeaderProfileWithinIdentityMutex, @Transactional(rollbackFor = Exception.class).
+        .hostApply,
     ]
     /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409). For an operation in
     /// `transactionRefusalOperations` also its in-transaction refusal, which only that operation's dispatch produces.
@@ -100,6 +131,11 @@ public enum ClubGovernanceSettlement: Equatable {
         case .conflict: return true
         default: return false
         }
+    }
+    /// A definite answer for this operation: `isDefinite`, except a 409 for an operation in `conflictKeepsLock`.
+    static func isDefinite(_ failure: ClubGovernanceFailure, for operation: ClubGovernanceMutation) -> Bool {
+        if case .conflict = failure, conflictKeepsLock.contains(operation) { return false }
+        return isDefinite(failure, operation: operation)
     }
     /// "Not found" for an unconfirmed create counts only once the first send is this old; until then it can arrive.
     public static let absentAfter: TimeInterval = 60
@@ -194,7 +230,7 @@ public enum ClubGovernanceSettlement: Equatable {
         guard Self.releasableOperations.contains(operation) else { return false }
         do {
             try journal?.release(lock)
-            if operation == .createSeries { try seriesRequests?.release(lockKey: lock) }
+            if ClubSeriesOriginalRequest.operations.contains(operation) { try seriesRequests?.release(lockKey: lock) }
             if !keepResendMark, try journal?.contains(Self.resendMark(lock)) == true { try journal?.release(Self.resendMark(lock)) }
         } catch { return false }
         locked.remove(lock); return true
@@ -247,6 +283,68 @@ public enum ClubGovernanceSettlement: Equatable {
             guard let row = rows.first(where: { $0["memberId"].int == command.scope.memberID }),
                   case .integer = row["correctionVersion"] else { return .unknown }
             outcome = .current(changed: row["correctionVersion"] != command.fields["expectedVersion"])
+        case .sendNotification:
+            // Only this account's and realm's stored original is read and sent again.
+            guard let original = try? seriesRequests?.read(lockKey: lock, realm: realm, accountID: accountID) else { return .unknown }
+            return await resendNotification(original, lock: lock, identity: identity,
+                                            own: original.fields["requestId"] == command.fields["requestId"])
+        case .issueGroupCode:
+            // Nothing is stored: a lock left by an older build is released without a read.
+            outcome = .current(changed: false)
+        case .saveCustomer:
+            // Review: reading the customer detail settles it. The tags and remark that were sent: applied. Anything
+            // else: released as well (`changed`), because a repeat only overwrites them. No read: the lock stays.
+            guard let snapshot = try? await access.read(.customer, scope: command.scope, options: [:]),
+                  snapshot.value["summary"]["memberId"].int == command.scope.memberID else { return .unknown }
+            let saved = (snapshot.value["tags"].array ?? []).compactMap(\.string) == (command.fields["tags"]?.array ?? []).compactMap(\.string)
+                && (snapshot.value["remark"].string ?? "") == (command.fields["remark"]?.string ?? "")
+            outcome = saved ? .applied(ownRequest: true) : .current(changed: true)
+        case .retryNotification:
+            // The campaign status shows the deliveries as they are now; a repeat sends only those still not delivered.
+            guard let snapshot = try? await access.read(.notificationStatus, scope: command.scope, options: [:]),
+                  snapshot.value["id"].int == command.scope.campaignID else { return .unknown }
+            outcome = .current(changed: false)
+        case .ban:
+            // The ban list: an active ban for that member is applied. None: a late first request is refused with 409
+            // (该成员已在有效封禁期内) once another ban is active, so the member can't be banned twice.
+            guard let target = command.fields["targetMemberId"]?.int,
+                  let snapshot = try? await access.read(.bans, scope: command.scope, options: [:]),
+                  let rows = snapshot.value.array else { return .unknown }
+            let banned: Bool = rows.contains(where: { $0["targetMemberId"].int == target && $0["status"].string == "ACTIVE" })
+            outcome = banned ? .applied(ownRequest: true) : .current(changed: false)
+        case .unban:
+            // The ban list: that ban no longer active with the sent version is applied. Still the same: a late first
+            // request and a new one compare the same version, so only one can apply.
+            guard let banID = command.fields["banId"]?.int, let version = command.fields["version"]?.int,
+                  let snapshot = try? await access.read(.bans, scope: command.scope, options: [:]),
+                  let rows = snapshot.value.array else { return .unknown }
+            // No such row: the list is shown and the lock released, without saying the ban was lifted.
+            guard let row: ClubGovernanceValue = rows.first(where: { $0["id"].int == banID }) else {
+                outcome = .current(changed: true)
+                break
+            }
+            let unchanged = row["status"].string == "ACTIVE" && row["version"].int == version
+            outcome = unchanged ? .current(changed: false) : .applied(ownRequest: true)
+        case .appeal:
+            // My cases: a pending appeal is applied. None: a late first request and a new one can't both be pending
+            // (该封禁已有待处理申诉).
+            guard let snapshot = try? await access.read(.cases, scope: command.scope, options: [:]),
+                  let rows = snapshot.value.array ?? snapshot.value["data"].array else { return .unknown }
+            let pending: Bool = rows.contains(where: { $0["caseType"].string == "APPEAL" && $0["status"].string == "PENDING" })
+            outcome = pending ? .applied(ownRequest: true) : .current(changed: false)
+        case .hostApply:
+            // The status read carries the account's current role: "club" once the application arrived.
+            let snapshot = try? await access.read(.hostStatus, scope: ClubGovernanceScope(), options: [:])
+            if let snapshot, snapshot.value["accountID"].int == accountID, snapshot.value["accountRole"].string == "club" {
+                outcome = .applied(ownRequest: true)
+            } else {
+                // Review: otherwise released only once the first send is more than 60 seconds old, so a late first
+                // request can't overwrite a corrected application. After a restart the send time is gone and the
+                // lock counts as old.
+                let age: TimeInterval = sentAt[lock].map { now().timeIntervalSince($0) } ?? .infinity
+                guard age > Self.absentAfter else { return .unknown }
+                outcome = .current(changed: false)
+            }
         default:
             return .unknown
         }
@@ -254,6 +352,30 @@ public enum ClubGovernanceSettlement: Equatable {
               access.authorizationGeneration == authorization, !busy, !Task.isCancelled,
               release(lock, operation: command.operation, keepResendMark: outcome == .absent) else { return .unknown }
         return outcome
+    }
+    /// The receipt of the last notification 查看结果 sent again and the server accepted (its first notice).
+    public private(set) var settledReceipt: ClubGovernanceValue?
+    /// Sends a stored notification again, exactly as first sent (same `requestId`, same text, whatever the form holds
+    /// now). ClubEventNotificationServiceImpl.send answers a repeated `requestId` with the first notice. Success:
+    /// applied, released, `settledReceipt` holds it. A 409, a refusal, 408, 5xx or no answer: the lock stays (no read
+    /// shows the notice, so the 24-hour rule of a create has nothing to read).
+    private func resendNotification(_ original: ClubSeriesOriginalRequest, lock: String, identity: ClubReadIdentity,
+                                    own: Bool) async -> ClubGovernanceSettlement {
+        settledReceipt = nil
+        guard original.mutation == .sendNotification, let again = try? original.command(),
+              let accountID = identity.accountID,
+              journalKey(again, accountID: accountID, namespace: access.journalRealm) == lock else { return .unknown }
+        resending = lock
+        defer { resending = nil }
+        do {
+            let review = try await prepare(again)
+            let receipt = try await confirm(review)
+            guard access.identity == identity else { return .unknown }
+            settledReceipt = receipt
+            return .applied(ownRequest: own)
+        } catch {
+            return .unknown
+        }
     }
     /// Sends a stored create again, exactly as first sent. Success: applied, released. 409 (`requestId` already used
     /// with other content): the first arrived, released. Any other answer, 408, 5xx or no answer: the lock stays.
@@ -313,7 +435,7 @@ public enum ClubGovernanceSettlement: Equatable {
            roleRevocation?.isLocked(command) == true { return true }
         if locked.contains(journalKey(command, accountID: accountID, namespace: access.journalRealm)) { return true }
         do {
-            if command.operation == .createSeries,
+            if ClubSeriesOriginalRequest.operations.contains(command.operation),
                try seriesRequests?.contains(lockKey: journalKey(command, accountID: accountID, namespace: access.journalRealm)) == true { return true }
         } catch { return true }
         do { return try journal?.contains(journalKey(command, accountID: accountID, namespace: access.journalRealm)) == true }
@@ -339,7 +461,8 @@ public enum ClubGovernanceSettlement: Equatable {
     }
     /// The stored create 查看结果 is sending again (its key is already reserved).
     private func isResending(_ command: ClubGovernanceCommand, accountID: Int, realm: String) -> Bool {
-        command.operation == .createSeries && resending != nil && resending == journalKey(command, accountID: accountID, namespace: realm)
+        ClubSeriesOriginalRequest.operations.contains(command.operation) && resending != nil
+            && resending == journalKey(command, accountID: accountID, namespace: realm)
     }
     private func memberProof(_ command: ClubGovernanceCommand) async throws -> ClubGovernanceSnapshot? {
         guard [.createSeries, .updateSeries, .assignRole].contains(command.operation) else { return nil }
@@ -413,7 +536,7 @@ public enum ClubGovernanceSettlement: Equatable {
             do {
                 // A resend keeps the first send's reservation (and its send time).
                 if !resend {
-                    if pending.command.operation == .createSeries, let seriesRequests {
+                    if ClubSeriesOriginalRequest.operations.contains(pending.command.operation), let seriesRequests {
                         try seriesRequests.reserve(.init(realm: pending.journalRealm, accountID: accountID,
                             lockKey: lock, command: pending.command, sentAt: now()))
                     }
@@ -434,6 +557,7 @@ public enum ClubGovernanceSettlement: Equatable {
         }
         // A refusal releases only when it answers the first send of this request.
         let firstSend = !resend && isFirstSend(lock)
+        if pending.command.operation == .hostApply { sentAt[lock] = now() }
         locked.insert(lock); review = nil; state = .submitting
         do {
             func check() throws {
@@ -450,9 +574,16 @@ public enum ClubGovernanceSettlement: Equatable {
             return receipt
         } catch {
             if !access.allowsOfflineWrites {
+                // Nothing is stored, so no answer can leave anything behind.
+                if Self.releasedOnAnyAnswer.contains(pending.command.operation), release(lock, operation: pending.command.operation) {
+                    if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure, for: pending.command.operation) {
+                        if case .conflict = failure { state = .conflict } else { state = .rejected }
+                    } else { state = .unknown }
+                    throw error
+                }
                 // A definite refusal or conflict releases these three; no answer, a changed account or a cancelled
                 // task keeps the lock.
-                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure, operation: pending.command.operation), firstSend,
+                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure, for: pending.command.operation), firstSend,
                    Self.releasableOperations.contains(pending.command.operation),
                    access.identity == pending.identity, access.storageNamespace == pending.storageNamespace,
                    access.authorizationGeneration == pending.authorizationGeneration, !Task.isCancelled,

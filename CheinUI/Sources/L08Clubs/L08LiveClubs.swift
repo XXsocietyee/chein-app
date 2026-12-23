@@ -12,6 +12,21 @@ enum L08LiveMap {
         CheinCopy(zh: text, en: text)
     }
 
+    /// A server sentence: as sent in Chinese; in English only when it has no Chinese characters, else `english`.
+    static func server(_ text: String, english: String) -> CheinCopy {
+        CheinCopy(zh: text, en: hasChinese(text) ? english : text)
+    }
+
+    /// True when the text holds a CJK ideograph or CJK punctuation.
+    static func hasChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            switch scalar.value {
+            case 0x3000...0x303F, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0xFF00...0xFFEF: return true
+            default: return false
+            }
+        }
+    }
+
     static func club(_ live: L08LiveClub, topics: Int = 0) -> L08Club {
         L08Club(
             id: live.id,
