@@ -13,8 +13,10 @@ final class SharedCasesTests: XCTestCase {
 
     func testSuggest() {
         for c in rows("suggest") {
-            XCTAssertEqual(RunRules.base(c["n"]!.int), c["base"]!.int)
-            XCTAssertEqual(RunRules.suggest(c["base"]!.int), c["suggest"]!.stats, "n=\(c["n"]!.int)")
+            let id = "n=\(c["n"]!.int)", total = c["base"]!.int
+            XCTAssertEqual(RunRules.base(c["n"]!.int), total, id)
+            XCTAssertEqual(RunRules.suggest(total), c["suggest"]!.stats, id)
+            XCTAssertTrue(RunRules.pointsOk(c["suggest"]!.stats, total: total), id)
         }
     }
     func testPoints() {
@@ -28,7 +30,7 @@ final class SharedCasesTests: XCTestCase {
         for c in rows("bonus") {
             let list = RunRules.bonus(RollSpot(rawValue: c["at"]!.string)!, hp: c["hp"]!.int, deeds: c["deeds"]!.array.map(\.int), startOk: c["startOk"] == .bool(true), sideDone: c["sideDone"] == .bool(true))
             XCTAssertEqual(list.json, c["list"], c["id"]!.string)
-            XCTAssertEqual(list.reduce(0) { $0 + $1.n }, c["sum"]!.int, c["id"]!.string)
+            XCTAssertEqual(RunRules.sum(list), c["sum"]!.int, c["id"]!.string)
         }
     }
     func testJudge() {
@@ -44,10 +46,15 @@ final class SharedCasesTests: XCTestCase {
             for (i, s) in flow["steps"]!.array.map(\.object).enumerated() {
                 let tag = "\(flow["id"]!.string) 第 \(i + 1) 步 \(s["op"]!.string)", before = local.run
                 var code: String?
-                do { try play(s, &local) { dice.removeFirst() } } catch RunFailure.refused(let c, _) { code = c }
+                do { try play(s, &local) {
+                    if dice.isEmpty { XCTFail("\(tag)：多掷了一次"); return 1 }
+                    return dice.removeFirst()
+                } } catch RunFailure.refused(let c, _) { code = c }
                 XCTAssertEqual(code, s["error"]?.string, tag)
                 if s["same"] == .bool(true) || code != nil { XCTAssertEqual(local.run, before, tag) }
                 var got = local.run.json.object
+                // text 是给玩家看的字，考题只管数
+                got["log"] = .array(got["log"]!.array.map { .object($0.object.filter { $0.key != "text" }) })
                 got["good"] = local.run.end.flatMap { $0.final ? .bool($0.ok) : nil }
                 for (key, want) in s["want"]?.object ?? [:] { XCTAssertTrue((got[key] ?? .null).covers(want), "\(tag)：\(key) 应是 \(want)，得到 \(got[key] ?? .null)") }
             }
@@ -69,8 +76,27 @@ final class SharedCasesTests: XCTestCase {
         case "deed": try local.deed(stop: stop, hint: s["hint"] == .bool(true))
         case "side": try local.side(seq: s["seq"]!.int, right: s["right"] == .bool(true), kind: kind)
         case "wrong": try local.wrong(stop: stop, kind: kind)
-        case "stop": try local.arrive(stop: stop, kind: kind, clean: s["clean"] == .bool(true), skip: s["skip"] == .bool(true))
+        case "stop":
+            let clean = s["clean"] == .bool(true), skip = s["skip"] == .bool(true), over = s["over"] == .bool(true)
+            if over || s["next"] != nil { try local.arrive(stop: stop, kind: kind, clean: clean, skip: skip, road: .init(now: over ? 0 : s["next"]!.int, over: over)) }
+            else { try local.arrive(stop: stop, kind: kind, clean: clean, skip: skip) }
+        case "check": try local.check(stop: stop, seq: s["seq"]!.int, payload: .object(s), key: key(kind, s["answer"]!))
+        case "hint":
+            local.hints = s["hint"] == .bool(true) ? [stop] : []
+            try local.hint(stop: stop, seq: s["seq"]!.int)
+        case "look": local.look(stop: stop)
+        case "item": try local.item(s["do"]!.string, stop: stop)
         default: XCTFail("不认识的一步 \(s)")
+        }
+    }
+
+    private func key(_ kind: String, _ a: JSONValue) -> LocalRun.Key? {
+        switch kind {
+        case "match": .match(a.array.map { $0.array.map(\.string) })
+        case "sorting": .sorting(cats: a.object["cats"]!.array.map(\.string), placement: a.object["placement"]!.object.mapValues(\.string))
+        case "order": .order(a.array.map(\.string))
+        case "spell": .spell(a.string)
+        default: nil
         }
     }
 
@@ -88,6 +114,7 @@ final class SharedCasesTests: XCTestCase {
             case "hasSideQuestion": c.hasSideQuestion = v == .bool(true)
             case "staStops": c.staStops = v.array.map(\.int)
             case "luckStops": c.luckStops = v.array.map(\.int)
+            case "itemStops": c.itemStops = v.array.map(\.int)
             case "safeStops": c.safeStops = v.array.map(\.int)
             default: XCTFail("考题多了一项配置 \(key)")
             }
