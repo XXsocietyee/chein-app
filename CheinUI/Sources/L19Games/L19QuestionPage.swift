@@ -89,7 +89,7 @@ enum L19QuestionWords {
             if afterSteps, verdict.outcome == .wrong { return L19QuestionAnswer(.refused(retryAt: 0), trouble: "逐项全对，整份没过") }
             return L19QuestionAnswer(.verdict(verdict))
         case .judge(let data):
-            guard let verdict = judge(data)?.verdict(for: body) else { return L19QuestionAnswer(.offline) }
+            guard let verdict = judge(data)?.verdict(for: body, word: word(data)) else { return L19QuestionAnswer(.offline) }
             return L19QuestionAnswer(.verdict(verdict))
         case .wait(let seconds): return L19QuestionAnswer(.refused(retryAt: now + max(0, seconds)))
         case .refused: return L19QuestionAnswer(.refused(retryAt: 0))
@@ -119,12 +119,18 @@ enum L19QuestionWords {
     static func data(_ fields: [String: JSONValue]) -> Data { (try? JSONEncoder().encode(JSONValue.object(fields))) ?? Data("{}".utf8) }
 
     /// `judges[nodeId]` 那一份：没有掷骰的局没有站号，补成 0。
+    static func word(_ data: Data) -> String? {
+        guard case .object(let o)? = json(data), case .string(let word)? = o["word"], !word.isEmpty else { return nil }
+        return word
+    }
+
+    /// 排序的 `peek` 原样带过去，没有就没有。
     static func judge(_ data: Data) -> QZJudge? {
         guard case .object(let o)? = json(data), case .string(let name)? = o["kind"], let kind = QZKind(rawValue: name),
               case .number(let seq)? = o["seq"], case .string(let result)? = o["result"] else { return nil }
         var bad: [JSONValue] = []
         if case .array(let list)? = o["bad"] { bad = list }
-        return QZJudge(stop: 0, kind: kind, seq: Int(seq), result: result, bad: bad, done: o["done"] ?? .null)
+        return QZJudge(stop: 0, kind: kind, seq: Int(seq), result: result, bad: bad, done: o["done"] ?? .null, peek: o["peek"])
     }
 }
 
@@ -433,6 +439,8 @@ struct L19QuestionPage: View {
     let open: L19OpenQuestion
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    /// 整屏的底换了颜色（圆形句号）：返回钮和状态栏跟着换。
+    @State private var bar: QZBarColors?
 
     private var look: Look { L19QuestionLook.look(model.livePlay?.lookFamily ?? model.look.family) }
     private var palette: Palette { L19QuestionLook.palette(model.livePlay?.lookPalette ?? model.look.palette, look: look) }
@@ -447,8 +455,10 @@ struct L19QuestionPage: View {
             .background { StoryScreenBackdrop(look: look, palette: palette) }
             .overlay(alignment: .topLeading) { back(skin) }
             .environment(\.storySkin, skin)
-            .environment(\.colorScheme, skin.isLight ? .light : .dark)
+            .environment(\.colorScheme, isLight(skin) ? .light : .dark)
     }
+
+    private func isLight(_ skin: StorySkin) -> Bool { bar?.flipsStatusBar(Skin.of(look, palette)) == true ? !skin.isLight : skin.isLight }
 
     private var host: QZQuestionHost {
         QZQuestionHost(submit: { request in
@@ -462,6 +472,9 @@ struct L19QuestionPage: View {
             model.pulse(Self.haptic(cue))
         }, finished: { _ in
             model.questionFinished(open)
+        }, barColors: { bar = $0 }, failed: {
+            L19QuestionDesk.log(open.kind.rawValue, "画面没起来")
+            model.questionFellBack(open)
         })
     }
 
@@ -480,7 +493,7 @@ struct L19QuestionPage: View {
         return Button { model.leaveQuestion() } label: {
             Image(systemName: "chevron.backward")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(skin.ink)
+                .foregroundStyle(bar.map { Color($0.ink) } ?? skin.ink)
                 .frame(width: L19QuestionBack.size, height: L19QuestionBack.size)
                 .background { face.shape.fill(.ultraThinMaterial).overlay { face.shape.fill(face.fill) } }
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)

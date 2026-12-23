@@ -49,9 +49,9 @@ private struct StoryTitleShade: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if isOn, skin.look == .survival, !skin.isLight {
             content
-                .shadow(color: skin.ground.opacity(0.85), radius: 1, y: 1)
-                .shadow(color: skin.ground.opacity(0.75), radius: 5)
-                .shadow(color: skin.ground.opacity(0.5), radius: 12)
+                .shadow(color: Color(RGBA(0x060C16, 0.85)), radius: 1, y: 1)
+                .shadow(color: Color(RGBA(0x060C16, 0.75)), radius: 5)
+                .shadow(color: Color(RGBA(0x060C16, 0.5)), radius: 12)
         } else if isOn, skin.look == .cyber {
             content
                 .shadow(color: StoryPaint.dark.opacity(0.35), radius: 1, y: 1)

@@ -20,14 +20,17 @@ struct StoryEndingBackdrop: View {
 /// 字后面的影子，和正文同一份数：星尘、末世、城市压住背景，纸本没有。
 struct StoryEndingShade: ViewModifier {
     @Environment(\.storySkin) private var skin
-    @ViewBuilder func body(content: Content) -> some View {
-        let ground = skin.ground
-        switch skin.look {
-        case .stardust: content.shadow(color: ground.opacity(0.55), radius: 5, y: 1)
-        case .paper: content
-        case .survival: content.shadow(color: ground.opacity(0.75), radius: 5).shadow(color: ground.opacity(skin.isLight ? 0 : 0.85), radius: 1, y: 1)
-        case .cyber: content.shadow(color: ground.opacity(0.45), radius: 9).shadow(color: ground.opacity(0.65), radius: 1.5, y: 1)
-        }
+    func body(content: Content) -> some View {
+        let shades = StoryTextShade.layers(look: skin.look, pal: skin.pal)
+        content.modifier(StoryOneShade(shade: shades.first)).modifier(StoryOneShade(shade: shades.dropFirst().first)).modifier(StoryOneShade(shade: shades.dropFirst(2).first))
+    }
+}
+
+/// 正文、标题、结局共用的一层影子；没有就什么都不加。
+struct StoryOneShade: ViewModifier {
+    let shade: StoryTextShade?
+    func body(content: Content) -> some View {
+        content.shadow(color: shade.map { Color($0.color) } ?? .clear, radius: shade?.radius ?? 0, y: shade?.y ?? 0)
     }
 }
 
