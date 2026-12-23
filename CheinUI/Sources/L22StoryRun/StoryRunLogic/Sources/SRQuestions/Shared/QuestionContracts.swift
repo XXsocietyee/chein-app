@@ -59,8 +59,10 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var id: String, title: String, body: QZBody, canHint: Bool
     /// 连线、分类逐项判：服务器已经认下的那部分。杀掉重进也靠它摆回原样。
     public var confirmed: QZPayload?
-    public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil) {
-        self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed
+    /// 分类做完了几轮（空的类也算一轮）。
+    public var rounds: Int
+    public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0) {
+        self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed; self.rounds = rounds
     }
 }
 
@@ -122,9 +124,9 @@ public struct QZVerdict: Equatable, Sendable {
     public var cooldown: Double
     /// 逐项判：服务器判到第几次、已经认下的全部。有它就以它为准，手机不自己拼。
     public var seq: Int?
-    public var confirmed: QZPayload?
-    public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0, seq: Int? = nil, confirmed: QZPayload? = nil) {
-        self.outcome = outcome; self.reply = reply; self.wrongIDs = wrongIDs; self.cooldown = cooldown; self.seq = seq; self.confirmed = confirmed
+    public var confirmed: QZPayload?, rounds: Int?
+    public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0, seq: Int? = nil, confirmed: QZPayload? = nil, rounds: Int? = nil) {
+        self.outcome = outcome; self.reply = reply; self.wrongIDs = wrongIDs; self.cooldown = cooldown; self.seq = seq; self.confirmed = confirmed; self.rounds = rounds
     }
 }
 

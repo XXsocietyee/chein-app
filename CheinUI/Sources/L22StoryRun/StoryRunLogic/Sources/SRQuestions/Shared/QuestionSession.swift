@@ -46,7 +46,7 @@ public struct QZSession: Equatable, Sendable {
     /// 重进、换手机：照服务器已经判到的样子接着做。全对了但整份还没交的，`final` 会带着要补交的那份。
     public mutating func restore(_ judge: QZJudge, id: String = UUID().uuidString) {
         guard phase == .entering, let v = judge.verdict(for: question.body) else { return }
-        seq = judge.seq; question.confirmed = v.confirmed
+        seq = judge.seq; question.confirmed = v.confirmed; question.rounds = v.rounds ?? 0
         if v.outcome == .wrong { missedBefore = true }
         if v.outcome == .right { finish(v, id: id) }
     }
@@ -89,6 +89,7 @@ public struct QZSession: Equatable, Sendable {
         pending = nil
         if let n = verdict.seq { seq = n }
         if let all = verdict.confirmed { question.confirmed = all }
+        if let n = verdict.rounds { question.rounds = n } else if case .round = sent, verdict.outcome != .wrong { question.rounds += 1 }
         switch verdict.outcome {
         case .right:
             if verdict.confirmed == nil { confirm(sent) }

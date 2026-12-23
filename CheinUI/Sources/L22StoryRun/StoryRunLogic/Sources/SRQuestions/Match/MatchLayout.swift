@@ -46,32 +46,11 @@ public struct QZMatchLayout: Equatable, Sendable {
         leftCells = Array(cells.prefix(texts.count)); rightCells = Array(cells.dropFirst(texts.count))
     }
 
-    private static let neverFirst = Set("，。、：；！？」』）》”’)·,.;:!?%"), neverLast = Set("「『（《“‘(")
-
-    static func wrap(_ text: String, _ width: Double, _ measure: (String) -> Double) -> [String] {
-        var tokens: [String] = [], last = 0
-        for c in text {
-            let g = c.isASCII && (c.isLetter || c.isNumber || ".%+#&'-".contains(c)) ? 1 : c.isWhitespace ? 2 : 0
-            if g != 0, g == last { tokens[tokens.count - 1].append(c) } else { tokens.append(String(c)) }
-            last = g
-        }
-        var lines: [String] = [], s = ""
-        for t in tokens {
-            let clings = t.count == 1 && neverFirst.contains(t.first!)
-            if !s.isEmpty, !clings, measure(s + t) > width {
-                if let c = s.last, neverLast.contains(c), s.count > 1 { lines.append(String(s.dropLast())); s = String(c) + t }
-                else { lines.append(s); s = t.allSatisfy(\.isWhitespace) ? "" : t }
-            } else { s += t }
-        }
-        if !s.allSatisfy(\.isWhitespace) { lines.append(s) }
-        return lines.map { $0.trimmingCharacters(in: .whitespaces) }
-    }
-
     /// 最后一行只剩一两个字时，把各行收匀，行数不变。
     static func even(_ text: String, _ width: Double, _ measure: (String) -> Double) -> [String] {
-        var best = wrap(text, width, measure); let n = best.count
+        var best = QZText.wrap(text, width, measure); let n = best.count
         var w = width
-        while n > 1, w > width * 0.66, best[n - 1].count < 4 { let next = wrap(text, w, measure); if next.count > n { break }; best = next; w -= 4 }
+        while n > 1, w > width * 0.66, best[n - 1].count < 4 { let next = QZText.wrap(text, w, measure); if next.count > n { break }; best = next; w -= 4 }
         return best
     }
 }

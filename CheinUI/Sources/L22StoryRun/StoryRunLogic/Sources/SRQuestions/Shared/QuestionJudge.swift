@@ -43,11 +43,16 @@ public struct QZJudge: Codable, Equatable, Sendable {
             ids = bad.compactMap { if case let .number(n) = $0, cells.indices.contains(Int(n)) { String(cells[Int(n)].index) } else { nil } }
         } else { ids = bad.compactMap(\.string) }
         switch result {
-        case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body))
-        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body))
-        case "wrong": return QZVerdict(.wrong, wrongIDs: ids, seq: seq, confirmed: confirmed(for: body))
+        case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
+        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
+        case "wrong": return QZVerdict(.wrong, wrongIDs: ids, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
         default: return nil
         }
+    }
+
+    private var rounds: Int? {
+        guard case let .object(o) = done, case let .object(cats)? = o["cats"] else { return nil }
+        return cats.count
     }
 
     /// 已经判对的；`solved` 以后就是要照现有接口交的整份。

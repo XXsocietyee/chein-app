@@ -74,39 +74,9 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
 
     static let stops: Set<Character> = ["，", "。", "；", "：", "→", "！", "？"]
     private static let clauseEnds: Set<Character> = ["→", "，", "；", "。", "："]
-    private static let neverFirst: Set<Character> = Set("，。？！、：；」』》）”’…→%")
-    private static let neverLast: Set<Character> = Set("「『《（“‘")
 
     private static func line(_ text: String, _ font: QZChoiceBambooFont, _ measure: Measure) -> QZChoiceBambooLine {
         QZChoiceBambooLine(text: text, font: font, width: measure(text, font), height: font.size * (font.big ? 1.16 : 1.38))
-    }
-
-    /// 英文、数字、破折号、省略号整段不断。
-    static func tokens(_ text: String) -> [String] {
-        func group(_ c: Character) -> Int {
-            if c.isASCII, c.isLetter || c.isNumber || c == ":" || c == "." || c == "-" { return 1 }
-            return c == "—" ? 2 : c == "…" ? 3 : 0
-        }
-        var out: [String] = [], last = 0
-        for c in text {
-            let g = group(c)
-            if g != 0, g == last { out[out.count - 1].append(c) } else { out.append(String(c)) }
-            last = g
-        }
-        return out
-    }
-
-    static func wrap(_ text: String, _ width: Double, _ measure: (String) -> Double) -> [String] {
-        var lines: [String] = [], current = ""
-        for var token in tokens(text) {
-            if !current.isEmpty, measure(current + token) > width, let head = token.first, !neverFirst.contains(head) {
-                if let tail = current.last, neverLast.contains(tail), current.count > 1 { current.removeLast(); token = String(tail) + token }
-                lines.append(current)
-                current = token.allSatisfy(\.isWhitespace) ? "" : token
-            } else { current += token }
-        }
-        if !current.isEmpty { lines.append(current) }
-        return lines
     }
 
     static func clauses(_ text: String) -> [String] {
@@ -118,7 +88,7 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
 
     /// 行数不变的前提下，优先断在标点，再把各行收得一样长。
     static func balance(_ text: String, _ width: Double, _ measure: (String) -> Double) -> [String] {
-        var best = wrap(text, width, measure); let count = best.count
+        var best = QZText.wrap(text, width, measure); let count = best.count
         guard count > 1 else { return best }
         let parts = clauses(text)
         if parts.count > 1 {
@@ -128,7 +98,7 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
             if rows.count == count, rows.allSatisfy({ measure($0) <= width + 1 }) { return rows }
         }
         var w = width
-        while w > width * 0.4 { let next = wrap(text, w, measure); if next.count > count { break }; best = next; w -= 6 }
+        while w > width * 0.4 { let next = QZText.wrap(text, w, measure); if next.count > count { break }; best = next; w -= 6 }
         return best
     }
 

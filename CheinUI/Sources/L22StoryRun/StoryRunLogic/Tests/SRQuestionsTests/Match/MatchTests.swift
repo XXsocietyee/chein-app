@@ -36,7 +36,7 @@ final class MatchTests: XCTestCase {
     }
     func testLineBreaking() {
         func w(_ s: String) -> Double { Double(s.count) }
-        XCTAssertEqual(QZMatchLayout.wrap("一二三四，五", 4, w), ["一二三四，", "五"]); XCTAssertEqual(QZMatchLayout.wrap("一二三「四", 4, w), ["一二三", "「四"])
+        XCTAssertEqual(QZText.wrap("一二三四，五", 4, w), ["一二三四，", "五"]); XCTAssertEqual(QZText.wrap("一二三「四", 4, w), ["一二三", "「四"])
     }
 
     func testPushingBitesAndAsksOnceAboutThatPair() {

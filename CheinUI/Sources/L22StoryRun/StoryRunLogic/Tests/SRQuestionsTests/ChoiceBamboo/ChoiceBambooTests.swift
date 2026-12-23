@@ -58,9 +58,9 @@ final class ChoiceBambooTests: XCTestCase {
     }
     func testLineBreaking() {
         func w(_ s: String) -> Double { Double(s.count) }
-        XCTAssertEqual(QZChoiceBambooLayout.wrap("一二三四，五六", 4, w), ["一二三四，", "五六"], "逗号不能在行首")
-        XCTAssertEqual(QZChoiceBambooLayout.wrap("一二三「四五", 4, w), ["一二三", "「四五"], "左引号不能在行尾")
-        XCTAssertEqual(QZChoiceBambooLayout.tokens("在12:30——走"), ["在", "12:30", "——", "走"])
+        XCTAssertEqual(QZText.wrap("一二三四，五六", 4, w), ["一二三四，", "五六"], "逗号不能在行首")
+        XCTAssertEqual(QZText.wrap("一二三「四五", 4, w), ["一二三", "「四五"], "左引号不能在行尾")
+        XCTAssertEqual(QZText.tokens("在12:30——走"), ["在", "12:30", "——", "走"])
         XCTAssertEqual(QZChoiceBambooLayout.split("守门人（老周）").1, "（老周）")
         XCTAssertEqual(QZChoiceBambooLayout.split("守门人——那位").0, "守门人")
         XCTAssertEqual(QZChoiceBambooLayout.split("守门人").1, "")
