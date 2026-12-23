@@ -564,7 +564,8 @@ struct L17TdChapterFlip: View {
     let index: Int
     let source: CGRect
     let onClose: () -> Void
-    let onStart: () -> Void
+    /// nil leaves 开始这一章 out (a live topic: a run starts from the ticket, not from a chapter card).
+    let onStart: (() -> Void)?
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -705,9 +706,11 @@ struct L17TdChapterFlip: View {
                 .padding(.top, CheinRadius.s + 2)
                 .padding(.bottom, CheinSpace.side + 2)
             }
-            CheinButton(L17Copy("开始这一章", "Start this chapter").text(lang), action: start)
-                .padding(.horizontal, CheinSpace.side + 2)
-                .padding(.bottom, CheinSpace.side + 2)
+            if onStart != nil {
+                CheinButton(L17Copy("开始这一章", "Start this chapter").text(lang), action: start)
+                    .padding(.horizontal, CheinSpace.side + 2)
+                    .padding(.bottom, CheinSpace.side + 2)
+            }
         }
         .background {
             ZStack {
@@ -759,7 +762,7 @@ struct L17TdChapterFlip: View {
 
     private func start() {
         close()
-        let go = onStart
+        guard let go = onStart else { return }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 500_000_000)
             go()

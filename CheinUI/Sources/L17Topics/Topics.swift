@@ -673,9 +673,9 @@ struct L17TopicDetail: View {
     private var overlays: some View {
         ZStack {
             if let flip {
-                L17TdChapterFlip(index: flip.index, source: flip.rect, onClose: { self.flip = nil }) {
-                    session.go(CheinLink.to("play-session"))
-                }
+                // Live: play-session needs the run of a ticket, which a chapter card does not carry.
+                L17TdChapterFlip(index: flip.index, source: flip.rect, onClose: { self.flip = nil },
+                                 onStart: liveMode ? nil : { session.go(CheinLink.to("play-session")) })
                 .id(flip.id)
             }
             if let character {
