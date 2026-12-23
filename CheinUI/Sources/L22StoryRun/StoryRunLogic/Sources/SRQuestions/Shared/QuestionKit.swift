@@ -19,6 +19,11 @@ public struct QZKit: Equatable, Sendable {
     public private(set) var missedBefore: Bool
     private let isTyped: Bool
 
+    /// 题已经换好了，只借它把答案换成整份交的样子。
+    public init(_ question: QZQuestion, passed: QZVerdict? = nil, answer: QZPayload? = nil, missedBefore: Bool = false) {
+        self.question = question; self.passed = passed; self.answer = answer; self.missedBefore = missedBefore; isTyped = false
+    }
+
     static let most = (choice: 6, image: 6, order: 8, match: 8)
 
     /// - kit: `qa`、`hangman`、`sort`、`match`、`classify`、`branch`，就是现有配置里那一段的名字。

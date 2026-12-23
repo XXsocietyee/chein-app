@@ -12,8 +12,8 @@ public protocol QZStepWire: Sendable {
     func start(nodeId: String) async -> QZStepReply
     /// `QZStepCall.check` 是写好的路径和表单。
     func check(nodeId: String, seq: Int, payload: JSONValue) async -> QZStepReply
-    /// 现有接口交整份。同一个 `id` 再来一次就是重发，拿它当幂等编号。
-    func whole(nodeId: String, id: String, _ write: QZKit.Write) async -> QZStepReply
+    /// 现有接口交整份，`request.payload` 是拼好的整份。同一个 `request.id` 再来一次就是重发，拿它当幂等编号。
+    func whole(nodeId: String, request: QZSession.Request, _ write: QZKit.Write) async -> QZStepReply
     /// `QZStepCall.state` 是写好的路径和表单。
     func state(nodeId: String) async -> QZStepReply
 }
@@ -23,6 +23,8 @@ public actor QZStepDesk {
     public private(set) var run: QZStepRun
     private let wire: any QZStepWire
     private let clock: @Sendable () -> Double
+    /// 画面数的次数和服务器差几。中途接过来才不是 0。
+    private var shift = 0
     private var going: [String: Task<QZSubmitResult, Never>] = [:]
 
     public init(kit: QZKit, nodeId: String, isStarted: Bool = false, wire: any QZStepWire,
@@ -38,13 +40,25 @@ public actor QZStepDesk {
         return run.open(reply)
     }
 
+    /// 画面已经做到第 `seq` 次才接过来（掷骰的局做到一半急停）：先问服务器数到几。没问到回 false，下次再问。
+    public func join(at seq: Int) async -> Bool {
+        let reply = await wire.state(nodeId: run.nodeId)
+        if reply == .offline { return false }
+        _ = run.open(reply)
+        shift = (run.judge?.seq ?? 0) - seq
+        return true
+    }
+
     /// 同一份还在路上时又来一次，等的是同一个结果，不多发。
     public func submit(_ request: QZSession.Request) async -> QZSubmitResult {
         if let old = going[request.id] { return await old.value }
-        let task = Task { await self.walk(request) }
+        var mine = request
+        mine.seq = request.seq.map { $0 + shift }
+        let task = Task { await self.walk(mine) }
         going[request.id] = task
-        let result = await task.value
+        var result = await task.value
         going[request.id] = nil
+        if case var .verdict(v) = result, let n = v.seq { v.seq = n - shift; result = .verdict(v) }
         return result
     }
 
@@ -63,7 +77,10 @@ public actor QZStepDesk {
             case let .done(result): return result
             case .start: reply = await wire.start(nodeId: run.nodeId)
             case let .check(nodeId, seq, payload): reply = await wire.check(nodeId: nodeId, seq: seq, payload: payload)
-            case let .whole(write): reply = await wire.whole(nodeId: run.nodeId, id: request.id, write)
+            case let .whole(write, all):
+                var whole = request
+                whole.payload = all; whole.seq = nil
+                reply = await wire.whole(nodeId: run.nodeId, request: whole, write)
             }
             guard let next = run.take(reply, for: request.id, now: clock()) else { return .offline }
             step = next

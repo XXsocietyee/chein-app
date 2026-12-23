@@ -143,7 +143,7 @@ enum StepText {
         switch s {
         case .start: return .object(["start": number(1)])
         case let .check(nodeId, seq, payload): return .object(["check": .array([.string(nodeId), number(seq), payload])])
-        case let .whole(write): return .object(["whole": .array([.string(write.action), .object(write.payload)])])
+        case let .whole(write, _): return .object(["whole": .array([.string(write.action), .object(write.payload)])])
         case let .done(result):
             switch result {
             case .offline: return .object(["done": .object(["offline": number(1)])])

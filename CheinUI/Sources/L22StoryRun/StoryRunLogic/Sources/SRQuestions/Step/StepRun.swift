@@ -13,7 +13,7 @@ public struct QZStepRun: Equatable, Sendable {
         case start
         case check(nodeId: String, seq: Int, payload: JSONValue)
         /// 照现有接口交整份。
-        case whole(QZKit.Write)
+        case whole(QZKit.Write, QZPayload)
         /// 这一次走完了，把它交给画面。
         case done(QZSubmitResult)
     }
@@ -67,6 +67,7 @@ public struct QZStepRun: Equatable, Sendable {
         guard var w = walk, w.request.id == id else { return nil }
         switch reply {
         case .offline: return finish(.offline)
+        case let .settled(result): return settled(result, w)
         case let .limited(wait): return finish(.refused(retryAt: now + (wait ?? Self.limitWait)))
         case .missing:
             return w.stage == .checking ? fallBack(w) : finish(.refused(retryAt: 0))
@@ -105,13 +106,22 @@ public struct QZStepRun: Equatable, Sendable {
             return finish(.refused(retryAt: 0))
         }
         w.stage = .whole; w.sent = all; w.write = write; walk = w
-        return .whole(write)
+        return .whole(write, all)
     }
 
     /// 只有三种错退回整份交：没有这个接口、`DR_OFF`、`DR_BAD_REQUEST`。
     private mutating func fallBack(_ w: Walk) -> Step { isStepwise = false; return proceed(w) }
 
     private mutating func finish(_ result: QZSubmitResult) -> Step { walk = nil; return .done(result) }
+
+    private mutating func settled(_ result: QZSubmitResult, _ w: Walk) -> Step {
+        if case var .verdict(v) = result, v.outcome == .right {
+            if kit.question.body.kind.isStepwise { v.confirmed = v.confirmed ?? w.sent }
+            isDone = true; accepted = v
+            return finish(.verdict(v))
+        }
+        return finish(result)
+    }
 
     private mutating func checked(_ data: JSONValue, _ old: Walk) -> Step {
         var w = old
@@ -191,7 +201,7 @@ public struct QZStepRun: Equatable, Sendable {
         case let .limited(wait): return .refused(retryAt: now + (wait ?? Self.limitWait))
         case let .refused("DR_WAIT", wait): return .refused(retryAt: now + (wait ?? 0))
         case .refused("DR_ENDED", _): return .ended
-        case .refused, .missing: return .refused(retryAt: 0)
+        case .refused, .missing, .settled: return .refused(retryAt: 0)
         }
     }
 
