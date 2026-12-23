@@ -165,7 +165,9 @@ import QuestifyCore
             options: options,
             ended: projection.complete,
             unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase),
-            otherKits: Self.hasOtherKits(state)
+            otherKits: Self.hasOtherKits(state),
+            // The frozen command keeps its payload: a CHOOSE carries the option it sent (`optionId`).
+            sentOptionID: advanced.pending.flatMap { $0.action == "CHOOSE" ? Self.trimmed($0.payload["optionId"]?.text) : nil }
         ))
     }
 
