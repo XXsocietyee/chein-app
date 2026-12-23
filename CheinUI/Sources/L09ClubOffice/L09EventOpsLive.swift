@@ -200,10 +200,10 @@ public enum L09EventOpsCheck: Sendable, Equatable {
     case created(id: Int?)
     /// Create: the server holds no such request; the form may send again with the same `requestId`.
     case absent
+    /// Create: the first request arrived (its `requestId` is taken); the list shows its series, no second create.
+    case exists
     /// Edit or mark: read again; `changed` when the version moved on (内容已更新，请重新确认).
     case current(changed: Bool)
-    /// Create: no original result to read here, so the page reads the list again.
-    case readList
     /// Still no answer: nothing may be sent again.
     case unknown
 }

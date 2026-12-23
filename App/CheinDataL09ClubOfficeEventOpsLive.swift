@@ -129,18 +129,13 @@ extension L09ClubOfficeLive: L09EventOpsData {
         switch await coordinator.settleUnconfirmed(command) {
         case .applied:
             return .created(id: nil)
+        case .arrivedElsewhere:
+            return .exists
         case .absent:
             return .absent
         case .current(let changed):
             return .current(changed: changed)
         case .unknown:
-            // A create with no original result to read here: the page reads the list again (the lock stays).
-            if command.operation == .createSeries {
-                let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: command.scope.clubID, topicID: command.scope.topicID)
-                if !coordinator.canReadOriginalSeriesResult(scope: scope, identity: session.clubGovernanceAccess.identity) {
-                    return .readList
-                }
-            }
             return .unknown
         }
     }
