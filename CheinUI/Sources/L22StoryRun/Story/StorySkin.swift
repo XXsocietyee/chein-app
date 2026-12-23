@@ -7,8 +7,8 @@ import SwiftUI
 /// 本组界面用的颜色和字体。数值全部来自 `Skin.of(look, pal)`，这里只换成界面能用的类型。
 public struct StorySkin {
     public let look: Look, pal: Palette
-    public let ground: Color, ink: Color, inkSoft: Color, accent: Color
-    public let isLight: Bool
+    public private(set) var ground: Color, ink: Color, inkSoft: Color, accent: Color
+    public private(set) var isLight: Bool
     /// 正文字体名；nil 用系统字体。字号一律跟系统字号走（relativeTo: .body）。
     public let bodyFont: String?
     /// 手写体，只给玩家写过的话和纪念卡用。
@@ -24,6 +24,13 @@ public struct StorySkin {
 
     public func body(_ size: CGFloat = 17) -> Font {
         bodyFont.map { .custom($0, size: size, relativeTo: .body) } ?? .system(.body)
+    }
+
+    /// 底和字临时换成这两样，别的不变。题把整屏换了颜色时，顶栏用它。
+    public func on(ground: RGBA, ink: RGBA, isLight: Bool) -> StorySkin {
+        var s = self
+        s.ground = Color(ground); s.ink = Color(ink); s.inkSoft = Color(ink).opacity(0.62); s.isLight = isLight
+        return s
     }
 
     public static let preview = StorySkin(.stardust)

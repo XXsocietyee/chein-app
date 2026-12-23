@@ -14,8 +14,6 @@ final class QZOrderModel {
     private(set) var word: Path
     /// 现在这一排的条，和 `board.strips` 的 index 对得上。
     private(set) var items: [QZItem]
-    /// 服务器什么时候说对的；没说之前是负数，大词一点都不画。
-    private(set) var wordAt = -1.0
     /// 画出来的工具在哪：等回执时它不越过捋到的地方。
     private(set) var toolY: Double
     private(set) var jolt = 0.0
@@ -25,8 +23,9 @@ final class QZOrderModel {
     private(set) var context: QZContext
 
     @ObservationIgnored var send: (QZEvent) -> Void = { _ in }
-    @ObservationIgnored private let letters: QZOrderWord
+    @ObservationIgnored private var letters: QZOrderWord
     @ObservationIgnored private let given: String?
+    @ObservationIgnored private var spokeRight = false
     // @Observable 的宏一行只认一个变量，所以分开写
     @ObservationIgnored private var phase: QZSession.Phase
     @ObservationIgnored private var last: Date?
@@ -37,10 +36,11 @@ final class QZOrderModel {
     /// 手按下去的地方是哪一条。
     @ObservationIgnored private var under: Int?
 
-    init(items: [QZItem], word given: String?, confirmed: [String]?, phase: QZSession.Phase, context: QZContext) {
-        let letters = QZOrderWord(given), layout = QZOrderFace.layout(items.map(\.text), letters, context)
-        self.items = items; self.given = given; self.letters = letters; self.layout = layout; self.context = context; self.phase = phase
-        board = QZOrderBoard(items: items, confirmed: confirmed, layout: layout, look: context.look, reduced: context.reduced)
+    init(items: [QZItem], word given: String?, peek: QZPeek?, confirmed: [String]?, phase: QZSession.Phase, context: QZContext) {
+        let layout = QZOrderFace.layout(items.map(\.text), context)
+        let board = QZOrderBoard(items: items, confirmed: confirmed, peek: peek, word: given, layout: layout, look: context.look, reduced: context.reduced)
+        let letters = QZOrderWord(board.word)
+        self.items = items; self.given = given; self.board = board; self.letters = letters; self.layout = layout; self.context = context; self.phase = phase
         trace = QZOrderTrace(strips: items.count, row: layout.row)
         word = QZOrderFace.word(letters, layout, context.look)
         toolY = layout.top + 30
@@ -65,13 +65,14 @@ final class QZOrderModel {
         self.phase = phase
         switch phase {
         case let .right(verdict):
-            guard board.isWaiting else { return }
-            wordAt = board.time; isUnsent = false
-            board.receive(verdict)
+            // 已经在演对了：这一次多半是词晚到
+            guard board.isWaiting else { board.supply(verdict.word); spell(); return }
+            isUnsent = false
+            board.receive(verdict); spell()
         case let .wrong(verdict):
             guard board.isWaiting else { return }
             isUnsent = false
-            board.receive(verdict)
+            board.receive(verdict); spell()
         case .unsent:
             isUnsent = true; board.setUnsent(true)
             say(QZOrderVoice.unsent)
@@ -82,6 +83,14 @@ final class QZOrderModel {
             if was == .sending || was == .unsent { isUnsent = false; letGo() }
         case .entering, .ended: break
         }
+    }
+
+    /// 条上切着的字换了，才重新做一遍字形。
+    private func spell() {
+        let next = QZOrderWord(board.word)
+        guard next != letters else { return }
+        letters = next
+        word = QZOrderFace.word(next, layout, context.look)
     }
 
     private func letGo() { board.release(); isAnswering = false; askedAt = nil }
@@ -103,11 +112,11 @@ final class QZOrderModel {
         let settled = board.stage == .settled, order = board.order, fresh = board.time < 0.4
         let sorted = order.compactMap { id in items.first { $0.id == id } }
         items = sorted; context = next
-        layout = QZOrderFace.layout(sorted.map(\.text), letters, next)
+        layout = QZOrderFace.layout(sorted.map(\.text), next)
         word = QZOrderFace.word(letters, layout, next.look)
-        board = QZOrderBoard(items: sorted, confirmed: settled ? order : nil, layout: layout, look: next.look, reduced: next.reduced)
+        board = QZOrderBoard(items: sorted, confirmed: settled ? order : nil, peek: board.peek, word: settled ? board.word : given, layout: layout, look: next.look, reduced: next.reduced)
         trace = QZOrderTrace(strips: sorted.count, row: layout.row)
-        toolY = layout.top + 30; stageAt = 0; wordAt = -1; held = nil
+        toolY = layout.top + 30; stageAt = 0; held = nil
         if !fresh { while board.stage == .enter { board.step(0.05) } }
     }
 
@@ -159,11 +168,12 @@ final class QZOrderModel {
         last = now
         refit()
         let before = board.front, stage = board.stage
-        board.step(dt)
+        board.step(dt); spell()
         if board.stage != stage {
             stageAt = board.time
             if board.stage == .fuse {
                 send(.feel(.right))
+                speakRight()
                 if context.look == .stardust { ring(layout.left + layout.columnX, layout.top + layout.height / 2, 1.6) }
             }
         }
@@ -230,12 +240,18 @@ final class QZOrderModel {
                 say(QZOrderVoice.wrong(brokenSlots))
             case .right:
                 isAnswering = false; askedAt = nil
-                say(QZOrderVoice.right(given))
+                // 词还没到：等到长合时再念
+                if board.wordAt >= 0 { speakRight() }
             case .settled: send(.settled)
             }
         }
         if board.isDragging != wasDragging { wasDragging = board.isDragging; send(.dragging(wasDragging)) }
         if !board.isDragging { held = nil }
+    }
+    private func speakRight() {
+        guard !spokeRight else { return }
+        spokeRight = true
+        say(QZOrderVoice.right(board.word))
     }
     private var heldSlot: Int? { held.flatMap { i in board.strips.first { $0.index == i }?.slot } }
 

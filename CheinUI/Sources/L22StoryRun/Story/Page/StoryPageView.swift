@@ -54,7 +54,7 @@ public struct StoryPageView: View {
 
     private var hold: StoryHold? { StoryPageFlow.hold(chapter.blocks, in: snapshot, last: page.next == .ending) }
     private var dragging: Bool { page.dragging || edge.isLocked }
-    private var covered: Bool { page.paused || page.overlay != nil || isPhotoOpen }
+    private var covered: Bool { page.paused || page.overlay != nil || page.isCovered || isPhotoOpen }
     private var auto: Bool { !voiceOver && !switchControl && !dragging && !covered && pacer.telling == nil && scene == .active }
     /// 此刻唯一一件该做的事。
     private var target: StoryCue.Target? {
@@ -89,9 +89,15 @@ public struct StoryPageView: View {
                     .storyArrivalSkips(pacer)
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.body.priority)
-                    .accessibilityHidden(page.overlay != nil)
+                    .accessibilityHidden(page.overlay != nil || page.isCovered)
+                    .opacity(page.isTextHidden ? 0 : 1)
+                    .animation(reduced ? nil : .easeOut(duration: 0.25), value: page.isTextHidden)
                 if skin.look == .paper, !still { StoryPaperCurlView(model: model) }
-                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onEvent: onEvent)
+                if let cover = page.cover {
+                    cover.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, onEvent: onEvent)
+                    .environment(\.storySkin, page.barSkin ?? skin)
                     .modifier(StoryPageAround(raised: raised))
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.bar.priority)
@@ -166,7 +172,7 @@ public struct StoryPageView: View {
             }
             .coordinateSpace(.named(Self.space))
             .scrollIndicators(.hidden)
-            .scrollDisabled(dragging || page.overlay != nil)
+            .scrollDisabled(dragging || page.overlay != nil || page.isCovered)
             .mask { fade(layout) }
             .storyCueHost(covered: covered) { seek(proxy, layout) }
             .opacity(placed ? 1 : 0)

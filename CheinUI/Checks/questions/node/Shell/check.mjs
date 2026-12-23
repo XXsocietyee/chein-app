@@ -55,16 +55,38 @@ const cues = {}; for (const k of ['choice', 'image', 'spell', 'order', 'match', 
 // ---------- core.css、core.js 里的时间 ----------
 const css = read('kit/core.css'), num = (re, s) => +grab(re, s), time = { lift: num(/\.jn-o\{[^}]*transition:transform (\.?\d+)s/, css), replyFade: num(/\.jn-r p\{[^}]*transition:opacity (\.\d+)s/, css), buttonFade: num(/\.jn-go\{[^}]*transition:opacity (\.\d+)s/, css), buttonDelay: num(/\.jn-go\{[^}]*transition:opacity \.\d+s (\.\d+)s/, css), endFade: num(/\.jn\.end>:not\(\.jn-o\)\{[^}]*opacity (\.\d+)s/, css), fade: num(/animation:jnin (\.\d+)s/, css), fadeDelay: num(/animation:jnin \.\d+s (\.\d+)s/, css), reply0: num(/transitionDelay = \((\.\d+) \+/, core), replyStep: num(/transitionDelay = \(\.\d+ \+ i \* (\.\d+)\)/, core), wrong: num(/delay == null \? (\.\d+)/, core), landed: num(/JN\.fast \|\| rm\.matches \? 1 : (\d+)\)/, core) / 1000, leave: num(/me\.root\.remove\(\); \}, JN\.fast \? 1 : (\d+)\)/, core) / 1000 };
 
-const text = JSON.stringify({ questionBottom: Y0, avoid: AVOID, lines: LINES, enter, gait, reading, pet, cues, time }), swift = `// 由 CheinUI/Checks/questions/node/Shell/check.mjs --write 生成，不手改。和同目录的 cases.json 是同一份。\nenum ShellCases {\n    static let json = #"""\n${text}\n"""#\n}\n`;
+// ---------- 圆形句号：什么时候换底色、状态栏反不反、「提示」在哪。真的跑 7-dot.js 的 step() 和 tint() ----------
+const cover = (() => {
+  const any = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : any, apply: () => any, set: () => true }), cls = {}, ph = { classList: { toggle: (n, v) => { cls[n] = !!v; }, remove() {} }, style: { setProperty() {} } };
+  const hx = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)), mx = (a, b, t) => { a = hx(a); b = hx(b); return '#' + a.map((v, i) => ('0' + Math.round(v + (b[i] - v) * t).toString(16)).slice(-2)).join(''); };
+  let M; const cl = x => Math.min(1, Math.max(0, x)), T = { sg: (t, a, b) => cl((t - a) / (b - a)), mix: (a, b, k) => a + (b - a) * k, cl, eo: v => 1 - (1 - cl(v)) ** 3, spring() {} };
+  vm.runInNewContext(read('kinds/choice/play/7-dot.js'), { JN: { pt: T, u: { el: () => ({ getContext: () => any }), mx, vib() {} }, a: any }, PLAY: m => { M = m; }, document: { getElementById: () => ph }, Math, parseInt });
+  // 走一遍：进场换第 0 张；胀破换第 1 张；缩回句号换回主题
+  const seen = [], me = Object.assign(Object.create(M), { tint: (g, no) => seen.push(no ? null : g.k), draw() {} }), S = { k: 1, c: 1, mat: 'stardust' }, base = { S, o: [], hs: {}, ht: {}, x: { msg: { textContent: '' } }, mt: '', full: 0, k: 0, lay: {}, rot: { x: 0, v: 0 }, ready: 0 };
+  const run = (g, until, setup) => { for (let i = 0; i <= until * 1000; i++) { const t = i / 1000, n = seen.length; setup(g, t); M.step.call(me, g, .001); if (seen.length > n) return t; } return null; };
+  const enterAt = run({ ...base, ph: 'in', t: () => 0 }, 2, (g, t) => { g.now = g.T = t; });
+  const hit = { ...base, tn: 1, ph: 'hit', pk: { sw: 0 }, good() { this.ph = 'good'; }, finish() {} }; let clock = 0; hit.t = () => clock;
+  const burstAt = run(hit, 2, (g, t) => { clock = g.now = t; }), backAt = run(hit, 2, (g, t) => { clock = g.now = t; });
+  const bars = []; for (const lt of [false, true]) for (const b of ['#f2f2f0', '#0a0a0a', '#e8531f', '#808080', '#a0a0a0', '#5a5a5a', '#c8b400', '#1d3cff']) { M.tint({ k: 0, S: { mat: 'stardust', ink: b, bg: '#000000', lt }, x: { root: { style: {} } }, v: { style: {} } }); bars.push({ ground: parseInt(b.slice(1), 16), light: lt, flip: cls['cd-inv'] }); }
+  const hint = read('kit/core.css').match(/\.jn-h\{position:absolute;left:(\d+)px;top:(\d+)px;min-height:(\d+)px/).slice(1).map(Number), top = +read('kinds/choice/play/7-dot.js').match(/QY = (\d+)/)[1];
+  return { enterAt: Math.round(enterAt * 100) / 100, burstAt: Math.round(burstAt * 100) / 100, backAt: Math.round(backAt * 100) / 100, pages: seen, bars, hint, titleTop: top };
+})();
+
+const text = JSON.stringify({ questionBottom: Y0, avoid: AVOID, lines: LINES, enter, gait, reading, pet, cues, time, cover }), swift = `// 由 CheinUI/Checks/questions/node/Shell/check.mjs --write 生成，不手改。和同目录的 cases.json 是同一份。\nenum ShellCases {\n    static let json = #"""\n${text}\n"""#\n}\n`;
 if (write) { fs.writeFileSync(file, text + '\n'); fs.writeFileSync(xctest, swift); console.log('已写入 cases.json 和 ShellCases.swift'); }
 let bad = 0; const ok = (n, v) => { console.log((v ? 'ok   ' : 'FAIL ') + n); if (!v) bad++; };
 for (const k in enter) ok(`进场 ${k}：${enter[k].length} 个时刻，阶段 ${enter[k].map(f => f.stage).join('')}`, enter[k].at(-1).stage === 2 && enter[k].some(f => f.n > 0));
 ok(`停放 ${reading.length} 组、站位 ${pet.length} 组、台词 ${Object.keys(cues).length} 种、时间 ${Object.keys(time).length} 个`, Object.values(time).every(Number.isFinite) && reading.every(q => Number.isFinite(q.x + q.y + q.k)));
+ok(`句号换底色：进场 ${cover.enterAt} 秒、胀破 ${cover.burstAt} 秒、换回 ${cover.backAt} 秒；状态栏 ${cover.bars.length} 种底`, JSON.stringify(cover.pages) === '[0,1,null]' && cover.enterAt === .9 && cover.burstAt === .3 && cover.backAt === 1.75 && cover.bars.some(b => b.flip) && cover.bars.some(b => !b.flip));
 ok('cases.json = 原型源码现跑的结果', fs.readFileSync(file, 'utf8') === text + '\n'); ok('ShellCases.swift = cases.json', fs.readFileSync(xctest, 'utf8') === swift);
 // ---------- 源码里的守则 ----------
 const app = path.join(here, '../../../../Sources/L22StoryRun'), src = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.swift')).map(f => [f, fs.readFileSync(path.join(d, f), 'utf8')]) : [];
 const logic = src(path.join(app, 'StoryRunLogic/Sources/SRQuestions/Shell')), ui = src(path.join(app, 'Questions/Shell'));
 ok('纯逻辑只引 Foundation、SRCore、SRSkins', logic.every(([, s]) => [...s.matchAll(/^import (\w+)/gm)].every(m => ['Foundation', 'SRCore', 'SRSkins'].includes(m[1]))));
 ok('界面不联网、不直接震动', ui.every(([, s]) => !/URLSession|UIImpactFeedback|UINotificationFeedback|sensoryFeedback/.test(s)));
+const has = (f, ...words) => { const s = [...logic, ...ui].find(q => q[0] === f)[1]; return words.every(w => s.includes(w)); }, ring = fs.readFileSync(path.join(app, 'StoryRunLogic/Sources/SRQuestions/Choice/Dot/ChoiceDotRing.swift'), 'utf8');
+ok('ShellCover.swift 用的就是这几个数', has('ShellCover.swift', `enterAt = ${cover.enterAt}, burstAt = ${cover.burstAt}`, 'l > 0.62', 'l < 0.4') && ring.includes(`? 0.1 : ${cover.backAt}) { stage = .seal`));
+ok('句号那版外壳不画题面和回应，上沿不加题面高度', has('QZQuestionScreen.swift', 'if !isCovered { title }', '!text.isEmpty, !isCovered', 'isCovered ? 0 : titleHeight'));
+for (const w of [375, 393, 402, 440]) { const safe = 47, hint = [62, safe + 3, 44], line = safe + 75 - 18, title = safe + 65, retry = 28 + 16 * 2 + 16 * 5.4; ok(`${w} 宽：提示、再交一次、冷却线、题面不叠`, cover.hint.join() === hint.join() && cover.titleTop === title && hint[1] + 44 <= line && line + 2 <= title && hint[0] + 48 <= w - retry); }
 ok('没有写死宠物名', [...logic, ...ui].every(([, s]) => !s.replace(/\/\/.*$/gm, '').includes('阿蓬')));
 console.log(bad ? `${bad} 项没过` : '全部通过'); process.exit(bad ? 1 : 0);

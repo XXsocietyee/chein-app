@@ -54,6 +54,16 @@ public struct StoryPageContext {
     public var paused: Bool
     /// 盖满整个屏幕（到最顶上）的一层：掷骰的场地。
     public var overlay: AnyView?
+    /// 盖在正文上、顶栏下面的一层：题、恢复球。返回和三样数值还看得见、点得到。
+    public var cover: AnyView?
+    /// 那一层现在看得见。收起来的题还留着玩家摆的东西，但不挡正文。
+    public var isCovered: Bool
+    /// 盖着的那一层换了整屏的底色：顶栏用这一套。nil 用主题自己的。
+    public var barSkin: StorySkin?
+    /// 题正从正文里长出来，正文先藏起来。
+    public var isTextHidden: Bool
+    /// 有一层可以收起来时，返回先收它，不问要不要离开。
+    public var onBack: (() -> Void)?
     /// 句尾那颗没掷的骰子整个进到屏幕当中，每章每颗只报一次。宠物这时开口。
     public var onSeen: (String) -> Void
     /// 还有站没到就想进下一章：主机用现有的提示条说这一句。
@@ -62,9 +72,10 @@ public struct StoryPageContext {
     public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, stops: [StoryStop] = [], onListen: (() -> Void)? = nil, pet: AnyView? = nil, petBubble: Double = 0, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
                 reach: StoryPageReach? = nil, busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
                 dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
+                cover: AnyView? = nil, isCovered: Bool = false, barSkin: StorySkin? = nil, isTextHidden: Bool = false, onBack: (() -> Void)? = nil,
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
         self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.reach = reach; self.busy = busy; self.stop = stop; self.onMap = onMap
-        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.onSeen = onSeen; self.onNotice = onNotice
+        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.barSkin = barSkin; self.isTextHidden = isTextHidden; self.onBack = onBack; self.onSeen = onSeen; self.onNotice = onNotice
     }
 }
 

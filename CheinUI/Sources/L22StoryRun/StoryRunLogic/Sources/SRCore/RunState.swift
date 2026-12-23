@@ -71,11 +71,16 @@ public struct RunItem: Codable, Equatable, Sendable {
     /// nil：纪念品，不能用
     public var stat: StatKind?
     public var d: Int
+    /// "ask"：问话送的，名字和图是作者写的；nil：答对送的。同一站两种都可能有，要连这个一起认。
+    public var from: String?
+    public var img: String?
     public init(stop: Int, id: String, in place: Place, name: String, stat: StatKind?, d: Int) { self.stop = stop; self.id = id; self.in = place; self.name = name; self.stat = stat; self.d = d }
 }
 
 public struct RunLog: Codable, Equatable, Sendable {
     public var k: StatKind, n: Int, why: String, stop: Int?, id: String?, text: String?
+    /// 用的是问话送的东西才有。
+    public var name: String?
     public init(k: StatKind, n: Int, why: String, stop: Int? = nil, id: String? = nil, text: String? = nil) { self.k = k; self.n = n; self.why = why; self.stop = stop; self.id = id; self.text = text }
 }
 
@@ -91,6 +96,60 @@ public struct RunJudge: Codable, Equatable, Sendable {
 
     public var badIds: [String] { bad.compactMap { if case .string(let v) = $0 { v } else { nil } } }
     public var badIndexes: [Int] { bad.compactMap { if case .number(let v) = $0 { Int(v) } else { nil } } }
+}
+
+/// 现在该去的那一站立着什么、玩什么。代号见合同第 6 节 petStops。
+public struct RunLeg: Codable, Equatable, Sendable {
+    public struct Ask: Codable, Equatable, Sendable {
+        public struct Back: Codable, Equatable, Sendable { public var t: String, say: String }
+        public struct Item: Codable, Equatable, Sendable { public var q: String, say: String, back: [Back]? }
+        // items 写在前面：这个编译器遇到「一行里可空的在前、不可空的在最后」会误报没有初始化
+        public var items: [Item], open: String?, more: String?
+    }
+    public var stop: Int
+    /// 立着的东西；没有就是 word 那几个字。
+    public var thing: String?, word: String?
+    public var part: String?, play: String?, count: Int?, item: String?, cover: String?, dc: Int?
+    public var ask: Ask?
+    public var paper: String?
+    /// 这一站的小游戏赢了有没有奖励。掷骰子的那两种没有。
+    public var rewards: Bool { play != nil && play != "dice" && play != "d20" }
+}
+
+/// 没配过宠物模式的主题没有 `leg` 这个字段，配过但这一站没有是 null，意思不一样，要分开。
+public enum RunLegSlot: Codable, Equatable, Sendable {
+    /// 主题没配过，照旧。
+    case unset
+    /// 配过，这一站没有、安静，或者走完了。
+    case empty
+    case at(RunLeg)
+
+    public var leg: RunLeg? { if case .at(let leg) = self { leg } else { nil } }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        self = c.decodeNil() ? .empty : .at(try c.decode(RunLeg.self))
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        if let leg { try c.encode(leg) } else { try c.encodeNil() }
+    }
+}
+// RunState 自动生成的编解码会挑中这两个，字段没有时才不会报错、也不会写成 null
+extension KeyedDecodingContainer {
+    func decode(_ type: RunLegSlot.Type, forKey key: Key) throws -> RunLegSlot {
+        guard contains(key) else { return .unset }
+        return try decodeNil(forKey: key) ? .empty : .at(decode(RunLeg.self, forKey: key))
+    }
+}
+extension KeyedEncodingContainer {
+    mutating func encode(_ value: RunLegSlot, forKey key: Key) throws {
+        switch value {
+        case .unset: break
+        case .empty: try encodeNil(forKey: key)
+        case .at(let leg): try encode(leg, forKey: key)
+        }
+    }
 }
 
 /// 小游戏赢了给什么。n=0：幸运已经满了，没加上。
@@ -116,14 +175,20 @@ public struct RunState: Codable, Equatable, Sendable {
         public init(now: Int, over: Bool, nodeId: String? = nil, chapterId: String? = nil) { self.now = now; self.over = over; self.nodeId = nodeId; self.chapterId = chapterId }
     }
     /// 已经走完的一站，玩家当时交的那份，回看用。跳过的、没存到的 payload 是 .null。
-    public struct Answer: Codable, Equatable, Sendable { public var stop: Int, nodeId: String, kind: String, payload: JSONValue }
-    public struct Word: Codable, Equatable, Sendable { public var stop: Int, text: String }
+    public struct Answer: Codable, Equatable, Sendable { public var stop: Int, nodeId: String, kind: String, payload: JSONValue
+        public init(stop: Int, nodeId: String, kind: String, payload: JSONValue) { self.stop = stop; self.nodeId = nodeId; self.kind = kind; self.payload = payload }
+    }
+    public struct Word: Codable, Equatable, Sendable { public var stop: Int, text: String
+        public init(stop: Int, text: String) { self.stop = stop; self.text = text }
+    }
     public struct Tally: Codable, Equatable, Sendable { public var first: Int, wrong: Int, act: Int }
     public struct Card: Codable, Equatable, Sendable { public var serial: String, completedAt: String }
     public struct Side: Codable, Equatable, Sendable {
         public var title: String, lines: [String], tries: Int, done: Bool
         public var question: SideQuestion?
         public var reply: String?, gift: String?
+        /// 看过的提示、还有几条没看。要下一条发 `.hint(stop: 0, seq: hints.count)`，不扣东西。
+        public var hints: [String], hintLeft: Int
     }
     public struct Ending: Codable, Equatable, Sendable {
         public enum Version: String, Codable, Sendable { case whole, regret, plain }
@@ -151,6 +216,7 @@ public struct RunState: Codable, Equatable, Sendable {
     public var deeds: [Int]
     public var gifts: [RunGift]
     public var items: [RunItem]
+    public var leg: RunLegSlot
     public var road: Road
     public var answers: [Answer]
     /// 站号 → 还有几条免费提示没看。
@@ -165,6 +231,8 @@ public struct RunState: Codable, Equatable, Sendable {
     /// 最近 12 次变化，新的在前。
     public var log: [RunLog]
     public var tally: Tally
+    /// 站号 → 答错过几次，支线是 "0"。没有就是没错过。
+    public var misses: [String: Int]
     public var say: Say
     public var clue: String?
     public var miss: String?
@@ -185,6 +253,7 @@ public struct RunState: Codable, Equatable, Sendable {
 /// 支线的题：和现有玩法的下发格式一样，答案已经去掉。
 public struct SideQuestion: Codable, Equatable, Sendable {
     public var kind: QuestionKind, kit: String, config: JSONValue
+    public init(kind: QuestionKind, kit: String, config: JSONValue) { self.kind = kind; self.kit = kit; self.config = config }
 }
 
 public enum QuestionKind: String, Codable, CaseIterable, Sendable {

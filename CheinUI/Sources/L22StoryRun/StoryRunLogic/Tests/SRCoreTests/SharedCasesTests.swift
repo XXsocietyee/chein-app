@@ -13,8 +13,10 @@ final class SharedCasesTests: XCTestCase {
 
     func testSuggest() {
         for c in rows("suggest") {
-            XCTAssertEqual(RunRules.base(c["n"]!.int), c["base"]!.int)
-            XCTAssertEqual(RunRules.suggest(c["base"]!.int), c["suggest"]!.stats, "n=\(c["n"]!.int)")
+            let id = "n=\(c["n"]!.int)", total = c["base"]!.int
+            XCTAssertEqual(RunRules.base(c["n"]!.int), total, id)
+            XCTAssertEqual(RunRules.suggest(total), c["suggest"]!.stats, id)
+            XCTAssertTrue(RunRules.pointsOk(c["suggest"]!.stats, total: total), id)
         }
     }
     func testPoints() {
@@ -28,7 +30,7 @@ final class SharedCasesTests: XCTestCase {
         for c in rows("bonus") {
             let list = RunRules.bonus(RollSpot(rawValue: c["at"]!.string)!, hp: c["hp"]!.int, deeds: c["deeds"]!.array.map(\.int), startOk: c["startOk"] == .bool(true), sideDone: c["sideDone"] == .bool(true))
             XCTAssertEqual(list.json, c["list"], c["id"]!.string)
-            XCTAssertEqual(list.reduce(0) { $0 + $1.n }, c["sum"]!.int, c["id"]!.string)
+            XCTAssertEqual(RunRules.sum(list), c["sum"]!.int, c["id"]!.string)
         }
     }
     func testJudge() {
@@ -44,10 +46,15 @@ final class SharedCasesTests: XCTestCase {
             for (i, s) in flow["steps"]!.array.map(\.object).enumerated() {
                 let tag = "\(flow["id"]!.string) 第 \(i + 1) 步 \(s["op"]!.string)", before = local.run
                 var code: String?
-                do { try play(s, &local) { dice.removeFirst() } } catch RunFailure.refused(let c, _) { code = c }
+                do { try play(s, &local) {
+                    if dice.isEmpty { XCTFail("\(tag)：多掷了一次"); return 1 }
+                    return dice.removeFirst()
+                } } catch RunFailure.refused(let c, _) { code = c }
                 XCTAssertEqual(code, s["error"]?.string, tag)
                 if s["same"] == .bool(true) || code != nil { XCTAssertEqual(local.run, before, tag) }
                 var got = local.run.json.object
+                // 考题只数看过几条提示，回应里是那几条的字
+                if let side = local.run.side { got["side"] = .object(side.json.object.merging(["hints": .number(Double(side.hints.count))]) { $1 }) }
                 got["good"] = local.run.end.flatMap { $0.final ? .bool($0.ok) : nil }
                 for (key, want) in s["want"]?.object ?? [:] { XCTAssertTrue((got[key] ?? .null).covers(want), "\(tag)：\(key) 应是 \(want)，得到 \(got[key] ?? .null)") }
             }
@@ -75,13 +82,14 @@ final class SharedCasesTests: XCTestCase {
         case "look": try local.look(stop: stop)
         case "item":
             guard let what = RunAct.ItemDo(rawValue: s["do"]!.string) else { throw RunFailure.refused(code: "DR_BAD_REQUEST", message: "") }
-            try local.step(.item(stop: stop, what), dice: dice)
+            try local.item(stop: stop, what, asked: s["from"]?.string == "ask")
+        case "ask": try local.ask(stop: stop, i: s["i"]!.int)
         default: XCTFail("不认识的一步 \(s)")
         }
     }
 
     private func config(_ flow: Row) -> LocalRun.Config {
-        var c = LocalRun.Config(); c.stops = flow["stops"]!.int
+        var c = LocalRun.Config(); c.stops = flow["stops"]!.int; c.sideHints = []
         for (key, v) in flow["config"]!.object {
             switch key {
             case "startNeed": c.startNeed = v.int
@@ -95,6 +103,10 @@ final class SharedCasesTests: XCTestCase {
             case "staStops": c.staStops = v.array.map(\.int)
             case "luckStops": c.luckStops = v.array.map(\.int)
             case "itemStops": c.itemStops = v.array.map(\.int)
+            case "quietStops": c.quietStops = v.array.map(\.int)
+            case "sideHints": c.sideHints = (1...v.int).map { "第 \($0) 条" }
+            case "petStops": c.petStops = Dictionary(uniqueKeysWithValues: v.object.map { (Int($0.key)!, $0.value) })
+            case "petPaper": c.petPaper = v.string
             case "safeStops": c.safeStops = v.array.map(\.int)
             default: XCTFail("考题多了一项配置 \(key)")
             }

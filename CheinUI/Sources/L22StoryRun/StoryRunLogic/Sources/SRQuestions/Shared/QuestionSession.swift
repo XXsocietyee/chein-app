@@ -23,6 +23,7 @@ public struct QZSession: Equatable, Sendable {
         public let id: String, questionID: String, payload: QZPayload
         /// 逐项判的第几次，重交不变；nil 就走现有接口。
         public var seq: Int?
+        public init(id: String, questionID: String, payload: QZPayload, seq: Int? = nil) { self.id = id; self.questionID = questionID; self.payload = payload; self.seq = seq }
     }
 
     public private(set) var question: QZQuestion
@@ -47,6 +48,7 @@ public struct QZSession: Equatable, Sendable {
     public mutating func restore(_ judge: QZJudge, id: String = UUID().uuidString) {
         guard phase == .entering, let v = judge.verdict(for: question.body) else { return }
         seq = judge.seq; question.confirmed = v.confirmed; question.rounds = v.rounds ?? 0
+        keep(v)
         if v.outcome == .wrong { missedBefore = true }
         if v.outcome == .right { finish(v, id: id) }
     }
@@ -90,6 +92,7 @@ public struct QZSession: Equatable, Sendable {
         if let n = verdict.seq { seq = n }
         if let all = verdict.confirmed { question.confirmed = all }
         if let n = verdict.rounds { question.rounds = n } else if case .round = sent, verdict.outcome != .wrong { question.rounds += 1 }
+        keep(verdict)
         switch verdict.outcome {
         case .right:
             if verdict.confirmed == nil { confirm(sent) }
@@ -104,11 +107,21 @@ public struct QZSession: Equatable, Sendable {
         return true
     }
 
-    /// 整份交成了（或者服务器说这一站早就过了）。逐项判不带回应，回应在这一份的回执里。
-    public mutating func finalAccepted(_ id: String, reply: String = "") {
+    /// 整份交成了（或者服务器说这一站早就过了）。逐项判不带回应，回应在这一份的回执里；普通主题的大词也在。
+    public mutating func finalAccepted(_ id: String, reply: String = "", word: String? = nil) {
         guard final?.id == id else { return }
         final = nil
-        if case var .right(v) = phase, !reply.isEmpty { v.reply = reply; phase = .right(v) }
+        guard case var .right(v) = phase else { return }
+        if !reply.isEmpty { v.reply = reply }
+        if let word { v.word = word }
+        keep(v); phase = .right(v)
+    }
+
+    /// 排序：露的字和大词记在题面上，重进、画成品都用得到。
+    private mutating func keep(_ verdict: QZVerdict) {
+        guard case let .order(items, _) = question.body else { return }
+        if let peek = verdict.peek { question.peek = peek }
+        if verdict.outcome == .right, let word = verdict.word, !word.allSatisfy(\.isWhitespace) { question.body = .order(items, word: word) }
     }
 
     private mutating func finish(_ verdict: QZVerdict, id: String) {

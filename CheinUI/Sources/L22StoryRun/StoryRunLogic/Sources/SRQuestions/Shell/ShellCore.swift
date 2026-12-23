@@ -18,6 +18,9 @@ public struct QZFinished: Equatable, Sendable {
     public var firstTry: Bool, hints: Int
     /// 剧情选择一段一段选了什么。
     public var path: [QZStoryChoice]
+    public init(questionID: String, verdict: QZVerdict, answer: QZPayload?, firstTry: Bool, hints: Int, path: [QZStoryChoice] = []) {
+        self.questionID = questionID; self.verdict = verdict; self.answer = answer; self.firstTry = firstTry; self.hints = hints; self.path = path
+    }
 }
 
 public struct QZStoryChoice: Equatable, Sendable {
@@ -75,6 +78,8 @@ public struct QZShell: Equatable, Sendable {
     public private(set) var isDragging = false
     /// 杀掉重进时从本机找回来的那一份，题的画面里没有玩家摆过的东西，所以外壳用成品的样子把它摆出来。
     public private(set) var isRestored = false
+    /// 找回来的那一份选的是第几项。又交了新的、服务器没收，就不算了。
+    public private(set) var lastPick: Int?
     public private(set) var path: [QZStoryChoice] = []
     /// 冷却一共多长，画那条越来越短的线用。
     public private(set) var cooldownTotal: Double = 0
@@ -108,6 +113,7 @@ public struct QZShell: Equatable, Sendable {
             session.offline(saved.requestID)
             self.answer = payload.added(to: question.confirmed)
             isRestored = true
+            if case let .pick(index, _) = payload { lastPick = index }
             stage = .live
         }
     }
@@ -151,6 +157,13 @@ public struct QZShell: Equatable, Sendable {
         case let .right(v), let .ended(v), let .wrong(v): v
         default: nil
         }
+    }
+
+    /// 做完以后念给玩家看的话。剧情选择走到头、服务器没给回应时，用最后一段的正文，不空着一屏。
+    public var closing: String {
+        let reply = verdict?.reply ?? ""
+        guard QZShellTime.replyLines(reply).isEmpty, session.phase.isOver, case let .story(step) = session.question.body else { return reply }
+        return step.text
     }
 
     public var canContinue: Bool { stage == .reading && session.canContinue }
@@ -200,7 +213,7 @@ public struct QZShell: Equatable, Sendable {
             if session.phase.canTouch { refusals += 1 }
             return left > 0 && session.phase.canTouch ? [.announce("还要等 \(Int(left.rounded(.up))) 秒")] : []
         }
-        answered = asked; answer = payload; message = nil; isRestored = false
+        answered = asked; answer = payload; message = nil; isRestored = false; lastPick = nil
         var step: String?
         if case let .story(s) = asked.body { step = s.id }
         return release() + [.save(QZSavedRequest(request, scope: scope, stepID: step)), .send(request), .announce("交上去了")]
@@ -223,7 +236,7 @@ public struct QZShell: Equatable, Sendable {
             return [.announce("没送到。点一下再交一次")]
         case let .refused(retryAt):
             session.refused(id, retryAt: retryAt)
-            isRestored = false; refusals += 1
+            isRestored = false; lastPick = nil; refusals += 1
             cooldownTotal = max(0, retryAt - now)
             return [.erase(requestID: id), .announce("这次没有交上，可以再交")]
         case let .verdict(verdict): return receive(verdict, for: id, now: now)
@@ -262,9 +275,9 @@ public struct QZShell: Equatable, Sendable {
             if session.phase.isOver {
                 message = nil
                 if answered.body.kind != .story { answered = session.question; answer = session.question.confirmed ?? answer }
-                effects.append(.announce((verdict.outcome == .right ? "对了。" : "") + verdict.reply))
-                // 找回来的那一份：题的画面里没有东西可演，直接看回应。
-                effects += sendFinal() + (restored ? settle() : [.watchSettle])
+                effects.append(.announce((verdict.outcome == .right ? "对了。" : "") + closing))
+                // 找回来的那一份：题的画面里没有东西可演，直接看回应。选择题自己摆得回去，照样演完。
+                effects += sendFinal() + (restored && !QZShell.putsBack(answered.body.kind) ? settle() : [.watchSettle])
             } else {
                 message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .plain, showAt: now)
             }

@@ -44,6 +44,8 @@ final class QZChoiceBambooModel {
     @ObservationIgnored private var hasTouched = false
     @ObservationIgnored private var askedAt: Double?
     @ObservationIgnored private var toldSettled = false
+    /// 压着的是杀掉重进找回来的那一句，还没有回执。
+    @ObservationIgnored private var isPutBack = false
 
     init(items: [QZItem], phase: QZSession.Phase, context: QZContext) {
         self.items = items; self.phase = phase; refusals = context.refusals
@@ -53,6 +55,8 @@ final class QZChoiceBambooModel {
 
     private var isBusy: Bool {
         guard let stack = bench?.stack else { return false }
+        // 找回来的那一句只是压着等，题面量好高度照样重新摆
+        if isPutBack { return false }
         return !fingers.isEmpty || !stack.canTouch
     }
 
@@ -67,7 +71,10 @@ final class QZChoiceBambooModel {
         if isBusy { waiting = context; return }
         var stack = QZChoiceBambooStack(layout: layout, look: context.look, reduced: context.reduced)
         var isFresh = true
-        if let old = bench?.stack {
+        if let last = context.lastPick, bench == nil || isPutBack, stack.pickUp(last, phase: phase) {
+            // 杀掉重进：上次选的那一句先压回去，回执来了就在它身上演
+            isPutBack = true; isFresh = false; isUnsent = phase == .unsent
+        } else if let old = bench?.stack {
             isFresh = old.time < 0.4 && !hasTouched
             let broken = old.slats.indices.filter { old.slats[$0].isBroken }.map { (index: $0, reply: old.slats[$0].reply) }
             if !isFresh { stack.restore(broken: broken) }
@@ -87,6 +94,7 @@ final class QZChoiceBambooModel {
     func update(_ next: QZSession.Phase) {
         let was = phase
         phase = next
+        if next != .unsent, next != .sending { isPutBack = false }
         switch next {
         case let .right(verdict), let .wrong(verdict):
             isUnsent = false; askedAt = nil
@@ -111,7 +119,7 @@ final class QZChoiceBambooModel {
     }
 
     private func setUnsent(_ on: Bool) { isUnsent = on; bench?.stack.setUnsent(on) }
-    private func letGo() { setUnsent(false); askedAt = nil; bench?.stack.release() }
+    private func letGo() { isPutBack = false; setUnsent(false); askedAt = nil; bench?.stack.release() }
 
     // MARK: 手
 

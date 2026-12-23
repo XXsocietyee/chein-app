@@ -22,11 +22,15 @@ struct StoryCardTurner<Front: View, Back: View>: View {
     @State private var faded = false
     @GestureState private var touching = false
     @Environment(\.storySkin) private var skin
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemStill
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.storyStill) private var storyStill
     #if os(iOS)
     @StateObject private var tilt = StoryCardTilt()
     #endif
+
+    /// 系统的减弱动态，或应用里关了动态效果。
+    private var reduceMotion: Bool { systemStill || storyStill }
 
     private var paused: Bool {
         !arrived || reduceMotion || scenePhase != .active || (hint.over && spin.resting(lean: lean))

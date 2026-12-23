@@ -20,7 +20,7 @@ public struct StoryLeaveCopy: Sendable {
 /// 故事页的顶栏：左边返回，中间标题（点开是游玩菜单），右边三个数。没有掷骰时右边什么都没有。
 /// 页面用 `.safeAreaInset(edge: .top, spacing: 0) { StoryBarView(…) }` 放它：它在安全区里面，不进灵动岛。
 public struct StoryBarView: View {
-    private let title: String, snapshot: StoryRunSnapshot, dragging: Bool, copy: StoryLeaveCopy
+    private let title: String, snapshot: StoryRunSnapshot, dragging: Bool, copy: StoryLeaveCopy, onBack: (() -> Void)?
     private let onEvent: (StoryEvent) -> Void
 
     @Environment(\.storySkin) private var skin
@@ -29,8 +29,8 @@ public struct StoryBarView: View {
     @State private var asking = false
     @State private var left = false
 
-    public init(title: String, snapshot: StoryRunSnapshot, dragging: Bool, leave: StoryLeaveCopy = .standard, onEvent: @escaping (StoryEvent) -> Void) {
-        self.title = title; self.snapshot = snapshot; self.dragging = dragging; self.copy = leave; self.onEvent = onEvent
+    public init(title: String, snapshot: StoryRunSnapshot, dragging: Bool, leave: StoryLeaveCopy = .standard, onBack: (() -> Void)? = nil, onEvent: @escaping (StoryEvent) -> Void) {
+        self.title = title; self.snapshot = snapshot; self.dragging = dragging; self.copy = leave; self.onBack = onBack; self.onEvent = onEvent
     }
 
     /// 震动表（SRCore 的 FeelCue）里的名字。
@@ -56,7 +56,7 @@ public struct StoryBarView: View {
             Text(copy.message.text(lang))
         }
         .onAppear { left = false }
-        .modifier(StoryBarPage(edge: StoryLeave.edge(snapshot, dragging: dragging), onSwipe: tryLeave))
+        .modifier(StoryBarPage(edge: onBack != nil && !dragging ? .leave : StoryLeave.edge(snapshot, dragging: dragging), onSwipe: tryLeave))
     }
 
     private var back: some View {
@@ -117,7 +117,10 @@ public struct StoryBarView: View {
 
     private func tryLeave() {
         guard !asking, !left else { return }
-        if StoryLeave.asks(snapshot) {
+        if let onBack {
+            onEvent(.feel(Self.tap))
+            onBack()
+        } else if StoryLeave.asks(snapshot) {
             onEvent(.feel(Self.tap))
             asking = true
         } else {

@@ -6,14 +6,14 @@ import SwiftUI
 extension StoryRunGallery {
     static func questions(_ shot: StoryRunShot, _ p: PartContext) -> AnyView? {
         switch shot.view {
-        case "QZQuestionScreen", "QZShellEnterView": AnyView(StoryRunQuestion(id: shot.id, context: p))
+        case "QZQuestionScreen", "QZShellEnterView": AnyView(StoryRunQuestionShot(id: shot.id, context: p))
         default: nil
         }
     }
 }
 
 /// 自己当服务器。答错、等结果、断网要先交过一次才有：放一份没送到的答案，外壳一打开就会补交。
-private struct StoryRunQuestion: View {
+private struct StoryRunQuestionShot: View {
     let id: String, context: PartContext
 
     private var question: QZQuestion { QZSamples.short(QZKind.allCases.first { id.hasPrefix("q-" + $0.rawValue) } ?? .spell) }
