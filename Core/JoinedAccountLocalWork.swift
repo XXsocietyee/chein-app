@@ -7,11 +7,11 @@ import Foundation
 /// - `Studio2Drafts/<account>/<draft>.json` and `<draft>-media/`
 /// - `Studio2Results/<account>/<draft>.json`
 /// - `Studio2Site/<account>/<draft>/`
-/// - `PostComposeDrafts/<account>/draft.json`: one post draft per account
+/// - `PostComposeDrafts/<account>/drafts/<draft>.json`: the post drafts, and `draft.json` of earlier builds
 public enum JoinedAccountLocalWork {
     public static let folders = ["Studio2Drafts", "Studio2Results", "Studio2Site"]
     private static let suffixes = [".json", "-media"]
-    private static let postFolder = "PostComposeDrafts", postDraft = "draft.json"
+    private static let postFolder = "PostComposeDrafts", postList = "drafts", postOldDraft = "draft.json", postOldID = "earlier"
 
     /// Nothing is ever overwritten or deleted. A file that cannot be moved stays where it was; false when that happened.
     @discardableResult
@@ -47,13 +47,24 @@ public enum JoinedAccountLocalWork {
                 } catch { moved = false }
             }
         }
-        // An account has room for one post draft, so the kept account's own one wins and the other stays where it was.
-        let post = url(base, postFolder, old).appendingPathComponent(postDraft)
-        if files.fileExists(atPath: post.path) {
-            let folder = url(base, postFolder, kept)
+        // Post drafts: every one joins the kept account's list, under a free name (the name is the draft's id).
+        let posts = url(base, postFolder, kept).appendingPathComponent(postList, isDirectory: true)
+        var postSources: [(source: URL, name: String)] = []
+        let oldList = url(base, postFolder, old).appendingPathComponent(postList, isDirectory: true)
+        for name in (try? files.contentsOfDirectory(atPath: oldList.path)) ?? [] where name.hasSuffix(".json") {
+            postSources.append((oldList.appendingPathComponent(name), String(name.dropLast(5))))
+        }
+        let oldDraft = url(base, postFolder, old).appendingPathComponent(postOldDraft)
+        if files.fileExists(atPath: oldDraft.path) { postSources.append((oldDraft, "\(postOldID)-\(old)")) }
+        // `earlier` is where the kept account's own `draft.json` goes when it is first read.
+        let keptOld = files.fileExists(atPath: url(base, postFolder, kept).appendingPathComponent(postOldDraft).path)
+        for post in postSources {
+            let target = freeName(post.name, old: old) { name in
+                (keptOld && name == postOldID) || files.fileExists(atPath: posts.appendingPathComponent(name + ".json").path)
+            }
             do {
-                try files.createDirectory(at: folder, withIntermediateDirectories: true)
-                try files.moveItem(at: post, to: folder.appendingPathComponent(postDraft))
+                try files.createDirectory(at: posts, withIntermediateDirectories: true)
+                try files.moveItem(at: post.source, to: posts.appendingPathComponent(target + ".json"))
             } catch { moved = false }
         }
         return moved

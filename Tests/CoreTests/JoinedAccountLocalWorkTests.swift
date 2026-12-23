@@ -44,13 +44,21 @@ final class JoinedAccountLocalWorkTests: XCTestCase {
         XCTAssertNil(text("Studio2Drafts/9/a-7.json"))
     }
 
-    func testThePostDraftFollowsOnlyWhenTheKeptAccountHasNone() throws {
-        try put("PostComposeDrafts/7/draft.json", "old post"); try put("PostComposeDrafts/8/draft.json", "other member")
+    func testEveryPostDraftJoinsTheKeptAccount() throws {
+        try put("PostComposeDrafts/7/drafts/a.json", "old post"); try put("PostComposeDrafts/7/draft.json", "earlier post")
+        try put("PostComposeDrafts/9/drafts/a.json", "kept post"); try put("PostComposeDrafts/8/drafts/b.json", "other member")
         XCTAssertTrue(JoinedAccountLocalWork.move(from: 7, to: 9, root: root))
-        XCTAssertEqual(text("PostComposeDrafts/9/draft.json"), "old post"); XCTAssertNil(text("PostComposeDrafts/7/draft.json"))
-        XCTAssertEqual(text("PostComposeDrafts/8/draft.json"), "other member")
-        XCTAssertFalse(JoinedAccountLocalWork.move(from: 8, to: 9, root: root))
-        XCTAssertEqual(text("PostComposeDrafts/9/draft.json"), "old post"); XCTAssertEqual(text("PostComposeDrafts/8/draft.json"), "other member")
+        XCTAssertEqual(text("PostComposeDrafts/9/drafts/a.json"), "kept post"); XCTAssertEqual(text("PostComposeDrafts/9/drafts/a-7.json"), "old post")
+        XCTAssertEqual(text("PostComposeDrafts/9/drafts/earlier-7.json"), "earlier post")
+        XCTAssertNil(text("PostComposeDrafts/7/drafts/a.json")); XCTAssertNil(text("PostComposeDrafts/7/draft.json"))
+        XCTAssertEqual(text("PostComposeDrafts/8/drafts/b.json"), "other member")
+    }
+
+    func testThePostDraftOfEarlierBuildsKeepsItsPlace() throws {
+        try put("PostComposeDrafts/7/drafts/earlier.json", "old list"); try put("PostComposeDrafts/9/draft.json", "kept earlier")
+        XCTAssertTrue(JoinedAccountLocalWork.move(from: 7, to: 9, root: root))
+        XCTAssertEqual(text("PostComposeDrafts/9/draft.json"), "kept earlier"); XCTAssertNil(text("PostComposeDrafts/9/drafts/earlier.json"))
+        XCTAssertEqual(text("PostComposeDrafts/9/drafts/earlier-7.json"), "old list")
     }
 
     func testNothingToMoveAndSameAccountChangeNothing() throws {
