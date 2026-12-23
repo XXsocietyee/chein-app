@@ -287,6 +287,10 @@ extension L09ClubOfficeLive: L09EventOpsData {
         let unknown: Bool = confirming && state == .unknown
         if error is URLError { return unknown ? .notConfirmed : .network }
         guard let failure = error as? ClubGovernanceFailure else { return unknown ? .notConfirmed : .network }
+        if failure == .signedOut { return .signedOut }
+        // The coordinator kept the lock (no answer, or a refused resend that can't prove the first never arrived):
+        // 查看结果, never a refusal that would let the form start over.
+        if unknown { return .notConfirmed }
         switch failure {
         case .signedOut:
             return .signedOut

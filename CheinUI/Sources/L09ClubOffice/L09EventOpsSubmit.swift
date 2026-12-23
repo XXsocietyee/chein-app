@@ -35,6 +35,10 @@ struct L09EventOpsSubmit: Equatable {
 
     var busy: Bool { phase == .sending || phase == .checking }
 
+    /// 取消本场 is offered only before any cancel was sent: after a refused or unclear cancel the server may still be
+    /// carrying the first one out (payments closed, event not cancelled yet), so the page shows 结果待确认 and 刷新.
+    var offersCancel: Bool { phase == .idle || phase == .unavailable }
+
     /// After 未确认 the write is never sent again from this form; only 查看结果.
     var awaitsCheck: Bool { phase == .notConfirmed }
 

@@ -751,8 +751,12 @@ struct EventOpsScreen: View {
                     .transition(L09EventOpsMotion.appear)
                 } else if mode == "cancel-readback" {
                     OfficeInlineError(
-                        title: CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
-                        detail: CheinCopy(zh: "取消状态刷新失败，请重试", en: "Couldn't refresh the cancel status. Try again."),
+                        title: live != nil
+                            ? CheinCopy(zh: "结果待确认", en: "Pending confirmation")
+                            : CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
+                        detail: live != nil
+                            ? cancelFailure
+                            : CheinCopy(zh: "取消状态刷新失败，请重试", en: "Couldn't refresh the cancel status. Try again."),
                         actionTitle: CheinCopy(zh: "刷新", en: "Refresh"),
                         inset: false
                     ) {
@@ -770,12 +774,13 @@ struct EventOpsScreen: View {
                             detail: cancelFailure ?? CheinCopy(zh: "取消失败，请稍后重试", en: "Couldn't cancel. Try again shortly."),
                             inset: false
                         )
-                        if live == nil || writes.canCancel {
+                        // Prototype only: live never sends a second cancel (结果待确认 instead).
+                        if live == nil {
                             OfficeDangerButton(title: CheinCopy(zh: "重试取消本场", en: "Retry canceling this session").text(lang)) { openCancel() }
                         }
                     }
                     .padding(CheinSpace.side)
-                } else if live == nil || writes.canCancel {
+                } else if live == nil || (writes.canCancel && cancelFlow.offersCancel) {
                     OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), showsChevron: true, titleColor: CheinColor.destructive) {
                         openCancel()
                     }
@@ -1494,10 +1499,10 @@ struct EventOpsScreen: View {
         correctionOpen = hub.roster?.correctionOpen == true
         writes = hub.writes
         zoneSwitch = hub.zoneSwitch
-        // A cancel without an answer is settled by the session's own status.
-        if cancelFlow.phase == .checking || cancelFlow.awaitsCheck {
-            if cancelFlow.phase == .notConfirmed { _ = cancelFlow.beginCheck() }
-            cancelFlow.finishCheck(created: hub.cancelled, id: nil)
+        // A cancel that was sent and not seen done is settled only by the session's own status.
+        if hub.cancelled, !cancelFlow.offersCancel, !cancelFlow.busy {
+            cancelFlow = L09EventOpsSubmit()
+            cancelFailure = nil
         }
         // An edit re-read after a conflict stays open on the same series with its new version.
         let keepEditing: String? = mode == "editing" ? editingID : nil
@@ -1527,7 +1532,7 @@ struct EventOpsScreen: View {
         let sessionShown: Bool = withSession && (hub.canCheckin || hub.canManage)
         if sessionShown {
             if hub.cancelled { return "cancelled" }
-            if cancelFlow.awaitsCheck { return "cancel-readback" }
+            if !cancelFlow.offersCancel { return "cancel-readback" }
             if hub.canCheckin && hub.rosterFailed { return "roster-error" }
             return "normal"
         }
@@ -2249,7 +2254,7 @@ struct EventOpsScreen: View {
                 reportLiveWriteClosed()
                 return
             }
-            guard !cancelFlow.busy, !cancelFlow.awaitsCheck else { return }
+            guard cancelFlow.offersCancel else { return }
             // A retry keeps the reason typed before.
             cancelNote = false
             cancelOpen = true
@@ -2279,7 +2284,7 @@ struct EventOpsScreen: View {
             return
         }
         let reason: String = cancelReason.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let requestID = cancelFlow.begin() else { return }
+        guard cancelFlow.offersCancel, let requestID = cancelFlow.begin() else { return }
         office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
         Task { @MainActor in
             let result: L09EventOpsWriteResult = await live.l09EventOpsSend(
@@ -2293,11 +2298,17 @@ struct EventOpsScreen: View {
                 cancelReason = ""
                 withAnimation(CheinMotion.push) { mode = "cancelled" }
                 liveRun += 1
-            case .notConfirmed:
-                withAnimation(CheinMotion.push) { mode = "cancel-readback" }
+            case .unavailable:
+                // Nothing was sent.
+                reportLiveWriteClosed()
             default:
-                cancelFailure = resultCopy(result)
-                withAnimation(CheinMotion.push) { mode = "cancel-failed" }
+                // Refused or unclear: the first cancel may still be carried out. No second cancel; 结果待确认 and 刷新.
+                if case .refused(let message) = result, !message.isEmpty {
+                    cancelFailure = CheinCopy(zh: message, en: message)
+                } else {
+                    cancelFailure = nil
+                }
+                withAnimation(CheinMotion.push) { mode = "cancel-readback" }
             }
         }
     }

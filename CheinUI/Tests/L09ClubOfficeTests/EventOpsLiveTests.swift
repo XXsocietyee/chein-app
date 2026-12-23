@@ -214,6 +214,24 @@ private func flow() -> L09EventOpsSubmit {
     #expect(again == first)
 }
 
+@Test func eventOpsCancelIsOfferedOnlyBeforeACancelWasSent() {
+    var fresh = flow()
+    #expect(fresh.offersCancel)
+    let results: [L09EventOpsWriteResult] = [.refused(message: "本场已有退款处理中"), .conflict, .notConfirmed, .network, .signedOut]
+    for result in results {
+        var state = flow()
+        _ = state.begin()
+        #expect(!state.offersCancel)
+        state.finish(result)
+        // A refused or unclear cancel offers no second one.
+        #expect(!state.offersCancel)
+    }
+    // Nothing was sent: the row may stay.
+    _ = fresh.begin()
+    fresh.finish(.unavailable)
+    #expect(fresh.offersCancel)
+}
+
 @Test func eventOpsSubmitKeepsTheRequestAfterANetworkFailure() {
     var state = flow()
     let first = state.begin()
