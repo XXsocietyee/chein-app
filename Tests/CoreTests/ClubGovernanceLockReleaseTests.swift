@@ -81,6 +81,17 @@ import XCTest
         XCTAssertEqual(access.sent.count, 2)
     }
 
+    func testOnlyARealRefusalOrConflictIsDefinite() {
+        XCTAssertTrue(ClubGovernanceCoordinator.isDefinite(.rejected(code: 400, message: nil)))
+        XCTAssertTrue(ClubGovernanceCoordinator.isDefinite(.rejected(code: 403, message: nil)))
+        XCTAssertTrue(ClubGovernanceCoordinator.isDefinite(.conflict(message: nil)))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 408, message: nil)))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: nil)))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: nil, message: nil)))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.unknown(message: nil)))
+        XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance])
+    }
+
     func testConflictOnAnEditIsReleased() async throws {
         let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.updateSeries)
         let coordinator = coordinator(access, url)
@@ -91,7 +102,8 @@ import XCTest
     }
 
     func testNoAnswerKeepsTheLock() async throws {
-        let failures: [ClubGovernanceFailure] = [.unknown(message: nil), .rejected(code: 500, message: nil), .rejected(code: nil, message: nil), .malformed]
+        let failures: [ClubGovernanceFailure] = [.unknown(message: nil), .rejected(code: 500, message: nil), .rejected(code: nil, message: nil),
+                                                 .rejected(code: 408, message: nil), .malformed]
         for failure in failures {
             let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.createSeries)
             let coordinator = coordinator(access, url)
@@ -222,5 +234,96 @@ import XCTest
         XCTAssertEqual(settlement, .unknown)
         XCTAssertTrue(try f.store.contains(lockKey: original.lockKey))
         XCTAssertTrue(f.coordinator.isLocked(command, identity: try XCTUnwrap(f.access.identity)))
+    }
+}
+
+/// A lost create: "not found" counts only after 60 seconds, the form then sends the same `requestId`, and a refusal of
+/// that resend keeps the lock (the first one may have arrived).
+@MainActor final class ClubSeriesResendLockTests: XCTestCase {
+    private var clock = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func make(_ f: ClubSeriesOriginalResultTests.Fixture) -> (ClubGovernanceLockReleaseTests.ProductionAccess, ClubGovernanceCoordinator) {
+        let access = ClubGovernanceLockReleaseTests.ProductionAccess()
+        access.inner.storageNamespace = f.access.storageNamespace
+        access.identity = f.access.identity
+        let journal = ClubGovernanceFileIntentStore(directory: f.directory.appendingPathComponent("journal"))
+        let coordinator = ClubGovernanceCoordinator(access: access, journal: journal, seriesRequests: f.store,
+                                                    seriesResults: f.reader, now: { [unowned self] in self.clock })
+        return (access, coordinator)
+    }
+
+    private func notFound(_ f: ClubSeriesOriginalResultTests.Fixture, _ command: ClubGovernanceCommand) throws {
+        var value = f.unknown()
+        value["requestId"] = command.fields["requestId"]
+        try f.respond(value)
+    }
+
+    func testNotFoundReleasesOnlyAfterSixtySecondsAndTheResendKeepsTheRequestId() async throws {
+        let f = try ClubSeriesOriginalResultTests.Fixture()
+        addTeardownBlock { try? FileManager.default.removeItem(at: f.directory) }
+        let (access, coordinator) = make(f)
+        let command = try ClubGovernanceFixtures.command(.createSeries), identity = try XCTUnwrap(access.identity)
+        access.writeFailure = .unknown(message: nil)
+        do { _ = try await coordinator.confirm(try await coordinator.prepare(command)); XCTFail() } catch {}
+        XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+        try notFound(f, command)
+
+        clock += 10
+        let early = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(early, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+
+        clock += 55
+        let late = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(late, .absent)
+        XCTAssertFalse(coordinator.isLocked(command, identity: identity))
+
+        // The same request goes out again.
+        access.writeFailure = nil
+        _ = try await coordinator.confirm(try await coordinator.prepare(command))
+        XCTAssertEqual(access.sent.count, 2)
+        XCTAssertEqual(access.sent[0].fields["requestId"], access.sent[1].fields["requestId"])
+        XCTAssertFalse(coordinator.isLocked(command, identity: identity))
+    }
+
+    func testARefusedResendStaysLocked() async throws {
+        let f = try ClubSeriesOriginalResultTests.Fixture()
+        addTeardownBlock { try? FileManager.default.removeItem(at: f.directory) }
+        let (access, coordinator) = make(f)
+        let command = try ClubGovernanceFixtures.command(.createSeries), identity = try XCTUnwrap(access.identity)
+        access.writeFailure = .unknown(message: nil)
+        do { _ = try await coordinator.confirm(try await coordinator.prepare(command)); XCTFail() } catch {}
+        try notFound(f, command)
+        clock += 61
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .absent)
+
+        // The resend is refused (for instance 409 requestId 已用于不同系列配置): the first may have arrived.
+        for failure: ClubGovernanceFailure in [.rejected(code: 400, message: nil), .conflict(message: "requestId 已用于不同系列配置")] {
+            access.writeFailure = failure
+            do { _ = try await coordinator.confirm(try await coordinator.prepare(command)); XCTFail() } catch {}
+            XCTAssertEqual(coordinator.state, .unknown)
+            XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+            // A restarted app is locked too.
+            let restarted = ClubGovernanceCoordinator(access: access,
+                journal: ClubGovernanceFileIntentStore(directory: f.directory.appendingPathComponent("journal")),
+                seriesRequests: ClubSeriesOriginalRequestFileStore(directory: f.directory), seriesResults: f.reader)
+            XCTAssertTrue(restarted.isLocked(command, identity: identity))
+            clock += 61
+            let again = await coordinator.settleUnconfirmed(command)
+            XCTAssertEqual(again, .absent)
+        }
+    }
+
+    func testTheFirstSendIsStoredWithItsTime() async throws {
+        let f = try ClubSeriesOriginalResultTests.Fixture()
+        addTeardownBlock { try? FileManager.default.removeItem(at: f.directory) }
+        let (access, coordinator) = make(f)
+        let command = try ClubGovernanceFixtures.command(.createSeries)
+        access.writeFailure = .unknown(message: nil)
+        do { _ = try await coordinator.confirm(try await coordinator.prepare(command)); XCTFail() } catch {}
+        let key = "\(access.journalRealm)|701|createSeries|clubId=81&topicId=91"
+        let original = try XCTUnwrap(f.store.read(lockKey: key, realm: access.journalRealm, accountID: 701))
+        XCTAssertEqual(original.sentAtEpochMs, 1_800_000_000_000)
     }
 }

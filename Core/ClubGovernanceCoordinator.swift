@@ -57,23 +57,35 @@ public enum ClubGovernanceSettlement: Equatable {
     private var generation: UInt64 = 0
     private var busy = false
     private var locked: Set<String> = []
+    private let now: () -> Date
     public private(set) var state: ClubGovernanceWriteState = .idle
-    /// Writes whose lock a definite answer releases (an accepted receipt, a 4xx refusal, a 409). The server makes a
-    /// repeat harmless for these: a repeated create `requestId` returns the same series or 409, and an edit or a mark
-    /// carries `expectedVersion`. Every other operation, money included, keeps its lock as before.
-    public static let releasableOperations: Set<ClubGovernanceMutation> = [.createSeries, .updateSeries, .correctAttendance]
-    /// A definite answer from the server: a refusal (400–499) or a conflict (409).
+    /// Writes whose lock a definite answer releases. Default: never released. An operation opts in with one line here
+    /// once its server makes a repeat harmless (a repeated `requestId` returns the same result or 409, or the body
+    /// carries `expectedVersion`). Cancel and every money write stay out: their server can refuse a retry while the
+    /// first request is still being carried out.
+    public static let releasableOperations: Set<ClubGovernanceMutation> = [
+        .createSeries,
+        .updateSeries,
+        .correctAttendance,
+    ]
+    /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409).
     static func isDefinite(_ failure: ClubGovernanceFailure) -> Bool {
         switch failure {
-        case .rejected(let code, _): return (400..<500).contains(code ?? 0)
+        case .rejected(let code, _): guard let code, code != 408 else { return false }; return (400..<500).contains(code)
         case .conflict: return true
         default: return false
         }
     }
+    /// "Not found" for an unconfirmed create counts only once the first send is this old; until then it can arrive.
+    public static let absentAfter: TimeInterval = 60
+    /// Marks a create `requestId` that is being sent again after "not found": a refusal of a resend can't prove the
+    /// first one never arrived (the server checks permission, leader and capacity before it looks up `requestId`).
+    private static func resendMark(_ lock: String) -> String { lock + "|resend" }
     public init(access: any ClubGovernanceAccess, journal: (any ClubGovernanceIntentStoring)? = nil,
                 roleAssignment: ClubRoleAssignmentRecovery? = nil, roleRevocation: ClubRoleRevocationRecovery? = nil,
                 seriesRequests: (any ClubSeriesOriginalRequestStoring)? = nil,
-                seriesResults: ClubSeriesOriginalResultReader? = nil) {
+                seriesResults: ClubSeriesOriginalResultReader? = nil, now: @escaping () -> Date = Date.init) {
+        self.now = now
         self.access = access; self.journal = journal
         self.roleAssignment = roleAssignment; self.roleRevocation = roleRevocation
         self.seriesRequests = seriesRequests; self.seriesResults = seriesResults
@@ -148,13 +160,20 @@ public enum ClubGovernanceSettlement: Equatable {
     }
     /// Drops a lock: the journal first, then the series original, then memory. A failed removal keeps the lock
     /// (the journal or the original still answers `isLocked`).
-    private func release(_ lock: String, operation: ClubGovernanceMutation) -> Bool {
+    /// `lock` is the key that was reserved (the review's realm and account), never one rebuilt from the session.
+    /// `keepResendMark`: a create released after "not found" is sent again with the same `requestId`.
+    private func release(_ lock: String, operation: ClubGovernanceMutation, keepResendMark: Bool = false) -> Bool {
         guard Self.releasableOperations.contains(operation) else { return false }
         do {
             try journal?.release(lock)
             if operation == .createSeries { try seriesRequests?.release(lockKey: lock) }
+            if !keepResendMark, try journal?.contains(Self.resendMark(lock)) == true { try journal?.release(Self.resendMark(lock)) }
         } catch { return false }
         locked.remove(lock); return true
+    }
+    /// True when this send is the first one of its request. Unreadable: not first (the lock stays).
+    private func isFirstSend(_ lock: String) -> Bool {
+        do { return try journal?.contains(Self.resendMark(lock)) != true } catch { return false }
     }
     /// 查看结果 for an unconfirmed create, edit or mark. A create reads its original result; an edit reads the
     /// series, a mark the roster. A clear answer releases the lock; anything else keeps it. Nothing is sent.
@@ -167,11 +186,22 @@ public enum ClubGovernanceSettlement: Equatable {
         switch command.operation {
         case .createSeries:
             let scope = ClubGovernanceScope(clubID: command.scope.clubID, topicID: command.scope.topicID)
-            guard let result = try? await readOriginalSeriesResult(scope: scope, identity: identity, check: {}) else { return .unknown }
+            guard let original = try? seriesRequests?.read(lockKey: lock, realm: realm, accountID: accountID),
+                  let result = try? await readOriginalSeriesResult(scope: scope, identity: identity, check: {}) else { return .unknown }
             switch result {
-            case .applied: outcome = .applied
-            case .unknown: outcome = .absent
-            case .legacyUnknown: return .unknown
+            case .applied:
+                outcome = .applied
+            case .unknown:
+                // Not found counts only when the first send is old enough that it can't still arrive.
+                guard let sent = original.sentAtEpochMs,
+                      now().timeIntervalSince1970 * 1000 - Double(sent) > Self.absentAfter * 1000 else { return .unknown }
+                // The form sends the same requestId again; that resend's refusal must not release.
+                do {
+                    if try journal?.contains(Self.resendMark(lock)) != true { try await journal?.reserve(Self.resendMark(lock)) }
+                } catch { return .unknown }
+                outcome = .absent
+            case .legacyUnknown:
+                return .unknown
             }
         case .updateSeries:
             guard let snapshot = try? await access.read(.seriesDetail, scope: command.scope, options: [:]),
@@ -188,7 +218,7 @@ public enum ClubGovernanceSettlement: Equatable {
         }
         guard access.identity == identity, access.journalRealm == realm, access.storageNamespace == namespace,
               access.authorizationGeneration == authorization, !busy, !Task.isCancelled,
-              release(lock, operation: command.operation) else { return .unknown }
+              release(lock, operation: command.operation, keepResendMark: outcome == .absent) else { return .unknown }
         return outcome
     }
     public func canDispatch(_ command: ClubGovernanceCommand) -> Bool {
@@ -299,7 +329,7 @@ public enum ClubGovernanceSettlement: Equatable {
             do {
                 if pending.command.operation == .createSeries, let seriesRequests {
                     try seriesRequests.reserve(.init(realm: pending.journalRealm, accountID: accountID,
-                        lockKey: lock, command: pending.command))
+                        lockKey: lock, command: pending.command, sentAt: now()))
                 }
                 try await journal.reserve(lock)
             }
@@ -310,6 +340,8 @@ public enum ClubGovernanceSettlement: Equatable {
                   access.storageNamespace == pending.storageNamespace, access.authorizationGeneration == pending.authorizationGeneration,
                   access.canDispatch(pending.command), !Task.isCancelled else { review = nil; state = .rejected; throw ClubGovernanceFailure.staleReview }
         }
+        // A refusal releases only when it answers the first send of this request.
+        let firstSend = isFirstSend(lock)
         locked.insert(lock); review = nil; state = .submitting
         do {
             func check() throws {
@@ -328,7 +360,7 @@ public enum ClubGovernanceSettlement: Equatable {
             if !access.allowsOfflineWrites {
                 // A definite refusal or conflict releases these three; no answer, a changed account or a cancelled
                 // task keeps the lock.
-                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure),
+                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure), firstSend,
                    Self.releasableOperations.contains(pending.command.operation),
                    access.identity == pending.identity, access.storageNamespace == pending.storageNamespace,
                    access.authorizationGeneration == pending.authorizationGeneration, !Task.isCancelled,

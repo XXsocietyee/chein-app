@@ -8,12 +8,15 @@ public struct ClubSeriesOriginalRequest: Codable, Equatable {
     public let accountID: Int
     public let lockKey: String
     public let fields: [String: ClubGovernanceValue]
-    public init(realm: String, accountID: Int, lockKey: String, command: ClubGovernanceCommand) throws {
+    /// When this request was reserved, just before it was sent (epoch ms). nil for originals kept before it was stored.
+    public let sentAtEpochMs: Int?
+    public init(realm: String, accountID: Int, lockKey: String, command: ClubGovernanceCommand, sentAt: Date? = nil) throws {
         guard command.operation == .createSeries, !realm.isEmpty, accountID > 0, !lockKey.isEmpty else {
             throw ClubGovernanceFailure.invalidRequest
         }
         version = 1; self.realm = realm; self.accountID = accountID
         self.lockKey = lockKey; fields = command.fields
+        sentAtEpochMs = sentAt.map { Int(($0.timeIntervalSince1970 * 1000).rounded()) }
     }
     fileprivate func validate(key: String, realm: String, accountID: Int) throws {
         guard version == 1, self.realm == realm, self.accountID == accountID, lockKey == key,
