@@ -26,6 +26,13 @@ Friends, channel management in the Discord style (roles, categories, webhooks), 
 ## Decided already, not a fault
 No passes for sale on iOS; no AI in 1.0 (its entries go in `feature/no-ai-v1-1223`); the photo check at stops is off; US players see the in-app support page and no phone number; US payments only through Apple; the owner's three games are embedded unchanged; hearts and unread marks are white with a black number; a disabled button is the whole button at 38 %; the same solution for a danger button everywhere; the tab bar stays on the 25 pushed pages of rule R2.
 
+## Points found by review on 12-23, by area
+- **messages:** 进入频道 opens the old club chat: `L08Clubs/L08DtKit.swift:53`, `L08Clubs/ClubDetail.swift:191` (ui-2's module: work out the right call and list it under Shared entries), and a club without a chat yet on the channel tab: `U3ChannelLivePage.swift:315` (yours). It has to find the club's conversation and open the approved page `channel-chat` with `conversation`; a club without a chat gets an honest state. `post-detail` can show 社区暂未开放: prove that a live player never lands there, or take the way in out.
+- **discover:** `square` can show 社区暂未开放: the same. `impact-memory` opens the old screen by an earlier decision of the owner; that is being confirmed, so change nothing there and mark the row "waits for the owner".
+- **topics:** 自助开玩暂未开放 (`Topics.swift:740`) depends on a server switch: when the read says it is closed, the button must not be offered; if the read does not say it, list it as a server condition.
+- **sign-up and passes:** `official-detail`: 官方活动 in the passport opens the old event page and the old task list (`App/PlayerGapViews.swift:254`): find the native page and the call; the file is outside your modules, so give the change under Shared entries. `market-pass` can show 通行证暂未开放: prove that no live player gets there, or take the way in out.
+- **orders and wallet:** the WeChat icon on withdraw-apply and withdraw-history is almost invisible (picture of 20). `coupon-detail` and `invoice-list` can show 暂未开放: prove that no live player gets there, or take the way in out.
+
 ## Rules
 - `cheinSheetBody()` works only inside `cheinPresentation`, `CheinSheetHost` or `cheinSheet`. `cheinPushedPage` = true means the system back is already in the bar. CheinUI targets use Swift 5 mode, iOS 17, and never import Core types.
 - Before you change a sentence, search the old one in `proto/pages` of `proto/studio-1221` and, word for word, in `Tests` and `CheinUI/Tests`. Tests are updated, never loosened. New host states go into the module's `host-states.txt`.
