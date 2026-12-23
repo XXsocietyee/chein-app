@@ -22,7 +22,7 @@ public enum L01Frame {
         CheinPageSpec(id: "impact-memory", title: "老城记忆", states: ["normal", "mine-empty", "loading", "error"]),
         CheinPageSpec(id: "safety-share", title: "夜行安全", states: ["normal", "sharing", "no-contacts"]),
         CheinPageSpec(id: "privacy-nearby", title: "附近可见", states: ["normal", "visible", "signed-out"]),
-        CheinPageSpec(id: "widgets-gallery", title: "小组件", states: ["normal", "dawn", "dusk", "night", "clear", "tinted", "annotated"])
+        CheinPageSpec(id: "widgets-gallery", title: "小组件", states: ["normal", "empty", "widget-howto"])
     ]
 
     public static let rootIDs: Set<String> = ["home", "roam", "clubs", "post-feed", "template", "me", "channel"]
@@ -145,8 +145,8 @@ struct L01Screen: View {
             }
         case "safety-share": SafetySharePage(state: state)
         case "privacy-nearby": PrivacyNearbyPage(state: state)
-        // The in-app gallery is gone: old links open 设置 with the 添加小组件 sheet.
-        case "widgets-gallery": CheinRoutedPage(id: "settings", state: "widget-howto")
+        // u3 12-22: previews of the widgets that ship, and 添加小组件 (U3WidgetsGallery.swift).
+        case "widgets-gallery": U3WidgetsGalleryPage(state: state)
         default: L01LinkedPage(id: id)
         }
     }

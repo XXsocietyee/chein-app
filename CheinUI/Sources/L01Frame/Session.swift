@@ -50,8 +50,6 @@ enum L01Sheet: Identifiable, Equatable {
     case account(String)
     case playerCode
     case shareProfile
-    case widgetEdit
-    case standby
     case server
     case invite
     case userBg
@@ -65,8 +63,6 @@ enum L01Sheet: Identifiable, Equatable {
         case .account(let key): "account-\(key)"
         case .playerCode: "player-code"
         case .shareProfile: "share-profile"
-        case .widgetEdit: "wg-edit"
-        case .standby: "standby"
         case .server: "dc-server"
         case .invite: "dc-invite"
         case .userBg: "user-bg"
@@ -201,16 +197,6 @@ final class L01Session: ObservableObject {
     @Published var memoryID: String?
     @Published var creditAnonymous = false
     @Published var withdrawn = false
-    @Published var widgetSky = "day"
-    @Published var widgetLook = "default"
-    @Published var widgetNotes = false
-    @Published var interested = false
-    @Published var widgetRoaming = false
-    @Published var removedWidgets: Set<String> = []
-    @Published var jiggling = false
-    @Published var widgetEditKey = "city"
-    @Published var lockRect = 0
-    @Published var standbyNight = true
     private var preview = false
     @Published var booted = false
     private var undoToken = UUID()
@@ -295,17 +281,6 @@ final class L01Session: ObservableObject {
             #else
             break
             #endif
-        case "widgets-gallery":
-            switch state {
-            case "dawn", "dusk", "night": widgetSky = state
-            case "clear", "tinted": widgetLook = state
-            case "annotated": widgetNotes = true
-            case "normal":
-                widgetSky = "day"
-                widgetLook = "default"
-                widgetNotes = false
-            default: break
-            }
         case "onb-account" where preview:
             let key = state == "normal" ? "save" : String(state.dropFirst(5))
             sheet = .account(key)
@@ -694,16 +669,6 @@ final class L01Session: ObservableObject {
         // F10: the sheet has no real share target or link; outside previews say so instead of a fake success.
         toast(CheinData.samplesAllowed ? copies[index] : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"))
         sheet = nil
-    }
-
-    func removeWidget(_ key: String) {
-        removedWidgets.insert(key)
-        removedWidgets = removedWidgets
-        jiggling = false
-        offerUndo(CheinCopy(zh: "已移除 · 轻点空位可重新添加", en: "Removed. Tap the empty slot to add it back")) { [weak self] in
-            self?.removedWidgets.remove(key)
-            self?.removedWidgets = self?.removedWidgets ?? []
-        }
     }
 
     func postMoreMenu() -> L01Menu {

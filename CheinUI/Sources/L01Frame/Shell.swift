@@ -206,8 +206,6 @@ struct L01ShellBody: View {
         let id = session.currentID
         if id == "privacy-nearby" || id == "safety-share" || (id == "roam" && session.roamTab == 1) {
             CheinColor.settingsGround.ignoresSafeArea()
-        } else if id == "widgets-gallery" {
-            widgetWash.ignoresSafeArea()
         } else if id == "me" || id == "post-feed" {
             ZStack {
                 CheinColor.ground
@@ -228,20 +226,6 @@ struct L01ShellBody: View {
             .ignoresSafeArea()
         } else {
             CheinColor.ground.ignoresSafeArea()
-        }
-    }
-
-    private var widgetWash: some View {
-        let tint: Color
-        switch session.widgetSky {
-        case "dawn": tint = CheinColor.warning
-        case "dusk": tint = CheinColor.sealInk
-        case "night": tint = CheinColor.accent
-        default: tint = CheinColor.accent
-        }
-        return ZStack {
-            CheinColor.ground
-            tint.opacity(session.widgetLook == "tinted" ? 0.45 : 0.22)
         }
     }
 
@@ -566,10 +550,10 @@ struct L01ShellBody: View {
         .transition(.move(edge: .bottom))
     }
 
-    /// invite / userBg / widgetEdit hold long content or a form: D. The rest are short cards: C.
+    /// invite / userBg hold long content or a form: D. The rest are short cards: C.
     private func sheetKind(_ sheet: L01Sheet) -> CheinPresentationKind {
         switch sheet {
-        case .invite, .userBg, .widgetEdit: .tall
+        case .invite, .userBg: .tall
         default: .medium
         }
     }
@@ -616,8 +600,6 @@ struct L01ShellBody: View {
                 case .account: EmptyView()
                 case .playerCode: playerCodeSheet
                 case .shareProfile: shareProfileSheet
-                case .widgetEdit: WidgetEditSheet()
-                case .standby: StandbySheet()
                 case .server: ServerInfoSheet()
                 case .invite: InviteSheet()
                 case .userBg: userBgSheet
