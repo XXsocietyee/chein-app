@@ -340,7 +340,7 @@ public struct L15SettingsPassport: Sendable, Equatable {
     // AI 对话记录
     /// A new source for one visit to the sheet.
     func settingsChats() -> L15SettingsChatSource
-    /// Asks the server whether this account has records, and keeps the answer for `settingsChatsLast`.
+    /// Whether this account has records. The app decides if the server is asked or the last answer is enough.
     func settingsChatsAnswer() async -> L15SettingsChatAnswer
     /// The last answer this phone has for this account; nil without one.
     var settingsChatsLast: Bool? { get }

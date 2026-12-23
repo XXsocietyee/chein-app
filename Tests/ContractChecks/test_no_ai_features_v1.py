@@ -105,13 +105,15 @@ class NoAIFeaturesV1(unittest.TestCase):
         self.assertIn(".onChange(of: deck.layers.isEmpty)", page)
         # The last answer is a yes/no and goes with the account.
         cleared = code("App/DeletedAccountLocalData.swift").split("func clearCaches", 1)[1].split("func remove", 1)[0]
-        self.assertIn("NPCChatRecordsAnswer(defaults: defaults).removeAll()", cleared)
+        self.assertIn("NPCChatRecordsAsks.shared.reset(NPCChatRecordsAnswer(defaults: defaults))", cleared)
         sheet = page.split("struct AIHistorySheet", 1)[1].split("enum GovTone", 1)[0]
         self.assertIn("L15SettingsChatModel(source: L15SettingsSource.data?.settingsChats()", sheet)
         live = code("App/CheinDataL15ChatsLive.swift")
         self.assertIn("makeNPCChatDataReadCoordinator()", live)
         self.assertRegex(live, r"case \.deleted:\n[^\n]*Self\.save\(false, session\)[^\n]*\n\s+return \.cleared\n")
         self.assertEqual(live.count("return .cleared"), 1)
+        # Settings asks the export address only through the rule in Core.
+        self.assertIn("NPCChatRecordsAsks.shared.hasRecords(", live.split("func answer()", 1)[1].split("static func last", 1)[0])
         for source in (page, live, code("CheinUI/Sources/L15Account/L15SettingsChats.swift")):
             self.assertNotIn("aiFeaturesEnabled", source)
 

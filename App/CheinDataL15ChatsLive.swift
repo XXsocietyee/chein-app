@@ -31,15 +31,21 @@ import L15Account
         return .loaded(records, retentionDays: data.retentionDays)
     }
 
-    /// The export address has no page or limit, so this reads the export; only yes or no is kept, the texts go at once.
+    /// For the row in Settings. `NPCChatRecordsAsks` decides whether the server is asked at all: the export address has no
+    /// page or limit and logs each call. Only yes or no is kept, the texts go at once.
     func answer() async -> L15SettingsChatAnswer {
-        let read = await chatRecords()
-        coordinator?.invalidate()
-        coordinator = nil
-        switch read {
-        case .loaded(let records, _): return records.isEmpty ? .noRecords : .records
-        case .failed: return mayRead ? .failed : .unavailable
+        guard let session, let account = session.account, let namespace = session.storageScope?.service else { return .unavailable }
+        mayRead = true
+        let known = await NPCChatRecordsAsks.shared.hasRecords(NPCChatRecordsAnswer(defaults: .standard),
+                                                               namespace: namespace, accountID: account.id) {
+            let read = await self.chatRecords()
+            self.coordinator?.invalidate()
+            self.coordinator = nil
+            guard case .loaded(let records, _) = read else { return nil }
+            return !records.isEmpty
         }
+        guard let known else { return mayRead ? .failed : .unavailable }
+        return known ? .records : .noRecords
     }
 
     static func last(_ session: AppSession) -> Bool? {
@@ -50,7 +56,7 @@ import L15Account
     /// Removed at sign-out and account deletion (`DeletedAccountLocalData.clearCaches`).
     private static func save(_ hasRecords: Bool, _ session: AppSession) {
         guard let account = session.account, let namespace = session.storageScope?.service else { return }
-        NPCChatRecordsAnswer(defaults: .standard).save(hasRecords, namespace: namespace, accountID: account.id)
+        NPCChatRecordsAsks.shared.record(hasRecords, in: NPCChatRecordsAnswer(defaults: .standard), namespace: namespace, accountID: account.id)
     }
 
     func chatCopy() -> Bool {
