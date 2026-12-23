@@ -375,6 +375,7 @@ public struct StoryPageView: View {
     private func connect(_ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
         guard let reach = page.reach else { return }
         let model = model
+        reach.clearTop = layout.fadeTop
         reach.telling = {
             guard let id = doing, told.contains(id), let stop = Self.stop(id, in: chapter) else { return [] }
             return StoryArrival.spoken(page.stop(stop).lines)

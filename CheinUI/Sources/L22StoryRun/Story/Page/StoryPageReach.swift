@@ -11,13 +11,15 @@ public final class StoryPageReach {
     var telling: () -> [String] = { [] }
     var mark: @MainActor (Int) async -> CGRect? = { _ in nil }
     var die: () -> CGRect? = { nil }
+    /// 上面那两排淡完的那条线：再往上的字看不清，不拿去变成题。
+    var clearTop = 0.0
 
     public nonisolated init() {}
 
-    /// 这一站自己的那几句话，一个字一个框，给题目「字变成题」用；没有话就是空的，不拿别的正文顶替。`top`、`bottom` 是还算露着的范围。
-    public func glyphs(look: Look, scale: Double = 1, top: Double, bottom: Double) -> [QZGlyph] {
+    /// 这一站自己的那几句话，一个字一个框，给题目「字变成题」用；没有话就是空的，不拿别的正文顶替。`top`、`bottom` 是还算露着的范围，`top` 至少到顶上淡完的那条线。
+    public func glyphs(look: Look, scale: Double = 1, top: Double = 0, bottom: Double) -> [QZGlyph] {
         let lines = telling()
-        return QZGlyph.collect(lines, size: StoryTextMetrics(look: look, pal: .standard).size * scale, top: top, bottom: bottom) { [locator] p, i in
+        return QZGlyph.collect(lines, size: StoryTextMetrics(look: look, pal: .standard).size * scale, top: max(top, clearTop), bottom: bottom) { [locator] p, i in
             locator.frame(ofCharacterAt: i, in: lines[p]).map { QZRect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) }
         }
     }
