@@ -755,11 +755,7 @@ struct EventOpsScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             OfficeSection(CheinCopy(zh: "本场管理", en: "Session management"))
             OfficeCard {
-                OfficeLine(title: CheinCopy(zh: "主持小费", en: "Host tip").text(lang), value: CheinCopy(zh: "暂不可开通", en: "Can't be enabled yet").text(lang), showsChevron: true) {
-                    office.report(CheinCopy(zh: "主持小费暂不可开通", en: "Host tips can't be enabled yet"), .warning)
-                }
-                Divider()
-                    .padding(.leading, CheinSpace.side)
+                // No 主持小费 row: a feature that is closed has no entry (owner, 12-23).
                 if mode == "cancelled" {
                     OfficeLine(
                         title: CheinCopy(zh: "本场已取消", en: "This session canceled").text(lang),
