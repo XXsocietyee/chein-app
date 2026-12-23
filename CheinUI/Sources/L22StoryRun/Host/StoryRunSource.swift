@@ -43,7 +43,9 @@ public struct StoryRunQuestion {
 
 /// 主题和走站此刻的样子。
 public struct StoryRunPage {
-    public var title: String, subtitle: String, kicker: String, cover: URL?, facts: [StoryFact], firstStop: StoryFirstStop?
+    public var title: String, subtitle: String, kicker: String, facts: [StoryFact], firstStop: StoryFirstStop?
+    /// 出发前宠物说的话，`{pet}` 换成它的名字。没有就不出「先听它说两句」。
+    public var greeting: CheinCopy?
     /// 每章一张，第一章标题那一屏用；没有就只有字。
     public var chapterImages: [URL], summary: String
     /// 只有正文、图、站。没走的那条分支（HIDDEN）不放进来；正文块的 id 用 `StoryWeave.blockID(chapter:key:)`。
@@ -60,10 +62,10 @@ public struct StoryRunPage {
     /// 背包、线索、提示这些现有接口读到的东西：拿到东西的提示、盖印飞进背包都看它。游玩菜单里的七张卡用 `StoryToolsSheet`。
     public var tools: StoryToolsRead?
 
-    public init(title: String, subtitle: String = "", kicker: String = "", cover: URL? = nil, facts: [StoryFact] = [], firstStop: StoryFirstStop? = nil,
+    public init(title: String, subtitle: String = "", kicker: String = "", facts: [StoryFact] = [], firstStop: StoryFirstStop? = nil, greeting: CheinCopy? = nil,
                 chapterImages: [URL] = [], summary: String = "", chapters: [StoryChapter], ending: StoryEnding? = nil, said: StorySaid? = nil, sideSaid: StorySaid? = nil,
                 isFinished: Bool = false, account: String? = nil, run: String? = nil, card: StoryCardExtras = StoryCardExtras(), tools: StoryToolsRead? = nil) {
-        self.title = title; self.subtitle = subtitle; self.kicker = kicker; self.cover = cover; self.facts = facts; self.firstStop = firstStop
+        self.title = title; self.subtitle = subtitle; self.kicker = kicker; self.facts = facts; self.firstStop = firstStop; self.greeting = greeting
         self.chapterImages = chapterImages; self.summary = summary; self.chapters = chapters; self.ending = ending; self.said = said; self.sideSaid = sideSaid
         self.isFinished = isFinished; self.account = account; self.run = run; self.card = card; self.tools = tools
     }
@@ -72,10 +74,10 @@ public struct StoryRunPage {
 /// 总入口做不了、要 App 接的几件事。
 public struct StoryRunActions {
     public var leave: () -> Void, menu: () -> Void, map: (Int) -> Void, notice: (CheinCopy) -> Void
-    /// 出发页上「给朋友看看」、结局后「再走一次」、纪念卡存下来。不给就没有那个按钮。
-    public var greet: (() -> Void)?, again: (() -> Void)?, record: (() -> Void)?
+    /// 结局后「再走一次」、纪念卡存下来。不给就没有那个按钮。
+    public var again: (() -> Void)?, record: (() -> Void)?
     public init(leave: @escaping () -> Void, menu: @escaping () -> Void = {}, map: @escaping (Int) -> Void = { _ in }, notice: @escaping (CheinCopy) -> Void = { _ in },
-                greet: (() -> Void)? = nil, again: (() -> Void)? = nil, record: (() -> Void)? = nil) {
-        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.greet = greet; self.again = again; self.record = record
+                again: (() -> Void)? = nil, record: (() -> Void)? = nil) {
+        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.again = again; self.record = record
     }
 }

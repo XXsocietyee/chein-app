@@ -94,9 +94,8 @@ public struct StoryRunView: View {
             StoryHostLoading(failed: store.failure != nil, pets: pets, pet: pet, skin: skin, reduced: reduced) { Task { await reload(); host.loaded(store.snapshot) } }
                 .background { backdrop(BackdropPlace()) }
         case .front:
-            StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: page.cover, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
-                           firstStop: page.firstStop, pet: pet, onGreet: actions.greet, onStart: begin, onResume: begin)
-                .background { backdrop(BackdropPlace()) }
+            StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: nil, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
+                           firstStop: page.firstStop, pet: pet, greeting: page.greeting, onStart: begin, onResume: begin)
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
         case .opening: duel(.start).background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
         case .gate:

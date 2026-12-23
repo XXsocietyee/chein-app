@@ -22,7 +22,7 @@ import SwiftUI
         server = LocalRunServer(config, dice: dice)
         self.pet = pet
         page = StoryRunPage(title: StorySample.title, subtitle: StorySample.subtitle, kicker: "城市剧情", facts: [StoryFact(.minutes, 90), StoryFact(.stops, 8)],
-                            firstStop: StoryFirstStop(name: "没有签的那一件"), chapters: StorySample.chapters(pet), ending: StorySample.plainEnding(pet),
+                            firstStop: StoryFirstStop(name: "没有签的那一件"), greeting: CheinCopy(zh: "我叫{pet}。路我熟，就是偶尔会走丢。", en: "I'm {pet}. I know the way. Mostly."), chapters: StorySample.chapters(pet), ending: StorySample.plainEnding(pet),
                             said: StorySample.said, account: "样例", run: UUID().uuidString)
     }
 
