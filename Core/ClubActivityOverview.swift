@@ -68,8 +68,13 @@ public struct ClubActivityRow: Equatable, Identifiable {
     public let signups: Double?
     public let stations: Double?
     public let mileageKM: Double?
+    /// The event's own zone (IANA, `timezone` or the present `timeZone`) and its UTC start (`startAt`), when sent.
+    public let timeZone: String?
+    public let startAt: String?
     init(value: ClubGovernanceValue, id: Int, now: Date) {
         self.id = id
+        timeZone = Self.text(value["timezone"]) ?? Self.text(value["timeZone"])
+        startAt = Self.text(value["startAt"])
         name = Self.text(value["name"]); cover = Self.text(value["imgUrl"]); address = Self.text(value["addressName"])
         sourceStart = Self.text(value["startDate"]); start = ClubActivitySourceTime.date(sourceStart)
         dateOnly = sourceStart?.range(of: #"^\d{4}[-/]\d{1,2}[-/]\d{1,2}$"#, options: .regularExpression) != nil

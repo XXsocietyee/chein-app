@@ -18,6 +18,23 @@ import Testing
     #expect(visitors?.label.zh == "12 人来过")
 }
 
+/// HTML `.plc-fcs i`: a disc without a picture shows the first letter of the name; a picture wins when there is one.
+@Test func visitorsDiscWithoutPictureShowsTheFirstLetter() throws {
+    let letters = try #require(PlaceCardVisitors(faces: [], total: 12, names: ["柚子", "周", " ", "nan", "陈", "李", "王"]))
+    #expect(letters.discs.count == 5)
+    #expect(letters.discs.map(\.letter) == ["柚", "周", "N", "陈", "李"])
+    #expect(letters.discs.allSatisfy { $0.picture == nil })
+    let url = try #require(URL(string: "https://example.invalid/1.jpg"))
+    let mixed = try #require(PlaceCardVisitors(faces: [url], total: 3, names: ["周", "南"]))
+    #expect(mixed.discs == [.init(picture: url, letter: "周"), .init(picture: nil, letter: "南")])
+    // The live read sends pictures only: one disc per picture, no letter.
+    let live = try #require(PlaceCardVisitors(faces: [url], total: 3))
+    #expect(live.discs == [.init(picture: url, letter: nil)])
+    #if DEBUG
+    #expect(PlaceCardVisitorsSamples.twelve?.discs.map(\.letter) == ["柚", "周", "南", "陈"])
+    #endif
+}
+
 @Test func visitorsNeedARoamSourceID() {
     let base = ["name": "步高里牌楼", "lat": "31.2101", "lng": "121.4595"]
     #expect(PlaceCardPlace(params: base)?.roamID == nil)

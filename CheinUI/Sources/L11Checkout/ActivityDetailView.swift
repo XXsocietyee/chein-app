@@ -10,6 +10,7 @@ struct ActivityDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reloading = false
     @State private var peopleOpen = false
+    @Environment(\.l11LiveMenu) private var liveMenu
 
     private var state: String { store.activityState }
     private var activity: L11Activity { store.activity }
@@ -93,9 +94,15 @@ struct ActivityDetailView: View {
                     store.toast(pair("已收藏活动", "Event saved"))
                 }
                 L11GlassIcon(systemImage: "ellipsis", label: pair("更多", "More")) {
-                    store.dialog = .more
-                    store.pulse(.light)
+                    // CheinHost `menu` picture (`L11ShareSample`): the live menu opens from this same ⋯.
+                    if let liveMenu {
+                        liveMenu.tool.wrappedValue = .menu
+                    } else {
+                        store.dialog = .more
+                        store.pulse(.light)
+                    }
                 }
+                .modifier(L11LiveMenuAnchor())
             }
         }
     }

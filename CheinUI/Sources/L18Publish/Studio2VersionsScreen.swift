@@ -63,6 +63,7 @@ struct Studio2VersionsScreen: View {
             }
             .sensoryFeedback(.success, trigger: restoredTick)
             .sensoryFeedback(.selection, trigger: store.selectedID)
+            .l18CloseWhenFirst { leave() }
             .accessibilityIdentifier("studio2-versions")
     }
 

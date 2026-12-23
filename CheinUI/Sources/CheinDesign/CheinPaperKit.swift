@@ -478,5 +478,6 @@ public struct CheinPaperPillStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(CheinPaper.ink.opacity(configuration.isPressed ? 0.14 : 0.08), in: Capsule())
             .contentShape(Capsule())
+            .modifier(CheinDisabledLook())
     }
 }

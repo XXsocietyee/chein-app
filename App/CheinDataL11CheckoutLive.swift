@@ -154,7 +154,8 @@ final class L11CheckoutLive: L11CheckoutData {
                     when: dateRange(ticket.startTime, ticket.endTime, locale: locale),
                     closed: ticket.registrationClosed(at: now))
             },
-            action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen))
+            action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
+            topicID: summary.linkedTopicID.map { String($0) })
     }
 
     static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {

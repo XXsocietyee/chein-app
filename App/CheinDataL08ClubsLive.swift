@@ -374,7 +374,7 @@ final class L08ClubsLive: L08ClubsData {
                              orienteering: row.category == .orientation,
                              signups: row.signups.flatMap { (value: Double) -> Int? in value.isFinite ? Int(value) : nil },
                              stations: row.stations.flatMap { (value: Double) -> Int? in value.isFinite ? Int(value) : nil },
-                             kilometres: row.mileageKM)
+                             kilometres: row.mileageKM, timeZone: row.timeZone, startAt: row.startAt)
             }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {

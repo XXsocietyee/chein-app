@@ -58,8 +58,7 @@ private func roles(_ p: CheinPalette) -> [Ink] {
      Ink(name: "separator", color: p.separator), Ink(name: "accent", color: p.accent),
      Ink(name: "success", color: p.success), Ink(name: "warning", color: p.warning),
      Ink(name: "primaryFill", color: p.primaryFill), Ink(name: "primaryText", color: p.primaryText),
-     Ink(name: "secondaryButton", color: p.secondaryButton), Ink(name: "disabledFill", color: p.disabledFill),
-     Ink(name: "disabledText", color: p.disabledText), Ink(name: "systemFill", color: p.systemFill),
+     Ink(name: "secondaryButton", color: p.secondaryButton), Ink(name: "systemFill", color: p.systemFill),
      Ink(name: "systemFillStrong", color: p.systemFillStrong), Ink(name: "glass", color: p.glass),
      Ink(name: "seal", color: p.seal), Ink(name: "fieldFocus", color: p.fieldFocus), Ink(name: "switchOn", color: p.switchOn)]
 }
@@ -82,10 +81,4 @@ func everyRoleButRedIsNeutral(_ palette: CheinPalette) {
 @Test func switchTrackShowsTheKnob() {
     #expect(contrast(.white, CheinPalette.player.switchOn) >= 3)
     #expect(contrast(.white, CheinPalette.merchant.switchOn) >= 3)
-}
-
-/// Disabled text is exempt from the minimum (WCAG 1.4.3); it is only listed here.
-@Test func disabledTextStaysAsItWas() {
-    #expect(contrast(CheinPalette.player.disabledText, CheinPalette.player.disabledFill) < 4.5)
-    #expect(contrast(CheinPalette.merchant.disabledText, CheinPalette.merchant.disabledFill) < 4.5)
 }

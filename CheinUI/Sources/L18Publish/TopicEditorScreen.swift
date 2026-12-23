@@ -436,16 +436,7 @@ struct TopicEditorScreen: View {
             }
         }
         if !kitForm && !L18EditorShell.states.contains(live) {
-        ToolbarItem(placement: .confirmationAction) {
-            if busy == "draft" {
-                ProgressView()
-            } else {
-                Button(action: finishEditing) {
-                    L18ConfirmLabel(copy: c("完成", "Done"))
-                }
-                .disabled(busy != nil || live == "submitting")
-            }
-        }
+        L18ConfirmItem(copy: c("完成", "Done"), busy: busy == "draft", disabled: busy != nil || live == "submitting", action: finishEditing)
         }
     }
 
@@ -1235,17 +1226,8 @@ struct TopicEditorScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .background(
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground, location: 0.35)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        )
+        // A VStack sibling under the page: the kit fade lies over the page's last points (it ends in 30 pt padding).
+        .cheinBottomFade(overlapping: CheinRadius.s, overlaysContent: true)
         .animation(CheinMotion.pop, value: live)
     }
 

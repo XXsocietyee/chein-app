@@ -110,11 +110,12 @@ private struct L11OpsHeader: View {
 }
 
 /// A full-width text action at the bottom of a card (`退出本场职责`, `安全恢复原投递`, `发布活动`): hairline above.
+/// Ink by default; only an action that gives something up (退出本场职责) passes `CheinPaper.danger`.
 private struct L11OpsCardAction: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
     var symbol: String?
-    var tint: Color = CheinPaper.danger
+    var tint: Color = CheinPaper.ink
     var enabled = true
     var busy = false
     let run: () -> Void
@@ -372,7 +373,7 @@ struct OfficialInboxView: View {
             }
             .padding(CheinSpace.side)
             if duty.status != .invited && duty.role != .organizer {
-                L11OpsCardAction(title: CheinCopy(zh: "退出本场职责", en: "Leave this duty")) { ask(.withdraw, duty) }
+                L11OpsCardAction(title: CheinCopy(zh: "退出本场职责", en: "Leave this duty"), tint: CheinPaper.danger) { ask(.withdraw, duty) }
             }
         }
         .contextMenu {
@@ -784,7 +785,7 @@ struct OfficialOrganizerView: View {
                     title: CheinCopy(zh: "发布「外滩夜行档案」？", en: "Publish “Bund Night Files”?"),
                     message: CheinCopy(zh: "通过发布检查后对报名可见，按设定的报名与开始时间自动推进。任务、绑定点位与履约需求一并生效。排期后活动详情对玩家可见；之后需要停下只能用暂停。此操作不可撤销，发布后无法退回草稿。",
                                        en: "Once the check passes it opens for sign-up and advances on the set sign-up and start times. Tasks, bound spots and fulfilment needs take effect together. After scheduling players can see the event; to stop it later you can only pause. This can't be undone or returned to draft."),
-                    action: CheinCopy(zh: "发布活动", en: "Publish"), destructive: true
+                    action: CheinCopy(zh: "发布活动", en: "Publish")
                 ) { finish("success", CheinCopy(zh: "活动已发布", en: "Event published")) }
             }
             if let hint {

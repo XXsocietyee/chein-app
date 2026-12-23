@@ -165,7 +165,7 @@ private struct CheinButtonBody: View {
 
     private var fill: Color {
         switch kind {
-        case .primary: isEnabled ? palette.primaryFill : palette.disabledFill
+        case .primary: palette.primaryFill
         case .secondary: palette.secondaryButton
         case .text: .clear
         }
@@ -173,9 +173,9 @@ private struct CheinButtonBody: View {
 
     private var ink: Color {
         switch kind {
-        case .primary: isEnabled ? palette.primaryText : palette.disabledText
-        case .secondary: isEnabled ? palette.textPrimary : palette.textTertiary
-        case .text: isEnabled ? palette.accent : palette.textTertiary
+        case .primary: palette.primaryText
+        case .secondary: palette.textPrimary
+        case .text: palette.accent
         }
     }
 
@@ -198,7 +198,8 @@ private struct CheinButtonBody: View {
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? fullHeight : nil)
             .background(fill, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
-            .opacity(isPressed ? 0.82 : 1)
+            // U10: disabled keeps the enabled colours and draws the whole button at `CheinButton.disabledOpacity`.
+            .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed, pressed: 0.82))
             .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
             .animation(CheinMotion.press, value: isPressed)
     }

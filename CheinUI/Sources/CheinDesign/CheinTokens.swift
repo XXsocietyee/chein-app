@@ -122,9 +122,6 @@ public struct CheinPalette: Sendable, Equatable {
     public let primaryText: Color
     /// `--fk-sec` the muted secondary capsule.
     public let secondaryButton: Color
-    /// `--fk-dis` / `--fk-on-dis` disabled primary.
-    public let disabledFill: Color
-    public let disabledText: Color
     /// `--fk-sys` / `--fk-sys2` system tracks: search pill, segmented track, sheet Close circle, switch off.
     public let systemFill: Color
     public let systemFillStrong: Color
@@ -153,7 +150,6 @@ public struct CheinPalette: Sendable, Equatable {
         placeholder: rgb(0xA6A6AB), separator: rgb(0xFFFFFF, 0.12),
         accent: rgb(0xFFFFFF), destructive: rgb(0xFF7B73), success: rgb(0xFFFFFF), warning: rgb(0xD1D1D6),
         primaryFill: rgb(0xFFFFFF), primaryText: rgb(0x000000), secondaryButton: rgb(0x2C2C2E),
-        disabledFill: rgb(0x2C2C2E), disabledText: rgb(0x7C7C80),
         systemFill: rgb(0x787880, 0.24), systemFillStrong: rgb(0x787880, 0.32),
         glass: rgb(0x2C2C2E, 0.72), seal: rgb(0x3A3A3C)
     )
@@ -167,7 +163,6 @@ public struct CheinPalette: Sendable, Equatable {
         placeholder: rgb(0x5C5C61), separator: rgb(0x000000, 0.12),
         accent: rgb(0x000000), destructive: rgb(0xBF0019), success: rgb(0x000000), warning: rgb(0x3A3A3C),
         primaryFill: rgb(0x000000), primaryText: rgb(0xFFFFFF), secondaryButton: rgb(0xE9E9EB),
-        disabledFill: rgb(0xD8D8DC), disabledText: rgb(0x8A8A8E),
         systemFill: rgb(0x787880, 0.14), systemFillStrong: rgb(0x787880, 0.24),
         glass: rgb(0xFFFFFF, 0.82), seal: rgb(0x3A3A3C)
     )

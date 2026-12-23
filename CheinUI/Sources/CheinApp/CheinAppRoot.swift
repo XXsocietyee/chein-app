@@ -65,7 +65,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
     @MainActor
     func screen(_ id: String, state: String, params: [String: String], lang: CheinLang) -> AnyView {
         switch self {
-        case .frame: AnyView(L01FrameShell(page: id, state: state))
+        case .frame: AnyView(L01FrameShell(page: id, state: state, hosted: true))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
         case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))

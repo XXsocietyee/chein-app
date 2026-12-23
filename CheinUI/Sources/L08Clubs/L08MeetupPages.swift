@@ -201,7 +201,7 @@ struct ClubEventPage: View {
 
     private var refundLine: CheinCopy {
         let start = event?.start ?? sampleStart
-        let until = L08MeetDate.copy(start.addingTimeInterval(-24 * 3600), zh: "M月d日 HH:mm", en: "MMM d, HH:mm")
+        let until = L08MeetDate.copy(start.addingTimeInterval(-24 * 3600), zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: event?.zone)
         return CheinCopy(zh: "\(until.zh) 前不去，钱全退", en: "Full refund if you cancel before \(until.en)")
     }
 
@@ -443,7 +443,8 @@ struct ClubCalendarPage: View {
     @State private var returningMonth: String?
 
     private var sessionItems: [ClubDatesItem]? {
-        monthOrder.isEmpty ? nil : monthOrder.flatMap { sessionMonths[$0] ?? [] }
+        monthOrder.isEmpty ? nil : ClubDatesSessions.shown(sessionMonths, order: monthOrder,
+                                                            shownMonths: ClubDatesSessions.months(around: now))
     }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
@@ -462,7 +463,7 @@ struct ClubCalendarPage: View {
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming.map { ClubDatesItem(event: $0) } }
         if let sessionItems { return sessionItems.filter { !$0.event.ended } }
-        return (board?.upcoming ?? []).map { ClubDatesItem(event: $0) }
+        return (board?.upcoming ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
     }
     private var past: [ClubDatesItem] {
         #if DEBUG
@@ -471,7 +472,7 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.past.map { ClubDatesItem(event: $0) } }
         if let sessionItems { return sessionItems.filter { $0.event.ended } }
         // The club-events feed does not say whether I was there: `attended` stays nil (grey, no word).
-        return (board?.past ?? []).map { ClubDatesItem(event: $0) }
+        return (board?.past ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
     }
     private var now: Date {
         #if DEBUG
@@ -550,7 +551,7 @@ struct ClubCalendarPage: View {
     private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String) async {
         let now = Date()
         let first = monthOrder.isEmpty
-        var months = ClubDatesSessions.months(around: now)
+        var months = ClubDatesSessions.readMonths(around: now)
         if let month = returningMonth, !first, monthOrder.contains(month) { months = [month] }
         returningMonth = nil
         let reads: [Int: ClubDatesMonthRead] = await withTaskGroup(of: (Int, ClubDatesMonthRead).self) { group in
@@ -576,7 +577,7 @@ struct ClubCalendarPage: View {
         }
         sessionMonths = next
         if first { monthOrder = months }
-        let all = monthOrder.flatMap { next[$0] ?? [] }
+        let all = ClubDatesSessions.shown(next, order: monthOrder, shownMonths: ClubDatesSessions.months(around: now))
         shown = all.isEmpty ? "empty" : "normal"
     }
 

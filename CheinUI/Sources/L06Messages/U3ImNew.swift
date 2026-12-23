@@ -161,7 +161,7 @@ struct U3ImNewSheet: View {
             U3ImNewSkeleton()
         case "error":
             ContentUnavailableView {
-                Label(CheinCopy(zh: "联系人没能加载", en: "Couldn't load contacts").text(lang), systemImage: "exclamationmark.triangle")
+                Label(CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts").text(lang), systemImage: "exclamationmark.triangle")
             } actions: {
                 Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
                     if live { Task { await loadLive() } } else { retried = true }
