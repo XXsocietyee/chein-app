@@ -537,10 +537,11 @@ struct L03WalkLivePage: View {
                 Button { visit(place) } label: {
                     Text(L03WalkText.checkIn.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(blocked ? CheinPalette.player.disabledText : CheinColor.primaryText)
+                        .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: 32)
-                        .background(blocked ? CheinPalette.player.disabledFill : CheinColor.primaryFill, in: Capsule())
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .opacity(blocked ? CheinButton.disabledOpacity : 1)
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }

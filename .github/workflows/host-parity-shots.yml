@@ -48,6 +48,10 @@ on:
         type: choice
         options: [macos-26, macos-26-intel]
         default: macos-26
+      wait:
+        description: 'Least number of seconds before each picture (0 = the usual 3 or 9). 12 is for pages that draw late'
+        required: false
+        default: '0'
 permissions:
   contents: write
 concurrency:
@@ -173,6 +177,8 @@ jobs:
         run: |
           grep -oE "(CheinUI|CheinHost)/[^ ]*: error: .*" host.log | sort -u | head -200 || true
       - name: Shoot pages
+        env:
+          INPUT_WAIT: ${{ github.event.inputs.wait || '0' }}
         run: |
           udid=${{ steps.sim.outputs.udid }}
           langarg=""; [ "${{ github.event.inputs.lang }}" = "en" ] && langarg="--en"
@@ -187,20 +193,33 @@ jobs:
           # An Intel Mac draws slower: twice the time before each shot.
           slow=1; [ "$(uname -m)" = x86_64 ] && slow=2
           sleep $((8 * slow))
-          for spec in ${{ steps.pick.outputs.ids }}; do
-            look=""; base=$spec; [[ "$spec" == *~* ]] && { look=${spec#*~}; base=${spec%%~*}; }
+          # shoot <spec> <seconds>: open the page fresh, wait, take the picture.
+          shoot() {
+            local spec=$1 look="" base=$1 id st
+            [[ "$spec" == *~* ]] && { look=${spec#*~}; base=${spec%%~*}; }
             id=${base%%@*}; st=normal; [[ "$base" == *@* ]] && st=${base#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
+            echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $spec" >> gate/times.txt
             if [ -n "$look" ]; then
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; return 0; }
             else
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; return 0; }
             fi
-            # The embedded games (play-session / orienteering / monopoly / city-fog) load a 1.5 MB page + assets in a WKWebView,
-            # and their review sheets present after it: give them longer before the shot.
-            case "$id" in play-session|orienteering|monopoly|city-fog) sleep $((9 * slow)) ;; *) sleep $((3 * slow)) ;; esac
+            sleep $(($2 * slow))
             xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
+          }
+          least=0; [[ "$INPUT_WAIT" =~ ^[0-9]{1,2}$ ]] && least=$((10#$INPUT_WAIT))
+          for spec in ${{ steps.pick.outputs.ids }}; do
+            # The embedded games (play-session / orienteering / orient-world / monopoly / city-fog) load a 1.5 MB page + assets
+            # in a WKWebView, and their review sheets present after it: give them longer before the shot.
+            case "${spec%%[@~]*}" in play-session|orienteering|orient-world|monopoly|city-fog) secs=9 ;; *) secs=3 ;; esac
+            [ "$least" -gt "$secs" ] && secs=$least
+            shoot "$spec" "$secs"
           done
+          # A page that draws late looks like a blank one: open the missing and blank ones once more and wait 12 s.
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow || true
+          python3 tools/parity/check_blank.py blanks --shots native --specs specs.txt > gate/again.txt || true
+          for spec in $(cat gate/again.txt); do echo "again after 12 s: $spec"; shoot "$spec" 12; done
           echo "shots: $(ls native | wc -l)"
       - name: Compose pairs (reference | native)
         if: env.ALL_STATES == ''
@@ -265,11 +284,19 @@ jobs:
           name: ${{ steps.sim.outputs.appearance == 'light' && 'parity-pairs-light' || 'parity-pairs' }}
           path: pairs/
           retention-days: 7
+      - name: Crash reports (which page stopped the app, and why)
+        if: always()
+        run: |
+          mkdir -p gate/crash
+          sleep 5   # the system writes a report a few seconds after the crash
+          cp ~/Library/Logs/DiagnosticReports/CheinHost*.ips gate/crash/ 2>/dev/null || true
+          python3 tools/parity/crash_reports.py gate/crash gate/times.txt > gate/crash/crashes.md || true
+          cat gate/crash/crashes.md; cat gate/crash/crashes.md >> "$GITHUB_STEP_SUMMARY"
       - name: Blank gate (missing / blank / red / crashed / same-as-normal)
         id: gate
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
-          python3 tools/parity/check_blank.py check --shots native --specs specs.txt --springboard gate/springboard.png \
+          python3 tools/parity/check_blank.py check --shots native --specs specs.txt --springboard gate/springboard.png --again gate/again.txt \
             --md gate/blank-gate.md --json gate/blank-gate.json --thumbs gate/fail --no-fail \
             ${ALL_STATES:+--no-summary}
           # Fail after the artifact upload below so the table always ships.
@@ -283,6 +310,7 @@ jobs:
             gate/blank-gate.md
             gate/blank-gate.json
             gate/fail/
+            gate/crash/
           retention-days: 14
       - name: Blank gate verdict
         if: steps.gate.outputs.fails == '1' && env.ALL_STATES == ''

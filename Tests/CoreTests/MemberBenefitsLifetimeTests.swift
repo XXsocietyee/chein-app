@@ -55,7 +55,7 @@ import FoundationNetworking
         var expirations = 0
         let reader = MemberHomeSessionReader(service: .init(configuration: try APIConfiguration(baseURL: URL(string: "https://benefits.example.test/native")!), transport: wire), currentSession: { value }, onUnauthorized: { _ in expirations += 1 })
         let task = Task { try await reader.roleInfo() }
-        for _ in 0..<100 { if wire.pending != nil { break }; await Task.yield() }
+        await waitUntil("wire.pending is set") { wire.pending != nil }
         guard wire.pending != nil else { task.cancel(); XCTFail("Synthetic admission failed"); return }
         value = try .init(accountID: 7, epoch: 1, token: "synthetic-benefits", roleInfoApproval: grant, role: "merchant", viewerRevision: 2)
         value = try .init(accountID: 7, epoch: 1, token: "synthetic-benefits", roleInfoApproval: grant, role: "player", viewerRevision: 3)

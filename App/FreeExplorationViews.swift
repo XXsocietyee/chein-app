@@ -1591,7 +1591,9 @@ struct FreeExplorationStoreName: View {
         }
         .navigationDestination(isPresented: $openMerchant) {
             if let storeDayModel {
+                // QA-093: the pushed 探店日 page scans and takes its proof photo; it hosts the sheets itself.
                 PlayStoreDayMerchantDestination(nodeID: nodeID, make: storeDayModel, makeExternalMaps: makeExternalMaps, mediaScope: mediaScope)
+                    .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost))
             }
         }
         .refreshable { if model.phase != .loading && model.phase != .submitting { await model.load() } }
@@ -1626,7 +1628,10 @@ struct FreeExplorationStoreName: View {
             }
             .cyToast(verbatimMessage: $storeToastMessage)
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: arrivalLocation) } }
-            .onDisappear { device?.cancel(); arrival?.cancel(); review = nil; model.cancelReview() }
+            .onDisappear { arrival?.cancel(); review = nil; model.cancelReview() }
+            // QA-093: the store page is pushed, so it hosts its own camera sheet; the 探店日 page pushed from here
+            // uses the same device and keeps a capture it started.
+            .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost, onLeave: { device?.cancel() }))
     }
 
     private func heroFlipCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {

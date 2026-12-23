@@ -40,18 +40,23 @@ import Testing
 }
 
 /// roam-continue (BRIEF-6): the small label of the two game tickets while a city game is paused in memory.
+/// A ticket that is shown without a line has a key with a nil value; a missing ticket has no key.
 private func gameLines(paused: String?) -> [String: String?] {
     let tickets = RoamTickets.list(preview: true, paused: paused)
     var lines: [String: String?] = [:]
     for kind in [RoamTicket.Kind.orienteering, .monopoly] {
-        lines[kind.rawValue] = tickets.first { $0.kind == kind }?.shownSub.map { "\($0.zh)|\($0.en)" }
+        guard let ticket = tickets.first(where: { $0.kind == kind }) else { continue }
+        let line: String? = ticket.shownSub.map { "\($0.zh)|\($0.en)" }
+        lines.updateValue(line, forKey: kind.rawValue)
     }
     return lines
 }
 
-@Test func roamTicketsNothingPausedKeepTheirOwnLines() {
+@Test func roamTicketsNothingPausedKeepTheirOwnLines() throws {
     let lines = gameLines(paused: nil)
-    #expect(lines["orienteering"] == .some(nil))
+    // the ticket is there, and it has no line (no route count without data)
+    let orienteering: String? = try #require(lines["orienteering"])
+    #expect(orienteering == nil)
     #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
     #expect(RoamTickets.list(preview: true).allSatisfy { $0.continuing == nil })
 }
@@ -68,9 +73,10 @@ private func gameLines(paused: String?) -> [String: String?] {
     #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
 }
 
-@Test func roamTicketsMonopolyPausedSaysContinueBeforeItsLine() {
+@Test func roamTicketsMonopolyPausedSaysContinueBeforeItsLine() throws {
     let lines = gameLines(paused: "monopoly")
-    #expect(lines["orienteering"] == .some(nil))
+    let orienteering: String? = try #require(lines["orienteering"])
+    #expect(orienteering == nil)
     #expect(lines["monopoly"] == "继续 · 走到店门口就能买|Continue · Walk to the door to buy")
 }
 

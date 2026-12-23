@@ -132,11 +132,7 @@ final class HTTPGetCoalescerOrderingTests: XCTestCase {
     /// Yields (never sleeps) until `count` callers wait on the shared request; a bound turns a regression into a failure.
     private func waitForCallers(_ count: Int, on coalescer: HTTPGetCoalescer, key: HTTPGetCoalescer.Key,
                                 file: StaticString = #filePath, line: UInt = #line) async {
-        for _ in 0..<100_000 {
-            if await coalescer.callers(waitingOn: key) >= count { return }
-            await Task.yield()
-        }
-        XCTFail("Expected \(count) waiting callers", file: file, line: line)
+        await waitUntil("\(count) waiting callers", file: file, line: line) { await coalescer.callers(waitingOn: key) >= count }
     }
 
     func testCallerAfterInvalidationStartsItsOwnRequestAndOldOneNeverRemovesOrStoresOverIt() async throws {

@@ -25,7 +25,7 @@ import FoundationNetworking
             XCTAssertNil(flow.bytes, raw)
             let readCount = api.requests.count
             clock.advance(seconds: 5) // Delivers the old, cancelled expiry sleeper anyway.
-            await settle { clock.sleepers.isEmpty }
+            await settle { clock.sleeping == 0 }
             XCTAssertEqual(flow.visibleState, expected, raw)
             XCTAssertEqual(api.requests.count, readCount, "Retired previews do not silently reauthorize")
             XCTAssertEqual(media.requests.count, 1)
@@ -46,8 +46,7 @@ import FoundationNetworking
         clock.advance(seconds: 5);await settle { flow.visibleState == .expired }
         XCTAssertNil(flow.bytes)
         pending.resume((try descriptor(state: "REJECTED"), 200))
-        await settle { !pending.isWaiting }
-        for _ in 0..<10 { await Task.yield() }
+        await settle { pending.answered == 1 }
         XCTAssertEqual(flow.visibleState, .expired, "A retired monitor cannot overwrite the terminal state")
         XCTAssertEqual(media.requests.count, 1)
     }
@@ -64,7 +63,7 @@ import FoundationNetworking
         await flow.load();await settle { clock.sleepers.count == 3 }
         XCTAssertEqual(media.requests.count, 2)
         clock.advance(seconds: 5)
-        await settle { api.requests.count == 6 }
+        await settle { api.requests.count == 6 && clock.sleepers.count == 2 } // The monitor has read and sleeps again.
         XCTAssertEqual(flow.visibleState, .displayed)
         XCTAssertNotNil(flow.bytes)
         XCTAssertEqual(media.requests.count, 2, "Monitor only rereads descriptor, never refetches the image")
@@ -140,7 +139,7 @@ import FoundationNetworking
             clock.advance(seconds: 5)
             let expected: Flow.State = status == 500 ? .unknown : .unavailable
             await settle { flow.visibleState == expected }
-            clock.advance(seconds: 5);await settle { clock.sleepers.isEmpty }
+            clock.advance(seconds: 5);await settle { clock.sleeping == 0 }
             XCTAssertEqual(flow.visibleState, expected);XCTAssertNil(flow.bytes)
             flow.clear();clock.finishAll()
         }
@@ -150,7 +149,7 @@ import FoundationNetworking
         defer { flow.clear();clock.finishAll() }
         await flow.load();await settle { clock.sleepers.count == 2 }
         flow.unsupportedBytes();clock.advance(seconds: 10)
-        await settle { clock.sleepers.isEmpty }
+        await settle { clock.sleeping == 0 }
         XCTAssertEqual(flow.visibleState, .unsupported);XCTAssertNil(flow.bytes)
     }
 
@@ -166,7 +165,7 @@ import FoundationNetworking
         current = false;pending.resume((try descriptor(), 200))
         await settle { flow.bytes == nil }
         XCTAssertEqual(flow.visibleState, .unavailable)
-        clock.advance(seconds: 5);await settle { clock.sleepers.isEmpty }
+        clock.advance(seconds: 5);await settle { clock.sleeping == 0 }
         XCTAssertEqual(media.requests.count, 1)
     }
 
@@ -332,16 +331,7 @@ import FoundationNetworking
             "message_version": version, "url": "https://media.example.test/original?signature=synthetic", "expires_in_seconds": expires]])
     }
     private func settle(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
-        for _ in 0..<1000 {
-            if condition() {
-                // A fake sleeper is removed before its continuation runs. Drain the
-                // ready actor jobs before asserting that no stale callback overwrote UI.
-                for _ in 0..<3 { await Task.yield() }
-                return
-            }
-            await Task.yield()
-        }
-        XCTFail("Deterministic task did not reach expected state", file: file, line: line)
+        await waitUntil("the preview to reach the expected state", file: file, line: line) { condition() }
     }
 }
 
@@ -349,8 +339,12 @@ import FoundationNetworking
     var now = ContinuousClock.now
     struct Sleeper { let deadline: ContinuousClock.Instant;let continuation: CheckedContinuation<Void, Error> }
     var sleepers: [Sleeper] = []
+    /// Calls that have not returned yet. A fake sleeper leaves `sleepers` before its continuation runs;
+    /// it leaves this count when it does, and its caller goes on in the same turn of the main actor.
+    private(set) var sleeping = 0
     func sleep(until deadline: ContinuousClock.Instant) async throws {
         if now >= deadline { return }
+        sleeping += 1; defer { sleeping -= 1 }
         // Deliberately ignores cancellation: tests verify retirement, not just cancel().
         try await withCheckedThrowingContinuation { sleepers.append(.init(deadline: deadline, continuation: $0)) }
     }
@@ -376,8 +370,11 @@ import FoundationNetworking
 @MainActor private final class AttachmentPreviewPendingResponse {
     private var continuation: CheckedContinuation<(Data, Int), Error>?
     var isWaiting: Bool { continuation != nil }
+    /// Responses handed to the caller, which goes on in the same turn of the main actor.
+    private(set) var answered = 0
     func wait() async throws -> (Data, Int) {
-        try await withCheckedThrowingContinuation { continuation = $0 }
+        defer { answered += 1 }
+        return try await withCheckedThrowingContinuation { continuation = $0 }
     }
     func resume(_ result: (Data, Int)) { let saved = continuation;continuation = nil;saved?.resume(returning: result) }
 }

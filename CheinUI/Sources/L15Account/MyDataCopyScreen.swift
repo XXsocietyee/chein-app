@@ -24,6 +24,11 @@ enum MyDataCopyInk {
     static let tileH: CGFloat = 146
     static let fanH: CGFloat = 176
     static let fanShift: CGFloat = 76
+    /// `.dc-mid b`: 25 pt bold title.
+    static let titleSize: CGFloat = 25
+    /// `.dc-r`: 52 pt rows, 11 / 14 pt padding inside that height.
+    static let rowHeight: CGFloat = 52
+    static let footTop: CGFloat = 28
     static let boxW: CGFloat = 42
     static let boxH: CGFloat = 54
 }
@@ -70,11 +75,11 @@ struct MyDataCopyScreen: View {
         AccountScreen(ground: .settings) {
             AccountNav()
             ScrollView {
-                VStack(spacing: 0) { content }
+                // The main button follows the list in the page (design `.dc-foot`), as in the HTML.
+                VStack(spacing: 0) { content; footer }
                     .padding(.bottom, CheinSpace.sectionTop)
             }
-            .safeAreaInset(edge: .bottom) { footer }
-            // The black ground sits inside AccountScreen (its paper ground would show a seam at the footer).
+            // The black ground sits inside AccountScreen (its paper ground would show a seam under the page).
             .background(MyDataCopyInk.ground.ignoresSafeArea())
         }
         .task { await load() }
@@ -152,9 +157,8 @@ struct MyDataCopyScreen: View {
             .buttonStyle(AccountPressStyle())
             .disabled(busy)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side / 2)
-            .background(MyDataCopyInk.ground)
+            // `.dc-foot`: 28 pt under the list (or the line under it).
+            .padding(.top, MyDataCopyInk.footTop)
         }
     }
 
@@ -186,7 +190,7 @@ struct MyDataCopyScreen: View {
 
     private func title(_ copy: CheinCopy) -> some View {
         Text(hub.text(copy))
-            .font(.chein(.title2, weight: .bold))
+            .font(.cheinFigure(MyDataCopyInk.titleSize, weight: .bold, relativeTo: .title2))
             .foregroundStyle(MyDataCopyInk.ink)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -204,9 +208,11 @@ struct MyDataCopyScreen: View {
                     HStack(spacing: CheinRadius.s) { label(row.0); Spacer(minLength: CheinRadius.s); value(row.1) }
                     VStack(alignment: .leading, spacing: 2) { label(row.0); value(row.1) }
                 }
-                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
+                // The padding counts inside the 52 pt (it was added on top: 74 pt rows).
+                .frame(minHeight: MyDataCopyInk.rowHeight)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -257,9 +263,9 @@ struct MyDataCopyScreen: View {
     private func rows(for status: MyDataCopyStatus) -> [(CheinCopy, String?)] {
         var out: [(CheinCopy, String?)] = []
         if let at = status.requestedAt { out.append((C("申请时间", "Requested"), MyDataCopyCopy.time(at, hub.lang))) }
-        if let at = status.expiresAt { out.append((C("下载到", "Download until"), MyDataCopyCopy.time(at, hub.lang))) }
+        if let at = status.expiresAt { out.append((C("下载截止", "Download until"), MyDataCopyCopy.time(at, hub.lang))) }
         if status.state != .expired, let left = status.downloadsLeft {
-            out.append((C("还能下载", "Downloads left"), hub.text(C("\(left) 次", "\(left)"))))
+            out.append((C("剩余下载次数", "Downloads left"), hub.text(C("\(left) 次", "\(left)"))))
         }
         out.append((C("格式", "Format"), hub.text(C("JSON 文本", "JSON text"))))
         return out
@@ -319,7 +325,7 @@ struct MyDataCopyScreen: View {
         switch await data.dataCopyDownload(requestNo: status.requestNo) {
         case .file(let url, let complete, let next):
             if let next { phase = .ready(next, offered: offered) }
-            line = complete ? nil : Line(text: C("文件不完整，只有一部分资料。可以再下载一次。", "The file is incomplete. You can download it again."), isError: true)
+            line = complete ? nil : Line(text: C("文件不完整，请重新下载。", "The file is incomplete. You can download it again."), isError: true)
             hub.pulse(complete ? .success : .warning)
             lastShared = url
             sharing = SharedFile(url: url)
@@ -412,8 +418,8 @@ enum MyDataCopyCopy {
     static func title(for status: MyDataCopyStatus) -> CheinCopy {
         switch status.state {
         case .expired: return C("副本已过期", "This copy has expired")
-        case .usedUp: return C("次数用完了", "No downloads left")
-        case .ready: return status.canDownload ? C("可以下载了", "Ready to download") : C("次数用完了", "No downloads left")
+        case .usedUp: return C("下载次数已用完", "No downloads left")
+        case .ready: return status.canDownload ? C("可下载", "Ready to download") : C("下载次数已用完", "No downloads left")
         }
     }
 
@@ -478,7 +484,6 @@ struct MyDataCopyVerifySheet: View {
     }
 
     @EnvironmentObject private var hub: AccountHub
-    @Environment(\.dynamicTypeSize) private var typeSize
     let offered: [AccountProofMethod]
     let finish: (Outcome) -> Void
 
@@ -495,50 +500,41 @@ struct MyDataCopyVerifySheet: View {
 
     private var method: AccountProofMethod? { offered.first }
 
+    /// The design's small sheet (grabber, close, title, six boxes, one line): the kit's content-height presentation, as
+    /// the other small sheets (`cheinSheetBody`). A sheet of its content's height rises with the keyboard, so it sits
+    /// directly above it while the code is typed.
     var body: some View {
-        CheinNavigationRoot {
-            ScrollView {
-                VStack(spacing: 0) {
-                    switch method {
-                    case .sms?: smsBody
-                    case .wechatApp?: wechatBody
-                    case .apple?: appleBody
-                    default:
-                        Text(hub.text(C("本机暂时无法验证身份，请在城瘾小程序中申请。", "This phone can't verify your identity. Request a copy in the Chein mini program.")))
-                            .font(.chein(.subhead)).foregroundStyle(MyDataCopyInk.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 26)
-                    }
-                    if let note {
-                        Text(hub.text(note))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(noteIsError ? MyDataCopyInk.error : MyDataCopyInk.ink2)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 14)
-                            .accessibilityAddTraits(.updatesFrequently)
-                    }
-                    if method == .sms, let resendAt { resendButton(resendAt) }
+        CheinSheetRoot {
+            VStack(spacing: 0) {
+                switch method {
+                case .sms?: smsBody
+                case .wechatApp?: wechatBody
+                case .apple?: appleBody
+                default:
+                    Text(hub.text(C("本机暂时无法验证身份，请在城瘾小程序中申请。", "This phone can't verify your identity. Request a copy in the Chein mini program.")))
+                        .font(.chein(.subhead)).foregroundStyle(MyDataCopyInk.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 26)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinSpace.side)
-            }
-            .background(MyDataCopyInk.ground.ignoresSafeArea())
-            .navigationTitle(hub.text(C("确认是你", "Confirm it's you")))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    closeButton
+                if let note {
+                    Text(hub.text(note))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(noteIsError ? MyDataCopyInk.error : MyDataCopyInk.ink2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 14)
+                        .accessibilityAddTraits(.updatesFrequently)
                 }
+                if method == .sms, let resendAt { resendButton(resendAt) }
             }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .cheinSheetBody()
+            .cheinSheetBar(hub.text(C("身份验证", "Verify your identity"))) { finish(.cancelled) }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(MyDataCopyInk.ground)
+        .cheinPresentation(.medium)
         .preferredColorScheme(.dark)
-        .cheinOwnsNavigation()
         .interactiveDismissDisabled(working)
         .task { await start() }
     }
@@ -589,15 +585,6 @@ struct MyDataCopyVerifySheet: View {
             noteIsError = true
             resendAt = Date().addingTimeInterval(60)
             hub.pulse(.error)
-        }
-    }
-
-    @ViewBuilder private var closeButton: some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            Button(role: .close) { finish(.cancelled) }
-                .accessibilityLabel(Text(hub.text(C("关闭", "Close"))))
-        } else {
-            Button(hub.text(C("关闭", "Close"))) { finish(.cancelled) }
         }
     }
 

@@ -120,7 +120,7 @@ struct DeregisterScreen: View {
                             formNote = hub.text(missing)
                         }
                     }
-                    .opacity(complete || phase == "submitting" ? 1 : AccountMetrics.dim)
+                    .opacity(complete || phase == "submitting" || phase == "verify-unavailable" ? 1 : AccountMetrics.dim)
                     .disabled(phase == "verify-unavailable")
                     if let formNote {
                         CheinFieldFooter(error: formNote)

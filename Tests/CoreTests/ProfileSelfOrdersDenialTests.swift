@@ -34,7 +34,7 @@ import XCTest
     private func reader() throws -> ProfileSelfOrdersScopedReader {
         .init(context:try XCTUnwrap(context()),social:social,orders:orders,isCurrent:{ self.current })
     }
-    private func waitPending() async { for _ in 0..<100 where orders.pending == nil { await Task.yield() };XCTAssertNotNil(orders.pending) }
+    private func waitPending() async { await waitUntil("orders.pending is set") { orders.pending != nil };XCTAssertNotNil(orders.pending) }
     func testExplicitDenialClearsPrivateSummaryWithoutCreatingEmptySuccess() async throws {
         let r = try reader()
         let failures: [Error] = [ProfileReadFailure(httpStatus: 403),

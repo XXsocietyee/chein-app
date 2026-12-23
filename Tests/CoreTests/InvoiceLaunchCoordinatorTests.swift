@@ -93,7 +93,7 @@ import XCTest
     func testConcurrentDoubleTapAndMismatchedReceiptCannotReleaseOriginal() async throws {
         let h = try S.Harness(), coordinator = try h.coordinator(); h.wire.suspendNext = true
         let first = Task { try await coordinator.apply(h.command()) }
-        for _ in 0..<1000 { if h.wire.suspended != nil { break }; await Task.yield() }
+        await waitUntil("h.wire.suspended is set") { h.wire.suspended != nil }
         XCTAssertNotNil(h.wire.suspended)
         await S.expect(.pendingConflict) { _ = try await coordinator.apply(h.command()) }
         h.wire.suspended?.resume(returning: try S.success(S.application(orders: [99]))); h.wire.suspended = nil

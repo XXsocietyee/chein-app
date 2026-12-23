@@ -452,7 +452,7 @@ private final class LiveTransport: HTTPTransport {
     func testLateNotFoundAfterLeavingCannotReviveProofOrWrite() async throws {
         let (owner, service, location, storage, _, _) = try fixture(); service.holdFact = true
         let task = Task { await owner.recover() }
-        for _ in 0..<100 where service.pendingFact == nil { await Task.yield() }
+        await waitUntil("service.pendingFact is set") { service.pendingFact != nil }
         let pending = try XCTUnwrap(service.pendingFact); service.pendingFact = nil
         let bytes = storage.bytes, writes = storage.writes
         owner.pause(); pending.resume(); await task.value

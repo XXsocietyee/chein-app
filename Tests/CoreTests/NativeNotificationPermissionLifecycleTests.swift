@@ -32,9 +32,8 @@ import XCTest
             if failSettings { throw Failure.unavailable }
         }
     }
-    private func until(_ condition: () -> Bool) async {
-        for _ in 0..<1000 { if condition() { return }; await Task.yield() }
-        XCTFail("Expected deterministic actor work to complete")
+    private func until(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
+        await waitUntil("the actor work to complete", file: file, line: line) { condition() }
     }
     func testAppearanceAndReentryOnlyReadOriginalOSState() async {
         let provider = Provider()

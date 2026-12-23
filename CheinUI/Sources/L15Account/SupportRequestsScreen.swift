@@ -87,7 +87,6 @@ private struct SupportRequestListScreen: View {
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         // Runs again each time the page shows: after 写新的反馈 the new request is on top.
         .task { await load(reset: true) }
-        .modifier(LaneChrome())
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
@@ -159,7 +158,7 @@ private struct SupportRequestListScreen: View {
         case .off, .missing: rows = []; phase = .off
         case .failed:
             // A failed refresh keeps the rows already shown.
-            if rows.isEmpty { phase = .error } else { hub.say(C("没有刷新，请稍后重试", "Not refreshed. Try again later"), haptic: .warning) }
+            if rows.isEmpty { phase = .error } else { hub.say(C("刷新失败，请稍后重试", "Couldn’t refresh. Try again later"), haptic: .warning) }
         }
     }
 
@@ -301,7 +300,6 @@ private struct SupportRequestDetailScreen: View {
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         .task { await load() }
-        .modifier(LaneChrome())
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
@@ -352,7 +350,7 @@ private struct SupportRequestDetailScreen: View {
         case .signedOut: detail = nil; phase = .signedOut
         case .off: detail = nil; phase = .off
         case .missing: detail = nil; phase = .missing
-        case .failed: if detail == nil { phase = .error } else { hub.say(C("没有刷新，请稍后重试", "Not refreshed. Try again later"), haptic: .warning) }
+        case .failed: if detail == nil { phase = .error } else { hub.say(C("刷新失败，请稍后重试", "Couldn’t refresh. Try again later"), haptic: .warning) }
         }
     }
 }

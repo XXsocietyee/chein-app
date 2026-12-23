@@ -87,7 +87,7 @@ final class AcceptanceR2SignupQuoteTests: XCTestCase {
         service.reply = .hold
         let flow = try makeFlow(service)
         let task = Task { await flow.requestQuote() }
-        for _ in 0..<50 where service.pending == nil { await Task.yield() }
+        await waitUntil("service.pending is set") { service.pending != nil }
         let pending = try XCTUnwrap(service.pending)
         XCTAssertEqual(flow.quotePhase, .checking)
         XCTAssertEqual(flow.checkoutFooterNotice(paymentReadiness: nil), .checkingPrice)

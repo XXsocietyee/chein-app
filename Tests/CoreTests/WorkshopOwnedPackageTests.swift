@@ -97,7 +97,7 @@ final class WorkshopPackageDecoderTests: XCTestCase {
         return .init(browser: browser, transport: transport, state: state, permit: try XCTUnwrap(browser.present(claimId: "synthetic-claim")))
     }
     private var unauthorized: (Data, Int) { (Data("{\"code\":401}".utf8), 200) }
-    private func wait(_ check: () -> Bool) async throws { for _ in 0..<100 { if check() { return }; await Task.yield() }; XCTAssertTrue(check()); if !check() { throw WorkshopOwnedIssue.unavailable } }
+    private func wait(_ check: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws { await waitUntil("the package read to reach the expected state", file: file, line: line) { check() }; XCTAssertTrue(check()); if !check() { throw WorkshopOwnedIssue.unavailable } }
     func testSeparateApprovalDefaultsOff() async throws { let h = try harness(approved: false); await h.browser.load(claimId: "synthetic-claim", action: h.permit.offer()!); XCTAssertEqual(h.browser.phase, .unavailable); XCTAssertTrue(h.transport.requests.isEmpty) }
     func testExactPackageFormAndSuccess() async throws {
         let h = try harness(); await h.browser.load(claimId: "synthetic-claim", action: h.permit.offer()!); XCTAssertEqual(h.browser.phase, .ready)

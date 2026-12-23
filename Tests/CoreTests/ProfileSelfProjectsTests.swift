@@ -36,7 +36,7 @@ import XCTest
     private func status(_ start:String?,_ end:String?,_ today:String="2026-10-11")->ProfileSelfProjectSchedule? {
         ProfileSelfProjectCalendar.status(start:start,end:end,today:today)
     }
-    private func awaitPending() async {for _ in 0..<100 where source.pending == nil {await Task.yield()};XCTAssertNotNil(source.pending)}
+    private func awaitPending() async {await waitUntil("source.pending is set") { source.pending != nil };XCTAssertNotNil(source.pending)}
     func testEndDayRemainsRunningUntilFollowingShanghaiDay() {XCTAssertEqual(status("2026-10-01","2026-10-11"),.running);XCTAssertEqual(status("2026-10-01","2026-10-10"),.ended)}
     func testFutureProjectAndUnknownStart() {XCTAssertEqual(status("2026-10-12",nil),.upcoming);XCTAssertNil(status(nil,"2020-01-01"))}
     func testMissingAndReversedEndBecomeSingleDay() {XCTAssertEqual(status("2026-10-11",nil),.running);XCTAssertEqual(status("2026-10-11","2020-01-01"),.running)}

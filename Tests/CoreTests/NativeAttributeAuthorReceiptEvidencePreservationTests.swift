@@ -215,7 +215,7 @@ import FoundationNetworking
                 var held: CheckedContinuation<(Data, Int), Error>?
                 wire.response = { _ in try await withCheckedThrowingContinuation { held = $0 } }
                 let task = Task { if recover { await coordinator.readback() } else { await coordinator.confirm() } }
-                for _ in 0..<2000 { if held != nil { break }; await Task.yield() }
+                await waitUntil("held is set") { held != nil }
                 guard let continuation = held else { return XCTFail("No original wire admission") }; held = nil
                 let original = try XCTUnwrap(coordinator.pending), bytes = try response(original, omitProof: true)
                 let before = storage.values; current = replacement
@@ -263,7 +263,7 @@ import FoundationNetworking
             } else { active = coordinator }
             hold = true
             let task = Task { if recover { await active.readback() } else { await active.confirm() } }
-            for _ in 0..<2000 { if held != nil { break }; await Task.yield() }
+            await waitUntil("held is set") { held != nil }
             guard let continuation = held else { return XCTFail("No original host final-forward") }; held = nil
             let original = try XCTUnwrap(active.pending), before = storage.values
             XCTAssertEqual(wire.last?.httpMethod, recover ? "GET" : "POST")

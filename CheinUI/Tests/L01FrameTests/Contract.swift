@@ -190,6 +190,21 @@ enum L01FrameContract {
     #expect(!session.hidesDock)
 }
 
+/// 票夹 has its own bottom 开始游戏 button, so the bar never covers it; a listed browsing page keeps the bar.
+@MainActor @Test func ticketWalletHidesTheDockOverItsBottomButton() {
+    #expect(!L01Session.pagesKeepingDock.contains("ticket-wallet"))
+    let session = L01Session()
+    session.boot(page: "me", state: "normal")
+    session.open("ticket-wallet")
+    #expect(session.stack == ["ticket-wallet"])
+    #expect(session.hidesDock)
+    session.back()
+    #expect(session.stack.isEmpty && !session.hidesDock)
+    session.open("order-list")
+    #expect(session.stack == ["order-list"])
+    #expect(!session.hidesDock)
+}
+
 /// A flow further down the stack keeps the bar hidden on a listed page it opens (no tab tap out of the flow).
 @MainActor @Test func keptPageStaysHiddenInsideAHidingFlow() {
     for flow in ["checkout", "login", "onb-account"] {

@@ -67,7 +67,9 @@ private func row(_ id: Int, _ group: L10TeamGroupKind) -> L10TeamRowData {
     #expect(showsAFace == false)
     let refused = team().seats(mine: .refused, members: members)
     #expect(refused == [.leader(initial: "小"), .taken, .next, .free])
-    let joined = team().seats(mine: .joined, members: members)
+    // once in, /api/team/info lists me among the members (bae985a63, review #798)
+    let joinedMembers = members + [L10TablesMember(name: "我", picture: "c", isMe: true)]
+    let joined = team().seats(mine: .joined, members: joinedMembers)
     #expect(joined == [.member(name: "小鹿", picture: "a"), .member(name: "林夏", picture: "b"), .me(waiting: false), .free])
 }
 
@@ -82,7 +84,8 @@ private func row(_ id: Int, _ group: L10TeamGroupKind) -> L10TeamRowData {
     #expect(L10TablesAnswer.afterApply(.signedOut) == .signedOut)
     #expect(L10TablesAnswer.afterApply(.rejected(message: "要实名")) == .failed(CheinCopy(zh: "要实名", en: "要实名")))
     #expect(L10TablesAnswer.afterApply(.notSent) == .failed(L10LiveCopy.writeFailure(.notSent)))
-    #expect(L10TablesAnswer.afterApply(.unknown) == .failed(L10LiveCopy.writeFailure(.unknown)))
+    // sent, outcome not known: /api/team/my decides, never a second tap (bae985a63, review #798)
+    #expect(L10TablesAnswer.afterApply(.unknown) == .unconfirmed)
 }
 
 @Test func everyWithdrawAnswerHasItsState() {

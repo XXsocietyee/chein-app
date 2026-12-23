@@ -78,7 +78,7 @@ import FoundationNetworking
         return result
     }
     private func waitHeld(_ wire: Wire, _ number: Int) async throws {
-        for _ in 0..<1000 where wire.held[number] == nil { await Task.yield() }
+        await waitUntil("wire.held[number] is set") { wire.held[number] != nil }
         _ = try XCTUnwrap(wire.held[number], "Expected the independent detail attempt to dispatch")
     }
     func testValidReplacementChangesProjectionScopeAndWithdrawsOldConfirmation() async throws {
@@ -151,8 +151,10 @@ import FoundationNetworking
         try await waitHeld(f.wire, 2)
         f.wire.finish(1, status: 401)
         do { _ = try await old.value; XCTFail() } catch {}
-        let comments = Task { try await f.reader.squareComments(route: f.selection.route, pageNumber: 1) }
-        for _ in 0..<20 { await Task.yield() }
+        var commentsStarted = false
+        let comments = Task { commentsStarted = true; return try await f.reader.squareComments(route: f.selection.route, pageNumber: 1) }
+        // Task and reader share the main actor: once started, the call has run up to the detail read it joins.
+        await waitUntil("the comments call to start") { commentsStarted }
         XCTAssertEqual(f.wire.detailNumber, 2); XCTAssertEqual(f.wire.comments, 0)
         f.wire.finish(2); _ = try await next.value; _ = try await comments.value
         XCTAssertTrue(f.reader.confirmsCurrentDetail); XCTAssertEqual(f.wire.comments, 1)
@@ -162,8 +164,10 @@ import FoundationNetworking
         let f = try await fixture(); defer { f.wire.abortHeld() }; f.wire.holdDetails = true
         let detail = Task { try await f.reader.squareDetail(route: f.selection.route) }
         try await waitHeld(f.wire, 1)
-        let comments = Task { try await f.reader.squareComments(route: f.selection.route, pageNumber: 1) }
-        for _ in 0..<20 { await Task.yield() }
+        var commentsStarted = false
+        let comments = Task { commentsStarted = true; return try await f.reader.squareComments(route: f.selection.route, pageNumber: 1) }
+        // Task and reader share the main actor: once started, the call has run up to the detail read it joins.
+        await waitUntil("the comments call to start") { commentsStarted }
         XCTAssertEqual(f.wire.detailNumber, 1); XCTAssertEqual(f.wire.comments, 0)
         f.wire.finish(1); _ = try await detail.value; _ = try await comments.value
         XCTAssertTrue(f.reader.confirmsCurrentDetail); XCTAssertEqual(f.wire.comments, 1)

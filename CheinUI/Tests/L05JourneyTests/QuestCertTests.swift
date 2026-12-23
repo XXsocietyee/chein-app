@@ -260,6 +260,17 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(await store.keep(QuestCertSample.finished) == .notOpen)
     #expect(store.link == nil)
 }
+
+@MainActor @Test func questCertEverySampleCardIsValid() throws {
+    let spec = try #require(L05Journey.pages.first { $0.id == "quest-cert" })
+    #expect(spec.states.contains("many"))
+    for state in spec.states {
+        let sample = QuestCertSample(state: state)
+        for card in sample.cards {
+            #expect(card.valid, "\(state): \(card.stages) stages, \(card.partners) partners, \(card.decisions) decisions")
+        }
+    }
+}
 #endif
 
 // MARK: review fixes

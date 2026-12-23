@@ -242,14 +242,23 @@ private func story(clean: Bool = false) -> Studio2Draft {
         Studio2Chapter(id: "b", title: "二", place: place("乙", 31.25, 121.49), blocks: [text("到了。")]),
         Studio2Chapter(id: "c", title: "三", place: place("丙", 31.26, 121.49), blocks: [text("没人来。")])
     ])
+    // Chapters run in order: b has no fork, so it leads on to c and c is reached.
     let problems = Studio2TestEngine.problems(in: draft)
-    #expect(problems == [
-        Studio2TestProblem(index: 0, chapterID: "a", issues: [.forkNowhere]),
-        Studio2TestProblem(index: 2, chapterID: "c", issues: [.unreachable])
-    ])
+    #expect(problems == [Studio2TestProblem(index: 0, chapterID: "a", issues: [.forkNowhere])])
     // A chapter the run cannot play ends the run when it is reached.
     let run = Studio2TestEngine(draft: draft)
     #expect(run.phase == .finished)
+}
+
+@Test func aChapterNoPathLeadsToIsUnreachable() {
+    let draft = Studio2Draft(id: "u", chapters: [
+        Studio2Chapter(id: "a", title: "一", place: place("甲", 31.24, 121.49), blocks: [text("开始。")]),
+        Studio2Chapter(id: "b", title: "二", place: place("乙", 31.25, 121.49), blocks: [
+            text("到了。"), .fork([Studio2Choice(label: "回甲", chapterID: "a")])
+        ]),
+        Studio2Chapter(id: "c", title: "三", place: place("丙", 31.26, 121.49), blocks: [text("没人来。")])
+    ])
+    #expect(Studio2TestEngine.problems(in: draft) == [Studio2TestProblem(index: 2, chapterID: "c", issues: [.unreachable])])
 }
 
 @Test func aChapterWithoutAPlaceIsPlayedWithoutTheWalk() {
