@@ -4,6 +4,8 @@ import Foundation
 /// Content validation, ownership, current baseline and the durable submission lock stay in the service/server.
 enum ProjectEditCompositionRoute {
     case home, detail, create, update, storyCreate, storyUpdate, requestSubmit, requestRead, requestResume
+    /// publish-topic (ui2 1222): the route's country before publishing (`TopicPlaceCountry`, form fields only).
+    case placeCountry
     var feature: BusinessRuntimeFeature { switch self { case .home, .detail, .requestRead: return .projectRead; default: return .projectWrite } }
     var path: String {
         switch self {
@@ -16,6 +18,7 @@ enum ProjectEditCompositionRoute {
         case .requestSubmit: return ProjectEditRequestContract.submitPath
         case .requestRead: return ProjectEditRequestContract.readPath
         case .requestResume: return ProjectEditRequestContract.resumePostProcessingPath
+        case .placeCountry: return TopicPlaceCountry.path
         }
     }
     /// Merchant-scoped project edits (`scope: "MERCHANT"`, also inside a submit envelope's payload) stay with merchants;
@@ -40,7 +43,11 @@ enum ProjectEditCompositionRoute {
         case baseURL.appendingPathComponent("api/topic/update").absoluteString: self = .update
         case baseURL.appendingPathComponent(ProjectEditStoryContract.createPath).absoluteString: self = .storyCreate
         case baseURL.appendingPathComponent(ProjectEditStoryContract.updatePath).absoluteString: self = .storyUpdate
+        case baseURL.appendingPathComponent(TopicPlaceCountry.path).absoluteString: self = .placeCountry
         default: return nil
+        }
+        if case .placeCountry = self {
+            guard TopicPlaceCountry.accepts(request, baseURL: baseURL) else { return nil }; return
         }
         if case .detail = self {
             guard Self.acceptsDetail(request, body: bytes) else { return nil }; return
@@ -71,7 +78,7 @@ enum ProjectEditCompositionRoute {
         // Existing bounded parser rejects duplicate keys, malformed UTF-8 and excessive nesting before decoding.
         guard let fields = try? ApprovedTopicReleaseWire.envelope(bytes), let scope = fields["scope"]?.text,
               ProjectEditOwner(rawValue: scope) != nil else { return nil }
-        let allowed = Set(ProjectEditContract.whitelist + ProjectEditContract.topicCarryOver + ["id", "startDate", "endDate", "productType", "collaboratorIds", "openMerchantPool", "openClubPool", "publishToCreative", "clubId", "recruitDeadline", "chapters", "tickets", "saveDraft"])
+        let allowed = Set(ProjectEditContract.whitelist + ProjectEditContract.topicCarryOver + ["id", "startDate", "endDate", "productType", "collaboratorIds", "openMerchantPool", "openClubPool", "publishToCreative", "clubId", "recruitDeadline", "chapters", "tickets", "saveDraft", "requestId"])
         guard Set(fields.keys).isSubset(of: allowed) else { return nil }
         if let value = fields["saveDraft"] {
             guard value == .number(1) || value == .number(0), fields["publishToCreative"] == .number(0) else { return nil }
