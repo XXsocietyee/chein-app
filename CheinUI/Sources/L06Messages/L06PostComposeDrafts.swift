@@ -212,13 +212,13 @@ enum L06PostComposeDraftStore {
 
     private static func draft(_ id: String, in list: URL) -> Draft? {
         let url = jsonURL(id, in: list)
-        guard let stored = readStored(url), let entry = entry(id, in: list) else { return nil }
+        guard let stored = readStored(url), let row = entry(id, in: list) else { return nil }
         let media = mediaURL(id, in: list)
         let images = stored.pictures.prefix(L06PostComposeRules.maxPhotos).compactMap { picture -> L06PostComposeImage? in
             guard isValidID(picture.file), let data = try? Data(contentsOf: media.appendingPathComponent(picture.file)) else { return nil }
             return L06PostComposeImage(data: data, mimeType: picture.mimeType)
         }
-        return Draft(id: id, text: stored.text, images: images, savedAt: entry.savedAt)
+        return Draft(id: id, text: stored.text, images: images, savedAt: row.savedAt)
     }
 
     // MARK: Reading
@@ -264,7 +264,7 @@ enum L06PostComposeDraftStore {
     /// The stored draft is exactly this text with these pictures. The text is compared first; pictures are opened only
     /// when the text and the count match.
     static func holds(_ id: String, text: String, images: [L06PostComposeImage], account: Int, root: URL? = nil) -> Bool {
-        guard let entry = entry(id, account: account, root: root), entry.text == text, entry.pictures == images.count else { return false }
+        guard let row = entry(id, account: account, root: root), row.text == text, row.pictures == images.count else { return false }
         return draft(id, account: account, root: root)?.holds(text: text, images: images) ?? false
     }
 
