@@ -45,6 +45,7 @@ final class ChoiceBambooPaintTests: XCTestCase {
         for c in try cases().inks {
             var skin = Skin.of(c.look, c.palette)
             skin.ground = color(c.bg); skin.ink = color(c.ink)
+            skin.isLight = skin.ground.r * 0.3 + skin.ground.g * 0.59 + skin.ground.b * 0.11 > 0.5
             let ink = QZChoiceBambooInk(skin), what = "\(c.look) \(c.bg)"
             same(ink.sheet, c.sheet, what); same(ink.glow, c.glow, what); same(ink.wire, c.wire, what)
         }
