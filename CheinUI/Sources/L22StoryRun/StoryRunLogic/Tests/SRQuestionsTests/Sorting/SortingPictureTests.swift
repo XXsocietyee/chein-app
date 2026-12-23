@@ -40,6 +40,7 @@ final class SortingPictureTests: XCTestCase {
         for i in c.inks {
             var skin = Skin.of(i.look, .standard)
             skin.ground = color(i.bg); skin.ink = color(i.ink)
+            skin.isLight = skin.ground.r * 0.3 + skin.ground.g * 0.59 + skin.ground.b * 0.11 > 0.5
             let k = QZSortingInk(skin), name = "\(i.look) \(i.bg)"
             same(k.sheet, i.sheet, name); same(k.text, i.text, name); same(k.warm, i.warm, name); same(k.wash, i.wash, name)
             if let boost = i.boost { XCTAssertEqual(k.boost, boost, accuracy: 1e-6) }
