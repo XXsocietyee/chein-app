@@ -1,5 +1,6 @@
 import Foundation
 import CheinRoute
+import SRStory
 import SwiftUI
 
 // Live data for the L19Games pages (12-17 data wave 2).
@@ -369,6 +370,18 @@ public enum L19QuestionReply: Sendable, Equatable {
     case unavailable
 }
 
+/// 工具卡上按了一下以后，主机的回话。
+public enum L19StoryToolsReply: Sendable, Equatable {
+    /// 办好了。带着新的一份就直接换上，没带就重读。
+    case done(StoryToolsRead?)
+    /// 服务器没收，原话。
+    case refused(String)
+    /// 不知道收没收到，重读一次，不自动再发。
+    case unknown
+    /// 做不了，什么都没发出去。
+    case unavailable
+}
+
 @MainActor
 public protocol L19GamesData: AnyObject {
     /// True when a player account is signed in.
@@ -409,6 +422,11 @@ public protocol L19GamesData: AnyObject {
     func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply
     /// 要一句提示；没有就是 nil。
     func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String?
+    /// 游玩菜单里那几张卡的数据，字段见 `Checks/story/HANDOVER-tools.md`。`.empty`：主机没有接，界面只用 `L19PlayRead` 里有的；
+    /// `.failed`：没读到，可以重试。
+    func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead>
+    /// 卡上按了什么。`.reload` 不会来这里，界面自己重读。
+    func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply
 }
 
 extension L19GamesData {
@@ -423,4 +441,6 @@ extension L19GamesData {
     public func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead> { .empty }
     public func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply { .unavailable }
     public func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? { nil }
+    public func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead> { .empty }
+    public func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply { .unavailable }
 }
