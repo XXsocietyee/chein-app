@@ -186,7 +186,8 @@ struct L13CouponDetailView: View {
             live = "missing-param"
             return
         }
-        live = "loading"
+        // A coupon the wallet opened as used / expired / … keeps that page while the read runs, then the server's.
+        if state == "normal" || coupon == nil { live = "loading" }
         live = await session.l13LoadCoupon(data, id: id)
         // Only a usable coupon of the owner asks for a code (used / expired / void / not-mine stay results).
         guard live == "normal" else { return }
