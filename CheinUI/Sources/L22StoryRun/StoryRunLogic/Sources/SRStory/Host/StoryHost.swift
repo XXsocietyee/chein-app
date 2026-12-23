@@ -68,8 +68,9 @@ public struct StoryHost: Equatable, Sendable {
         if run.end?.final == true { stage = .ending; return true }
         ask(run); heal(run)
         if cover != nil { return true }
+        // 掷过了还没分点，`rollable` 是空的，也接着开局那一场
+        if run.phase == .start || run.phase == .points { cover = .roll(.start); return true }
         switch run.rollable {
-        case .start: cover = .roll(.start); return true
         case .end: cover = .roll(.end); return true
         case .mid: return findRoll(chapters)
         default: return false

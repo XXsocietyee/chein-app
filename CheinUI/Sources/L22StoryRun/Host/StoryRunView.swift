@@ -161,6 +161,8 @@ public struct StoryRunView: View {
         guard host.stage == .story, let run, run.pet != nil else { return }
         let meters = source.metersLeft(run.road.now)
         if let buddy { buddy.follow(run, meters: meters) } else { buddy = StoryHostPet(run, store: store, pet: pet, look: look, palette: palette, feel: feel.haptics, meters: meters) }
+        // 到了地方再按「回到故事」，宠物那一面收起来以后直接开这一站的题
+        buddy?.stage.onOpenStop = { openStop($0) }
     }
 
     /// 玩到一半按返回，先回到故事里刚才那一行；在故事里再按才是离开。左边缘往右滑走的是同一个出口。
