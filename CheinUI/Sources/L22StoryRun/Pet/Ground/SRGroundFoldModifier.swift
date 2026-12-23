@@ -54,11 +54,17 @@ private struct SRGroundTear: Shape {
         case .stardust, .paper: return Path(rect)
         case .survival:
             path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-            for i in 0...40 { path.addLine(to: CGPoint(x: rect.minX + rect.width * Double(i) / 40, y: rect.minY + rect.height * SRGroundFold.washLine(column: i, dissolve: dissolve))) }
+            for i in 0...40 {
+                let line = SRGroundFold.washLine(column: i, dissolve: dissolve)
+                path.addLine(to: CGPoint(x: rect.minX + rect.width * CGFloat(i) / 40, y: rect.minY + rect.height * CGFloat(line)))
+            }
             path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY)); path.closeSubpath()
         case .cyber:
             let each = rect.height / 11
-            for i in 0..<11 { path.addRect(CGRect(x: rect.minX, y: rect.minY + each * Double(i), width: rect.width, height: each * SRGroundFold.slat(i, dissolve: dissolve))) }
+            for i in 0..<11 {
+                let left = CGFloat(SRGroundFold.slat(i, dissolve: dissolve))
+                path.addRect(CGRect(x: rect.minX, y: rect.minY + each * CGFloat(i), width: rect.width, height: each * left))
+            }
         }
         return path
     }

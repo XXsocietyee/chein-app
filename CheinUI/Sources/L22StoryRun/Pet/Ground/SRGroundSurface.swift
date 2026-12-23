@@ -76,7 +76,7 @@ final class SRGroundAssets: @unchecked Sendable {
               let out = kit.device.makeTexture(descriptor: d) else { return nil }
         // 翻成左上角是原点，和网页的画布一样。
         context.translateBy(x: 0, y: CGFloat(h))
-        context.scaleBy(x: CGFloat(w) / SRGroundTexture.sheetWidth, y: -CGFloat(h) / SRGroundTexture.sheetHeight)
+        context.scaleBy(x: CGFloat(Double(w) / SRGroundTexture.sheetWidth), y: CGFloat(-Double(h) / SRGroundTexture.sheetHeight))
         SRGroundPaper.draw(sheet, texture, in: context)
         guard let bytes = context.data else { return nil }
         out.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: context.bytesPerRow)
@@ -95,7 +95,7 @@ final class SRGroundSurface: MTKView {
 
     private let kit: SRGroundKit
     private var input: Input?, assets: SRGroundAssets?, loading: Task<Void, Never>?
-    private var follow = SRGroundFollow(), last: CFTimeInterval = 0
+    private var follow = SRGroundFollow(), last: CFTimeInterval = 0, isWalking = false
     private var slots = [SIMD4<Float>](repeating: .zero, count: SRGroundShader.slots)
     private var prints = [SIMD4<Float>](repeating: .zero, count: SRGroundScroll.printLimit * 3)
     private var paint = Paint()
@@ -121,6 +121,7 @@ final class SRGroundSurface: MTKView {
     func update(_ next: Input) {
         guard next != input else { return }
         let old = input
+        isWalking = old.map { $0.scroll.offset != next.scroll.offset } ?? false
         input = next
         if old?.tone != next.tone || old?.seed != next.seed { load(next) }
         if old?.tone != next.tone || old?.light.dieLuminance != next.light.dieLuminance || old?.camera != next.camera { mix(next) }
@@ -140,12 +141,12 @@ final class SRGroundSurface: MTKView {
 
     private func load(_ next: Input) {
         loading?.cancel()
-        let kit = kit, tone = next.tone, seed = next.seed
+        let kit = self.kit, tone = next.tone, seed = next.seed
         loading = Task { [weak self] in
             let made = await Task.detached(priority: .userInitiated) { SRGroundAssets(kit: kit, tone: tone, seed: seed) }.value
             guard !Task.isCancelled, let self else { return }
             self.assets = made
-            self.wake()
+            if made == nil { self.isPaused = true } else { self.wake() }
         }
     }
 
@@ -169,7 +170,7 @@ final class SRGroundSurface: MTKView {
     }
 
     private func run(_ input: Input) {
-        preferredFramesPerSecond = input.light.ripples.isEmpty && !input.light.air ? 30 : 60
+        preferredFramesPerSecond = isWalking || input.light.air || !input.light.ripples.isEmpty ? 60 : 30
         enableSetNeedsDisplay = false; isPaused = false
     }
 
@@ -193,16 +194,16 @@ final class SRGroundSurface: MTKView {
         fill(input, assets, now)
 
         encoder.setRenderPipelineState(kit.ground)
-        encoder.setFragmentBytes(&slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        encoder.setFragmentBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
         encoder.setFragmentTexture(assets.paper, index: 0)
         encoder.setFragmentTexture(assets.signs, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
         encoder.setRenderPipelineState(kit.marks)
-        encoder.setVertexBytes(&slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        encoder.setVertexBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
         let steps = fillPrints(input, now)
         if steps > 0 {
-            encoder.setVertexBytes(&prints, length: steps * 3 * MemoryLayout<SIMD4<Float>>.stride, index: 1)
+            encoder.setVertexBytes(prints, length: steps * 3 * MemoryLayout<SIMD4<Float>>.stride, index: 1)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: steps)
         }
         let count = assets.dustCount + (input.light.air ? assets.airCount : 0)

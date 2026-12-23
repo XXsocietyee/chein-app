@@ -123,7 +123,7 @@ struct SRGroundPlain: View {
             pool(context, light.pet, 9, lit, tone.pool * 0.9)
             for spot in texture.visible(camera: camera, scroll: scroll, light: 0.7) {
                 let r = spot.radius, rect = CGRect(x: spot.x - r, y: spot.y - r, width: r * 2, height: r * 2)
-                context.fill(Path(ellipseIn: rect), with: .color((tone.snow > 0 ? .white : ink).opacity(spot.alpha * 0.8)))
+                context.fill(Path(ellipseIn: rect), with: .color((tone.snow > 0 ? Color.white : ink).opacity(spot.alpha * 0.8)))
             }
             let word = tone.wordShade(camera: camera, dieLuminance: light.dieLuminance)
             if word.alpha > 0, !light.air {
@@ -153,8 +153,9 @@ struct SRGroundPlain: View {
 
     private func lines(_ texture: SRGroundTexture, _ context: GraphicsContext) {
         let ruled = !texture.rules.isEmpty, color = ruled ? SRGroundRGB(178, 46, 36).color : tone.isLight ? Color.black : Color.white
+        let rules: [Double] = ruled ? texture.rules : [0]
         for sheet in -3...3 {
-            for rule in ruled ? texture.rules : [0] {
+            for rule in rules {
                 let x = (rule - SRGroundTexture.sheetWidth / 2) / 62.2 + Double(sheet) * SRGroundTexture.sheetWidth / 62.2
                 var path = Path(); path.move(to: at(9 + camera.push, x)); path.addLine(to: at(70 + camera.push, x))
                 context.stroke(path, with: .linearGradient(Gradient(colors: [color.opacity(ruled ? 0.4 : 0.1), color.opacity(0)]), startPoint: CGPoint(x: 0, y: camera.height), endPoint: CGPoint(x: 0, y: camera.horizon + 30)), lineWidth: 1)

@@ -1,4 +1,5 @@
 #if DEBUG
+import QuartzCore
 import SwiftUI
 
 /// 预览里垫在后面的底：真正用的时候是故事那张图。
