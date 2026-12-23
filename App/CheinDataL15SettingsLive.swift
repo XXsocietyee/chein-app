@@ -152,8 +152,10 @@ import UIKit
             version: info.version,
             build: info.build,
             filingNumber: filing,
-            contactPhone: SettingsSourceContact.phone(market: session.operationalMarket),
-            icpFiling: info.icpFiling
+            // QA-414: what the player reads follows the storefront. US: no phone, the e-mail once the owner sets it.
+            contactPhone: SettingsSourceContact.phone(market: legalMarket),
+            icpFiling: info.icpFiling,
+            contactEmail: SettingsSourceContact.email(market: legalMarket)
         )
     }
 

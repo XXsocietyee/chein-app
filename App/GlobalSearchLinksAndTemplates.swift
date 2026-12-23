@@ -111,7 +111,7 @@ extension EnvironmentValues {
             } else {
                 GlobalSearchView(reader: session.searchMapReader, historyNamespace: session.searchMapHistoryNamespace,
                                  publicMerchant: session.publicMerchantHomeContext, onSignIn: onSignIn,
-                                 recommendedKeywords: GlobalSearchRecommendedKeywords.keywords(for: session.operationalMarket),
+                                 recommendedKeywords: GlobalSearchRecommendedKeywords.keywords(for: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket)),
                                  initialQuery: initialQuery, destination: destination)
             }
         }
