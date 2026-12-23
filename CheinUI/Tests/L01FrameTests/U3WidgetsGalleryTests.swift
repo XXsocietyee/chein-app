@@ -126,13 +126,43 @@ private func face(_ preview: U3WidgetPreview, _ values: U3WidgetValues, _ lang: 
     let walked = Set(empty.roamDays)
     #expect(cells.count == 35)
     #expect(!cells.contains { walked.contains(U3WidgetRules.stamp($0, calendar: .current)) })
-    for size in U3StreakSmallMetrics.TextSize.allCases {
-        #expect(U3StreakSmallMetrics.height(size) <= U3StreakSmallMetrics.box)
+    for box in U3StreakSmallMetrics.boxes {
+        for size in U3StreakSmallMetrics.TextSize.allCases {
+            #expect(U3StreakSmallMetrics.height(box: box, size: size) <= box)
+        }
     }
-    #expect(U3StreakSmallMetrics.height(.large) == 131)
-    #expect(U3StreakSmallMetrics.height(.xLarge) == 136)
-    #expect(U3StreakSmallMetrics.gridWidth <= U3StreakSmallMetrics.box)
-    #expect(U3StreakSmallMetrics.cell >= 10)
+}
+
+@Test func streakGridFitsEverySmallWidgetSize() {
+    #expect(U3StreakSmallMetrics.boxes == [138, 126, 123, 116])
+    for box in U3StreakSmallMetrics.boxes {
+        for size in U3StreakSmallMetrics.TextSize.allCases {
+            let cell = U3StreakSmallMetrics.cell(box: box, size: size)
+            #expect(cell >= 5)
+            #expect(cell <= 10)
+            #expect(U3StreakSmallMetrics.height(box: box, size: size) <= box)
+            #expect(7 * cell + 6 * U3StreakSmallMetrics.gap <= box)
+        }
+    }
+    #expect(U3StreakSmallMetrics.cell(box: 138, size: .large) == 10)
+    #expect(U3StreakSmallMetrics.cell(box: 138, size: .xLarge) == 10)
+    #expect(U3StreakSmallMetrics.cell(box: 126, size: .large) == 9)
+    #expect(U3StreakSmallMetrics.cell(box: 126, size: .xLarge) == 8)
+    #expect(U3StreakSmallMetrics.cell(box: 116, size: .large) == 7)
+    #expect(U3StreakSmallMetrics.cell(box: 116, size: .xLarge) == 6)
+    // The layout's own rule: with no limit the cell is 10, and the width can limit it too.
+    #expect(U3StreakSmallMetrics.side(width: nil, height: nil, rows: 5, columns: 7, gap: 3, maxCell: 10) == 10)
+    #expect(U3StreakSmallMetrics.side(width: 53, height: nil, rows: 5, columns: 7, gap: 3, maxCell: 10) == 5)
+}
+
+@Test func otherSmallWidgetsFitTheSmallestIPhoneAtTheDefaultSize() {
+    let box = U3SmallWidgetMetrics.smallest
+    #expect(box == 116)
+    #expect(U3SmallWidgetMetrics.cityRing(box: box) == 72)
+    #expect(U3SmallWidgetMetrics.cityRing(box: 138) == 76)
+    #expect(U3SmallWidgetMetrics.cityPassport <= box)
+    #expect(U3SmallWidgetMetrics.nextStop <= box)
+    #expect(U3SmallWidgetMetrics.community <= box)
 }
 
 @Test func streakThatEndedYesterdayStillCounts() {

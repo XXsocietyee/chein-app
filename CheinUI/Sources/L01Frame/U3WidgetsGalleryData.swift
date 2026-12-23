@@ -194,16 +194,28 @@ enum U3WidgetGeometry {
     }
 }
 
-/// The small 漫游打卡 widget's height, from the text styles it uses (ui-3 12-23). It must fit the 138 pt inside a
-/// 170 pt widget (16 pt margins) at the default text size and at xLarge:
-///   heading (caption line) + 6 + number (rounded largeTitle line) + 6 + grid (5 rows × cell + 4 × 3)
-///   Large:  16 + 6 + 41 + 6 + 62 = 131 pt      xLarge: 19 + 6 + 43 + 6 + 62 = 136 pt
-/// The line heights are Apple's Dynamic Type table (Caption 1 12/16 → 14/19, Large Title 34/41 → 36/43).
+/// Small widget sizes (ui-3 12-23). A small widget is 170, 158, 155 or 148 pt square depending on the iPhone; with the
+/// 16 pt margins 138, 126, 123 or 116 pt remain. Line heights are Apple's Dynamic Type table at Large (the default)
+/// and xLarge: Caption 1 16 / 19, Caption 2 13 / 18, Headline and Body 22 / 24, Title 3 25 / 28, Title 2 28 / 30,
+/// Large Title 41 / 43.
+///
+/// 漫游打卡: heading + 6 + number + 6 + grid; the grid takes what is left: 5 rows of square cells (10 pt at most) and
+/// 4 gaps of 3. Cell = min(10, (box − heading − 6 − number − 6 − 12) / 5):
+///
+/// | box | Large: left for the grid → cell | xLarge: left for the grid → cell |
+/// |---|---|---|
+/// | 138 | 138 − 69 = 69 → 10 | 138 − 74 = 64 → 10 |
+/// | 126 | 126 − 69 = 57 → 9 | 126 − 74 = 52 → 8 |
+/// | 123 | 123 − 69 = 54 → 8.4 | 123 − 74 = 49 → 7.4 |
+/// | 116 | 116 − 69 = 47 → 7 | 116 − 74 = 42 → 6 |
 enum U3StreakSmallMetrics {
     enum TextSize: CaseIterable { case large, xLarge }
 
+    /// What a small widget's content gets, largest iPhone first.
+    static let boxes: [CGFloat] = [170, 158, 155, 148].map { $0 - 2 * 16 }
     static let box: CGFloat = 170 - 2 * 16
     static let weeks = 5
+    /// Largest cell; the grid shrinks below it on the smaller iPhones.
     static let cell: CGFloat = 10
     static let gap: CGFloat = 3
     static let spacing: CGFloat = 6
@@ -213,12 +225,40 @@ enum U3StreakSmallMetrics {
     static func captionLine(_ size: TextSize) -> CGFloat { size == .large ? 16 : 19 }
     static func largeTitleLine(_ size: TextSize) -> CGFloat { size == .large ? 41 : 43 }
 
-    static var gridHeight: CGFloat { CGFloat(weeks) * cell + CGFloat(weeks - 1) * gap }
-    static var gridWidth: CGFloat { 7 * cell + 6 * gap }
-
-    static func height(_ size: TextSize) -> CGFloat {
-        captionLine(size) + spacing + largeTitleLine(size) + spacing + gridHeight
+    /// Heading, number and the two spacings above the grid.
+    static func fixed(_ size: TextSize) -> CGFloat {
+        captionLine(size) + spacing + largeTitleLine(size) + spacing
     }
+
+    /// The square cell for an offered width and height (nil: no limit), as `U3StreakGridLayout` draws it.
+    static func side(width: CGFloat?, height: CGFloat?, rows: Int, columns: Int, gap: CGFloat, maxCell: CGFloat) -> CGFloat {
+        let byWidth = width.map { ($0 - CGFloat(max(0, columns - 1)) * gap) / CGFloat(max(1, columns)) } ?? maxCell
+        let byHeight = height.map { ($0 - CGFloat(max(0, rows - 1)) * gap) / CGFloat(max(1, rows)) } ?? maxCell
+        return max(0, min(maxCell, byWidth, byHeight))
+    }
+
+    /// The cell the small widget draws in `box` at `size`.
+    static func cell(box: CGFloat, size: TextSize) -> CGFloat {
+        side(width: box, height: box - fixed(size), rows: weeks, columns: 7, gap: gap, maxCell: cell)
+    }
+
+    static func height(box: CGFloat, size: TextSize) -> CGFloat {
+        fixed(size) + CGFloat(weeks) * cell(box: box, size: size) + CGFloat(weeks - 1) * gap
+    }
+}
+
+/// The other small widgets at the smallest box (116 pt) and the default text size, from the same line heights.
+enum U3SmallWidgetMetrics {
+    static let smallest: CGFloat = 148 - 2 * 16
+
+    /// 城市进度 with a lit share: heading 16 + 6 + ring + 6 + 已点亮 16; the ring takes what is left, 76 at most.
+    static func cityRing(box: CGFloat) -> CGFloat { min(76, box - (16 + 6 + 6 + 16)) }
+    /// 城市进度 without values: heading 16 + 6 + passport entry (title 2 28 + 4 + 城市护照 22 + 4 + 打开集邮册 16) + 6.
+    static let cityPassport: CGFloat = 16 + 6 + (28 + 4 + 22 + 4 + 16) + 6
+    /// 下一站 with a stop: title 16 + 4 + 下一站 13 + 4 + name 2 × 22 + 4 + progress (bar 4 + 4 + value 16) + 4.
+    static let nextStop: CGFloat = 16 + 4 + 13 + 4 + 2 * 22 + 4 + (4 + 4 + 16) + 4
+    /// 消息与俱乐部: heading 16 + 8 + tile (glyph 25 + 2 + number 41 + 2 + caption 16 + 2 spacer gap).
+    static let community: CGFloat = 16 + 8 + (25 + 2 + 41 + 2 + 16 + 2)
 }
 
 // MARK: - The widgets' own rules, as plain functions (mirrors of LiveActivityWidget code; tested)

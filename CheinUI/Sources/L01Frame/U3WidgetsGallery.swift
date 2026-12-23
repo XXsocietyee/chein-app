@@ -280,10 +280,20 @@ struct U3WidgetCounter: View {
 struct U3WidgetRing: View {
     let value: Double
     let tint: Color
-    let diameter: CGFloat
+    /// Nil: as large as the space allows (square), up to `maxDiameter`.
+    let diameter: CGFloat?
     let line: CGFloat
+    var maxDiameter: CGFloat = 76
 
     var body: some View {
+        if let diameter {
+            ring.frame(width: diameter, height: diameter)
+        } else {
+            ring.aspectRatio(1, contentMode: .fit).frame(maxWidth: maxDiameter, maxHeight: maxDiameter)
+        }
+    }
+
+    private var ring: some View {
         ZStack {
             Circle().stroke(tint.opacity(0.3), lineWidth: line)
             Circle()
@@ -297,7 +307,6 @@ struct U3WidgetRing: View {
                 .minimumScaleFactor(0.6)
                 .padding(line + 2)
         }
-        .frame(width: diameter, height: diameter)
     }
 }
 
@@ -312,7 +321,8 @@ struct U3PassportEntryFace: View {
                 .foregroundStyle(U3WidgetAccent.system)
             Spacer(minLength: 0)
             Text(U3WidgetCopy.passportTitle.text(lang)).font(U3WidgetFont.headline).lineLimit(2)
-            Text(U3WidgetCopy.passportSubtitle.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary).lineLimit(2)
+            Text(U3WidgetCopy.passportSubtitle.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -353,18 +363,19 @@ struct U3CitySmallFace: View {
             } else {
                 U3WidgetHeading(title: U3WidgetCopy.cityHeading.text(lang), symbol: "building.2", tint: U3WidgetAccent.system)
             }
-            Spacer(minLength: 0)
             if let revealed = city?.revealed {
-                U3WidgetRing(value: revealed, tint: U3WidgetAccent.system, diameter: 76, line: 7)
-                    .frame(maxWidth: .infinity)
-                Spacer(minLength: 0)
+                // ui-3 12-23: the ring takes the height that is left (76 pt at most), so it fits every small size.
+                U3WidgetRing(value: revealed, tint: U3WidgetAccent.system, diameter: nil, line: 7)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text(U3WidgetCopy.cityRevealed.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary)
             } else if let stamps = city?.stamps {
+                Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 0) {
                     U3WidgetCounter(value: stamps, tint: U3WidgetAccent.system)
                     Text(U3WidgetCopy.cityStamps.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary)
                 }
             } else {
+                Spacer(minLength: 0)
                 U3PassportEntryFace()
             }
         }
@@ -396,8 +407,9 @@ struct U3StreakSmallFace: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            Spacer(minLength: 0)
+            // The grid takes the height that is left (cells 10 pt at most), at the bottom-leading corner.
             U3StreakGrid(days: days, now: now)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -412,18 +424,41 @@ struct U3StreakGrid: View {
         let rows = U3WidgetRules.streakRows(now: now, weeks: U3StreakSmallMetrics.weeks)
         let today = Calendar.current.startOfDay(for: now)
         let walked = Set(days)
-        VStack(alignment: .leading, spacing: U3StreakSmallMetrics.gap) {
-            ForEach(rows.indices, id: \.self) { row in
-                HStack(spacing: U3StreakSmallMetrics.gap) {
-                    ForEach(rows[row].indices, id: \.self) { column in
-                        let day = rows[row][column]
-                        U3StreakCell(walked: walked.contains(U3WidgetRules.stamp(day, calendar: .current)),
-                                     isToday: day == today, isFuture: day > today, size: U3StreakSmallMetrics.cell)
-                    }
-                }
+        U3StreakGridLayout(rows: U3StreakSmallMetrics.weeks, columns: 7, gap: U3StreakSmallMetrics.gap,
+                           maxCell: U3StreakSmallMetrics.cell) {
+            ForEach(Array(rows.joined().enumerated()), id: \.offset) { _, day in
+                U3StreakCell(walked: walked.contains(U3WidgetRules.stamp(day, calendar: .current)),
+                             isToday: day == today, isFuture: day > today)
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Square cells in `rows` × `columns`, as large as the offered space allows, up to `maxCell` (no GeometryReader).
+struct U3StreakGridLayout: Layout {
+    let rows: Int
+    let columns: Int
+    let gap: CGFloat
+    let maxCell: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let side = U3StreakSmallMetrics.side(width: proposal.width, height: proposal.height, rows: rows,
+                                             columns: columns, gap: gap, maxCell: maxCell)
+        return CGSize(width: CGFloat(columns) * side + CGFloat(max(0, columns - 1)) * gap,
+                      height: CGFloat(rows) * side + CGFloat(max(0, rows - 1)) * gap)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let side = U3StreakSmallMetrics.side(width: bounds.width, height: bounds.height, rows: rows,
+                                             columns: columns, gap: gap, maxCell: maxCell)
+        for (index, subview) in subviews.enumerated() {
+            let row = index / max(1, columns)
+            let column = index % max(1, columns)
+            let origin = CGPoint(x: bounds.minX + CGFloat(column) * (side + gap),
+                                 y: bounds.minY + CGFloat(row) * (side + gap))
+            subview.place(at: origin, anchor: .topLeading, proposal: ProposedViewSize(width: side, height: side))
+        }
     }
 }
 
@@ -431,7 +466,6 @@ struct U3StreakCell: View {
     let walked: Bool
     let isToday: Bool
     let isFuture: Bool
-    let size: CGFloat
 
     private var fill: Color {
         if isFuture { return Color.clear }
@@ -439,15 +473,14 @@ struct U3StreakCell: View {
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
             .fill(fill)
             .overlay {
                 if isToday {
-                    RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.8), lineWidth: 1)
                 }
             }
-            .frame(width: size, height: size)
     }
 }
 
@@ -569,9 +602,10 @@ struct U3NextStopSmallFace: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 Text(U3WidgetCopy.nextStopLabel.text(lang)).font(.caption2).foregroundStyle(.secondary)
+                // ui-3 12-23: two lines (three did not fit the smaller iPhones' 116 pt).
                 Text(verbatim: stop.stopName)
                     .font(U3WidgetFont.headline)
-                    .lineLimit(3)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 U3StopProgress(stop: stop)
