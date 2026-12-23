@@ -11,4 +11,10 @@ public enum Samples {
         guard let run = all[name]?.run else { fatalError("samples.json 里没有「\(name)」") }
         return run
     }
+    /// 同一个状态换一只宠物。样例里写的是阿蓬，编号和名字一起换。
+    public static func run(_ name: String, pet: Pet) -> RunState {
+        let text = String(decoding: try! JSONEncoder().encode(run(name)), as: UTF8.self)
+            .replacingOccurrences(of: Pet.peng.name, with: pet.name).replacingOccurrences(of: #""pet":"peng""#, with: #""pet":"\#(pet.rawValue)""#)
+        return try! JSONDecoder().decode(RunState.self, from: Data(text.utf8))
+    }
 }

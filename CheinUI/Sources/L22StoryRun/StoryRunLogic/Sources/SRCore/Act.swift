@@ -11,6 +11,13 @@ public enum RunAct: Equatable, Sendable {
     case heal(what: String, seq: Int)
     case deed(stop: Int)
     case side(seq: Int, payload: JSONValue)
+    /// 逐项判题：连线一对、分类一轮、排序和选字整份。payload 见合同第 9 节；支线的题 stop=0。
+    case check(stop: Int, seq: Int, payload: JSONValue)
+    /// 用 1 点幸运换这一站下一条提示。
+    case hint(stop: Int, seq: Int)
+    case item(stop: Int, ItemDo)
+
+    public enum ItemDo: String, Sendable { case use, drop, take }
 }
 
 /// 谁来回答 Act：真的服务器、或者预览和测试用的假服务器（SRSamples）。

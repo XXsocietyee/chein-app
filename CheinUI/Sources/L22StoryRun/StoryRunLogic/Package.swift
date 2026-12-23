@@ -4,7 +4,7 @@ import PackageDescription
 // 掷骰一局的纯逻辑：不碰界面，Linux 上 `swift test` 直接跑。
 // 每组一个目标加一个测试目标，互不等待。公用的只有 SRCore、SRSamples、SRSkins。
 let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
-let groups = ["SRStory", "SRDice", "SRPet", "SRQuestions", "SRHeal", "SRFeel", "SRCard"]
+let groups = ["SRStory", "SRDice", "SRPet", "SRQuestions", "SRHeal", "SRFeel", "SRPetPick"]
 
 let package = Package(
     name: "StoryRunLogic",

@@ -64,6 +64,35 @@ public struct DieResult: Codable, Equatable, Sendable {
     }
 }
 
+/// 一次答对送的东西。`in == .wait`：背包满了，先放着。
+public struct RunItem: Codable, Equatable, Sendable {
+    public enum Place: String, Codable, Sendable { case bag, wait }
+    public var stop: Int, id: String, `in`: Place, name: String
+    /// nil：纪念品，不能用
+    public var stat: StatKind?
+    public var d: Int
+    public init(stop: Int, id: String, in place: Place, name: String, stat: StatKind?, d: Int) { self.stop = stop; self.id = id; self.in = place; self.name = name; self.stat = stat; self.d = d }
+}
+
+public struct RunLog: Codable, Equatable, Sendable {
+    public var k: StatKind, n: Int, why: String, stop: Int?, id: String?, text: String?
+    public init(k: StatKind, n: Int, why: String, stop: Int? = nil, id: String? = nil, text: String? = nil) { self.k = k; self.n = n; self.why = why; self.stop = stop; self.id = id; self.text = text }
+}
+
+/// 逐项判题判到哪了（连线、分类、排序、选字）。重进、换手机照 `done` 摆回来。
+public struct RunJudge: Codable, Equatable, Sendable {
+    public enum Result: String, Codable, Sendable { case step, solved, wrong }
+    public var stop: Int, kind: QuestionKind, seq: Int, result: Result
+    /// 错的是哪几项：连线、分类、排序是 id，选字是第几个字（从 0 数）。
+    public var bad: [JSONValue]
+    /// 连线 `{pairs}`，分类 `{placement}`，排序 `{order}`，选字 `{text}`。
+    public var done: JSONValue
+    public init(stop: Int, kind: QuestionKind, seq: Int, result: Result, bad: [JSONValue], done: JSONValue) { self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done }
+
+    public var badIds: [String] { bad.compactMap { if case .string(let v) = $0 { v } else { nil } } }
+    public var badIndexes: [Int] { bad.compactMap { if case .number(let v) = $0 { Int(v) } else { nil } } }
+}
+
 /// 小游戏赢了给什么。n=0：幸运已经满了，没加上。
 public struct RunGift: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case hint, luck }
@@ -75,9 +104,21 @@ public struct RunState: Codable, Equatable, Sendable {
     public struct Heals: Codable, Equatable, Sendable { public var hp: Int, sta: Int }
     public struct HealTo: Codable, Equatable, Sendable { public var hp: Int, sta: Int, hits: Int }
     public struct Need: Codable, Equatable, Sendable { public var start: Int, mid: Int, end: Int }
-    public struct Place: Codable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, quiet: [Int], noBall: [Int] }
+    /// 骰子长在第几站之后、哪一段的末尾。`afterKey` 是正文段落的 key，有就用它，空着才数第几段。
+    /// 段落 key 只在一章里不重复，要和 afterChapter 一起认；没写章，就只在这一站到下一站之间找。
+    public struct Place: Codable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, afterChapter: String, afterKey: String, quiet: [Int], noBall: [Int] }
     public struct Say: Codable, Equatable, Sendable { public var lead: String, start: String, mid: String, end: String }
-    public struct Echo: Codable, Equatable, Sendable { public var stop: Int, text: String }
+    /// 选过的话。after 是选完以后已经给他看过的那几段；支线的 stop 是 0。
+    public struct Echo: Codable, Equatable, Sendable { public var stop: Int, text: String, after: [String] }
+    /// 该去第几站；over = 走到终点站了，这时 now 是 0。站号是这一站在全部站里的固定序号，不要自己数。
+    /// nodeId、chapterId 是「接着上次」要回到的那一站和那一章。
+    public struct Road: Codable, Equatable, Sendable { public var now: Int, over: Bool, nodeId: String?, chapterId: String?
+        public init(now: Int, over: Bool, nodeId: String? = nil, chapterId: String? = nil) { self.now = now; self.over = over; self.nodeId = nodeId; self.chapterId = chapterId }
+    }
+    /// 已经走完的一站，玩家当时交的那份，回看用。跳过的、没存到的 payload 是 .null。
+    public struct Answer: Codable, Equatable, Sendable { public var stop: Int, nodeId: String, kind: String, payload: JSONValue }
+    public struct Word: Codable, Equatable, Sendable { public var stop: Int, text: String }
+    public struct Tally: Codable, Equatable, Sendable { public var first: Int, wrong: Int, act: Int }
     public struct Card: Codable, Equatable, Sendable { public var serial: String, completedAt: String }
     public struct Side: Codable, Equatable, Sendable {
         public var title: String, lines: [String], tries: Int, done: Bool
@@ -109,6 +150,21 @@ public struct RunState: Codable, Equatable, Sendable {
     public var end: DieResult?
     public var deeds: [Int]
     public var gifts: [RunGift]
+    public var items: [RunItem]
+    public var road: Road
+    public var answers: [Answer]
+    /// 站号 → 还有几条免费提示没看。
+    public var passes: [String: Int]
+    /// 用幸运换过几次，也是下一次 `.hint` 的 seq。
+    public var swaps: Int
+    public var judge: RunJudge?
+    /// 每一站判到哪了，键是站号，支线是 "0"。重进、换手机、主线支线来回，都照这里摆回来。
+    public var judges: [String: RunJudge]
+    /// 排序拼出来的大词，答对才有。
+    public var words: [Word]
+    /// 最近 12 次变化，新的在前。
+    public var log: [RunLog]
+    public var tally: Tally
     public var say: Say
     public var clue: String?
     public var miss: String?
@@ -118,6 +174,9 @@ public struct RunState: Codable, Equatable, Sendable {
     public var card: Card?
 
     public var rollable: RollSpot? { RollSpot(rawValue: canRoll) }
+    /// 有没有一局没走完。出发页「接着上次」就看它。
+    public var unfinished: Bool { sessionId != nil && (!road.over || phase != .done) }
+
     public func die(_ spot: RollSpot) -> DieResult? {
         switch spot { case .start: start; case .mid: mid; case .end: end }
     }

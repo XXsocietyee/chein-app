@@ -185,7 +185,6 @@ public extension Skin {
         case .yellow: RGBA(0xff6a3d)
         }
     }
-    var isLight: Bool { ground.r * 0.3 + ground.g * 0.59 + ground.b * 0.11 > 0.5 }
 }
 
 public extension RGBA {
