@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import SwiftUI
+import UIKit
 
 /// 底下和两边的按钮：主要的一个用字的颜色铺满，次要的浮在面板上。
 struct SRPetModeAction: View {

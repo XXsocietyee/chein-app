@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import SwiftUI
+import UIKit
 
 /// 把台上的东西画出来。路径和颜色每样只做一次，之后每帧只摆位置。
 @MainActor final class SRPetModeSketch {

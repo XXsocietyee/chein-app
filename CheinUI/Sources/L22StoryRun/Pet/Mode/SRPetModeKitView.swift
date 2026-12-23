@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import SwiftUI
+import UIKit
 
 /// 五个动手模块的样子。布局一套，材质跟主题走；规则都在 SRPetModeKit。
 struct SRPetModeKitView: View {

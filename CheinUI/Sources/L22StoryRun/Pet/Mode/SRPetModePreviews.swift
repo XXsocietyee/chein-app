@@ -1,5 +1,6 @@
 #if DEBUG && canImport(UIKit)
 import SwiftUI
+import UIKit
 
 /// 预览用的假服务器：fails 次以后才通；有的站给提示，有的给幸运。
 @MainActor private final class SRPetModeFake: SRPetModeServer {

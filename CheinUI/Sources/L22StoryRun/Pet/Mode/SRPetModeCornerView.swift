@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import SwiftUI
+import UIKit
 
 /// 故事页右下角那只：陪着读，点一下去宠物那一面，往右一划收到边上。
 @MainActor final class SRPetModeCornerStage: ObservableObject {

@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import SwiftUI
+import UIKit
 
 /// 服务器那一头。deed 和 state 回的都是整份一局状态，这里只要两样。
 @MainActor protocol SRPetModeServer: AnyObject {
