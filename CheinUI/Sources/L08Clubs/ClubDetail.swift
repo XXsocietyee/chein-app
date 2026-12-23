@@ -141,21 +141,15 @@ struct ClubDetailPage: View {
     /// (QA-372). MP detail `goTopic` sends a manager to the project page instead, but `club-topic-detail` has no live
     /// read yet, so everyone gets the theme page.
     private func openTheme(_ id: String) {
-        if live == nil {
-            go("activity-detail", params: ["id": id, "clubId": club.id])
-        } else {
-            go("topic-detail", params: ["id": id, "via": "session", "clubId": club.id])
-        }
+        let route = L08ManageLive.themeRoute(id: id, clubID: club.id, live: live != nil)
+        go(route.page, params: route.params)
     }
 
     /// A manager's 项目 row. The project console (`club-topic-detail`) has no live page in 1.0 and shows 链接已失效, so a
     /// live row opens the theme page. Samples keep the console.
     private func openProject(_ id: String) {
-        if live == nil {
-            go("club-topic-detail", params: ["topicId": id, "clubId": club.id])
-        } else {
-            openTheme(id)
-        }
+        let route = L08ManageLive.projectRoute(id: id, clubID: club.id, live: live != nil)
+        go(route.page, params: route.params)
     }
 
     /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
@@ -2151,8 +2145,10 @@ struct ClubDetailPage: View {
                                     .foregroundStyle(CheinPaper.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            .frame(minHeight: CheinSpace.rowHeight)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
+                            // Point 5: the whole row takes the tap, not only the glyphs.
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(L08PressStyle())
                     }
@@ -2166,7 +2162,7 @@ struct ClubDetailPage: View {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         Button { openProject(event.id) } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
-                                L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
+                                projectPicture(event)
                                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                                     L08Text(copy: event.name, style: .body, weight: .semibold)
                                     // QA-114: an unknown sign-up count drops its segment instead of reading "— 人报名".
@@ -2186,6 +2182,10 @@ struct ClubDetailPage: View {
                                     .font(.chein(.footnote, weight: .semibold))
                                     .foregroundStyle(CheinPaper.ink3)
                             }
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            // Point 5: the label had no hit shape, so only the name, the line and the picture took a
+                            // tap; the empty middle of the row (and a live row whose picture never drew) did nothing.
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(L08PressStyle())
                         HStack(spacing: CheinSpace.side) {
@@ -2279,6 +2279,20 @@ struct ClubDetailPage: View {
         .padding(.horizontal, CheinSpace.side)
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinPaper.ground)
+    }
+
+    /// A 项目 row's 56 pt picture. Live: the theme cover, or the shared stand-in when it has none. Samples: the
+    /// prototype picture.
+    @ViewBuilder private func projectPicture(_ event: L08Event) -> some View {
+        if live != nil {
+            CheinRemotePicture(url: L08ManageLive.remoteCover(event.picture), mode: .fill, symbol: "photo",
+                               fill: CheinPaper.card, ink: CheinPaper.ink2)
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
+        }
     }
 
     /// `hideProjects`: the owner's publish stage with no theme yet shows only the 发布主题 card.

@@ -106,6 +106,11 @@ enum L08PostAuthor {
 
 // MARK: - 管理 tab with live data (no sample content taken for real)
 
+struct L08ManageRoute: Equatable {
+    let page: String
+    let params: [String: String]
+}
+
 /// What the club page's 管理 tab and its sheets may show for a live club. Everything here that has no live reader is
 /// sample content (苏州河胶片计划, sample merchants, an invite from 老码头咖啡 …): a live owner or manager must never
 /// see it as theirs, so a live club gets the real value when the page reads one and nothing otherwise.
@@ -142,6 +147,21 @@ enum L08ManageLive {
 
     /// 场次工具 · 通知本场成员 sends the sample session `a1`; a live 项目 row is a theme with no session id.
     static func sessionNotifyShown(live: Bool) -> Bool { !live }
+
+    /// Where a 活动 card (and, with live data, a 管理 · 项目 row) goes. A live row is a club theme (QA-372): the theme
+    /// page. Samples open the prototype's activity page.
+    static func themeRoute(id: String, clubID: String, live: Bool) -> L08ManageRoute {
+        live
+            ? L08ManageRoute(page: "topic-detail", params: ["id": id, "via": "session", "clubId": clubID])
+            : L08ManageRoute(page: "activity-detail", params: ["id": id, "clubId": clubID])
+    }
+
+    /// A 管理 · 项目 row: the project console for samples; the theme page with live data (the console has no live page).
+    static func projectRoute(id: String, clubID: String, live: Bool) -> L08ManageRoute {
+        live
+            ? themeRoute(id: id, clubID: clubID, live: true)
+            : L08ManageRoute(page: "club-topic-detail", params: ["topicId": id, "clubId": clubID])
+    }
 
     /// A 项目 row's picture: the live cover when there is one, otherwise the shared stand-in (never a blank card).
     static func remoteCover(_ path: String) -> URL? {
