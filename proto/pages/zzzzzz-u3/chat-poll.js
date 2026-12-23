@@ -4,9 +4,10 @@
    approved sheet frame (h4 + ✕) and the approved form kit (P.fk.field / area / btn). New here: one option row.
    Structure from real apps: Discord (rows that fill up, one tap votes), WhatsApp (circle in front of every option),
    GroupMe (votes and closing time under the question, 结束投票 for the person who asked), Instagram (card in a group chat).
-   - One vote each; a tap on another option moves it. Counts show after voting or when the poll has ended.
+   - One vote each, final (the server takes no change). Counts show after voting or when the poll has ended.
+   - Circles only while a tap votes. Voted or ended: no circles, only your own check before the count.
    - The chosen option has a filled check and a white outline, never colour alone; the text stays white on every bar.
-   - Ended: the option with the most votes is bold with the brighter bar; no circles, only your own check.
+   - Ended: the option with the most votes is bold with the brighter bar.
    Server: api/im/poll/{create,vote,close,result}: 2 to 10 options, question ≤ 200, option ≤ 100. */
 (function (P) {
   'use strict';
@@ -40,11 +41,11 @@
 .dc-po.on{box-shadow:inset 0 0 0 1.5px #F8F8F8}
 .dc-po.on .ck{background:#F8F8F8;box-shadow:none;color:#0A0A0A}
 .dc-po.on em{color:var(--ink)}
-.dc-poll.end .dc-po{cursor:default}
-.dc-poll.end .dc-po:active{transform:none}
-.dc-poll.end .dc-po:not(.on) .ck{display:none}
-.dc-poll.end .dc-po .ck{order:1}
-.dc-poll.end .dc-po em{order:2}
+.dc-poll.v .dc-po{cursor:default}
+.dc-poll.v .dc-po:active{transform:none}
+.dc-poll.v .dc-po:not(.on) .ck{display:none}
+.dc-poll.v .dc-po .ck{order:1}
+.dc-poll.v .dc-po em{order:2}
 .dc-poll.end .dc-po.top{font-weight:600}
 .dc-poll.end .dc-po.top .bar{background:rgba(255,255,255,.26)}
 .dc-poll.end .dc-po.top em{color:var(--ink)}
@@ -106,7 +107,7 @@
   const top = (p, i) => p.closed && p.opts[i].n > 0 && p.opts[i].n === Math.max(...p.opts.map((o) => o.n));
   function cardHtml(m) {
     const p = m.poll;
-    return `<div class="channel-card dc-poll${seen(p) ? ' v' : ''}${p.closed ? ' end' : ''}" style="--acc:#F8F8F8" data-mid="${m.id}" role="group" aria-label="投票"><div class="dc-embed-t">投票</div><div class="bd"><b>${esc(p.q)}</b><span class="m">${esc(meta(p))}</span>${p.opts.map((o, i) => `<button type="button" class="dc-po${p.mine === i ? ' on' : ''}${top(p, i) ? ' top' : ''}" ${p.closed ? 'aria-disabled="true"' : CH.act('pollVote', { id: m.id, i })} aria-pressed="${p.mine === i}" aria-label="${esc(o.t)}${seen(p) ? `，${o.n} 票` : ''}"><i class="bar" style="width:${share(p, i)}%"></i><i class="ck">${I('check', 12)}</i><span class="t">${esc(o.t)}</span><em>${o.n}</em></button>`).join('')}</div>${p.own && !p.closed ? `<button type="button" class="ft" ${CH.act('pollEnd', m.id)}>结束投票</button>` : ''}</div>`;
+    return `<div class="channel-card dc-poll${seen(p) ? ' v' : ''}${p.closed ? ' end' : ''}" style="--acc:#F8F8F8" data-mid="${m.id}" role="group" aria-label="投票"><div class="dc-embed-t">投票</div><div class="bd"><b>${esc(p.q)}</b><span class="m">${esc(meta(p))}</span>${p.opts.map((o, i) => `<button type="button" class="dc-po${p.mine === i ? ' on' : ''}${top(p, i) ? ' top' : ''}" ${seen(p) ? 'aria-disabled="true"' : CH.act('pollVote', { id: m.id, i })} aria-pressed="${p.mine === i}" aria-label="${esc(o.t)}${seen(p) ? `，${o.n} 票` : ''}"><i class="bar" style="width:${share(p, i)}%"></i><i class="ck">${I('check', 12)}</i><span class="t">${esc(o.t)}</span><em>${o.n}</em></button>`).join('')}</div>${p.own && !p.closed ? `<button type="button" class="ft" ${CH.act('pollEnd', m.id)}>结束投票</button>` : ''}</div>`;
   }
   const base = CH.msgHtml;
   CH.msgHtml = (c, m, o) => {
@@ -127,14 +128,14 @@
     box.querySelector('.m').textContent = meta(p);
     box.querySelectorAll('.dc-po').forEach((b, i) => {
       b.classList.toggle('on', p.mine === i); b.setAttribute('aria-pressed', String(p.mine === i));
+      if (seen(p)) { b.setAttribute('aria-disabled', 'true'); b.removeAttribute('data-chanact'); b.removeAttribute('data-chanarg'); }
       b.setAttribute('aria-label', `${p.opts[i].t}，${p.opts[i].n} 票`);
       b.querySelector('.bar').style.width = share(p, i) + '%'; b.querySelector('em').textContent = p.opts[i].n;
     });
   }
   CH.acts.pollVote = (a) => {
-    const m = find(a.id); if (!m || m.poll.closed || m.poll.mine === a.i) return;
+    const m = find(a.id); if (!m || m.poll.closed || m.poll.mine != null) return;
     const p = m.poll;
-    if (p.mine != null) p.opts[p.mine].n -= 1;
     p.mine = a.i; p.opts[a.i].n += 1; update(m);
   };
   CH.acts.pollEnd = (id) => P.openDialog({ title: '结束投票？', msg: '结束后不能再投票。', ok: '结束投票', then: { chanact: 'pollEndOk', chanarg: id } });
