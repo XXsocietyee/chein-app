@@ -277,7 +277,7 @@ public struct StoryRunView: View {
     private func openSide() {
         guard let side = run?.side, !side.done, let config = side.question else { return }
         if opened?.stop != 0 {
-            guard var question = QZQuestion(side: config, id: "side") ?? source.sideQuestion(config) else { return }
+            guard var question = QZQuestion(side: config, id: "side") ?? QZKit(config.kit, config: config.config, id: "side")?.question ?? source.sideQuestion(config) else { return }
             question.canHint = side.hintLeft > 0 || !side.hints.isEmpty
             opened = Opened(stop: 0, ask: StoryRunQuestion(question, missedBefore: side.tries > 0 && config.kind != .story), glyphs: readingGlyphs())
         }

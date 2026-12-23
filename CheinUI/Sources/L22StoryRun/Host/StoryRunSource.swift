@@ -17,7 +17,7 @@ import SRStory
     /// 走现有的答题接口。逐项判的题全对以后，整份也从这里交。同一个 `request.id` 会再来一次。
     func submit(_ stop: Int, _ request: QZSession.Request) async -> QZSubmitResult
     func hint(_ stop: Int) async -> String?
-    /// 支线不是剧情选择时，照现有玩法的下发格式换成题面。
+    /// 支线的题面默认由 `QZKit` 照现有配置换；它换不出来才问这里。
     func sideQuestion(_ side: SideQuestion) -> QZQuestion?
     /// 做完了一道题，题交还给故事。写过的话、最后那份答案在里面，存哪里由主机定；支线 `stop` 是 0。
     func finished(_ stop: Int, _ result: QZFinished)
