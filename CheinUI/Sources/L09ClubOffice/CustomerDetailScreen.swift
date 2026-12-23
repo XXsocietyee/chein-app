@@ -629,11 +629,13 @@ struct CustomerDetailScreen: View {
                 saving = false
                 mode = "save-failed"
             }
+            // Review: the page reads the customer by itself; that read settles the lock.
+            checking = true
         }
     }
 
-    /// 查看结果: reads the customer again. When it shows what was typed, the save is done and the page reads again;
-    /// otherwise it stays 未确认 and nothing is sent.
+    /// 查看结果 (also right after an unconfirmed 保存): reads the customer. What was typed is there: saved, and the page
+    /// reads again. Something else: 保存 is offered again with what was typed. No read: still 未确认. Nothing is sent.
     @MainActor private func checkLive() async {
         guard let data = L09CustomersLive.data, let clubID = liveClubID, let detail = liveDetail else {
             checking = false
@@ -641,9 +643,20 @@ struct CustomerDetailScreen: View {
         }
         let trimmed: String = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
         let tagTexts: [String] = draftTags.map { (tag: CheinCopy) -> String in tag.zh }
-        let settled: Bool = await data.l09CheckCustomer(clubID: clubID, memberID: detail.memberID, tags: tagTexts, remark: trimmed)
+        let found: L09CustomerCheck = await data.l09CheckCustomer(clubID: clubID, memberID: detail.memberID, tags: tagTexts, remark: trimmed)
         checking = false
-        guard settled else { return }
+        switch found {
+        case .unknown:
+            return
+        case .notSaved:
+            withAnimation(CheinMotion.push) {
+                saveLocked = false
+                saveFailureText = nil
+            }
+            return
+        case .saved:
+            break
+        }
         remark = CheinCopy(zh: trimmed, en: trimmed)
         office.saveCustomerRemark(person.id, remark)
         withAnimation(CheinMotion.push) {

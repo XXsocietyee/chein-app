@@ -293,13 +293,24 @@ import XCTest
     func testCustomerRefusalCorrectedAndSaved() async throws {
         try await assertRefusalCorrectedAndSent(.saveCustomer, .rejected(code: 403, message: "当前岗位没有客户编辑权限"))
     }
-    func testCustomerUnclearIsReleasedOnlyWhenTheDetailShowsWhatWasSent() async throws {
+    /// Reading the detail settles it: what was sent is applied, anything else is released too. No read keeps it.
+    func testCustomerUnclearIsReleasedByReadingTheDetail() async throws {
         let (access, restarted, command) = try await assertUnclearStaysLocked(.saveCustomer)
         let identity = try XCTUnwrap(access.identity)
-        // The detail still shows the old note: no clear answer.
-        let before = await restarted.settleUnconfirmed(command)
-        XCTAssertEqual(before, .unknown)
+        access.inner.readFailure = .unknown(message: nil)
+        let unread = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(unread, .unknown)
         XCTAssertTrue(restarted.isLocked(command, identity: identity))
+        access.inner.readFailure = nil
+        // The detail still shows the old note: released, not saved.
+        let other = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(other, .current(changed: true))
+        XCTAssertFalse(restarted.isLocked(command, identity: identity))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+    func testCustomerUnclearFoundSavedIsApplied() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.saveCustomer)
+        let identity = try XCTUnwrap(access.identity)
         var detail = ClubGovernanceFixtures.value(.customer).object ?? [:]
         detail["tags"] = command.fields["tags"] ?? .array([])
         detail["remark"] = command.fields["remark"] ?? .string("")

@@ -118,6 +118,16 @@ public enum L09CustomerSaveResult: Sendable, Equatable {
     case unknown
 }
 
+/// 查看结果 after an unconfirmed 保存: what reading the customer found.
+public enum L09CustomerCheck: Sendable, Equatable {
+    /// The read shows the typed tags and remark.
+    case saved
+    /// The read shows something else; 保存 may be sent again.
+    case notSaved
+    /// No read: still not confirmed.
+    case unknown
+}
+
 @MainActor public protocol L09CustomersData: AnyObject {
     /// One page of customers. `filter` is `all`, `repeat`, `new` or `remark`; `pageNum` starts at 1.
     func l09Customers(clubID: Int, filter: String, keyword: String, pageNum: Int) async -> CheinLoad<L09LiveCustomerPage>
@@ -125,12 +135,12 @@ public enum L09CustomerSaveResult: Sendable, Equatable {
     func l09Customer(clubID: Int, memberID: Int) async -> CheinLoad<L09LiveCustomerDetail>
     /// The reviewed `saveCustomer` command (tags + remark), through the existing governance coordinator.
     func l09SaveCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> L09CustomerSaveResult
-    /// 查看结果 after an unconfirmed 保存: true when the customer read shows these tags and this remark. Never sends.
-    func l09CheckCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> Bool
+    /// 查看结果 after an unconfirmed 保存: reads the customer. Never sends.
+    func l09CheckCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> L09CustomerCheck
 }
 
 public extension L09CustomersData {
-    func l09CheckCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> Bool { false }
+    func l09CheckCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> L09CustomerCheck { .unknown }
 }
 
 enum L09CustomersLive {

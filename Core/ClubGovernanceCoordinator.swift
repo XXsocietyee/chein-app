@@ -255,12 +255,13 @@ public enum ClubGovernanceSettlement: Equatable {
             // Nothing is stored: a lock left by an older build is released without a read.
             outcome = .current(changed: false)
         case .saveCustomer:
-            // The customer detail shows the tags and remark that were sent. Anything else: the lock stays.
+            // Review: reading the customer detail settles it. The tags and remark that were sent: applied. Anything
+            // else: released as well (`changed`), because a repeat only overwrites them. No read: the lock stays.
             guard let snapshot = try? await access.read(.customer, scope: command.scope, options: [:]),
-                  snapshot.value["summary"]["memberId"].int == command.scope.memberID,
-                  (snapshot.value["tags"].array ?? []).compactMap(\.string) == (command.fields["tags"]?.array ?? []).compactMap(\.string),
-                  (snapshot.value["remark"].string ?? "") == (command.fields["remark"]?.string ?? "") else { return .unknown }
-            outcome = .applied
+                  snapshot.value["summary"]["memberId"].int == command.scope.memberID else { return .unknown }
+            let saved = (snapshot.value["tags"].array ?? []).compactMap(\.string) == (command.fields["tags"]?.array ?? []).compactMap(\.string)
+                && (snapshot.value["remark"].string ?? "") == (command.fields["remark"]?.string ?? "")
+            outcome = saved ? .applied : .current(changed: true)
         case .retryNotification:
             // The campaign status shows the deliveries as they are now; a repeat sends only those still not delivered.
             guard let snapshot = try? await access.read(.notificationStatus, scope: command.scope, options: [:]),
