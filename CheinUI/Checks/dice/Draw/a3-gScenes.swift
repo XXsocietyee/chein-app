@@ -24,7 +24,7 @@ import UIKit
 
     private static func seconds(_ id: String) -> Double? {
         if let cell = StoryRunDuelCell.all.first(where: { $0.id == id }) { return cell.seconds }
-        return ["heal-hp": 2, "heal-sta": 2, "heal-fill": 12, "heal-hand": 7, "heal-done": 24, "feel-lose": 1, "feel-last": 3, "feel-luck": 1][id]
+        return ["heal-hp": 2, "heal-sta": 2, "heal-fill": 6, "heal-hand": 7, "heal-done": 8, "feel-lose": 1, "feel-last": 3, "feel-luck": 1][id]
     }
 
     private static func view(_ shot: StoryRunShot, _ look: Look, _ palette: Palette, _ pet: Pet) -> AnyView {
