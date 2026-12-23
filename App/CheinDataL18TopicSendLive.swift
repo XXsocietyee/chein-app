@@ -242,7 +242,7 @@ extension L18PublishLive {
         }
         guard let created = createdID else {
             switch editor.state {
-            case .blocked: return .blocked(message: Self.l18Text(editor.messageKey))
+            case .blocked: return Self.l18Blocked(editor.messageKey, step: .draft, topicID: nil)
             case .rejected, .notSent, .simulated:
                 return .failed(step: .draft, topicID: nil, network: false, message: editor.rejectionMessage ?? Self.l18Text(editor.messageKey))
             case .acknowledged, .unknown, .submitting, .reviewing, .loading, .idle:
@@ -252,6 +252,15 @@ extension L18PublishLive {
         await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
         return await l18Publish(draft, page: page, countryCode: countryCode, topicID: created, loaded: nil,
                                 justCreated: !continued, session: session)
+    }
+
+    /// A blocked editor after a send: a failed check before sending (offline) is that step not completed, to retry;
+    /// only the editor's other refusals are 当前账号无法发布 with their message.
+    static func l18Blocked(_ messageKey: String?, step: L18TopicStep, topicID: Int?) -> L18TopicSendResult {
+        if messageKey == "projectEdit.preflightFailed" {
+            return .failed(step: step, topicID: topicID, network: false, message: nil)
+        }
+        return .blocked(message: l18Text(messageKey))
     }
 
     /// The page kept with the editor's draft (saved on this device just before its create went out).
@@ -327,11 +336,7 @@ extension L18PublishLive {
                     kept.hash = pageHash
                     _ = l18Keep(kept, topicID: topicID, session: session)
                 }
-            case .blocked:
-                if target.messageKey == "projectEdit.preflightFailed" {
-                    return .failed(step: step, topicID: topicID, network: false, message: nil)
-                }
-                return .blocked(message: Self.l18Text(target.messageKey))
+            case .blocked: return Self.l18Blocked(target.messageKey, step: step, topicID: topicID)
             case .rejected, .notSent, .simulated:
                 return .failed(step: step, topicID: topicID, network: false, message: target.rejectionMessage ?? Self.l18Text(target.messageKey))
             case .unknown, .submitting, .reviewing, .loading, .idle:

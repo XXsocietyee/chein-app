@@ -783,3 +783,12 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(merged.chapters[0].nodes.map { $0.imgUrl } == ["", "https://media.example/new.jpg", ""])
     #expect(merged.chapters[0].nodes.map { $0.localMetadata["id"] } == [.number(1000), .number(1001), .number(1002)])
 }
+
+@Test func aFailedCheckBeforeTheCreateIsTheDraftStepNotABlockedAccount() {
+    #expect(L18PublishLive.l18Blocked("projectEdit.preflightFailed", step: .draft, topicID: nil)
+            == .failed(step: .draft, topicID: nil, network: false, message: nil))
+    #expect(L18PublishLive.l18Blocked("projectEdit.preflightFailed", step: .publish, topicID: 501)
+            == .failed(step: .publish, topicID: 501, network: false, message: nil))
+    let other = L18PublishLive.l18Blocked("projectEdit.memberMismatch", step: .draft, topicID: nil)
+    #expect(other != .failed(step: .draft, topicID: nil, network: false, message: nil))
+}
