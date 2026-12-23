@@ -1,4 +1,3 @@
-import Dispatch
 import Foundation
 import SRCore
 
@@ -294,9 +293,10 @@ public struct StoryInkPress {
                         for column in 0..<w {
                             let x = StoryInkMap.left - StoryInkMap.pad + (Double(column) + 0.5) / Double(scale)
                             let drop = press.drop(x, y), at = base + (row * w + column) * 4
-                            let a = min(1, max(0, drop.a))
-                            at[0] = UInt8(min(a, max(0, drop.r)) * 255 + 0.5); at[1] = UInt8(min(a, max(0, drop.g)) * 255 + 0.5)
-                            at[2] = UInt8(min(a, max(0, drop.b)) * 255 + 0.5); at[3] = UInt8(a * 255 + 0.5)
+                            // 灯光是加在背景上的，颜色会比透明度大；普通的图存不下，把透明度提到一样大
+                            let r = min(1, max(0, drop.r)), g = min(1, max(0, drop.g)), b = min(1, max(0, drop.b))
+                            let a = max(min(1, max(0, drop.a)), r, g, b)
+                            at[0] = UInt8(r * 255 + 0.5); at[1] = UInt8(g * 255 + 0.5); at[2] = UInt8(b * 255 + 0.5); at[3] = UInt8(a * 255 + 0.5)
                         }
                     }
                 }
@@ -315,7 +315,11 @@ public struct StoryInkPress {
         return t * t * (3 - 2 * t)
     }
     func part(_ x: Double) -> Double { return x - floor(x) }
-    func hash(_ x: Double) -> Double { return part(sin(x * 12.9898) * 43758.5453) }
+    /// 每块砖有多亮。着色器用单精度，各家显卡的 sin 末几位不同，所以哪块砖亮一点本来就各台不一样。
+    func hash(_ x: Double) -> Double {
+        let v: Float = sin(Float(x) * 12.9898) * 43758.5453
+        return Double(v - floor(v))
+    }
     /// 图里 (x, y) 像素处的灰，四格之间匀着取。
     func tex(_ x: Double, _ y: Double) -> Double {
         let ax: Double = x - 0.5, ay: Double = y - 0.5
