@@ -21,15 +21,15 @@ final class StoryChoiceTests: XCTestCase {
     }
     private func submits(_ c: [QZStoryBoard.Cue]) -> [Int] { c.compactMap { if case let .submit(i) = $0 { i } else { nil } } }
     private func plain(_ s: String) -> String { s.filter { !$0.isWhitespace } }
-    private let second = QZStoryStep(id: "s2", text: "它往旁边挪了半步，墨点跟着挪了半步。", options: [QZItem(id: "a", text: "“坐一会儿吧”，把椅子推过去"), QZItem(id: "b", text: "不看它，先把灯拨亮")])
+    private let second = QZStoryStep(id: "s2", title: "第二样", text: "它往旁边挪了半步，墨点跟着挪了半步。", options: [QZItem(id: "a", text: "“坐一会儿吧”，把椅子推过去"), QZItem(id: "b", text: "不看它，先把灯拨亮")])
 
     func testLongestPageFitsEverywhere() {
-        for long in [false, true] { for w in [375.0, 393, 402, 440] { for (top, bottom) in [(95.0, 637.0), (122, 804), (134, 880)] { for prev in [nil, step(true).options[0].text] { for hint in ["", "再看看墨点的边上，那里还有半个字没干"] {
-            let c = QZContext(look: .paper, width: w, top: top, bottom: bottom), l = QZStoryLayout(context: c, measure: measure), s = step(long), z = l.fit(s, previous: prev), tag = "\(long) \(w) \(bottom) \(prev != nil) \(hint.isEmpty)"
-            let rows = l.arrange(previous: prev.map { var r = l.option($0, 0, z); r.kind = .previous; return r }, body: l.body(s.text, z), hint: l.hint(hint, z), options: s.options.enumerated().map { l.option($1.text, $0, z) }); var y = top - 0.01
+        for long in [false, true] { for w in [375.0, 393, 402, 440] { for (top, bottom) in [(95.0, 637.0), (122, 804), (134, 880)] { for prev in [nil, step(true).options[0].text] { for head in ["", "雨停以前"] { for hint in ["", "再看看墨点的边上，那里还有半个字没干"] {
+            let c = QZContext(look: .paper, width: w, top: top, bottom: bottom), l = QZStoryLayout(context: c, measure: measure), s = { var s = step(long); s.title = head; return s }(), z = l.fit(s, previous: prev), tag = "\(long) \(w) \(bottom) \(prev != nil) \(hint.isEmpty)"
+            let rows = l.arrange(previous: prev.map { var r = l.option($0, 0, z); r.kind = .previous; return r }, title: l.title(s.title, z), body: l.body(s.text, z), hint: l.hint(hint, z), options: s.options.enumerated().map { l.option($1.text, $0, z) }); var y = top - 0.01
             for r in rows { XCTAssertGreaterThanOrEqual(r.y, y, tag); y = r.y + r.height; XCTAssertEqual(plain(r.lines.map(\.text).joined()), plain(r.text), tag); for q in r.lines { XCTAssertLessThanOrEqual(q.width, w - 56 + r.size, tag); XCTAssertFalse("，。？！".contains(q.text.first!), tag) } }
             XCTAssertLessThanOrEqual(y, bottom + 1, tag); XCTAssertEqual(rows.filter { if case .option = $0.kind { true } else { false } }.count, s.options.count); XCTAssertGreaterThanOrEqual(z.option, 11, tag)
-        } } } } }
+        } } } } } }
     }
     func testEveryLineCanBeWritten() { for look in Look.allCases { for long in [false, true] { for i in step(long).options.indices { var b = ready(look, long: long); let c = trace(&b, i); XCTAssertEqual(submits(c), [i], "\(look) \(long) \(i)"); XCTAssertTrue(b.isWaiting); XCTAssertEqual(c.filter { $0 == .character(i) }.count, b.option(i)!.text.count, accuracy: 2) } } } }
     func testHoldingStillNeverFinishesIt() {
@@ -49,7 +49,7 @@ final class StoryChoiceTests: XCTestCase {
     func testNextStepGrowsFromTheLine() {
         for look in Look.allCases { for reduced in [false, true] { for long in [false, true] {
             var b = board(look, long: long, reduced: reduced); run(&b, 3); let z = b.sizes.option; b.write(1); run(&b, 8); XCTAssertTrue(b.isWaiting); let line = b.option(1)!; b.receive(QZVerdict(.next(second))); let c = run(&b, 5)
-            XCTAssertTrue(c.contains(.next("s2"))); XCTAssertEqual(b.stage, .write); XCTAssertEqual(b.runs[0].kind, .previous); XCTAssertEqual(b.runs[0].text, line.text); XCTAssertEqual(b.runs[0].y, b.layout.top, accuracy: 0.01); XCTAssertEqual(b.scroll, 0); XCTAssertLessThanOrEqual(b.sizes.option, z); XCTAssertEqual(submits(trace(&b, 0)), [0]); XCTAssertEqual(b.payload(0), .branch(index: 0, optionID: "a"))
+            XCTAssertTrue(c.contains(.next("s2"))); XCTAssertEqual(b.stage, .write); XCTAssertEqual(b.runs[0].kind, .previous); XCTAssertEqual(b.runs[1].kind, .title); XCTAssertEqual(b.runs[1].written, b.runs[1].length); XCTAssertEqual(b.runs[0].text, line.text); XCTAssertEqual(b.runs[0].y, b.layout.top, accuracy: 0.01); XCTAssertEqual(b.scroll, 0); XCTAssertLessThanOrEqual(b.sizes.option, z); XCTAssertEqual(submits(trace(&b, 0)), [0]); XCTAssertEqual(b.payload(0), .branch(index: 0, optionID: "a"))
         } } }
     }
     func testEndingGathersEveryLine() {

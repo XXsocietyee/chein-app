@@ -26,9 +26,10 @@ public struct QZSlot: Equatable, Codable, Sendable {
 
 /// 剧情选择的一段。选完以后下一段由服务器给。
 public struct QZStoryStep: Equatable, Codable, Sendable {
-    public var id: String, text: String, options: [QZItem], terminal: Bool
-    public init(id: String, text: String, options: [QZItem], terminal: Bool = false) {
-        self.id = id; self.text = text; self.options = options; self.terminal = terminal
+    /// `title`：这一段的小标题（合同里的 title），多半是空的。
+    public var id: String, title: String, text: String, options: [QZItem], terminal: Bool
+    public init(id: String, title: String = "", text: String, options: [QZItem], terminal: Bool = false) {
+        self.id = id; self.title = title; self.text = text; self.options = options; self.terminal = terminal
     }
 }
 

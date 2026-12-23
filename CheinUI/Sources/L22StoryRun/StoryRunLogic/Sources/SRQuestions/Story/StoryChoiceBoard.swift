@@ -76,13 +76,13 @@ public struct QZStoryBoard: Equatable, Sendable {
     public mutating func say(_ text: String) {
         guard text != note, stage == .write || stage == .enter else { return }
         note = text; idle = 0; let old = runs; runs = arranged(runs.first { $0.kind == .previous }, hint: layout.hint(text, sizes))
-        for i in runs.indices { if let o = old.first(where: { $0.kind == runs[i].kind }), o.text == runs[i].text { var n = o; _ = n.place(runs[i].y); if current == nil, stage == .write, case .option = n.kind { n.written = n.head }; runs[i] = n } else if runs[i].kind == .body { runs[i].written = runs[i].length } }
+        for i in runs.indices { if let o = old.first(where: { $0.kind == runs[i].kind }), o.text == runs[i].text { var n = o; _ = n.place(runs[i].y); if current == nil, stage == .write, case .option = n.kind { n.written = n.head }; runs[i] = n } else if runs[i].kind == .body || runs[i].kind == .title { runs[i].written = runs[i].length } }
     }
 
     // MARK: 一段一段
 
     private func index(_ i: Int) -> Int? { runs.firstIndex { $0.kind == .option(i) } }
-    private func arranged(_ previous: QZStoryRun?, hint: QZStoryRun?) -> [QZStoryRun] { layout.arrange(previous: previous, body: layout.body(scene.text, sizes), hint: hint, options: scene.options.enumerated().map { layout.option($1.text, $0, sizes) }) }
+    private func arranged(_ previous: QZStoryRun?, hint: QZStoryRun?) -> [QZStoryRun] { layout.arrange(previous: previous, title: layout.title(scene.title, sizes), body: layout.body(scene.text, sizes), hint: hint, options: scene.options.enumerated().map { layout.option($1.text, $0, sizes) }) }
     private func again(_ s: QZStorySaid) -> QZStoryRun {
         var r = layout.option(s.text, 0, sizes); r.kind = .previous; r.written = r.length + 40; r.inkedAt = r.inkedAt.map { _ in -99 }
         if !s.dwell.isEmpty { let n = r.dwell.count; r.dwell = (0..<n).map { Double(s.dwell[min(s.dwell.count - 1, $0 * s.dwell.count / n)]) / 9 } }
@@ -99,7 +99,7 @@ public struct QZStoryBoard: Equatable, Sendable {
         if reduced { for k in runs.indices { finishEntrance(k) }; stage = .write } else { stage = .enter }
         if s.options.isEmpty || s.terminal { for k in runs.indices { finishEntrance(k) }; stage = .settled }
     }
-    private mutating func finishEntrance(_ k: Int) { switch runs[k].kind { case .option: runs[k].gone = 0; if runs[k].written < runs[k].head { ink(k, runs[k].head, 0.004) }; case .body: runs[k].written = runs[k].length; default: break } }
+    private mutating func finishEntrance(_ k: Int) { switch runs[k].kind { case .option: runs[k].gone = 0; if runs[k].written < runs[k].head { ink(k, runs[k].head, 0.004) }; case .body, .title: runs[k].written = runs[k].length; default: break } }
 
     // MARK: 每一帧
 
@@ -120,7 +120,8 @@ public struct QZStoryBoard: Equatable, Sendable {
         let t = stageTime; var lead = 0.0, done = true, n = 0
         for k in runs.indices {
             switch runs[k].kind {
-            case .body: let s = min(runs[k].length, t * 1250); stamp(k, runs[k].written, s); runs[k].written = s; lead = runs[k].length / 1250 * 0.82; if s < runs[k].length { done = false }
+            case .body, .title:
+                let v = runs[k].kind == .title ? 620.0 : 1250, s = min(runs[k].length, max(0, t - lead) * v); stamp(k, runs[k].written, s); runs[k].written = s; lead += runs[k].length / v * 0.82; if s < runs[k].length { done = false }
             case .option:
                 let u = seg(t - lead * 0.8 - 0.1 - Double(n) * 0.13, 0, 0.5); n += 1; runs[k].gone = 1 - u; if u < 1 { done = false }
                 if u > 0.3 { let s = min(runs[k].head, (u - 0.3) / 0.7 * runs[k].head); if s > runs[k].written { ink(k, s, 0.004) } }
@@ -184,7 +185,7 @@ public struct QZStoryBoard: Equatable, Sendable {
         let t = stageTime * (reduced ? 6 : 1), fade = smooth((t - 0.55) / 0.5); glow = max(glow, smooth((t - 0.05) / 1.05))
         for n in runs.indices { switch runs[n].kind {
         case .option: if n != k { runs[n].gone = runs[n].goneFrom + (1 - runs[n].goneFrom) * smooth(t / 0.8) }
-        case .body: runs[n].gone = fade; runs[n].written = runs[n].length * (1 - fade)
+        case .body, .title: runs[n].gone = fade; runs[n].written = runs[n].length * (1 - fade)
         case .previous, .hint: runs[n].gone = fade } }
         guard let s = nextStep else { if t >= 1.35 { gather(k) }; return }
         scroll = (runs[k].y - layout.top) * smooth((t - 0.95) / 0.75)
