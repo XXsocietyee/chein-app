@@ -979,7 +979,21 @@ struct L02SearchResults: View {
     }
 
     /// `.home-search-rcard` for a merchant: row + an inline small 到店权益 (pushes poi-detail on its own).
+    /// Live: `poi-detail` resolves to 找不到这个节点 when hosted and the search row carries no coordinates for
+    /// the live place card, so the row is plain (only its 商家 label; open-now is never read) and has no way in.
+    @ViewBuilder
     private func merchantCard(_ item: L02Result) -> some View {
+        if isLive {
+            rowBody(item, note: item.label.l02(lang), chevron: false)
+                .padding(12)
+                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
+                .accessibilityElement(children: .combine)
+        } else {
+            sampleMerchantCard(item)
+        }
+    }
+
+    private func sampleMerchantCard(_ item: L02Result) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             Button { open(item) } label: {
                 rowBody(item, note: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open").l02(lang), chevron: false)
