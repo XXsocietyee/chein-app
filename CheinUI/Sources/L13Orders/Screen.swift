@@ -376,10 +376,10 @@ struct L13SheetTitle: View {
         case .share: L13Copy.share
         case .refundRules: L13Copy.refundRules
         case .team: L13Copy.teamSize
-        case .seats: L13Copy.seatTitle(session.order().qty)
+        case .seats: session.order().map { L13Copy.seatTitle($0.qty) } ?? L13Copy.seats
         case .stamp: L13Copy.stamps
         case .couponRules: L13Copy.couponHelp
-        case .couponInfo: session.currentCoupon.name
+        case .couponInfo: session.currentCoupon?.name ?? L13Copy.coupons
         case .walletPass: L13Copy.addWalletTitle
         case .companionSeats: L13Copy.companionSeats
         case .squadInvite: L13Copy.inviteFriends
@@ -424,7 +424,9 @@ struct L13SheetHost: View {
         case .orderDetailMenu:
             [
                 row(L13Copy.copyOrder) {
-                    session.copyOutcome(session.order().number, L13Copy.orderCopied)
+                    // QA-384: only the order the page shows; nothing when it is not in the session.
+                    guard let order = session.order() else { return }
+                    session.copyOutcome(order.number, L13Copy.orderCopied)
                 },
                 row(L13Copy.viewTickets) { session.go("ticket-wallet") },
                 row(L13Copy.contact) { session.sheet = .customerService }
@@ -439,7 +441,7 @@ struct L13SheetHost: View {
         case .ticketDetailMenu:
             [
                 row(L13Copy.viewOrder) {
-                    let ticket = session.currentTicket
+                    guard let ticket = session.currentTicket else { return }
                     session.orderID = ticket.orderID
                     session.go("order-detail")
                 },
@@ -694,15 +696,17 @@ struct L13SheetHost: View {
     }
 
     private var couponInfo: some View {
-        let coupon = session.currentCoupon
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L13Group {
-                L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
-                L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
-                L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
-            }
-            L13Pill(title: L13Copy.navigateStore.text(lang), role: .secondary) {
-                session.openMap(coupon.shop ?? coupon.merchant)
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            // QA-384: only the coupon the page shows; live without it the facts are left out.
+            if let coupon = session.currentCoupon {
+                L13Group {
+                    L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
+                    L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
+                    L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
+                }
+                L13Pill(title: L13Copy.navigateStore.text(lang), role: .secondary) {
+                    session.openMap(coupon.shop ?? coupon.merchant)
+                }
             }
             CheinButton(L13Copy.gotIt.text(lang)) { session.sheet = nil }
         }
@@ -794,20 +798,21 @@ struct L13SheetRow: Identifiable {
 struct L13WalletPass: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
-    private var ticket: L13Ticket { session.currentTicket }
 
     var body: some View {
         if let reason = session.codeBlockReason(for: session.ticketID) {
             L13StatusBlock(title: reason)
+        } else if let ticket = session.currentTicket {
+            pass(ticket)
         } else {
-            pass
+            L13StatusBlock(title: L13Copy.focusMissing)
         }
     }
 
-    private var pass: some View {
+    private func pass(_ ticket: L13Ticket) -> some View {
         VStack(spacing: CheinSpace.side) {
             ZStack {
-                passFace
+                passFace(ticket)
                     .opacity(session.passCheckedIn ? 0 : 1)
                 checkedFace
                     .opacity(session.passCheckedIn ? 1 : 0)
@@ -820,7 +825,7 @@ struct L13WalletPass: View {
         }
     }
 
-    private var passFace: some View {
+    private func passFace(_ ticket: L13Ticket) -> some View {
         Button {
             session.passCheckedIn.toggle()
             session.pulse(.rigid)

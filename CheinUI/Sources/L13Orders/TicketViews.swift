@@ -418,18 +418,23 @@ struct L13TicketWalletView: View {
     }
 
     private var tickets: [L13Ticket] { session.tickets }
-    // A live wallet can be empty; the deck is hidden then, so the placeholder is never drawn.
-    private var current: L13Ticket { tickets.isEmpty ? L13Fixtures.tickets[0] : tickets[min(max(index, 0), tickets.count - 1)] }
+    /// The ticket the deck shows; nil while the wallet holds none (QA-384: never a sample in its place).
+    private var current: L13Ticket? { tickets.isEmpty ? nil : tickets[min(max(index, 0), tickets.count - 1)] }
 
     private var showsDeck: Bool {
+        guard current != nil else { return false }
         switch live {
-        case "normal", "flipped", "qr-error", "locked": true
-        case "loading", "focus-loading", "empty", "error", "signed-out", "focus-missing": false
-        default: false
+        case "normal", "flipped", "qr-error", "locked": return true
+        case "loading", "focus-loading", "empty", "error", "signed-out", "focus-missing": return false
+        default: return false
         }
     }
 
-    private var showStart: Bool { showsDeck && !current.locked && !current.noGame }
+    private var showStart: Bool {
+        guard showsDeck, let current, !current.locked, !current.noGame else { return false }
+        // QA-384: a finished ticket's 查看记录 opens its play, so live without a play there is no button.
+        return !current.completed || session.opensRecord(current)
+    }
 
     var body: some View {
         // `.tb2-wl` (zzz-r2-1219f.js): the system large title 票夹, the stamp-card deck, `1 / n`, the team row,
@@ -476,7 +481,7 @@ struct L13TicketWalletView: View {
         }
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .overlay { L13CoverHost(stack: $covers) }
-        .onChange(of: current.locked, initial: true) { _, locked in
+        .onChange(of: current?.locked == true, initial: true) { _, locked in
             if locked { flipped = false; qr = "idle" }
         }
         .task(id: qr) { await resolveCode() }
@@ -484,13 +489,18 @@ struct L13TicketWalletView: View {
         .task { await reloadLive() }
     }
 
-    /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state.
+    /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state. Live data reads it in
+    /// every state (the picture states seed samples only).
     private func reloadLive() async {
-        guard state == "normal" else { return }
         guard let data = session.data else {
             // Samples: a focused open still lands on its ticket (or the focus-missing block).
-            if focus != nil { settleFocus() }
+            if state == "normal", focus != nil { settleFocus() }
             return
+        }
+        if state != "normal" {
+            index = 0
+            flipped = false
+            qr = "idle"
         }
         // `focus-loading`: opened for one ticket, the skeleton says it is being found.
         live = focus == nil ? "loading" : "focus-loading"
@@ -527,7 +537,7 @@ struct L13TicketWalletView: View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 if showsDeck {
-                    if current.team != nil && !flipped { teamSlot }
+                    if current?.team != nil && !flipped { teamSlot }
                     deck(height: L13PresentMetrics.deckHeight)
                     if showStart {
                         startButton.padding(.horizontal, CheinSpace.side)
@@ -611,7 +621,7 @@ struct L13TicketWalletView: View {
     /// `R.list([{ icon: 'people', title, sub: 我的队伍, value: n }])` under the count while the front shows.
     @ViewBuilder
     private var teamSlot: some View {
-        if let team = current.team, !flipped {
+        if let team = current?.team, !flipped {
             CheinPlayGroup {
                 Button {
                     session.go(CheinLink.to("team-detail"), params: ["title": team.title.zh])
@@ -623,7 +633,7 @@ struct L13TicketWalletView: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .transition(.opacity)
-            .animation(CheinMotion.glass, value: current.id)
+            .animation(CheinMotion.glass, value: current?.id)
         }
     }
 
@@ -699,7 +709,7 @@ struct L13TicketWalletView: View {
             onRetry: regenerate,
             onFull: { openCode(ticket) },
             onOrder: { openOrder(ticket) },
-            coverURL: session.data == nil ? nil : session.order(id: ticket.orderID).coverURL
+            coverURL: session.data == nil ? nil : session.order(id: ticket.orderID)?.coverURL
         )
         .frame(width: size.width, height: typeSize.isAccessibilitySize ? nil : size.height)
         let face = interactiveCard(card, activate: activate)
@@ -892,7 +902,8 @@ struct L13TicketWalletView: View {
     }
 
     private var startButton: some View {
-        let title = current.completed ? L13Copy.viewRecord : L13Copy.startGame
+        let title = current?.completed == true ? L13Copy.viewRecord : L13Copy.startGame
+        let name = current?.title ?? CheinCopy(zh: "", en: "")
         return Button(action: start) {
             ZStack {
                 Capsule()
@@ -930,8 +941,8 @@ struct L13TicketWalletView: View {
         .allowsHitTesting(showStart && !launching)
         .accessibilityHidden(!showStart)
         .accessibilityLabel(Text(CheinCopy(
-            zh: "\(title.zh)：\(current.title.zh)",
-            en: "\(title.en): \(current.title.en)"
+            zh: "\(title.zh)：\(name.zh)",
+            en: "\(title.en): \(name.en)"
         ).text(lang)))
         .frame(maxWidth: .infinity)
         .onAppear {
@@ -971,7 +982,7 @@ struct L13TicketWalletView: View {
     }
 
     private func flip() {
-        guard !launching else { return }
+        guard !launching, let current else { return }
         if current.locked {
             if current.tag?.zh == L13Copy.refunding.zh {
                 session.toast(L13Copy.refundLocked, haptic: .warning)
@@ -1009,10 +1020,11 @@ struct L13TicketWalletView: View {
     }
 
     private func start() {
+        guard let current else { return }
         launchHaptic += 1
         if current.completed {
-            session.orderID = current.orderID
-            session.go(CheinLink.to("order-detail"), state: "done")
+            // QA-384: 查看记录 opens the play of this registration, as 开始游戏 does, without the start animation.
+            session.openPlay(current)
             return
         }
         guard !launching else { return }
@@ -1044,6 +1056,10 @@ struct L13TicketWalletView: View {
         }
         guard qr == "loading" else {
             if qr == "idle" { liveCode = nil }
+            return
+        }
+        guard let current else {
+            qr = "idle"
             return
         }
         let result = await data.entryCode(ticketID: current.id)
@@ -1080,8 +1096,7 @@ struct L13TicketWalletView: View {
         guard launching else { return }
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         guard !Task.isCancelled, launching else { return }
-        session.ticketID = current.id
-        session.go(CheinLink.to("play-session"), params: current.play.merging(["id": current.id, "title": current.title.zh]) { kept, _ in kept })
+        if let current { session.openPlay(current) }
         launching = false
     }
 }
@@ -1448,7 +1463,9 @@ struct L13TicketDetailView: View {
         _land = State(initialValue: state == "landscape")
     }
 
-    private var order: L13Order { session.order(id: ticket.orderID) }
+    /// This ticket's order. QA-384: live, nil until it is read (`readOrder`), never a sample or another order; its
+    /// facts are left out until then.
+    private var order: L13Order? { session.order(id: ticket.orderID) }
     var body: some View {
         Group {
             switch live {
@@ -1494,6 +1511,13 @@ struct L13TicketDetailView: View {
         .onChange(of: live) { _, _ in announceBright() }
         .task(id: live) { await tick() }
         .task { await issueLive() }
+        .task { await readOrder() }
+    }
+
+    /// Live: the wallet read has no order facts (number, time, 票种); read this ticket's own order once.
+    private func readOrder() async {
+        guard let data = session.data, order == nil, !ticket.orderID.isEmpty else { return }
+        _ = await session.l13LoadOrder(data, id: ticket.orderID)
     }
 
     private var loading: some View {
@@ -1559,15 +1583,16 @@ struct L13TicketDetailView: View {
     /// `kicker: type · org`.
     private var kicker: String {
         let type = ticket.subtitle.text(lang).components(separatedBy: " · ").first ?? ""
-        let mode = order.mode.text(lang).isEmpty ? type : order.mode.text(lang)
-        let org = order.org.text(lang)
+        let shownMode = order?.mode.text(lang) ?? ""
+        let mode = shownMode.isEmpty ? type : shownMode
+        let org = order?.org.text(lang) ?? ""
         return org.isEmpty ? mode : "\(mode) · \(org)"
     }
 
     private var card: some View {
         VStack(spacing: 0) {
             CheinPaperStamp(border: 9, hole: 3.6, pitch: 10) {
-                L13CoverPicture(path: L13Pictures.walletBackdrop(ticket.id), url: order.coverURL)
+                L13CoverPicture(path: L13Pictures.walletBackdrop(ticket.id), url: order?.coverURL)
                     .aspectRatio(16 / 10, contentMode: .fit)
             }
             .containerRelativeFrame(.horizontal) { width, _ in width * 0.6 * 0.9 }
@@ -1591,12 +1616,14 @@ struct L13TicketDetailView: View {
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(order.when.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinPaper.ink2)
+                if let order {
+                    Text(order.when.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                }
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
                     GridRow {
-                        if let ticketLine = order.ticketTypeLine(lang) {
+                        if let ticketLine = order?.ticketTypeLine(lang) {
                             ticketFact(L13Copy.ticketType, ticketLine)
                         }
                         ticketFact(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
@@ -1766,23 +1793,37 @@ struct L13TicketDetailView: View {
                 session.orderID = ticket.orderID
                 session.go(CheinLink.to("order-detail"))
             } label: {
-                CheinPaperRowLabel(lead: .icon("doc.text"), title: CheinCopy(zh: "订单", en: "Order").text(lang), subtitle: order.number)
+                CheinPaperRowLabel(lead: .icon("doc.text"), title: CheinCopy(zh: "订单", en: "Order").text(lang), subtitle: order?.number)
             }
             .buttonStyle(CheinPaperRowStyle())
             .contextMenu {
-                Button {
-                    session.copyOutcome(order.number, CheinCopy(zh: "已复制", en: "Copied"))
-                } label: {
-                    Label(L13Copy.copyOrder.text(lang), systemImage: "doc.on.doc")
+                if let number = order?.number {
+                    Button {
+                        session.copyOutcome(number, CheinCopy(zh: "已复制", en: "Copied"))
+                    } label: {
+                        Label(L13Copy.copyOrder.text(lang), systemImage: "doc.on.doc")
+                    }
                 }
             }
         }
     }
 
     private var shortNumber: String {
-        let number = order.number
+        let number = order?.number ?? ""
         guard number.count > 10 else { return number }
         return "\(number.prefix(6))…\(number.suffix(4))"
+    }
+
+    /// The used ticket's line: title · 票种 × n (samples also the entry); live without its order only the title.
+    private var usedLine: CheinCopy {
+        guard let order else { return ticket.title }
+        if session.data != nil {
+            return CheinCopy(zh: "\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)", en: "\(ticket.title.en) · \(order.ticket.en) × \(order.qty)")
+        }
+        return CheinCopy(
+            zh: "\(L13Copy.redeemedEntry.zh)\n\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)",
+            en: "\(L13Copy.redeemedEntry.en)\n\(ticket.title.en) · \(order.ticket.en) × \(order.qty)"
+        )
     }
 
     private var used: some View {
@@ -1792,12 +1833,7 @@ struct L13TicketDetailView: View {
                 L13Text(copy: L13Copy.redeemed, style: .title2, weight: .bold, alignment: .center)
                 L13Text(
                     // Live: the ticket read has no entry time or gate.
-                    copy: session.data != nil
-                        ? CheinCopy(zh: "\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)", en: "\(ticket.title.en) · \(order.ticket.en) × \(order.qty)")
-                        : CheinCopy(
-                            zh: "\(L13Copy.redeemedEntry.zh)\n\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)",
-                            en: "\(L13Copy.redeemedEntry.en)\n\(ticket.title.en) · \(order.ticket.en) × \(order.qty)"
-                        ),
+                    copy: usedLine,
                     style: .subhead,
                     color: CheinColor.textSecondary,
                     alignment: .center
@@ -1805,8 +1841,7 @@ struct L13TicketDetailView: View {
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.resultLineWidth)
                 .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
                 CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
-                    session.ticketID = ticket.id
-                    session.go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
+                    session.openPlay(ticket)
                 }
                 .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {
@@ -2108,7 +2143,7 @@ struct L13CoverHost: View {
                 switch kind {
                 case .viewOrder:
                     item(L13Copy.viewOrder) {
-                        let ticket = session.currentTicket
+                        guard let ticket = session.currentTicket else { return }
                         session.orderID = ticket.orderID
                         session.go(CheinLink.to("order-detail"))
                     }
@@ -2240,13 +2275,15 @@ struct L13CoverHost: View {
     }
 
     private var info: some View {
-        let coupon = session.currentCoupon
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
-            L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
-            L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
-            CheinButton(L13Copy.navigateStore.text(lang), kind: .secondary, haptic: .light) {
-                stack.append(L13Cover(body: .map(coupon.shop ?? coupon.merchant)))
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            // QA-384: only the coupon the page shows; live without it the facts are left out.
+            if let coupon = session.currentCoupon {
+                L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
+                L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
+                L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
+                CheinButton(L13Copy.navigateStore.text(lang), kind: .secondary, haptic: .light) {
+                    stack.append(L13Cover(body: .map(coupon.shop ?? coupon.merchant)))
+                }
             }
             CheinButton(L13Copy.gotIt.text(lang), haptic: .light) { closeTop() }
         }
@@ -2259,7 +2296,7 @@ struct L13CoverHost: View {
             actions: [
                 CheinPopupAction(L13Copy.requestTicketRefund.text(lang)) {
                     stack.removeAll()
-                    let ticket = session.currentTicket
+                    guard let ticket = session.currentTicket else { return }
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("refund"))
                 }
@@ -2278,7 +2315,7 @@ struct L13CoverHost: View {
         case .wallet: L13Copy.addWalletTitle
         case .service: L13Copy.contact
         case .couponRules: L13Copy.couponHelp
-        case .couponInfo: session.currentCoupon.name
+        case .couponInfo: session.currentCoupon?.name ?? L13Copy.coupons
         case .map(let address): address
         case .refund: L13Copy.refundAsk
         }

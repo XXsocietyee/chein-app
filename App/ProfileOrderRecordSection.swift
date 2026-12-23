@@ -12,7 +12,8 @@ struct ProfileOrderRecordSection: View {
     let order: ProfileOrder
     @EnvironmentObject private var session: AppSession
 
-    static func scope(for order: ProfileOrder) -> PlaySessionScope? {
+    /// Also the rule of the L13 order detail's 查看记录 (`L13LiveMap.playParams`), which maps orders off the main actor.
+    nonisolated static func scope(for order: ProfileOrder) -> PlaySessionScope? {
         guard order.registrationStatus == 2, order.paymentStatus == 2, order.purchaseKind == 3,
               order.historyState() == .completed, order.id > 0,
               let owner = order.ownerID, owner > 0 else { return nil }
