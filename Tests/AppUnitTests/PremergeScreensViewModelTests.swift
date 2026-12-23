@@ -226,7 +226,7 @@ final class PremergeScreensViewModelTests: XCTestCase {
             node: result.nodes[0], snapshot: snapshot, model: coordinator, locale: zh, ctaTitle: "开始打卡", onOpen: {}, onRefresh: {}
         )
         if case .completed(let receiptNo, let completedAt, _) = doneState {
-            XCTAssertEqual(receiptNo, "DONE-1")
+            XCTAssertNil(receiptNo, "QA-096: no made-up DONE- number")
             XCTAssertEqual(completedAt, "已完成")
         } else {
             XCTFail("Expected .completed for done node")
@@ -265,6 +265,57 @@ final class PremergeScreensViewModelTests: XCTestCase {
         }
         _ = currentSession
         currentSession = nil
+    }
+
+    // QA-096: a wrong answer shows no request number and no check-first text; an unknown result still asks to check.
+    func testPlayTaskCardWrongAnswerHasNoRequestNumberAndUnknownStillChecksFirst() throws {
+        let zh = CoreLoopCopy(locale: Locale(identifier: "zh-Hans"))
+        let en = CoreLoopCopy(locale: Locale(identifier: "en"))
+        let wire = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"code":400,"msg":"答案不正确","intentTerminal":true,"data":{"answerWrong":true}}"#.utf8))
+        let wrong = try XCTUnwrap(PlayCommandRefusal(envelope: wire))
+        XCTAssertTrue(wrong.answerWrong)
+        for copy in [zh, en] {
+            guard case .retryableFailure(let requestId, let detail, let check, _) =
+                    PlayTaskStatusCardMapper.recoveryState(.failed(nodeID: 2, refusal: wrong), copy: copy, onOpen: {}, onRefresh: {}) else {
+                return XCTFail("Expected .retryableFailure for a wrong answer")
+            }
+            XCTAssertNil(requestId)
+            XCTAssertNil(check, "a wrong answer has one retry button, no 查看结果")
+            XCTAssertEqual(detail, "答案不正确")
+            for word in ["REQ-", "编号", "查看结果", "查询结果", "Reference number", "Check the result"] {
+                XCTAssertFalse(detail.contains(word), word)
+            }
+        }
+        let silentWire = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"code":400,"intentTerminal":true,"data":{"answerWrong":true}}"#.utf8))
+        let silent = try XCTUnwrap(PlayCommandRefusal(envelope: silentWire))
+        if case .retryableFailure(_, let detail, _, _) = PlayTaskStatusCardMapper.recoveryState(.failed(nodeID: 2, refusal: silent), copy: zh, onOpen: {}, onRefresh: {}) {
+            XCTAssertEqual(detail, "答案还没咬合，再看看四周……")
+        } else { XCTFail("Expected .retryableFailure") }
+
+        for recovery in [PlaySubmitRecoveryState.checking(nodeID: 2), .pending(nodeID: 2)] {
+            guard case .submitting(let requestId) = PlayTaskStatusCardMapper.recoveryState(recovery, copy: zh, onOpen: {}, onRefresh: {}) else {
+                return XCTFail("Expected .submitting")
+            }
+            XCTAssertNil(requestId)
+        }
+        if case .completed(let receiptNo, _, _) = PlayTaskStatusCardMapper.recoveryState(.confirmed(nodeID: 2), copy: zh, onOpen: {}, onRefresh: {}) {
+            XCTAssertNil(receiptNo)
+        } else { XCTFail("Expected .completed") }
+        if case .retryableFailure(let requestId, _, let check, _) = PlayTaskStatusCardMapper.recoveryState(.conflict(nodeID: 2), copy: zh, onOpen: {}, onRefresh: {}) {
+            XCTAssertNil(requestId); XCTAssertNotNil(check)
+        } else { XCTFail("Expected .retryableFailure for a conflict") }
+
+        guard case .retryableFailure(let unknownID, let unknownZh, let unknownCheck, _) =
+                PlayTaskStatusCardMapper.unconfirmedState(copy: zh, onOpen: {}, onRefresh: {}) else {
+            return XCTFail("Expected .retryableFailure for an unknown result")
+        }
+        XCTAssertNil(unknownID)
+        XCTAssertNotNil(unknownCheck, "an unknown result keeps its check-first button")
+        XCTAssertEqual(unknownZh, "结果待确认，请先查看结果。")
+        XCTAssertFalse(unknownZh.contains("编号") || unknownZh.contains("回执"))
+        if case .retryableFailure(_, let unknownEn, _, _) = PlayTaskStatusCardMapper.unconfirmedState(copy: en, onOpen: {}, onRefresh: {}) {
+            XCTAssertEqual(unknownEn, "Result not confirmed. Check it first.")
+        } else { XCTFail("Expected .retryableFailure") }
     }
 
     // MARK: - PageTemplateVoiceOver, Popup Copy & TeamPoolHintSection
