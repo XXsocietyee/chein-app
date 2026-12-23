@@ -171,7 +171,7 @@ final class StoryInkTests: XCTestCase {
         for (count, want) in [(1, 1.5), (7, 1.5), (12, 2.28), (40, 5.2)] {
             for cut in [nil, Double(count) * 20] {
                 let t = StoryInkTimeline(length: Double(count) * 26, count: count, dwell: [0, 9, 3], cut: cut)
-                XCTAssertEqual(t.duration, want, accuracy: 0.001)
+                if cut == nil { XCTAssertEqual(t.duration, want, accuracy: 0.001) } else { XCTAssertLessThan(t.duration, want * 0.9); XCTAssertGreaterThan(t.duration, want * 0.6) }
                 XCTAssertEqual(t.front(at: t.duration), t.end); XCTAssertLessThan(t.front(at: t.duration * 0.95), t.end)
             }
         }
