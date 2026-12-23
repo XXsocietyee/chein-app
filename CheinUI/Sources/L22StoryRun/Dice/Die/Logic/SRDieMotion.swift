@@ -230,6 +230,7 @@ struct SRDieMotion: Sendable {
         beckon = nil
         rotation = stand
         position.y = Self.floor
+        body.want(.seam, 0, 6)
     }
 
     // MARK: 每一帧
@@ -331,12 +332,19 @@ struct SRDieMotion: Sendable {
         t.t = min(1, t.t + dt / t.time)
         guard t.t < 1 else { turning = nil; rotation = t.to; nudge.reset(); beats.append(.turned); return 0 }
         turning = t
-        rotation = t.from.slerp(to: t.to, SRDieMath.ease(t.t))
+        rotation = t.from.blend(to: t.to, SRDieMath.ease(t.t))
         return SRDieGeometry.drop(rotation) * Self.radius - Self.floor
     }
 
+    /// 等着的时候光慢慢呼吸，转身时也不停。
+    private mutating func breathe() { body.want(.heat, max(heat ?? 0, 0.10 + 0.05 * sin(clock * 1.9)), 4) }
+
     private mutating func stepStand(_ dt: Double, demo: Bool) {
-        if turning != nil { position.y = Self.floor + stepTurn(dt); return }
+        if turning != nil {
+            position.y = Self.floor + stepTurn(dt)
+            if mode == .idle { breathe() }
+            return
+        }
         guard mode == .idle else { return }
         if reduced {
             // 不会动，就一直亮着，说的是同一件事。
@@ -344,9 +352,8 @@ struct SRDieMotion: Sendable {
             body.want(.heat, max(heat ?? 0, on ? 0.45 : 0.1), 4); body.want(.seam, on ? 0.6 : 0, 4)
             return
         }
-        body.want(.heat, max(heat ?? 0, 0.10 + 0.05 * sin(clock * 1.9)), 4)
-        body.want(.seam, beckon == nil ? 0 : 0.5, 6)
-        if nudge.tick(now: clock, busy: !inviting || !demo || beckon != nil) { beckon = 0; stand = rotation; body.kick(0.5) }
+        breathe()
+        if nudge.tick(now: clock, busy: !inviting || !demo || beckon != nil) { beckon = 0; stand = rotation; body.kick(0.5); body.want(.seam, 0.5, 6) }
         if let b = beckon {
             let t = b + dt, p = SRDieBeckon.pose(at: t)
             if t >= SRDieBeckon.length { endBeckon(); beats.append(.landed(strength: 0.12)); return }
