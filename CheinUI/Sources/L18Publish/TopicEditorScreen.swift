@@ -2152,18 +2152,19 @@ struct TopicEditorScreen: View {
                         .animation(CheinMotion.pop, value: form.coversH)
                     }
                 }
+                // 主题配乐, 画面风格, 伏笔 and 可玩时段 are samples with no field the page sends: not offered in a live build.
+                if !livePublish {
                 group {
                     navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: show(form.audio.isEmpty ? "未上传" : form.audio), valueSet: !form.audio.isEmpty) { toggleAudio() }
                     L18TopicEdSeparator()
-                    if !livePublish {
-                        navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: styleName(form.lookStyle), valueSet: true) { openSheet(.look) }
-                        L18TopicEdSeparator()
-                    }
+                    navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: styleName(form.lookStyle), valueSet: true) { openSheet(.look) }
+                    L18TopicEdSeparator()
                     navRow(icon: "star", title: c("伏笔", "Foreshadowing"), value: show(form.foreshadow.isEmpty ? "添加" : form.foreshadow), valueSet: !form.foreshadow.isEmpty) { toggleForeshadow() }
                     L18TopicEdSeparator()
                     navRow(icon: "clock", title: c("可玩时段", "Play window"), value: Self.hours[form.hours].0) { menu = .hours }
                 }
                 .padding(.bottom, CheinSpace.titleToContent - 2)
+                }
                 // 剧情详情 and 通关条件 have no field the page sends (no plain-text theme story; 完成大部分节点 has no count
                 // for completeRuleJson): not offered in a live build.
                 if !livePublish {
@@ -2185,13 +2186,16 @@ struct TopicEditorScreen: View {
                     navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: liveSend != nil ? liveClubValue : show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) {
                         if liveSend != nil { liveTapClubRow() } else { menu = .clubs }
                     }
-                    L18TopicEdSeparator()
-                    navRow(
-                        icon: "gift",
-                        title: c("线索与物品", "Clues and items"),
-                        sub: form.saved.isEmpty ? c("保存为主题后，才能在这里添加线索与物品。", "Save as a theme to add clues and items here.") : nil
-                    ) {
-                        if form.saved.isEmpty { saveDraft() } else { report(c("线索与物品：已有 2 条线索", "Clues and items: 2 clues so far")) }
+                    // 线索与物品 is a sample with no field the page sends: not offered in a live build.
+                    if !livePublish {
+                        L18TopicEdSeparator()
+                        navRow(
+                            icon: "gift",
+                            title: c("线索与物品", "Clues and items"),
+                            sub: form.saved.isEmpty ? c("保存为主题后，才能在这里添加线索与物品。", "Save as a theme to add clues and items here.") : nil
+                        ) {
+                            if form.saved.isEmpty { saveDraft() } else { report(c("线索与物品：已有 2 条线索", "Clues and items: 2 clues so far")) }
+                        }
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
@@ -2818,10 +2822,13 @@ struct TopicEditorScreen: View {
                         L18TopicEdSeparator()
                     }
                     toggleRow("flag", c("设为结局", "Set as ending"), isOn: editFlag(\.ending))
-                    L18TopicEdSeparator()
-                    navRow(icon: "music.note", title: c("章节音频", "Chapter audio"), value: chapter.audio ? c("章节音频 · 48″", "Chapter audio · 48″") : c("添加音频", "Add audio"), valueSet: chapter.audio) {
-                        chapterEdit?.audio.toggle()
-                        report((chapterEdit?.audio ?? false) ? c("已添加章节音频", "Chapter audio added") : c("已移除", "Removed"))
+                    // 章节音频 is a sample with no field the page sends: not offered in a live build (story-flow audio is real).
+                    if !livePublish {
+                        L18TopicEdSeparator()
+                        navRow(icon: "music.note", title: c("章节音频", "Chapter audio"), value: chapter.audio ? c("章节音频 · 48″", "Chapter audio · 48″") : c("添加音频", "Add audio"), valueSet: chapter.audio) {
+                            chapterEdit?.audio.toggle()
+                            report((chapterEdit?.audio ?? false) ? c("已添加章节音频", "Chapter audio added") : c("已移除", "Removed"))
+                        }
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
