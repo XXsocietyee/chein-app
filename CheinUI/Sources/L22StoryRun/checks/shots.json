@@ -1232,7 +1232,7 @@
    "id": "dice-back",
    "owner": "dice",
    "name": "骰子飞回那个字后面",
-   "web": "at(L,P,'mid');await zz(1500);document.querySelector('.dz-dot').click();await roll(12);await up(()=>!DICE.cur,20000);await zz(160)",
+   "web": "at(L,P,'mid');await zz(1500);document.querySelector('.dz-dot').click();await roll(12);await up(()=>document.querySelector('#ph>.dz__dot'),20000);await zz(60)",
    "webNeed": "#ph>.dz__dot",
    "sample": "路上险胜",
    "view": "",
