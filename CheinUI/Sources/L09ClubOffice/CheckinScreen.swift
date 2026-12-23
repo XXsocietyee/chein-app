@@ -191,7 +191,8 @@ struct CheckinScreen: View {
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "核销详情", en: "Redemption details"),
-            trailing: AnyView(OfficeIconButton(
+            // ⋯ belongs to a shown record: no 复制单号 over a status box.
+            trailing: ["signed-out", "loading", "no-permission", "expired", "error"].contains(state) ? nil : AnyView(OfficeIconButton(
                 systemName: "ellipsis",
                 label: CheinCopy(zh: "更多", en: "More"),
                 action: { sheet = .more }
@@ -200,7 +201,7 @@ struct CheckinScreen: View {
             switch state {
             case "signed-out":
                 L09SignedOutStatus(
-                    detail: CheinCopy(zh: "请登录后查看", en: "Log in to view"),
+                    detail: CheinCopy(zh: "请登录后查看", en: "Sign in to view"),
                     onSignIn: { signingIn = true }
                 )
             case "loading":
@@ -417,7 +418,8 @@ struct CheckinScreen: View {
 
     /// `B.row({ html: name, sub: phone, lead: avatar 48, right: call })` → 客户详情.
     private func memberCard(_ person: Shown, masked: Bool) -> some View {
-        let callable = !masked && person.callable
+        // A live number shown masked can't be dialled from here: no call button for it.
+        let callable = !masked && person.callable && (record == nil || !person.phone.contains("*"))
         return L09SettlementCard {
             Button {
                 if let memberID = person.memberID {
@@ -446,10 +448,12 @@ struct CheckinScreen: View {
                         // Room for the call button laid over this row.
                         Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .accessibilityHidden(true)
+                    if person.memberID != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.s)
@@ -457,6 +461,7 @@ struct CheckinScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L09SettlementRowPress())
+            .disabled(person.memberID == nil)
             .accessibilityLabel(Text(shownName.text(lang)))
             .accessibilityHint(Text(CheinCopy(zh: "查看客户", en: "View customer").text(lang)))
             .overlay(alignment: .trailing) {
@@ -481,7 +486,10 @@ struct CheckinScreen: View {
         L09SettlementCard {
             Button {
                 if let topicID = person.topicID {
-                    office.open(CheinLink.to("club-topic-detail") + "?topicId=\(topicID)")
+                    // Live: the theme page (club-topic-detail has no live page).
+                    office.open(record == nil
+                        ? CheinLink.to("club-topic-detail") + "?topicId=\(topicID)"
+                        : CheinLink.to("topic-detail") + "?id=\(topicID)&via=session")
                 }
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
@@ -580,8 +588,11 @@ struct CheckinScreen: View {
     private func phoneActions(_ person: Shown) -> [(CheinCopy, () -> Void)] {
         [
             (CheinCopy(zh: "呼叫 \(person.phone)", en: "Call \(person.phone)"), {
-                office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
-                if record != nil { dial(person.phone) }
+                if record == nil {
+                    office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                } else {
+                    dial(person.phone)
+                }
             }),
             (CheinCopy(zh: "复制号码", en: "Copy number"), {
                 OfficePasteboard.copy(person.phone)
@@ -598,15 +609,19 @@ struct CheckinScreen: View {
                 office.open(CheinLink.to("club-customer-detail") + "?memberId=\(memberID)")
             }))
         }
-        actions.append((CheinCopy(zh: "复制单号", en: "Copy order number"), {
-            OfficePasteboard.copy(person.orderNo)
-            office.report(CheinCopy(zh: "单号已复制", en: "Order number copied"), .success)
-        }))
+        if !person.orderNo.isEmpty {
+            actions.append((CheinCopy(zh: "复制单号", en: "Copy order number"), {
+                OfficePasteboard.copy(person.orderNo)
+                office.report(CheinCopy(zh: "单号已复制", en: "Order number copied"), .success)
+            }))
+        }
         return actions
     }
 
     /// A server-callable number opens the phone app (the old screen's `ClubPhoneCall`).
     private func dial(_ phone: String) {
+        // A masked number is never dialled as its visible digits.
+        guard !phone.contains("*") else { return }
         let digits: String = phone.filter { (character: Character) -> Bool in character.isNumber || character == "+" }
         guard !digits.isEmpty, let url = URL(string: "tel:\(digits)") else { return }
         openURL(url)
