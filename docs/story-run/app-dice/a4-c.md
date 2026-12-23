@@ -1,0 +1,24 @@
+# A4-c 宠物模式 · 分支 dice/a4-c · 测试目录 `PetMode` · 前缀 `SRPetMode`
+只能写：`Pet/Mode/`、`CheinUI/Checks/dice/Tests/PetMode/`。
+原型：`proto/run/site/pet.js`（「一屏两面：听故事 / 和阿蓬玩」以下全部）、`legs.js`、`props.js`、`hands.js` 的五个通用模块、`play3d.js` 的 `GAMES`、`pet.css`、`hands.css`。
+
+故事和宠物之间一个开关。宠物这一面是玩家正走着的这段路：前面立着下一站的东西，路上捡缺的那块，到了和阿蓬一起让它动起来，换来这一站的提示。不念故事。
+
+**先守的规矩**（业主定的，比原型优先）
+- 阿蓬不说剧情、不说地点名。只用写好的句子，不接 AI，没有输入框、没有按住说话。
+- 小游戏只在作者给这一站配了的时候才有；没配就只能摸它、丢球、喂饼干。
+- 不出现月亮，不出现地图，不显示下一站叫什么，只有「还有多远」这个数。
+- 回故事时停在原来读到的位置；收起来的阿蓬不会自己出来。
+
+**Logic/（名字照抄）**
+- `struct SRPetModeLeg { hasGame: Bool, object: String?, part: String?, game: String?, metersLeft: Int?, metersTotal: Int? }`
+- `struct SRPetModeMachine`：`phase`（`story pet carrying arrived playing solved stowed`）、`send(_:) -> [SRPetModeEffect]`；事件 `open close stow unstow distance(Int) pick tapPet throwBall feed arrive gameSolved leave`；`readingAnchor` 进去时存、出来时还。来回 30 次状态不残留。没有定位时也能走通。
+- `enum SRPetModeLines`：全部短句（从 `pet.js` 的 `SAY` 抄，带地点、剧情或「示例文字」的删掉），`static var all: [String]`，`static func next(_ topic: SRPetModeTopic, count: Int) -> String`（同一话题轮着说，不连续重复）。
+- 五个通用动手模块的规则（拧、按、拨、拼、对），每个一个纯状态机 `SRPetModeKit.<名字>`：手指轨迹进、进度出；手抖不会倒退到零；都有不用拖的替代操作给旁白。原型里具体叫什么以 `hands.js` 为准，名字对照写进 PR。
+
+**界面**
+- `SRPetModeView<Ground: View, Pet: View>`：插槽给地面和阿蓬本体；开关是故事页右下角那只阿蓬，位置和大小照原型。
+- 二维画法，不用 SceneKit、RealityKit。道具用原型里已有的图，没有的先占位，列一张缺图表。
+- 每个状态一个预览。
+
+**测试至少有**：状态机全部走法、进出 30 次；`SRPetModeLines.all` 里没有《最后一件失物》的人名、站名、「示例文字」；没配玩法的站不会冒出游戏；五个模块各自能通关、能用替代操作通关；阅读位置原样还回来；没有定位。

@@ -1,0 +1,20 @@
+# A3-b 开局、分点、较量 · 分支 dice/a3-b · 测试目录 `Duel` · 前缀 `SRDuel`、`SRDeal`
+只能写：`Dice/Duel/`、`CheinUI/Checks/dice/Tests/Duel/`。
+原型：`proto/run/src/dice.js`（全部）、`open.js`（全部）、`duel.css`、`run.css`、`run.js` 的 `bonus` 和调 `DICE.open` 的三处、`packs.js`、`stage.js` 的进出场（故事那一页倒下去成地面，掷完再立起来）。
+
+做掷骰这一场的流程：开场白「跟我摇骰子 / 决定你的点数」→ 扔 → 赢了阿蓬推来线索（或收着、或分你几点）→ 横杠分点；路上和结尾：阿蓬那颗先亮在脚边 → 你扔 → 加成一颗颗飞进骰子 → 交给输赢 → 可以重掷就问「认了 / 再掷」→ 回到故事。
+
+**Logic/（名字照抄）**
+- `enum SRDeal`：`static func initial(points: Int) -> DGStats`（同 `open.js` 的 `deal`）、`static func move(handle: Int, to: Int, stats: DGStats, points: Int) -> DGStats`（同 `mv`：两个把手，三项之和不变，不超上限）、`static func top(up natural: Int) -> Int`（不到 6 补到 6，返回补了几点）。1～20 每个点数、每个把手位置都要合法。
+- `struct SRDuelInput { kind: DGRollKind, need: Int, bonuses: [DGBonus], stats: DGStats, clue: String, lines: SRDuelLines, reduced: Bool }`
+- `struct SRDuelMachine`：`private(set) var phase`（`enter waiting rolling summing judging asking spent dealing clue done`）；`mutating func send(_ event: SRDuelEvent) -> [SRDuelEffect]`。事件：`ready, grab, release(vx,vy), receipt(DGReceipt), rollTimedOut, networkFailed, landed, bonusesDone, verdictDone, accept, reroll, clueTaken, dealt(DGStats), tap, leave`。效果里要问服务器的只有 `requestRoll(requestId)`、`requestReroll(requestId)`、`submitDeal(DGStats, requestId)`、`acceptResult`。同一次扔、重发，`requestId` 不变；重复点、重复回执不产生第二次请求；断网回到能再扔；没有幸运不出现「再掷」；重掷只能一次；掷出 20 不加加成直接过；落在幸运面加成不动。
+- `struct SRDuelTimeline`：`static func make(receipt: DGReceipt, bonuses: [DGBonus], need: Int, kind: DGRollKind, reduced: Bool) -> SRDuelTimeline`，`beats: [(at: Double, beat: SRDuelBeat)]`（秒，从落定算起）、`handoffAt`（交给输赢的时刻）。数照 `BEAT`。会越过门槛的那一颗单独一拍。
+- `struct SRDuelLines`：阿蓬的短句，发布者填的优先，没填用 `dice.js`、`open.js` 里的草稿句。不含剧情、地点。
+
+**界面**
+- `SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>`：五层叠好，四个 `@ViewBuilder` 插槽，自己画第 5 层；拿 `DGDieHandle`、`DGPetHandle`、`DGFeelSink` 三个协议编排，不认识具体类型。预览里用自己写的替身。
+- 手势：拎起、拖、甩；也能点一下扔、摇一摇扔（摇一摇由外面传进来一个信号，不碰 `App/`）。拎着的时候返回手势要关掉：用一个 `Binding<Bool>` 报给故事页。
+- 旁白：给一个「掷」按钮；落定念「掷出 N，加成 M，共 T，过了 / 没过」；把手能上下滑调，念「生命 3，体力 7，幸运 2」。
+- 加成飞进去四套主题四种走法（`PATH`）。
+
+**测试至少有**：上面每条规则；点数 1～20 × 三场 × 有无幸运全走一遍不卡死；断网、超时、重复回执、中途离开；`handoffAt` 上限；减弱动态下步骤一步不少。
