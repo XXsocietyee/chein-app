@@ -20,8 +20,9 @@ import Foundation
 //    the phone's zone. No zone name is shown. A series the server set up has "Asia/Shanghai" stored: shown as sent.
 // 3. An event stands under the month and day of its start in that zone, never under the server's `month` / `date`
 //    (China days). The page reads one month more on each side and keeps each `activityID` once (`shown`).
-// 4. The event page, the check-in page and the .ics use the same moment, shown in the same phone zone
-//    (`L08MeetDate`), so one event never shows two times.
+// 4. The event page, the check-in page and the .ics use the same moment and the same zone: `L08MeetLive.event` takes
+//    `startAt` and the event's `timezone` / `timeZone` the same way (`L08MeetEvent.zone`, nil: the phone's zone), and
+//    `L08MeetDate` formats in that zone. The text is read as China time everywhere; the .ics stays UTC.
 
 /// The calendar month read. The app registers it with `CheinData.register(ClubDatesSessionsData.self, …)`.
 @MainActor

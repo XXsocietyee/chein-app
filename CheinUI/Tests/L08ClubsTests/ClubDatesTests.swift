@@ -328,3 +328,31 @@ private func sessionsJSON(_ rows: String, clubID: String = "7", month: String = 
     #expect(ClubDatesSessions.months(around: now, calendar: buddhist).first == "2026-10")
     #expect(ClubDatesSessions.months(around: now).allSatisfy { $0.hasPrefix("202") })
 }
+
+// MARK: One event, one time (review on #898, 12-23)
+
+/// The same event gives the same day and time in the calendar and on the event page, with a zone and without.
+@Test func clubDatesCalendarAndEventPageShowTheSameTime() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-12-01 09:00:00", zone: shanghai))
+    for zone in ["America/New_York", nil] as [String?] {
+        let calendar = try #require(ClubDatesSessions.item(row(61, "2026-12-21 08:30:00", zone: zone), now: now))
+        let page = L08MeetLive.event(L08LiveEvent(id: "61", name: "外滩夜行", address: "", coverURL: "",
+                                                  start: "2026-12-21 08:30:00", status: "recruiting", orienteering: true,
+                                                  signups: nil, stations: nil, kilometres: nil, timeZone: zone))
+        #expect(page.start == calendar.event.start)
+        #expect(page.day == ClubDatesRules.day(calendar))
+        let start = try #require(calendar.event.start)
+        #expect(page.timeLine.zh == ClubDatesRules.string(start, "HH:mm", .zh, zone: calendar.zone))
+        #expect(ClubDatesRules.when(ClubDatesItem(event: page, timeZone: page.zone)) == ClubDatesRules.when(calendar))
+    }
+    // With New York the event page reads 19:30 on the 20th, whatever the phone's zone.
+    let ny = L08MeetLive.event(L08LiveEvent(id: "62", name: "外滩夜行", address: "", coverURL: "", start: "2026-12-21 08:30:00",
+                                            status: "recruiting", orienteering: true, signups: nil, stations: nil,
+                                            kilometres: nil, timeZone: "America/New_York"))
+    #expect(ny.day == "20" && ny.timeLine.zh == "19:30")
+    // The UTC start wins over the text on the event page too.
+    let utc = L08MeetLive.event(L08LiveEvent(id: "63", name: "外滩夜行", address: "", coverURL: "", start: "2026-12-21 08:30:00",
+                                             status: "recruiting", orienteering: true, signups: nil, stations: nil,
+                                             kilometres: nil, timeZone: "Asia/Shanghai", startAt: "2026-12-20T11:30:00Z"))
+    #expect(utc.day == "20" && utc.timeLine.zh == "19:30")
+}

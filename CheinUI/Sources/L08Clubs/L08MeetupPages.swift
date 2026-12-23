@@ -201,7 +201,7 @@ struct ClubEventPage: View {
 
     private var refundLine: CheinCopy {
         let start = event?.start ?? sampleStart
-        let until = L08MeetDate.copy(start.addingTimeInterval(-24 * 3600), zh: "M月d日 HH:mm", en: "MMM d, HH:mm")
+        let until = L08MeetDate.copy(start.addingTimeInterval(-24 * 3600), zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: event?.zone)
         return CheinCopy(zh: "\(until.zh) 前不去，钱全退", en: "Full refund if you cancel before \(until.en)")
     }
 
@@ -463,7 +463,7 @@ struct ClubCalendarPage: View {
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming.map { ClubDatesItem(event: $0) } }
         if let sessionItems { return sessionItems.filter { !$0.event.ended } }
-        return (board?.upcoming ?? []).map { ClubDatesItem(event: $0) }
+        return (board?.upcoming ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
     }
     private var past: [ClubDatesItem] {
         #if DEBUG
@@ -472,7 +472,7 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.past.map { ClubDatesItem(event: $0) } }
         if let sessionItems { return sessionItems.filter { $0.event.ended } }
         // The club-events feed does not say whether I was there: `attended` stays nil (grey, no word).
-        return (board?.past ?? []).map { ClubDatesItem(event: $0) }
+        return (board?.past ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
     }
     private var now: Date {
         #if DEBUG

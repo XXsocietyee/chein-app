@@ -2113,8 +2113,8 @@ struct ClubDetailPage: View {
                 .font(.chein(.subhead, weight: .semibold))
             L08Text(
                 copy: CheinCopy(
-                    zh: "加载失败",
-                    en: "Couldn't load"
+                    zh: "网络未连接",
+                    en: "No connection"
                 ),
                 style: .footnote,
                 color: CheinColor.destructive
