@@ -14,7 +14,7 @@ public struct StoryCardLayout: Equatable, Sendable {
     public init(width: Double, height: Double, textScale: Double = 1, headingUnits: Double, secondaryUnits: [Double]) {
         let ts = max(0.8, textScale), inner = max(1, width - Self.side * 2)
         let lines = min(2, max(1, Int((headingUnits * 22 * ts / max(1, width - 104)).rounded(.up))))
-        let head = max(44, 12 * ts * 1.25 + 6 + Double(lines) * 22 * ts * 1.25)
+        let head = max(44, 16 * ts + 6 + Double(lines) * 28 * ts)
         func plan(paired: Bool) -> (Double, Double, Int) {
             let room = (paired ? (inner - Self.gap) / 2 : inner) - 24
             let deep = secondaryUnits.map { min(2, max(1, ($0 * 17 * ts / max(1, room)).rounded(.up))) }.max() ?? 1

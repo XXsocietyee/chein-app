@@ -72,9 +72,9 @@ private struct StoryCardPage: View {
                                        headingUnits: StoryCardLayout.units(heading), secondaryUnits: more.map { StoryCardLayout.units($0.title) })
             VStack(spacing: 0) {
                 VStack(spacing: 6) {
-                    Text(StoryCardCopy.done.text(lang)).font(.system(size: 12 * ts, weight: .semibold)).tracking(english ? 0 : 3.6)
+                    Text(StoryCardCopy.done.text(lang)).font(.system(.caption, weight: .semibold)).tracking(english ? 0 : 3.6)
                         .foregroundStyle(light.opacity(0.62))
-                    Text(verbatim: heading).font(.system(size: 22 * ts, weight: .bold)).foregroundStyle(light)
+                    Text(verbatim: heading).font(.system(.title2, weight: .bold)).foregroundStyle(light)
                         .lineLimit(plan.headingLines).minimumScaleFactor(0.5).multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                 }
