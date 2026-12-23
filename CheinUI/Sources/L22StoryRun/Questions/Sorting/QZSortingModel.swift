@@ -153,7 +153,7 @@ final class QZSortingModel {
 
     /// 旁白：把这一句放到左边那一类，或者右边那几类。
     func put(_ i: Int, side: Int) {
-        guard phase.canTouch, board.rows.indices.contains(i), board.stage == .draw || board.stage == .pull else { return }
+        guard phase.canTouch, askedAt == nil, board.rows.indices.contains(i), board.stage == .draw || board.stage == .pull else { return }
         announceTouch()
         for _ in 0..<2 where board.rows[i].side != side { board.flip(i) }
         say(board.rows[i].lines.joined() + "，" + QZSortingVoice.side(board.rows[i].side, bins: bins, round: board.round))
@@ -161,7 +161,7 @@ final class QZSortingModel {
     }
     func toggle(_ i: Int) { if board.rows.indices.contains(i) { put(i, side: board.rows[i].side > 0 ? -1 : 1) } }
     func pullApart() {
-        guard phase.canTouch, isPullable else { return }
+        guard phase.canTouch, askedAt == nil, isPullable else { return }
         announceTouch()
         board.pullApart()
         drain()
