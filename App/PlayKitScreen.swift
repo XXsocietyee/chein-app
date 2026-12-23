@@ -340,6 +340,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 Label("playkit.story.recorded", systemImage: "bookmark.circle")
             } else if kind == .photoCheck, segment["degraded"].bool == true {
                 Label("playkit.photo.noVerdict", systemImage: "exclamationmark.bubble")
+            } else if kind == .photoCheck, PhotoCheckPolicy.recordedWithoutCheck(segment: segment) {
+                Label("playkit.result.recorded", systemImage: "checkmark.circle")   // QA-412: recorded, not checked
             } else if let passed = projection.reportedPass {
                 Label(passed ? "playkit.result.passed" : "playkit.result.notPassed", systemImage: passed ? "checkmark.circle" : "info.circle")
             } else if projection.complete { Label("playkit.result.recorded", systemImage: "checkmark.circle") }

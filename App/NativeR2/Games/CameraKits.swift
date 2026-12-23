@@ -980,7 +980,8 @@ extension PlayKitScreen {
             return (passed ? "playkit.photo.verdict.degradedPass" : "playkit.photo.verdict.degradedRetry", false, false)
         }
         // MP `passed && (recordOnly || textConfirmed)`: a checked stop the player went on without a photo (QA-412 C).
-        if passed, cameraPhotoRecordOnly || raw["textConfirmed"].bool == true {
+        // The server recorded it without a model check (agreementRequired false): never shown as checked.
+        if passed, cameraPhotoRecordOnly || raw["textConfirmed"].bool == true || PhotoCheckPolicy.recordedWithoutCheck(segment: raw) {
             return (raw["textConfirmed"].bool == true ? "playkit.photo.verdict.textConfirmed" : "playkit.photo.verdict.recorded", true, false)
         }
         if passed, raw["flagged"].bool == true { return ("playkit.photo.verdict.fallback", true, false) }

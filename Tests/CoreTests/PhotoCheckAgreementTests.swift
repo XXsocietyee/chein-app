@@ -221,6 +221,83 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         XCTAssertEqual(recorder.log, ["save"])
     }
 
+    // MARK: the server field `photoCheck.agreementRequired` (chengyin #532) and the player's market
+
+    func testAgreementRequiredFieldInTheOneRule() {
+        XCTAssertTrue(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: nil), "missing: ask")
+        XCTAssertTrue(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: true))
+        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: false))
+        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: .unitedStates, agreementRequired: true), "never switches the check on for the US")
+        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: nil, agreementRequired: true))
+        XCTAssertNil(PhotoCheckPolicy.agreementRequired(segment: .object(["requirement": .string("x"), "maxTries": .int(3)])))
+        XCTAssertEqual(PhotoCheckPolicy.agreementRequired(segment: .object(["agreementRequired": .bool(false)])), false)
+    }
+
+    func testFieldMissingAsks() async throws {
+        let recorder = FakePhotoConsent()
+        let start = await makeGate(.china, recorder).begin(agreementRequired: nil)
+        _ = try ticket(start)
+    }
+
+    func testFieldYesAsks() async throws {
+        let recorder = FakePhotoConsent()
+        let start = await makeGate(.china, recorder).begin(agreementRequired: true)
+        _ = try ticket(start)
+    }
+
+    func testFieldNoTakesThePhotoWithoutAQuestion() async {
+        let recorder = FakePhotoConsent()
+        let start = await makeGate(.china, recorder).begin(agreementRequired: false)
+        XCTAssertEqual(start, .proceed)
+        XCTAssertEqual(recorder.log, [], "nothing read, nothing saved")
+    }
+
+    func testUSWithFieldYesIsNeverAsked() async {
+        let recorder = FakePhotoConsent()
+        let gate = makeGate(.unitedStates, recorder)
+        let start = await gate.begin(agreementRequired: true)
+        XCTAssertEqual(start, .noModelCheck); XCTAssertFalse(gate.allowsModelCheck); XCTAssertEqual(recorder.log, [])
+    }
+
+    func testARecordedStopIsNeverShownAsChecked() {
+        XCTAssertTrue(PhotoCheckPolicy.recordedWithoutCheck(segment: .object(["passed": .bool(true), "verdict": .string("RECORDED"), "photoVerified": .bool(false)])))
+        XCTAssertFalse(PhotoCheckPolicy.recordedWithoutCheck(segment: .object(["passed": .bool(true), "verdict": .string("PASS"), "photoVerified": .bool(true)])))
+    }
+
+    /// The deployment (the compliance session) is China for every player of the one App Store build; only the
+    /// player's market decides. Deployment China + player US / unknown: not asked, nothing read or sent for checking.
+    func testDeploymentChinaWithPlayerUSOrUnknownIsNotAsked() async throws {
+        let deployment = ComplianceSession(accountID: 7, epoch: 1, market: "CN", namespace: "test")
+        for player in [RegionalMarket.unitedStates, nil] {
+            let fake = PhotoConsentHTTPFake([])
+            let (recorder, _) = try compliance(fake, session: deployment)
+            let gate = PhotoModelConsentGate(market: { player }, recorder: { recorder })
+            let start = await gate.begin()
+            XCTAssertEqual(start, .noModelCheck)
+            XCTAssertFalse(gate.allowsModelCheck, "the checked stop offers only going on without a photo")
+            XCTAssertTrue(fake.requests.isEmpty, "no agreement read or write")
+        }
+    }
+
+    func testDeploymentChinaWithPlayerChinaIsAsked() async throws {
+        let deployment = ComplianceSession(accountID: 7, epoch: 1, market: "CN", namespace: "test")
+        let fake = PhotoConsentHTTPFake([#"{"code":200}"#])
+        let (recorder, _) = try compliance(fake, session: deployment)
+        let start = await PhotoModelConsentGate(market: { .china }, recorder: { recorder }).begin()
+        _ = try ticket(start)
+        XCTAssertEqual(fake.requests.map { $0.url?.path }, ["/api/compliance/consents/latest"])
+    }
+
+    func testThePlayerMarketIsReadAtEachTap() async throws {
+        var player: RegionalMarket? = .china
+        let recorder = FakePhotoConsent()
+        let gate = PhotoModelConsentGate(market: { player }, recorder: { recorder })
+        let first = await gate.begin(); _ = try ticket(first)
+        player = .unitedStates
+        let second = await gate.begin()
+        XCTAssertEqual(second, .noModelCheck)
+    }
+
     // MARK: the existing compliance client
 
     private func compliance(_ fake: PhotoConsentHTTPFake, session: ComplianceSession) throws -> (AccountCompliancePhotoModelConsent, ComplianceFileJournal) {

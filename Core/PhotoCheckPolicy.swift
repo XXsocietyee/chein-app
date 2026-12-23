@@ -14,6 +14,20 @@ public enum PhotoCheckPolicy {
     public static func allowsModelCheck(market: RegionalMarket?) -> Bool { market == .china }
     /// The separate agreement is asked exactly where the model check runs.
     public static func asksForModelAgreement(market: RegionalMarket?) -> Bool { allowsModelCheck(market: market) }
+    /// The same rule with the server's own answer for this stop (`photoCheck.agreementRequired`, chengyin #532).
+    /// Both must allow it: the player's market (rule B) and the server (by the place of the route). Missing (an older
+    /// server) means ask; false means no AI check runs at this stop, so no question. The field never switches the
+    /// check on where the market has none.
+    public static func asksForModelAgreement(market: RegionalMarket?, agreementRequired: Bool?) -> Bool {
+        asksForModelAgreement(market: market) && agreementRequired != false
+    }
+    /// `photoCheck.agreementRequired` on the stop's segment: true / false, nil when the server does not send it.
+    public static func agreementRequired(segment: PlayWireValue) -> Bool? { segment["agreementRequired"].bool }
+    /// The server recorded the photo without a model check (verdict RECORDED, or `photoVerified` not true on a
+    /// recorded pass): never shown as checked.
+    public static func recordedWithoutCheck(segment: PlayWireValue) -> Bool {
+        segment["passed"].bool == true && segment["verdict"].text == "RECORDED" && segment["photoVerified"].bool != true
+    }
 
     /// Only a checked stop sends the photo to a model. A record-only stop (mode RECORD) writes SUBMIT_PHOTO_RECORD
     /// and no model sees it, so it is never asked (QA-412 D).
@@ -99,10 +113,15 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
 
     public var allowsModelCheck: Bool { PhotoCheckPolicy.allowsModelCheck(market: market()) }
 
-    /// Called when the player taps send on a checked photo stop, never when a page opens. `askAgain` (after the
-    /// server's PHOTO_MODEL_CONSENT_REQUIRED) skips the memory and the latest read: the server already said no.
-    public func begin(askAgain: Bool = false) async -> Start {
-        guard PhotoCheckPolicy.asksForModelAgreement(market: market()) else { return .noModelCheck }
+    /// Called when the player taps send on a checked photo stop, never when a page opens. The market is read now,
+    /// at the tap. `agreementRequired` is the stop's server field (nil when absent). `askAgain` (after the server's
+    /// PHOTO_MODEL_CONSENT_REQUIRED) skips the memory, the latest read and the field: the server already said no.
+    public func begin(agreementRequired: Bool? = nil, askAgain: Bool = false) async -> Start {
+        let playerMarket = market()
+        guard PhotoCheckPolicy.allowsModelCheck(market: playerMarket) else { return .noModelCheck }
+        if !askAgain, !PhotoCheckPolicy.asksForModelAgreement(market: playerMarket, agreementRequired: agreementRequired) {
+            return .proceed   // the server says no AI check runs at this stop: the photo is only recorded
+        }
         guard let recorder = currentRecorder(), let account = recorder.accountID, account > 0 else { return .signedOut }
         if askAgain || latestDistrusted {
             agreedAccountID = nil

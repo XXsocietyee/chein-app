@@ -6994,9 +6994,10 @@ final class AppSession: ObservableObject {
             readsEnabled: true, writesEnabled: true,
             legalApproved: { [weak self] subject, session in
                 guard let self, self.composition.isAccountComplianceEnabled, self.complianceSession == session else { return false }
-                // QA-412: the photo agreement only where the AI photo check runs (PhotoCheckPolicy).
+                // QA-412: the photo agreement only where the AI photo check runs, by the PLAYER's market
+                // (`PlayPhotoCheckMarket.player`, the same property the gate uses), never the deployment's.
                 if subject == .photoModelProcessing {
-                    return PhotoCheckPolicy.asksForModelAgreement(market: RegionalMarket(rawValue: session.market))
+                    return PhotoCheckPolicy.asksForModelAgreement(market: PlayPhotoCheckMarket.player)
                 }
                 return subject == .cancellation || subject == .roamLocation || subject == .homeCityLocation
             }, authoritativeMerchantID: { nil },

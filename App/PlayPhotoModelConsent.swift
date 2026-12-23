@@ -13,12 +13,21 @@ extension EnvironmentValues {
     }
 }
 
+/// QA-412: the market the photo check decides by is the PLAYER's, never the deployment's. One App Store build runs on
+/// the China backend for both countries, so `regionalConfiguration.market`, `operationalMarket` and
+/// `ComplianceSession.market` are China for US players too. Account region, then last sign-in country, then device
+/// (`RegionalLaunchConfiguration.storefrontMarket`). Nil stays nil (treated like the US): no fallback to the
+/// deployment. Read at each call, because it changes with the account.
+enum PlayPhotoCheckMarket {
+    @MainActor static var player: RegionalMarket? { RegionalLaunchConfiguration.storefrontMarket }
+}
+
 extension AppSession {
-    /// One gate per app session. Market from the build's regional configuration; the agreement through the
-    /// account compliance service (`api/compliance/consents`, `/latest`).
+    /// One gate per app session. The decision uses the player's market (`PlayPhotoCheckMarket.player`); saving the
+    /// agreement uses the normal compliance session (`api/compliance/consents`, `/latest`).
     func makePhotoModelConsentGate() -> PhotoModelConsentGate {
         let recorder = AccountCompliancePhotoModelConsent(context: { [weak self] in self?.complianceSignupContext() })
-        return PhotoModelConsentGate(market: { [weak self] in self?.regionalConfiguration?.market }, recorder: { recorder })
+        return PhotoModelConsentGate(market: { PlayPhotoCheckMarket.player }, recorder: { recorder })
     }
 }
 
@@ -44,12 +53,12 @@ extension AppSession {
     var asking: Bool { ticket != nil }
 
     /// Proceeds at once when the agreement is known; otherwise opens the question. Never proceeds without a gate.
-    func request(gate: PhotoModelConsentGate?, askAgain: Bool = false, stillCurrent: @escaping @MainActor () -> Bool,
-                 proceed: @escaping @MainActor () -> Void) {
+    func request(gate: PhotoModelConsentGate?, agreementRequired: Bool? = nil, askAgain: Bool = false,
+                 stillCurrent: @escaping @MainActor () -> Bool, proceed: @escaping @MainActor () -> Void) {
         guard !working, ticket == nil, let gate else { return }
         working = true; notice = nil
         Task { [weak self] in
-            let start = await gate.begin(askAgain: askAgain)
+            let start = await gate.begin(agreementRequired: agreementRequired, askAgain: askAgain)
             guard let self else { if case .ask(let open) = start { gate.abandon(open) }; return }
             self.working = false
             guard stillCurrent() else { if case .ask(let open) = start { gate.abandon(open) }; return }
@@ -159,7 +168,7 @@ extension PlayKitScreen {
         guard photoModelCheckAllowed else { issue = .unsupported; return }   // US / unknown market: never sent for checking
         let identity = runtimeIdentity
         let advanced = model
-        photoConsent.request(gate: photoModelConsent, stillCurrent: {
+        photoConsent.request(gate: photoModelConsent, agreementRequired: PhotoCheckPolicy.agreementRequired(segment: raw), stillCurrent: {
             advanced.isCurrent && (advanced.state.map { "\($0.sessionID):\($0.version)" } ?? "") == identity
         }, proceed: { makeReview(action, payload, completion) })
     }
