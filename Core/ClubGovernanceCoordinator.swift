@@ -38,6 +38,10 @@ public enum ClubGovernanceSettlement: Equatable {
     case applied(ownRequest: Bool)
     /// createSeries: the server holds no such request. The lock is released; the same `requestId` may be sent again.
     case absent
+    /// createSeries: the stored request is more than 24 hours old, its identical resend was refused with a definite
+    /// answer, and the series list was read after it. Released; the page shows the list, says nothing about the old
+    /// request, and the next create gets a new `requestId`.
+    case refusedLongAfter
     /// createSeries: the identical stored request, sent again, was refused with 409 (`requestId` already used): the
     /// first one arrived. Released; read the series list, never create another. `ownRequest` as for `applied`.
     case arrivedElsewhere(ownRequest: Bool)
@@ -74,16 +78,24 @@ public enum ClubGovernanceSettlement: Equatable {
         .updateSeries,
         .correctAttendance,
     ]
-    /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409). For a releasable
-    /// operation also the server's in-transaction refusal (code 500 / 501 with its sentence; see
-    /// `ClubGovernanceService.transactionalRefusal`), which only those operations' dispatch produces.
+    /// Writes whose in-transaction refusal (HTTP 200, code 500 / 501, a Chinese sentence; see
+    /// `ClubGovernanceService.transactionalRefusal`) is a definite answer: the write runs in one transaction that
+    /// rolls back on any exception. Default: none. An operation opts in with one line, and must be releasable too.
+    public static let transactionRefusalOperations: Set<ClubGovernanceMutation> = [
+        .createSeries,
+        .updateSeries,
+        .correctAttendance,
+    ]
+    /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409). For an operation in
+    /// `transactionRefusalOperations` also its in-transaction refusal, which only that operation's dispatch produces.
     static func isDefinite(_ failure: ClubGovernanceFailure, operation: ClubGovernanceMutation? = nil) -> Bool {
         switch failure {
         case .rejected(let code, let message):
             guard let code, code != 408 else { return false }
             if (400..<500).contains(code) { return true }
-            guard code == 500 || code == 501, let operation, releasableOperations.contains(operation),
-                  let message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            guard code == 500 || code == 501, let operation, transactionRefusalOperations.contains(operation),
+                  releasableOperations.contains(operation), let message,
+                  message != ClubGovernanceService.generalErrorText, ClubGovernanceService.containsChinese(message) else { return false }
             return true
         case .conflict: return true
         default: return false
@@ -91,6 +103,9 @@ public enum ClubGovernanceSettlement: Equatable {
     }
     /// "Not found" for an unconfirmed create counts only once the first send is this old; until then it can arrive.
     public static let absentAfter: TimeInterval = 60
+    /// A definite refusal of the identical resend releases a create only once its first send is this old (counted
+    /// from the stored `sentAtEpochMs`; without one it stays locked), and only after the series list was read.
+    public static let refusedResendAfter: TimeInterval = 24 * 60 * 60
     /// Marks a create `requestId` that is being sent again after "not found": a refusal of a resend can't prove the
     /// first one never arrived (the server checks permission, leader and capacity before it looks up `requestId`).
     private static func resendMark(_ lock: String) -> String { lock + "|resend" }
@@ -258,11 +273,21 @@ public enum ClubGovernanceSettlement: Equatable {
             _ = try await confirm(review)
             return .applied(ownRequest: own)
         } catch {
-            guard case .conflict(let message)? = error as? ClubGovernanceFailure, Self.isRequestIDReplay(message),
+            guard let failure = error as? ClubGovernanceFailure, access.identity == identity, !Task.isCancelled else { return .unknown }
+            if case .conflict(let message) = failure, Self.isRequestIDReplay(message) {
+                guard release(lock, operation: .createSeries) else { return .unknown }
+                state = .conflict
+                return .arrivedElsewhere(ownRequest: own)
+            }
+            // A definite refusal of a resend proves nothing for WEEKLY (the server builds the dates from today before
+            // it looks the request up). Only past 24 hours, and only once the list was read, does it release.
+            guard Self.isDefinite(failure, operation: .createSeries), let sent = original.sentAtEpochMs,
+                  now().timeIntervalSince1970 * 1000 - Double(sent) > Self.refusedResendAfter * 1000,
+                  (try? await access.read(.series, scope: .init(clubID: club), options: [:])) != nil,
                   access.identity == identity, !Task.isCancelled,
                   release(lock, operation: .createSeries) else { return .unknown }
-            state = .conflict
-            return .arrivedElsewhere(ownRequest: own)
+            state = .rejected
+            return .refusedLongAfter
         }
     }
     /// A 409 on a create resend proves the first request arrived only when it is the server's `requestId` replay

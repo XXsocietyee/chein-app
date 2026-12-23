@@ -114,6 +114,10 @@ import XCTest
         XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: nil), status: 200))
         XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: taken), status: 500))
         XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 502, msg: taken), status: 200))
+        // A technical message without Chinese leaves the outcome unknown (the commit may have happened).
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: "Could not commit JDBC transaction"), status: 200))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: "Could not commit JDBC transaction"), operation: .createSeries))
+        XCTAssertEqual(ClubGovernanceCoordinator.transactionRefusalOperations, [.createSeries, .updateSeries, .correctAttendance])
         // Definite only for the releasable operations.
         XCTAssertTrue(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: taken), operation: .createSeries))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: taken), operation: .cancelOccurrence))
@@ -135,6 +139,15 @@ import XCTest
         access.writeFailure = nil
         _ = try await send(coordinator, command)
         XCTAssertEqual(access.sent.count, 2)
+    }
+
+    func testAJDBCCommitMessageOnAFirstSendKeepsTheLock() async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.createSeries)
+        let coordinator = coordinator(access, url)
+        access.writeFailure = .rejected(code: 500, message: "Could not commit JDBC transaction")
+        do { _ = try await send(coordinator, command); XCTFail() } catch {}
+        XCTAssertEqual(coordinator.state, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
     }
 
     func testTheGeneralErrorTextKeepsTheLock() async throws {
@@ -477,6 +490,43 @@ import XCTest
     func testAnInTransactionRefusalOfTheResendStaysLocked() async throws {
         let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
         access.writeFailure = .rejected(code: 500, message: "这个时间已有一场，请换个时间或直接修改那一场")
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
+    func testARefusedResendReleasesOnlyAfterTwentyFourHoursWithTheListRead() async throws {
+        let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
+        let identity = try XCTUnwrap(access.identity)
+        access.writeFailure = .rejected(code: 400, message: "首次日期已过")
+        clock += 60 * 60
+        let early = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(early, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+        // A 5xx or no answer keeps it even past 24 hours.
+        clock += 24 * 60 * 60
+        access.writeFailure = .rejected(code: 503, message: nil)
+        let unclear = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(unclear, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+        access.writeFailure = .rejected(code: 400, message: "首次日期已过")
+        let late = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(late, .refusedLongAfter)
+        XCTAssertFalse(coordinator.isLocked(command, identity: identity))
+    }
+
+    func testARefusedResendWithoutAStoredTimeStaysLocked() async throws {
+        let f = try ClubSeriesOriginalResultTests.Fixture()
+        addTeardownBlock { try? FileManager.default.removeItem(at: f.directory) }
+        let (access, coordinator) = make(f)
+        let original = try f.original()
+        try f.store.reserve(original)
+        var values = original.fields
+        values.removeValue(forKey: "clubId"); values.removeValue(forKey: "topicId")
+        let command = try ClubGovernanceCommand(operation: .createSeries, scope: f.scope, values: values)
+        f.wire.response = (Data(), 404)
+        access.writeFailure = .rejected(code: 400, message: "首次日期已过")
+        clock += 30 * 24 * 60 * 60
         let settlement = await coordinator.settleUnconfirmed(command)
         XCTAssertEqual(settlement, .unknown)
         XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
