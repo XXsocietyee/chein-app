@@ -40,6 +40,8 @@ import CheinDesign
 
         CheinSupportLine.source = nil
         #expect(L13Support.rows == CheinSupportContact.sample.rows)
+        // The approved sheet of 我的参与 has two rows.
+        #expect(L12Support.rows == [.chat, .phone])
         #expect(L12Support.hours == L12Copy.hours)
     }
 

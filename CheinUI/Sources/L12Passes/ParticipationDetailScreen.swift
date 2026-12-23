@@ -553,7 +553,7 @@ struct ParticipationDetailScreen: View {
                 CheinSupportMail.open(address)
             }
         case .complaint:
-            L12Cell(title: L12Copy.complaint.text(lang), subtitle: L12Copy.complaintDetail.text(lang), symbol: "square.and.pencil", chevron: true) {
+            L12Cell(title: L12Copy.complaint.text(lang), symbol: "square.and.pencil", chevron: true) {
                 sheet = nil
                 session.open(CheinLink.to("complaint"))
             }
@@ -671,7 +671,11 @@ private struct L12RouteStop: View {
 
 /// 我的参与 › 联系客服: only the ways the player can use now (`CheinSupportLine.contact`).
 enum L12Support {
-    @MainActor static var rows: [CheinSupportContact.Row] { CheinSupportLine.contact.rows }
+    /// The approved sheet of this page has two rows, 在线客服 and the phone; 投诉建议 joins them in the live app.
+    @MainActor static var rows: [CheinSupportContact.Row] {
+        let contact = CheinSupportLine.contact
+        return contact == .sample ? [.chat, .phone] : contact.rows
+    }
     /// 工作时间 belongs to the phone: no phone, no hours.
     @MainActor static var hours: CheinCopy? { CheinSupportLine.contact.phone ? L12Copy.hours : nil }
 }
