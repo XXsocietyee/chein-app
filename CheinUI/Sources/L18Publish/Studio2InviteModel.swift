@@ -590,7 +590,7 @@ final class Studio2InviteJoinModel: ObservableObject {
         case loading
         case ready
         case notOpen
-        /// 这个码不能用了: wrong, expired or withdrawn (one server answer).
+        /// 邀请码已失效: wrong, expired or withdrawn (one server answer).
         case unusable
         /// 尝试次数过多: 15 minutes before the next try.
         case blocked

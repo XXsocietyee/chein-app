@@ -198,7 +198,7 @@ private struct Studio2InviteAuthorPage: View {
             HStack {
                 // From expiresAt (one day by default). The model's clock ticks each minute and when the code runs out,
                 // so 今天 / 明天 stays right and the card turns to 已过期 by itself.
-                Text(lobby.withdrawn ? t("这个码不能用了", "This code no longer works")
+                Text(lobby.withdrawn ? t("邀请码已失效", "Invite code no longer valid")
                      : model.isExpired ? t("已过期", "Expired")
                      : Studio2InviteRules.expiryText(lobby.expiresAt, now: model.now, english: lang == .en))
                 .font(.chein(.footnote))

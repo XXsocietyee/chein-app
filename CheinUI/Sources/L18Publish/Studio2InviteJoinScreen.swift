@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// A full-screen cover: who invites, the story, that it is not published yet, and who is already in (three faces and
 /// `+N`). 加入 puts this person in; the button then waits for the author (the start signal is not in the contract yet).
-/// A wrong, expired or withdrawn code is one answer: 这个码不能用了. After 5 wrong tries: 尝试次数过多, 15 minutes.
+/// A wrong, expired or withdrawn code is one answer: 邀请码已失效. After 5 wrong tries: 尝试次数过多, 15 minutes.
 /// Player look: black ground, white primary.
 ///
 /// Route params: `code` (from the link or QR). In a build without a server for invite codes the page shows only the
@@ -65,7 +65,7 @@ struct Studio2InviteJoinScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background(Studio2InviteJoinGround())
         case .unusable:
-            stop(CheinCopy(zh: "这个码不能用了", en: "This code no longer works"), symbol: "xmark.circle", detail: nil)
+            stop(CheinCopy(zh: "邀请码已失效", en: "Invite code no longer valid"), symbol: "xmark.circle", detail: nil)
         case .blocked:
             stop(CheinCopy(zh: "尝试次数过多", en: "Too many attempts"), symbol: "hourglass",
                  detail: CheinCopy(zh: "\(Studio2InviteRules.blockMinutes) 分钟后重试",
