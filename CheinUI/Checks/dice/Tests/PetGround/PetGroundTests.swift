@@ -108,6 +108,20 @@ final class PetGroundTests: XCTestCase {
         XCTAssertEqual(SRGroundTone.make(look: .cyber, base: "#ABC", ink: "#000").ground, "#aabbcc")
     }
 
+    /// 原型里末世黄、末世蓝、乌金纸这三格的提示字不到 4.5，这里必须压下去；够清楚的不许乱压。
+    func testHintWordsInsideThePool() {
+        for size in sizes {
+            let camera = DGCamera(width: size.0, height: size.1)
+            for (look, palette) in [(DGLook.survival, DGPalette.yellow), (.survival, .blue), (.paper, .standard)] {
+                let shade = SRGroundTone.make(look: look, palette: palette).wordShade(camera: camera)
+                if size.0 == 393 { XCTAssertGreaterThan(shade.alpha, 0) }
+                XCTAssertLessThan(shade.alpha, 0.5); XCTAssertEqual(shade.color, .black)
+            }
+            XCTAssertEqual(SRGroundTone.make(look: .stardust, palette: .white).wordShade(camera: camera).alpha, 0)
+            XCTAssertEqual(SRGroundTone.make(look: .cyber, palette: .red).wordShade(camera: camera).alpha, 0)
+        }
+    }
+
     func testFoldMatchesThePrototype() {
         for f in folds {
             let pose = SRGroundFold().pose(at: f.p, look: f.look)

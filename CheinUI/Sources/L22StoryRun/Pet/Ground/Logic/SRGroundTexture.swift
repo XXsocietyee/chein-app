@@ -54,8 +54,8 @@ public struct SRGroundTexture: Equatable, Sendable {
         switch tone.look {
         case .stardust:
             t.scatter(.dust, depth: 88, perUnit: 0.067, radius: 0.0682, threshold: 0.55, weight: 0.9, speed: 1.1, &r)
-            t.scatter(.dust, depth: 52, perUnit: 0.40, radius: 0.0435, threshold: 0.75, weight: 0.62, speed: 0.7, &r)
-            t.scatter(.dust, depth: 22, perUnit: 2.6, radius: 0.0277, threshold: 0.9, weight: 0.38, speed: 0.4, &r)
+            t.scatter(.dust, depth: 80, perUnit: 0.40, radius: 0.0435, threshold: 0.75, weight: 0.62, speed: 0.7, &r)
+            t.scatter(.dust, depth: 44, perUnit: 2.6, radius: 0.0277, threshold: 0.9, weight: 0.38, speed: 0.4, &r)
             t.float(36, size: 0.35, fall: 0.5, &r)
         case .paper:
             if let sheet = tone.sheet { t.weave(sheet, &r) }
@@ -63,7 +63,7 @@ public struct SRGroundTexture: Equatable, Sendable {
             t.float(40, size: 0.5, fall: -0.6, &r)
         case .survival:
             if tone.snow > 0 {
-                t.scatter(.sparkle, depth: 22, perUnit: 1.73, radius: 0.0226, threshold: 0, weight: 1, speed: 2, &r)
+                t.scatter(.sparkle, depth: 36, perUnit: 1.73, radius: 0.0226, threshold: 0, weight: 1, speed: 2, &r)
                 t.float(170, size: 0.75, fall: -4.2, &r)
             }
             let middle = r.srGround(-1.2, 1.2), sway = r.srGround(0.5, 1.1), bend = r.srGround(0.035, 0.06), phase = r.srGround(0, 6.28)
