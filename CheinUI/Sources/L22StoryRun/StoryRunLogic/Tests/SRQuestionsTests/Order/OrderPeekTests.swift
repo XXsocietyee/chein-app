@@ -135,7 +135,7 @@ final class OrderPeekTests: XCTestCase {
             b.receive(QZVerdict(.wrong, wrongIDs: missed, peek: peek))
             XCTAssertGreaterThanOrEqual(b.wordAt, 0); XCTAssertEqual(b.word, "开门")
             run(&b, 0.4)
-            XCTAssertTrue(b.cracks.isEmpty, "\(look) 字还没浮出来就过去了"); XCTAssertLessThan(b.front, b.layout.top + b.layout.row)
+            XCTAssertTrue(b.cracks.isEmpty, "\(look) 字还没浮出来就裂了")
             run(&b, 3)
             XCTAssertEqual(b.stage, .fallen); XCTAssertEqual(b.cracks.keys.sorted(), [1, 2, 3])
             // 再来一次：字已经在了，不用等

@@ -65,6 +65,7 @@ public struct StoryRunView: View {
 
     private var run: RunState? { store.run }
     private var page: StoryRunPage { source.page }
+    private var scope: String { "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")" }
     private var pet: Pet { .current(run: run, picked: picked) }
     private var skin: Skin { .of(look, palette) }
     private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters, run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
@@ -184,14 +185,14 @@ public struct StoryRunView: View {
         var extra = source.stopExtra(stop)
         guard extra.keepsake == nil, case .done = stop.state else { return extra }
         let one = kept[stop.id] ?? source.question(stop.id).flatMap { q in q.answer.map { Kept(question: q.question, answer: $0) } }
-        if let one { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced))) }
+        if let one { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced)).environment(\.qzStoryScope, scope)) }
         return extra
     }
 
     private func readingGlyphs() -> [QZGlyph] { reach.glyphs(look: look, scale: em / 17, top: 110, bottom: screen.height - 60) }
 
     private func question(_ one: Opened, _ isShown: Bool) -> some View {
-        QZQuestionScreen(question: one.ask.question, scope: "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")", look: look, palette: palette, pet: pet,
+        QZQuestionScreen(question: one.ask.question, scope: scope, look: look, palette: palette, pet: pet,
                          shown: isShown, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
                          judge: run?.judges["\(one.stop)"].map(QZJudge.init) ?? one.judge, glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
                          host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,

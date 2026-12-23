@@ -63,7 +63,7 @@ public struct QZJudge: Codable, Equatable, Sendable {
     }
 
     /// 错过几次（小程序 machine.js 的 `slips()`）：一路没错的话该判几次，多出来的就是错过的。「重新来过」以后也还算。
-    /// 分类中间空着的最后一类从 `placement` 里看不出来，那时宁可算错过。
+    /// 分类中间空着的那一类，老服务器不给 `rounds`，从 `placement` 里看不出来，那时宁可算错过。
     public func slips(for body: QZBody) -> Int {
         guard kind == body.kind else { return 0 }
         let clean: Int
@@ -90,9 +90,12 @@ public struct QZJudge: Codable, Equatable, Sendable {
         return value.fits(ids) && Set(at.values).count == ids.count ? value : nil
     }
 
-    /// 分类做完了几轮。服务器只给 `placement`，一类一类按次序判：认下的条目里排得最后的那一类，就是做到了第几轮。
+    /// 分类做完了几类，空的也算。服务器给了 `done.rounds` 就用它。
+    /// 老服务器只给 `placement`，一类一类按次序判：认下的条目里排得最后的那一类，就是做到了第几轮。
     private func rounds(for body: QZBody) -> Int? {
-        guard case let .sorting(bins, _) = body, case let .placement(map)? = confirmed(for: body) else { return nil }
+        guard case let .sorting(bins, _) = body else { return nil }
+        if let n = done["rounds"].whole { return max(0, min(bins.count, n)) }
+        guard case let .placement(map)? = confirmed(for: body) else { return nil }
         return bins.lastIndex { map.values.contains($0.id) }.map { $0 + 1 }
     }
 

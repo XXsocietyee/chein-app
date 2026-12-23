@@ -63,7 +63,7 @@ final class QZQuestionModel {
     /// 剧情选择停好以后，屏幕上要读的每一行字在哪。
     @ObservationIgnored var storyLines: [QZRect] = []
     @ObservationIgnored private let outbox: any QZOutbox
-    @ObservationIgnored private let scope: String
+    @ObservationIgnored let scope: String
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var petTask: Task<Void, Never>?
     @ObservationIgnored private var begun = false
@@ -76,7 +76,7 @@ final class QZQuestionModel {
         self.scope = scope; self.outbox = outbox; self.host = host
         let saved = outbox.load(scope: scope, questionID: question.id)
         shell = QZShell(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, judge: judge, saved: saved,
-                        endingWritten: passed != nil && QZStoryEnd.isWritten(question, answer))
+                        endingWritten: passed != nil && QZStoryEnd.isWritten(question, answer, scope))
         if let saved, QZShell.standing(saved, question: question, scope: scope, passed: shell.phase.isOver, seq: shell.session.seq) == .delivered {
             outbox.remove(scope: scope, questionID: question.id, requestID: saved.requestID)
         }
@@ -145,7 +145,7 @@ final class QZQuestionModel {
             case .watchSettle: after(QZShellTime.settleLimit) { $0.run($0.shell.overdue()) }
             case .land: host.hideStory(false)
             case var .finished(value):
-                value.path = QZStoryChoice.whole(value.path, written: QZStoryEnd.written(shell.question))
+                value.path = QZStoryChoice.whole(value.path, written: QZStoryEnd.written(shell.question, scope))
                 host.finished(value)
             }
         }

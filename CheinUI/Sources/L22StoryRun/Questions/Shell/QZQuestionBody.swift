@@ -56,7 +56,7 @@ public struct QZKeepsake: View {
     }
 
     /// 题里收尾时成品停在哪，外壳就从哪接过去。没说就摆在正中。
-    static func top(question: QZQuestion, answer: QZPayload?, context: QZContext) -> Double? {
+    static func top(question: QZQuestion, answer: QZPayload?, context: QZContext, scope: String) -> Double? {
         switch question.body.kind {
         case .order: QZOrderView.keepsakeTop(question: question, context: context)
         case .match: QZMatchView.keepsakeTop(question: question, context: context)
@@ -65,7 +65,7 @@ public struct QZKeepsake: View {
         case .choice where context.look.choiceStyle == .bamboo:
             answer.flatMap { QZChoiceBambooView.keepsakeTop(question: question, answer: $0, context: context) }
         case .choice: QZChoiceDotView.keepsakeTop(question: question, context: context)
-        case .story: QZStoryView.keepsakeTop(question: question, context: context)
+        case .story: QZStoryView.keepsakeTop(question: question, context: context, scope: scope)
         case .image: nil
         }
     }
@@ -91,21 +91,21 @@ public struct QZKeepsake: View {
 /// 剧情选择留下来的那几句，外壳要知道每一行在哪、最后一段写没写在里面。和 `QZStoryKeepsake` 用的是同一份。
 @MainActor
 enum QZStoryEnd {
-    static func keep(_ question: QZQuestion, _ answer: QZPayload?, _ context: QZContext) -> QZStoryKeep? {
+    static func keep(_ question: QZQuestion, _ answer: QZPayload?, _ context: QZContext, _ scope: String) -> QZStoryKeep? {
         guard question.body.kind == .story, let answer else { return nil }
-        let record = QZStoryMemory.record(question.id)
-        if record?.isDone == true, let done = QZStoryMemory.finished(question.id, context.look, width: context.width) { return done.keep }
+        let record = QZStoryMemory.record(question.id, scope: scope)
+        if record?.isDone == true, let done = QZStoryMemory.finished(question.id, context.look, width: context.width, scope: scope) { return done.keep }
         return QZStoryKeep(question: question, answer: answer, record: record, context: context, measure: QZStoryFace.measure(context.look))
     }
     /// 打开时就做完了：成品里是不是带着最后一段的字（那次没有回应，画面自己写的）。
-    static func isWritten(_ question: QZQuestion, _ answer: QZPayload?) -> Bool {
+    static func isWritten(_ question: QZQuestion, _ answer: QZPayload?, _ scope: String) -> Bool {
         guard case let .story(step) = question.body, case let .branch(i, _)? = answer,
-              let record = QZStoryMemory.record(question.id), record.isDone, !(record.title + record.text).isEmpty, let last = record.said.last else { return false }
+              let record = QZStoryMemory.record(question.id, scope: scope), record.isDone, !(record.title + record.text).isEmpty, let last = record.said.last else { return false }
         return !step.options.indices.contains(i) || step.options[i].text == last.text
     }
     /// 从头到尾写过的每一句。
-    static func written(_ question: QZQuestion) -> [String] {
-        guard question.body.kind == .story, let record = QZStoryMemory.record(question.id) else { return [] }
+    static func written(_ question: QZQuestion, _ scope: String) -> [String] {
+        guard question.body.kind == .story, let record = QZStoryMemory.record(question.id, scope: scope) else { return [] }
         return (record.said + (record.pending.map { [$0] } ?? [])).map(\.text)
     }
 }
@@ -130,7 +130,7 @@ enum QZQuestionPet {
             let o = QZOrderView.petSpot(question: question, context: context, screen: height)
             return (QZPetSpot(right: o.right, bottom: o.bottom), o.isTight)
         case .match: return (QZMatchView.petSpot(question, context, height: height), false)
-        case .image: return (QZImageView.petSpot(question, context), false)
+        case .image: return (QZImageView.petSpot(question, context, height: height), false)
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
         case .sorting: return (QZSortingView.petSpot(question: question, context: context, screen: height), false)
         case .choice where context.look.choiceStyle == .dot:

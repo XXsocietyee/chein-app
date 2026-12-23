@@ -66,10 +66,10 @@ const never = new Set('，。、：；！？」』）》”’…→·%,.;:!?)')
 const fold = (t, w, s) => { const out = []; let l = ''; for (const c of t.match(/[A-Za-z0-9.%+#&'\-:/]+|[\s\S]/g) || []) { if (c === '\n') { out.push(l); l = ''; continue; } if (l && !never.has(c[0]) && measure(l + c, s) > w) { const e = l.at(-1); if (lastSet.has(e) && l.length > 1) { out.push(l.slice(0, -1)); l = e + c; } else { out.push(l); l = c.trim() ? c : ''; } } else l += c; } if (l.trim()) out.push(l); return out; };
 const wrap = (t, w, s) => { let L = fold(t, w, s); const k = L.length; if (k === 2 && !t.includes('\n') && t.length > 5) { let best = Math.min(w, measure(t, s) * .64), cut = null; for (let i = 3; i < t.length - 2; i++) if ('，。；：！？、,;'.includes(t[i - 1]) && !never.has(t[i])) { const z = Math.max(measure(t.slice(0, i), s), measure(t.slice(i), s)); if (z <= best) { best = z; cut = [t.slice(0, i), t.slice(i)]; } } if (cut) return { L: cut, w: best }; } for (let m = w - 8; k > 1 && m > w * .5; m -= 8) { const q = fold(t, m, s); if (q.length > k) break; L = q; } return { L, w: Math.min(w + 20, Math.max(...L.map(x => measure(x.trim(), s)))) }; };
 function layout(heads, texts, width, top0, bottom) {
-  const top = top0 + 18, k = texts.length, hl = heads.map(h => wrap(h, width / 2 - 63, 15).L), hh = Math.max(...hl.map(x => x.length)) * 21 + 28, room = bottom - top - hh; let s = k < 4 ? 20 : 18, set, total;
-  for (;;) { total = Infinity; for (const w of [width - 158, width - 149]) { const q = texts.map(t => wrap(t, w, s)), sum = q.reduce((a, x) => a + x.L.length * s * 1.4, 0); if (sum < total) { set = q; total = sum; } } if (total + (s > 12 ? 21 : 12) * (k + 1) <= room || s <= 8) break; s -= .5; }
-  const gap = Math.max(6, Math.min(k < 4 ? 44 : 32, (room - total) / (k + .8))); let y = top + hh + gap * .35; const rows = set.map(q => { const h = q.L.length * s * 1.4, r = { ...q, y0: y, y1: y + h }; y += h + gap; return r; });
-  return { top, hh, hl, rows, s, bottom: y - gap + Math.max(12, Math.min(20, gap * .7)) };
+  const top = top0 + 18, k = texts.length, fold = z => heads.map(h => wrap(h, width / 2 - 63, z).L), tall = (l, z) => Math.max(...l.map(x => x.length)) * z * 1.4 + 28; let s = k < 4 ? 20 : 18, set, total, hs = 15, hl = fold(15), hh = tall(hl, 15);
+  for (;;) { total = Infinity; for (const w of [width - 158, width - 149]) { const q = texts.map(t => wrap(t, w, s)), sum = q.reduce((a, x) => a + x.L.length * s * 1.4, 0); if (sum < total) { set = q; total = sum; } } if (hh + total + (s > 12 ? 21 : 12) * (k + 1) <= bottom - top) break; if (s <= 12 && hs > 12) { hs -= .5; hl = fold(hs); hh = tall(hl, hs); } else if (s <= 8) break; else s -= .5; }
+  const room = bottom - top - hh, gap = Math.max(6, Math.min(k < 4 ? 44 : 32, (room - total) / (k + .8))); let y = top + hh + gap * .35; const rows = set.map(q => { const h = q.L.length * s * 1.4, r = { ...q, y0: y, y1: y + h }; y += h + gap; return r; });
+  return { top, hh, hl, hs, rows, s, bottom: Math.min(y - gap + Math.max(12, Math.min(20, gap * .7)), Math.max(y - gap + 6, bottom)) };
 }
 function strips(bins, items, at, traces, look, width, top0, bottom) {
   const top = top0 + 18, left = 24, right = width - 24, room = Math.max(200, Math.min(560, bottom - top)), paper = look === 'paper'; let s = 17, tight = false, y, rows, cuts, labels;
@@ -85,9 +85,22 @@ for (const [name, q] of [['最短', short], ['最长', long]]) for (const w of [
   if (l.rows.at(-1).y1 > 800) why.push('出底'); if (l.rows.some((r, i) => i && r.y0 <= l.rows[i - 1].y1)) why.push('行重叠'); if (!l.rows.every((r, i) => r.L.join('') === q.texts[i])) why.push('字少了');
   // 挪开以后：字不出纸，线走的那边留得下
   if (l.rows.some(r => { const g = Math.min(62, half - 17 - r.w / 2); return r.w / 2 + g > half - 4 || half - (r.w / 2 - g + 13) < 16; })) why.push('挪出纸或线没地方走');
-  if (l.hl.flat().some(t => measure(t, 15) > w / 2 - 63 + 16)) why.push('类名太宽'); const pitch = Math.min(...l.rows.map((r, i) => i ? r.y0 - l.rows[i - 1].y0 : 99)); if (pitch < 44) why.push('点按不够 ' + r3(pitch));
+  if (l.hl.flat().some(t => measure(t, l.hs) > w / 2 - 63 + 16)) why.push('类名太宽'); const pitch = Math.min(...l.rows.map((r, i) => i ? r.y0 - l.rows[i - 1].y0 : 99)); if (pitch < 44) why.push('点按不够 ' + r3(pitch));
   ok(`${name} ${w} 宽，画线那张不出界、不重叠、点按够大`, !why.length, `字号 ${l.s}，最近两句隔 ${r3(pitch)} ${why.join(' ')}`);
   for (const look of ['paper', 'survival']) { const g = strips(q.bins, q.texts, q.at, sets[1].traces, look, w, q.top, 800), no = []; if (g.bottom > 800) no.push('出底'); if (g.labels.some((t, i) => i && t[1] - g.labels[i - 1][1] < (t[2] + g.labels[i - 1][2]) / 2)) no.push('行重叠'); if (g.labels.some(t => 44 + measure(t[0], t[2]) > g.right - 6)) no.push('出右边');
     if (g.lines.some(L => L.some(([, y]) => g.labels.some(t => Math.abs(t[1] - y) < t[2] / 2)))) no.push('线压到字'); ok(`${name} ${w} 宽 ${look} 分条图不出界、不重叠`, !no.length, `字号 ${g.s} ${no.join(' ')}`); }
 }
+// ---------- A5-13 ----------
+// 四类八句，每句 38 字，小屏：SE（375 × 667）题面最长时，外壳给的上沿 226.6、下沿 647；13 mini 262.2、768
+for (const [name, w, top, bottom] of [['SE', 375, 226.6, 647], ['13 mini', 375, 262.2, 768]]) { const l = layout(long.heads, long.texts, w, top + 43.5, bottom), end = l.rows.at(-1).y1;
+  ok(`${name} 最长题最后一句不掉出去，纸也不超`, end <= bottom && l.bottom <= bottom && l.hs >= 12, `最后一句 ${r3(end)}，纸 ${r3(l.bottom)}，下沿 ${bottom}，类名 ${l.hs} 号，句子 ${l.s} 号`); }
+ok('放得下时类名还是 15 号', layout(short.heads, short.texts, 393, short.top, 800).hs === 15);
+// 点一句换边：SortingBoard.row(at:) 照抄一份
+{ const row = (rows, y) => { let b = null; rows.forEach(([t, e], i) => { const reach = Math.max(8, (44 - (e - t)) / 2), far = Math.max(t - y, y - e, 0), mid = Math.abs(y - (t + e) / 2); if (far > reach) return; if (b && (b.far < far || (b.far === far && b.mid <= mid))) return; b = { i, far, mid }; }); return b?.i ?? null; };
+  const one = [[100, 125.2]]; ok('一行字的点按区是 44', row(one, 90.7) === 0 && row(one, 134.5) === 0 && row(one, 90.5) === null && row(one, 134.7) === null);
+  const two = [[100, 125.2], [131, 156.2]]; ok('两句都够得着时取近的', row(two, 127) === 0 && row(two, 129.5) === 1); }
+// 原型的示范：打开以后 2.4 秒才动，一边 2.5 秒
+ok('示范什么时候动、一边多久，和原型一样', kind.includes('now - G.dm - 2.4') && kind.includes('t < 2.5 ? 1 : t < 5 ? -1') && src('SortingBoard.swift').includes('time < 5 && round == 0 ? 2.4 : 5') && src('SortingBoard.swift').includes('side = t < 2.5 ? 1 : -1'));
+ok('题里不念外壳念过的', !/say\(QZSortingVoice/.test(model) && /follow\(QZSortingVoice\.wrong/.test(model));
+{ const judge = fs.readFileSync(path.join(run, 'StoryRunLogic/Sources/SRQuestions/Shared/QuestionJudge.swift'), 'utf8'); ok('轮数先看 done.rounds', /if let n = done\["rounds"\]\.whole \{ return max\(0, min\(bins\.count, n\)\) \}/.test(judge)); }
 console.log(`\n${n - bad}/${n} 过`); process.exit(bad ? 1 : 0);

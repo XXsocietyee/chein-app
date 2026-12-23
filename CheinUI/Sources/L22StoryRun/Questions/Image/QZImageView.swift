@@ -8,9 +8,9 @@ import SwiftUI
 public struct QZImageView: View {
     public static let petCue: QZPetCue = QZImagePet.cue
     /// 答错时宠物站哪：图底下空多少就露多少。
-    @MainActor public static func petSpot(_ question: QZQuestion, _ context: QZContext) -> QZPetSpot {
+    @MainActor public static func petSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> QZPetSpot {
         guard case let .image(items) = question.body else { return QZPetSpot() }
-        return QZImagePet.petSpot(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context))
+        return QZImagePet.petSpot(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context), screen: height)
     }
 
     private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
@@ -221,7 +221,7 @@ public struct QZImageKeepsake: View {
         if case .waiting = picture { picture = await QZImageShelf.load(item) }
         guard !Task.isCancelled else { return }
         let still = QZImageStill(traced, context: context), ratio = still.loop.halfWidth / still.loop.halfHeight
-        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], side: 1100), let sheet = QZImageSheet.picture(still.field), !Task.isCancelled else { return }
+        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], blank: QZImageScene.blank(context.skin), side: 1100), let sheet = QZImageSheet.picture(still.field), !Task.isCancelled else { return }
         art = QZImageStillArt(still: still, atlas: atlas, sheet: sheet)
     }
 }

@@ -45,7 +45,7 @@ public struct QZOrderView: View {
         made.send = onEvent
         model = made
         // 重进时已经做完了，没有收尾可演
-        if done != nil { onEvent(.settled) }
+        if done != nil { onEvent(.settled) } else if case .ended = phase { made.update(phase) }
     }
 }
 
@@ -188,13 +188,13 @@ private struct QZOrderScene: View {
         let board = model.board, t = time - model.stageAt, waits = model.isWaiting && !isUnsent, works = model.isWorking
         let seen: Double = switch board.stage {
         case .enter: min(1, max(0, (t - 0.35) / 0.3))
-        case .show, .play, .fallen: 1
+        case .show, .play, .fallen, .over: 1
         case .right: context.reduced ? 0 : min(1, max(0, 1 - t / 0.3))
         case .fuse, .settled: 0
         }
         var x = board.toolX, y = model.toolY
         if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works ? 1 : 0.4) }
-        // 等回执：停在缝前面，手没闲着
+        // 等回执：停在最底下，手没闲着
         if waits, !context.reduced {
             x += look == .cyber ? 0 : sin(time * 5) * 5
             if look == .survival { y -= abs(sin(time * 6)) * 5 }
@@ -260,7 +260,7 @@ private struct QZOrderStripView: View {
         .opacity(strip.alpha)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.items[strip.index].text)
-        .accessibilityValue(QZOrderVoice.place(slot: strip.slot, count: model.count, isBroken: board.stage == .fallen && board.cracks[strip.slot] != nil))
+        .accessibilityValue(QZOrderVoice.place(slot: strip.slot, count: model.count, isBroken: board.cracks[strip.slot] != nil))
         .accessibilityAddTraits(model.held == strip.index ? .isSelected : [])
         .accessibilityActions {
             if strip.slot > 0 { Button("上移") { model.place(strip.index, at: strip.slot - 1) } }
@@ -286,10 +286,6 @@ private struct QZOrderStripView: View {
         guard !reduced else { return y }
         if look == .survival { y += sin(board.time * 90 + Double(strip.index)) * model.jolt * 1.1 }
         if look == .stardust { y += sin(board.time * 1.5 + Double(strip.slot) * 1.1) * strip.lift * 1.6 }
-        if board.stage == .show, strip.slot == 1 {
-            let u = min(1, max(0, (board.time - model.stageAt - 0.3) / 0.6))
-            y -= sin(u * .pi) * 9
-        }
-        return y
+        return y - board.hop(strip)
     }
 }

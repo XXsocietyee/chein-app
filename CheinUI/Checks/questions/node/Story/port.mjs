@@ -28,3 +28,23 @@ export function cellOf(f, x, y) {
   for (let s = 0; s < 2; s++) { const a = y * 6 + s * 3, n = d[a]; if (!n) break; const l = f.rows * 6 + (n - 1) * 4; if (x < d[l] || x >= d[l + 1]) continue; const c = f.rows * 6 + f.lines * 4 + ((n - 1) * f.columns + x) * 3; return [d[c] * d[a + 1] / 255, d[l + 2] ? 10 + d[c + 1] * d[a + 2] / 255 : 0, d[c + 2], d[l + 3]]; }
   return [0, 0, 0, 0];
 }
+/** Skia 给字的灰边提亮的那张表（SkMaskGamma.cpp 的 SkTMaskGamma_build_correcting_lut）。`tone` 是字的颜色有多亮（0 到 255，只留三位）。srgb 是 Mac 版 Chrome；{ exponent: 1.2, contrast: 0.2 } 是 Linux 版。 */
+export function inkTable(tone, { exponent = 0, contrast = 0 } = {}) {
+  const lin = v => exponent ? v ** exponent : v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, enc = v => exponent ? v ** (1 / exponent) : v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+  const src = tone / 255, dst = 1 - src, ink = lin(src), ground = lin(dst), k = contrast * ground;
+  return Array.from({ length: 256 }, (_, i) => { const raw = i / 255, a = raw + (1 - raw) * k * raw; return Math.min(255, Math.max(0, Math.round(255 * (enc(ink * a + ground * (1 - a)) - dst) / (src - dst)))); });
+}
+/** 颜色 → 三位的亮度。 */
+export function toneOf([r, g, b], { exponent = 0 } = {}) {
+  const lin = v => exponent ? v ** exponent : v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, enc = v => exponent ? v ** (1 / exponent) : v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+  const t = Math.round(255 * enc(lin(r) * 0.2126 + lin(g) * 0.7152 + lin(b) * 0.0722)) >> 5; return (t << 5) | (t << 2) | (t >> 1);
+}
+/** StoryChoiceLayout 的 fit 和 arrange（没有提示）。`tall(哪种, 字, 倍数)` 给一段字多高。 */
+export function pageOf(step, previous, tall, top, bottom) {
+  const sizes = k => { const q = Math.min(1, k), up = v => Math.floor(v + 0.5); return { option: up(20.5 * k * 2) / 2, body: Math.max(k < 0.74 ? 11 : 13.5, up(16 * q * 2) / 2), title: up(20 * q * 2) / 2, gap: 24 * q }; };
+  const parts = z => ({ p: previous ? tall('p', previous, z.option) : 0, t: step.t ? tall('t', step.t, z.title) : 0, b: step.b ? tall('b', step.b, z.body) : 0, o: step.o.map(t => tall('o', t, z.option)) }), sum = a => a.reduce((x, y) => x + y, 0);
+  let k = 1.36, z, h; for (; ; k -= 0.04) { z = sizes(k); h = parts(z); if (k <= 0.5 || (h.t ? h.t + 6 : 0) + h.b + sum(h.o) + h.o.length * Math.max(k < 0.74 ? 12 : 18, z.gap - 6) + (h.p ? h.p + 26 : 0) <= bottom - top) break; }
+  const n = h.o.length + (h.p ? 1 : 0), room = bottom - top - h.p - (h.t ? h.t + 6 : 0) - h.b - sum(h.o), g = Math.max(11, Math.min(40, room / Math.max(1, n + 0.8))), ys = []; let y = top;
+  if (h.p) { ys.push(y); y += h.p + Math.min(26, g); } if (h.t) { ys.push(y); y += h.t + 6; } if (h.b) { ys.push(y); y += h.b; }
+  y += Math.max(0, Math.min(120, (bottom - y - sum(h.o) - h.o.length * g) * 0.5)); for (const o of h.o) { y += g; ys.push(y); y += o; } return { size: z.option, ys };
+}

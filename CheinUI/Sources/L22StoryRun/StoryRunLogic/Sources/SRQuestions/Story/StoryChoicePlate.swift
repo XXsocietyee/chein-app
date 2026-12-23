@@ -48,7 +48,29 @@ public struct QZStoryMap: Equatable, Sendable {
     }
 }
 
+/// 网页的字为什么比 App 粗一点、亮一点：Chrome 把字画成灰边时按字的颜色提一遍（Skia 的 SkMaskGamma；Mac 版 skia/BUILD.gn 写着 SK_GAMMA_SRGB、对比 0），系统的画法不提。
+/// 原型在底图上用绿画没写的选项、白画手写体、红画正文（kind.js:72、:79）：绿和白提得多，红反而薄一点点，所以一眼看得出的是前两样。
+public enum QZStoryInk {
+    /// 没写的选项（#0f0）；手写体（#fff）；小标题和正文（#f00）。下标是原来的灰，值是网页的灰。
+    public static let option = table(219.0 / 255), hand = table(1), body = table(109.0 / 255)
+
+    /// `tone`：字的颜色有多亮，Skia 只留三位（绿是 219，白是 255，红是 109）。
+    static func table(_ tone: Double) -> [UInt8] {
+        let back = 1 - tone, ink = linear(tone), ground = linear(back)
+        return (0..<256).map { i -> UInt8 in
+            let a = Double(i) / 255, out = encoded(ink * a + ground * (1 - a))
+            return UInt8(min(255, max(0, (255 * (out - back) / (tone - back)).rounded())))
+        }
+    }
+    private static func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+    private static func encoded(_ v: Double) -> Double { v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055 }
+    public static func lift(_ bytes: [UInt8], _ table: [UInt8]) -> [UInt8] { bytes.map { table[Int($0)] } }
+}
+
 public enum QZStoryPlate {
+    /// 自己画字时要说明是简体中文，不然「，。？」落在格子正中间，网页在左下角。
+    public static let language = "zh-Hans"
+
     /// 把画好的字拼成一张灰图。
     /// - print: 印刷体，整块，三倍。hands: 每一句手写体，两倍，从那一句的上沿往上 `bleed` 起。
     public static func gray(_ map: QZStoryMap, print: [UInt8], hands: [(y: Double, height: Int, bytes: [UInt8])], look: Look) -> [UInt8] {
@@ -60,7 +82,10 @@ public enum QZStoryPlate {
             for x in 0..<n + 2 { let i = from + (x + n - 1) % n; gray[to + x] = UInt8(grain.cloud[i] * 255); gray[to + n + 2 + x] = UInt8(grain.speck[i] * 255) }
         }
         let pw = map.printWidth, hw = map.handWidth
-        for y in 0..<map.printHeight { gray.replaceSubrange((map.printY + y) * w..<(map.printY + y) * w + pw, with: print[y * pw..<(y + 1) * pw]) }
+        for y in 0..<map.printHeight {
+            let row = Array(print[y * pw..<(y + 1) * pw]), isOption = map.top + (Double(y) + 0.5) / Double(QZStoryMap.printScale) >= map.split
+            gray.replaceSubrange((map.printY + y) * w..<(map.printY + y) * w + pw, with: QZStoryInk.lift(row, isOption ? QZStoryInk.option : QZStoryInk.body))
+        }
         for h in hands {
             let y0 = Int(((h.y - QZStoryMap.bleed - map.top) * Double(QZStoryMap.handScale)).rounded())
             for y in 0..<h.height where y0 + y >= 0 && y0 + y < map.handHeight {

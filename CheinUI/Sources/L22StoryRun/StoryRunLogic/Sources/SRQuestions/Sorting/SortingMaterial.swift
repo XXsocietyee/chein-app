@@ -67,9 +67,9 @@ public enum QZSortingVoice {
     public static func others(_ bins: [QZItem], _ round: Int) -> String { bins.dropFirst(round + 1).map(\.text).joined(separator: "、") }
     public static func task(_ bins: [QZItem], _ round: Int) -> String {
         guard bins.indices.contains(round) else { return "" }
-        return "左边 \(bins[round].text)，右边 \(others(bins, round))"
+        return round + 1 < bins.count ? "左边 \(bins[round].text)，右边 \(others(bins, round))" : "左边 \(bins[round].text)"
     }
-    public static func progress(_ round: Int, _ count: Int) -> String { count > 2 ? "第 \(round + 1) 次，共 \(count - 1) 次" : "" }
-    public static func wrong(_ text: String?) -> String { text.map { "没分开，拽住的是：\($0)" } ?? "没分开，再看看" }
-    public static func right(isLast: Bool) -> String { isLast ? "分对了，全分开了" : "分对了，接着分下一类" }
+    public static func progress(_ round: Int, _ count: Int) -> String { count > 2 ? "第 \(round + 1) 次，共 \(max(count - 1, round + 1)) 次" : "" }
+    /// 外壳念完「不对。」以后补一句拽住的是哪句。服务器没说就不念。
+    public static func wrong(_ text: String?) -> String { text.map { "拽住的是：\($0)" } ?? "" }
 }

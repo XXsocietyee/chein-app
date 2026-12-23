@@ -48,6 +48,7 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
                                     glyphs: glyphs, sentenceEnd: sentenceEnd, reducedMotion: reducedMotion, host: host, font: font, petSlot: petSlot, feelSlot: feelSlot)
                 }
             }
+            .environment(\.qzStoryScope, scope)
             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
             .offset(y: -inset.top)
         }
@@ -336,13 +337,13 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private var replies: [String] { QZShellTime.replyLines(shell.closing) }
     private var item: QZRect {
-        QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, answer: shell.answer, context: context) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
+        QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, answer: shell.answer, context: context, scope: model.scope) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
     }
     private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight + QZShellType.replyGap) }
     /// 剧情选择停好以后每一行字在哪，宠物据此找地方坐。
     private var storyLines: [QZRect] {
         guard shell.stage == .reading, shell.question.body.kind == .story else { return [] }
-        let written = QZStoryEnd.keep(shell.answered, shell.answer, context).map { QZShellPet.written($0, place: rest) } ?? []
+        let written = QZStoryEnd.keep(shell.answered, shell.answer, context, model.scope).map { QZShellPet.written($0, place: rest) } ?? []
         return written + QZShellPet.replies(replies, top: replyTop, room: replyRoom, layout: layout, scale: textScale)
     }
     private var replyTop: Double { shell.answer == nil ? layout.replyTopAlone : rest.replyTop }
