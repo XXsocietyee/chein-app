@@ -25,7 +25,7 @@ const CALM = {
   order: [['示范是静的', /if context\.reduced, model\.board\.stage == \.play[\s\S]{0,60}guide/], ['等回执不闪', /context\.reduced \? 1 : isUnsent \? 0\.25/], ['进场直接摆好', /: reduced \? \.play : \.enter/], ['错：缝直接裂开', /at\.map \{ reduced \? 1/], ['对和收尾', /fused = reduced \? 1/], ['工具直接到位', /toolY = context\.reduced \? goal/]],
   match: [['进场直接摆好', /alpha = reduced \? 1/], ['示范是静的', /hintStrip: Int\? \{\s*guard board\.reduced/], ['等回执不抖', /reduced \? 0 : sin\(time \* 43\)/], ['错', /if !reduced \{/], ['对和收尾', /t > \(reduced \? 0\.1 :/]],
   sorting: [['进场直接摆好', /intro = reduced \? 1/], ['示范是静的', /if context\.reduced \{ guide \}/], ['等回执不绷', /board\.isWaiting && !isUnsent && !context\.reduced/], ['错', /wait > \(reduced \? 0\.1 : 0\.5\)/], ['对和收尾', /finish \+ dt \/ \(reduced \? 0\.1 : 1\.35\)/]],
-  story: [['进场直接摆好', /if reduced \{ for k in runs\.indices/], ['旁白一步写完', /go = reduced \? r\.length/], ['翻段、收尾', /stageTime \* \(reduced \? 6 : 1\)/]],
+  story: [['进场直接摆好', /if reduced \{ for k in runs\.indices/], ['示范是静的', /let sample = reduced && board\.stage == \.write/], ['等回执不闪', /pending != nil && !isUnsent && !reduced/], ['旁白一步写完', /go = reduced \? r\.length/], ['翻段、收尾', /stageTime \* \(reduced \? 6 : 1\)/]],
 };
 const sources = {}; for (const k in V) sources[k] = { view: read(path.join(Q, V[k][1])), all: [...V[k][2].flatMap(d => files(path.join(Q, d))), ...V[k][3].flatMap(d => files(path.join(S, d)))].filter(f => !/Previews/.test(f)).map(read).join('\n') };
 const missing = (list, s) => list.filter(([, where, re]) => !re.test(code(where === 'view' ? s.view || '' : s.all)));
