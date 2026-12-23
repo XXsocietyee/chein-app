@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import CheinDesign
 import CheinRoute
+import CheinAssets
 
 // 地点卡 · C3 谁来过 (ui-1 play-modules, design/ui1-1222 section C).
 // `POST /api/roam/shop/visitors` (sourceType 1 = roam point) through `Core/RoamPlayerExtrasService.visitors(for:)`,
@@ -48,7 +49,7 @@ public final class PlaceCardVisitorsLive: PlaceCardVisitorsData {
     public func visitors(roamID: Int) async -> PlaceCardVisitors? { await load(roamID) }
 }
 
-/// `.fcs`: overlapping 32 pt faces with a 2 pt ring in the sheet colour, then 「12 人来过」.
+/// `.fcs`: overlapping 32 pt faces (the shared stand-in with a person symbol while one loads or fails) with a 2 pt ring in the sheet colour, then 「12 人来过」.
 struct PlaceCardVisitorsRow: View {
     let roamID: Int?
     /// Previews / CheinHost only; a live sheet passes nil and reads through `PlaceCardVisitorsData`.
@@ -66,14 +67,10 @@ struct PlaceCardVisitorsRow: View {
                     if !shown.faces.isEmpty {
                         HStack(spacing: -8) {
                             ForEach(Array(shown.faces.enumerated()), id: \.offset) { _, url in
-                                AsyncImage(url: url) { image in
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } placeholder: {
-                                    PlaceCardInk.fill
-                                }
-                                .frame(width: face, height: face)
-                                .clipShape(Circle())
-                                .overlay(Circle().stroke(PlaceCardInk.sheet, lineWidth: 2))
+                                CheinRemotePicture(url: url, symbol: "person.fill", fill: PlaceCardInk.fill, ink: PlaceCardInk.label)
+                                    .frame(width: face, height: face)
+                                    .clipShape(Circle())
+                                    .overlay(Circle().stroke(PlaceCardInk.sheet, lineWidth: 2))
                             }
                         }
                         .accessibilityHidden(true)
