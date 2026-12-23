@@ -61,15 +61,19 @@
 #phone#phone #stack#stack .screen.jr1.jr1,#phone#phone:has(#stack>.screen.jr1:not(.under):not(.leave)){${NEUTRAL}}
 #phone #stack .screen.jr1.jr1{background:#000!important;color:#fff}
 #phone#phone #stack#stack .screen.jr1 .nav .glass-btn:not(.plain){background:rgba(40,40,44,.56)!important}
+/* 榜单 sheet, own row: the 我 chip is a small capsule right of the name on the same line (the shared .cell .tx span rule made it a block bar) */
+#phone#phone:has(#stack>.screen.jr1:not(.under):not(.leave)) .sheet .cell .tx b>.chip{display:inline-flex;width:auto;margin:0 0 0 6px;padding:2px 8px;vertical-align:2px;font-size:var(--fs-12)!important;font-weight:600;line-height:1.35;white-space:nowrap;background:#E5E5EA!important;color:#1C1C1E!important}
 #phone#phone:has(#stack>.screen.jr1:not(.under):not(.leave)) .sheet .ios-sh .ios-ok{background:#F8F8F8!important;color:#000!important;box-shadow:none!important;border-color:transparent!important}
 .jr1-hero{position:relative;height:586px;isolation:isolate}
-.jr1-map{position:absolute;left:0;top:0;right:0;height:418px;overflow:hidden;background:#0c0c0c}
+/* the hero runs up behind the status bar and the nav buttons (app: overImage, top safe area ignored); --jr1-up = height of the nav above it */
+.jr1-hero{--jr1-up:100px}
+.jr1-map{position:absolute;left:0;top:calc(-1 * var(--jr1-up));right:0;height:calc(418px + var(--jr1-up));overflow:hidden;background:#0c0c0c}
 .jr1-map .ly{position:absolute;left:0;top:0;width:1752px;height:1678px;transform-origin:0 0;background:url(${A('bwmap.jpg')}) 0 0/1752px 1678px;will-change:transform}
 .jr1-map svg{position:absolute;inset:0;width:1752px;height:1678px;overflow:visible}
-.jr1-map .dt{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#000;border:3px solid #fff;transform:scale(3)}
-.jr1-map .wk{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;border:6px solid #000;box-shadow:0 0 0 3px #fff,0 0 0 26px rgba(255,255,255,.14);transform:scale(2.6)}
-.jr1-map .osm{position:absolute;right:8px;top:96px;font-size:9px;color:rgba(255,255,255,.45);z-index:3}
-.jr1-fd{position:absolute;left:0;right:0;top:0;height:418px;background:linear-gradient(180deg,rgba(0,0,0,.72) 0,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 62%,#000 100%);z-index:2;pointer-events:none}
+.jr1-map .dt{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#000;border:3px solid #fff;transform:scale(calc(3 * var(--jr1-k,1)))}
+.jr1-map .wk{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;border:6px solid #000;box-shadow:0 0 0 3px #fff,0 0 0 26px rgba(255,255,255,.14);transform:scale(calc(2.6 * var(--jr1-k,1)))}
+.jr1-map .osm{position:absolute;right:8px;top:calc(96px + var(--jr1-up));font-size:9px;color:rgba(255,255,255,.45);z-index:3}
+.jr1-fd{position:absolute;left:0;right:0;top:calc(-1 * var(--jr1-up));height:calc(418px + var(--jr1-up));background:linear-gradient(180deg,rgba(0,0,0,.62) 0,rgba(0,0,0,.34) calc(var(--jr1-up) * .7),rgba(0,0,0,0) calc(var(--jr1-up) + 40px),rgba(0,0,0,0) calc(var(--jr1-up) + 259px),#000 100%);z-index:2;pointer-events:none}
 .jr1-tt{position:absolute;left:16px;right:16px;top:326px;z-index:5}
 .jr1-tt span{background:#fff;color:#000;font-size:11.5px;font-weight:700;border-radius:99px;padding:3px 10px}
 .jr1-tt h4{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:7px 0 0;line-height:1.1}
@@ -151,7 +155,8 @@
   const oldRank = def.sheets && def.sheets.rank;
   def.sheets = {
     // the approved board, its medal colours and warm cells turned grey (avatars keep theirs)
-    rank: oldRank ? (ctx) => { const v = oldRank(ctx); return v && v.html ? Object.assign({}, v, { html: P.ui1.grey(v.html) }) : P.ui1.grey(v); } : () => '<h4>榜单</h4>',
+    // the 我 chip: one glyph, which the page translator leaves as it is, so its English (shared dictionary: Me) is set here
+    rank: oldRank ? (ctx) => { const me = (h) => h.replace(/(<span class="chip"[^>]*>)我(<\/span>)/, (m, a, z) => a + esc(EN('我')) + z); const v = oldRank(ctx); return v && v.html ? Object.assign({}, v, { html: me(P.ui1.grey(v.html)) }) : me(P.ui1.grey(v)); } : () => '<h4>榜单</h4>',
     memory: (ctx) => {
       if (ctx.state === 'memory-loading') return `<h4>本局回忆</h4><div class="pad">${ui.skeleton('list')}</div>`;
       if (ctx.state === 'memory-fail') return `<h4>本局回忆</h4><div class="pad" style="text-align:center"><b>回忆暂未加载</b><button class="btn primary" style="margin-top:16px" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
@@ -174,8 +179,19 @@
     const stops = stopsFor(state); const route = routeFor(state, stops); const N = stops.length; const MAX = N - 1;
     const ly = map.querySelector('.ly'); const wk = map.querySelector('.wk'); const r0 = map.querySelector('[data-r="0"]'); const r1 = map.querySelector('[data-r="1"]');
     const T = route.L[route.L.length - 1];
-    const place = () => { const w = map.clientWidth || 320; const h = map.clientHeight || 418; const s = 0.22 * w / 320; ly.style.transform = `translate(${w * 0.5 - 886 * s}px,${h * 0.5 - 870 * s}px) scale(${s})`; };
-    place();
+    // the map starts --jr1-up above the hero (behind status bar + nav); the map below the nav keeps its centre where the picture allows.
+    // The picture is zoomed 1.15x and clamped so none of its edges shows; route, stops and map share one transform.
+    const hero = root.querySelector('.jr1-hero');
+    const place = () => {
+      const upH = hero.offsetTop || 100; hero.style.setProperty('--jr1-up', upH + 'px');
+      const w = map.clientWidth || 402; const h = map.clientHeight || 418 + upH;
+      const s0 = 0.22 * w / 320; const s = Math.max(s0 * 1.15, w / 1752, h / 1678); const cl = (v, lo) => Math.min(0, Math.max(lo, v));
+      // markers and line keep their former size on screen
+      ly.style.setProperty('--jr1-k', (s0 / s).toFixed(4)); if (r0) { r0.setAttribute('stroke-width', (13 * s0 / s).toFixed(2)); r1.setAttribute('stroke-width', (16 * s0 / s).toFixed(2)); }
+      ly.style.transform = `translate(${cl(w * 0.5 - 886 * s, w - 1752 * s)}px,${cl(upH + (h - upH) * 0.5 - 870 * s, h - 1678 * s)}px) scale(${s})`;
+    };
+    place(); requestAnimationFrame(place);
+    if (window.ResizeObserver) new ResizeObserver(place).observe(map);
     let len = 0;
     if (r0) { const d = 'M' + route.pts.map((p) => p.join(' ')).join('L'); r0.setAttribute('d', d); r1.setAttribute('d', d); len = r1.getTotalLength(); r1.style.strokeDasharray = len; }
     // in-progress: the grey line is the whole saved track so far plus the rest; the walked part ends at the last stop reached
