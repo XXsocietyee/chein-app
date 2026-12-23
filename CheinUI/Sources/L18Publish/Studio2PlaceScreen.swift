@@ -42,6 +42,7 @@ struct Studio2PlaceScreen: View {
             .cheinRoleBoundary(fixed: .light)
             .preferredColorScheme(.light)
             .task { await model.load(english: en) }
+            .l18CloseWhenFirst { leave() }
             .accessibilityIdentifier("studio2-place")
     }
 
