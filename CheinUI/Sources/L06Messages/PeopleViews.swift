@@ -291,9 +291,9 @@ struct FriendProfileView: View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: "lock.fill")
                 .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.destructive)
+                .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
-            L06Label(CheinCopy(zh: "你已拉黑对方", en: "You've blocked them"), style: .footnote, color: CheinColor.destructive)
+            L06Label(CheinCopy(zh: "你已拉黑对方", en: "You've blocked them"), style: .footnote, color: CheinColor.textSecondary)
             Spacer(minLength: CheinRadius.xs)
             Button(action: confirmUnblock) {
                 L06Label(CheinCopy(zh: "解除", en: "Unblock"), style: .footnote, color: CheinColor.accent, alignment: .trailing)
@@ -304,7 +304,7 @@ struct FriendProfileView: View {
             .accessibilityLabel(Text(CheinCopy(zh: "解除拉黑", en: "Unblock").text(lang)))
         }
         .padding(.horizontal, CheinRadius.s + 2)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
     }

@@ -1283,10 +1283,10 @@ struct L01ChanBanner: View {
                 .font(.chein(.footnote))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .foregroundStyle(CheinColor.destructive)
+        .foregroundStyle(CheinColor.textSecondary)
         .padding(.horizontal, 14)
         .padding(.vertical, CheinRadius.s)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 }
