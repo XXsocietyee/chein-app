@@ -169,7 +169,8 @@ struct L01Screen: View {
     var body: some View {
         // Wave 2: pages whose native page reads live data (roam, clubs, post-feed, template, impact-month) skip
         // the old screen once a provider is registered. `onb-stamp` is native too (local-only stamp camera, no
-        // server call). `impact-memory` keeps its old screen (owner decision: not built natively yet).
+        // server call). `impact-memory` is native too: with a live session it skips the old 漫游记录 screen and shows
+        // `L01ImpactMemoryLivePage` (no server stores building years yet, so only the approved empty part).
         if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.pathUnlessNative(for: id) {
             sessionPage(path).id(path).cheinPageMarker(id)
         } else {
@@ -206,7 +207,9 @@ struct L01Screen: View {
             if loginHost.isPreview { OnbAccountPage(state: state) }
             else { loginPage }
         case "impact-month": ImpactMonthPage(state: state)
-        case "impact-memory": ImpactMemoryPage(state: state)
+        case "impact-memory":
+            if L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: CheinData.samplesAllowed) { ImpactMemoryPage(state: state) }
+            else { L01ImpactMemoryLivePage() }
         case "safety-share" where !loginHost.isPreview,
              "privacy-nearby" where !loginHost.isPreview:
             ScrollView {
