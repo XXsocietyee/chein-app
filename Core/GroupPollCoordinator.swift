@@ -307,7 +307,7 @@ public enum GroupPollPhase: Equatable {
         } catch {
             guard current(request), sourceIsCurrent() else { finishInterruptedDispatch(request, record: record); return }
             if record == nil { phase = .rejected }
-            else if (creationRecovery == nil || !retryCreate), let failure = error as? MessagingReadFailure, failure.httpStatus == nil, let code = failure.code, [400, 401, 403, 404].contains(code) {
+            else if (creationRecovery == nil || !retryCreate), let failure = error as? MessagingReadFailure, Self.isDefiniteRefusal(failure, mutation: mutation) {
                 do {
                     if let record { try journal.clear(record) }
                     if let creationRecovery, case .create(let draft) = mutation, try creationRecovery.restore() == draft {
@@ -335,14 +335,62 @@ public enum GroupPollPhase: Equatable {
         phase = record != nil || hasPendingIntent ? .unknown : .idle
         changed()
     }
+    /// A create without an answer is let go once it can no longer matter: past its closing time, or this long after it
+    /// was first sent (`GroupPollCreateRecoveryJournal.sentAt`).
+    public static let staleCreationAfter: TimeInterval = 24 * 60 * 60
+    /// Releases a create that never got an answer, but only after the chat's messages were read since (`messagesRead`):
+    /// a poll that arrived is then on screen and settles by its key instead. A key-only lock without its stored
+    /// original stays. True when it was released.
+    @discardableResult
+    public func releaseStaleCreation(messagesRead: Bool, now: Date = Date()) -> Bool {
+        guard messagesRead, creationOwner, isCurrent, reference == nil, !isBusy, let source = creationRecovery,
+              let state = try? creationState(), state.key != nil, let draft = state.draft else { return false }
+        let expired = draft.deadline.map { $0 <= now } ?? false
+        var old = false
+        if let sent = try? source.sentAt() { old = now.timeIntervalSince(sent) >= Self.staleCreationAfter }
+        guard expired || old else { return false }
+        do {
+            if let record = state.record { try journal.clear(record) }
+            try source.clear(draft)
+        } catch { return false }
+        pendingMutation = nil; phase = .idle; changed()
+        return true
+    }
+    /// The server's general sentence, never a refusal of this poll.
+    static let generalErrorText = "系统繁忙，请稍后重试"
+    /// 409 for a create whose key belongs to a poll already made: it arrived. Never released; the chat's read settles it.
+    static let keyTakenText = "clientPollKey 已被不同投票占用"
+    /// A definite answer that nothing was stored. Every write: 400, 401, 403 or 404 in the body. A create also: any other
+    /// 409 (投票创建失败 is rolled back), and code 500 with a Chinese sentence that is not the general one, without
+    /// `errorCode` INTERNAL_ERROR or UPSTREAM_UNAVAILABLE (a refusal from inside the transaction, such as the text check).
+    static func isDefiniteRefusal(_ failure: MessagingReadFailure, mutation: GroupPollMutation) -> Bool {
+        guard failure.httpStatus == nil, let code = failure.code else { return false }
+        if [400, 401, 403, 404].contains(code) { return true }
+        guard case .create = mutation else { return false }
+        let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if code == 409 { return message != keyTakenText }
+        guard code == 500, !message.isEmpty, message != generalErrorText, containsChinese(message) else { return false }
+        if let errorCode = failure.errorCode, ["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"].contains(errorCode) { return false }
+        return true
+    }
+    static func containsChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value) }
+    }
     private func unresolved(_ poll: GroupPoll) -> Bool { isLocked(voteTarget(poll.id)) || isLocked(closeTarget(poll.id)) }
     private func resolveProvenLocks(_ poll: GroupPoll) throws {
         if poll.myOptionId != nil || poll.status == "CLOSED", let record = try journal.pending(ownerKey: ownerKey, targetKey: voteTarget(poll.id)) { try journal.clear(record) }
         if poll.status == "CLOSED", let record = try journal.pending(ownerKey: ownerKey, targetKey: closeTarget(poll.id)) { try journal.clear(record) }
-        // Reopening the real message can reconcile an uncertain create after relaunch.
-        if (try creationRecovery?.restore()) == nil, poll.creatorMemberId == scope.identity.accountID,
-           let record = try journal.pending(ownerKey: ownerKey, targetKey: createTarget),
-           poll.clientPollKey == record.operationID.uuidString.lowercased() { try journal.clear(record) }
+        // The chat showing this person's own poll with the create's key proves the create arrived: the server answers the
+        // same key with the same poll. That settles the lock and the stored original, also after a relaunch.
+        if poll.creatorMemberId == scope.identity.accountID {
+            let record = try journal.pending(ownerKey: ownerKey, targetKey: createTarget)
+            let draft = try creationRecovery?.restore()
+            if let key = record?.operationID.uuidString.lowercased() ?? draft?.clientPollKey, poll.clientPollKey == key,
+               draft.map({ $0.clientPollKey == key }) ?? true {
+                if let record { try journal.clear(record) }
+                if let draft { try creationRecovery?.clear(draft) }
+            }
+        }
         if !unresolved(poll) { pendingMutation = nil }
     }
 }

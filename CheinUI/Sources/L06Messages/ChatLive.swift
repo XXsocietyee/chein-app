@@ -29,7 +29,13 @@ extension L06ChatView {
                 await live.pollWhileVisible()
             }
             .sheet(isPresented: $pollForm) {
-                L06ChatPollForm(close: { pollForm = false }, send: createLivePoll)
+                // A create that got no answer comes back as it was sent, to be sent again identical.
+                if let pending = live.pendingPoll {
+                    L06ChatPollForm(draft: U3ChannelChatPollDraft(pending: pending), resend: true, close: { pollForm = false },
+                                    send: { _, _, _ in await resendLivePoll() })
+                } else {
+                    L06ChatPollForm(close: { pollForm = false }, send: createLivePoll)
+                }
             }
             .onAppear { live.setOnScreen(true) }
             .onDisappear { live.setOnScreen(false) }
@@ -264,10 +270,17 @@ extension L06ChatView {
         }
     }
 
-    /// True once the form can close. No answer counts too: sending the same poll again could post it twice, so the
-    /// form goes and ＋ offers no new poll until the server's answer is known.
+    /// True once the form can close. No answer counts too: the form goes, and 投票 in ＋ then brings this same poll back
+    /// to be sent again identical (same key), never a second one.
     func createLivePoll(question: String, options: [String], deadline: Date?) async -> Bool {
-        let outcome = await live.createPoll(question: question, options: options, deadline: deadline)
+        return livePollSent(await live.createPoll(question: question, options: options, deadline: deadline))
+    }
+
+    func resendLivePoll() async -> Bool {
+        return livePollSent(await live.resendPoll())
+    }
+
+    private func livePollSent(_ outcome: U3ChatLiveOutcome) -> Bool {
         switch outcome {
         case .done:
             if live.onScreen { session.bump(.success) }

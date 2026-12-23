@@ -107,6 +107,17 @@ private final class FakeChatData: U3ChatLiveData {
         return nil
     }
 
+    var pending: U3ChatLivePendingPoll?
+    var pendingAfterCreate: U3ChatLivePendingPoll?
+    var resendAnswer: U3ChatLiveOutcome = .notConfirmed
+    private(set) var resendCalls = 0
+    func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { pending }
+    func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome {
+        resendCalls += 1
+        if resendAnswer == .done { pending = nil }
+        return resendAnswer
+    }
+
     var createAnswer: U3ChatLiveOutcome = .failed
     private(set) var createCalls = 0
     /// What ＋ may offer after a create (the server's own rule decides it).
@@ -114,6 +125,7 @@ private final class FakeChatData: U3ChatLiveData {
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome {
         createCalls += 1
         if let permissionsAfterCreate { permissions = permissionsAfterCreate }
+        if createAnswer == .notConfirmed { pending = pendingAfterCreate }
         return createAnswer
     }
     func picture(messageID: Int, conversationID: Int) async -> Data? { nil }
@@ -539,18 +551,30 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
 }
 
 @MainActor
-@Test func aPollWithoutAnAnswerIsNotOfferedAgain() async {
+@Test func aPollWithoutAnAnswerComesBackToBeSentAgainIdentical() async {
     let data = FakeChatData()
     data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
     data.permissions = U3ChatLiveAllowed(send: true, poll: true, mute: true, report: true, block: false, hide: false)
     data.latestPages = [page([])]
     let (store, _) = await openStore(data, kind: .group)
+    #expect(store.pendingPoll == nil)
+    let sent = U3ChatLivePendingPoll(question: "q", options: ["a", "b"], deadline: nil)
     data.createAnswer = .notConfirmed
-    data.permissionsAfterCreate = U3ChatLiveAllowed(send: true, poll: false, mute: true, report: true, block: false, hide: false)
+    data.pendingAfterCreate = sent
     #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .notConfirmed)
-    #expect(!store.allowed.poll)
-    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .unavailable)
-    #expect(data.createCalls == 1)
+    // 投票 stays in ＋ and brings back the poll as it was sent; nothing new is created.
+    #expect(store.allowed.poll)
+    #expect(store.pendingPoll == sent)
+    #expect(U3ChannelChatPollDraft(pending: sent).filled == ["a", "b"])
+    #expect(await store.resendPoll() == .notConfirmed)
+    #expect(store.pendingPoll == sent)
+    data.resendAnswer = .done
+    #expect(await store.resendPoll() == .done)
+    #expect(store.pendingPoll == nil)
+    #expect(data.createCalls == 1 && data.resendCalls == 2)
+    // Nothing waiting: nothing is sent again.
+    #expect(await store.resendPoll() == .unavailable)
+    #expect(data.resendCalls == 2)
 }
 
 @MainActor

@@ -203,6 +203,19 @@ public enum U3ChatLiveOutcome: Sendable, Equatable {
     case unavailable
 }
 
+/// A poll whose create got no answer, exactly as it was sent.
+public struct U3ChatLivePendingPoll: Sendable, Equatable {
+    public let question: String
+    public let options: [String]
+    public let deadline: Date?
+
+    public init(question: String, options: [String], deadline: Date?) {
+        self.question = question
+        self.options = options
+        self.deadline = deadline
+    }
+}
+
 /// A group poll as the server reads it. `votes == nil` = the results are not visible.
 public struct U3ChatLivePoll: Sendable, Equatable {
     public struct Option: Sendable, Equatable {
@@ -425,6 +438,10 @@ public protocol U3ChatLiveData: AnyObject {
     func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll?
     func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll?
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome
+    /// The poll whose create got no answer, as it was sent; nil when there is none or it can't be sent again.
+    func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll?
+    /// Sends that poll again, identical (the same key, so the server answers with the same poll, never a second one).
+    func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome
 
     func picture(messageID: Int, conversationID: Int) async -> Data?
 
@@ -444,6 +461,11 @@ public protocol U3ChatLiveData: AnyObject {
     /// when the server did not get it. `refused`: the row failed. The engine's state counts only for this client id
     /// (`U3ChatLiveRetryDecision`); a refused route the engine no longer holds goes out as new (`attachment`).
     func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID: Int) async -> U3ChatLiveSend
+}
+
+public extension U3ChatLiveData {
+    func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
+    func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
 }
 
 @MainActor
@@ -649,6 +671,8 @@ final class U3ChatLiveStore: ObservableObject {
     /// What ＋ can send (pictures, places, routes); polls are `allowed.poll`.
     @Published private(set) var attach = U3ChatLiveAttach.none
     @Published private(set) var polls: [Int: U3ChatLivePoll] = [:]
+    /// A poll whose create got no answer: 投票 in ＋ sends it again, identical.
+    @Published private(set) var pendingPoll: U3ChatLivePendingPoll?
     @Published private(set) var blocked: Bool?
     @Published private(set) var blockedByMe: Bool?
     @Published private(set) var muted = false
@@ -759,6 +783,7 @@ final class U3ChatLiveStore: ObservableObject {
         if let row { conversation = row }
         if let value = conversation?.muted { muted = value }
         allowed = data.allowed(conversationID: conversationID, kind: kind)
+        pendingPoll = data.pendingPoll(conversationID: conversationID)
         var offers = allowed.send ? data.attach(conversationID: conversationID, kind: kind) : .none
         // A team's chat sits beside the game: nothing about places or routes goes out from here.
         if kind == .team { offers.route = false }
@@ -772,6 +797,7 @@ final class U3ChatLiveStore: ObservableObject {
             phase = .ready
             restoreHeld()
             push()
+            offerPollAgainIfWaiting()
             readPolls()
             await markRead(afterNewMessages: false)
         case .failed(let failure):
@@ -837,6 +863,7 @@ final class U3ChatLiveStore: ObservableObject {
             apply(page, mode: .latest)
             push()
             rereads += 1
+            offerPollAgainIfWaiting()
             // Other people's votes: open polls are read again with every fourth re-read.
             readPolls(refreshOpen: rereads % Self.pollRefreshEvery == 0)
             // Someone else's new message is on screen: mark read again, once for this re-read.
@@ -973,6 +1000,7 @@ final class U3ChatLiveStore: ObservableObject {
         messages = []
         pending = []
         polls = [:]
+        pendingPoll = nil
         pollReads = []
         pollRefreshes = []
         rereads = 0
@@ -1232,6 +1260,8 @@ final class U3ChatLiveStore: ObservableObject {
                 guard self.current() else { return }
                 if let poll {
                     self.polls[id] = poll
+                    // My own poll on screen may be the create that got no answer: what ＋ offers is read again.
+                    if poll.creatorIsMe, self.pendingPoll != nil { self.offerPolls() }
                 } else if first {
                     // The first read failed: try again with the next re-read. A failed refresh keeps the last read.
                     self.pollReads.remove(id)
@@ -1277,9 +1307,37 @@ final class U3ChatLiveStore: ObservableObject {
         let outcome = await data.createPoll(question: question, options: options, deadline: deadline, conversationID: conversationID)
         busy = false
         guard current() else { return outcome }
-        allowed = data.allowed(conversationID: conversationID, kind: kind)
-        if outcome == .done { await refreshLatest() }
+        offerPolls()
+        // Done: the new poll's line. No answer: the chat is read, so a poll that arrived settles by its key.
+        await refreshLatest()
         return outcome
+    }
+
+    /// Sends the poll whose create got no answer again, identical. The same outcomes as `createPoll`.
+    func resendPoll() async -> U3ChatLiveOutcome {
+        guard let data, pendingPoll != nil, allowed.poll, !busy, current() else { return .unavailable }
+        busy = true
+        let outcome = await data.resendPoll(conversationID: conversationID)
+        busy = false
+        guard current() else { return outcome }
+        offerPolls()
+        await refreshLatest()
+        return outcome
+    }
+
+    /// What ＋ offers for polls, read again: a create may have settled (by its answer, its key on screen, or its age).
+    private func offerPolls() {
+        guard let data else { return }
+        allowed = data.allowed(conversationID: conversationID, kind: kind)
+        pendingPoll = data.pendingPoll(conversationID: conversationID)
+    }
+
+    /// After a read: while a create waits ask again every time; when 投票 is missing in a group, with the first read and
+    /// every fourth re-read (the read may have let an old create go).
+    private func offerPollAgainIfWaiting() {
+        guard kind == .group || kind == .team, allowed.send else { return }
+        guard pendingPoll != nil || (!allowed.poll && rereads % Self.pollRefreshEvery == 0) else { return }
+        offerPolls()
     }
 
     /// One poll read again now, for a closing time that passed while the page is open: the final counts.

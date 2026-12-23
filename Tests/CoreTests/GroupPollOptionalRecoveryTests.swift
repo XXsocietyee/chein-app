@@ -19,9 +19,9 @@ import FoundationNetworking
         try .init(scope: scope, reference: reference, client: client, reader: reader, journal: journal,
                   namespace: namespace, realm: base, creationRecovery: sidecar)
     }
-    private func unknown(_ owner: GroupPollCoordinator, client: OptionalPollClient) async throws -> GroupPollDraft {
+    private func unknown(_ owner: GroupPollCoordinator, client: OptionalPollClient, deadline: Date? = nil) async throws -> GroupPollDraft {
         client.failSend = true
-        await owner.reviewCreate(question: "Original", options: ["River", "Park"], deadline: nil)
+        await owner.reviewCreate(question: "Original", options: ["River", "Park"], deadline: deadline)
         await owner.confirm()
         guard case .create(let draft)? = client.mutations.first else { throw APIError.invalidRequest }
         XCTAssertEqual(owner.visiblePhase, .unknown)
@@ -73,16 +73,109 @@ import FoundationNetworking
         XCTAssertEqual(client.mutations, [.create(draft)]); XCTAssertEqual(client.receiptCalls, 1)
         XCTAssertTrue(journal.records.isEmpty); XCTAssertNil(try payload.restore())
     }
-    func testSidecarResultReadDoesNotSettleCreationWithoutOriginalHashReceipt() async throws {
+    /// Way out 1: the chat shows this person's own poll with the create's key. The server answers the same key with the
+    /// same poll, so that read settles the lock and the stored original; 投票 can start a new poll again.
+    func testReadingMyOwnPollWithTheKeySettlesTheCreate() async throws {
+        let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+        let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+        _ = try await unknown(original, client: client)
+        XCTAssertFalse(original.canCreate)
+        let detail = try owner(client, reader, journal, sidecar: sidecar(storage), reference: GroupPollReference(poll: XCTUnwrap(client.poll)))
+        await detail.refresh()
+        XCTAssertTrue(journal.records.isEmpty); XCTAssertNil(try payload.restore())
+        original.resume(); XCTAssertEqual(original.visiblePhase, .idle); XCTAssertTrue(original.canCreate)
+        XCTAssertEqual(client.mutations.count, 1)
+    }
+    /// Someone else's poll, or my poll with another key, settles nothing.
+    func testAnotherPollOnScreenKeepsTheCreateLock() async throws {
         let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
         let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
         let draft = try await unknown(original, client: client), locks = journal.records
+        let other = try GroupPollDraft(conversationID: 12, question: "Other", options: ["A", "B"])
+        client.poll = try JSONDecoder().decode(GroupPoll.self, from: JSONSerialization.data(withJSONObject: optionalPollObject(other)))
         let detail = try owner(client, reader, journal, sidecar: sidecar(storage), reference: GroupPollReference(poll: XCTUnwrap(client.poll)))
         await detail.refresh()
-        XCTAssertFalse(detail.canRecoverCreationReceipt); XCTAssertNil(detail.originalCreationDraft)
         XCTAssertEqual(journal.records, locks); XCTAssertEqual(try payload.restore(), draft)
-        original.resume(); XCTAssertEqual(original.visiblePhase, .unknown)
-        await original.recoverCreationReceipt(); XCTAssertEqual(original.visiblePhase, .acknowledged)
+        XCTAssertFalse(original.canCreate); XCTAssertTrue(original.canRetryCreation)
+    }
+    /// Way out 2: the identical poll is sent again with the same key, and its answer settles the create.
+    func testIdenticalResendSettlesTheCreate() async throws {
+        let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+        let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+        let draft = try await unknown(original, client: client)
+        XCTAssertFalse(original.canCreate); XCTAssertTrue(original.canRetryCreation)
+        XCTAssertEqual(original.originalCreationDraft, draft)
+        client.failSend = false
+        await original.retryCreationUnchanged()
+        XCTAssertEqual(original.visiblePhase, .acknowledged)
+        XCTAssertEqual(client.mutations, [.create(draft), .create(draft)])
+        XCTAssertTrue(journal.records.isEmpty); XCTAssertNil(try payload.restore()); XCTAssertTrue(original.canStartAnother)
+    }
+    /// Way out 3: past its closing time, or a day after it was sent, and only once the messages were read since.
+    func testStaleCreateIsReleasedOnlyAfterTheMessagesWereRead() async throws {
+        // Past its closing time.
+        do {
+            let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+            let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+            let closes = Date().addingTimeInterval(600)
+            _ = try await unknown(original, client: client, deadline: closes)
+            XCTAssertFalse(original.releaseStaleCreation(messagesRead: true, now: closes.addingTimeInterval(-60)))
+            XCTAssertFalse(original.releaseStaleCreation(messagesRead: false, now: closes.addingTimeInterval(60)))
+            XCTAssertFalse(journal.records.isEmpty)
+            XCTAssertTrue(original.releaseStaleCreation(messagesRead: true, now: closes.addingTimeInterval(60)))
+            XCTAssertTrue(journal.records.isEmpty); XCTAssertNil(try payload.restore())
+            XCTAssertEqual(original.visiblePhase, .idle); XCTAssertTrue(original.canCreate); XCTAssertEqual(client.mutations.count, 1)
+        }
+        // A day after it was first sent, without a closing time.
+        do {
+            let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+            let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+            _ = try await unknown(original, client: client)
+            let sent = try XCTUnwrap(try payload.sentAt())
+            XCTAssertFalse(original.releaseStaleCreation(messagesRead: true, now: sent.addingTimeInterval(23 * 3600)))
+            XCTAssertFalse(original.releaseStaleCreation(messagesRead: false, now: sent.addingTimeInterval(25 * 3600)))
+            XCTAssertTrue(original.releaseStaleCreation(messagesRead: true, now: sent.addingTimeInterval(25 * 3600)))
+            XCTAssertTrue(journal.records.isEmpty); XCTAssertNil(try payload.restore()); XCTAssertTrue(original.canCreate)
+        }
+    }
+    /// A key-only lock without its stored original is never let go by age: nothing says when it was sent.
+    func testKeyOnlyLockIsNotReleasedByAge() async throws {
+        let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+        _ = try await unknown(owner(client, reader, journal), client: client); let locks = journal.records
+        let reopened = try owner(client, reader, journal, sidecar: sidecar(storage))
+        XCTAssertFalse(reopened.releaseStaleCreation(messagesRead: true, now: Date().addingTimeInterval(48 * 3600)))
+        XCTAssertEqual(journal.records, locks)
+    }
+    /// Definite refusals of a first create release it; 409 for a key already taken and the general failures keep it.
+    func testDefiniteCreateRefusalsReleaseAndTheRestKeepTheLock() async throws {
+        let cases: [(MessagingReadFailure, Bool)] = [
+            (MessagingReadFailure(code: 400), true),
+            (MessagingReadFailure(code: 404), true),
+            (MessagingReadFailure(code: 409, message: "投票创建失败"), true),
+            (MessagingReadFailure(code: 409, message: "clientPollKey 已被不同投票占用"), false),
+            (MessagingReadFailure(code: 500, message: "内容包含不当信息，请修改后重试"), true),
+            (MessagingReadFailure(code: 500, errorCode: "INTERNAL_ERROR", message: "内容包含不当信息"), false),
+            (MessagingReadFailure(code: 500, errorCode: "UPSTREAM_UNAVAILABLE", message: "内容包含不当信息"), false),
+            (MessagingReadFailure(code: 500, message: "系统繁忙，请稍后重试"), false),
+            (MessagingReadFailure(code: 500, message: "Could not commit JDBC transaction"), false),
+            (MessagingReadFailure(httpStatus: 500, code: 500, message: "内容包含不当信息"), false),
+            (MessagingReadFailure(code: 502, message: "内容包含不当信息"), false)
+        ]
+        for (failure, releases) in cases {
+            let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+            let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+            client.failure = failure
+            await original.reviewCreate(question: "Original", options: ["River", "Park"], deadline: nil)
+            await original.confirm()
+            let label = "\(failure)"
+            XCTAssertEqual(journal.records.isEmpty, releases, label)
+            XCTAssertEqual(try payload.restore() == nil, releases, label)
+            XCTAssertEqual(original.visiblePhase, releases ? .rejected : .unknown, label)
+        }
+        // Votes and ends keep the earlier rule: only 400, 401, 403 and 404.
+        XCTAssertFalse(GroupPollCoordinator.isDefiniteRefusal(MessagingReadFailure(code: 409, message: "投票失败"), mutation: .vote(pollID: 31, optionID: 51)))
+        XCTAssertFalse(GroupPollCoordinator.isDefiniteRefusal(MessagingReadFailure(code: 500, message: "投票已结束"), mutation: .close(pollID: 31, expectedVersion: 1)))
+        XCTAssertTrue(GroupPollCoordinator.isDefiniteRefusal(MessagingReadFailure(code: 403), mutation: .vote(pollID: 31, optionID: 51)))
     }
     func testLegacyKeyOnlyRecoveryNeverInventsDraftOrGrantsRetry() async throws {
         let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
@@ -380,6 +473,8 @@ private func optionalPollObject(_ draft: GroupPollDraft) -> [String: Any] {
     var identity: MessagingReadIdentity? = .init(accountID: 7, epoch: 1)
     var paths: Set<String> = ["api/im/poll/create", "api/im/poll/result", "api/im/poll/vote", "api/im/poll/close", "api/im/poll/create-receipt"]
     var failSend = false
+    /// Thrown instead of an answer, after the request went out.
+    var failure: Error?
     var mutations: [GroupPollMutation] = []
     var poll: GroupPoll?
     var draft: GroupPollDraft?
@@ -395,6 +490,7 @@ private func optionalPollObject(_ draft: GroupPollDraft) -> [String: Any] {
         mutations.append(mutation)
         guard case .create(let original) = mutation else { throw APIError.invalidRequest }
         draft = original; poll = try JSONDecoder().decode(GroupPoll.self, from: JSONSerialization.data(withJSONObject: optionalPollObject(original)))
+        if let failure { throw failure }
         if failSend { throw URLError(.timedOut) }
         return try XCTUnwrap(poll)
     }

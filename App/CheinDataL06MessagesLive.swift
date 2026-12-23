@@ -405,6 +405,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
             settleSentPicture(conversationID: id, page: page)
+            // The messages were read: a create without an answer past its closing time, or a day old, is let go.
+            if rows[id]?.supportsGroupPolls == true {
+                session.groupPollCoordinator(conversationID: id, reference: nil)?.releaseStaleCreation(messagesRead: true)
+            }
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: page.blocked, blockedByMe: page.blockedByMe))
         } catch {
@@ -439,7 +443,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let send = policy.permitsReply && kind != .system && session.messageSender(for: id) != nil
         var poll = false
         if kind == .group || kind == .team, row?.supportsGroupPolls == true {
-            poll = session.groupPollCoordinator(conversationID: id, reference: nil)?.canCreate == true
+            // A create still waiting for its answer keeps 投票: it can be sent again, identical (`pendingPoll`).
+            let owner = session.groupPollCoordinator(conversationID: id, reference: nil)
+            poll = owner?.canCreate == true || owner?.canRetryCreation == true
         }
         let mute = session.imExpandedCoordinator(for: id)?.writer.isConfigured == true
         var report = false, block = false, hide = false
@@ -656,6 +662,32 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
                                  sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return .failed }
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return .failed }
+        switch owner.visiblePhase {
+        case .acknowledged:
+            owner.startAnother()
+            return .done
+        case .unknown: return .notConfirmed
+        default: return .failed
+        }
+    }
+
+    /// The poll whose create got no answer, as it was sent; nil when there is none or it can't be sent again.
+    func pendingPoll(conversationID id: Int) -> U3ChatLivePendingPoll? {
+        sync()
+        guard let session, rows[id]?.supportsGroupPolls == true,
+              let owner = session.groupPollCoordinator(conversationID: id, reference: nil), owner.canRetryCreation,
+              let draft = owner.originalCreationDraft else { return nil }
+        return U3ChatLivePendingPoll(question: draft.question, options: draft.options, deadline: draft.deadline)
+    }
+
+    /// Sends that poll again, identical (the same key): the server answers the same key with the same poll.
+    func resendPoll(conversationID id: Int) async -> U3ChatLiveOutcome {
+        sync()
+        guard let session, rows[id]?.supportsGroupPolls == true,
+              let owner = session.groupPollCoordinator(conversationID: id, reference: nil), owner.canRetryCreation else { return .unavailable }
+        let captured = accountKey
+        await owner.retryCreationUnchanged(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return .failed }
         switch owner.visiblePhase {
         case .acknowledged:

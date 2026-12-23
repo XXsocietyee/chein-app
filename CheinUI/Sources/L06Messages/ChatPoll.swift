@@ -309,18 +309,22 @@ struct L06ChatPollForm: View {
     let close: () -> Void
     /// True once the form can go: the poll is up, or the answer is still open.
     let send: (_ question: String, _ options: [String], _ deadline: Date?) async -> Bool
+    /// The poll whose create got no answer: shown as it was sent, nothing can change, 重新发送 sends it identical.
+    let resend: Bool
     @State private var draft: U3ChannelChatPollDraft
 
-    init(draft: U3ChannelChatPollDraft = U3ChannelChatPollDraft(), close: @escaping () -> Void,
+    init(draft: U3ChannelChatPollDraft = U3ChannelChatPollDraft(), resend: Bool = false, close: @escaping () -> Void,
          send: @escaping (_ question: String, _ options: [String], _ deadline: Date?) async -> Bool) {
         self.close = close
         self.send = send
+        self.resend = resend
         _draft = State(initialValue: draft)
     }
 
     var body: some View {
-        CheinSheetRoot { L06ChatPollFields(draft: $draft, close: close, send: send) }
-            .cheinDirtyGuard(Binding(get: { !draft.isEmpty }, set: { if !$0 { draft = U3ChannelChatPollDraft() } }))
+        CheinSheetRoot { L06ChatPollFields(draft: $draft, resend: resend, close: close, send: send) }
+            // A poll waiting to be sent again holds nothing typed here, so closing it asks nothing.
+            .cheinDirtyGuard(Binding(get: { !resend && !draft.isEmpty }, set: { if !$0 && !resend { draft = U3ChannelChatPollDraft() } }))
             .cheinPresentation(.tall)
     }
 }
@@ -338,6 +342,24 @@ struct U3ChannelChatPollDraft: Equatable {
     var customDate = Date.now.addingTimeInterval(2 * 3600)
 
     var isEmpty: Bool { question.isEmpty && options.allSatisfy(\.title.isEmpty) }
+
+    /// The form for a poll whose create got no answer, as it was sent.
+    init(pending: U3ChatLivePendingPoll) {
+        question = pending.question
+        options = pending.options.map { Option(title: $0) }
+        if let deadline = pending.deadline {
+            self.deadline = .custom
+            customDate = deadline
+        }
+    }
+
+    init(question: String = "", options: [Option] = [Option(), Option()], deadline: U3ChannelChatPollDeadline = .none,
+         customDate: Date = Date.now.addingTimeInterval(2 * 3600)) {
+        self.question = question
+        self.options = options
+        self.deadline = deadline
+        self.customDate = customDate
+    }
     var sentQuestion: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
     var filled: [String] { options.map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } }
     var canAdd: Bool { options.count < U3ChannelChatPoll.maxOptions }
@@ -361,6 +383,7 @@ private struct L06ChatPollFields: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRequestDismiss) private var requestDismiss
     @Binding var draft: U3ChannelChatPollDraft
+    let resend: Bool
     let close: () -> Void
     let send: (_ question: String, _ options: [String], _ deadline: Date?) async -> Bool
 
@@ -374,12 +397,14 @@ private struct L06ChatPollFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
             CheinTextField(t("问题", "Question"), text: $draft.question, multiline: true)
+                .disabled(resend)
             ForEach($draft.options) { $option in
                 let number = (draft.options.firstIndex { $0.id == option.id } ?? 0) + 1
                 L06ChatPollOptionField(label: t("选项 \(number)", "Option \(number)"), text: $option.title, takesFocus: added == option.id,
-                                       remove: draft.canRemove ? { remove(option.id) } : nil)
+                                       remove: draft.canRemove && !resend ? { remove(option.id) } : nil)
+                    .disabled(resend)
             }
-            if draft.canAdd {
+            if draft.canAdd && !resend {
                 Button(action: add) {
                     Label(t("添加选项", "Add option"), systemImage: "plus")
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -387,10 +412,11 @@ private struct L06ChatPollFields: View {
                 .buttonStyle(CheinButtonStyle(.text))
             }
             closing
+                .disabled(resend)
             if failed {
                 CheinFieldFooter(error: t("投票没有发起，请重试", "The poll wasn't started. Try again."))
             }
-            CheinCapsuleButton(t("发送", "Send"), isLoading: sending, action: submit)
+            CheinCapsuleButton(resend ? t("重新发送", "Send again") : t("发送", "Send"), isLoading: sending, action: submit)
                 .disabled(!draft.isReady())
         }
         .padding(CheinSpace.side)
