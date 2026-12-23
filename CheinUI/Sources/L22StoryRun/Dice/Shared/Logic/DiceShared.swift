@@ -178,7 +178,7 @@ public enum DGDieLight: String, CaseIterable, Sendable { case none, passed, fail
     /// 正数拉高，负数压扁。
     func squash(_ amount: Double)
     func lean(_ amount: Double)
-    /// 说一句写好的话；nil 是收起来。
+    /// 说一句写好的话；text 是 nil 就收起来。duration 是 nil 就一直留着，直到换一句。
     func say(_ text: String?, duration: Double?)
 }
 
