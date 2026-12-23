@@ -202,6 +202,9 @@ struct L17TopicDetail: View {
     @State private var railIn = false
     @State private var selfPlay: L17SelfPlayPage?
     @State private var selfPlayRefusal: CheinCopy?
+    /// Bumped when a 免费开玩 tap finds the flow closed (signed in after the signed-out sale check), so the dock reads
+    /// `l17SelfPlayOpens` again and shows 查看场次 or 暂无场次.
+    @State private var selfPlayChecks = 0
     // US: start without a form, or the pass that opens the route (TopicStart.swift).
     @State private var startRunning = false
     @State private var startFailed = false
@@ -727,6 +730,7 @@ struct L17TopicDetail: View {
     private var sells: Bool { !liveMode || topic.price == 0 }
 
     private var liveOffer: L17LiveOffer {
+        _ = selfPlayChecks
         let id = L17Live.serverID(topicID)
         return L17LiveOffer.of(
             freeSelfPlay: liveMode && L17Live.offersFreeSelfPlay(topicID),
@@ -760,7 +764,10 @@ struct L17TopicDetail: View {
                 selfPlayRefusal = refusal
                 return
             }
-            session.report(L17Copy("自助开玩暂未开放，请稍后再试", "Self-play isn't open yet. Try again later"))
+            // Closed after all (e.g. this account's role or approval, known only signed in): no 暂未开放 message, the
+            // dock is read again and offers what is there (查看场次, or 暂无场次 off), and sessions open if there are some.
+            selfPlayChecks += 1
+            if liveHasSessions { session.present(.sessionPick) }
             return
         }
         selfPlay = L17SelfPlayPage(id: id, page: page)
