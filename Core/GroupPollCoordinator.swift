@@ -169,6 +169,7 @@ public enum GroupPollPhase: Equatable {
         return rows.contains { $0.id == scope.conversationID && $0.supportsGroupPolls }
     }
     public func reviewCreate(question: String, options: [String], deadline: Date?, sourceIsCurrent: () -> Bool = { true }) async {
+        refusal = nil
         guard sourceIsCurrent(), !Task.isCancelled, canCreate, let draft = try? GroupPollDraft(conversationID: scope.conversationID, question: question, options: options, deadline: deadline) else { return }
         generation &+= 1; let request = generation; phase = .loading; changed()
         do {
@@ -323,7 +324,9 @@ public enum GroupPollPhase: Equatable {
                Self.isDefiniteRefusal(failure, mutation: mutation) {
                 refusal = GroupPollService.serverSentence(failure)
             }
-            if record == nil { phase = .rejected }
+            // A resend that failed before it went out (offline, or 403, in the membership read): the stored create still
+            // waits, so it stays unknown and can be sent again.
+            if record == nil { phase = retryCreate ? .unknown : .rejected }
             else if (creationRecovery == nil || !retryCreate), let failure = error as? MessagingReadFailure, Self.isDefiniteRefusal(failure, mutation: mutation) {
                 do {
                     if let record { try journal.clear(record) }

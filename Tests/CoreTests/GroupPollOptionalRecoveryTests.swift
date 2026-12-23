@@ -243,6 +243,42 @@ import FoundationNetworking
         XCTAssertTrue(original.releaseStaleCreation(messagesRead: true, now: seen.addingTimeInterval(25 * 3600)))
         XCTAssertTrue(journal.records.isEmpty)
     }
+    /// A resend that fails before it goes out, in the membership read (offline, or 403): the create still waits. The
+    /// lock and the stored original stay, it can be sent again, and with the network back the same draft goes out.
+    func testResendFailingInTheMembershipReadKeepsTheCreateWaiting() async throws {
+        for failure in [URLError(.notConnectedToInternet) as Error, MessagingReadFailure(code: 403)] {
+            let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+            let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+            let draft = try await unknown(original, client: client), locks = journal.records, bytes = storage.values
+            reader.failure = failure
+            await original.retryCreationUnchanged()
+            let label = "\(failure)"
+            XCTAssertEqual(original.visiblePhase, .unknown, label)
+            XCTAssertEqual(journal.records, locks, label); XCTAssertEqual(storage.values, bytes, label)
+            XCTAssertEqual(try payload.restore(), draft, label)
+            XCTAssertEqual(client.mutations, [.create(draft)], label)
+            XCTAssertTrue(original.canRetryCreation, label); XCTAssertFalse(original.canCreate, label)
+            XCTAssertNil(original.refusal, label)
+            // The network is back: the second resend sends the same draft.
+            reader.failure = nil; client.failSend = false
+            await original.retryCreationUnchanged()
+            XCTAssertEqual(client.mutations, [.create(draft), .create(draft)], label)
+            XCTAssertEqual(original.visiblePhase, .acknowledged, label)
+            XCTAssertTrue(journal.records.isEmpty, label); XCTAssertNil(try payload.restore(), label)
+        }
+    }
+    /// After a refused first send, a new try that fails in the membership read shows no old sentence.
+    func testANewTryClearsTheOldRefusal() async throws {
+        let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+        let original = try owner(client, reader, journal, sidecar: sidecar(storage))
+        client.failure = MessagingReadFailure(code: 500, message: "内容包含不当信息，请修改后重试")
+        await original.reviewCreate(question: "Original", options: ["River", "Park"], deadline: nil)
+        await original.confirm()
+        XCTAssertEqual(original.refusal, "内容包含不当信息，请修改后重试")
+        reader.failure = URLError(.notConnectedToInternet)
+        await original.reviewCreate(question: "Changed", options: ["River", "Park"], deadline: nil)
+        XCTAssertNil(original.refusal); XCTAssertEqual(original.visiblePhase, .failed)
+    }
     func testLegacyKeyOnlyRecoveryNeverInventsDraftOrGrantsRetry() async throws {
         let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
         _ = try await unknown(owner(client, reader, journal), client: client)
@@ -528,8 +564,11 @@ private func optionalPollObject(_ draft: GroupPollDraft) -> [String: Any] {
     var isConfigured = true, member = true
     var membershipCalls = 0
     var beforeRead: (() -> Void)?
+    /// Thrown by the membership read (offline, or refused).
+    var failure: Error?
     func messagingConversations() async throws -> [MessagingConversation] {
         membershipCalls += 1; beforeRead?()
+        if let failure { throw failure }
         if !member { return [] }
         return [try JSONDecoder().decode(MessagingConversation.self, from: Data(#"{"conversationId":12,"type":4,"counterparty":{"bizKey":"club_81"}}"#.utf8))]
     }
