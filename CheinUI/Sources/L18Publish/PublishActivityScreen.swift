@@ -268,7 +268,7 @@ struct PublishActivityScreen: View {
             L18Cuv(
                 icon: "lock.fill",
                 title: CheinCopy(zh: "需要主理人身份", en: "Club directors only"),
-                detail: denyReason.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
+                detail: denyReason.map { CheinCopy(zh: $0, en: "Only directors can publish events") } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
                 button: CheinCopy(zh: "申请成为主理人", en: "Become a director")
             ) {
                 pushPage("club-apply")
@@ -738,7 +738,7 @@ struct PublishActivityScreen: View {
             Button { stepNumber(id, key: key, err: err, delta: -1) } label: {
                 Text("−")
                     .font(.chein(.title3))
-                    .frame(width: CheinSpace.hit - CheinRadius.xs / 2 - 2, height: CheinHit.minimum)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L18PressStyle(scale: 0.88))
@@ -755,7 +755,7 @@ struct PublishActivityScreen: View {
             Button { stepNumber(id, key: key, err: err, delta: 1) } label: {
                 Text("+")
                     .font(.chein(.title3))
-                    .frame(width: CheinSpace.hit - CheinRadius.xs / 2 - 2, height: CheinHit.minimum)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L18PressStyle(scale: 0.88))
@@ -1053,9 +1053,9 @@ struct PublishActivityScreen: View {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     case .empty:
-                        placeNote(CheinCopy(zh: "没有找到这个地点，换个关键词试试", en: "No place found. Try other words"))
+                        placeNote(CheinCopy(zh: "未找到相关地点", en: "No matching places"))
                     case .failed:
-                        placeNote(CheinCopy(zh: "地点搜索暂时用不了，请稍后再试", en: "Place search isn't available right now. Try again later"))
+                        placeNote(CheinCopy(zh: "地点搜索失败，请重试", en: "Place search failed. Try again."))
                     case nil:
                         placeNote(CheinCopy(zh: "输入地点名称或地址开始搜索", en: "Type a place name or address to search"))
                     }
@@ -1226,7 +1226,8 @@ struct PublishActivityScreen: View {
             }
             .padding(.bottom, CheinSpace.side)
         }
-        .scrollDisabled(true)
+        // Scrolls only when large type makes it taller than the sheet, so 下一步 / 完成 stays reachable.
+        .scrollBounceBehavior(.basedOnSize)
         .l18Sheet(full: false)
     }
 
@@ -1605,6 +1606,7 @@ struct PublishActivityScreen: View {
             if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { next["name"] = CheinCopy(zh: "请填写活动标题", en: "Enter an event title") }
             if place.isEmpty { next["addr"] = CheinCopy(zh: "请填写活动地点", en: "Enter an event location") }
             if start == nil { next["date"] = CheinCopy(zh: "请选择开始日期", en: "Choose a start date") }
+            else if let start, L18PAClock.isPast(start) { next["date"] = CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past") }
             else if end == nil { next["date"] = CheinCopy(zh: "请选择结束日期", en: "Choose an end date") }
             if cats.isEmpty { next["cats"] = CheinCopy(zh: "请选择至少一个活动类型", en: "Choose at least one event type") }
         } else if step == 1 {
@@ -1754,7 +1756,8 @@ struct PublishActivityScreen: View {
         case .failed(let message):
             warnTick += 1
             if let message, !message.isEmpty {
-                report(CheinCopy(zh: message, en: message))
+                // The server's reason is Chinese only: an English reader gets our own line.
+                report(CheinCopy(zh: message, en: "Cover upload failed. Try again."))
             } else {
                 report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again."))
             }
@@ -1887,7 +1890,8 @@ struct PublishActivityScreen: View {
             denyReason = reason
             live = "no-permission"
         case .failed(let message):
-            failNote = message.map { CheinCopy(zh: $0, en: $0) }
+            // The server's reason is Chinese only: an English reader gets our own line.
+            failNote = message.map { CheinCopy(zh: $0, en: "Couldn’t publish the event. Try again.") }
             warnTick += 1
             live = "failed"
         case .unknown:
@@ -1930,6 +1934,11 @@ struct PublishActivityScreen: View {
 
     /// `tpok`: from 开始 it suggests 结束 = start + 3 h and unlocks it; 完成 checks the order.
     private func confirmTime() {
+        if time.active == "start", L18PAClock.isPast(time.start) {
+            warnTick += 1
+            report(CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past"))
+            return
+        }
         if time.active == "start" {
             withAnimation(CheinMotion.glass) {
                 if !time.unlocked || time.end == nil {
@@ -2209,6 +2218,14 @@ fileprivate enum L18PAClock {
     private static let months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
     static func key(_ stamp: Stamp) -> Int { stamp.day * 10000 + stamp.hour * 100 + stamp.minute }
+
+    /// A live start before now (the device's clock). Samples sit on the prototype's fixed day and are never past.
+    static func isPast(_ stamp: Stamp) -> Bool {
+        if CheinData.samplesAllowed { return false }
+        let now: DateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date())
+        let current: String = String(format: "%04d-%02d-%02d %02d:%02d", now.year ?? 0, now.month ?? 0, now.day ?? 0, now.hour ?? 0, now.minute ?? 0)
+        return wire(stamp) <= current
+    }
 
     /// `yyyy-MM-dd HH:mm` for the publish request.
     static func wire(_ stamp: Stamp) -> String {

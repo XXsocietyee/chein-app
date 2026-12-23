@@ -1,4 +1,5 @@
 import CheinAssets
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -75,7 +76,8 @@ struct L17MyProjects: View {
         .task(id: tab) { await load(tab) }
         .overlay(alignment: .bottom) { undoLayer }
         .l17BottomBar {
-            if showsDock { dock }
+            // 活动 has no 发布 where activity publishing is closed (a US account in 1.0).
+            if showsDock, tab != 1 || CheinSessionPage.activityPublishShown { dock }
         }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         .cheinHaptic(.medium, trigger: deleteTick)
@@ -231,6 +233,9 @@ struct L17MyProjects: View {
     private func emptyBox(_ tab: Int) -> some View {
         switch tab {
         case 1:
+            guard CheinSessionPage.activityPublishShown else {
+                return L17ProjStateBox(symbol: "calendar", title: L17Copy("还没有活动", "No events yet"))
+            }
             return L17ProjStateBox(symbol: "calendar", title: L17Copy("还没有活动", "No events yet"), actionTitle: L17Copy("发布单场活动", "Publish an event")) { session.go("publish-activity") }
         case 2:
             return L17ProjStateBox(symbol: "sparkle", title: L17Copy("还没有模板", "No templates yet"), actionTitle: L17Copy("做一个玩法", "Make a game")) { session.go("publish-template") }

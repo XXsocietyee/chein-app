@@ -139,6 +139,10 @@ public enum CheinSessionPage {
         #endif
     }
 
+    /// Every way into 发布活动 asks this. Activity tickets are priced in CNY and the server has no currency for them,
+    /// so a US account has no way into publish-activity in 1.0.
+    public static var activityPublishShown: Bool { CheinRoutePrice.market() != "US" }
+
     /// Every way into 导入游戏 asks this: the prototype in a sample build, or the live page where `gameImportLive` is on.
     public static var gameImportShown: Bool { CheinData.showsSample("game-import") || gameImportLive }
 

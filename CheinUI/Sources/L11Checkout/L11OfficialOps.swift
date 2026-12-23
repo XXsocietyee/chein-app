@@ -509,8 +509,12 @@ struct OfficialMineView: View {
                 case "error":
                     L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load your posts")) { shown = "normal" }
                 case "empty":
-                    L11Status(seal: "发", title: CheinCopy(zh: "还没有发布记录", en: "Nothing published yet").text(lang),
-                              actionTitle: CheinCopy(zh: "发布活动", en: "Publish an event").text(lang)) { store.go("publish-activity") }
+                    if CheinSessionPage.activityPublishShown {
+                        L11Status(seal: "发", title: CheinCopy(zh: "还没有发布记录", en: "Nothing published yet").text(lang),
+                                  actionTitle: CheinCopy(zh: "发布活动", en: "Publish an event").text(lang)) { store.go("publish-activity") }
+                    } else {
+                        L11Status(seal: "发", title: CheinCopy(zh: "还没有发布记录", en: "Nothing published yet").text(lang))
+                    }
                 default:
                     if current == "refreshing" { L11OpsSync(copy: CheinCopy(zh: "正在更新发布记录…", en: "Updating your publishing…")) }
                     events
