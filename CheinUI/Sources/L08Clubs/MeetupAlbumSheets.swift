@@ -67,7 +67,7 @@ struct MeetupAlbumShareSheet: View {
                     .disabled(busy)
                 }
                 if failed {
-                    Label(CheinCopy(zh: "没成功，再试一次", en: "That didn't work. Try again").text(lang), systemImage: "exclamationmark.triangle")
+                    Label(CheinCopy(zh: "未成功，请重试", en: "Didn't go through. Try again.").text(lang), systemImage: "exclamationmark.triangle")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
                 }

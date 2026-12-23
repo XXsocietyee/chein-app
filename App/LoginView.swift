@@ -313,9 +313,11 @@ struct LoginView: View {
     }
 #endif
     /// A legal document pushed inside the sign-in sheet (it used to be a third stacked sheet).
+    /// QA-415: the documents follow the player's storefront, as the sessionless sheet below does.
     @ViewBuilder private func legalDocument(_ type: SettingsLegalType) -> some View {
-        if type == .privacyPolicy { PrivacyProtectionView(market: session.operationalMarket, legalReader: session.legalReader, signedIn: session.account != nil) }
-        else { SettingsLegalDocumentView(type: type, market: session.operationalMarket, reader: session.legalReader) }
+        let market = UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket)
+        if type == .privacyPolicy { PrivacyProtectionView(market: market, legalReader: session.legalReader, signedIn: session.account != nil) }
+        else { SettingsLegalDocumentView(type: type, market: market, reader: session.legalReader) }
     }
     private func submit() {
         guard showsPasswordForm, session.canUsePassword, !session.isWorking,

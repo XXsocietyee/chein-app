@@ -42,6 +42,8 @@ public struct PlaceCardSheet: View {
     @State private var camera: MapCameraPosition
     /// Sample only: bumped on every camera tick so the marks drawn over the sample's map follow it (`PlaceCardMarks`).
     @State private var cameraTick = 0
+    /// Sample only: the size of the drawn map, which the marks over it are laid out in.
+    @State private var mapSize = CGSize.zero
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -296,6 +298,9 @@ public struct PlaceCardSheet: View {
             .onMapCameraChange(frequency: fixture == nil ? .onEnd : .continuous) { _ in
                 if fixture != nil { cameraTick &+= 1 }
             }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                if fixture != nil { mapSize = size }
+            }
             .overlay {
                 if fixture != nil { marks(proxy) }
             }
@@ -313,26 +318,23 @@ public struct PlaceCardSheet: View {
     /// Sample only (`fixture != nil`). `.plc-m svg`: the dotted walking line, the 你 dot at its start, and the pin, at
     /// their map positions (`PlaceCardMarks.layout`).
     private func marks(_ proxy: MapProxy) -> some View {
-        let tick = cameraTick
         let projected = showsYou ? route.lineCoordinates.map { proxy.convert($0, to: .local) } : []
-        return GeometryReader { geo in
-            let layout = PlaceCardMarks.layout(pin: proxy.convert(place.coordinate, to: .local), line: projected, cameraTick: tick, size: geo.size)
-            ZStack(alignment: .topLeading) {
-                if layout.line.count > 1 {
-                    Path { $0.addLines(layout.line) }
-                        .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
-                }
-                if let me = layout.line.first {
-                    PlaceCardMe().position(me)
-                }
-                if let pin = layout.pin {
-                    PlaceCardPin(photo: place.photo)
-                        .fixedSize()
-                        .position(x: pin.x, y: pin.y - PlaceCardMetric.pinHeight / 2)
-                }
+        let layout = PlaceCardMarks.layout(pin: proxy.convert(place.coordinate, to: .local), line: projected, cameraTick: cameraTick, size: mapSize)
+        return ZStack(alignment: .topLeading) {
+            if layout.line.count > 1 {
+                Path { $0.addLines(layout.line) }
+                    .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            if let me = layout.line.first {
+                PlaceCardMe().position(me)
+            }
+            if let pin = layout.pin {
+                PlaceCardPin(photo: place.photo)
+                    .fixedSize()
+                    .position(x: pin.x, y: pin.y - PlaceCardMetric.pinHeight / 2)
+            }
         }
+        .frame(width: mapSize.width, height: mapSize.height, alignment: .topLeading)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

@@ -29,6 +29,7 @@ struct U3CrewDiaryPage: View {
     @State private var weekFromLeading = true
     @Namespace private var photoSpace
     @Environment(\.l05) private var l05
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 46
@@ -103,7 +104,10 @@ struct U3CrewDiaryPage: View {
         .navigationTitle(t(CheinCopy(zh: "本周城市日记", en: "This week's city diary")))
         .l05TitleMode(large: false)
         .toolbar {
-            if l05.canGoBack {
+            if L05Bridge.drawsOwnBack(
+                canGoBack: l05.canGoBack,
+                systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage)
+            ) {
                 ToolbarItem(placement: .l05Lead) {
                     L05Back(overImage: true) { l05.back() }
                 }

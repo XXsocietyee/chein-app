@@ -1076,7 +1076,7 @@ struct ClubNotifyPage: View {
         case .sentUnread:
             sending = false
             sent = true
-            deliveryStatus = CheinCopy(zh: "已提交，投递状态没读到", en: "Submitted; delivery status unavailable")
+            deliveryStatus = CheinCopy(zh: "未确认", en: "Not confirmed")
             phase = "delivered"
             successes += 1
         case .signedOut:

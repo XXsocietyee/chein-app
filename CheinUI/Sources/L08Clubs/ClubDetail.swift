@@ -141,21 +141,15 @@ struct ClubDetailPage: View {
     /// (QA-372). MP detail `goTopic` sends a manager to the project page instead, but `club-topic-detail` has no live
     /// read yet, so everyone gets the theme page.
     private func openTheme(_ id: String) {
-        if live == nil {
-            go("activity-detail", params: ["id": id, "clubId": club.id])
-        } else {
-            go("topic-detail", params: ["id": id, "via": "session", "clubId": club.id])
-        }
+        let route = L08ManageLive.themeRoute(id: id, clubID: club.id, live: live != nil)
+        go(route.page, params: route.params)
     }
 
     /// A manager's 项目 row. The project console (`club-topic-detail`) has no live page in 1.0 and shows 链接已失效, so a
     /// live row opens the theme page. Samples keep the console.
     private func openProject(_ id: String) {
-        if live == nil {
-            go("club-topic-detail", params: ["topicId": id, "clubId": club.id])
-        } else {
-            openTheme(id)
-        }
+        let route = L08ManageLive.projectRoute(id: id, clubID: club.id, live: live != nil)
+        go(route.page, params: route.params)
     }
 
     /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
@@ -654,24 +648,9 @@ struct ClubDetailPage: View {
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                L08IconButton(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享俱乐部", en: "Share club")) {
-                    posterStyle = 0
-                    sheet = .poster
-                }
-                .background(CheinPaper.glass, in: Circle())
-                // ⚙ scrolls with the hero next to ⋯ so the two never stack.
-                if role.manage && !terminal {
-                    L08IconButton(symbol: "gearshape", label: CheinCopy(zh: "打开设置", en: "Open Settings")) {
-                        sheet = .settings
-                    }
-                    .background(CheinPaper.glass, in: Circle())
-                }
-                // Non-members get ⋯ too: reporting a club must not require joining.
-                if !role.owner && !terminal {
-                    L08IconButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
-                        sheet = .postMenu("club-more")
-                    }
-                    .background(CheinPaper.glass, in: Circle())
+                // Accessibility sizes: the icon buttons stand in their own row under 进入频道 (see `headerIcons`).
+                if !typeSize.isAccessibilitySize {
+                    headerIcons(large: false)
                 }
             }
             .padding(.top, -CheinRadius.sheet)
@@ -694,36 +673,25 @@ struct ClubDetailPage: View {
                     color: CheinPaper.ink2
                 )
             }
+            if typeSize.isAccessibilitySize {
+                // Point 6: at accessibility sizes 进入频道 takes its own full row and the icon buttons the row below,
+                // each with its own circle; nothing shares a line with them.
+                policyLine
+                if live == nil || role.joined {
+                    channelButton(fullWidth: true)
+                }
+                HStack(spacing: CheinRadius.s) {
+                    headerIcons(large: true)
+                }
+            } else {
             HStack(spacing: CheinRadius.s / 2) {
-                Image(systemName: club.joinPolicy == 1 ? "lock" : "checkmark")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinPaper.ink2)
-                L08Text(copy: club.policy, style: .footnote, color: CheinPaper.ink2)
+                policyLine
                 Spacer(minLength: CheinRadius.s)
                 // QA-310: a live club offers 进入频道 only to a member (`openChannel` refuses a guest anyway).
                 if live == nil || role.joined {
-                Button {
-                    openChannel()
-                } label: {
-                    HStack(spacing: CheinRadius.xs) {
-                        Image(systemName: "bubble.left")
-                            .font(.chein(.footnote, weight: .semibold))
-                        Text(CheinCopy(zh: "进入频道", en: "Open channel").text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .foregroundStyle(CheinPaper.ink)
-                    .padding(.leading, 12)
-                    .padding(.trailing, 14)
-                    .frame(minHeight: 36)
-                    .background(CheinPaper.pill, in: Capsule())
-                    .overlay(Capsule().strokeBorder(CheinPaper.line, lineWidth: 0.5))
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+                    channelButton(fullWidth: false)
                 }
-                .buttonStyle(L08PressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "进入\(club.name.zh)频道", en: "Open the \(club.name.en) channel").text(lang)))
-                }
+            }
             }
             if state == "admin-removed" && !removedAcked {
                 adminRemovedNotice
@@ -744,6 +712,70 @@ struct ClubDetailPage: View {
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinPaper.ground)
+    }
+
+    private var policyLine: some View {
+        HStack(spacing: CheinRadius.s / 2) {
+            Image(systemName: club.joinPolicy == 1 ? "lock" : "checkmark")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+            L08Text(copy: club.policy, style: .footnote, color: CheinPaper.ink2)
+        }
+    }
+
+    /// 进入频道. `fullWidth` (accessibility sizes): its own row, so the words never break inside a narrow pill.
+    private func channelButton(fullWidth: Bool) -> some View {
+        Button {
+            openChannel()
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: "bubble.left")
+                    .font(.chein(.footnote, weight: .semibold))
+                Text(CheinCopy(zh: "进入频道", en: "Open channel").text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(CheinPaper.ink)
+            .padding(.leading, 12)
+            .padding(.trailing, 14)
+            .padding(.vertical, fullWidth ? CheinRadius.xs : 0)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 36)
+            .background(CheinPaper.pill, in: Capsule())
+            .overlay(Capsule().strokeBorder(CheinPaper.line, lineWidth: 0.5))
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L08PressStyle())
+        .accessibilityLabel(Text(CheinCopy(zh: "进入\(club.name.zh)频道", en: "Open the \(club.name.en) channel").text(lang)))
+    }
+
+    /// 分享 · ⚙ · ⋯. `large` (accessibility sizes): each glyph keeps a circle that grows with it (`L08HeaderIcon`).
+    @ViewBuilder private func headerIcons(large: Bool) -> some View {
+        headerIcon("square.and.arrow.up", CheinCopy(zh: "分享俱乐部", en: "Share club"), large: large) {
+            posterStyle = 0
+            sheet = .poster
+        }
+        // ⚙ scrolls with the hero next to ⋯ so the two never stack.
+        if role.manage && !terminal {
+            headerIcon("gearshape", CheinCopy(zh: "打开设置", en: "Open Settings"), large: large) {
+                sheet = .settings
+            }
+        }
+        // Non-members get ⋯ too: reporting a club must not require joining.
+        if !role.owner && !terminal {
+            headerIcon("ellipsis", CheinCopy(zh: "更多", en: "More"), large: large) {
+                sheet = .postMenu("club-more")
+            }
+        }
+    }
+
+    @ViewBuilder private func headerIcon(_ symbol: String, _ label: CheinCopy, large: Bool, action: @escaping () -> Void) -> some View {
+        if large {
+            L08HeaderIcon(symbol: symbol, label: label, action: action)
+        } else {
+            L08IconButton(symbol: symbol, label: label, action: action)
+                .background(CheinPaper.glass, in: Circle())
+        }
     }
 
     /// The next meetup: the first club theme that has not ended (live: the server's event rows, in its order).
@@ -1120,6 +1152,9 @@ struct ClubDetailPage: View {
                         .accessibilityAddTraits(followed.contains(post.id) ? .isSelected : [])
                     }
                 }
+                // The badge sits on the avatar's edge and its 44 pt target reaches past the avatar by the same offset:
+                // the post text starts beside it, not under it.
+                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil) ? CheinRadius.xs : 0)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(alignment: .center, spacing: CheinRadius.s) {
                         Button {
@@ -2078,8 +2113,8 @@ struct ClubDetailPage: View {
                 .font(.chein(.subhead, weight: .semibold))
             L08Text(
                 copy: CheinCopy(
-                    zh: "网络未连接，显示的是上次缓存的数据；扫码核销和开一场需要联网",
-                    en: "No connection; showing cached data. Scanning and hosting a round need a connection"
+                    zh: "网络未连接",
+                    en: "No connection"
                 ),
                 style: .footnote,
                 color: CheinColor.destructive
@@ -2095,12 +2130,13 @@ struct ClubDetailPage: View {
 
     private func manageReady(offline: Bool) -> some View {
         let perms = role.perms
-        let stage = role.stage ?? .admin
+        let stage = L08ManageLive.stage(role, live: live != nil) ?? .admin
+        let stats = L08ManageLive.overviewStats(live: live != nil)
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             if offline { manageOfflineBanner }
             // Quick row follows the role's gates: 扫码 (scan), 出示二维码 (code), 分享, 结算 (finance), 设置.
             HStack(alignment: .top, spacing: 0) {
-                if perms.scan {
+                if L08ManageLive.scanShown(perms.scan, live: live != nil) {
                     quick("qrcode.viewfinder", CheinCopy(zh: "扫码", en: "Scan"), enabled: !offline) { askCamera() }
                 }
                 if perms.code {
@@ -2125,10 +2161,16 @@ struct ClubDetailPage: View {
             if role.owner && !hideProjects {
                 L08Text(copy: CheinCopy(zh: "成员与活动概况", en: "Members & events overview"), style: .footnote, weight: .semibold, color: CheinPaper.ink2)
                 HStack(spacing: CheinRadius.xs) {
-                    stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: statHint(CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management"), CheinCopy(zh: "项目暂无数据，打开俱乐部管理", en: "Projects unavailable, open club management"))) { go("club-workbench", params: clubParams) }
-                    stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: statHint(CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers"), CheinCopy(zh: "游玩人次暂无数据，查看客户", en: "Plays unavailable, view customers"))) { go("club-customers", params: clubParams) }
-                    stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: statHint(CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers"), CheinCopy(zh: "完成人次暂无数据，查看客户", en: "Completions unavailable, view customers"))) { go("club-customers", params: clubParams) }
-                    stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: statHint(CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement"), CheinCopy(zh: "完成率暂无数据，查看结算", en: "Completion rate unavailable, view settlement"))) { go("club-settlement", params: clubParams) }
+                    if live != nil {
+                        stat("\(eventRows.count)", CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 \(eventRows.count) 个，打开俱乐部管理", en: "\(eventRows.count) projects, open club management")) { go("club-workbench", params: clubParams) }
+                    } else {
+                        stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: statHint(CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management"), CheinCopy(zh: "项目暂无数据，打开俱乐部管理", en: "Projects unavailable, open club management"))) { go("club-workbench", params: clubParams) }
+                    }
+                    if stats.contains("plays") {
+                        stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: statHint(CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers"), CheinCopy(zh: "游玩人次暂无数据，查看客户", en: "Plays unavailable, view customers"))) { go("club-customers", params: clubParams) }
+                        stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: statHint(CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers"), CheinCopy(zh: "完成人次暂无数据，查看客户", en: "Completions unavailable, view customers"))) { go("club-customers", params: clubParams) }
+                        stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: statHint(CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement"), CheinCopy(zh: "完成率暂无数据，查看结算", en: "Completion rate unavailable, view settlement"))) { go("club-settlement", params: clubParams) }
+                    }
                 }
                 VStack(spacing: 0) {
                     ForEach(eventRows) { event in
@@ -2141,8 +2183,10 @@ struct ClubDetailPage: View {
                                     .foregroundStyle(CheinPaper.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            .frame(minHeight: CheinSpace.rowHeight)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
+                            // Point 5: the whole row takes the tap, not only the glyphs.
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(L08PressStyle())
                     }
@@ -2156,7 +2200,7 @@ struct ClubDetailPage: View {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         Button { openProject(event.id) } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
-                                L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
+                                projectPicture(event)
                                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                                     L08Text(copy: event.name, style: .body, weight: .semibold)
                                     // QA-114: an unknown sign-up count drops its segment instead of reading "— 人报名".
@@ -2176,6 +2220,10 @@ struct ClubDetailPage: View {
                                     .font(.chein(.footnote, weight: .semibold))
                                     .foregroundStyle(CheinPaper.ink3)
                             }
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            // Point 5: the label had no hit shape, so only the name, the line and the picture took a
+                            // tap; the empty middle of the row (and a live row whose picture never drew) did nothing.
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(L08PressStyle())
                         HStack(spacing: CheinSpace.side) {
@@ -2201,7 +2249,8 @@ struct ClubDetailPage: View {
             }
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
             }
-            if role.owner {
+            // Point 1 (12-22): all five folds are samples; a live owner sees none of them.
+            if !L08ManageLive.ownerFolds(owner: role.owner, live: live != nil).isEmpty {
                 fold("editions", CheinCopy(zh: "自由探索期次", en: "Free Explore sessions")) {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         L08Text(copy: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), style: .body, weight: .bold)
@@ -2268,6 +2317,20 @@ struct ClubDetailPage: View {
         .padding(.horizontal, CheinSpace.side)
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinPaper.ground)
+    }
+
+    /// A 项目 row's 56 pt picture. Live: the theme cover, or the shared stand-in when it has none. Samples: the
+    /// prototype picture.
+    @ViewBuilder private func projectPicture(_ event: L08Event) -> some View {
+        if live != nil {
+            CheinRemotePicture(url: L08ManageLive.remoteCover(event.picture), mode: .fill, symbol: "photo",
+                               fill: CheinPaper.card, ink: CheinPaper.ink2)
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
+        }
     }
 
     /// `hideProjects`: the owner's publish stage with no theme yet shows only the 发布主题 card.
@@ -2657,7 +2720,8 @@ struct ClubDetailPage: View {
     private var settingsSheet: some View {
         let p = role.perms
         let full = fullManager
-        let showProject = p.customers || role.owner || p.activities || projectToolsVisible || (p.scan && !full) || (p.code && !full)
+        let scan = L08ManageLive.scanShown(p.scan, live: live != nil)
+        let showProject = p.customers || role.owner || p.activities || projectToolsVisible || (scan && !full) || (p.code && !full)
         let showMembers = full || p.members || p.roles || p.govern
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "俱乐部设置", en: "Club settings"), style: .title3, weight: .bold)
@@ -2675,7 +2739,7 @@ struct ClubDetailPage: View {
                     if projectToolsVisible {
                         CheinRow(CheinCopy(zh: "项目工具", en: "Project tools").text(lang)) { sheet = .projectTools }
                     }
-                    if p.scan && !full {
+                    if scan && !full {
                         CheinRow(CheinCopy(zh: "扫码核销", en: "Scan to redeem").text(lang)) {
                             sheet = nil
                             askCamera()
@@ -2877,8 +2941,9 @@ struct ClubDetailPage: View {
     private var channelAdminRows: [L08ChannelAdminRow] {
         let p = role.perms
         var rows: [L08ChannelAdminRow] = [
+            // Live: the club's own group chat, as 进入频道 in the header does (not the sample channel).
             L08ChannelAdminRow(id: "chat", title: CheinCopy(zh: "进入频道", en: "Open channel"), symbol: "bubble.left.and.bubble.right") {
-                go("channel", params: ["sel": L08DtLane.channel(for: club.id), "from": "club"])
+                openChannel()
             }
         ]
         if fullManager || p.members || p.roles {
@@ -3000,7 +3065,7 @@ struct ClubDetailPage: View {
                     : CheinCopy(zh: "已置顶为公告", en: "Pinned as announcement"))
             })
         }
-        if post.edited {
+        if L08ManageLive.historyShown(edited: post.edited, live: live != nil) {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "历史", en: "History"), closes: false) { sheet = .history })
         }
         if live == nil, role.manage || post.mine {
@@ -3221,14 +3286,19 @@ struct ClubDetailPage: View {
             posterCard
                 .id("poster-\(posterStyle)")
                 .l08DtStagger(0, step: 0)
-            HStack(spacing: CheinSpace.side) {
-                ForEach(Array(styles.enumerated()), id: \.offset) { index, style in
-                    CheinChip(style.text(lang), isOn: posterStyle == index) {
-                        posterStyle = index
-                        if index == 2 { sealTaps += 1 }
+            // Point 7: at large text the style chips scroll sideways instead of breaking inside a word.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinSpace.side) {
+                    ForEach(Array(styles.enumerated()), id: \.offset) { index, style in
+                        CheinChip(style.text(lang), isOn: posterStyle == index) {
+                            posterStyle = index
+                            if index == 2 { sealTaps += 1 }
+                        }
+                        .fixedSize()
                     }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 posterAction("arrow.down.to.line", CheinCopy(zh: "保存到相册", en: "Save to Photos"), busy: posterSaving) {
                     guard !posterSaving else { return }
@@ -3340,7 +3410,9 @@ struct ClubDetailPage: View {
         .padding(CheinSpace.side)
         .background(ground, in: CheinRadius.continuous(CheinRadius.card))
         .padding(posterStyle == 2 ? CheinRadius.xs : CheinSpace.side)
-        .background(posterStyle == 2 ? CheinColor.sealInk : ground, in: CheinRadius.continuous(CheinRadius.card))
+        .background(posterStyle == 2 ? CheinPaper.onPrimary : ground, in: CheinRadius.continuous(CheinRadius.card))
+        // Point 7: the poster is a picture to export with a fixed layout; its own text does not follow the text size.
+        .dynamicTypeSize(.large)
     }
 
     #if canImport(UIKit)
@@ -3514,9 +3586,11 @@ struct ClubDetailPage: View {
                     sheet = nil
                     go("club-roles", state: "event-scope", params: clubParams)
                 }
-                CheinRow(CheinCopy(zh: "通知本场成员", en: "Notify members of this session").text(lang)) {
-                    sheet = nil
-                    go("club-notify", params: ["clubId": club.id, "activityId": "a1"])
+                if L08ManageLive.sessionNotifyShown(live: live != nil) {
+                    CheinRow(CheinCopy(zh: "通知本场成员", en: "Notify members of this session").text(lang)) {
+                        sheet = nil
+                        go("club-notify", params: ["clubId": club.id, "activityId": "a1"])
+                    }
                 }
             }
         }
@@ -3850,6 +3924,46 @@ struct ClubDetailPage: View {
 }
 
 // MARK: - L08Dt helpers (club-detail only)
+
+/// A club-header icon button at accessibility sizes: the glyph and its glass circle grow together (the circle is a
+/// scaled 44 pt, never smaller than 44), so the circle always holds the glyph and neighbours never touch.
+/// Growth stops at accessibility 1 to keep the three in one row on a phone.
+fileprivate struct L08HeaderIcon: View {
+    let symbol: String
+    let label: CheinCopy
+    let action: () -> Void
+
+    var body: some View {
+        L08HeaderIconBody(symbol: symbol, label: label, action: action)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+fileprivate struct L08HeaderIconBody: View {
+    let symbol: String
+    let label: CheinCopy
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(width: max(side, CheinHit.minimum), height: max(side, CheinHit.minimum))
+                .background(CheinPaper.glass, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(L08PressStyle())
+        .accessibilityLabel(Text(label.text(lang)))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
 
 /// One row of a club-detail pop / long-press menu. `closes` = dismiss the menu stack before running.
 fileprivate struct L08DtMenuItem {

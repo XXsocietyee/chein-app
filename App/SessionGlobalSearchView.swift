@@ -9,7 +9,7 @@ import SwiftUI
     @State private var publicLayers: MapPublicLayerCaller?
     var body: some View {
         GlobalSearchView(reader: session.searchMapReader, historyNamespace: session.searchMapHistoryNamespace, publicMerchant: session.publicMerchantHomeContext,
-                         onSignIn: onSignIn, recommendedKeywords: GlobalSearchRecommendedKeywords.keywords(for: session.operationalMarket),
+                         onSignIn: onSignIn, recommendedKeywords: GlobalSearchRecommendedKeywords.keywords(for: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket)),
                          publicLayers: publicLayers, searchSession: searchSession, destination: destination)
             .environment(\.walkingNavigationFactory, session.walkingNavigationFactory)
             .id(session.searchMapReader.scope)

@@ -358,7 +358,7 @@ public extension BusinessRuntimeFeature {
         case .approvedTopicReleaseStatus: paths = [ApprovedTopicReleasePublicationPath.status]
         case .projectAuthorInputRead, .projectPublicationRead: return false // Exact methods handled above.
         case .projectRead: paths = ["api/publish/home", "api/topic/edit-detail", ProjectEditRequestContract.readPath]
-        case .projectWrite: paths = ["api/topic/create", "api/topic/update", "api/topic/v2/create", "api/topic/v2/update", ProjectEditRequestContract.submitPath, ProjectEditRequestContract.resumePostProcessingPath]
+        case .projectWrite: paths = ["api/topic/create", "api/topic/update", "api/topic/v2/create", "api/topic/v2/update", ProjectEditRequestContract.submitPath, ProjectEditRequestContract.resumePostProcessingPath, TopicPlaceCountry.path]
         case .directVerification: paths = ["api/merchant/access/me", "api/verify/groupcode/redeem", "api/coupon/verification", "api/registration/scan_dynamic_code", "api/registration/scan_qr_code", "api/registration/scan_qr_code_chapter", "api/registration/scan_qr_code_station", "api/verify/citynode/redeem"]
         }
         return paths.contains(route.path)

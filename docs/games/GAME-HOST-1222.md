@@ -105,7 +105,7 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 - Owner, 12-22: the game fills the screen. The app adds one button, for the channel. The pet has its own button inside the game.
   No switcher, no swipe screens, no messages screen (they were built first and taken out again).
 - The button (`L19CityChannelButton`, 46 pt, the kit's `.glass-btn`) stands in one column with the game's own round button at the
-  right, 10 pt above it, and goes while one of the game's own sheets (navigation, photo stop, players, share card) or its 外观与章节 panel is open (QA-348). Bottom left would lie on the pet's text field. The
+  right, 10 pt above it, and goes while one of the game's own sheets (navigation, photo stop, players, share card), its 外观与章节 panel or a chapter cover (`section.gate`, until 开始阅读 has taken it away, QA-418) is open (QA-348). Bottom left would lie on the pet's text field. The
   队伍 button has the same place, size and style (`L19GameColumn`), so nothing moves. The channel button replaces it once `L19CityPlay.shared.available` is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
   this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
 - It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
