@@ -150,35 +150,13 @@ final class L12PassesLive: L12PassesData {
     func membership() async -> CheinLoad<L12LiveMembership> {
         guard let session else { return .failed(message: "") }
         if session.mpViewerIsMerchant { return .loaded(Self.blocked("merchant")) }
-        // Owner 2026-12-22: sold through Apple in the US only. Everywhere else, and while the server says no, this is
-        // nil and the read below stays exactly as it was.
+        // Owner 2026-12-22: sold through Apple in the US only. Both ways in (the Me row, 购买通行证 on a route) show
+        // only while the Apple pass is on sale (`ApplePassSnapshot.onSale`).
         if let apple = await ApplePassRuntime.shared(for: session).membership() { return .loaded(apple) }
-        // MP market/membership loads the plans for a guest as well; 购买 asks to sign in.
-        guard let reader = session.makePlatformPassReader() else { return .failed(message: "") }
-        do {
-            let overview = try await reader.overview(token: session.passReadToken(), viewerIsMerchant: false)
-            if overview.merchantBlocked { return .loaded(Self.blocked("merchant")) }
-            if !overview.enabled { return .loaded(Self.blocked("not-open")) }
-            let holding = overview.holding
-            let plans = MPParityBindings.saleablePlans(overview).map { plan in
-                L12LivePlan(code: plan.code, title: plan.title, price: MPParityBindings.planPriceText(plan),
-                            validDays: plan.validDays)
-            }
-            let day = MPParityChinaClock.dotDay(holding.coverageEnd ?? holding.validTo)
-            return .loaded(L12LiveMembership(
-                pageState: holding.active ? "active" : "normal",
-                active: holding.active,
-                validTo: holding.active && !day.isEmpty ? day : nil,
-                daysTotal: holding.active ? holding.daysTotal : nil,
-                daysRemaining: holding.active ? holding.daysRemaining : nil,
-                libraryCount: overview.libraryCount,
-                plans: plans,
-                purchasesEnabled: MPCommerceGate.purchasesEnabled))
-        } catch is CancellationError {
-            return .loading
-        } catch {
-            return .failed(message: "")
-        }
+        // ui-3 standard (12-23, E): the sale closed or its read failed after the way in was shown. iOS 1.0 sells no
+        // pass any other way (App Store 3.1.1), so the page never falls to the platform read with its priced plans or
+        // its 通行证暂未开放: it shows the failed state, and 重试 reads the Apple part again.
+        return .failed(message: "")
     }
 
     var passShop: L12PassShop? { session.map { ApplePassRuntime.shared(for: $0).shop } }
