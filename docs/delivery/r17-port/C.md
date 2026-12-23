@@ -1,4 +1,6 @@
-STATUS: blocked - all items are ported; no test round has run on `ui/batch-r17-launch-1222`, where lane C now lives, and L24 is incomplete there (below)
+STATUS: blocked - all items are ported; no test round has run on `ui/batch-r17-launch-1222` or its wip branch, where lane C now lives
+
+Checked 2026-12-23 07:03 UTC: the two L24 lines below are fixed in `08c7b414b` on `ui/batch-r17-launch-wip-1222`, not yet on `ui/batch-r17-launch-1222`.
 
 ## Action for the integrator: `ui/batch-r17-launch-1222` (read at `70c85728a`)
 
