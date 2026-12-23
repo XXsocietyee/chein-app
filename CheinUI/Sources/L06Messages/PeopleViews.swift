@@ -638,10 +638,11 @@ struct FriendProfileView: View {
 
     private var badgesSheet: some View {
         let badges: [(CheinCopy, Color)] = [
-            (CheinCopy(zh: "夜行者", en: "Night walker"), CheinColor.success),
-            (CheinCopy(zh: "胶片人", en: "Film photographer"), CheinColor.accent),
-            (CheinCopy(zh: "寻味家", en: "Taste Seeker"), CheinColor.warning),
-            (CheinCopy(zh: "初次漫游", en: "First Roam"), CheinColor.sealInk)
+            // Icon tiles keep a colour (owner 12-22), taken from the fixed letter colours so the white medal reads.
+            (CheinCopy(zh: "夜行者", en: "Night walker"), L06Lists.groupColors[0]),
+            (CheinCopy(zh: "胶片人", en: "Film photographer"), L06Lists.groupColors[1]),
+            (CheinCopy(zh: "寻味家", en: "Taste Seeker"), L06Lists.groupColors[4]),
+            (CheinCopy(zh: "初次漫游", en: "First Roam"), L06Lists.groupColors[5])
         ]
         return VStack(spacing: CheinSpace.cardGap) {
             sheetHeader(CheinCopy(zh: "TA 的徽章", en: "Their badges"))
