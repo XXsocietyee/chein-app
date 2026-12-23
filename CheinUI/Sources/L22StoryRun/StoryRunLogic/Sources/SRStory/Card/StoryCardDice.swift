@@ -1,6 +1,5 @@
 import Foundation
 import SRCore
-import SRSkins
 
 /// 纪念卡上一颗骰子摆在哪、转多少、是不是突出的那一颗。坐标在 280 × 82 的一条里，单位是卡面上的点。
 public struct StoryCardDie: Equatable, Sendable {
@@ -38,30 +37,4 @@ public enum StoryCardDice {
     }
 
     private static func part(_ n: Int) -> Int { let r = n % 100; return r < 0 ? r + 100 : r }
-}
-
-/// 卡上骰子的颜色：过了偏绿、没过偏红，浓淡跟着主题和配色，取自公用外观；幸运面是金的。圈里的两种深色照 echo.css 的 `.ec-dice`。
-public struct StoryCardTint: Equatable, Sendable {
-    /// 棱、数字、外圈的面、中间那一面。
-    public var edge: RGBA, number: RGBA, outer: RGBA, inner: RGBA
-
-    public init(look: Look, pal: Palette, ok: Bool, lucky: Bool) {
-        if lucky {
-            // 原型这里的数字是浅金压在金面上，看不清；用它给幸运骰子定过的深字。
-            edge = RGBA(0xFFE9A8); number = RGBA(0x2A1900); outer = RGBA(0xE9B949); inner = outer.mixed(RGBA(0xFFFFFF), 0.16)
-        } else {
-            let skin = Skin.of(look, pal), die = ok ? skin.dieWon : skin.dieLost
-            edge = die.outline; number = RGBA(0xFFFFFF).mixed(die.number, ok ? 0.20 : 0.24)
-            outer = RGBA(0x191613); inner = RGBA(0x2A2521)
-        }
-    }
-}
-
-extension RGBA {
-    /// 往 `other` 那边走 `t` 成。
-    func mixed(_ other: RGBA, _ t: Double) -> RGBA {
-        var out = self
-        out.r += (other.r - r) * t; out.g += (other.g - g) * t; out.b += (other.b - b) * t; out.a += (other.a - a) * t
-        return out
-    }
 }

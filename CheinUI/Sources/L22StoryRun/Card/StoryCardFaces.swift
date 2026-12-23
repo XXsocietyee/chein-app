@@ -88,7 +88,7 @@ struct StoryCardFront: View {
                     .offset(x: 23, y: extras.cover == nil ? 110 : 142)
             }
             ForEach(Array(dice.enumerated()), id: \.offset) { _, die in
-                StoryDieFace(roll: die.roll, size: die.size, turn: die.turn)
+                StoryDie(roll: die.roll, size: die.size, glowing: true, turn: die.turn)
                     .offset(x: 10 + die.x - die.size / 2, y: 272 + die.y - die.size / 2)
                     .zIndex(die.top ? 1 : 0)
             }
@@ -310,48 +310,5 @@ private struct StoryCardPet: View {
         #else
         return nil
         #endif
-    }
-}
-
-/// 一颗掷过的二十面骰，画法和路径照原型 `D20`（40 × 40）。正文句尾、结局、纪念卡都用它。
-struct StoryDieFace: View {
-    let roll: DieResult, size: Double
-    var turn = 0.0
-    @Environment(\.storySkin) private var skin
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
-
-    private static let hex: [(Double, Double)] = [(20, 1.5), (36.5, 11), (36.5, 29), (20, 38.5), (3.5, 29), (3.5, 11)]
-    private static let face: [(Double, Double)] = [(20, 9), (30.5, 27), (9.5, 27)]
-    private static let ridges: [[(Double, Double)]] = [
-        [(20, 1.5), (20, 9)], [(36.5, 11), (20, 9), (3.5, 11)], [(36.5, 11), (30.5, 27)], [(3.5, 11), (9.5, 27)],
-        [(36.5, 29), (30.5, 27)], [(3.5, 29), (9.5, 27)], [(20, 38.5), (30.5, 27), (9.5, 27), (20, 38.5)]
-    ]
-
-    var body: some View {
-        let tint = StoryCardTint(look: skin.look, pal: skin.pal, ok: roll.ok, lucky: roll.lucky), unit = size / 40
-        ZStack {
-            outline(Self.hex, unit, closed: true).fill(Color(tint.outer))
-            outline(Self.face, unit, closed: true).fill(Color(tint.inner))
-            ForEach(Self.ridges.indices, id: \.self) { i in
-                outline(Self.ridges[i], unit, closed: false).stroke(Color(tint.edge), style: StrokeStyle(lineWidth: 1.1 * unit, lineJoin: .round))
-            }
-            outline(Self.hex, unit, closed: true)
-                .stroke(Color(tint.edge), style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round, dash: withoutColor && !roll.ok ? [CGFloat(3 * unit), CGFloat(2 * unit)] : []))
-            Text(verbatim: "\(roll.shown)")
-                .font(.system(size: size * 0.37, weight: .bold))  // 验收放行 S10：数字刻在骰子上，跟骰子一起大小
-                .lineLimit(1).minimumScaleFactor(0.4)
-                .frame(width: size * 0.6)
-                .foregroundStyle(Color(tint.number))
-                .shadow(color: roll.lucky ? .clear : Color(tint.number).opacity(0.75), radius: 4.5)
-        }
-        .frame(width: size, height: size)
-        .rotationEffect(.degrees(turn))
-    }
-
-    private func outline(_ points: [(Double, Double)], _ unit: Double, closed: Bool) -> Path {
-        var p = Path()
-        p.addLines(points.map { CGPoint(x: $0.0 * unit, y: $0.1 * unit) })
-        if closed { p.closeSubpath() }
-        return p
     }
 }

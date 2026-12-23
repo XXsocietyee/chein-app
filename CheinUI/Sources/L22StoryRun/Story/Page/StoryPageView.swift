@@ -184,7 +184,7 @@ public struct StoryPageView: View {
         switch outcome {
         case .enter:
             onEvent(.feel("chapter"))
-            onEvent(.nextChapter)
+            onEvent(.nextChapter(from: page.next == .ending ? model.dieSpot : nil))
         case .blocked:
             guard let hold else { return }
             let words = StoryPageCopy.held(hold)
@@ -328,12 +328,12 @@ public struct StoryPageView: View {
             let tail = row.tails[i]
             switch tail.kind {
             case .entry(let label):
-                return AnyView(StoryPageDieButton(label: label, size: layout.die, cued: target == .roll(blockID: tail.id)) {
+                return AnyView(StoryPageDieButton(label: label, size: layout.die, cued: target == .roll(blockID: tail.id)) { spot in
                     onEvent(.feel("tap"))
-                    onEvent(.roll(blockID: tail.id))
+                    onEvent(.roll(blockID: tail.id, from: spot))
                 }.disabled(!can))
             case .rolled(let roll):
-                return AnyView(StoryDieFace(roll: roll, size: layout.die)
+                return AnyView(StoryDie(roll: roll, size: layout.die * 40 / 34)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(StoryPageCopy.rolled(roll).text(lang))))
             }
@@ -399,7 +399,7 @@ private struct StoryPagePreview: View {
 
     var body: some View {
         StoryPageView(chapter: number == 1 ? first : second, snapshot: StoryRunSnapshot(vitals: dice ? RunStats(hp: 3, sta: 8, luck: 2) : nil, rollable: dice && stopDone && number == 1 ? .mid : nil)) { event in
-            if event == .nextChapter { number = 2 }
+            if case .nextChapter = event { number = 2 }
         }
         .storyPage(StoryPageContext(next: number == 1 ? .chapter(number: 2, name: "没寄出的明信片") : .ending, theme: "最后一件失物"))
     }

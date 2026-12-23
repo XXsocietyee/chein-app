@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SRCore
 
@@ -117,8 +118,8 @@ public enum StoryEvent: Equatable, Sendable {
     case openStop(Int)         // 还没到：去核对到没到。已经到了：打开题。到了以后这一站自己的话由页面先说，说完页面再发一次
     case findRoll              // 路上那颗还没掷、又不在这一章里：带玩家回到它那里
     case openSide(String)
-    case roll(blockID: String) // 点了句尾那颗骰子
-    case nextChapter           // 一章到底；最后一章之后由主机决定掷结尾还是进结局
+    case roll(blockID: String, from: CGRect? = nil) // 点了句尾那颗骰子；from 是它在屏幕上的位置
+    case nextChapter(from: CGRect? = nil) // 一章到底；最后一章之后由主机决定掷结尾还是进结局
     case openCard              // 结局之后，看纪念卡
     case feel(String)
 }

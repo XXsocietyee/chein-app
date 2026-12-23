@@ -33,7 +33,7 @@ struct StoryRecapCard: View {
                 StoryToolsHead(StoryToolsCopy.dice)
                 HStack(spacing: 18) {
                     ForEach(Array(trip.dice.enumerated()), id: \.offset) { _, roll in
-                        StoryDieFace(roll: roll, size: min(die, 96))
+                        StoryDie(roll: roll, size: min(die, 96), glowing: true)
                             .accessibilityElement(children: .ignore).accessibilityLabel(Text(StoryEndingCopy.rolled(roll).text(lang)))
                     }
                 }

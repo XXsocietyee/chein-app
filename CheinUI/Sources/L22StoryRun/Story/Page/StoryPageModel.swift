@@ -28,6 +28,8 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     @ObservationIgnored private(set) var offset = 0.0
     /// 离开上一章时，那个名字停在屏幕的哪里。
     @ObservationIgnored private(set) var carryFrom: Double?
+    /// 尽头那颗骰子在屏幕上的位置。
+    @ObservationIgnored var dieSpot = CGRect.zero
     @ObservationIgnored let hand = StoryHand()
     @ObservationIgnored private var way = StoryPageWay(openedAt: 0, pending: nil)
     @ObservationIgnored private var frames: [String: [String: StoryRowFrame]] = [:]
