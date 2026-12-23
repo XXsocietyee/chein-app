@@ -15,8 +15,11 @@ extension PlayKitScreen {
                 .accessibilityIdentifier("playCard.noReceipt")
             Text("playCard.noReceiptDetail").cyText(.meta).foregroundStyle(CYColor.textTertiary)
         } else {
-            CYHeroHeader("playCard.capture")
-            if raw["degraded"].bool == true { Text("playCard.degraded").accessibilityIdentifier("playCard.degraded") }
+            // QA-412: without a photo check there is nothing to photograph or retake here.
+            if !photoCheckOffHere {
+                CYHeroHeader("playCard.capture")
+                if raw["degraded"].bool == true { Text("playCard.degraded").accessibilityIdentifier("playCard.degraded") }
+            }
             ordinaryPhotoCheckForm
         }
     }

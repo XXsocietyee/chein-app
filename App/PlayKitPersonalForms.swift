@@ -181,17 +181,24 @@ extension PlayKitScreen {
     }
     @ViewBuilder var ordinaryPhotoCheckForm: some View {
         if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).cyText(.sectionTitle) }
-        if let frame = raw["frameUrl"].text, !frame.isEmpty { artwork(frame) }
+        if !photoCheckOffHere, let frame = raw["frameUrl"].text, !frame.isEmpty { artwork(frame) }
         if let prior = raw["lastUrl"].text, !prior.isEmpty { artwork(prior) }
-        if raw["degraded"].bool != true, raw["passed"].bool != true, raw["flagged"].bool != true, (raw["tries"].integer ?? 0) > 0 {
+        if !photoCheckOffHere, raw["degraded"].bool != true, raw["passed"].bool != true, raw["flagged"].bool != true, (raw["tries"].integer ?? 0) > 0 {
             // Mini-program retry state: a short headline, then the reviewer's reason.
             Text("playkit.photo.retryTitle").cyText(.cardTitle).frame(maxWidth: .infinity)
             if let reason = raw["lastReason"].text, !reason.isEmpty { Text(verbatim: PlayKitTerminalProjection.tidy(reason)).cyText(.meta).foregroundStyle(.secondary).frame(maxWidth: .infinity) }
         }
-        if let used = raw["tries"].integer, let cap = raw["maxTries"].integer, cap > 0 {
+        if !photoCheckOffHere, let used = raw["tries"].integer, let cap = raw["maxTries"].integer, cap > 0 {
             LabeledContent("playkit.photo.remaining") { Text(verbatim: String(max(0, cap - used))) }
         }
         if raw["flagged"].bool == true { Text("playkit.photo.fallbackRecorded") }
+        // QA-412: going on without a photo after 拒绝, and only that where the market has no AI photo check.
+        let recordOnly = PhotoCheckPolicy.isRecordOnly(mode: raw["mode"].text)
+        if !recordOnly { photoConsentRow(passed: raw["passed"].bool == true) }
+        if recordOnly || photoModelCheckAllowed { ordinaryPhotoCheckInput }
+    }
+    /// The checked stop's photo goes through `prepare` (the photo agreement question first).
+    @ViewBuilder private var ordinaryPhotoCheckInput: some View {
         photoInput(frame: PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double, approvedHosts: approvedArtworkHosts)) { url in prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)]) }
     }
     @ViewBuilder var scanForm: some View {
@@ -224,6 +231,8 @@ extension PlayKitScreen {
                     frame: frame,
                     submitFailed: kind == .photoCheck && model.phase != "submitting" && model.issue != nil,
                     judging: kind == .photoCheck && model.phase == "submitting",
+                    beforeUpload: photoUploadGate,
+                    consentWorking: photoConsent.working,
                     onDirty: { dirty = true },
                     onURL: onURL
                 )
@@ -241,6 +250,10 @@ extension PlayKitScreen {
     let identity: String; let enabled: Bool; var frame: PlayKitPhotoFrame? = nil
     var submitFailed: Bool = false
     var judging: Bool = false
+    /// QA-412: at a checked stop the photo agreement is asked before the photo leaves the phone. Nil elsewhere.
+    var beforeUpload: PlayPhotoUploadGate? = nil
+    /// The agreement is being read or saved: 提交这张 is disabled and the progress row shows.
+    var consentWorking = false
     let onDirty: () -> Void; let onURL: (String) -> Void
     @State private var capturedIdentity: String?
     @Environment(\.locale) private var locale
@@ -248,6 +261,16 @@ extension PlayKitScreen {
     @State private var cameraPurpose = false
     @State private var uploadReview = false
     @State private var mounted = false
+    /// The upload confirm opens only after the photo agreement allows it (checked stops); otherwise at once.
+    private func openUploadReview() {
+        guard let beforeUpload else { uploadReview = true; return }
+        let expected = identity
+        beforeUpload {
+            guard mounted && capturedIdentity == expected && identity == expected else { return }
+            // A card iOS dropped leaves `uploadReview` true: show it again rather than leave the button without effect.
+            if uploadReview { uploadReview = false; Task { @MainActor in uploadReview = true } } else { uploadReview = true }
+        }
+    }
     private var uploadTitle: LocalizedStringKey {
         if model.busy && model.uploadedPhoto == nil { return "playkit.photo.uploading" }
         if model.uploadedPhoto == nil && model.issue != nil { return "playkit.photo.uploadRetry" }
@@ -270,15 +293,15 @@ extension PlayKitScreen {
             .buttonStyle(.cy(.secondary))
             .disabled(!enabled || model.busy || !model.supportsLibraryPhotos)
             if !model.supports(.photo) { Text("playkit.camera.gated").cyText(.bodyCompact) }
-            if model.busy { ProgressView("playkit.photo.working") }
+            if model.busy || consentWorking { ProgressView("playkit.photo.working") }
             if judging { ProgressView("playkit.photo.judging") }
             if capturedIdentity == identity, let output = model.output, case .photo(let bytes, _) = output {
                 if let image = UIImage(data: bytes) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).accessibilityLabel(Text("playkit.photo.preview")) }
                 if bytes.count > 10 * 1024 * 1024 { Text("playkit.photo.tooLarge") }
                 // MP qa photo CTA (670ab662): 上传中… while the picture goes up, 重试 after an upload that failed.
-                Button { uploadReview = true } label: { Label(uploadTitle, systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity) }
+                Button { openUploadReview() } label: { Label(uploadTitle, systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity) }
                     .modifier(PlayKitStepButtonStyle(prominent: photoStep == 1))
-                    .disabled(!enabled || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
+                    .disabled(!enabled || consentWorking || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
                 if !model.canUpload && model.uploadedPhoto == nil && !model.busy { Text("playkit.photo.uploadGate").cyText(.bodyCompact) }
                 if model.uploadedPhoto == nil, model.issue != nil {
                     Label("playkit.photo.uploadFailedRetake", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.warningText)

@@ -213,6 +213,16 @@ public enum PlayPhotoRecordSubmission: Equatable {
         if textConfirmed { return .failure(.textConfirmedOnOrdinary) }
         return .failure(.missing)
     }
+    /// QA-412 C: at a checked stop (mode not RECORD) the player may go on without a photo when the photo agreement
+    /// was declined, or where the market has no AI photo check. Server `submitPhotoRecord`: SUBMIT_PHOTO_RECORD with
+    /// `textConfirmed` true and no `imageUrl`; it counts as recorded, never as verified. A photo is never sent this way.
+    /// A RECORD stop keeps `validate`.
+    public static func validateCheckedStopWithoutPhoto(mode: String?, imageURL: String?, textConfirmed: Bool) -> Result<PlayPhotoRecordSubmission, PlayPhotoRecordError> {
+        if mode == "RECORD" { return validate(mode: mode, imageURL: imageURL, textConfirmed: textConfirmed, submitPhotoCheck: false) }
+        guard textConfirmed else { return .failure(.missing) }
+        guard imageURL == nil else { return .failure(.imageURL) }
+        return .success(.textConfirmed)
+    }
 }
 
 public struct PlayEvidenceCard: Equatable, Identifiable {
