@@ -440,6 +440,20 @@ extension L18PublishLive {
         return await l18Result(target, topicID: topicID, session: session)
     }
 
+
+    /// Every new route of this page goes through `v2/create`, which carries `requestId`: a 自由探索 chapter without a
+    /// story flow gets the editor's own legacy-shaped one (its text, then its stops), marked as a stored flow
+    /// (`_nativeStoredStoryFlow`, local only), so `ProjectEditStoryContract.path` selects v2. City routes already do.
+    static func l18UseV2(_ wire: inout ProjectEditDraft) {
+        guard wire.product == .freeExplore else { return }
+        for index in wire.chapters.indices where wire.chapters[index].blocks == nil {
+            var blocks: [ProjectEditBlock] = [ProjectEditBlock(kind: .text, content: wire.chapters[index].description)]
+            blocks += wire.chapters[index].nodes.map { ProjectEditBlock(kind: .node, nodeID: $0.id) }
+            wire.chapters[index].blocks = blocks
+            wire.chapters[index].preserved["_nativeStoredStoryFlow"] = .bool(true)
+        }
+    }
+
     /// After sending: `publish-status`. 已发布 only when the route is public and on sale; refused with the server's reason;
     /// everything else (also hidden because a check could not run, or public but not on sale yet) is in review.
     private func l18Result(_ target: ProjectEditCoordinator, topicID: Int, session: AppSession) async -> L18TopicSendResult {
