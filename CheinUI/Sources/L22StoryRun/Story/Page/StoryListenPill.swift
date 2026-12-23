@@ -15,6 +15,8 @@ struct StoryListenPill: View {
     @State private var isHere = false
 
     var body: some View {
+        // 下一章的名字升起来，它就让开（网页 .ec-far）。
+        let away = self.away || model.progress > 0.12
         let small = model.isReadingDown, words = CheinCopy(zh: "边走边听", en: "Listen as you walk").text(lang)
         HStack(spacing: 0) {
             if !small { Spacer(minLength: 0) }

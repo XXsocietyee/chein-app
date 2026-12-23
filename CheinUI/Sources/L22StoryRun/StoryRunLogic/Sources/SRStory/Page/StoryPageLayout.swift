@@ -34,6 +34,15 @@ public struct StoryPageLayout: Equatable, Sendable {
     public var margin: Double { type > 1.6 ? 20 : 30 }
     public var column: Double { max(0, width - margin * 2) }
     public var lead: Double { Self.miniProgramLead - Self.raised }
+    /// 章名从哪里开始：网页是宽的 58%（390 上 226.2）。横过来或很宽的屏上不超过高的三分之一多一点。
+    public var titleTop: Double { max(fadeTop + 8, min(width * 0.58, height * 0.34)) }
+
+    /// 做完一站回来，它的记号停在离屏幕顶这么远的地方。
+    public static let backTop = 276.0
+    /// 到站的话，最后一行的下沿停在屏幕的几成。
+    public var toldBottom: Double { height * StoryArrival.rest }
+    /// 还有一站没做完时，这一章就到那张卡为止：最后一样东西露在底下控件上面 44。`after` 是它自己后面已经空了多少。
+    public func endSpace(after: Double) -> Double { max(0, max(dock + 44, fadeBottom) - after) }
 
     /// 顶栏占到哪里；上下的字在这几条线之间淡掉。
     public var barBottom: Double { safeTop + 52 }
@@ -82,6 +91,10 @@ public struct StoryNextLook: Equatable, Sendable {
 
 /// 标题自己走过去：从上一页停住的位置，到下一页标题的位置。
 public enum StoryCarry {
+    /// 名字在 64 高的按钮里上下居中，走的是名字，不是按钮。
+    public static func nameTop(rowTop: Double, rowHeight: Double, nameHeight: Double) -> Double {
+        rowTop + max(0, rowHeight - nameHeight) / 2
+    }
     public static let duration = 0.76
     public static let curve = (0.5, 0.0, 0.15, 1.0)
     /// 名字当时不在屏幕里（例如旁白直接点进来），或减弱动态，就不走，直接到位。
