@@ -27,8 +27,9 @@ struct L13CouponWalletView: View {
     }
 
     /// Live: read the owner's coupons and show the page's loading / empty / error / signed-out state from them.
+    /// Live data reads them in every state (the picture states seed samples only).
     private func reloadLive() async {
-        guard state == "normal", let data = session.data else { return }
+        guard let data = session.data else { return }
         live = "loading"
         live = await session.l13LoadCoupons(data)
     }

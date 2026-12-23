@@ -48,7 +48,7 @@ struct L13OrderDetailView: View {
         if let order = found {
             // Live, the picture state never stands in for the server's status: the page reads the order first
             // (`loading`), or shows the read this page has just made (`normal`).
-            L13OrderDetailPage(state: session.data == nil ? state : (read ? "normal" : "loading"), order: order, preloaded: read)
+            L13OrderDetailPage(state: Self.pageState(state, live: session.data != nil, read: read), order: order, preloaded: read)
         } else {
             L13OrderDetailStates(live: read ? phase : "loading") {
                 Task { await load() }
@@ -56,6 +56,13 @@ struct L13OrderDetailView: View {
             .modifier(L13Chrome(title: L13Copy.orderDetail, trailing: nil, inline: true))
             .task { await load() }
         }
+    }
+
+    /// The state the page opens in. Samples: the picture state. Live, whatever state it was pushed with (`done`,
+    /// `refunding`, …): `loading`, so the page reads the order, or `normal` after this page's own read.
+    static func pageState(_ state: String, live: Bool, read: Bool) -> String {
+        guard live else { return state }
+        return read ? "normal" : "loading"
     }
 
     /// Live: reads the pushed order (`info`); once it is in the session the page above shows it.
@@ -144,8 +151,12 @@ struct L13OrderDetailPage: View {
         _live = State(initialValue: state)
     }
 
+    private var status: L13OrderStatus { Self.shownStatus(live, order: order, hasData: session.data != nil) }
+
     /// The picture states seed a status for the samples only; live, the server's status always shows (QA-384).
-    private var status: L13OrderStatus { session.data == nil ? L13Fixtures.status(for: live, order: order) : order.status }
+    static func shownStatus(_ live: String, order: L13Order, hasData: Bool) -> L13OrderStatus {
+        hasData ? order.status : L13Fixtures.status(for: live, order: order)
+    }
     private var paid: Bool { status != .pendingPayment && status != .cancelled }
     private var showsOrder: Bool { !["loading", "error", "signed-out", "missing-param", "denied", "failed"].contains(live) }
     /// `paying`: an unpaid order whose payment result is being confirmed.
@@ -867,16 +878,8 @@ struct L13OrderDetailPage: View {
     }
 
     /// QA-385: 查看记录 opens this order's play (`play-session`, as 票夹 starts it; MP scene-member-order-detail
-    /// `startPlay`). Live: only with the play the app found for it (`ProfileOrderRecordSection.scope(for:)`), else no
-    /// button. Samples carry no play and keep the button of the pictures (not once the pass has left the wallet).
-    private var recordParams: [String: String]? {
-        if session.data != nil {
-            guard !order.play.isEmpty else { return nil }
-        } else if walletExpired {
-            return nil
-        }
-        return order.play.merging(["id": order.id, "title": order.title.zh]) { kept, _ in kept }
-    }
+    /// `startPlay`); `L13Session.recordParams(for:walletExpired:)` decides when there is one.
+    private var recordParams: [String: String]? { session.recordParams(for: order, walletExpired: walletExpired) }
 
     private func openRecord(_ params: [String: String]) {
         session.orderID = order.id

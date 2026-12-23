@@ -432,8 +432,8 @@ struct L13TicketWalletView: View {
 
     private var showStart: Bool {
         guard showsDeck, let current, !current.locked, !current.noGame else { return false }
-        // QA-384: live, a finished ticket's 查看记录 opens its play, so without a play there is no button.
-        return !(session.data != nil && current.completed && current.play.isEmpty)
+        // QA-384: a finished ticket's 查看记录 opens its play, so live without a play there is no button.
+        return !current.completed || session.opensRecord(current)
     }
 
     var body: some View {
@@ -1024,18 +1024,13 @@ struct L13TicketWalletView: View {
         launchHaptic += 1
         if current.completed {
             // QA-384: 查看记录 opens the play of this registration, as 开始游戏 does, without the start animation.
-            openPlay(current)
+            session.openPlay(current)
             return
         }
         guard !launching else { return }
         launching = true
     }
 
-    /// `play-session` for this ticket: its play (`activityId` / `topicId`) with its id and title.
-    private func openPlay(_ ticket: L13Ticket) {
-        session.ticketID = ticket.id
-        session.go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
-    }
 
     private func resolveCode() async {
         if let data = session.data {
@@ -1102,7 +1097,7 @@ struct L13TicketWalletView: View {
         guard launching else { return }
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         guard !Task.isCancelled, launching else { return }
-        if let current { openPlay(current) }
+        if let current { session.openPlay(current) }
         launching = false
     }
 }
@@ -1847,8 +1842,7 @@ struct L13TicketDetailView: View {
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.resultLineWidth)
                 .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
                 CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
-                    session.ticketID = ticket.id
-                    session.go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
+                    session.openPlay(ticket)
                 }
                 .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {

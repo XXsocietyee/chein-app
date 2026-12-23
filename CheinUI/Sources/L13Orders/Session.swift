@@ -86,8 +86,12 @@ final class L13Session: ObservableObject {
     @Published var liveTickets: [L13Ticket]?
     @Published var liveCoupons: [L13Coupon]?
 
-    init() {
-        let resolved = CheinData.resolve(L13OrdersData.self)
+    convenience init() {
+        self.init(data: CheinData.resolve(L13OrdersData.self))
+    }
+
+    /// `data`: the live provider, nil for the samples (tests pass one without registering it app-wide).
+    init(data resolved: L13OrdersData?) {
         data = resolved
         orders = resolved == nil ? L13Fixtures.orders : []
         // QA-384: with live data no sample id is current; a page opened without an id shows its missing state.
@@ -305,6 +309,30 @@ final class L13Session: ObservableObject {
 
     /// The order with this id (default `orderID`). QA-384: with live data only that very order, nil while it is
     /// not read yet or not found. Samples keep their fallback for the review pictures.
+    /// QA-384 / QA-385: 查看记录 and 开始游戏 open the play of this registration (`play-session`): its play
+    /// (`activityId` / `topicId`) with its id and title.
+    func openPlay(_ ticket: L13Ticket) {
+        ticketID = ticket.id
+        go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
+    }
+
+    /// QA-384: a finished ticket's 查看记录 opens its play; live without a play there is none (no button).
+    func opensRecord(_ ticket: L13Ticket) -> Bool {
+        data == nil || !ticket.play.isEmpty
+    }
+
+    /// QA-385: what the order's 查看记录 opens (`play-session` params), nil for no button. Live: only an order the app
+    /// found a play for (`ProfileOrderRecordSection.scope(for:)`). Samples carry no play and keep the button of the
+    /// pictures, except once the pass has left the wallet.
+    func recordParams(for order: L13Order, walletExpired: Bool) -> [String: String]? {
+        if data != nil {
+            guard !order.play.isEmpty else { return nil }
+        } else if walletExpired {
+            return nil
+        }
+        return order.play.merging(["id": order.id, "title": order.title.zh]) { kept, _ in kept }
+    }
+
     func order(id: String? = nil) -> L13Order? {
         let wanted = id ?? orderID
         if let found = orders.first(where: { $0.id == wanted }) { return found }
