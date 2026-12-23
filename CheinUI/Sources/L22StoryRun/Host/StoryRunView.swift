@@ -72,7 +72,7 @@ public struct StoryRunView: View {
     private var scope: String { "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")" }
     private var pet: Pet { .current(run: run, picked: picked) }
     private var skin: Skin { .of(look, palette) }
-    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters, run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
+    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters.map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
     private var snapshot: StoryRunSnapshot { StoryRunSnapshot(store.snapshot ?? .off, picked: picked, finished: page.isFinished) }
     private var ending: StoryEnding { StoryWeave.ending(page.ending ?? StoryEnding(id: "", name: "", blocks: [], perfect: nil), run: run) }
     private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
@@ -188,12 +188,29 @@ public struct StoryRunView: View {
 
     // MARK: 题
 
-    /// 做完的站，记号后面写什么。
+    private func keep(_ stop: Int) -> Kept? {
+        kept[stop] ?? source.question(stop).flatMap { q in q.answer.map { Kept(question: q.question, answer: $0) } }
+    }
+
+    /// 做完的题留在故事里的是一行「记号、答案、已完成」。主机没给答案的，用交过的那份补上。
+    /// 刚做完、按了「继续」的那一站当场就是做完的样子，不等主机重读。
+    private func echoed(_ chapter: StoryChapter) -> StoryChapter {
+        var out = chapter
+        for i in out.blocks.indices {
+            guard case .stop(var stop) = out.blocks[i].kind else { continue }
+            if kept[stop.id] != nil { if case .done = stop.state {} else { stop.state = .done(.none); out.blocks[i].kind = .stop(stop) } }
+            guard stop.state == .done(.none), let one = keep(stop.id), one.question.body.kind != .story else { continue }
+            stop.state = .done(StoryHostEcho.answer(one.question, one.answer, word: run?.words.first { $0.stop == stop.id }?.text))
+            out.blocks[i].kind = .stop(stop)
+        }
+        return out
+    }
+
+    /// 只有剧情选择写过的那句整宽留在故事里。
     private func extra(_ stop: StoryStop) -> StoryStopExtra {
         var extra = source.stopExtra(stop)
-        guard extra.answer == nil, case .done(.none) = stop.state else { return extra }
-        let one = kept[stop.id] ?? source.question(stop.id).flatMap { q in q.answer.map { Kept(question: q.question, answer: $0) } }
-        if let one { extra.answer = StoryHostEcho.answer(one.question, one.answer) }
+        guard extra.keepsake == nil, case .done = stop.state else { return extra }
+        if let one = keep(stop.id), one.question.body.kind == .story { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced)).environment(\.qzStoryScope, scope)) }
         return extra
     }
 

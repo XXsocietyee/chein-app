@@ -138,7 +138,9 @@ struct QZStoryArt {
                     for cell in line.cells {
                         let glyph = QZStoryFace.line(cell.char, font), wide = Double(CTLineGetTypographicBounds(glyph, nil, nil, nil))
                         let middle = line.y + run.lineHeight / 2 + 1 - map.top
-                        context.textPosition = CGPoint(x: run.x + cell.x + (cell.width - wide) / 2, y: tall - middle - run.size * drop)
+                        // 标点贴着格子的左边，左引号贴右边；居中的话逗号会飘在两个字中间
+                        let from = QZText.inset(cell.char, natural: wide, cell: cell.width)
+                        context.textPosition = CGPoint(x: run.x + cell.x + from, y: tall - middle - run.size * drop)
                         CTLineDraw(glyph, context)
                     }
                 }

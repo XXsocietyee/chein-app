@@ -1,26 +1,29 @@
+#if canImport(UIKit)
+import Foundation
 import SRQuestions
 import SRStory
 
-/// 服务器只说这一站做完了、没说答了什么时，照玩家交上去的那份写出记号后面的字。写什么由故事组的 `StoryEchoAnswer` 定。
+/// 做完的题留在故事里的那一行：行首小记号、答案、「已完成」。整幅成品缩进记号里就没了，不留在故事里。
+/// 剧情选择不走这里，写过的那句整宽留着。答案只从玩家交过、服务器认下的那份取。
 enum StoryHostEcho {
-    static func answer(_ question: QZQuestion, _ given: QZPayload) -> StoryAnswer? {
-        let answer = StoryEchoAnswer.answer(puzzle(question.body, given), result: "")
-        return answer == .none ? nil : answer
-    }
-
-    private static func puzzle(_ body: QZBody, _ given: QZPayload) -> StoryEchoPuzzle {
-        func text(_ id: String, _ items: [QZItem]) -> String { items.first { $0.id == id }?.text ?? "" }
-        switch (body, given) {
-        case let (.choice(options), .pick(_, id)): return .choice(right: text(id, options))
-        case let (.image(options), .pick(_, id)): return .image(options.first { $0.id == id }?.image)
-        case let (.spell(slots, _), .slots(put)):
-            return .spell(answer: slots.map { put[$0.index] ?? $0.char }.joined())
-        case let (.order(items, word), .order(ids)): return .order(word: word ?? "", items: ids.map { text($0, items) })
-        case let (.match(left, right), .pairs(pairs)):
-            return .match(pairs: left.compactMap { l in pairs.first { $0.left == l.id }.map { StoryEchoPuzzle.Pair(l.text, text($0.right, right)) } })
-        case let (.sorting(bins, items), .placement(put)):
-            return .sorting(items: items.compactMap { item in put[item.id].flatMap { bin in bins.firstIndex { $0.id == bin } }.map { StoryEchoPuzzle.Sorted(item.text, bin: $0) } })
-        default: return .other
+    /// `word`：排好以后服务器给的那个词。
+    static func answer(_ question: QZQuestion, _ answer: QZPayload?, word: String?) -> StoryAnswer {
+        func item(_ items: [QZItem], _ id: String) -> QZItem? { items.first { $0.id == id } }
+        let puzzle: StoryEchoPuzzle
+        switch (question.body, answer) {
+        case (.choice(let items), .pick(_, let id)?): puzzle = .choice(right: item(items, id)?.text)
+        case (.image(let items), .pick(_, let id)?): puzzle = .image(item(items, id)?.image)
+        case (.spell(let slots, _), .slots(let put)?): puzzle = .spell(answer: slots.map { put[$0.index] ?? $0.char }.joined())
+        case (.order(let items, let own), .order(let ids)?): puzzle = .order(word: word ?? own ?? "", items: ids.compactMap { item(items, $0)?.text })
+        case (.match(let left, let right), .pairs(let pairs)?):
+            puzzle = .match(pairs: left.compactMap { l in
+                pairs.first { $0.left == l.id }.flatMap { item(right, $0.right) }.map { StoryEchoPuzzle.Pair(l.text, $0.text) }
+            })
+        case (.sorting(let bins, let items), .placement(let put)?):
+            puzzle = .sorting(items: items.map { one in StoryEchoPuzzle.Sorted(one.text, bin: bins.firstIndex { $0.id == put[one.id] } ?? -1) })
+        default: puzzle = .other
         }
+        return StoryEchoAnswer.answer(puzzle, result: "")
     }
 }
+#endif

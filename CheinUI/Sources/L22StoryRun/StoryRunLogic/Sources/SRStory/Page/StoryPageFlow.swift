@@ -59,6 +59,7 @@ public enum StoryPageFlow {
 
     /// 挡在前面的：一站，或者路上那颗还没掷的骰子。骰子只挡结尾，不挡下一章。
     public static func hold(_ blocks: [StoryBlock], in run: StoryRunSnapshot, last: Bool) -> StoryHold? {
+        if run.phase == .start || run.phase == .points { return .die }
         if let stop = pendingStop(blocks, in: run) { return .stop(stop) }
         return last && run.rollable == .mid ? .die : nil
     }
