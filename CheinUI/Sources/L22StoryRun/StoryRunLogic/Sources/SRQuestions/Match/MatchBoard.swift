@@ -30,6 +30,8 @@ public struct QZMatchBoard: Equatable, Sendable {
     /// 全部合上以后：从最后那行往外漫的一圈，和整张往右挪回来的距离。
     public private(set) var finaleRow: Int?, sweep = 0.0, shift = 0.0
     public private(set) var isSettled = false, selected: Int?
+    /// 没做对就结束了：最后那对弹开以后停住，不再问，也碰不动。
+    public private(set) var isEnded = false
     private var dragging: Int?, start = (x: 0.0, y: 0.0), origin = (x: 0.0, y: 0.0), sheetV = 0.0, pushingSheet = false, touching = false, tapRow: Int?
     private var queue: [Int] = [], asking: Int?, unsent = false, idle = 0.0, shown = false, nudge: (strip: Int, until: Double)?
     private var split = false, finaleAt = 0.0, rang = false, autoRow: (strip: Int, row: Int, at: Double)?
@@ -74,7 +76,7 @@ public struct QZMatchBoard: Equatable, Sendable {
     }
 
     public mutating func down(x: Double, y: Double) {
-        guard finaleRow == nil, !touching else { return }
+        guard finaleRow == nil, !isEnded, !touching else { return }
         touching = true; pushingSheet = false; tapRow = nil; start = (x, y); idle = 0; nudge = nil
         let k = Int((y / layout.row).rounded(.down)), i = at(k)
         if x < layout.seam + 4, !(i.map { x > layout.seam + strips[$0].x - 12 } ?? false) { tapRow = k; return }
@@ -113,11 +115,11 @@ public struct QZMatchBoard: Equatable, Sendable {
 
     /// 点一下拿起，再点左边一行放过去。旁白也走这两步。
     public mutating func choose(strip i: Int) {
-        guard finaleRow == nil, strips.indices.contains(i), !strips[i].done, !locked(strips[i].slot) else { return }
+        guard finaleRow == nil, !isEnded, strips.indices.contains(i), !strips[i].done, !locked(strips[i].slot) else { return }
         selected = selected == i ? nil : i; idle = 0; nudge = nil; cues.append(.grab)
     }
     public mutating func choose(row k: Int) {
-        guard finaleRow == nil, let i = selected, rows.indices.contains(k), !locked(k) else { return }
+        guard finaleRow == nil, !isEnded, let i = selected, rows.indices.contains(k), !locked(k) else { return }
         detach(i); put(i, at: k); selected = nil; idle = 0
         autoRow = (i, k, time + (reduced ? 0.02 : 0.34))
     }
@@ -137,14 +139,24 @@ public struct QZMatchBoard: Equatable, Sendable {
     }
     public mutating func receive(_ verdict: QZVerdict) {
         guard let k = asking else { return }
-        asking = nil; unsent = false; rows[k].answer = verdict.outcome == .step || verdict.outcome == .right; ask()
+        asking = nil; unsent = false; rows[k].answer = verdict.outcome == .step || verdict.outcome == .right
+        if verdict.outcome == .ended { end() } else { ask() }
+    }
+    /// 没做对就结束：手里的、选着的、排着队的都放下，等正贴着的那对弹开。
+    public mutating func end() {
+        guard !isEnded, finaleRow == nil else { return }
+        isEnded = true; dragging = nil; touching = false; tapRow = nil; selected = nil; autoRow = nil; nudge = nil
+        for i in strips.indices { strips[i].moved = false }
+        for k in queue { loosen(k) }
+        queue = []
     }
     public mutating func setUnsent(_ on: Bool) { unsent = on }
     /// 服务器没收：松开，不算错。排着队的也一起松开。
     public mutating func release() {
-        for k in [asking].compactMap({ $0 }) + queue { rows[k].bond = .open; if let i = rows[k].strip { strips[i].vx += 60 }; rows[k].strip = nil }
+        for k in [asking].compactMap({ $0 }) + queue { loosen(k) }
         asking = nil; queue = []; unsent = false
     }
+    private mutating func loosen(_ k: Int) { rows[k].bond = .open; if let i = rows[k].strip { strips[i].vx += 60 }; rows[k].strip = nil }
 
     // MARK: 每一帧
 
@@ -241,6 +253,12 @@ public struct QZMatchBoard: Equatable, Sendable {
     }
 
     private mutating func finish() {
+        if isEnded {
+            // 都弹开、停稳了才算演完
+            guard time > (reduced ? 0 : 1.8), rows.allSatisfy({ $0.bond == .open || $0.bond == .right }) else { return }
+            isSettled = true; cues.append(.settled)
+            return
+        }
         guard finaleRow != nil else { return }
         let wait = reduced ? 0 : look == .survival || look == .cyber ? 0.7 : 1.1, t = time - finaleAt - wait
         guard t > 0 else { return }
@@ -252,7 +270,7 @@ public struct QZMatchBoard: Equatable, Sendable {
     /// 最上面还没贴上的那条自己往撕口挪一下。开场一次，之后五秒没动再来。
     private mutating func demonstrate(_ dt: Double) {
         if let n = nudge, time > n.until { nudge = nil }
-        guard !reduced, finaleRow == nil, !touching, selected == nil, asking == nil, autoRow == nil else { idle = 0; return }
+        guard !reduced, finaleRow == nil, !isEnded, !touching, selected == nil, asking == nil, autoRow == nil else { idle = 0; return }
         idle += dt
         if idle > (shown ? 5 : 2.2), let i = strips.indices.filter({ !strips[$0].done }).min(by: { strips[$0].slot < strips[$1].slot }) { nudge = (i, time + 0.38); idle = 0; shown = true }
     }

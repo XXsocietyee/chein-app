@@ -66,7 +66,18 @@ final class ImageTests: XCTestCase {
     func testReopening() { let b = board(confirmed: 2); XCTAssertEqual(b.stage, .settled); XCTAssertEqual(b.picked, 2); XCTAssertFalse(b.stroke.isEmpty) }
     func testDemoTakesTurnsAndNeverAnswers() {
         var b = board(); XCTAssertTrue(b.isDemonstrating); XCTAssertEqual(submits(run(&b, 5)), []); XCTAssertFalse(b.isDemonstrating); XCTAssertTrue(b.stroke.isEmpty); run(&b, 4.4); XCTAssertTrue(b.isDemonstrating, "五秒没动再来一次")
-        b.down(x: 5, y: 5); XCTAssertFalse(b.isDemonstrating); b.up(); var r = board(reduced: true); run(&r, 0.3); XCTAssertEqual(r.stroke.count, 66); run(&r, 3); XCTAssertTrue(r.stroke.isEmpty); run(&r, 9); XCTAssertFalse(r.isDemonstrating)
+        b.down(x: 5, y: 5); XCTAssertFalse(b.isDemonstrating); b.up(); var r = board(reduced: true); run(&r, 0.3); XCTAssertEqual(r.stroke.count, 66)
+        // 减弱动态：一直摆到手碰上；放开五秒没动，再摆下一张
+        let first = r.stroke; run(&r, 20); XCTAssertEqual(r.stroke, first); XCTAssertTrue(r.isDemonstrating)
+        r.down(x: 5, y: 5); XCTAssertFalse(r.isDemonstrating); r.up(); run(&r, 3); XCTAssertTrue(r.stroke.isEmpty); run(&r, 4); XCTAssertEqual(r.stroke.count, 66); XCTAssertNotEqual(r.stroke, first)
+    }
+    func testEndedBreaksThenStops() {
+        for look in Look.allCases { for reduced in [false, true] {
+            var b = board(look, reduced: reduced); let name = "\(look) \(reduced)"; circle(&b, 1); b.receive(QZVerdict(.ended)); let c = b.takeCues() + run(&b, 4)
+            XCTAssertEqual(c.filter { $0 == .refused }.count, 1, name); XCTAssertEqual(c.filter { $0 == .settled }.count, 1, name); XCTAssertFalse(c.contains(.right), name)
+            XCTAssertEqual(b.stage, .settled, name); XCTAssertEqual(b.won, 0, name); XCTAssertEqual(b.others, 1, name); XCTAssertGreaterThan(b.spoiled[1], 0, name); XCTAssertTrue(b.stroke.isEmpty, name)
+            XCTAssertEqual(submits(circle(&b, 2)), [], name + " 结束了不能再圈")
+        } }
     }
     func testOneOrNoPhotosDoesNotCrash() { for n in 0...1 { var b = board(ratios: Array(repeating: 1, count: n)); run(&b, 8); b.choose(0); XCTAssertEqual(b.isWaiting, n == 1) } }
 }

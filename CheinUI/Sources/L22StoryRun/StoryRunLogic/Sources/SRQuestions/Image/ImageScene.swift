@@ -67,6 +67,9 @@ public struct QZImageScene: Equatable, Sendable {
         values = v.map { Float($0) }
     }
 
+    /// 图还没下来时垫在下面的灰：底色往字色走一半不到。
+    public static func blank(_ skin: Skin) -> RGBA { skin.ground.mixed(skin.ink, 0.47) }
+
     /// 笔的颜色：主题强调色；和底色太近就换成金色。照 kind.js 的 pen。
     public static func pen(_ skin: Skin) -> RGBA {
         switch skin.look {
@@ -148,8 +151,10 @@ public struct QZImageStill: Equatable, Sendable {
 public enum QZImagePet {
     public static let cue = QZPetCue(right: ["你眼睛真尖。", "我也是看的这张！", "圈得真圆。"], rightAfterMiss: ["嗯，就是它。", "我就说再看看嘛。"],
                                      wrong: ["我也看花眼了。", "凑近点，再瞧瞧。", "我刚也盯着它看。"], waitRight: 0.64, waitWrong: 1.7)
-    public static func petSpot(_ layout: QZImageLayout) -> QZPetSpot {
+    /// 0.72 倍的宠物按图下面有 44 点空来摆；`screen` 是屏高，没有底部横条的小屏只有 20，少多少就再往下藏多少。
+    public static func petSpot(_ layout: QZImageLayout, screen: Double? = nil) -> QZPetSpot {
         let low = layout.photos.map { $0.y + $0.halfHeight }.max() ?? layout.bottom
-        return QZPetSpot(right: 8, bottom: 0, scale: 0.72, sink: 50 - min(50, max(0, (layout.bottom - low) / 0.72)))
+        let short = max(0, (44 - ((screen ?? layout.bottom + 44) - layout.bottom)) / 0.72)
+        return QZPetSpot(right: 8, bottom: 0, scale: 0.72, sink: 50 - min(50, max(0, (layout.bottom - low) / 0.72)) + short)
     }
 }

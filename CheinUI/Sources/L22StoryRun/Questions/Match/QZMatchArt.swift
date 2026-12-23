@@ -5,30 +5,25 @@ import SRCore
 import SRQuestions
 import SRSkins
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-private typealias QZMatchPlatformFont = UIFont
-#else
-import AppKit
-private typealias QZMatchPlatformFont = NSFont
-#endif
 
-/// 连线用的字：和外壳默认的一样，纸本用衬线。
+/// 连线用的字。纸本是文楷，只有一种粗细；另外三套是系统字。
 enum QZMatchFont {
     static func font(_ size: Double, _ look: Look) -> CTFont {
-        let plain = QZMatchPlatformFont.systemFont(ofSize: CGFloat(size), weight: .medium)
-        guard look == .paper, let serif = plain.fontDescriptor.withDesign(.serif) else { return plain as CTFont }
-        return CTFontCreateWithFontDescriptor(serif as CTFontDescriptor, CGFloat(size), nil)
+        // 网页写的是 500，画出来比系统的 .medium 粗（组长并排看的），上一档才接近
+        QZStoryFace.printed(look, size, .semibold)
     }
     static func line(_ text: String, _ font: CTFont) -> CTLine {
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
+            // 不说是简体，逗号句号会落到格子正中
+            NSAttributedString.Key(kCTLanguageAttributeName as String): "zh-Hans",
         ]
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
     }
-    /// 量字宽：一个字量一次，排版时要量几千回。
-    static func measure(_ look: Look) -> QZMatchLayout.Measure {
+    static func measure(_ look: Look) -> QZMatchLayout.Measure { QZMatchType.measure(natural: natural(look)) }
+    /// 字体自己的宽：一个字量一次，排版时要量几千回。
+    static func natural(_ look: Look) -> QZMatchLayout.Measure {
         var fonts: [Double: CTFont] = [:], widths: [Double: [Character: Double]] = [:]
         return { text, size in
             let font = fonts[size] ?? QZMatchFont.font(size, look)
@@ -50,7 +45,7 @@ struct QZMatchArt {
     let map: QZMatchMap, image: CGImage, layout: QZMatchLayout, look: Look, screen: Double
 
     /// 第一行的上沿不影响图，题面高度变了不用重画。
-    static func same(_ a: QZMatchLayout, _ b: QZMatchLayout) -> Bool { var c = a; c.top = b.top; return c == b }
+    static func same(_ a: QZMatchLayout, _ b: QZMatchLayout) -> Bool { var c = a; c.top = b.top; c.asked = b.asked; return c == b }
 
     @MainActor private static var recent: [QZMatchArt] = []
     @MainActor static func cached(_ layout: QZMatchLayout, _ look: Look, screen: Double) -> QZMatchArt? {
@@ -107,10 +102,12 @@ struct QZMatchArt {
             context.setShouldSmoothFonts(false)
             context.textMatrix = .identity
             context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
-            let font = QZMatchFont.font(size, look), tall = Double(height) / scale
+            let font = QZMatchFont.font(size, look), natural = QZMatchFont.natural(look), tall = Double(height) / scale
             for line in map.lines {
-                context.textPosition = CGPoint(x: line.x, y: tall - line.baseline)
-                CTLineDraw(QZMatchFont.line(line.text, font), context)
+                for run in QZMatchType.runs(line.text, size, natural: natural) {
+                    context.textPosition = CGPoint(x: line.x + run.x, y: tall - line.baseline)
+                    CTLineDraw(QZMatchFont.line(run.text, font), context)
+                }
             }
             return true
         }

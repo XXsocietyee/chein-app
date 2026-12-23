@@ -130,7 +130,7 @@ enum QZQuestionPet {
             let o = QZOrderView.petSpot(question: question, context: context, screen: height)
             return (QZPetSpot(right: o.right, bottom: o.bottom), o.isTight)
         case .match: return (QZMatchView.petSpot(question, context, height: height), false)
-        case .image: return (QZImageView.petSpot(question, context), false)
+        case .image: return (QZImageView.petSpot(question, context, height: height), false)
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
         case .sorting: return (QZSortingView.petSpot(question: question, context: context, screen: height), false)
         case .choice where context.look.choiceStyle == .dot:
