@@ -56,7 +56,7 @@ public struct QZKit: Equatable, Sendable {
             let pool = c["pool"].texts
             let slots = c["slots"].list.enumerated().map { i, s -> QZSlot in
                 let kind = QZSlot.Kind(rawValue: s["kind"].text ?? "") ?? .blank
-                return QZSlot(index: s["i"].whole ?? i, kind: kind, char: kind == .blank ? "" : s["ch"].text ?? "")
+                return QZSlot(index: s["i"].whole ?? i, kind: kind, char: kind == .blank ? "" : s["ch"].text ?? "", stub: kind == .blank ? Self.stub(s["stub"]) : nil)
             }
             guard c["inputMode"].text == "pool", !pool.isEmpty, slots.contains(where: \.isFillable), Set(slots.map(\.index)).count == slots.count else { return nil }
             body = .spell(slots: slots, pool: pool)
@@ -146,6 +146,17 @@ public struct QZKit: Equatable, Sendable {
     private static func rows(_ list: [JSONValue]) -> [QZItem] { list.map { QZItem(id: $0["id"].text ?? "", text: $0["label"].text ?? $0["t"].text ?? "") } }
     private static func isSound(_ items: [QZItem], _ least: Int) -> Bool {
         items.count >= least && !items.contains { $0.id.isEmpty } && Set(items.map(\.id)).count == items.count
+    }
+    /// 选字的残字：少一样、多一样、有不是数的，就当没有。
+    private static func stub(_ s: JSONValue) -> QZStub? {
+        func numbers(_ v: JSONValue) -> [Double]? {
+            guard case let .array(all) = v else { return nil }
+            let out: [Double] = all.compactMap { if case let .number(n) = $0 { n } else { nil } }
+            return out.count == all.count ? out : nil
+        }
+        guard case let .array(rings) = s["d"], let box = numbers(s["box"]), let o = numbers(s["o"]) else { return nil }
+        let d = rings.compactMap(numbers)
+        return d.count == rings.count ? QZStub(box: box, o: o, d: d) : nil
     }
     private static func step(_ s: JSONValue) -> QZStoryStep {
         QZStoryStep(id: s["id"].text ?? "", title: s["title"].text ?? "", text: s["body"].text ?? "", options: rows(s["options"].list), terminal: s["terminal"].flag == true)

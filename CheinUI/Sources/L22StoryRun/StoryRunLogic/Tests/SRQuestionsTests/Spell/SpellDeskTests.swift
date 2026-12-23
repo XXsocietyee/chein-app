@@ -39,7 +39,7 @@ final class SpellDeskTests: XCTestCase {
         for t in all.tube {
             var a = [Float](repeating: 0, count: all.side * all.side)
             for b in t.bars { for y in b[1]..<b[1] + b[3] { for x in b[0]..<b[0] + b[2] { a[y * all.side + x] = 1 } } }
-            let o = QZSpellTubes.tube(a, side: all.side)
+            let o = QZSpellTubes.tube(a, width: all.side, height: all.side)
             XCTAssertEqual(o.reduce(0.0) { $0 + Double($1) }, t.sum, accuracy: 0.5, t.char); XCTAssertEqual(o.filter { $0 > 0.12 }.count, t.on, t.char)
             for p in t.at { XCTAssertEqual(Double(o[Int(p[1]) * all.side + Int(p[0])]), p[2], accuracy: 0.001, t.char) }
         }

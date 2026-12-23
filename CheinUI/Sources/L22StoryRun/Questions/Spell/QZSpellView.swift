@@ -155,7 +155,7 @@ private struct QZSpellLive: View {
                 .animation(desk.reduced ? nil : .easeOut(duration: 0.2), value: waiting)
                 .offset(y: over && !desk.reduced ? 40 : 0)
                 .animation(desk.reduced ? nil : .timingCurve(0.4, 0, 0.8, 0.4, duration: 0.5), value: over)
-                if let hand = desk.hand { QZSpellHand(look: desk.look, ink: Color(skin.deep)).position(x: hand.x, y: hand.y) }
+                if let hand = desk.hand { QZSpellHand(look: desk.look, ink: Color(skin.deep)).opacity(desk.handShown).position(x: hand.x, y: hand.y) }
                 if let drag = desk.board.drag, layout.tiles.indices.contains(drag.tile) {
                     QZSpellTile(char: model.pool[drag.tile], side: layout.tiles[drag.tile].width, tint: tint, look: desk.look)
                         .shadow(color: .black.opacity(0.3), radius: 11, y: 10)
@@ -214,7 +214,7 @@ final class QZSpellModel {
         // 后台画的那一会儿里手可能又摆了字：照现在的摆法来
         guard var next = make(question, context) else { return }
         var now = art
-        let changed = now.plate.write(next.letters, QZSpellFace())
+        let changed = now.plate.write(next.letters, QZSpellFace(), joined: next.isJoined)
         if !changed.isEmpty, let image = QZSpellArt.picture(now.plate) { now.image = image }
         next.rewire(all(now.plate), plate: now.plate)
         self.pool = pool; self.art = now; layout = next.layout; desk = next; last = nil
@@ -267,8 +267,8 @@ final class QZSpellModel {
 
     /// 换了字：只重写那一格。
     private func redraw(_ next: inout QZSpellDesk) {
-        guard var now = art, now.plate.letters != next.letters else { return }
-        let fresh = now.plate.write(next.letters, QZSpellFace())
+        guard var now = art, now.plate.letters != next.letters || now.plate.isJoined != next.isJoined else { return }
+        let fresh = now.plate.write(next.letters, QZSpellFace(), joined: next.isJoined)
         next.rewire(fresh, plate: now.plate)
         if let image = QZSpellArt.picture(now.plate) { now.image = image }
         art = now
@@ -278,7 +278,7 @@ final class QZSpellModel {
     private func refresh() {
         guard let desk else { return }
         if isQuiet != desk.isQuiet { isQuiet = desk.isQuiet }
-        let settled = desk.board.stage == .settled
+        let settled = desk.isSettled
         if isSettled != settled { isSettled = settled }
         let next = desk.voices
         if voices != next { voices = next }
