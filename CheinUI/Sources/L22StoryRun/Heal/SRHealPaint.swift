@@ -14,12 +14,12 @@ struct SRHealPaint {
         path(shape.line.enumerated().map { i, q in let j = jitter(i); return CGPoint(x: q.x * s + j.0, y: q.y * s + j.1) }, closed: true)
     }
 
-    /// 整颗，飞回那一排时用；没满的那些只有边。
+    /// 整颗，飞回那一排时用；没满的那些只有边，用字的颜色，强光下也看得见。
     func icon(_ c: GraphicsContext, _ stat: DGStat, scale s: Double, full: Bool, alpha: Double = 1) {
         let shape = outline(SRFeelShape.make(stat), s), color = Self.tint(stat)
-        var c = c; c.opacity *= full ? alpha : alpha * 0.4
+        var c = c; c.opacity *= full ? alpha : alpha * 0.75
         if full { c.fill(shape, with: .color(color)) }
-        c.stroke(shape, with: .color(color), style: StrokeStyle(lineWidth: 1.5 * s, lineJoin: .round))
+        c.stroke(shape, with: .color(full ? color : ink), style: StrokeStyle(lineWidth: 1.5 * s, lineJoin: .round))
     }
 
     /// filled 0…1；shaken 刚挨了一下是 1，慢慢退到 0；t 是它自己的秒数。原点在图形中间。
@@ -28,7 +28,7 @@ struct SRHealPaint {
         switch look {
         case .stardust:   // 一粒粒落进去
             for i in stride(from: 0, to: shape.line.count, by: 2) {
-                var g = c; g.opacity *= 0.55 + 0.3 * sin(t * 2 + Double(i))
+                var g = c; g.opacity *= 0.75 + 0.2 * sin(t * 2 + Double(i))
                 g.fill(dot(shape.line[i].x * s, shape.line[i].y * s, 1.15), with: .color(ink))
             }
             let low = shape.grains.sorted { $0.y > $1.y }

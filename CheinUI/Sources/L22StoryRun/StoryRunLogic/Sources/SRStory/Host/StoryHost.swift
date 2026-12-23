@@ -50,6 +50,12 @@ public struct StoryHost: Equatable, Sendable {
         closed(run)
     }
 
+    /// 开局那一屏按了返回，骰子还在往回缩：故事先在底下站起来，缩完再 `back`。
+    public mutating func peek() {
+        guard stage == .opening else { return }
+        stage = .story; chapter = 0; hasRead = true; cover = .roll(.start)
+    }
+
     public mutating func gateOpened() { if stage == .gate { stage = .story } }
 
     /// 一章到底。返回 false：现在哪也去不了，留在原地。
@@ -63,7 +69,7 @@ public struct StoryHost: Equatable, Sendable {
         ask(run); heal(run)
         if cover != nil { return true }
         switch run.rollable {
-        case .start: stage = .opening; return true
+        case .start: cover = .roll(.start); return true
         case .end: cover = .roll(.end); return true
         case .mid: return findRoll(chapters)
         default: return false
@@ -81,7 +87,7 @@ public struct StoryHost: Equatable, Sendable {
     public mutating func openRoll(_ run: RunState?) {
         guard stage == .story, cover == nil else { return }
         isResting = false
-        if run?.phase == .start || run?.phase == .points { stage = .opening } else if run?.rollable == .mid { cover = .roll(.mid) } else { ask(run) }
+        if run?.phase == .start || run?.phase == .points { cover = .roll(.start) } else if run?.rollable == .mid { cover = .roll(.mid) } else { ask(run) }
     }
 
     /// 归零了先补满，再开题。

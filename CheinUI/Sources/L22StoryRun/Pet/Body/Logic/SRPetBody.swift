@@ -192,7 +192,7 @@ struct SRPetPuffs: Equatable, Sendable {
 }
 
 /// 从一处走到另一处。先提速，快到了慢下来，到了停。
-struct SRPetWalk: Equatable, Sendable {
+struct SRPetWalk: Sendable {
     private(set) var spot: DGGround
     private(set) var clip = DGPetClip.idle
     /// 侧着走和回头走的图只有朝左的，往右就翻过来。
@@ -211,10 +211,25 @@ struct SRPetWalk: Equatable, Sendable {
 
     mutating func go(to spot: DGGround, speed: Double) {
         guard spot.x.isFinite, spot.distance.isFinite, speed > 0 else { return }
+        slide = nil
         if target == nil { heldFor = 1 }
         target = spot; limit = min(40, speed); isHoming = false
     }
     mutating func jump(to spot: DGGround) { self = SRPetWalk(at: spot) }
+
+    /// 较量里换位置：越远越快地滑过去，不迈步，动作照旧。网页一帧挪 dt × quick × (1 + 还差多远)。
+    private(set) var slide: (to: DGGround, quick: Double)?
+    mutating func slide(to spot: DGGround, quick: Double) {
+        guard spot.x.isFinite, spot.distance.isFinite, quick > 0 else { return }
+        self = SRPetWalk(at: self.spot); slide = (spot, quick)
+    }
+    mutating func stepSlide(_ dt: Double) {
+        guard let s = slide, dt.isFinite, dt > 0 else { return }
+        let away = s.to.distance - spot.distance, side = s.to.x - spot.x, d = hypot(away, side)
+        if d <= 0.02 { slide = nil; return }
+        let move = min(d, min(dt, 0.05) * s.quick * (1 + d))
+        spot.distance += away / d * move; spot.x += side / d * move
+    }
 
     mutating func step(_ dt: Double) {
         guard dt.isFinite, dt > 0, target != nil else { return }
@@ -275,5 +290,23 @@ struct SRPetCache: Equatable, Sendable {
         let out = held
         self.pet = pet; held = []
         return out
+    }
+}
+
+/// 一句话在气泡里怎么断：放得下就一行；放不下先在「！？。」后面断；没有就别让末一行只剩一两个字。
+enum SRPetWords {
+    static func width(_ text: some StringProtocol) -> Double { text.unicodeScalars.reduce(0) { $0 + ($1.value > 0x2E7F || $1.value == 0x2026 ? 1 : 0.55) } }
+
+    /// room 是一行放得下几个字。
+    static func fold(_ text: String, room: Double) -> String {
+        let all = Array(text)
+        guard room >= 4, !text.contains("\n"), width(text) > room else { return text }
+        let ends = all.indices.dropLast().filter { "！？。…!?".contains(all[$0]) && !"！？。…!?」』”）".contains(all[$0 + 1]) }
+        func longer(_ i: Int) -> Double { max(width(String(all[...i])), width(String(all[(i + 1)...]))) }
+        if let i = ends.min(by: { longer($0) < longer($1) }), longer(i) <= room { return String(all[...i]) + "\n" + String(all[(i + 1)...]) }
+        guard width(text) <= room * 2, width(text) - room.rounded(.down) <= 2 else { return text }
+        let half = all.count / 2, near = all.indices.dropLast(2).filter { $0 >= 1 && longer($0) <= room && !"，。！？、：；…」』”）,.!?".contains(all[$0 + 1]) }
+        guard let i = near.min(by: { (all[$0] == "，" ? 0 : 4) + abs($0 + 1 - half) < (all[$1] == "，" ? 0 : 4) + abs($1 + 1 - half) }) else { return text }
+        return String(all[...i]) + "\n" + String(all[(i + 1)...])
     }
 }

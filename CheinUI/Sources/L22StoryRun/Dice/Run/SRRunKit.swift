@@ -16,6 +16,7 @@ import SwiftUI
         let dice = SRDieStage(look: look, palette: palette, camera: camera, luck: SRRunSetup.luck(kind: scene.kind, stats: scene.stats), rival: scene.need)
         // 宠物自己不报震动：等你扔的时候它隔两三秒蹦一下，网页那一下是不震的；该震的由导演和输赢报。
         let pet = SRPetController(pet: scene.pet, camera: camera, spot: SRDuelLayout.home(camera))
+        pet.player.cuts = true
         pet.wet = SRGroundTone.make(look: look, palette: palette).wet; pet.shade = SRPetPlace.shade(look)
         pet.tall = SRRunSetup.petTall(kind: scene.kind, camera: camera)
         pet.player.warm([.talk, .poke, .sniff, .walkf, .walk, .walkr, .cheer, .sad, .walkb, .walkq])
@@ -41,6 +42,7 @@ import SwiftUI
             // 路上那颗还要飞 0.42 秒才到字后面，到了故事里那颗才换样子。
             if isFlying, !director.clock.reduced { director.clock.after(SRRunLedger.flyBack, exact: true) { [weak self] in self?.land() } } else { land() }
         }
+        director.onBack = scene.onBack
         director.onGone = { [weak self] in
             self?.land()
             onGone()
