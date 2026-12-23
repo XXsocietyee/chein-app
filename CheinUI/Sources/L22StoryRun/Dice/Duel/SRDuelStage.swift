@@ -169,21 +169,25 @@ private struct SRDuelActions: View {
         } else if director.paper?.isMine == true {
             wide("收进背包") { director.keepClue() }
         } else if let deal = director.deal {
-            wide("出发", isBusy: director.isBusy) { if deal.isReady { director.setOff() } else { director.tap() } }
+            // 按下去马上没了；没交成再还回来。
+            if director.phase == .dealing, !director.isBusy {
+                wide("出发") { if deal.isReady { director.setOff() } else { director.tap() } }
+            } else {
+                SRDuelWaiting(isBusy: director.isBusy, color: director.ink.ink)
+            }
         } else {
             Color.clear.frame(height: 54).allowsHitTesting(false)
         }
     }
 
-    private func wide(_ title: String, isBusy: Bool = false, _ run: @escaping () -> Void) -> some View {
+    private func wide(_ title: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            SRDuelLabel(text: title, size: 17, weight: .semibold, isBusy: isBusy, color: director.ink.bg)
+            SRDuelLabel(text: title, size: 17, weight: .semibold, isBusy: false, color: director.ink.bg)
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .background(Capsule().fill(Color(duel: director.ink.ink)))
         }
         .buttonStyle(SRDuelPress())
-        .disabled(isBusy)
         .scaleEffect(pulse)
     }
 
@@ -191,6 +195,23 @@ private struct SRDuelActions: View {
     private var pulse: CGFloat {
         guard director.deal == nil, let t = director.hint else { return 1 }
         return CGFloat(1 + 0.03 * max(0, sin(t / SRDuelLayout.hintLength * 2 * .pi)))
+    }
+}
+
+/// 「出发」交出去以后空出来的那一格。平常一眨眼就过；网慢得看得出来了才亮三个点，免得像卡住。
+private struct SRDuelWaiting: View {
+    let isBusy: Bool, color: String
+    @State private var isLate = false
+
+    var body: some View {
+        SRDuelLabel(text: "出发", size: 17, weight: .semibold, isBusy: true, color: color)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .opacity(isBusy && isLate ? 1 : 0)
+            .allowsHitTesting(false)
+            .task {
+                try? await Task.sleep(for: .milliseconds(600))
+                if !Task.isCancelled { isLate = true }
+            }
     }
 }
 

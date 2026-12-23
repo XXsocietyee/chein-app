@@ -18,7 +18,7 @@ final class SRPetPlaceTests: XCTestCase {
         body.hop(3); for _ in 0..<15 { body.step(1 / 60) }
         let high = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: body, shape: .of(.peng))
         XCTAssertLessThan(high.head.y, low.head.y); XCTAssertLessThan(high.cell.y, low.cell.y)
-        XCTAssertEqual(high.ground.y, low.ground.y); XCTAssertLessThan(high.shadow.width, low.shadow.width); XCTAssertLessThan(high.shadowAlpha, low.shadowAlpha)
+        XCTAssertEqual(high.ground.y, low.ground.y); XCTAssertLessThan(high.shadow.width, low.shadow.width); XCTAssertEqual(high.shadowAlpha, 0.55); XCTAssertEqual(low.shadowAlpha, 0.55)   // 网页只收小，不变淡
     }
     func testBubbleStaysOnScreen() {
         for screen in [375.0, 390, 440] { for x in stride(from: -80.0, through: 520, by: 20) { for w in [60.0, 150, 270] {
@@ -39,5 +39,15 @@ final class SRPetPlaceTests: XCTestCase {
         var v = SRPetVisit(); XCTAssertTrue(v.isSettled(now: 0))
         v.solved(firstTry: true, now: 0); XCTAssertFalse(v.isSettled(now: 2)); XCTAssertTrue(v.isSettled(now: 5)); XCTAssertTrue(v.pose(now: 5).isIn)
         v.missed(livesLeft: 3, hasHint: true, now: 10); XCTAssertFalse(v.isSettled(now: 10.2)); XCTAssertFalse(v.isSettled(now: 12)); XCTAssertTrue(v.isSettled(now: 14)); XCTAssertFalse(v.pose(now: 14).isIn)
+    }
+    /// 头顶那张纸：五只都露在自己的头顶上，下沿插进毛里；荡过去反着歪。
+    func testPaperSitsBehindEachHead() {
+        for pet in DGPet.allCases {
+            let shape = SRPetShape.of(pet), body = SRPetBody(), high = SRPetPlace.paperHeight(shape: shape, body: body)
+            for half in [0.13, 0.17] { XCTAssertGreaterThan(high + half, shape.tall); XCTAssertLessThan(high - half, shape.tall) }
+        }
+        XCTAssertEqual(SRPetPlace.paperHeight(shape: .of(.peng), body: SRPetBody()), 0.985, accuracy: 1e-9)
+        XCTAssertEqual(SRPetPlace.paperTilt(body: SRPetBody(), time: 0), 0)
+        XCTAssertEqual(SRPetPlace.shade(.paper), "#4a3110"); XCTAssertEqual(SRPetPlace.shade(.survival), "#2c4664")
     }
 }

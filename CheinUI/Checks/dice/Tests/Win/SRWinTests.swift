@@ -113,4 +113,35 @@ final class SRWinTests: XCTestCase {
             XCTAssertEqual(SRWinPetCue.make(plan: plan, kind: .mid, distance: 14).map(\.clip), [tier.passed ? .sad : .cheer])
         }
     }
+
+    /// 一格图里的位置：站直的时候脚在底边上面一点，歪、压、跳、翻都跟着。
+    func testPetPose() {
+        let camera = DGCamera(width: 390, height: 844), spot = DGGround(distance: 28, x: -2.5)
+        for pet in DGPet.allCases {
+            let shape = SRPetShape.of(pet), place = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: SRPetBody(), shape: shape), pose = SRWinPetPose.make(place: place, tall: 11, scale: camera.scale(at: 28), flipped: false)
+            XCTAssertEqual(pose.height, 11 * 508 / 330, accuracy: 1e-6); XCTAssertEqual(pose.width, 11 * 480 / 330, accuracy: 1e-6); XCTAssertEqual(pose.lift, 0, accuracy: 1e-6)
+            let foot = pose.at(dx: 0, up: 0)
+            XCTAssertEqual(foot.u, 0.5, accuracy: 1e-6); XCTAssertEqual(foot.v, 38.0 / 508, accuracy: 1e-6)
+            // 图没到时顶上去的那个：在格子里，宽窄高矮各不相同。
+            let stand = SRWinPetPose.stand(shape)
+            XCTAssertTrue(stand.allSatisfy { $0.u - $0.ru > 0 && $0.u + $0.ru < 1 && $0.v - $0.rv > 0 && $0.v + $0.rv < 1 }, "\(pet)")
+        }
+        XCTAssertEqual(Set(DGPet.allCases.map { SRWinPetPose.stand(.of($0))[0].ru }).count, 5)
+        var pose = SRWinPetPose(width: 16, height: 17, tall: 11)
+        let right = pose.at(dx: 4, up: 3).u
+        pose.flipped = true; XCTAssertEqual(pose.at(dx: 4, up: 3).u, 1 - right, accuracy: 1e-9)
+        pose.flipped = false; pose.lift = 2; XCTAssertEqual(pose.at(dx: 0, up: 2).v, 38.0 / 508, accuracy: 1e-9, "跳起来，影子也离开脚下")
+        pose.lift = 0; pose.scaleY = 0.5; XCTAssertEqual(pose.at(dx: 0, up: 3).v, SRWinPetPose(width: 16, height: 17, tall: 11).at(dx: 0, up: 6).v, accuracy: 1e-9)
+        pose.scaleY = 1; pose.tilt = 0.3; XCTAssertLessThan(pose.at(dx: 0, up: 10).u, 0.5, "头往右歪，正中间对着的就是图的左边")
+    }
+
+    /// 宠物那几下震动和网页在同一处；欢呼那一跳不震。
+    func testPetCueBuzz() {
+        each { tier, kind, total, _, elapsed, reroll, plan in
+            let cues = SRWinPetCue.make(plan: plan, kind: kind, distance: 14), felt = cues.compactMap(\.buzz)
+            if tier.passed { XCTAssertEqual(felt.first, .startle); XCTAssertEqual(felt.contains(.petPoke), cues.contains { $0.clip == .poke }) }
+            else { XCTAssertEqual(felt, kind == .end && !reroll ? [.giveWarm] : [], "\(tier) \(kind) \(total) \(elapsed)") }
+            XCTAssertTrue(cues.filter { $0.hop > 0 }.allSatisfy { $0.buzz == nil })
+        }
+    }
 }

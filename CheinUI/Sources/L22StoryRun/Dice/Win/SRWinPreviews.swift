@@ -15,7 +15,7 @@ private struct SRWinBench: View {
             win = SRWinStage(look: look, palette: palette, camera: camera)
             dice = SRDieStage(look: look, palette: palette, camera: camera, luck: luck, rival: need)
             self.pet = SRPetController(pet: pet, camera: camera, spot: DGGround(distance: camera.distance(atScreenY: camera.line(0.4)), x: -2.5))
-            win.die = dice.player; win.rival = dice.rival; win.pet = self.pet
+            win.die = dice.player; win.rival = dice.rival; win.pet = self.pet; win.turnsPet = false
         }
     }
 
@@ -129,5 +129,9 @@ private struct SRWinPlainBench: View {
 #Preview("纸本-红-从头演") { SRWinBench(look: .paper, palette: .red, tier: .lucky, kind: .mid, luck: 5, pet: .douya) }
 #Preview("末世-蓝-从头演") { SRWinBench(look: .survival, palette: .blue, tier: .crit, kind: .end, pet: .mashu) }
 #Preview("城市-默认-从头演输") { SRWinBench(look: .cyber, palette: .standard, tier: .near, kind: .end, pet: .mian) }
+#Preview("星尘-黄-豆芽的影子") { SRWinBench(look: .stardust, palette: .yellow, tier: .win, kind: .mid, freeze: 0.9, pet: .douya) }
+#Preview("纸本-白-咕嘟的影子") { SRWinBench(look: .paper, palette: .white, tier: .win, kind: .mid, freeze: 0.9, pet: .gudu) }
+#Preview("末世-蓝-麻薯的影子") { SRWinBench(look: .survival, palette: .blue, tier: .win, kind: .mid, freeze: 0.9, pet: .mashu) }
+#Preview("城市-默认-绵绵的影子") { SRWinBench(look: .cyber, palette: .standard, tier: .win, kind: .mid, freeze: 0.9, pet: .mian) }
 #Preview("纸本-白-没有 Metal") { SRWinPlainBench() }
 #endif

@@ -10,10 +10,11 @@ private extension SRDuelVerdictInput {
 @MainActor final class SRRunVerdict: SRDuelVerdict {
     let win: SRWinStage
     private weak var rival: SRDieRivalController?
+    private weak var dice: SRDieStage?
     private var isOut = false, asksAgain = false
 
     init(win: SRWinStage, dice: SRDieStage, pet: any DGPetHandle, feel: (any DGFeelSink)?) {
-        self.win = win; rival = dice.rival
+        self.win = win; self.dice = dice; rival = dice.rival
         win.die = dice.player; win.rival = dice.rival; win.pet = pet; win.feel = feel
     }
 
@@ -21,7 +22,26 @@ private extension SRDuelVerdictInput {
         relight()
         win.reduced = input.reduced
         isOut = input.receipt.passed; asksAgain = input.asksAgain
+        let push = pushOver(input)
         await win.play(receipt: input.receipt, need: input.need, kind: input.kind, elapsed: input.elapsed, canReroll: input.asksAgain)
+        push?.cancel()
+    }
+
+    /// 结尾输了，宠物走过来的同时把自己那颗推到你旁边。什么时候走，照输赢那一层的同一张时间表。
+    private func pushOver(_ input: SRDuelVerdictInput) -> Task<Void, Never>? {
+        guard input.kind == .end, !input.receipt.passed, let dice, let rival, let pet = win.pet else { return nil }
+        let plan = SRWinPlan.make(tier: .of(receipt: input.receipt, need: input.need), kind: .end, total: input.receipt.total, need: input.need, elapsed: input.elapsed,
+                                  canReroll: input.asksAgain, reduced: input.reduced, leaped: false)
+        guard let at = SRWinPetCue.make(plan: plan, kind: .end, distance: 0).first(where: \.walksOver)?.at else { return nil }
+        let isRight = rival.spot.x > pet.spot.x
+        return Task { [weak dice, weak rival] in
+            try? await Task.sleep(for: .seconds(at))
+            guard !Task.isCancelled, let dice, let rival else { return }
+            let mine = dice.player.onScreen, radius = SRDieGeometry.radius
+            let die = SRDuelLayout.ground(x: mine.x, y: mine.y, height: SRDieGeometry.inner * radius, camera: dice.camera)
+            guard let to = SRDuelLayout.pushed(rival: rival.spot, rivalRadius: rival.motion.radius, isRight: isRight, die: die, dieRadius: radius, camera: dice.camera) else { return }
+            rival.slide(to: to, seconds: SRDuelLayout.pushTime)
+        }
     }
 
     /// 点一下往下走。光还没放开的时候不收，由输赢那一层自己把关。

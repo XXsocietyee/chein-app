@@ -26,5 +26,7 @@ struct SRPetFlight: Equatable, Sendable {
     }
     /// 落下来演什么：从高处砸在跟前是摔疼了，落得远是飞出去了，别的是站稳了。
     static func landing(peak: Double, fromHome: Double) -> SRPetTopic { fromHome > 5 ? .fly : peak > 6 ? .drop : .land }
+    /// 离家多远才算要自己走回来。网页一落地就走，不等那一下演完。
+    static let strays = 1.6
     static func show(_ topic: SRPetTopic) -> (clip: DGPetClip, seconds: Double) { topic == .drop ? (.sad, 1.1) : (.poke, 0.9) }
 }
