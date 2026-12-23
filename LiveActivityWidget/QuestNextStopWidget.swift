@@ -112,20 +112,29 @@ struct QuestNextStopSmall: View {
     let snapshot: QuestNextStopSnapshot?
     var body: some View {
         if let snapshot {
-            VStack(alignment: .leading, spacing: 4) {
-                QuestNextStopHeading(snapshot: snapshot)
-                Text("widget.nextStop.label").font(.caption2).foregroundStyle(.secondary)
-                Text(verbatim: snapshot.stopName)
-                    .font(.headline)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                QuestNextStopProgress(snapshot: snapshot)
+            // ui-3 12-23: two lines of stop name where they fit, else one (three did not fit 116 pt; two do not fit
+            // 116 pt at xLarge: 128 → 104 pt).
+            ViewThatFits(in: .vertical) {
+                content(snapshot, nameLines: 2)
+                content(snapshot, nameLines: 1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             QuestPassportEntry()
         }
+    }
+
+    private func content(_ snapshot: QuestNextStopSnapshot, nameLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            QuestNextStopHeading(snapshot: snapshot)
+            Text("widget.nextStop.label").font(.caption2).foregroundStyle(.secondary)
+            Text(verbatim: snapshot.stopName)
+                .font(.headline)
+                .lineLimit(nameLines)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            QuestNextStopProgress(snapshot: snapshot)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -160,7 +169,8 @@ struct QuestPassportEntry: View {
                 .accessibilityHidden(true)
             Spacer(minLength: 0)
             Text("widget.passport.title").font(.headline).lineLimit(2)
-            Text("widget.passport.subtitle").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text("widget.passport.subtitle").font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

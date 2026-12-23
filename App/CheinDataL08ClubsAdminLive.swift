@@ -9,6 +9,8 @@ final class L08AdminLiveState {
     var roleSeeds: [Int: [String: ClubGovernanceValue]] = [:]
     /// The notice the last preview reviewed; `notifySend` confirms exactly this review.
     var notifyReview: ClubGovernanceReview?
+    /// The notice whose send had no clear answer, exactly as sent (its `requestId`), for 查看结果.
+    var notifyUnconfirmed: ClubGovernanceCommand?
     /// One badge flow per club, rebuilt when the app's badge host (approval / session / configuration) changes.
     var badgeFlows: [Int: ClubBadgeManagementFlow] = [:]
     var badgeHostIDs: [Int: String] = [:]
@@ -195,6 +197,7 @@ extension L08ClubsLive {
             return .ready(recipients: ClubOpsNotifyPresentation.previewCount(review.snapshot.value))
         } catch let failure as ClubGovernanceFailure {
             if failure == .signedOut { return .signedOut }
+            if failure == .outcomeLocked { return .unconfirmed }
             return .failed(message: failure.message)
         } catch {
             return .failed(message: nil)
@@ -242,9 +245,14 @@ extension L08ClubsLive {
             if let campaign = Self.campaign(receipt) { return .sent(campaign) }
             return .sentUnread
         } catch let failure as ClubGovernanceFailure {
+            // A 409 can come after the campaign was created: the notice stays locked, so it is not confirmed.
+            let result: L08NotifySendResult
+            if case .conflict = failure { result = .unknown(message: nil) } else { result = Self.sendFailure(failure, dispatched: false) }
             // Failures before the write (stale review, preflight) are not sent; the coordinator locks an unknown write.
-            return Self.sendFailure(failure, dispatched: false)
+            if case .unknown = result { adminState.notifyUnconfirmed = command }
+            return result
         } catch {
+            adminState.notifyUnconfirmed = command
             return .unknown(message: nil)
         }
     }
@@ -288,6 +296,39 @@ extension L08ClubsLive {
         } catch {
             return dispatched ? .unknown(message: nil) : .notSent(message: nil)
         }
+    }
+
+    func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifyCheck {
+        guard let session, session.account != nil, let club = Self.positive(clubID) else { return .noResult }
+        let activity: Int? = Self.positive(activityID)
+        // The notice this page sent, with its requestId; after a restart the form's text (another requestId).
+        let kept: ClubGovernanceCommand? = adminState.notifyUnconfirmed.flatMap { (command: ClubGovernanceCommand) -> ClubGovernanceCommand? in
+            command.scope.clubID == club && command.scope.activityID == activity ? command : nil
+        }
+        guard let command = kept ?? notifyCommand(club: club, activity: activity, audience: audience, title: title, content: content) else {
+            return .noResult
+        }
+        // The lock goes by club and event: the coordinator sends its stored notice, not this form's text.
+        let coordinator = session.clubGovernanceCoordinator
+        let settlement: ClubGovernanceSettlement = await coordinator.settleUnconfirmed(command)
+        if case .applied = settlement { adminState.notifyUnconfirmed = nil }
+        return Self.notifyCheck(settlement, receipt: coordinator.settledReceipt)
+    }
+
+    /// 查看结果's answer: this form's notice (same requestId) is painted; an earlier one is only named.
+    static func notifyCheck(_ settlement: ClubGovernanceSettlement, receipt: ClubGovernanceValue?) -> L08NotifyCheck {
+        guard case .applied(let own) = settlement else { return .noResult }
+        guard own else { return .earlierSent }
+        if let receipt, let campaign = campaign(receipt) { return .sent(.sent(campaign)) }
+        return .sent(.sentUnread)
+    }
+
+    func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool {
+        guard let session, let club = Self.positive(clubID), let campaign = Self.positive(campaignID) else { return false }
+        let scope = ClubGovernanceScope(clubID: club, activityID: Self.positive(activityID), campaignID: campaign)
+        guard let command: ClubGovernanceCommand = try? ClubGovernanceFormDraft(operation: .retryNotification, scope: scope).command() else { return false }
+        let settlement: ClubGovernanceSettlement = await session.clubGovernanceCoordinator.settleUnconfirmed(command)
+        return settlement != .unknown
     }
 
     // MARK: club-badges

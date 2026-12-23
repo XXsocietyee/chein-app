@@ -5,8 +5,9 @@ import Foundation
 ///
 /// 1. Things that happened to the player use the phone's zone (`player`): messages, posts and replies, walks, runs,
 ///    check-ins, stamps, visits, notifications, orders (when one was placed or paid, and until when it must be paid).
-/// 2. Events and sessions use the zone of their place (`place(_:)`): the zone id the server sends for the item, else
-///    Beijing.
+/// 2. Events and sessions use the zone of their place (`place(_:)`): the zone id the server sends for the item (also
+///    when it is Asia/Shanghai), else the phone's zone. The moment itself does not change: a UTC value when the server
+///    sends one, else its text read as Beijing time (rule 4).
 /// 3. A server day without a time of day, money statements (wallet months, income, invoices, settlements) and a day
 ///    the server counts (daily check-in, streak, season day) keep Beijing (`beijing`).
 /// 4. Reading a server text without a zone keeps Beijing: that is how the server writes it. Only showing it, and
@@ -23,10 +24,11 @@ public enum CheinZone {
     /// Rules 3 and 4: Beijing time, the zone of server texts that carry none, of server days and of money statements.
     public static var beijing: TimeZone { TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)! }
 
-    /// Rule 2: the zone of an event's place from the zone id the server sent; Beijing when it sent none or an unknown one.
-    public static func place(_ identifier: String?) -> TimeZone {
+    /// Rule 2: the zone an event is shown in: the zone id the server sent when it is a valid one, else `phone` (the
+    /// phone's zone; tests pass one).
+    public static func place(_ identifier: String?, phone: TimeZone = player) -> TimeZone {
         let text = identifier?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return text.isEmpty ? beijing : (TimeZone(identifier: text) ?? beijing)
+        return text.isEmpty ? phone : (TimeZone(identifier: text) ?? phone)
     }
 
     /// A Gregorian calendar in `zone`, for days, months, today and yesterday.

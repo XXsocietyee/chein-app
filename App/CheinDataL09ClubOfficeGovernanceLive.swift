@@ -74,8 +74,43 @@ extension L09ClubOfficeLive: L09GovernanceData {
     func l09GovernanceSend(_ write: L09GovernanceWrite, clubID: Int) async -> L09GovernanceWriteResult {
         guard let session else { return .failed(message: "") }
         let coordinator: ClubGovernanceCoordinator = session.clubGovernanceCoordinator
+        let command: ClubGovernanceCommand
+        do {
+            command = try Self.l09GovernanceCommand(write, clubID: clubID, requestID: UUID().uuidString)
+        } catch {
+            return .failed(message: "")
+        }
+        guard coordinator.canDispatch(command) else { return .unavailable }
+        // Ban, unban and appeal: no clear answer is 未确认 until 查看结果 reads the result.
+        let checkable: Bool = [.ban, .unban, .appeal].contains(command.operation)
+        do {
+            let review: ClubGovernanceReview = try await coordinator.prepare(command)
+            _ = try await coordinator.confirm(review)
+            return .done
+        } catch {
+            if error is URLError { return .failed(message: "") }
+            if let failure = error as? ClubGovernanceFailure {
+                if failure == .notConfigured { return .unavailable }
+                if checkable, failure == .outcomeLocked { return .unconfirmed }
+                if checkable, case .unknown = failure { return .unconfirmed }
+                return .failed(message: failure.message ?? "")
+            }
+            return .failed(message: "")
+        }
+    }
+
+    func l09GovernanceCheck(_ write: L09GovernanceWrite, clubID: Int) async -> Bool {
+        guard let session else { return false }
+        // The lock and the read go by the target, not by the request id.
+        guard let command: ClubGovernanceCommand = try? Self.l09GovernanceCommand(write, clubID: clubID, requestID: UUID().uuidString),
+              [.ban, .unban, .appeal].contains(command.operation) else { return false }
+        let settlement: ClubGovernanceSettlement = await session.clubGovernanceCoordinator.settleUnconfirmed(command)
+        return settlement != .unknown
+    }
+
+    private static func l09GovernanceCommand(_ write: L09GovernanceWrite, clubID: Int, requestID raw: String) throws -> ClubGovernanceCommand {
         let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID)
-        let requestID: ClubGovernanceValue = .string(UUID().uuidString)
+        let requestID: ClubGovernanceValue = .string(raw)
         let operation: ClubGovernanceMutation
         let values: [String: ClubGovernanceValue]
         switch write {
@@ -97,25 +132,7 @@ extension L09ClubOfficeLive: L09GovernanceData {
             operation = .appeal
             values = ["reason": .string(reason), "requestId": requestID]
         }
-        let command: ClubGovernanceCommand
-        do {
-            command = try ClubGovernanceCommand(operation: operation, scope: scope, values: values)
-        } catch {
-            return .failed(message: "")
-        }
-        guard coordinator.canDispatch(command) else { return .unavailable }
-        do {
-            let review: ClubGovernanceReview = try await coordinator.prepare(command)
-            _ = try await coordinator.confirm(review)
-            return .done
-        } catch {
-            if error is URLError { return .failed(message: "") }
-            if let failure = error as? ClubGovernanceFailure {
-                if failure == .notConfigured { return .unavailable }
-                return .failed(message: failure.message ?? "")
-            }
-            return .failed(message: "")
-        }
+        return try ClubGovernanceCommand(operation: operation, scope: scope, values: values)
     }
 
     // MARK: mapping

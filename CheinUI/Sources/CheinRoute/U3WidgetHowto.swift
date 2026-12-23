@@ -1,20 +1,20 @@
 import CheinDesign
-import CheinRoute
 import SwiftUI
 
 // MARK: - 添加小组件 (widget-howto) · u3b 12-22
 //
 // Hand-off: handoff/u3b/widget-howto.md + .html (branch proto/u3-spec-1222); prototype:
-// proto/pages/zzzzzz-u3/widget-howto.js. It replaces the in-app widget gallery (`widgets-gallery`): Apple asks apps not
-// to copy their widgets inside the app, so there are no phone previews any more, only how to add the real widget.
+// proto/pages/zzzzzz-u3/widget-howto.js. The sheet shows no phone previews, only how to add the real widget; the
+// previews of the widgets that ship are on 小组件 (`widgets-gallery`), whose capsule opens this sheet.
 //
-// A system sheet presented from 设置 (row 添加小组件, owned by the settings lead: see the PR's Shared entries).
+// A system sheet presented from 设置 and from the 添加小组件 capsule of 小组件 (U3WidgetsGallery.swift).
 // ✕ at the leading edge (.cancellationAction) · 添加小组件 · three steps, each one line, one grey line and one small
 // picture · 知道了. Medium detent, large on drag; the steps scroll at large text sizes while 知道了 stays pinned.
 // Motion: the small icons of step 1 jiggle; under Reduce Motion they stand still. No sound.
 //
-// It lives in L15Account (not L01Frame, which owned the gallery) because 设置 presents it and L15Account cannot import
-// L01Frame. Nothing here reads data: the sheet is the same for every account and state.
+// It lives in CheinRoute (u3 12-22, was L15Account) because two lanes present it: 设置 (L15Account) and the widget
+// gallery 小组件 (`widgets-gallery`, L01Frame), and neither lane can import the other. Nothing here reads data: the
+// sheet is the same for every account and state.
 
 extension View {
     /// Presents 添加小组件 as a system sheet. 设置 owns the row and the flag.

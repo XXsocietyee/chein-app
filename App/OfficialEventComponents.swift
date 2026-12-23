@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 enum OfficialScreenIssue {
@@ -348,16 +349,16 @@ struct OfficialEventTimeValue: View {
         case .text(let text): Text(verbatim: text)
         case .milliseconds:
             if let date = value?.displayDate {
-                // KG-10: MP official-detail formats with chinaParts (UTC+8), never the phone's zone.
-                Text(date, format: Self.beijingStyle)
+                // The event carries no zone of its own: shown in the phone's zone (`CheinZone.place`).
+                Text(date, format: Self.eventStyle)
             } else { Text("official.notAnnounced") }
         case nil: Text("official.notAnnounced")
         }
     }
-    /// Asia/Shanghai wall time, same fields as before; the locale still comes from the environment.
-    static var beijingStyle: Date.FormatStyle {
+    /// The event's start or end in the phone's zone, same fields as before; the locale still comes from the environment.
+    static var eventStyle: Date.FormatStyle {
         var style = Date.FormatStyle.dateTime.year().month().day().hour().minute()
-        style.timeZone = BeijingServerTime.beijing
+        style.timeZone = CheinZone.fixed(CheinZone.place(nil))
         return style
     }
 }

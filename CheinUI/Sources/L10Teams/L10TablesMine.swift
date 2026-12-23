@@ -53,7 +53,10 @@ struct L10TablesLeader: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { sheet = .safety } label: { Label(CheinCopy(zh: "安全提示", en: "Safety").text(lang), systemImage: "lock") }
-                        Button { router.to("report", params: teamParams) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
+                        // Live: hidden until the report page takes a team (it reads only `memberID`).
+                        if sample {
+                            Button { router.to("report", params: teamParams) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
+                        }
                         if sample || leaderData != nil {
                             Button(role: .destructive) { disbandAsked = true } label: {
                                 Label(L10TablesWords.disband.text(lang), systemImage: "person.3.sequence")
@@ -416,7 +419,10 @@ struct L10TablesEnded: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button { safety = true } label: { Label(CheinCopy(zh: "安全提示", en: "Safety").text(lang), systemImage: "lock") }
-                    Button { router.to("report", params: teamID.map { ["teamId": String($0)] } ?? [:]) } label: { Label(CheinCopy(zh: "举报队友", en: "Report a teammate").text(lang), systemImage: "exclamationmark.bubble") }
+                    // Live: hidden until the report page takes a team (it reads only `memberID`).
+                    if sample {
+                        Button { router.to("report", params: teamID.map { ["teamId": String($0)] } ?? [:]) } label: { Label(CheinCopy(zh: "举报队友", en: "Report a teammate").text(lang), systemImage: "exclamationmark.bubble") }
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                 }

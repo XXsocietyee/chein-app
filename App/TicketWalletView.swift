@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Retain the reader in the session host. Host must observe session changes and use .id(reader.scope).
@@ -852,12 +853,13 @@ extension TicketWalletTicket {
         case nil: return nil
         }
     }
-    /// MP signup `sessionLine`: start (`yyyy-MM-dd HH:mm`, Beijing) in the app's language, then the place:
+    /// MP signup `sessionLine`: start (`yyyy-MM-dd HH:mm`, read as Beijing time, shown in the phone's zone,
+    /// `CheinZone.place`) in the app's language, then the place:
     /// 「12月5日 19:30 · 地点」/ "Dec 5, 7:30 PM · Place" (`LocaleDisplay.monthDayTime`, not the system region).
     /// Nil for route tickets, upcoming tickets and sessions without a start time.
     func walletSessionLine(locale: Locale) -> String? {
         guard let start = walletSessionStart else { return nil }
-        let when = LocaleDisplay.monthDayTime(start, locale: locale, timeZone: TimeZone(identifier: "Asia/Shanghai") ?? .current)
+        let when = LocaleDisplay.monthDayTime(start, locale: locale, timeZone: CheinZone.fixed(CheinZone.place(nil)))
         guard let place = addressName?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return when }
         return when + " · " + place
     }

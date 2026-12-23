@@ -82,15 +82,15 @@ public struct L08CalendarRow: Sendable, Equatable, Identifiable {
     /// Nil when the server sent no readable start.
     public let start: Date?
     public let end: Date?
-    /// The event's IANA zone, `Asia/Shanghai` when the server sent none.
-    public let timeZoneID: String
+    /// The event's IANA zone as the server sent it, nil when it sent none.
+    public let timeZoneID: String?
     public let placeName: String
     public let mine: L08RsvpChoice?
     public let cancelled: Bool
     /// Past rows only.
     public let photoCount: Int?
 
-    public init(id: Int, title: String, clubName: String, start: Date?, end: Date?, timeZoneID: String, placeName: String,
+    public init(id: Int, title: String, clubName: String, start: Date?, end: Date?, timeZoneID: String?, placeName: String,
                 mine: L08RsvpChoice?, cancelled: Bool, photoCount: Int?) {
         self.id = id
         self.title = title
@@ -102,6 +102,11 @@ public struct L08CalendarRow: Sendable, Equatable, Identifiable {
         self.mine = mine
         self.cancelled = cancelled
         self.photoCount = photoCount
+    }
+
+    /// The zone the row is shown in: the event's, else the phone's (`CheinZone.place`).
+    public func zone(phone: TimeZone = CheinZone.player) -> TimeZone {
+        CheinZone.place(timeZoneID, phone: phone)
     }
 }
 

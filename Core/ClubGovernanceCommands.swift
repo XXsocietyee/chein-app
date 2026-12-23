@@ -103,6 +103,8 @@ public struct ClubGovernanceCommand: Equatable {
         case .saveCustomer: scopeKeys = ["clubId", "memberId"]; requiredKeys = ["tags", "remark", "requestId"]
         case .createSeries, .updateSeries:
             scopeKeys = ["clubId", "topicId"]; requiredKeys = ["recurrenceType", "startDate", "startTime", "occurrenceCount", "customDates", "capacity", "defaultLeadMemberId", "waitlistEnabled", "offerMinutes"] + (operation == .createSeries ? ["requestId"] : ["expectedVersion"])
+            // `timezone` (IANA) only while the server's `clubEventTimezone` switch is on; without it the server reads China time.
+            optionalKeys = ["timezone"]
         case .cancelOccurrence: scopeKeys = ["clubId", "activityId"]; requiredKeys = ["reason", "requestId"]
         case .correctAttendance: scopeKeys = ["clubId", "activityId", "memberId"]; requiredKeys = ["arrived", "expectedVersion", "reason", "requestId"]
         case .ban: scopeKeys = ["clubId"]; requiredKeys = ["targetMemberId", "reason", "requestId", "durationDays"]
@@ -168,6 +170,9 @@ public struct ClubGovernanceCommand: Equatable {
                   (5...1440).contains(result["offerMinutes"]?.int ?? 0), (1...64).contains(result["occurrenceCount"]?.int ?? 0),
                   result["capacity"] == .null || (1...10000).contains(result["capacity"]?.int ?? 0) else { throw ClubGovernanceFailure.invalidRequest }
             if kind == "ONCE" { guard result["occurrenceCount"] == .integer(1) else { throw ClubGovernanceFailure.invalidRequest } }
+            if let zone = result["timezone"] {
+                guard let name = zone.string, Self.matches(name, "^[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}$"), TimeZone(identifier: name) != nil else { throw ClubGovernanceFailure.invalidRequest }
+            }
             if kind == "CUSTOM_DATES" {
                 guard let dates = result["customDates"]?.array, !dates.isEmpty, dates.allSatisfy({ Self.matches($0.string, "^\\d{4}-\\d{2}-\\d{2}$") }), Set(dates.compactMap(\.string)).count == dates.count else { throw ClubGovernanceFailure.invalidRequest }
             } else { guard result["customDates"] == .null else { throw ClubGovernanceFailure.invalidRequest } }

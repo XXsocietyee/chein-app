@@ -62,7 +62,8 @@ import XCTest
         let ticket = try XCTUnwrap(owner.consume(source: source, active: true))
         let result = try await ClubBanListRead().load(context: ticket.source.context, access: access, check: {})
         XCTAssertEqual(result.operation, .bans); XCTAssertEqual(result.scope, .init(clubID: 81)); XCTAssertEqual(result.value.array, [])
-        XCTAssertEqual(access.sends, 1); XCTAssertTrue(coordinator.isLocked(review.command, identity: review.identity))
+        // An accepted unban releases its lock.
+        XCTAssertEqual(access.sends, 1); XCTAssertFalse(coordinator.isLocked(review.command, identity: review.identity))
         owner.finishRead(ticket); XCTAssertNil(owner.consume(source: source, active: true))
     }
     func testAckDoesNotOptimisticallyRemoveRowFromOriginalSnapshot() async throws {
@@ -101,7 +102,7 @@ import XCTest
         try await ack(f); owner.dismissed(item, source: source, active: true)
         let ticket = try XCTUnwrap(owner.consume(source: source, active: true)); access.readFailure = .forbidden
         do { _ = try await ClubBanListRead().load(context: ticket.source.context, access: access, check: {}); XCTFail("Expected forbidden") } catch {}
-        owner.finishRead(ticket); XCTAssertTrue(coordinator.isLocked(review.command, identity: review.identity)); XCTAssertEqual(access.sends, 1)
+        owner.finishRead(ticket); XCTAssertFalse(coordinator.isLocked(review.command, identity: review.identity)); XCTAssertEqual(access.sends, 1)
     }
     func testDifferentRequestReviewCannotAcknowledgeCurrentSubmission() async throws {
         let (access, owner, source, item, _, original) = try await fixture()

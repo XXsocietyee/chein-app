@@ -62,11 +62,12 @@ class G4KnownGapsTests(unittest.TestCase):
         capability = src('Core/ChinaReviewedRouteCapability.swift')
         self.assertIn('"/api/growth/leaderboard/anonymous": .liveInProduction', capability)
 
-    def test_kg10_official_event_times_use_china_time_like_mp(self):
-        # MP pages/activity/official-detail/index.js formats with chinaParts (UTC+8).
+    def test_kg10_official_event_times_use_the_event_zone_rule(self):
+        # CheinZone rule 2: an event without a zone of its own is shown in the phone's zone, as on every other page.
         view = src('App/OfficialEventComponents.swift')
-        self.assertIn('Text(date, format: Self.beijingStyle)', view)
-        self.assertIn('style.timeZone = BeijingServerTime.beijing', view)
+        self.assertIn('Text(date, format: Self.eventStyle)', view)
+        self.assertIn('style.timeZone = CheinZone.fixed(CheinZone.place(nil))', view)
+        self.assertNotIn('BeijingServerTime.beijing', view)
         self.assertNotIn('Text(date, format: .dateTime.year().month().day().hour().minute())', view)
 
     def test_kg10_walking_saved_notice_says_no_route_is_kept(self):

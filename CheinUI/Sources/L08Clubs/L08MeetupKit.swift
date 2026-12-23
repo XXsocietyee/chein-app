@@ -182,14 +182,15 @@ enum L08MeetLive {
             members: live.members,
             cadence: nil
         )
-        let events = rows.map(event)
+        let events = rows.map { event($0) }
         return .ready(Board(club: club, upcoming: events.filter { !$0.ended }, past: events.filter { $0.ended }))
     }
 
-    static func event(_ row: L08LiveEvent) -> L08MeetEvent {
+    /// `phone`: the phone's zone (tests pass one).
+    static func event(_ row: L08LiveEvent, phone: TimeZone = CheinZone.player) -> L08MeetEvent {
         // The UTC moment when sent, else the text read as China time; shown in the event's zone, else the phone's.
         let start = ClubDatesSessions.moment(utc: row.startAt, china: nil) ?? L08MeetDate.parse(row.start)
-        let zone = L08MeetDate.shownZone(named: row.timeZone)
+        let zone = L08MeetDate.shownZone(named: row.timeZone, phone: phone)
         let place = L08LiveMap.copy(row.address)
         let month: String
         let day: String
@@ -237,10 +238,9 @@ enum L08MeetDate {
     /// when the server sends one, else in the phone's (club-calendar rule 4: one event, one time on every page).
     private static let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
 
-    /// A valid IANA name from the server, or nil (then the phone's zone is used).
-    static func shownZone(named name: String?) -> TimeZone? {
-        guard let text = name?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        return TimeZone(identifier: text)
+    /// The event's zone from a valid IANA name, else the phone's (`CheinZone.place`, rule 2).
+    static func shownZone(named name: String?, phone: TimeZone = CheinZone.player) -> TimeZone {
+        CheinZone.place(name, phone: phone)
     }
 
     static func parse(_ raw: String) -> Date? {
