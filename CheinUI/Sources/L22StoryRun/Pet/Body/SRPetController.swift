@@ -1,10 +1,11 @@
 #if canImport(UIKit)
+import SpriteKit
 import SwiftUI
 import UIKit
 
 /// 站在地上的那只：走、跳、压扁、说话。掷骰、摇球、宠物模式都用它。
 @MainActor final class SRPetController: ObservableObject, DGPetHandle {
-    let pet: DGPet, player: SRPetPlayer
+    let pet: DGPet, player: SRPetPlayer, shape: SRPetShape
     var camera: DGCamera { didSet { if camera != oldValue { changed() } } }
     /// 头顶到脚几个单位。
     var tall = 11.0 { didSet { if tall != oldValue { changed() } } }
@@ -23,17 +24,21 @@ import UIKit
     /// 手指点得到的一块。走着的时候不跟，站定了才挪过去。
     @Published private(set) var touch = SRPetPlace.Box(x: 0, y: 0, width: 0, height: 0)
 
-    private(set) var walk: SRPetWalk, body = SRPetBody()
+    /// 落地扬的灰什么颜色：地面亮的那一种。
+    var dust = "#9a9a9a"
+
+    private(set) var walk: SRPetWalk, body = SRPetBody(), puffs = SRPetPuffs()
+    private var random = SystemRandomNumberGenerator()
     private var clip = DGPetClip.idle, frame: Int?, clipLeft: Double?, bubbleLeft: Double?
     fileprivate weak var canvas: SRPetCanvas?
 
     init(pet: DGPet, camera: DGCamera, spot: DGGround = DGGround(distance: 39, x: -2.5), size: SRPetSource.Size = .stage) {
-        self.pet = pet; self.camera = camera; walk = SRPetWalk(at: spot); player = SRPetPlayer(pet: pet, size: size)
+        self.pet = pet; shape = .of(pet); self.camera = camera; walk = SRPetWalk(at: spot); player = SRPetPlayer(pet: pet, size: size)
         player.onImage = { [weak self] in self?.changed() }
     }
 
     var spot: DGGround { walk.spot }
-    var place: SRPetPlace { .make(camera: camera, spot: walk.spot, tall: tall, body: body) }
+    var place: SRPetPlace { .make(camera: camera, spot: walk.spot, tall: tall, body: body, shape: shape) }
     var headOnScreen: (x: Double, y: Double) { place.head }
 
     func play(_ clip: DGPetClip, duration: Double?) { self.clip = clip; frame = nil; clipLeft = duration; apply() }
@@ -46,6 +51,55 @@ import UIKit
     func hop(_ height: Double) { if !reduced { body.hop(height); feel?.feel(.petHop, strength: 1); changed() } }
     func squash(_ amount: Double) { if !reduced { body.squash(amount); changed() } }
     func lean(_ amount: Double) { if !reduced { body.lean(amount); changed() } }
+    // MARK: 手在它身上。点了算什么、说什么由宠物模式定，这里只管身子怎么动。
+
+    /// 屏幕上这一点在它身上哪里：u 离中间多远，v 离脚多高，都按身高算；isOn 是有没有碰着它。
+    func locate(x: Double, y: Double) -> (u: Double, v: Double, isOn: Bool) {
+        let at = camera.project(walk.spot), h = max(1, tall * at.scale), u = (x - at.x) / h, v = (at.y - body.height * at.scale - y) / h
+        return (u, v, v * h > -8 && v * h < shape.tall * h + 6 && abs(u) * h < max(26, h * min(0.56, shape.half * 1.1)))
+    }
+    func press(x: Double, y: Double) { let p = locate(x: x, y: y); body.press(u: p.u, v: p.v); changed() }
+    /// 手指挪到这儿，刚才挪了 dx、dy 点。
+    func stroke(x: Double, y: Double, dx: Double, dy: Double) {
+        let p = locate(x: x, y: y), h = max(1, tall * camera.scale(at: walk.spot.distance))
+        body.stroke(u: p.u, v: p.v, du: dx / h, dv: -dy / h); changed()
+    }
+    func release() { body.release(); changed() }
+    /// 飞出一撮毛，来回摸每 150 点来一次。
+    func tuft(x: Double, y: Double) {
+        guard !reduced else { return }
+        let p = locate(x: x, y: y)
+        puffs.add(1, at: DGGround(distance: walk.spot.distance - 0.3, x: walk.spot.x + p.u * tall), height: body.height + p.v * tall, small: true, color: shape.fur, using: &random)
+        feel?.feel(.tap, strength: 0.35); changed()
+    }
+    /// 轻轻点了一下。返回点的是哪儿。
+    @discardableResult func poke(x: Double, y: Double, times: Int) -> SRPetShape.Part {
+        let p = locate(x: x, y: y), part = shape.part(at: p.v)
+        if reduced { body.release() } else { body.poke(part, u: p.u, v: p.v, right: p.u > 0, times: times) }
+        if part == .belly { play(.poke, duration: 1) }
+        feel?.feel(.petHop, strength: 0.7); changed()
+        return part
+    }
+    /// 拎起来，之后每一帧用 carry 告诉它在哪。
+    func lift() { body.lift(); hold(.cheer, frame: 5); feel?.feel(.petHop, strength: 1); changed() }
+    /// 拎着的时候手指在哪，它就该在哪；头顶被捏着，身子垂在下面。
+    func held(x: Double, y: Double) -> (spot: DGGround, height: Double) {
+        let k = camera.scale(at: walk.spot.distance)
+        return (DGGround(distance: walk.spot.distance, x: (x - camera.width / 2) / k + camera.pan), max(0, DGCamera.eye - (y - camera.horizon) / k - tall * 0.82 * shape.tall / 0.98))
+    }
+    func carry(to spot: DGGround, height: Double, dt: Double) {
+        guard body.isHeld, dt > 0 else { return }
+        let side = (spot.x - walk.spot.x) / dt
+        walk.jump(to: spot); onMove(spot)
+        body.carry(height: height, sideSpeed: reduced ? 0 : side, dt: dt); changed()
+    }
+    /// 落地：墩一下，扬一圈灰。
+    func land() {
+        body.land(); if reduced { body.settle() }
+        if !reduced { puffs.add(6, at: walk.spot, height: 0, small: false, color: dust, using: &random) }
+        feel?.feel(.dieSettle, strength: 0.8); play(.idle, duration: nil)
+    }
+
     func say(_ text: String?, duration: Double?) {
         guard let text = text.map(pet.fill), !text.isEmpty else { bubble = nil; bubbleLeft = nil; return }
         let head = place.head
@@ -62,7 +116,7 @@ import UIKit
     private func changed() { follow(); stand(); canvas?.draw(self); canvas?.wake() }
     private func stand() {
         guard !walk.isWalking else { return }
-        let now = SRPetPlace.make(camera: camera, spot: walk.spot, tall: tall, body: SRPetBody()).touch
+        let now = SRPetPlace.make(camera: camera, spot: walk.spot, tall: tall, body: SRPetBody(), shape: shape).touch
         if now != touch { touch = now }
     }
     private func follow() {
@@ -83,11 +137,12 @@ import UIKit
         }
         if let left = bubbleLeft { bubbleLeft = left - dt; if left <= dt { bubble = nil; bubbleLeft = nil } }
         body.step(dt); time += dt
+        puffs.step(dt)
         player.step(dt, rate: wasWalking ? walk.rate : 1)
         follow()
         canvas?.draw(self)
         if wasWalking, !walk.isWalking { stand(); onArrive() }
-        if walk.isWalking || !body.isResting { return 60 }
+        if walk.isWalking || !body.isResting || !puffs.isEmpty || canvas?.isSoft == true { return 60 }
         return reduced ? (clipLeft != nil || bubbleLeft != nil ? 10 : 0) : frame != nil && clipLeft == nil && bubbleLeft == nil && wet <= 0.3 ? 10 : 30
     }
 }
@@ -99,6 +154,9 @@ final class SRPetCanvas: UIView {
     /// 倒影的细条，换动作叠化时两张各一组。干的地上不建。
     private let water = CALayer(); private var strips: [[CALayer]] = [[], []]
     private var link: CADisplayLink?, last = 0.0, isOnScreen = false
+    /// 身子软的时候换这一张网来画；平时没有它，不费电。
+    private var soft: SRPetSoftView?, softFrames = 0, tufts: [CAGradientLayer] = []
+    fileprivate var isSoft: Bool { softFrames > 0 }
 
     init(controller: SRPetController) {
         self.controller = controller
@@ -136,7 +194,7 @@ final class SRPetCanvas: UIView {
         guard link?.isPaused != false || last == 0 else { return }
         last = 0; link?.isPaused = false
     }
-    func stop() { link?.invalidate(); link = nil; last = 0 }
+    func stop() { link?.invalidate(); link = nil; last = 0; soft?.removeFromSuperview(); soft = nil; softFrames = 0 }
 
     fileprivate func tick(_ l: CADisplayLink) {
         guard let controller else { return stop() }
@@ -154,9 +212,11 @@ final class SRPetCanvas: UIView {
         shadow.frame = CGRect(x: p.shadow.x, y: p.shadow.y, width: p.shadow.width, height: p.shadow.height); shadow.opacity = Float(p.shadowAlpha)
         // 压扁拉高以脚为准，歪是脚不动、头挪开。
         let shape = CGAffineTransform(a: p.scaleX * flip, b: 0, c: -p.shear * p.scaleY, d: p.scaleY, tx: 0, ty: 0)
+        let isBent = bend(c, p, layers, flip)
+        puff(c)
         for (i, l) in sheets.enumerated() {
             guard i < layers.count else { l.isHidden = true; l.contents = nil; continue }
-            l.isHidden = false
+            l.isHidden = isBent
             l.bounds = CGRect(x: 0, y: 0, width: p.cell.width, height: p.cell.height)
             l.position = CGPoint(x: p.cell.x + p.cell.width / 2, y: p.cell.y + p.cell.height * (1 - SRPetPlace.foot))
             l.contents = layers[i].image; l.contentsRect = layers[i].unit; l.opacity = Float(layers[i].alpha); l.setAffineTransform(shape)
@@ -168,7 +228,73 @@ final class SRPetCanvas: UIView {
         CATransaction.commit()
     }
 }
+/// 把一格图铺在 14×14 的网上，手指按哪儿，哪儿就跟着歪。
+private final class SRPetSoftView: SKView {
+    private let stage = SKScene(size: CGSize(width: 32, height: 32)), sprites = [SKSpriteNode(), SKSpriteNode()]
+    private var textures: [ObjectIdentifier: SKTexture] = [:]
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false; isAccessibilityElement = false
+        allowsTransparency = true; backgroundColor = .clear; isOpaque = false; preferredFramesPerSecond = 60
+        layer.zPosition = 1
+        stage.backgroundColor = .clear; stage.scaleMode = .resizeFill; stage.anchorPoint = .zero
+        for s in sprites { s.isHidden = true; stage.addChild(s) }
+        presentScene(stage)
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("只从代码里建") }
+
+    func show(_ layers: [SRPetPlayer.Layer], cell: SRPetPlace.Box, body: SRPetBody, flipped: Bool) {
+        // 画布比一格图大一圈，按 32 点进位，走近走远时不用每一帧重开。
+        let side = (cell.height * 1.7 / 32).rounded(.up) * 32, x = (cell.x + cell.width / 2 - side / 2).rounded(), y = (cell.y + cell.height / 2 - side / 2).rounded(), box = CGRect(x: x, y: y, width: side, height: side)
+        if frame != box { frame = box }
+        if stage.size != box.size { stage.size = box.size }
+        isHidden = false; isPaused = false
+        let mesh = SKWarpGeometryGrid(columns: SRPetMesh.count, rows: SRPetMesh.count, sourcePositions: SRPetMesh.rest, destinationPositions: SRPetMesh.points(body, flipped: flipped))
+        var used: Set<ObjectIdentifier> = []
+        for (i, s) in sprites.enumerated() {
+            guard i < layers.count else { s.isHidden = true; continue }
+            let l = layers[i], id = ObjectIdentifier(l.image)
+            used.insert(id)
+            let whole = textures[id] ?? { let t = SKTexture(cgImage: l.image); textures[id] = t; return t }()
+            // 贴图是从左下往上数的。
+            s.texture = SKTexture(rect: CGRect(x: l.unit.minX, y: 1 - l.unit.maxY, width: l.unit.width, height: l.unit.height), in: whole)
+            s.size = CGSize(width: cell.width, height: cell.height)
+            s.position = CGPoint(x: cell.x + cell.width / 2 - x, y: y + side - (cell.y + cell.height / 2))
+            s.xScale = flipped ? -1 : 1; s.zPosition = CGFloat(i); s.alpha = l.alpha; s.warpGeometry = mesh; s.isHidden = false
+        }
+        textures = textures.filter { used.contains($0.key) }
+    }
+    /// 站定了：收起来，图也放掉。
+    func rest() { isHidden = true; isPaused = true; textures = [:]; for s in sprites { s.isHidden = true; s.texture = nil } }
+}
+
 private extension SRPetCanvas {
+    /// 返回 true：网已经画出来了，下面那两张平的可以收起来。
+    func bend(_ c: SRPetController, _ p: SRPetPlace, _ layers: [SRPetPlayer.Layer], _ flip: Double) -> Bool {
+        guard !c.body.isResting, !layers.isEmpty else {
+            if softFrames > 0 { softFrames = 0; soft?.rest() }
+            return false
+        }
+        let view = soft ?? { let v = SRPetSoftView(); addSubview(v); soft = v; return v }()
+        view.show(layers, cell: p.cell, body: c.body, flipped: flip < 0)
+        // 网的第一帧要晚一点才到，先不收平的那张，免得闪一下空。
+        softFrames += 1
+        return softFrames > 3
+    }
+    func puff(_ c: SRPetController) {
+        while tufts.count < c.puffs.all.count {
+            let l = CAGradientLayer(); l.type = .radial; l.startPoint = CGPoint(x: 0.5, y: 0.5); l.endPoint = CGPoint(x: 1, y: 1); l.zPosition = 2
+            Self.silence(l); l.actions?["colors"] = NSNull(); layer.addSublayer(l); tufts.append(l)
+        }
+        for (i, l) in tufts.enumerated() {
+            guard i < c.puffs.all.count else { l.isHidden = true; continue }
+            let one = c.puffs.all[i], q = SRPetPuffs.look(one, camera: c.camera), color = SRDieSkin.rgb(one.color), paint = UIColor(red: color.x, green: color.y, blue: color.z, alpha: 1)
+            l.isHidden = false; l.opacity = Float(q.alpha)
+            l.colors = [paint.cgColor, paint.withAlphaComponent(0.45).cgColor, paint.withAlphaComponent(0).cgColor]; l.locations = [0, 0.45, 1]
+            l.frame = CGRect(x: q.x - q.width / 2, y: q.y - q.width / 2, width: q.width, height: q.width)
+        }
+    }
     func reflect(_ c: SRPetController, _ p: SRPetPlace, _ layers: [SRPetPlayer.Layer], _ flip: Double) {
         let bands = SRPetReflection.strips(time: c.time, wet: c.wet, still: c.reduced)
         water.isHidden = bands.isEmpty

@@ -22,6 +22,7 @@ struct SRDieMarkView: View {
                     context.fill(path(SRDieMark.outline, closed: true), with: .radialGradient(Gradient(colors: [Self.color(glow).opacity(0.42), Self.color(glow).opacity(0)]), center: c, startRadius: 0, endRadius: 15 * k))
                 }
                 for line in SRDieMark.edges { context.stroke(path(line, closed: false), with: .color(Self.color(mark.edge).opacity(glowing ? 1 : 0.8)), style: StrokeStyle(lineWidth: 1.1 * k, lineCap: .round, lineJoin: .round)) }
+                if glowing { context.stroke(path(SRDieMark.outline, closed: true), with: .color(Self.color(mark.edge)), style: StrokeStyle(lineWidth: 1.3 * k, lineJoin: .round)) }
             }
             if let number { Text(number).font(.system(size: size * 0.375, weight: .heavy)).monospacedDigit().foregroundStyle(Self.color(mark.ink)).shadow(color: glowing ? Self.color(mark.ink).opacity(0.75) : .clear, radius: size * 0.06) }
         }
