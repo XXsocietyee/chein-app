@@ -381,7 +381,12 @@ public enum ClubGovernanceSettlement: Equatable {
             // during persistence must never be followed by a write.
             guard generation == revision, review == pending, access.identity == pending.identity,
                   access.storageNamespace == pending.storageNamespace, access.authorizationGeneration == pending.authorizationGeneration,
-                  access.canDispatch(pending.command), !Task.isCancelled else { review = nil; state = .rejected; throw ClubGovernanceFailure.staleReview }
+                  access.canDispatch(pending.command), !Task.isCancelled else {
+                // Nothing was sent: the releasable writes drop the reservation just made (a resend made none, and a
+                // resend mark stays). Every other operation keeps its lock.
+                if !resend { _ = release(lock, operation: pending.command.operation, keepResendMark: true) }
+                review = nil; state = .rejected; throw ClubGovernanceFailure.staleReview
+            }
         }
         // A refusal releases only when it answers the first send of this request.
         let firstSend = !resend && isFirstSend(lock)

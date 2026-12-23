@@ -165,6 +165,41 @@ import XCTest
         XCTAssertEqual(access.sent.map { $0.fields["arrived"] }, [.bool(true), .bool(false)])
     }
 
+    /// A file journal that lets a test act right after the reservation (the page closed, the account changed).
+    @MainActor final class HookJournal: ClubGovernanceIntentStoring {
+        let file: ClubGovernanceFileIntentStore
+        var onReserve: (() -> Void)?
+        init(directory: URL) { file = ClubGovernanceFileIntentStore(directory: directory) }
+        var isDurable: Bool { true }
+        func contains(_ key: String) throws -> Bool { try file.contains(key) }
+        func reserve(_ key: String) async throws { try await file.reserve(key); onReserve?() }
+        func release(_ key: String) throws { try file.release(key) }
+    }
+
+    func testADismissedSendRightAfterTheReservationLeavesNoLockForACreateButOneForACancel() async throws {
+        for operation in [ClubGovernanceMutation.createSeries, .updateSeries, .correctAttendance, .cancelOccurrence] {
+            let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
+            let journal = HookJournal(directory: url.appendingPathComponent("journal"))
+            let series = ClubSeriesOriginalRequestFileStore(directory: url.appendingPathComponent("series"))
+            let coordinator = ClubGovernanceCoordinator(access: access, journal: journal, seriesRequests: series)
+            let identity = try XCTUnwrap(access.identity)
+            let review = try await coordinator.prepare(command)
+            journal.onReserve = { access.identity = .init(accountID: 701, epoch: 99) }
+            do { _ = try await coordinator.confirm(review); XCTFail() } catch {
+                XCTAssertEqual(error as? ClubGovernanceFailure, .staleReview)
+            }
+            XCTAssertTrue(access.sent.isEmpty)
+            let locked = coordinator.isLocked(command, identity: identity)
+            if operation == .cancelOccurrence {
+                XCTAssertTrue(locked, "cancel keeps its lock")
+            } else {
+                XCTAssertFalse(locked, "\(operation)")
+                XCTAssertFalse(ClubGovernanceCoordinator(access: access, journal: HookJournal(directory: url.appendingPathComponent("journal")),
+                    seriesRequests: series).isLocked(command, identity: identity), "\(operation) after a restart")
+            }
+        }
+    }
+
     func testCancelStaysLockedAfterAnAnswer() async throws {
         let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.cancelOccurrence)
         let coordinator = coordinator(access, url)
