@@ -605,7 +605,8 @@ struct L13TicketWalletView: View {
                 retryLive()
             }
         case "focus-missing":
-            L13BusyStatus(title: L13Copy.focusMissing, detail: L13Copy.focusMissingDetail, symbol: "ticket", actionTitle: L13StateCopy.tryAgain) {
+            // zzz-r2-1219f.js:355: 没找到这张票 · 回到参与记录再试一次 · 重试.
+            L13BusyStatus(title: L13Copy.walletTicketNotFound, detail: L13Copy.walletTicketNotFoundDetail, symbol: "ticket", actionTitle: L13StateCopy.tryAgain) {
                 retryLive()
             }
         case "signed-out":

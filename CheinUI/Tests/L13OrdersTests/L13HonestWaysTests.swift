@@ -37,3 +37,11 @@ import Testing
         #expect(!L13TicketDetailView.raisesBrightness(bright: true, live: state))
     }
 }
+
+/// ticket-wallet · focus-missing keeps the approved texts (zzz-r2-1219f.js:355).
+@Test func walletFocusMissingUsesTheApprovedTexts() {
+    #expect(L13Copy.walletTicketNotFound.zh == "没找到这张票")
+    #expect(L13Copy.walletTicketNotFound.en == "Ticket not found")
+    #expect(L13Copy.walletTicketNotFoundDetail.zh == "回到参与记录再试一次")
+    #expect(L13Copy.walletTicketNotFoundDetail.en == "Try again from your activity")
+}

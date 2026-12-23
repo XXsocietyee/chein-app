@@ -319,6 +319,9 @@ enum L13Copy {
     static let walletErrorDetail = CheinCopy(zh: "网络异常，请重试。", en: "Network error. Please try again.")
     static let focusMissing = CheinCopy(zh: "未定位到原报名凭证", en: "Couldn't find the original sign-up receipt")
     static let focusMissingDetail = CheinCopy(zh: "这张票可能已退款，或已转给同伴", en: "This ticket may have been refunded or transferred to a companion")
+    /// ticket-wallet · focus-missing (zzz-r2-1219f.js:355): `R.empty({ icon: 'ticket', title, sub, action: 重试 })`.
+    static let walletTicketNotFound = CheinCopy(zh: "没找到这张票", en: "Ticket not found")
+    static let walletTicketNotFoundDetail = CheinCopy(zh: "回到参与记录再试一次", en: "Try again from your activity")
     static let noTickets = CheinCopy(zh: "还没有票", en: "No tickets yet")
     static let noTicketsDetail = CheinCopy(zh: "报名活动或购买主题后，票会出现在这里", en: "Tickets appear here after you sign up for an event or buy a theme")
     static let explore = CheinCopy(zh: "去探索", en: "Explore")
