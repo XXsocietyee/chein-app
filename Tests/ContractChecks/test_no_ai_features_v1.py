@@ -34,6 +34,9 @@ ENTRIES = [
     ("App/MerchantContentViews.swift", '"merchant.content.voice"', FLAG),
     ("App/MerchantContentViews.swift", '"merchant.content.enrollVoice"', FLAG),
     ("App/AINPCReleaseComposition.swift", "grants.server = true", "guard " + FLAG),
+    ("App/ShopNPCMicrophonePermission.swift", "requestRecordPermission", "guard " + FLAG),
+    ("App/ShopNPCMicrophonePermission.swift", "return ShopNPCPermissionedCapture(", "guard " + FLAG),
+    ("App/ShopNPCVoiceProvider.swift", "try AVAudioRecorder(", FLAG),
     ("CheinUI/Sources/L08Clubs/ClubDetail.swift", 'go("club-ai-plan"', "L08Clubs.offersAIPlan"),
     ("CheinUI/Sources/L08Clubs/Chrome.swift", "ClubAIPlanPage(", "offersAIPlan"),
 ]
@@ -69,7 +72,7 @@ class NoAIFeaturesV1(unittest.TestCase):
 
     def test_no_new_file_opens_an_ai_page(self):
         pages = r"\b(AIGuideSheet|AIGuideToolbarButton|SessionAICreationHubView|SessionClubAIDesignView|CYClubAIDesignSheet|" \
-                r"ShopNPCNodeHost|MemberMerchantNPCChatSheet|MerchantTemplateAssistSheet|ClubAIPlanPage)\("
+                r"ShopNPCNodeHost|ShopNPCPermissionedCapture|ShopNPCAVCapture|MemberMerchantNPCChatSheet|MerchantTemplateAssistSheet|ClubAIPlanPage)\("
         known = {path for path, _, _ in ENTRIES}
         found = {name for name in sources() if re.search(pages, code(name))}
         self.assertEqual(found - known, set(), "a new way in needs the flag and a row in ENTRIES")
