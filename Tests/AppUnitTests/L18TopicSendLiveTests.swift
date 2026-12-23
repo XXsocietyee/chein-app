@@ -792,3 +792,14 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     let other = L18PublishLive.l18Blocked("projectEdit.memberMismatch", step: .draft, topicID: nil)
     #expect(other != .failed(step: .draft, topicID: nil, network: false, message: nil))
 }
+
+@Test func realNameFollowsTheAccountsMarketNotTheDeployment() {
+    // The one App Store build: China deployment for everybody. A US account doesn't register.
+    #expect(!L18PublishLive.l18IdentityRequired(account: .unitedStates, deployment: .china))
+    // A China account registers, whatever the route's country (it isn't an input).
+    #expect(L18PublishLive.l18IdentityRequired(account: .china, deployment: .china))
+    #expect(L18PublishLive.l18IdentityRequired(account: .china, deployment: .unitedStates))
+    // Unknown account market: the deployment's.
+    #expect(L18PublishLive.l18IdentityRequired(account: nil, deployment: .china))
+    #expect(!L18PublishLive.l18IdentityRequired(account: nil, deployment: .unitedStates))
+}

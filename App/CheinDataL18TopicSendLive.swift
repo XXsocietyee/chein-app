@@ -26,8 +26,8 @@ extension L18PublishLive {
     // MARK: 发布者实名
 
     func l18PublisherIdentity() async -> L18PublisherIdentityStatus {
-        guard let session = l18Session, session.isSignedIn, let publishing = session.publishingSession else { return .unavailable }
-        guard publishing.region == .china else { return .notRequired }
+        guard let session = l18Session, session.isSignedIn, session.publishingSession != nil else { return .unavailable }
+        guard Self.l18IdentityRequired(account: Self.l18AccountMarket, deployment: session.operationalMarket) else { return .notRequired }
         guard let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
         service.activate()
         defer { service.retire() }
@@ -50,7 +50,8 @@ extension L18PublishLive {
     func l18RegisterPublisher(_ registration: L18PublisherRegistration) async -> L18PublisherRegisterResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard registration.consent else { return .rejected }
-        guard session.publishingSession?.region == .china, let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
+        guard session.publishingSession != nil, Self.l18IdentityRequired(account: Self.l18AccountMarket, deployment: session.operationalMarket),
+              let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
         service.activate()
         defer { service.retire() }
         guard service.configured else { return .unavailable }
@@ -74,8 +75,20 @@ extension L18PublishLive {
     }
 
     /// Once per publisher, for every route (also one without tickets): an account in mainland China registers first.
+    /// The route's country doesn't matter.
     func l18TopicNeedsIdentity(_ draft: L18TopicDraft) -> Bool {
-        l18Session?.publishingSession?.region == .china
+        guard let session = l18Session, session.publishingSession != nil else { return false }
+        return Self.l18IdentityRequired(account: Self.l18AccountMarket, deployment: session.operationalMarket)
+    }
+
+    /// The account's own market (the App Store storefront), not the deployment's: the one App Store build runs on the
+    /// China deployment for everybody. `publisher/identity/status` answers only `registered`, so it can't say whether
+    /// registration is required.
+    static var l18AccountMarket: RegionalMarket? { RegionalLaunchConfiguration.storefrontMarket }
+
+    /// Mainland-China accounts register; an unknown account market falls back to the deployment's.
+    static func l18IdentityRequired(account: RegionalMarket?, deployment: RegionalMarket?) -> Bool {
+        (account ?? deployment) == .china
     }
 
     /// Registered, or no registration needed for this account.
