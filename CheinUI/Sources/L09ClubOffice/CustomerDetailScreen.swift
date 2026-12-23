@@ -44,6 +44,8 @@ struct CustomerDetailScreen: View {
     @State private var signingIn = false
     /// The last 保存 outcome was unknown: 保存 is not offered again for this draft (journal-locked).
     @State private var saveLocked = false
+    /// 查看结果 is reading the customer again after an unconfirmed 保存.
+    @State private var checking = false
     @State private var saveFailureText: String?
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -170,6 +172,10 @@ struct CustomerDetailScreen: View {
         .task(id: liveRun) { await loadLive() }
         .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             signInSheet
+        }
+        .task(id: checking) {
+            guard checking else { return }
+            await checkLive()
         }
         .task(id: saving) {
             guard saving else { return }
@@ -425,7 +431,15 @@ struct CustomerDetailScreen: View {
                     submitLabel: .return,
                     focus: $remarkFocused
                 )
-                if saveError {
+                if saveError && saveLocked {
+                    OfficeInlineError(
+                        title: CheinCopy(zh: "未确认", en: "Not confirmed"),
+                        actionTitle: CheinCopy(zh: "查看结果", en: "Check result"),
+                        busy: checking,
+                        inset: false,
+                        action: { checking = true }
+                    )
+                } else if saveError {
                     OfficeInlineError(
                         title: CheinCopy(zh: "标签与备注没保存成功", en: "Tags and notes weren't saved"),
                         detail: saveFailureDetail,
@@ -490,9 +504,6 @@ struct CustomerDetailScreen: View {
     private var saveFailureDetail: CheinCopy {
         if saveUnconfirmed {
             return CheinCopy(zh: "网络异常，标签与备注可能没保存成功，请重新打开确认", en: "Network error. Tags and the note may not have saved. Reopen to check.")
-        }
-        if saveLocked {
-            return CheinCopy(zh: "保存结果未知，请稍后刷新查看", en: "The save result is unknown. Refresh later to check")
         }
         if let text = saveFailureText, !text.isEmpty { return CheinCopy(zh: text, en: text) }
         return CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again.")
@@ -619,6 +630,32 @@ struct CustomerDetailScreen: View {
                 mode = "save-failed"
             }
         }
+    }
+
+    /// 查看结果: reads the customer again. When it shows what was typed, the save is done and the page reads again;
+    /// otherwise it stays 未确认 and nothing is sent.
+    @MainActor private func checkLive() async {
+        guard let data = L09CustomersLive.data, let clubID = liveClubID, let detail = liveDetail else {
+            checking = false
+            return
+        }
+        let trimmed: String = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tagTexts: [String] = draftTags.map { (tag: CheinCopy) -> String in tag.zh }
+        let settled: Bool = await data.l09CheckCustomer(clubID: clubID, memberID: detail.memberID, tags: tagTexts, remark: trimmed)
+        checking = false
+        guard settled else { return }
+        remark = CheinCopy(zh: trimmed, en: trimmed)
+        office.saveCustomerRemark(person.id, remark)
+        withAnimation(CheinMotion.push) {
+            saveLocked = false
+            tags = draftTags
+            editing = false
+            saveError = false
+            saveFromRetry = false
+            saveFailureText = nil
+            mode = "normal"
+        }
+        liveRun += 1
     }
 
     private func seedDraft() {

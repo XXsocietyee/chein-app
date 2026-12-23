@@ -125,6 +125,12 @@ public enum L09CustomerSaveResult: Sendable, Equatable {
     func l09Customer(clubID: Int, memberID: Int) async -> CheinLoad<L09LiveCustomerDetail>
     /// The reviewed `saveCustomer` command (tags + remark), through the existing governance coordinator.
     func l09SaveCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> L09CustomerSaveResult
+    /// 查看结果 after an unconfirmed 保存: true when the customer read shows these tags and this remark. Never sends.
+    func l09CheckCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> Bool
+}
+
+public extension L09CustomersData {
+    func l09CheckCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> Bool { false }
 }
 
 enum L09CustomersLive {
