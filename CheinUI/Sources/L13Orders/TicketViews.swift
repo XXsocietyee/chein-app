@@ -2184,9 +2184,9 @@ struct L13CoverHost: View {
         case .walletMenu:
             [
                 item(L13Copy.orders) { session.go(CheinLink.to("order-list")) },
-                item(L13Copy.coupons) { session.go(CheinLink.to("coupon-wallet")) },
-                item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) },
-                item(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
+                item(L13Copy.coupons) { session.go(CheinLink.to("coupon-wallet")) }
+            ] + (session.invoicesOpen ? [item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) }] : []) + [
+                item(L13Copy.refreshWallet) { session.refreshWalletFromMenu() }
             ]
         case .ticketMenu:
             // O8: the ticket wallet only reads; a refund is asked for from the order (申请退款), not here.

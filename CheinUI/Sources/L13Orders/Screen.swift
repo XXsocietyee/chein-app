@@ -415,8 +415,7 @@ struct L13SheetHost: View {
     private var menuRows: [L13SheetRow] {
         switch kind {
         case .orderListMenu:
-            [
-                row(L13Copy.invoices) { session.go("invoice-list") },
+            (session.invoicesOpen ? [row(L13Copy.invoices) { session.go("invoice-list") }] : []) + [
                 row(L13Copy.coupons) { session.go("coupon-wallet") },
                 row(L13Copy.tickets) { session.go("ticket-wallet") },
                 row(L13Copy.contact) { session.sheet = .customerService }
@@ -434,9 +433,9 @@ struct L13SheetHost: View {
         case .ticketWalletMenu:
             [
                 row(L13Copy.orders) { session.go("order-list") },
-                row(L13Copy.coupons) { session.go("coupon-wallet") },
-                row(L13Copy.invoices) { session.go("invoice-list") },
-                row(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
+                row(L13Copy.coupons) { session.go("coupon-wallet") }
+            ] + (session.invoicesOpen ? [row(L13Copy.invoices) { session.go("invoice-list") }] : []) + [
+                row(L13Copy.refreshWallet) { session.refreshWalletFromMenu() }
             ]
         case .ticketDetailMenu:
             [

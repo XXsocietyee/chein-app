@@ -45,3 +45,33 @@ import Testing
     #expect(L13Copy.walletTicketNotFoundDetail.zh == "回到参与记录再试一次")
     #expect(L13Copy.walletTicketNotFoundDetail.en == "Try again from your activity")
 }
+
+@MainActor private final class InvoicesOpen: L13OrdersData {
+    var access: L13Access { .allowed }
+    var invoicesOpen: Bool { true }
+    func orders() async -> CheinLoad<[L13Order]> { .empty }
+    func order(id: String) async -> CheinLoad<L13Order> { .empty }
+    func tickets() async -> CheinLoad<[L13Ticket]> { .failed(message: "x") }
+    func coupons() async -> CheinLoad<[L13Coupon]> { .empty }
+    func coupon(id: String) async -> CheinLoad<L13Coupon> { .empty }
+    func cancelOrder(id: String) async -> L13WriteResult { .unknown }
+    func refundOrder(id: String) async -> L13WriteResult { .unknown }
+    func entryCode(ticketID: String) async -> L13EntryCode { .needsSignIn }
+}
+
+/// 发票 in the order and wallet menus and the order-list bar: live only where the provider says invoices are open.
+@MainActor @Test func invoiceWaysFollowTheProvider() {
+    #expect(L13Session(data: NoInvoiceAnswer()).invoicesOpen == false)
+    #expect(L13Session(data: InvoicesOpen()).invoicesOpen)
+    #expect(L13Session(data: nil).invoicesOpen)
+}
+
+/// 刷新票夹 says 票夹已是最新 only after a read that came back.
+@MainActor @Test func walletRefreshClaimsFreshOnlyAfterARead() async {
+    #expect(L13Session.walletRefreshSucceeded("normal"))
+    #expect(L13Session.walletRefreshSucceeded("empty"))
+    #expect(!L13Session.walletRefreshSucceeded("error"))
+    #expect(!L13Session.walletRefreshSucceeded("signed-out"))
+    let session = L13Session(data: InvoicesOpen())
+    #expect(await session.l13LoadTickets(InvoicesOpen()) == "error")
+}
