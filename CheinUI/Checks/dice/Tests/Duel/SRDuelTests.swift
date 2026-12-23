@@ -169,6 +169,18 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(m.send(.dealt(good)), [.submitDeal(good)], "没存上，能再点")
     }
 
+    /// 服务器收下了：不再是「等着」，按钮、把手跟着收掉。
+    func testAcceptedDealStopsWaiting() {
+        var m = SRDuelMachine(input: input(.first, need: 11)); _ = m.send(.stateFetched(card(14, need: 11, kind: .first))); _ = m.send(.ready)
+        let good = DGStats(hp: 5, stamina: 8, luck: 1)
+        _ = m.send(.dealt(good))
+        XCTAssertTrue(m.isWaitingForServer)
+        guard case .finish(let last)? = m.send(.dealAccepted(good)).first else { return XCTFail("没收场") }
+        XCTAssertEqual(last.after, good)
+        XCTAssertFalse(m.isWaitingForServer)
+        XCTAssertEqual(m.phase, .done)
+    }
+
     func testLeaveAnywhere() {
         var m = SRDuelMachine(input: input(.mid)); XCTAssertEqual(m.send(.leave), [.abandon])
         m = rolling(); XCTAssertEqual(m.send(.leave), [.abandon])
@@ -197,6 +209,16 @@ final class SRDuelTests: XCTestCase {
         let t = SRDuelTimeline.make(receipt: r, bonuses: hearts(5), need: 16, kind: .mid, reduced: false)
         XCTAssertEqual(t.beats.map(\.beat), [.gloat, .stare])
         XCTAssertEqual(t.handoffAt, 1.03, accuracy: 0.001)
+    }
+
+    /// 网页 dice.js 的 land() 跑出来的，见 vectors/Duel.json：几颗加成、第几毫秒交给输赢。
+    func testHandoffMatchesTheWeb() {
+        let web: [(DGRollKind, Int, Int, Double)] = [(.first, 20, 0, 180), (.mid, 20, 0, 264), (.end, 20, 0, 424), (.end, 20, 5, 344), (.mid, 11, 5, 1680), (.mid, 14, 5, 1500), (.end, 14, 5, 1012)]
+        for (kind, n, count, ms) in web {
+            let bonuses = Array((hearts(4) + [DGBonus(id: 9, kind: .side, value: 2, spoken: "")]).prefix(count)), need = kind == .first ? 11 : kind == .mid ? 16 : 22
+            let t = SRDuelTimeline.make(receipt: card(n, plus: bonuses.reduce(0) { $0 + $1.value }, need: need, kind: kind), bonuses: bonuses, need: need, kind: kind, reduced: false)
+            XCTAssertEqual(t.handoffAt * 1000, ms, accuracy: 0.1, "\(kind) \(n) \(count)")
+        }
     }
 
     func testBonusesFlyInOrder() {

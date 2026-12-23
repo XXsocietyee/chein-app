@@ -33,7 +33,7 @@ import UIKit.UIGestureRecognizerSubclass
     init(controller: SRPetController, home: DGGround, look: DGLook, place: SRPetTouch.Place = .stage) {
         self.controller = controller; self.home = home; self.place = place; roams = place == .stage
         hand = SRPetTouch(shape: controller.shape, place: place); roam = SRPetRoam(now: Self.now())
-        controller.isLight = look == .stardust
+        controller.isLight = look == .stardust; controller.shade = SRPetPlace.shade(look)
         // 这些随时会用上，先下到手机里，第一次摸、第一次拎才不用等图。
         controller.player.warm([.walkf, .sleep, .cheer, .poke, .talk, .sad, .sniff, .walkb, .walkq, .walks, .walk, .walkr])
         controller.onFrame = { [weak self] dt in self?.frame(dt) }
@@ -86,7 +86,7 @@ import UIKit.UIGestureRecognizerSubclass
             case .rubPurr: say(.rub)
             case .rubEnded: controller.play(.cheer, duration: 1.1); controller.bounce(1); roam.busy(until: now + 1.2)
             case .lifted:
-                if onLift?() == true { controller.release(); _ = hand.cancel(); continue }
+                if onLift?() == true { controller.release(); _ = hand.cancel(); settlePace(); continue }
                 flight = nil; controller.lift(); say(.lift); onClaim()
             case .dropped(let side, let away, let up):
                 if controller.reduced { controller.put(at: home); landed(.land) } else {
@@ -100,7 +100,10 @@ import UIKit.UIGestureRecognizerSubclass
         flight = nil; controller.land()
         let show = SRPetFlight.show(topic), now = Self.now()
         controller.play(show.clip, duration: show.seconds); say(topic)
-        _ = roam.touched(now: now); roam.busy(until: now + max(1, show.seconds)); backAt = roams ? nil : now + max(1, show.seconds); settlePace()
+        _ = roam.touched(now: now); roam.busy(until: now + max(1, show.seconds)); backAt = roams ? nil : now + max(1, show.seconds)
+        let gap = hypot(controller.spot.x - home.x, controller.spot.distance - home.distance)
+        if gap > SRPetFlight.strays, !controller.reduced { backAt = nil; controller.walkHome(to: home) }
+        settlePace()
     }
 
     // MARK: 一帧
@@ -122,7 +125,7 @@ import UIKit.UIGestureRecognizerSubclass
             if hypot(controller.spot.x - home.x, controller.spot.distance - home.distance) > 0.3 { controller.walk(to: home, speed: 24) }
         } else if !hand.isDown, roams, isEnabled {
             switch roam.tick(now: now, dt: dt, spot: controller.spot, home: home, isWalking: controller.walk.isWalking, reduced: controller.reduced, using: &random) {
-            case .walk(let to, let speed)?: controller.walk(to: to, speed: speed)
+            case .walk(let to, let speed)?: if to == home { controller.walkHome(to: home) } else { controller.walk(to: to, speed: speed) }
             case .sniff(let seconds)?: controller.play(.sniff, duration: seconds)
             case .sleep?: controller.play(.sleep, duration: nil); settlePace()
             case nil: break

@@ -164,9 +164,10 @@ struct SRDuelMachine: Sendable {
             isWaitingForServer = true; isRefetching = false
             return [.submitDeal(stats)]
         case .dealAccepted(let stats):
-            var final = receipt; final.after = stats
-            self.receipt = final; phase = .done
-            return [.finish(final)]
+            var dealt = receipt; dealt.after = stats
+            isWaitingForServer = false; isRefetching = false
+            self.receipt = dealt; phase = .done
+            return [.finish(dealt)]
         case .networkFailed, .stateFetched:
             guard isWaitingForServer else { return [] }
             if isRefetching || event != .networkFailed { isWaitingForServer = false; isRefetching = false; return [] }

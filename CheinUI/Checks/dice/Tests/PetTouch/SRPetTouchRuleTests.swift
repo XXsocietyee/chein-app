@@ -123,4 +123,14 @@ final class SRPetTouchRuleTests: XCTestCase {
             _ = talk.line(.again, pet: pet, now: 1); XCTAssertEqual(talk.line(.again, pet: pet, now: 2), lots)
         }
     }
+    /// 扔远了走回来：和网页一步步走（每秒 max(20, 离家 × 2.6)）用的时间一样。
+    func testWalksHomeAsFastAsTheWeb() {
+        for gap in [1.7, 5, 8, 15, 30] {
+            var left = gap, t = 0.0, took = 0.0, legs = SRPetWalk(at: DGGround(distance: 30 + gap, x: 0))
+            while left > 1e-3 { left -= min(left, max(20, left * 2.6) / 1000); t += 0.001 }
+            legs.goHome(to: DGGround(distance: 30, x: 0))
+            while legs.isWalking, took < 5 { legs.step(1 / 240.0); took += 1 / 240.0 }
+            XCTAssertEqual(took, t, accuracy: 0.03, "离家 \(gap)"); XCTAssertEqual(legs.spot.distance, 30)
+        }
+    }
 }

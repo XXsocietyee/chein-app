@@ -73,38 +73,38 @@ struct StoryRunShot: Identifiable {
     story-walk|story|边走边听|走故事|||
     story-cue|story|五秒没动再示范|路上可以掷|StoryPageView||
     story-off|story|没开掷骰的主题|没开掷骰|StoryBarView||
-    dice-lead|dice|开局第一句|还没掷开局|||
-    dice-ready|dice|等你拎|还没掷开局|SRDieLayer||
-    dice-held|dice|拎在手里|还没掷开局|SRDieLayer||
-    dice-rolling|dice|在滚|还没掷开局|SRDieLayer||
-    dice-start-big|dice|开局大胜（18 对 11）|开局赢，等分点|||
-    dice-start-edge|dice|开局险胜（11 对 11）|开局赢，等分点|||
-    dice-start-crit|dice|开局掷出 20|开局掷出 20|||
-    dice-start-lost|dice|开局没过（9 对 11）|开局输，补到 6|||
-    dice-clue|dice|宠物递来线索|开局赢，等分点|||
-    dice-tuck|dice|把线索塞回去|开局输，补到 6|||
-    dice-share|dice|宠物分你几点|开局输，补到 6|||
-    dice-points|dice|分点数|开局输，补到 6|||
-    dice-points-gold|dice|分点数：幸运拖满|开局赢，等分点|||
-    dice-mid-fly|dice|骰子从字后面飞过来|路上可以掷|||
-    dice-mid-ready|dice|路上：加成排好|路上可以掷|||
-    dice-mid-bonus|dice|路上：加成飞进骰子|路上险胜|||
-    dice-mid-leap|dice|路上：越过门槛的那一颗|路上险胜|||
-    dice-mid-edge|dice|路上险胜|路上险胜|||
-    dice-mid-crit|dice|路上掷出 20|路上掷出 20|||
-    dice-mid-lucky|dice|路上落在幸运面|路上落在幸运面|||
-    dice-mid-ask|dice|没过，问要不要重掷|路上没过，问要不要重掷|||
-    dice-burn|dice|幸运一次烧光|路上没过，问要不要重掷|||
-    dice-reroll-won|dice|重掷翻盘|重掷翻盘|||
-    dice-reroll-lost|dice|重掷还是没过|重掷还是没过|||
-    dice-no-luck|dice|没有幸运，没过就定了|没有幸运，没过就定了|||
-    dice-back|dice|骰子飞回那个字后面|路上险胜|||
-    dice-end-ready|dice|结尾：等你拎|结尾可以掷|||
-    dice-end-whole|dice|结尾过了|圆满|||
-    dice-end-regret|dice|结尾没过|遗憾|||
-    dice-end-direct|dice|结尾：没有支线的加成|绕过骰子那一站，直接掷结尾|||
-    dice-still|dice|减弱动态|路上没过，问要不要重掷|||still
-    dice-offline|dice|点数没回来|还没掷开局|SRDieLayer||
+    dice-lead|dice|开局第一句|还没掷开局|SRRunScene||
+    dice-ready|dice|等你拎|还没掷开局|SRRunScene||
+    dice-held|dice|拎在手里|还没掷开局|SRRunScene||
+    dice-rolling|dice|在滚|还没掷开局|SRRunScene||
+    dice-start-big|dice|开局大胜（18 对 11）|开局赢，等分点|SRRunScene||
+    dice-start-edge|dice|开局险胜（11 对 11）|开局赢，等分点|SRRunScene||
+    dice-start-crit|dice|开局掷出 20|开局掷出 20|SRRunScene||
+    dice-start-lost|dice|开局没过（9 对 11）|开局输，补到 6|SRRunScene||
+    dice-clue|dice|宠物递来线索|开局赢，等分点|SRRunScene||
+    dice-tuck|dice|把线索塞回去|开局输，补到 6|SRRunScene||
+    dice-share|dice|宠物分你几点|开局输，补到 6|SRRunScene||
+    dice-points|dice|分点数|开局输，补到 6|SRRunScene||
+    dice-points-gold|dice|分点数：幸运拖满|开局赢，等分点|SRRunScene||
+    dice-mid-fly|dice|骰子从字后面飞过来|路上可以掷|SRRunScene||
+    dice-mid-ready|dice|路上：加成排好|路上可以掷|SRRunScene||
+    dice-mid-bonus|dice|路上：加成飞进骰子|路上险胜|SRRunScene||
+    dice-mid-leap|dice|路上：越过门槛的那一颗|路上险胜|SRRunScene||
+    dice-mid-edge|dice|路上险胜|路上险胜|SRRunScene||
+    dice-mid-crit|dice|路上掷出 20|路上掷出 20|SRRunScene||
+    dice-mid-lucky|dice|路上落在幸运面|路上落在幸运面|SRRunScene||
+    dice-mid-ask|dice|没过，问要不要重掷|路上没过，问要不要重掷|SRRunScene||
+    dice-burn|dice|幸运一次烧光|路上没过，问要不要重掷|SRRunScene||
+    dice-reroll-won|dice|重掷翻盘|重掷翻盘|SRRunScene||
+    dice-reroll-lost|dice|重掷还是没过|重掷还是没过|SRRunScene||
+    dice-no-luck|dice|没有幸运，没过就定了|没有幸运，没过就定了|SRRunScene||
+    dice-back|dice|骰子飞回那个字后面|路上险胜|SRRunScene||
+    dice-end-ready|dice|结尾：等你拎|结尾可以掷|SRRunScene||
+    dice-end-whole|dice|结尾过了|圆满|SRRunScene||
+    dice-end-regret|dice|结尾没过|遗憾|SRRunScene||
+    dice-end-direct|dice|结尾：没有支线的加成|绕过骰子那一站，直接掷结尾|SRRunScene||
+    dice-still|dice|减弱动态|路上没过，问要不要重掷|SRRunScene||still
+    dice-offline|dice|点数没回来|还没掷开局|SRRunScene||
     feel-lose|dice|掉一颗心|走故事|SRFeelOverlay||
     feel-last|dice|只剩一颗|没体力了|SRFeelOverlay||
     feel-luck|dice|一次答对得一颗|走故事|SRFeelOverlay||
@@ -113,25 +113,60 @@ struct StoryRunShot: Identifiable {
     heal-fill|dice|撞满一格|没心了|SRHealView||
     heal-hand|dice|不会摇也能过|没心了|SRHealView||
     heal-done|dice|活过来了|没心了|SRHealView||
-    pet-corner|dice|故事页角上的宠物|走故事|SRPetView||
-    pet-corner-say|dice|宠物说一句|路上可以掷|SRPetView||
-    pet-tuck|dice|收起来|走故事|||
-    pet-mode|dice|宠物模式|走故事|||
-    pet-talk|dice|宠物模式：打字聊|走故事|||
-    pet-arrive|dice|宠物模式：到站|走故事|||
-    pet-game-turn|dice|小游戏：摇|走故事||stardust|
-    pet-game-code|dice|小游戏：敲|走故事||stardust|
-    pet-game-strike|dice|小游戏：正点|走故事||stardust|
-    pet-game-toss|dice|小游戏：投|走故事||stardust|
-    pet-game-hop|dice|小游戏：跳|走故事||stardust|
-    pet-game-catch|dice|小游戏：接|走故事||stardust|
-    pet-game-hide|dice|小游戏：藏|走故事||stardust|
-    pet-game-pose|dice|小游戏：拍|走故事||stardust|
-    pet-game-fit|dice|小游戏：对|走故事||stardust|
-    pet-game-light|dice|小游戏：木头人|走故事||stardust|
-    pet-game-watch|dice|小游戏：数秒|走故事||stardust|
-    pet-game-dice|dice|小游戏：比大小|走故事||stardust|
-    pet-game-ask|dice|小游戏：问|走故事||stardust|
+    pet-corner|dice|故事页角上的宠物|走故事|SRPetModeHost||
+    pet-corner-say|dice|宠物说一句|路上可以掷|SRPetModeHost||
+    pet-tuck|dice|收起来|走故事|SRPetModeHost||
+    pet-mode|dice|宠物模式|走故事|SRPetModeView||
+    pet-talk|dice|宠物模式：打字聊|走故事|SRPetModeView||
+    pet-arrive|dice|宠物模式：到站|走故事|SRPetModeView||
+    pet-game-turn|dice|小游戏：摇|走故事|SRPetPlayView|stardust|
+    pet-game-code|dice|小游戏：敲|走故事|SRPetPlayView|stardust|
+    pet-game-strike|dice|小游戏：正点|走故事|SRPetPlayView|stardust|
+    pet-game-toss|dice|小游戏：投|走故事|SRPetPlayView|stardust|
+    pet-game-hop|dice|小游戏：跳|走故事|SRPetPlayView|stardust|
+    pet-game-catch|dice|小游戏：接|走故事|SRPetPlayView|stardust|
+    pet-game-hide|dice|小游戏：藏|走故事|SRPetPlayView|stardust|
+    pet-game-pose|dice|小游戏：拍|走故事|SRPetPlayView|stardust|
+    pet-game-fit|dice|小游戏：对|走故事|SRPetPlayView|stardust|
+    pet-game-light|dice|小游戏：木头人|走故事|SRPetPlayView|stardust|
+    pet-game-watch|dice|小游戏：数秒|走故事|SRPetPlayView|stardust|
+    pet-game-dice|dice|小游戏：比大小|走故事|SRPetPlayView|stardust|
+    pet-game-ask|dice|小游戏：问|走故事|SRPetPlayView|stardust|
+    pet-stand|dice|没碰，站着|走故事|SRPetTouchView||
+    pet-press|dice|按住 150 毫秒|走故事|SRPetTouchView|paper|
+    pet-rub-right|dice|往右摸|走故事|SRPetTouchView|paper|
+    pet-rub-up|dice|往上摸|走故事|SRPetTouchView|paper|
+    pet-rub-left|dice|往左摸|走故事|SRPetTouchView|paper|
+    pet-tuft|dice|掉毛|走故事|SRPetTouchView|paper|
+    pet-rub-hold|dice|手停住|走故事|SRPetTouchView|paper|
+    pet-release-33|dice|松手 33 毫秒|走故事|SRPetTouchView|paper|
+    pet-release-100|dice|松手 100 毫秒|走故事|SRPetTouchView|paper|
+    pet-release-200|dice|松手 200 毫秒|走故事|SRPetTouchView|paper|
+    pet-release-still|dice|停稳|走故事|SRPetTouchView|paper|
+    pet-tap-head|dice|点头|走故事|SRPetTouchView|paper|
+    pet-tap-belly-1|dice|点肚子第 1 下|走故事|SRPetTouchView|paper|
+    pet-tap-belly-2|dice|点肚子第 2 下|走故事|SRPetTouchView|paper|
+    pet-tap-belly-3|dice|点肚子第 3 下|走故事|SRPetTouchView|paper|
+    pet-tap-belly-4|dice|点肚子第 4 下|走故事|SRPetTouchView|paper|
+    pet-tap-foot|dice|点脚|走故事|SRPetTouchView|paper|
+    pet-lift|dice|拎起来|走故事|SRPetTouchView|paper|
+    pet-swing-right|dice|往右甩|走故事|SRPetTouchView|paper|
+    pet-swing-left|dice|往左甩|走故事|SRPetTouchView|paper|
+    pet-land|dice|松手落地|走故事|SRPetTouchView|paper|
+    pet-toss-1|dice|扔出去 66 毫秒|走故事|SRPetTouchView|paper|
+    pet-toss-2|dice|扔出去 0.25 秒|走故事|SRPetTouchView|paper|
+    pet-toss-3|dice|扔出去 0.5 秒|走故事|SRPetTouchView|paper|
+    pet-toss-4|dice|扔出去 0.8 秒|走故事|SRPetTouchView|paper|
+    pet-toss-5|dice|扔出去 1 秒|走故事|SRPetTouchView|paper|
+    pet-toss-6|dice|扔出去 1.6 秒|走故事|SRPetTouchView|paper|
+    pet-toss-7|dice|扔出去 2.4 秒|走故事|SRPetTouchView|paper|
+    pet-toss-8|dice|扔出去 3.4 秒|走故事|SRPetTouchView|paper|
+    pet-crash|dice|摔重了|走故事|SRPetTouchView|paper|
+    pet-sleep|dice|打瞌睡|走故事|SRPetTouchView|paper|
+    pet-wake|dice|碰醒|走故事|SRPetTouchView|paper|
+    pet-wander|dice|溜达|走故事|SRPetTouchView|paper|
+    pet-say|dice|说话|走故事|SRPetTouchView|paper|
+    pet-light|dice|轻：点脚以后 0.7 秒|走故事|SRPetTouchView|stardust paper|
     q-image|questions|选图|走故事|QZQuestionScreen||
     q-image-right|questions|选图：答对|走故事|QZQuestionScreen||
     q-image-wrong|questions|选图：答错|连线错了一对|QZQuestionScreen||

@@ -34,6 +34,8 @@ import UIKit
 
     /// 落地扬的灰什么颜色：地面亮的那一种。
     var dust = "#9a9a9a"
+    /// 影子的颜色跟着地面走：纸本褐、末世蓝灰、城市黑。
+    var shade = "#000000" { didSet { if shade != oldValue { changed() } } }
 
     private(set) var walk: SRPetWalk, body = SRPetBody(), puffs = SRPetPuffs()
     private var random = SystemRandomNumberGenerator()
@@ -54,6 +56,8 @@ import UIKit
     func walk(to spot: DGGround, speed: Double) {
         if reduced { walk.jump(to: spot); onMove(spot); apply(); onArrive() } else { walk.go(to: spot, speed: speed); apply() }
     }
+    /// 走回家：快慢照网页。
+    func walkHome(to spot: DGGround) { if reduced { walk(to: spot, speed: 20) } else { walk.goHome(to: spot); apply() } }
     /// 直接站过去，不走。
     func put(at spot: DGGround) { walk.jump(to: spot); onMove(spot); apply() }
     func hop(_ height: Double) { if !reduced { body.hop(height); feel?.feel(.petHop, strength: 1); changed() } }
@@ -178,6 +182,7 @@ import UIKit
 /// 两张图叠着放，下面一块影子。只挪图层，不为每一帧新建图片。
 final class SRPetCanvas: UIView {
     private weak var controller: SRPetController?
+    private var shadeShown = ""
     private let shadow = CAGradientLayer(), ghost = CAShapeLayer(), sheets = [CALayer(), CALayer()]
     /// 倒影的细条，换动作叠化时两张各一组。干的地上不建。
     private let water = CALayer(); private var strips: [[CALayer]] = [[], []]
@@ -192,7 +197,7 @@ final class SRPetCanvas: UIView {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         shadow.type = .radial; shadow.startPoint = CGPoint(x: 0.5, y: 0.5); shadow.endPoint = CGPoint(x: 1, y: 1)
-        shadow.colors = [UIColor.black.cgColor, UIColor.black.withAlphaComponent(0.45).cgColor, UIColor.clear.cgColor]; shadow.locations = [0, 0.45, 1]
+        shadow.locations = [0, 0.35, 1]
         ghost.fillColor = UIColor.gray.withAlphaComponent(0.35).cgColor
         layer.addSublayer(water)
         for l in [shadow, ghost] + sheets { layer.addSublayer(l) }
@@ -240,6 +245,7 @@ final class SRPetCanvas: UIView {
     fileprivate func draw(_ c: SRPetController, flat: Bool = false) {
         let p = c.place, layers = c.player.layers, flip = c.walk.isWalking && c.walk.isFlipped ? -1.0 : 1.0
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        if c.shade != shadeShown { shadeShown = c.shade; let k = SRDieSkin.rgb(c.shade), ink = UIColor(red: k.x, green: k.y, blue: k.z, alpha: 1); shadow.colors = [1, 0.55, 0].map { ink.withAlphaComponent($0).cgColor } }
         shadow.frame = CGRect(x: p.shadow.x, y: p.shadow.y, width: p.shadow.width, height: p.shadow.height); shadow.opacity = Float(p.shadowAlpha)
         // 压扁拉高以脚为准，歪是脚不动、头挪开。
         let shape = CGAffineTransform(a: p.scaleX * flip, b: 0, c: -p.shear * p.scaleY, d: p.scaleY, tx: 0, ty: 0)
@@ -443,6 +449,30 @@ struct SRPetBubble: View {
                     }
                     .compositingGroup().shadow(color: .black.opacity(0.18), radius: 12, y: 6)
             }
+    }
+}
+
+extension SRPetController {
+    /// 说好几秒走到就几秒走到：先快后慢，一路踩四下。到了还是走路的样子，接下来做什么由叫的人换。
+    /// 半路被叫去别处、被拎起来，就让给那一边。它借用 onFrame，手在它身上的那几屏别叫。
+    func walk(to spot: DGGround, seconds: Double) {
+        guard spot.x.isFinite, spot.distance.isFinite, !body.isHeld else { return }
+        guard !reduced, seconds > 0 else { put(at: spot); onArrive(); return }
+        let from = walk.spot
+        var last = from, time = 0.0, steps = 0
+        walk.jump(to: from)
+        play(.walkf, duration: nil)
+        onFrame = { [weak self] dt in
+            guard let self else { return }
+            guard self.walk.spot == last, !self.walk.isWalking, !self.body.isHeld else { self.onFrame = nil; return }
+            time += dt
+            let u = self.reduced ? 1 : min(1, time / seconds), k = 1 - pow(1 - u, 1.4)
+            last = DGGround(distance: from.distance + (spot.distance - from.distance) * k, x: from.x + (spot.x - from.x) * k)
+            self.walk.jump(to: last)
+            self.onMove(last)
+            if u * 4 > Double(steps) { steps += 1; self.squash(-1.7) }
+            if u >= 1 { self.onFrame = nil; self.onArrive() }
+        }
     }
 }
 #endif

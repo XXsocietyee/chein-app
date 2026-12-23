@@ -89,6 +89,36 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLayout.hintSlide(0), 0); XCTAssertEqual(SRDuelLayout.hintSlide(SRDuelLayout.hintLength), 0, accuracy: 1e-9)
     }
 
+    /// 结尾输了，它那颗被推到哪：网页 win.js 的 nudge 跑出来的，见 vectors/Duel.json。
+    func testPushedDieStopsWhereTheWebDoes() {
+        let web: [(w: Double, h: Double, right: Bool, die: DGGround, to: DGGround)] = [
+            (390, 844, true, DGGround(distance: 17.92766703628252, x: -2.5), DGGround(distance: 25.994198, x: 2.703666)),
+            (390, 844, true, DGGround(distance: 17.92766703628252, x: 2.5), DGGround(distance: 30.511455, x: 5.373719)),
+            (390, 844, false, DGGround(distance: 17.92766703628252, x: 0), DGGround(distance: 25.994198, x: -3.953666)),
+            (440, 956, true, DGGround(distance: 16.783569802025028, x: 2.5), DGGround(distance: 28.495989, x: 4.984733))]
+        for p in web {
+            let c = DGCamera(width: p.w, height: p.h), d = c.distance(atScreenY: c.line(0.40)) - 5
+            let rival = DGGround(distance: d, x: (p.right ? 1 : -1) * p.w * d / c.focal * 0.25)
+            guard let to = SRDuelLayout.pushed(rival: rival, rivalRadius: radius * 1.34, isRight: p.right, die: p.die, dieRadius: radius, camera: c) else { XCTFail("推不动"); continue }
+            XCTAssertEqual(to.distance, p.to.distance, accuracy: 1e-5); XCTAssertEqual(to.x, p.to.x, accuracy: 1e-5)
+        }
+        let c = DGCamera(width: 390, height: 844), here = DGGround(distance: 20, x: 0)
+        XCTAssertNil(SRDuelLayout.pushed(rival: here, rivalRadius: radius * 1.34, isRight: true, die: here, dieRadius: radius, camera: c), "已经挨着就不推")
+    }
+
+    func testSmallTimings() {
+        var at = 0.0
+        let beats = (0..<7).map { n -> [Double] in let b = SRDuelLayout.creepBeat(n); at += b.wait; return [(at * 10).rounded() / 10, Double(b.step)] }
+        XCTAssertEqual(beats, [[0.7, 1], [1.4, 2], [2.1, 3], [2.8, 4], [3.5, 5], [5, 5], [6.5, 5]])
+        XCTAssertEqual(SRDuelLayout.farewell(since: nil, now: 9), 0.26)
+        XCTAssertEqual(SRDuelLayout.farewell(since: 9, now: 9.1), 0.16, accuracy: 1e-9)
+        XCTAssertEqual(SRDuelLayout.farewell(since: 9, now: 12), 0)
+        XCTAssertEqual(SRDuelLayout.heldHeat(charge: 0), 0.14); XCTAssertEqual(SRDuelLayout.heldHeat(charge: 1.1), 0.84, accuracy: 1e-9)
+        XCTAssertEqual(SRDuelLayout.pace(5, distance: 3), 20)
+        XCTAssertEqual(SRDuelLead.back(0), 0); XCTAssertEqual(SRDuelLead.back(1), 1)
+        XCTAssertLessThan(SRDuelLead.back(0.2), SRDuelLead.curve(0.2))
+    }
+
     /// 按钮上的字 ≥ 4.5，五色乘四套全过。
     func testContrast() {
         for look in DGLook.allCases { for palette in DGPalette.allCases {

@@ -199,17 +199,20 @@ struct SRPetWalk: Equatable, Sendable {
     private(set) var isFlipped = false
     private(set) var speed = 0.0
     private(set) var target: DGGround?
-    private var limit = 0.0, heldFor = 1.0, left = 0.0
+    private var limit = 0.0, heldFor = 1.0, left = 0.0, isHoming = false
 
     init(at spot: DGGround) { self.spot = spot }
     var isWalking: Bool { target != nil }
     /// 脚迈多快只看走多快，和地面用同一个步子，每秒 8 个单位以内脚不打滑；再快就是跑，腿最多放到 2.4 倍。
     var rate: Double { min(2.4, max(0.5, SRGroundScroll.rate(forSpeed: speed))) }
 
+    /// 走回家和网页一步步对上：每秒 max(20, 离家 × 2.6)，越近越慢，没有起步。
+    mutating func goHome(to spot: DGGround) { go(to: spot, speed: 40); isHoming = target != nil }
+
     mutating func go(to spot: DGGround, speed: Double) {
         guard spot.x.isFinite, spot.distance.isFinite, speed > 0 else { return }
         if target == nil { heldFor = 1 }
-        target = spot; limit = min(40, speed)
+        target = spot; limit = min(40, speed); isHoming = false
     }
     mutating func jump(to spot: DGGround) { self = SRPetWalk(at: spot) }
 
@@ -220,7 +223,7 @@ struct SRPetWalk: Equatable, Sendable {
         while left >= h - 1e-12, let goal = target {
             left -= h; heldFor += h
             let away = goal.distance - spot.distance, side = goal.x - spot.x, d = hypot(away, side)
-            speed += (min(limit, d * 3.4 + 1) - speed) * (1 - exp(-h * 7))
+            if isHoming { speed = max(20, d * 2.6) } else { speed += (min(limit, d * 3.4 + 1) - speed) * (1 - exp(-h * 7)) }
             if d < 0.25 { spot = goal; target = nil; speed = 0; clip = .idle; isFlipped = false; left = 0; return }
             let move = min(d, speed * h)
             spot.distance += away / d * move; spot.x += side / d * move

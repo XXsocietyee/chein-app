@@ -39,10 +39,10 @@ struct SRDuelTimeline: Sendable {
         let sure = receipt.natural >= need, gap = receipt.total - need
         let near = !sure && abs(gap) < 3
         let hold = pause(0.18 + 0.12 * (kind == .first ? 0 : sure ? 0.2 : tense(receipt: receipt, need: need)))
-        if receipt.critical { return SRDuelTimeline(beats: [(hold, .clear)], handoffAt: hold + pause(0.08), order: order, leapIndex: nil, flight: 0) }
-
         let pour = sure ? 0.15 : near || gap >= 0 ? 0.32 : 0.22, wing = flying(sure ? 0.22 : near || gap >= 0 ? 0.25 : 0.23)
         let ending = pause(!sure && gap < 0 && near && kind != .first ? 0.16 : kind == .first ? 0 : 0.06)
+        // 有加成才等它们退下去；一颗都没有就不白等。
+        if receipt.critical { return SRDuelTimeline(beats: [(hold, .clear)], handoffAt: hold + (order.isEmpty ? ending : pause(0.08)), order: order, leapIndex: nil, flight: 0) }
         guard !order.isEmpty else { return SRDuelTimeline(beats: [], handoffAt: hold + ending, order: [], leapIndex: nil, flight: wing) }
 
         var sum = receipt.natural, leapIndex: Int?

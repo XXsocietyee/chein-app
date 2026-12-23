@@ -46,7 +46,7 @@ struct SRPetPlayKitView: View {
     private func solved() { if !chain.solved(), chain.isOver { onSolved() } }
 }
 
-private func tint(_ hex: String) -> Color { SRGroundRGB(hex: hex).color }
+private func shade(_ hex: String) -> Color { SRGroundRGB(hex: hex).color }
 
 /// 东西自己先动一下；五秒没碰再来一次，手一碰就停。减弱动态时一直亮着不动。
 private struct SRPetPlayShow: ViewModifier {
@@ -74,8 +74,8 @@ private struct SRPetPlayLid: View {
     let m: SRPetModeMaterial
     var body: some View {
         Canvas { c, size in
-            let w = size.width, h = size.height, box = CGRect(origin: .zero, size: size), ink = tint(m.ink), mark = tint(m.mark)
-            c.fill(Path(box), with: .linearGradient(Gradient(stops: [.init(color: SRGroundRGB(hex: m.light).mixed(.white, 0.12).color, location: 0), .init(color: tint(m.light), location: 0.3), .init(color: tint(m.dark), location: 1)]), startPoint: CGPoint(x: w * 0.2, y: 0), endPoint: CGPoint(x: w * 0.8, y: h)))
+            let w = size.width, h = size.height, box = CGRect(origin: .zero, size: size), ink = shade(m.ink), mark = shade(m.mark)
+            c.fill(Path(box), with: .linearGradient(Gradient(stops: [.init(color: SRGroundRGB(hex: m.light).mixed(.white, 0.12).color, location: 0), .init(color: shade(m.light), location: 0.3), .init(color: shade(m.dark), location: 1)]), startPoint: CGPoint(x: w * 0.2, y: 0), endPoint: CGPoint(x: w * 0.8, y: h)))
             func line(_ p: [CGPoint], _ color: Color, _ width: CGFloat, dash: [CGFloat] = []) { var path = Path(); path.addLines(p); c.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: dash)) }
             let inner = CGRect(x: 62, y: 44, width: w - 124, height: h - 88)
             switch m.name {
@@ -98,7 +98,7 @@ private struct SRPetPlayLid: View {
             case "旧物":   // 铁皮，中间一条投币的缝
                 grain(c, size, ink: .white, long: true)
                 let slot = Path(roundedRect: CGRect(x: 78, y: 128, width: w - 156, height: 16), cornerRadius: 8)
-                c.fill(slot, with: .color(tint("#0b0d0b"))); c.stroke(slot, with: .color(tint("#1a2c20")), lineWidth: 1.5)
+                c.fill(slot, with: .color(shade("#0b0d0b"))); c.stroke(slot, with: .color(shade("#1a2c20")), lineWidth: 1.5)
             default:   // 锈铁、木头、钢
                 grain(c, size, ink: m.name == "避难所" ? .black : .white, long: m.name != "荒野")
                 c.stroke(Path(roundedRect: inner, cornerRadius: 9), with: .color(ink.opacity(0.26)), lineWidth: 1.5)
@@ -122,33 +122,33 @@ private struct SRPetPlayFastener: View {
     let m: SRPetModeMaterial
     var body: some View {
         Canvas { c, size in
-            let o = CGPoint(x: size.width / 2, y: size.height / 2), mark = tint(m.mark)
+            let o = CGPoint(x: size.width / 2, y: size.height / 2), mark = shade(m.mark)
             func disc(_ rx: Double, _ ry: Double) -> Path { Path(ellipseIn: CGRect(x: o.x - rx, y: o.y - ry, width: rx * 2, height: ry * 2)) }
             func shine(_ colors: [Color], _ r: Double) -> GraphicsContext.Shading { .radialGradient(Gradient(colors: colors), center: CGPoint(x: o.x - r * 0.28, y: o.y - r * 0.42), startRadius: 0, endRadius: r * 1.5) }
             switch m.fastener {
             case .screw:
-                c.fill(disc(20, 20), with: shine([tint("#f4e7cf"), tint("#b49a72"), tint("#5b472d"), tint("#2c2115")], 20))
-                c.fill(Path(roundedRect: CGRect(x: o.x - 14, y: o.y - 3, width: 28, height: 6), cornerRadius: 2), with: .color(tint("#1b130b"))); c.fill(Path(CGRect(x: o.x - 13, y: o.y + 3, width: 26, height: 1)), with: .color(.white.opacity(0.35)))
+                c.fill(disc(20, 20), with: shine([shade("#f4e7cf"), shade("#b49a72"), shade("#5b472d"), shade("#2c2115")], 20))
+                c.fill(Path(roundedRect: CGRect(x: o.x - 14, y: o.y - 3, width: 28, height: 6), cornerRadius: 2), with: .color(shade("#1b130b"))); c.fill(Path(CGRect(x: o.x - 13, y: o.y + 3, width: 26, height: 1)), with: .color(.white.opacity(0.35)))
             case .wax:
                 var blob = Path()
                 blob.addLines((0..<28).map { i in let a = Double(i) / 28 * 2 * .pi, r = 24 + sin(a * 3 + 0.6) * 1.5 + sin(a * 5) * 0.9; return CGPoint(x: o.x + cos(a) * r, y: o.y + sin(a) * r * 0.95) }); blob.closeSubpath()
-                c.fill(blob, with: shine([tint("#d9695b"), tint("#a03226"), tint("#5f1912")], 24))
-                c.stroke(disc(14, 14), with: .color(tint("#3c0804").opacity(0.55)), lineWidth: 2)
+                c.fill(blob, with: shine([shade("#d9695b"), shade("#a03226"), shade("#5f1912")], 24))
+                c.stroke(disc(14, 14), with: .color(shade("#3c0804").opacity(0.55)), lineWidth: 2)
                 var cross = Path(); for s in [-1.0, 1] { cross.move(to: CGPoint(x: o.x - 9 * s, y: o.y - 9)); cross.addLine(to: CGPoint(x: o.x + 9 * s, y: o.y + 9)) }
-                c.stroke(cross, with: .color(tint("#3c0804").opacity(0.5)), lineWidth: 3)
+                c.stroke(cross, with: .color(shade("#3c0804").opacity(0.5)), lineWidth: 3)
             case .pin:
-                c.fill(disc(18, 18), with: shine([tint("#fff3d2"), tint("#d8a64c"), tint("#7a5315")], 18)); c.fill(Path(roundedRect: CGRect(x: o.x - 13, y: o.y - 6, width: 26, height: 12), cornerRadius: 4), with: .color(tint("#462805").opacity(0.42)))
+                c.fill(disc(18, 18), with: shine([shade("#fff3d2"), shade("#d8a64c"), shade("#7a5315")], 18)); c.fill(Path(roundedRect: CGRect(x: o.x - 13, y: o.y - 6, width: 26, height: 12), cornerRadius: 4), with: .color(shade("#462805").opacity(0.42)))
             case .star:
                 let p: [(Double, Double)] = [(50, 0), (62, 36), (100, 38), (70, 60), (80, 98), (50, 76), (20, 98), (30, 60), (0, 38), (38, 36)]
                 var star = Path(); star.addLines(p.map { CGPoint(x: o.x + ($0.0 - 50) * 0.44, y: o.y + ($0.1 - 50) * 0.44) }); star.closeSubpath()
-                c.fill(star, with: shine([.white, tint("#ffe5a6"), tint("#c78b25")], 20))
+                c.fill(star, with: shine([.white, shade("#ffe5a6"), shade("#c78b25")], 20))
             case .gem:
                 let gem = Path(roundedRect: CGRect(x: o.x - 17, y: o.y - 17, width: 34, height: 34), cornerRadius: 9), low = SRGroundRGB(hex: m.mark).mixed(.black, 0.55).color
                 c.fill(gem, with: .conicGradient(Gradient(colors: [.white, mark, low, mark, .white]), center: o, angle: .degrees(-45)))
                 var cut = Path(); cut.move(to: CGPoint(x: o.x - 9, y: o.y - 9)); cut.addLine(to: CGPoint(x: o.x + 9, y: o.y + 9)); cut.move(to: CGPoint(x: o.x + 9, y: o.y - 9)); cut.addLine(to: CGPoint(x: o.x - 9, y: o.y + 9)); c.stroke(cut, with: .color(.white.opacity(0.35)), lineWidth: 1)
             case .led:
                 var glow = c; glow.addFilter(.blur(radius: 7)); glow.fill(disc(20, 20), with: .color(mark.opacity(0.75)))
-                c.fill(disc(20, 20), with: .color(tint("#0a0d12")))
+                c.fill(disc(20, 20), with: .color(shade("#0a0d12")))
                 for a in [-90.0, 90] { var arc = Path(); arc.addArc(center: o, radius: 9, startAngle: .degrees(a), endAngle: .degrees(a + 90), clockwise: false); c.stroke(arc, with: .color(mark), lineWidth: 8) }
             }
         }
@@ -171,7 +171,7 @@ private struct SRPetPlayUnpack: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            LinearGradient(colors: [tint("#0c0a08"), tint("#221a12")], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [shade("#0c0a08"), shade("#221a12")], startPoint: .top, endPoint: .bottom)
             inside
             ZStack(alignment: .topLeading) {
                 SRPetPlayLid(m: m).frame(width: Self.width, height: Self.height)
@@ -223,14 +223,14 @@ private struct SRPetPlayUnpack: View {
     }
     private var inside: some View {
         let shown = Array(items.prefix(7)), step = shown.count > 5 ? 34.0 : 46, isDark = [.star, .gem, .led].contains(m.fastener)
-        let paper = isDark ? [SRGroundRGB(hex: m.light).mixed(.white, 0.3).color, tint(m.light)] : [tint("#f7edd6"), tint("#e2cfa6")]
+        let paper = isDark ? [SRGroundRGB(hex: m.light).mixed(.white, 0.3).color, shade(m.light)] : [shade("#f7edd6"), shade("#e2cfa6")]
         return ZStack {
             ForEach(shown.indices, id: \.self) { i in
                 let k = Double(i) - Double(shown.count - 1) / 2
                 Text(shown[i].map { String($0) }.joined(separator: "\n")).font(.system(size: 17, weight: .semibold)).lineSpacing(1).minimumScaleFactor(0.5).padding(.top, 12)
-                    .foregroundStyle(isDark ? tint(m.ink) : tint("#33241a")).frame(width: 92, height: 138, alignment: .top)
+                    .foregroundStyle(isDark ? shade(m.ink) : shade("#33241a")).frame(width: 92, height: 138, alignment: .top)
                     .background(LinearGradient(colors: paper, startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 7))
-                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(tint(m.mark).opacity(isDark ? 0.6 : 0), lineWidth: 1)).shadow(color: .black.opacity(0.45), radius: 8, y: 6)
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(shade(m.mark).opacity(isDark ? 0.6 : 0), lineWidth: 1)).shadow(color: .black.opacity(0.45), radius: 8, y: 6)
                     .rotationEffect(.degrees(rule.isOpen ? k * 5 : 0)).offset(x: rule.isOpen ? k * step : 0, y: rule.isOpen ? abs(k) * 6 : 60).scaleEffect(rule.isOpen ? 1 : 0.86)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).animation(reduced ? nil : .spring(duration: 0.7, bounce: 0.2), value: rule.isOpen)
@@ -268,7 +268,7 @@ private struct SRPetPlayDial: View {
             }
             HStack(alignment: .bottom, spacing: 10) {
                 if let known, !known.isEmpty {
-                    column("已知") { Text(known).font(.system(size: 38, weight: .bold)).monospacedDigit().minimumScaleFactor(0.4).lineLimit(1).foregroundStyle(tint(m.ink)).frame(maxWidth: .infinity).frame(height: 112).background(drum, in: RoundedRectangle(cornerRadius: 14)).opacity(0.75) }.accessibilityElement(children: .combine)
+                    column("已知") { Text(known).font(.system(size: 38, weight: .bold)).monospacedDigit().minimumScaleFactor(0.4).lineLimit(1).foregroundStyle(shade(m.ink)).frame(maxWidth: .infinity).frame(height: 112).background(drum, in: RoundedRectangle(cornerRadius: 14)).opacity(0.75) }.accessibilityElement(children: .combine)
                 }
                 ForEach(rows.indices, id: \.self) { i in column(rows[i].ask) { wheel(i) } }
             }
@@ -286,7 +286,7 @@ private struct SRPetPlayDial: View {
         .task(id: rule.isSolved) { guard rule.isSolved else { return }; try? await Task.sleep(for: .seconds(0.7)); if !Task.isCancelled { onSolved() } }
         .fullScreenCover(isPresented: $isLooking) { if let image { SRPetPlayBigPicture(image: image) { isLooking = false } } }
     }
-    private var drum: LinearGradient { LinearGradient(colors: [tint(m.dark), tint(m.light), tint(m.dark)], startPoint: .top, endPoint: .bottom) }
+    private var drum: LinearGradient { LinearGradient(colors: [shade(m.dark), shade(m.light), shade(m.dark)], startPoint: .top, endPoint: .bottom) }
     private func column(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(spacing: 8) { Text(title).font(.footnote.weight(.medium)).foregroundStyle(colors.ink.color).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.6); content() }.frame(maxWidth: 110)
     }
@@ -294,13 +294,13 @@ private struct SRPetPlayDial: View {
         let shift = rule.offset[i] + (demo && i == 0 ? 0.35 : 0), base = Int(shift.rounded())
         return ZStack {
             ForEach(-2...2, id: \.self) { k in
-                Text("\((((rule.values[i] + base + k) % 10) + 10) % 10)").font(.system(size: 38, weight: .bold)).monospacedDigit().foregroundStyle(tint(m.ink)).offset(y: (Double(base + k) - shift) * 56)
+                Text("\((((rule.values[i] + base + k) % 10) + 10) % 10)").font(.system(size: 38, weight: .bold)).monospacedDigit().foregroundStyle(shade(m.ink)).offset(y: (Double(base + k) - shift) * 56)
             }
             // 上下两头暗下去，看得出是个滚轮。
             LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.22), .init(color: .clear, location: 0.78), .init(color: .black.opacity(0.35), location: 1)], startPoint: .top, endPoint: .bottom)
         }
         .frame(maxWidth: .infinity).frame(height: 112).background(drum).clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint(m.mark), lineWidth: rule.isSolved ? 2 : 0))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(shade(m.mark), lineWidth: rule.isSolved ? 2 : 0))
         .modifier(SRPetPlayShake(times: Double(reduced || !stuck.indices.contains(i) ? 0 : stuck[i]))).animation(reduced ? nil : .linear(duration: 0.3), value: stuck).contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { g in
             if active != i { active = i; rule.down(i, g.startLocation.y) }

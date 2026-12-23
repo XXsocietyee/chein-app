@@ -113,7 +113,7 @@ private struct SRWinLensModifier: ViewModifier {
 private struct SRWinPetModifier: ViewModifier {
     @ObservedObject var stage: SRWinStage
     func body(content: Content) -> some View {
-        content.colorMultiply(Color(white: 1 - stage.outside.petDim)).brightness(0.12 * stage.outside.petLight)
+        content.colorMultiply(Color(white: 1 - stage.outside.petDim)).brightness(stage.outside.isPetPainted ? 0 : 0.12 * stage.outside.petLight)
     }
 }
 #endif

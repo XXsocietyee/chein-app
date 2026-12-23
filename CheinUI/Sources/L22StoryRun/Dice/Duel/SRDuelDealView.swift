@@ -9,6 +9,8 @@ struct SRDuelDealView: View {
     let deal: SRDuelDirector.Deal
     @GestureState private var isTouching = false
     @State private var grabbed: Int?
+    /// 外接键盘现在管哪个把手；手拨过哪个就是哪个。
+    @FocusState private var focused: Int?
     @ScaledMetric(relativeTo: .largeTitle) private var figure: CGFloat = 44
     @ScaledMetric(relativeTo: .subheadline) private var label: CGFloat = 14
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -58,7 +60,7 @@ struct SRDuelDealView: View {
         .frame(width: shape.width, height: 56, alignment: .topLeading)
         .contentShape(Rectangle())
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SRDuelSpace.name)) } action: { director.barFrame = $0 }
-        .gesture(drag, including: deal.isReady && !director.isBusy ? .all : .none)
+        .gesture(drag, including: director.canDeal ? .all : .none)
     }
 
     private var drag: some Gesture {
@@ -66,7 +68,7 @@ struct SRDuelDealView: View {
             .updating($isTouching) { _, on, _ in on = true }
             .onChanged { g in
                 let j = grabbed ?? deal.bar.nearest(to: Double(g.startLocation.x), stats: deal.stats)
-                if grabbed == nil { grabbed = j }
+                if grabbed == nil { grabbed = j; focused = j }
                 // 光按住不算拨，挪了才动。
                 if g.translation != .zero { director.moveHandle(j, to: deal.bar.value(at: Double(g.location.x))) }
             }
@@ -99,14 +101,19 @@ struct SRDuelDealView: View {
             .scaleEffect(grabbed == j ? 1.12 : 1)
             .frame(width: 44, height: 56)
             .contentShape(Rectangle())
+            .focusable(director.canDeal)
+            .focused($focused, equals: j)
+            .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
+                director.nudgeHandle(j, by: press.key == .rightArrow ? 1 : -1)
+                return .handled
+            }
             .accessibilityElement()
             .accessibilityLabel(j == 0 ? "生命和体力之间" : "体力和幸运之间")
             .accessibilityValue(SRDuelLines.spoken(deal.stats))
             .accessibilityAdjustableAction { way in
-                let now = j == 0 ? deal.stats.hp : deal.stats.hp + deal.stats.stamina
                 switch way {
-                case .increment: director.moveHandle(j, to: now + 1)
-                case .decrement: director.moveHandle(j, to: now - 1)
+                case .increment: director.nudgeHandle(j, by: 1)
+                case .decrement: director.nudgeHandle(j, by: -1)
                 @unknown default: break
                 }
             }
@@ -201,9 +208,11 @@ struct SRDuelLeadView: View {
             }
         }
         .foregroundStyle(Color(duel: ink.ink))
+        // 沉下去 0.3 秒，淡掉 0.22 秒，各走各的。
         .offset(y: isGone ? 26 : 0)
+        .animation(reduceMotion ? nil : .easeIn(duration: 0.3), value: isGone)
         .opacity(isGone ? 0 : 1)
-        .animation(reduceMotion ? nil : .easeIn(duration: 0.26), value: isGone)
+        .animation(reduceMotion ? nil : .duelEase(0.22), value: isGone)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lines.joined(separator: "，"))
         .accessibilityHidden(isGone)
