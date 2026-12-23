@@ -19,7 +19,8 @@ public struct QZImageField: Equatable, Sendable {
     private var wetness: [Float], seen: [Float]
     private var x0 = Int.max, y0 = Int.max, x1 = -1, y1 = -1
     private var drawn = 0, first: QZLoop.Dot?, last: QZLoop.Dot?, isClosed = false
-    private var lookedAt: QZPoint?, drips: [Drip] = [], shards: [Shard] = [], isBreaking = false
+    private var lookedAt: QZPoint?, shards: [Shard] = [], isBreaking = false
+    var drips: [Drip] = []
     let look: Look, reduced: Bool
     private var stride: Int { width * 2 }
 
@@ -65,15 +66,7 @@ public struct QZImageField: Equatable, Sendable {
     mutating func step(_ dt: Double, _ board: QZImageBoard) {
         let isPen = board.isDragging && !board.stroke.isEmpty && !board.isClosed
         if tube > 0, !isPen { tube = max(0, tube - dt * 3) }
-        if board.stage == .wrong {
-            if !isBreaking {
-                isBreaking = true
-                if look == .paper { drips = QZImageField.drips(board.stroke) }
-                if look == .survival { shards = QZImageField.shards(board.stroke) }
-            }
-            if !drips.isEmpty { run(reduced ? 9 : board.broken) }
-            if !shards.isEmpty { fall(reduced ? 0.3 : board.broken) }
-        }
+        if board.stage == .wrong { crumble(board.stroke, reduced ? (look == .paper ? 9 : 0.3) : board.broken) }
         dry(dt)
     }
 
@@ -178,6 +171,17 @@ public struct QZImageField: Equatable, Sendable {
 
     // MARK: 错了怎么坏
 
+    /// 错了 `t` 秒：纸本的墨往下淌，末世的圈断开掉下去。另两套的坏法在着色器里。
+    mutating func crumble(_ stroke: [QZLoop.Dot], _ t: Double) {
+        if !isBreaking {
+            isBreaking = true
+            if look == .paper { drips = QZImageField.drips(stroke) }
+            if look == .survival { shards = QZImageField.shards(stroke) }
+        }
+        if !drips.isEmpty { run(t) }
+        if !shards.isEmpty { fall(t) }
+    }
+
     /// 水带着墨往下走：从圈上挑几个地方，下半圈多一些；各有各的粗细、长短、快慢。
     public static func drips(_ Q: [QZLoop.Dot]) -> [Drip] {
         guard Q.count > 2 else { return [] }
@@ -197,7 +201,7 @@ public struct QZImageField: Equatable, Sendable {
         }
         return out
     }
-    private mutating func run(_ t: Double) {
+    mutating func run(_ t: Double) {
         for k in drips.indices where !drips[k].isDone {
             let d = drips[k], u = min(1, max(0, (t - 0.1 - d.delay) * d.speed)), y = d.start + d.length * (1 - pow(1 - u, 2.4))
             if y - d.y < 0.8 { continue }
