@@ -409,9 +409,8 @@ private struct SquadMap: View {
     static func ink(_ name: String) -> Color {
         switch name {
         case "老周": CheinColor.warning
-        case "阿柚": CheinColor.accent
-        case "林野": CheinColor.sealInk
-        default: CheinColor.success
+        case "林野": CheinColor.textSecondary
+        default: CheinColor.textPrimary
         }
     }
 }

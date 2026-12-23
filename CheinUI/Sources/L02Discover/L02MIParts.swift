@@ -11,7 +11,6 @@ private enum CheinColor {
     static let ground = m.ground
     static let primaryFill = m.primaryFill
     static let primaryText = m.primaryText
-    static let sealInk = m.seal
     static let secondaryFill = m.systemFillStrong
     static let success = m.success
     static let surface = m.surface

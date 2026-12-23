@@ -4,8 +4,8 @@ Guards that the removed colours do not come back:
 - `CheinColor.sealInk` (the red seal) is not used outside the files listed in SEAL_ALLOWED;
 - `collectionInk` and `collectionPaper` stay grey in CheinTokens.swift;
 - no warm raw colour (red channel highest, blue lowest, red - blue above 40) appears in the Swift sources outside
-  WARM_ALLOWED: the Christmas theme's drawings, error and destructive red, the owner's games, letter avatars, and
-  photo or map artwork.
+  WARM_ALLOWED: the Christmas theme's drawings, error and destructive red, the owner's games, and the three letter
+  circle pools in POOL_ALLOWED.
 
 Run this file directly to print every warm value it finds.
 """
@@ -19,11 +19,11 @@ SOURCES = [ROOT / "CheinUI/Sources"]
 TOKENS = ROOT / "CheinUI/Sources/CheinDesign/CheinTokens.swift"
 SPREAD = 40
 
-# Lines owned by ui/kit-layout-1222 still name the token; drop these once that PR lands and the token is deleted.
+# Only the token itself and batch 25's Widgets.swift still name it: #926 deletes that file in batch 26, and then the
+# token and this table go.
 SEAL_ALLOWED = {
     "CheinUI/Sources/CheinDesign/CheinTokens.swift",
-    "CheinUI/Sources/L16Growth/GrowthPages.swift",
-    "CheinUI/Sources/L20Play/Team.swift",
+    "CheinUI/Sources/L01Frame/Widgets.swift",
 }
 
 # Files allowed to hold a warm raw colour, with the reason.
@@ -36,6 +36,17 @@ WARM_ALLOWED = {
     # The games lead owns the other raw colours of the games.
     "CheinUI/Sources/L19Games": "games (games lead)",
     "CheinUI/Sources/CheinDesign/CheinMist.swift": "Mist game",
+    # Batch 25's file, left unchanged: #926 deletes it in batch 26, and ui-3 makes the widgets neutral.
+    "CheinUI/Sources/L01Frame/Widgets.swift": "widgets (deleted by #926)",
+}
+
+# The letter circles of people and clubs keep their fixed colours, like icons (owner 12-22). Exactly these three
+# pools: (file, first line, last line) -> reason. test_letter_circle_contrast.py checks their contrast.
+POOL_ALLOWED = {
+    ("CheinUI/Sources/L06Messages/People.swift", "static let groupColors: [Color] = [", "]"): "letter circles",
+    ("CheinUI/Sources/L01Frame/L01Channel.swift", "static let letters: [Color] = [", "]"): "letter circles",
+    ("CheinUI/Sources/L07Discord/DiscordPalette.swift", "static let green = Color(", "static let grey = Color("):
+        "letter circles",
 }
 
 # Single lines allowed in otherwise neutral files: (file, text on the line) -> reason.
@@ -81,15 +92,31 @@ def swift_files():
             yield from sorted(base.rglob("*.swift"))
 
 
+def pool_lines(rel, lines):
+    """Line numbers inside an allowed letter-circle pool of this file."""
+    inside = set()
+    for (f, first, last), _ in POOL_ALLOWED.items():
+        if f != rel:
+            continue
+        start = next((n for n, line in enumerate(lines, 1) if first in line), None)
+        if start is None:
+            continue
+        end = next(n for n, line in enumerate(lines, 1) if n > start and line.strip().startswith(last))
+        inside.update(range(start, end + 1))
+    return inside
+
+
 def scan():
     seal, hot = [], []
     for path in swift_files():
         rel = path.relative_to(ROOT).as_posix()
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        pools = pool_lines(rel, lines)
+        for number, line in enumerate(lines, 1):
             code = line.split("//", 1)[0]
             if "CheinColor.sealInk" in code and rel not in SEAL_ALLOWED:
                 seal.append(f"{rel}:{number}")
-            if allowed(rel, WARM_ALLOWED) or any(f == rel and text in line for f, text in LINE_ALLOWED):
+            if allowed(rel, WARM_ALLOWED) or number in pools or any(f == rel and text in line for f, text in LINE_ALLOWED):
                 continue
             found = [components(m) for m in RGB.finditer(code)]
             found += [[(int(h, 16) >> s) & 0xFF for s in (16, 8, 0)] for h in HEX.findall(code)]

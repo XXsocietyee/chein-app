@@ -296,8 +296,8 @@ struct L06ChatFace: View {
     private var tint: Color {
         if live { return L06Lists.groupColors[L06ChatPhoto.seed(id) % L06Lists.groupColors.count] }
         return switch id {
-        case "host": Color(red: 99 / 255, green: 99 / 255, blue: 102 / 255)
-        case "lin": Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255)
+        case "host": L06Lists.groupColors[3]
+        case "lin": L06Lists.groupColors[0]
         default: L06People.color(id)
         }
     }
