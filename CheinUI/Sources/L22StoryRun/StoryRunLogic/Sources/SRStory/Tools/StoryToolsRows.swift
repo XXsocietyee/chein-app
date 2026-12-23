@@ -61,6 +61,15 @@ public enum StoryRecordRow: Equatable, Sendable {
     static func minutes(_ seconds: Int) -> Int { max(1, Int((Double(seconds) / 60).rounded())) }
 }
 
+/// 每走完一站收一枚。四套主题叫法和样子不同，数的是同一样东西。
+public struct StoryStamp: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public var number: Int, name: String, photo: URL?
+    public static func all(_ read: StoryToolsRead) -> [StoryStamp] {
+        read.stops.enumerated().filter(\.element.done).map { StoryStamp(id: $0.element.id, number: $0.offset + 1, name: $0.element.name, photo: $0.element.photo) }
+    }
+}
+
 /// 这一趟。
 public struct StoryRecapView: Equatable, Sendable {
     public enum Fact: Equatable, Sendable { case stops(done: Int, all: Int), kilometres(String), minutes(Int), first(Int) }
@@ -72,8 +81,6 @@ public struct StoryRecapView: Equatable, Sendable {
     public struct Score: Equatable, Sendable { public var total: Int, full: Int; public var part: Double { full > 0 ? min(1, max(0, Double(total) / Double(full))) : 0 } }
 
     public var score: Score?, facts: [Fact], dice: [DieResult], ending: String?, verdict: Verdict?, chips: [Chip]
-    /// 每走完一站收的那一枚。
-    public var stamps: [Int], all: Int
 
     public init(_ read: StoryToolsRead) {
         let scores = read.stops.compactMap(\.score), run = read.run, done = read.done
@@ -88,7 +95,6 @@ public struct StoryRecapView: Equatable, Sendable {
         chips = [run.flatMap { $0.tally.first > 0 && $0.tally.wrong == 0 && (hints ?? 1) == 0 ? .allFirst : nil }, hints.map { $0 == 0 ? .noHint : .hints($0) },
                  run?.stat.flatMap { $0.hp >= run!.caps.hp ? .fullHeart : nil }, read.photos.isEmpty ? nil : .photos(read.photos.count)].compactMap { $0 }
         for medal in read.medals.compactMap(StoryClueRow.clean) where !chips.contains(.medal(medal)) { chips.append(.medal(medal)) }
-        stamps = read.stops.enumerated().filter(\.element.done).map { $0.offset + 1 }; all = read.stops.count
     }
 }
 

@@ -135,7 +135,6 @@ public enum StoryToolsAct: Equatable, Sendable {
     case use(StoryThing.Source), drop(StoryThing.Source), take(StoryThing.Source)
     case recover           // 去打恢复球
     case reload
-    case photo(URL)
 
     /// 掷骰局的东西走 `POST item`；主题自己的走原来的背包接口。
     public var run: RunAct? {

@@ -109,7 +109,7 @@ final class ToolsTests: XCTestCase {
         XCTAssertEqual(v.score, .init(total: 190, full: 200)); XCTAssertEqual(v.verdict, .knows); XCTAssertEqual(v.ending, "有人来领")
         XCTAssertEqual(v.facts, [.stops(done: 2, all: 2), .kilometres("2.4"), .minutes(62), .first(2)])
         XCTAssertEqual(v.dice.map(\.kind), [.start, .mid, .end]); XCTAssertEqual(v.dice.map(\.lucky), [data.run!.start!, data.run!.mid!, data.run!.end!].map(\.lucky))
-        XCTAssertEqual(v.chips, [.allFirst, .noHint, .fullHeart, .photos(1), .medal("夜猫子")]); XCTAssertEqual(v.stamps, [1, 2]); XCTAssertTrue(data.offers(.recap))
+        XCTAssertEqual(v.chips, [.allFirst, .noHint, .fullHeart, .photos(1), .medal("夜猫子")]); XCTAssertEqual(StoryStamp.all(data).map(\.number), [1, 2]); XCTAssertTrue(data.offers(.recap))
     }
     func testRecapWithoutDataSaysNothing() {
         let v = StoryRecapView(read([stop(1, hints: nil), stop(2, false)]))
