@@ -364,6 +364,9 @@ public struct L17LiveThemeDetail: Sendable {
     /// 我的项目 rows of one tab ("topic", "activity", "template").
     func l17MyProjects(kind: String) async -> CheinLoad<[L17LiveProject]>
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult
+    /// True once the app has a my-project writer; while false the pages offer no card write (each would end in
+    /// "not available").
+    var l17ProjectWrites: Bool { get }
     /// Public topic catalog (主题 tickets list).
     func l17Topics() async -> CheinLoad<[L17LiveTopic]>
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
@@ -392,6 +395,7 @@ public struct L17LiveThemeDetail: Sendable {
 }
 
 public extension L17TopicsData {
+    var l17ProjectWrites: Bool { false }
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
@@ -458,6 +462,8 @@ enum L17LiveCache {
     static var provider: L17TopicsData? { CheinData.resolve(L17TopicsData.self) }
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }
+    /// Card writes (上架, 下架, 删除, 取消活动) reach the server; false without a provider or while the writer is gated.
+    static var projectWrites: Bool { provider?.l17ProjectWrites ?? false }
 
     /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
     nonisolated static func serverID(_ laneID: String?) -> Int? {

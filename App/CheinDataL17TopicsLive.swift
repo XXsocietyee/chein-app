@@ -225,6 +225,9 @@ extension L17TopicsLive {
         }
     }
 
+    /// The same gate `l17ProjectAction` answers `.unavailable` behind (no writer installed yet).
+    var l17ProjectWrites: Bool { session != nil && MyProjectMutationFactory.isLive }
+
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
         guard session != nil else { return .unavailable }
         let mutator: MyProjectMutating = MyProjectMutationFactory.makeMutator()

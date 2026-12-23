@@ -500,15 +500,39 @@ enum L17ProjOps {
                 confirmID: "confirm-withdraw-\(id)"
             ))
         }
+        let all: [L17ProjAction]
         switch project.status {
-        case "进行中": return project.acceptsApplications ? [applies, off, cancel, save] : [off, cancel, save]
-        case "报名中": return [edit, off, cancel]
-        case "审核中": return [withdraw, audit]
-        case "草稿": return [edit, delete]
-        case "未通过": return [edit, audit, delete]
-        case "已下架": return project.kind == "topic" ? [edit, on, save, audit, delete] : [edit, on, audit, delete]
-        case "已取消": return [delete]
-        default: return []
+        case "进行中": all = project.acceptsApplications ? [applies, off, cancel, save] : [off, cancel, save]
+        case "报名中": all = [edit, off, cancel]
+        case "审核中": all = [withdraw, audit]
+        case "草稿": all = [edit, delete]
+        case "未通过": all = [edit, audit, delete]
+        case "已下架": all = project.kind == "topic" ? [edit, on, save, audit, delete] : [edit, on, audit, delete]
+        case "已取消": all = [delete]
+        default: all = []
+        }
+        guard let ref = L17LiveCache.projectRefs[id] else { return all }
+        return live(all, kind: ref.kind, serverID: ref.id, session: session)
+    }
+
+    /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 撤回审核,
+    /// 另存为模板 and 取消主题并退款 have no writer; 收到的申请 is the merchant's page (a host sees no permission there);
+    /// 编辑 opens the route's own edit (`publish-topic?topicId=`), an event has no edit page.
+    static func live(_ all: [L17ProjAction], kind: String, serverID: Int, session: Binding<L17Session>) -> [L17ProjAction] {
+        let writes: Bool = L17Live.projectWrites
+        return all.compactMap { (action: L17ProjAction) -> L17ProjAction? in
+            let name: String = action.id.components(separatedBy: "-").first ?? ""
+            switch name {
+            case "edit":
+                guard kind == "topic" else { return nil }
+                var opened: L17ProjAction = action
+                opened.run = { session.wrappedValue.go("publish-topic", params: ["topicId": String(serverID)]) }
+                return opened
+            case "audit": return action
+            case "off", "on", "delete": return writes ? action : nil
+            case "cancel": return writes && kind == "activity" ? action : nil
+            default: return nil
+            }
         }
     }
 
@@ -725,6 +749,10 @@ struct L17TemplateCard: View {
 
     private var shortStatus: String { project.shortStatus.zh.isEmpty ? project.status : project.shortStatus.zh }
 
+    /// A live template: no 编辑 (the editor opens without the template), and no write while the app has no writer.
+    private var liveRow: Bool { L17LiveCache.projectRefs[project.id] != nil }
+    private var writes: Bool { !liveRow || L17Live.projectWrites }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: open) { header }
@@ -739,7 +767,7 @@ struct L17TemplateCard: View {
             if line { L17ProjRowLine() }
         }
         .modifier(L17ProjLift(actions: liftActions))
-        .modifier(L17ProjSwipe(enabled: onSwipeDelete != nil, title: L17Copy("删除", "Delete"), square: true, onDelete: { onSwipeDelete?() }))
+        .modifier(L17ProjSwipe(enabled: onSwipeDelete != nil && writes, title: L17Copy("删除", "Delete"), square: true, onDelete: { onSwipeDelete?() }))
     }
 
     private var header: some View {
@@ -779,6 +807,7 @@ struct L17TemplateCard: View {
 
     private var ops: some View {
         L17ProjFlow(spacing: L17Metric.tight) {
+            if writes {
             if market == "none" {
                 busyOp(L17Copy("提交广场", "Submit to Plaza")) {
                     setMarket("review", L17Copy("已提交广场审核", "Submitted for Plaza review"))
@@ -797,16 +826,21 @@ struct L17TemplateCard: View {
                     setMarket("none", L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn; you can resubmit"))
                 }
             }
+            }
             if market != "none" {
                 op(L17Copy("审核记录", "Review history"), label: L17Copy("查看\(project.title.zh)的审核记录", "View \(project.title.en)’s review history")) {
                     session.show(.audit(project.id))
                 }
             }
-            op(L17Copy("编辑", "Edit"), label: L17Copy("编辑\(project.title.zh)", "Edit \(project.title.en)")) {
-                session.go("template-editor")
+            if !liveRow {
+                op(L17Copy("编辑", "Edit"), label: L17Copy("编辑\(project.title.zh)", "Edit \(project.title.en)")) {
+                    session.go("template-editor")
+                }
             }
-            op(L17Copy("删除", "Delete"), destructive: true, label: L17Copy("删除\(project.title.zh)", "Delete \(project.title.en)")) {
-                askDelete()
+            if writes {
+                op(L17Copy("删除", "Delete"), destructive: true, label: L17Copy("删除\(project.title.zh)", "Delete \(project.title.en)")) {
+                    askDelete()
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -814,14 +848,18 @@ struct L17TemplateCard: View {
 
     private var liftActions: [L17ProjAction] {
         var list: [L17ProjAction] = []
-        if market == "on" {
+        if market == "on" && writes {
             list.append(L17ProjAction(id: "off", title: L17Copy("从广场下架", "Remove from gallery"), symbol: "arrow.down.circle") { askOff() })
         }
         if market != "none" {
             list.append(L17ProjAction(id: "audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { session.show(.audit(project.id)) })
         }
-        list.append(L17ProjAction(id: "edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("template-editor") })
-        list.append(L17ProjAction(id: "delete", title: L17Copy("删除", "Delete"), symbol: "trash", destructive: true) { askDelete() })
+        if !liveRow {
+            list.append(L17ProjAction(id: "edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("template-editor") })
+        }
+        if writes {
+            list.append(L17ProjAction(id: "delete", title: L17Copy("删除", "Delete"), symbol: "trash", destructive: true) { askDelete() })
+        }
         return list
     }
 
@@ -1114,10 +1152,12 @@ struct L17ProjectDetail: View {
         }
         .coordinateSpace(.named(L17ProjScrollKey.space))
         .l17BottomBar {
-            primary
-                .padding(.horizontal, L17Metric.inset)
-                .padding(.top, 10)
-                .padding(.bottom, 8)
+            if hasPrimary {
+                primary
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+            }
         }
     }
 
@@ -1213,12 +1253,13 @@ struct L17ProjectDetail: View {
                 session.show(.audit(project.id))
             }
         } else if status == "未通过" {
-            bannerRow("exclamationmark.triangle.fill", tone: CheinColor.destructive, title: L17Copy("审核未通过", "Not approved"), detail: rejectReason, action: L17Copy("申诉", "Appeal")) {
+            // A live row has no appeal (the review sheet offers none): the action reads 查看.
+            bannerRow("exclamationmark.triangle.fill", tone: CheinColor.destructive, title: L17Copy("审核未通过", "Not approved"), detail: rejectReason, action: liveMode ? L17Copy("查看", "View") : L17Copy("申诉", "Appeal")) {
                 session.show(.audit(project.id))
             }
         } else if status == "草稿" {
             bannerRow("pencil", tone: CheinColor.accent, title: L17Copy("草稿 · 玩家还看不到", "Draft · not visible to players"), detail: nil, action: L17Copy("继续编辑", "Continue editing")) {
-                session.go("project-edit", params: ["id": project.id])
+                openEdit()
             }
         }
     }
@@ -1252,10 +1293,13 @@ struct L17ProjectDetail: View {
             ? AnyLayout(VStackLayout(spacing: L17Metric.stack))
             : AnyLayout(HStackLayout(alignment: .top, spacing: L17Metric.tight))
         return layout {
-            qa("person.2.fill", L17Copy("俱乐部", "Clubs")) { session.show(.clubs) }
-            qa("storefront.fill", L17Copy("商家", "Merchants")) { session.show(.merchants) }
-            qa("person.fill", L17Copy("客户", "Customers")) { session.show(.customers) }
-            qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
+            // 俱乐部 / 商家 / 客户 / 二维码 are sample sheets (a live app would show 暂未开放): a live row has none.
+            if !liveMode {
+                qa("person.2.fill", L17Copy("俱乐部", "Clubs")) { session.show(.clubs) }
+                qa("storefront.fill", L17Copy("商家", "Merchants")) { session.show(.merchants) }
+                qa("person.fill", L17Copy("客户", "Customers")) { session.show(.customers) }
+                qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
+            }
             L17ProjQuickMenu(title: L17Copy("更多", "More"), actions: editActions)
                 .frame(maxWidth: .infinity)
         }
@@ -1276,13 +1320,15 @@ struct L17ProjectDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             L17ProjSection(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Payouts")) { session.go("earnings") }
             metricRow([
-                L17ProjStat(value: soldCount.description, label: L17Copy("报名", "Sign-ups")) { session.show(.customers) },
+                // Live: the count only (the customer sheet is a sample).
+                L17ProjStat(value: soldCount.description, label: L17Copy("报名", "Sign-ups"), run: liveMode ? nil : ({ session.show(.customers) } as () -> Void)),
                 L17ProjStat(value: status == "草稿" ? "0" : "\(project.views)", label: L17Copy("浏览", "Views")) { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed \(project.views) times in the last 30 days")) },
                 liveMode ? nil : L17ProjStat(value: "¥\(L17Data.money(Double(soldCount * project.price)))", label: L17Copy("收入", "Income")) { session.go("income-detail") }
             ])
-            L17ProjSection(title: L17Copy("售卖", "Sales"), trailing: L17Copy("定价", "Pricing"), top: 28) { session.go("topic-pricing", params: ["id": project.id]) }
+            // Live: no 定价 (no pricing read or write) and 已售份数 is a figure only (订单 lists the player's own orders).
+            L17ProjSection(title: L17Copy("售卖", "Sales"), trailing: liveMode ? nil : L17Copy("定价", "Pricing"), top: 28) { session.go("topic-pricing", params: ["id": project.id]) }
             metricRow([
-                L17ProjStat(value: "\(soldCount)", label: L17Copy("已售份数", "Sold")) { session.go("order-list", params: ["topic": project.id]) },
+                L17ProjStat(value: "\(soldCount)", label: L17Copy("已售份数", "Sold"), run: liveMode ? nil : ({ session.go("order-list", params: ["topic": project.id]) } as () -> Void)),
                 liveMode ? nil : L17ProjStat(value: "\(live ? 4 : 0)", label: L17Copy("已招节点", "Stops taken")) { session.show(.merchants) },
                 liveMode ? nil : L17ProjStat(value: "\(live ? 1 : 0)", label: L17Copy("合作俱乐部", "Partner clubs")) { session.show(.clubs) }
             ])
@@ -1296,24 +1342,31 @@ struct L17ProjectDetail: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: L17Metric.stack))
         return layout {
             ForEach(Array(shown.enumerated()), id: \.offset) { _, item in
-                Button(action: item.run) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.value)
-                            .font(.chein(.title1, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .contentTransition(.numericText())
-                        L17Text(item.label, style: .footnote, color: CheinColor.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                if let run = item.run {
+                    Button(action: run) { statFace(item) }
+                        .buttonStyle(L17PressStyle())
+                } else {
+                    statFace(item)
+                        .accessibilityElement(children: .combine)
                 }
-                .buttonStyle(L17PressStyle())
             }
         }
         .padding(.horizontal, L17Metric.inset)
+    }
+
+    private func statFace(_ item: L17ProjStat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.value)
+                .font(.chein(.title1, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .contentTransition(.numericText())
+            L17Text(item.label, style: .footnote, color: CheinColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     /// `R.sec('报名', 全部)` and the sign-up rows (avatar, name, time · 份 · price, a status dot), or the empty note.
@@ -1418,13 +1471,13 @@ struct L17ProjectDetail: View {
                 title: L17Copy("发布主题", "Publish theme"),
                 phase: draft ? 1 : 2,
                 link: draft ? L17Copy("继续编辑", "Continue editing") : nil,
-                action: draft ? { session.go("project-edit", params: ["id": project.id]) } : nil
+                action: draft ? { openEdit() } : nil
             ),
             L17ProjStep(
                 title: L17Copy("平台审核", "Platform review"),
                 phase: review || rejected ? 1 : (draft ? 0 : 2),
                 link: review ? L17Copy("审核中", "Under review") : (rejected ? L17Copy("去修改", "Edit") : nil),
-                action: rejected ? { session.go("project-edit", params: ["id": project.id]) } : nil
+                action: rejected ? { openEdit() } : nil
             ),
             L17ProjStep(
                 title: L17Copy("招募节点", "Recruiting node"),
@@ -1542,6 +1595,9 @@ struct L17ProjectDetail: View {
         .accessibilityValue(Text(rulesOpen ? L17Copy("已展开", "Expanded").text(lang) : L17Copy("已收起", "Collapsed").text(lang)))
     }
 
+    /// 取消发布 (withdraw a review) has no writer: a live row under review has no bottom button.
+    private var hasPrimary: Bool { !(liveMode && status == "审核中") }
+
     @ViewBuilder
     private var primary: some View {
         if status == "审核中" {
@@ -1555,17 +1611,59 @@ struct L17ProjectDetail: View {
                 ))
             }
         } else if status == "未通过" {
-            CheinButton(L17Copy("修改后重新提交", "Resubmit after editing").text(lang)) { session.go("project-edit", params: ["id": project.id]) }
+            CheinButton(L17Copy("修改后重新提交", "Resubmit after editing").text(lang)) { openEdit() }
         } else if status == "草稿" {
-            CheinButton(L17Copy("继续编辑", "Continue editing").text(lang)) { session.go("project-edit", params: ["id": project.id]) }
+            CheinButton(L17Copy("继续编辑", "Continue editing").text(lang)) { openEdit() }
         } else {
-            CheinButton(L17Copy("编辑", "Edit").text(lang)) { session.go("project-edit", params: ["id": project.id]) }
+            CheinButton(L17Copy("编辑", "Edit").text(lang)) { openEdit() }
         }
     }
 
+    /// A live row: 编辑 opens the route's own edit, no 定价 (no pricing read or write), 下架 only with a writer.
     private var moreActions: [L17ProjAction] {
+        guard liveMode else { return sampleMoreActions }
+        return sampleMoreActions.compactMap { (action: L17ProjAction) -> L17ProjAction? in
+            switch action.id {
+            case "detail-edit": return liveEdit(action)
+            case "detail-price": return nil
+            case "detail-off": return L17Live.projectWrites ? action : nil
+            default: return action
+            }
+        }
+    }
+
+    private var editActions: [L17ProjAction] {
+        guard liveMode else { return sampleEditActions }
+        return sampleEditActions.compactMap { (action: L17ProjAction) -> L17ProjAction? in
+            switch action.id {
+            case "qa-edit": return liveEdit(action)
+            case "qa-price": return nil
+            default: return action
+            }
+        }
+    }
+
+    /// The edit page: a live route's own edit detail (`publish-topic?topicId=`), never the sample draft that
+    /// `project-edit` without a route starts from.
+    private func openEdit() {
+        if liveMode, let ref = liveRef {
+            session.go("publish-topic", params: ["topicId": String(ref.id)])
+        } else {
+            session.go("project-edit", params: ["id": project.id])
+        }
+    }
+
+    /// `publish-topic?topicId=` reads the route's edit detail; an event has no edit page (nil).
+    private func liveEdit(_ action: L17ProjAction) -> L17ProjAction? {
+        guard let ref = liveRef, ref.kind == "topic" else { return nil }
+        var opened: L17ProjAction = action
+        opened.run = { session.go("publish-topic", params: ["topicId": String(ref.id)]) }
+        return opened
+    }
+
+    private var sampleMoreActions: [L17ProjAction] {
         [
-            L17ProjAction(id: "detail-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("project-edit", params: ["id": project.id]) },
+            L17ProjAction(id: "detail-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { openEdit() },
             L17ProjAction(id: "detail-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": playerTopicID]) },
             L17ProjAction(id: "detail-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing", params: ["id": project.id]) },
             L17ProjAction(id: "detail-share", title: L17Copy("分享", "Share"), symbol: "square.and.arrow.up") { session.show(.share(shareText)) },
@@ -1583,9 +1681,9 @@ struct L17ProjectDetail: View {
         ]
     }
 
-    private var editActions: [L17ProjAction] {
+    private var sampleEditActions: [L17ProjAction] {
         [
-            L17ProjAction(id: "qa-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("project-edit", params: ["id": project.id]) },
+            L17ProjAction(id: "qa-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { openEdit() },
             L17ProjAction(id: "qa-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing", params: ["id": project.id]) },
             L17ProjAction(id: "qa-tickets", title: L17Copy("票种", "Ticket type"), symbol: "ticket") { session.go("topic-tickets", params: ["id": project.id]) },
             L17ProjAction(id: "qa-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": playerTopicID]) }
@@ -1664,7 +1762,8 @@ struct L17ProjQuickMenu: View {
 struct L17ProjStat {
     let value: String
     let label: CheinCopy
-    let run: () -> Void
+    /// Nil: a figure only, not a button.
+    let run: (() -> Void)?
 }
 
 /// The project page's scroll offset, for the inline title that arrives once the hero title has scrolled away.
