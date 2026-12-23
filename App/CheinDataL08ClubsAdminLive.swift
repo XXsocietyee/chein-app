@@ -292,6 +292,19 @@ extension L08ClubsLive {
         }
     }
 
+    func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifySendResult {
+        guard let session, session.account != nil, let club = Self.positive(clubID),
+              let command = notifyCommand(club: club, activity: Self.positive(activityID), audience: audience, title: title, content: content) else {
+            return .unknown(message: nil)
+        }
+        // The lock goes by club and event: the coordinator sends its stored notice, not this form's text.
+        let coordinator = session.clubGovernanceCoordinator
+        guard case .applied = await coordinator.settleUnconfirmed(command) else { return .unknown(message: nil) }
+        guard let receipt = coordinator.settledReceipt else { return .sentUnread }
+        if let campaign = Self.campaign(receipt) { return .sent(campaign) }
+        return .sentUnread
+    }
+
     func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool {
         guard let session, let club = Self.positive(clubID), let campaign = Self.positive(campaignID) else { return false }
         let scope = ClubGovernanceScope(clubID: club, activityID: Self.positive(activityID), campaignID: campaign)

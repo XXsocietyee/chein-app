@@ -651,6 +651,9 @@ public enum L08BadgeWriteResult: Sendable, Equatable {
 public extension L08ClubsData {
     func checkHostApply(_ application: L08HostApplication) async -> Bool { false }
     func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool { false }
+    func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifySendResult {
+        .unknown(message: nil)
+    }
 }
 
 /// Live data for the clubs lane. Resolve with `CheinData.resolve(L08ClubsData.self)`.
@@ -725,6 +728,9 @@ public protocol L08ClubsData: AnyObject {
     func notifyRetry(clubID: String, activityID: String?, campaignID: String) async -> L08NotifySendResult
     /// 查看结果 after an unconfirmed retry: true once the campaign status was read. Never sends.
     func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool
+    /// 查看结果 after an unconfirmed send: the notice first sent goes out again exactly as it was (same request), and the
+    /// server answers with that first notice. `.unknown` while there is still no answer.
+    func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifySendResult
 
     // club-badges (`ClubBadgeManagementFlow` behind the app's badge approval gate + original-request journal)
     /// `.failed(L08LiveFail.unavailable)` when badges are not open for this build / club.

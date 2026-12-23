@@ -936,6 +936,8 @@ struct ClubNotifyPage: View {
     @State private var retrying = false
     /// The last 只重试失败项 had no clear answer: 查看结果 reads the campaign before anything else.
     @State private var retryUnconfirmed = false
+    /// The last 发送 had no clear answer: 查看结果 sends the first notice again (the server answers with it).
+    @State private var sendUnconfirmed = false
     @State private var token = UUID()
     @State private var localized = false
     @State private var successes = 0
@@ -1102,7 +1104,7 @@ struct ClubNotifyPage: View {
             sending = false
             sent = true
             deliveryStatus = CheinCopy(zh: "未确认", en: "Not confirmed")
-            if retry { retryUnconfirmed = true }
+            if retry { retryUnconfirmed = true } else { sendUnconfirmed = true }
             session.say(L08MembersCopy.writeFailed(.unknown(message: nil)))
         }
     }
@@ -1342,7 +1344,7 @@ struct ClubNotifyPage: View {
                 stat(failedCount, CheinCopy(zh: "失败", en: "Failed"), failedCount > 0 ? CheinColor.destructive : CheinPaper.ink)
             }
             .padding(.horizontal, CheinSpace.side)
-            if retryUnconfirmed {
+            if retryUnconfirmed || sendUnconfirmed {
                 L08OpPill(title: CheinCopy(zh: "查看结果", en: "Check result"), busy: retrying) { checkRetry() }
                     .padding(.horizontal, CheinSpace.side)
                     .transition(.opacity)
@@ -1581,7 +1583,27 @@ struct ClubNotifyPage: View {
 
     /// 查看结果 after an unconfirmed retry: reads the campaign status and shows it; nothing is sent.
     private func checkRetry() {
-        guard !retrying, let data, let board = liveBoard, let campaign = liveCampaign else { return }
+        guard !retrying, let data, let board = liveBoard else { return }
+        if sendUnconfirmed {
+            retrying = true
+            let audienceID = ClubNotifyPage.audienceIDs[audience]
+            let title = titleText
+            let content = bodyText
+            Task { @MainActor in
+                let result: L08NotifySendResult = await data.notifyCheckSend(clubID: board.clubID, activityID: board.activityID,
+                                                                             audience: audienceID, title: title, content: content)
+                retrying = false
+                switch result {
+                case .sent, .sentUnread:
+                    sendUnconfirmed = false
+                    liveSendResult(result, retry: false)
+                default:
+                    return
+                }
+            }
+            return
+        }
+        guard let campaign = liveCampaign else { return }
         retrying = true
         Task { @MainActor in
             let settled: Bool = await data.notifyCheckRetry(clubID: board.clubID, activityID: board.activityID, campaignID: campaign)
