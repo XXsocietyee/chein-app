@@ -5,6 +5,7 @@ import L22StoryRun
 import OSLog
 import SRCore
 import SRQuestions
+import SRSkins
 import SwiftUI
 
 // 七种题（选择、选图、选字、排序、连线、分类、剧情选择）的新画面怎么接进一局真的游玩：该不该开、题从哪来、
@@ -391,6 +392,38 @@ enum L19QuestionLook {
     }
 }
 
+/// 返回钮的样子，数是网页上量的（`.cb`）：42 见方，离左边 16、离安全区 6；城市是右上、左下各切掉 8 的方块。
+struct L19QuestionBack {
+    static let size: CGFloat = 42, left: CGFloat = 16, top: CGFloat = 6
+    let look: Look, palette: Palette
+
+    var tint: RGBA {
+        let skin = Skin.of(look, palette)
+        switch look {
+        case .paper: return skin.isLight ? RGBA(0xFFFCF4, 0.7) : RGBA(0x3E3933, 0.82)
+        case .cyber: return RGBA(0x19F0FF, 0.1)
+        case .stardust, .survival: return skin.glass
+        }
+    }
+    var fill: Color { Color(.sRGB, red: tint.r, green: tint.g, blue: tint.b, opacity: tint.a) }
+    var shape: AnyShape { look == .cyber ? AnyShape(L19CutSquare()) : AnyShape(Circle()) }
+}
+
+private struct L19CutSquare: Shape {
+    func path(in rect: CGRect) -> Path {
+        let cut: CGFloat = 8
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + cut))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + cut, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - cut))
+        path.closeSubpath()
+        return path
+    }
+}
+
 /// 铺满全屏的一道题。
 struct L19QuestionPage: View {
     let open: L19OpenQuestion
@@ -439,18 +472,19 @@ struct L19QuestionPage: View {
     }
 
     private func back(_ skin: StorySkin) -> some View {
-        Button { model.leaveQuestion() } label: {
+        let face = L19QuestionBack(look: look, palette: palette)
+        return Button { model.leaveQuestion() } label: {
             Image(systemName: "chevron.backward")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(skin.ink)
+                .frame(width: L19QuestionBack.size, height: L19QuestionBack.size)
+                .background { face.shape.fill(.ultraThinMaterial).overlay { face.shape.fill(face.fill) } }
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(skin.ground.opacity(0.55), in: Circle())
-                .overlay { Circle().strokeBorder(skin.ink.opacity(0.10), lineWidth: 0.5) }
-                .contentShape(Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, CheinSpace.side)
-        .padding(.top, 4)
+        .padding(.leading, L19QuestionBack.left - (CheinHit.minimum - L19QuestionBack.size) / 2)
+        .padding(.top, L19QuestionBack.top - (CheinHit.minimum - L19QuestionBack.size) / 2)
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
         .accessibilityIdentifier("play.question.back")
     }

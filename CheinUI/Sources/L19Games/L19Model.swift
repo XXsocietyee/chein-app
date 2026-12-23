@@ -1062,7 +1062,10 @@ final class L19Session: ObservableObject {
 
     /// 取题，开新画面；取不到、不认得，走原来的弹层。
     func openQuestion(_ id: Int) async {
-        guard case .question(let source) = liveRoute(id) else { return }
+        guard case .question(let source) = liveRoute(id) else {
+            liveOpening = nil
+            return
+        }
         liveOpening = id
         let found = await L19QuestionDesk.open(stationID: id, source: source, model: self)
         guard liveOpening == id else { return }
@@ -1101,7 +1104,11 @@ final class L19Session: ObservableObject {
     /// 点了「继续」：关掉题。站还没完（特殊玩法后面还有基础题）就接着开那一步。
     func questionFinished(_ open: L19OpenQuestion) {
         guard liveQuestion?.id == open.id else { return }
-        if open.source != .base { kitsPlayed.insert(open.stationID) }
+        if open.source != .base {
+            kitsPlayed.insert(open.stationID)
+            // 特殊玩法的回执不带进度，手里这份是做完以前读的：重新读。
+            heldRead = nil
+        }
         liveNext = L19NextStop(id: open.stationID, old: false)
         liveQuestion = nil
     }
@@ -1123,6 +1130,8 @@ final class L19Session: ObservableObject {
     func questionClosed() async {
         let next = liveNext
         liveNext = nil
+        // 换了账号、站点打烊：那一页已经翻出来了，不要刷掉。
+        guard liveRun else { return }
         if let read = heldRead {
             heldRead = nil
             accept(read)

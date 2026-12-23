@@ -1,6 +1,7 @@
 import CheinRoute
 import SRCore
 import SRQuestions
+import SRSkins
 import SwiftUI
 import XCTest
 @testable import L19Games
@@ -251,6 +252,30 @@ final class QuestionPageTests: XCTestCase {
         await model.questionClosed()
         XCTAssertEqual(model.liveStop?.id, 1)
         XCTAssertNotNil(model.liveNotice)
+    }
+
+    func testStaleProgressNeverHidesAFinishedKit() async throws {
+        let fake = FakeGame(read([kitStation("sort"), choice(id: 2)]))
+        fake.question = L19QuestionRead(kit: "sort", config: sortConfig)
+        let model = session(fake)
+        await model.loadLivePlay()
+        await model.openQuestion(1)
+        let open = try XCTUnwrap(model.liveQuestion)
+        // 题开着时切出去又回来：读了一次，题还在
+        await model.loadLivePlay()
+        XCTAssertEqual(model.liveQuestion?.id, open.id)
+        fake.read = read([kitStation("sort", done: true), choice(id: 2)])
+        model.questionFinished(open)
+        await model.questionClosed()
+        XCTAssertEqual(model.livePlay?.doneCount, 1)
+        XCTAssertNil(model.liveOpening)
+    }
+
+    func testBackButtonFollowsTheTheme() {
+        XCTAssertEqual(L19QuestionBack(look: .paper, palette: .standard).tint, RGBA(0x3E3933, 0.82))
+        XCTAssertEqual(L19QuestionBack(look: .paper, palette: .white).tint, RGBA(0xFFFCF4, 0.7))
+        XCTAssertEqual(L19QuestionBack(look: .cyber, palette: .red).tint, RGBA(0x19F0FF, 0.1))
+        XCTAssertEqual(L19QuestionBack(look: .stardust, palette: .standard).tint, RGBA(0xF2F2F0, 0.08))
     }
 
     func testLooks() {
