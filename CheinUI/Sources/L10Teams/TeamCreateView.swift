@@ -400,7 +400,7 @@ enum L10TeamShare {
     }
 }
 
-/// ＋ at the trailing edge of the navigation bar: shares `L10TeamShare.text` through the system share sheet.
+/// team.js `team-detail` nav: the share icon (分享) at the trailing edge; shares `L10TeamShare.text` through the system sheet.
 struct L10TeamShareButton: View {
     let title: String
     let code: String
@@ -409,10 +409,10 @@ struct L10TeamShareButton: View {
 
     var body: some View {
         ShareLink(item: L10TeamShare.text(title: title, code: code).text(lang)) {
-            Image(systemName: "plus")
+            Image(systemName: "square.and.arrow.up")
         }
         .buttonStyle(CheinPaperCircleStyle())
-        .accessibilityLabel(Text(L10Word.invite.text(lang)))
+        .accessibilityLabel(Text(L10Word.share.text(lang)))
     }
 }
 

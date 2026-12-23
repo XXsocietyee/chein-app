@@ -356,7 +356,7 @@ struct TeamDetailLiveView: View {
         }
     }
 
-    /// ＋ shares the team's join code through the system share sheet (R13); nothing when the read has no code.
+    /// The share icon shares the team's join code through the system share sheet (R13); nothing when the read has no code.
     @ViewBuilder private var toolbarCircles: some View {
         if let team = loadedTeam, let code = team.inviteCode {
             L10TeamShareButton(title: team.title, code: code)

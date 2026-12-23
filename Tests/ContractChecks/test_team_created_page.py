@@ -49,6 +49,9 @@ class TeamCreatedPageTests(unittest.TestCase):
         self.assertIn("L10TeamShareButton(title: title, code: shown)", self.live)
         self.assertIn("L10TeamShareButton(title: team.title, code: code)", self.live)
         self.assertNotIn("ShareLink(", self.live)
+        button = self.create.split("struct L10TeamShareButton: View", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('Image(systemName: "square.and.arrow.up")', button)
+        self.assertIn("L10Word.share.text(lang)", button)
 
     def test_back_never_reopens_the_form_after_create(self):
         task = self.live.split(".task {", 1)[1].split("await load()", 1)[0]
