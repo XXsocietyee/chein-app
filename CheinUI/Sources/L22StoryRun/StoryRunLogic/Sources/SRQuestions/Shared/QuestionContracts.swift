@@ -37,7 +37,7 @@ public enum QZBody: Equatable, Sendable {
     case choice([QZItem])
     case image([QZItem])
     case spell(slots: [QZSlot], pool: [String])
-    /// `word`：排好以后捋出来的词。现有配置还没有这个字段，nil 时按没有词来演。
+    /// `word`：排好以后捋出来的词。打开时多半是 nil，判对以后由 `QZVerdict.word` 补上；一直没有就按没有词来演。
     case order([QZItem], word: String?)
     case match(left: [QZItem], right: [QZItem])
     case sorting(bins: [QZItem], items: [QZItem])
@@ -62,8 +62,20 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var confirmed: QZPayload?
     /// 分类做完了几轮（空的类也算一轮）。
     public var rounds: Int
-    public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0) {
-        self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed; self.rounds = rounds
+    /// 排序答错过以后服务器给的。杀掉重进也靠它再露出来。
+    public var peek: QZPeek?
+    public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0, peek: QZPeek? = nil) {
+        self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed; self.rounds = rounds; self.peek = peek
+    }
+}
+
+/// 排序答错过以后，每一条右边露出它那一截大字：整个词，和每一条该露第几截（从 0 数）。只有服务器给，手机不推。
+public struct QZPeek: Equatable, Sendable {
+    public var text: String, at: [String: Int]
+    public init(text: String, at: [String: Int]) { self.text = text; self.at = at }
+    /// 有字，而且每一条都有、都在范围里，才算数。
+    public func fits(_ ids: [String]) -> Bool {
+        !text.allSatisfy(\.isWhitespace) && !ids.isEmpty && ids.allSatisfy { id in at[id].map { ids.indices.contains($0) } ?? false }
     }
 }
 
@@ -126,8 +138,12 @@ public struct QZVerdict: Equatable, Sendable {
     /// 逐项判：服务器判到第几次、已经认下的全部。有它就以它为准，手机不自己拼。
     public var seq: Int?
     public var confirmed: QZPayload?, rounds: Int?
-    public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0, seq: Int? = nil, confirmed: QZPayload? = nil, rounds: Int? = nil) {
+    /// 排序：答错以后露的字；答对以后的大词。都是服务器给了才有。
+    public var peek: QZPeek?, word: String?
+    public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0, seq: Int? = nil, confirmed: QZPayload? = nil, rounds: Int? = nil,
+                peek: QZPeek? = nil, word: String? = nil) {
         self.outcome = outcome; self.reply = reply; self.wrongIDs = wrongIDs; self.cooldown = cooldown; self.seq = seq; self.confirmed = confirmed; self.rounds = rounds
+        self.peek = peek; self.word = word
     }
 }
 

@@ -1,5 +1,6 @@
 // 排序的考题：期望值直接跑原型 kinds/order/kind.js、pet.js、kit/core.js 得到，不手抄。
 //   node check.mjs --proto <chengyin 的 proto/dice-run 检出目录>            核对
+//   加 --xcx <chengyin 的 dice/questions-integ 检出目录>：露字收不收，拿小程序真的 contract.js 再核一遍
 //   node check.mjs --proto <目录> --write                                    重新生成 cases.json 并写进 XCTest
 // 证明的是：考题 = 原型；XCTest 里的考题 = cases.json；源码里的数字 = 原型；排版在四个宽度放得下（按 Swift 照抄的一份 JS）；源码里没有本地判对错。
 // 不证明 Swift 能编译、能跑，那要另跑 XCTest。
@@ -18,7 +19,7 @@ const win = { matchMedia: () => ({ matches: false }), document: nothing, Message
 win.window = win; vm.createContext(win);
 vm.runInContext(read('kit/core.js'), win); win.JN.u.noise();
 const kind = read('kinds/order/kind.js'), hook = 'JN._od = {'; if (kind.split(hook).length !== 2) throw new Error('kind.js 换了写法');
-vm.runInContext(kind.replace(hook, 'JN._t = { MAT: MAT, edge: edge, word: word, nz: nz, palette: palette, pick: pickWord, set: function (g) { G = g; } }; ' + hook), win);
+vm.runInContext(kind.replace(hook, 'JN._t = { MAT: MAT, edge: edge, word: word, nz: nz, palette: palette, pick: pickWord, mk: mk, set: function (g) { G = g; } }; ' + hook), win);
 const T = win.JN._t, U = win.JN.u; let pet; const G = {};
 vm.runInNewContext(read('kinds/order/pet.js'), { JN: { _od: { G: () => G.v }, X: () => ({ st: { _missed: G.missed } }) }, BUDDY: { set: (_, o) => { pet = o; } }, DICE: { still: () => !!G.still }, document: { getElementById: () => ({ classList: { toggle() {} } }) }, Math });
 
@@ -34,6 +35,20 @@ const hex = h => typeof h === 'string' && h[0] === '#' ? U.hx(h).map(v => v / 25
 cases.inks = [['paper', '#F4EFE2', '#2A2520', '#B23A2A'], ['paper', '#1E1B18', '#ECE6D6', '#C8A050'], ['survival', '#101A28', '#EEF2F6', '#FFB030'], ['cyber', '#05070B', '#F2F2F0', '#18C8F0'], ['cyber', '#05070B', '#F2F2F0', '#808080'], ['stardust', '#0A0A0A', '#F2F2F0', '#F2F2F0'], ['stardust', '#F4F4F6', '#101010', '#101010']].map(([look, bg, ink, acc]) => {
   const lt = U.lum(bg) > .5, K = T.palette({ mat: look, C: { bg, ink, acc, lt, k: lt ? U.mx(ink, '#0c0a08', .55) : U.mx(ink, '#ffffff', .25) } }), o = { look, bg, ink, acc, sheet: hex(K.sheet), text: hex(K.text) };
   if (look === 'paper') { o.wash = hex(K.wash); o.wet = hex(K.wet); o.fiber = hex(K.fib); } if (look === 'cyber') { o.tube = hex(K.tube); o.rim = hex(K.rim); } for (const k in o) if (Array.isArray(o[k])) o[k] = o[k].map(r5); return o; });
+
+// 露字：真跑原型的 mk()，整张字形换成一行一个数的假图，看题面里第 i 条（它该在第 i 位）从哪一行切起
+cases.cuts = ['paper', 'survival', 'stardust'].flatMap(m => { const h = 60, count = 4, rows = Math.round((h * count + 20) * 2), rw = 40, fM = new Float32Array(rw * rows).map((_, i) => Math.floor(i / rw)), g = { mat: m, h, H: h * count, rw: rw / 2, rx: 300, cw: 10, fh: rows, fM, fB: fM, L: [], C: { lt: true, ink: '#000000' }, K: { sheet: '#ffffff', fib: '#ffffff', text: '#000000' } }; T.set(g); g.e = T.edge(m);
+  return [3, 0, 2, 1].map(place => { const s = T.mk(place, place * h, h, [], false), k = s.rh >> 1; return { look: m, row: h, place, shift: (s.M[k * s.rw + (s.rw >> 1)] - k) / 2 }; }); });
+cases.peeks = [
+  { name: '齐全', peek: { text: '开门', at: { s1: 3, s2: 1, s3: 0, s4: 2 } }, good: true }, { name: '多出来的不管', peek: { text: '开门', at: { s1: 3, s2: 1, s3: 0, s4: 2, s9: 7 } }, good: true },
+  { name: '没有', peek: null, good: false }, { name: '没有字', peek: { at: { s1: 3, s2: 1, s3: 0, s4: 2 } }, good: false }, { name: '字是空的', peek: { text: '', at: { s1: 3, s2: 1, s3: 0, s4: 2 } }, good: false },
+  { name: '没有位置', peek: { text: '开门' }, good: false }, { name: '少一条', peek: { text: '开门', at: { s1: 3, s2: 1, s3: 0 } }, good: false }, { name: '太大', peek: { text: '开门', at: { s1: 4, s2: 1, s3: 0, s4: 2 } }, good: false },
+  { name: '负数', peek: { text: '开门', at: { s1: -1, s2: 1, s3: 0, s4: 2 } }, good: false }, { name: '不是整数', peek: { text: '开门', at: { s1: 1.5, s2: 1, s3: 0, s4: 2 } }, good: false }, { name: '写成字', peek: { text: '开门', at: { s1: '3', s2: 1, s3: 0, s4: 2 } }, good: false },
+  { name: '整个写坏', peek: '开门', good: false }];
+const xcx = arg('--xcx');
+if (xcx) { const { createRequire } = await import('node:module'), K = createRequire(import.meta.url)(path.join(path.resolve(xcx), 'chengyinhub-xcx/pages/playrun/components/q-shell/contract.js'));
+  const ask = peek => K.question({ type: 'sort', items: ['s1', 's2', 's3', 's4'].map(id => ({ id, label: id })) }, 'paper', { stop: 6, run: { enabled: true, judges: { 6: { kind: 'order', seq: 1, result: 'wrong', bad: ['s2'], peek } } } }).peek;
+  for (const c of cases.peeks) ok(`露字「${c.name}」收不收，和小程序一样`, !!ask(c.peek) === c.good); } else console.log('没给 --xcx：露字没有和小程序对');
 
 const json = JSON.stringify(cases);
 const swift = `// 由 CheinUI/Checks/questions/node/Order/check.mjs --write 生成，和 cases.json 同一份，不手改。\nenum OrderCases {\n    static let json = #"""\n${json}\n"""#\n}\n`;
@@ -54,7 +69,11 @@ ok('宠物台词', cases.pet.right.concat(cases.pet.again, cases.pet.wrong).ever
 // ---------- 不判对错 ----------
 const uiFiles = fs.readdirSync(ui).map(f => [f, fs.readFileSync(path.join(ui, f), 'utf8')]), strip = s => s.replace(/\/\/.*$/gm, '');
 for (const [f, s] of [...uiFiles, ['OrderMaterial.swift', material], ['OrderTrace.swift', src('OrderTrace.swift')]]) if (!/Previews/.test(f)) ok(`${f} 没有本地判对错`, !/isCorrect|answerOrder|index \+ 1 ==|== .*index \+ 1|QZVerdict\(/.test(strip(s)));
-ok('大词只在服务器说对以后画', /if isWhole \|\| wordAt >= 0/.test(uiFiles.find(f => f[0] === 'QZOrderSheet.swift')[1]) && (strip(uiFiles.find(f => f[0] === 'QZOrderModel.swift')[1]).match(/wordAt = board\.time/g) || []).length === 1);
+ok('大字只在服务器给了露的字、或者说对以后画', /if isWhole \|\| wordAt >= 0/.test(uiFiles.find(f => f[0] === 'QZOrderSheet.swift')[1]) && (strip(board).match(/wordAt = time/g) || []).length === 1 && uiFiles.every(([, s]) => !/wordAt = /.test(strip(s).replace(/var [^\n]*/g, ''))));
+ok('露字的位置只从 peek 来，没有就按现在的位置', /peek\?\.at\[strip\.id\] \?\? strip\.slot/.test(board));
+ok('旁白和界面文字里没有露的字', uiFiles.every(([, s]) => !/(accessibility\w*|say)\([^\n]*peek/.test(s)));
+ok('断电的几条灭得多快', kind.includes('Math.exp(-a * 5.5) - .02') && metal.includes('exp(-aw * 5.5) - 0.02'));
+{ const o = kind.match(/survival: \{[^}]*wait: ([\d.]+)/), pat = +board.match(/wordPatience = ([\d.]+)/)[1]; ok('词最多等 1.2 秒', pat === 1.2 && !!o, `最短的停顿 ${o?.[1]} 秒，所以要另外等`); }
 ok('界面不发请求、不震动', uiFiles.every(([, s]) => !/URLSession|UIImpactFeedback|sensoryFeedback|CHHaptic|AVAudio/.test(s)));
 
 // ---------- 排版：OrderLayout.swift 照抄一份 ----------
