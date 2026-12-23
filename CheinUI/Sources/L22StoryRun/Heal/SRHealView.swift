@@ -100,7 +100,7 @@ import UIKit
         for i in rings.indices { rings[i].age += dt / 0.36 }
         rings.removeAll { $0.age >= 1 }
         squash *= exp(-dt * 11)
-        if hand == nil { handPull.width *= exp(-dt * 14); handPull.height *= exp(-dt * 14) }
+        if hand == nil { let left = CGFloat(exp(-dt * 14)); handPull.width *= left; handPull.height *= left }
         if !reduced {
             let k = 1 - exp(-dt * 26), shake = SRHealBeat.jolt(time - joltAt)
             shift.width += (handPull.width - shift.width) * k; shift.height += (handPull.height - shift.height) * k

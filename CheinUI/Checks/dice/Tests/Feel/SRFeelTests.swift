@@ -53,7 +53,9 @@ final class SRFeelTests: XCTestCase {
     /// 和 vectors/Feel.json 同一批数：浏览器里跑 feel.js 记下来的。
     func testMaterialsMatchTheWeb() {
         func strokes(_ look: DGLook, _ t: Double) -> [(points: [SRFeelPoint], width: Double, paint: SRFeelMark.Paint)] {
-            SRFeelScene.material(look, .hp, t: t, at: SRFeelScene.center).compactMap { m in if case .stroke(let l, let w) = m.shape { (l, w, m.paint) } else { nil } }
+            var out: [(points: [SRFeelPoint], width: Double, paint: SRFeelMark.Paint)] = []
+            for m in SRFeelScene.material(look, .hp, t: t, at: SRFeelScene.center) { if case .stroke(let l, let w) = m.shape { out.append((points: l, width: w, paint: m.paint)) } }
+            return out
         }
         func near(_ p: SRFeelPoint, _ x: Double, _ y: Double, _ off: Double, _ name: String) { XCTAssertEqual(p.x, x, accuracy: off, name); XCTAssertEqual(p.y, y, accuracy: off, name) }
         let line = strokes(.survival, 0.45)[0]
@@ -63,7 +65,7 @@ final class SRFeelTests: XCTestCase {
         near(tube[0].points[0], 229.3231, 193.9506, 0.5, "第一截"); near(tube[1].points[0], 197.5457, 133.0574, 0.5, "第二截")
         XCTAssertEqual(SRFeelScene.material(.paper, .hp, t: 0.45, at: SRFeelScene.center).map(\.paint), [.back, .back], "这一刻两半都翻到背面")
         XCTAssertEqual(DGLook.allCases.map(SRFeelScene.breaking), [1.15, 1.5, 1.5, 1.4])
-        XCTAssertEqual(SRFeelEase.out(0.5), 0.6839, accuracy: 0.002); XCTAssertEqual(SRFeelEase.out(-1), 0); XCTAssertEqual(SRFeelEase.out(2), 1); XCTAssertEqual(SRFeelEase.out(.nan), 0)
+        XCTAssertEqual(SRFeelEase.out(0.5), 0.6846, accuracy: 0.0005); XCTAssertEqual(SRFeelEase.out(-1), 0); XCTAssertEqual(SRFeelEase.out(2), 1); XCTAssertEqual(SRFeelEase.out(.nan), 0)
     }
 
     func testStripComesInAndPops() {
