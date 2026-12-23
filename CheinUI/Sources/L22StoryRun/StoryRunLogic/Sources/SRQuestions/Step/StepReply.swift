@@ -13,6 +13,8 @@ public enum QZStepReply: Equatable, Sendable {
     case missing
     /// 没连上、超时、看不懂：不知道收没收到。
     case offline
+    /// 交整份那一次主机已经自己读好了。
+    case settled(QZSubmitResult)
 
     /// 回应的原文 → 分类。`DR_NOT_YOURS` 也可能用 404 回，所以先看 errorCode。
     public static func read(status: Int, body: Data) -> QZStepReply {

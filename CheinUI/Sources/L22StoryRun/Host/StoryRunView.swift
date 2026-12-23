@@ -36,9 +36,8 @@ public struct StoryRunView: View {
     @State private var isStanding = false
     @State private var screen = CGSize(width: 402, height: 874)
     @State private var sideTries: [String: Int] = [:]
-    /// 没有掷骰的局：每一次交用的序号，重发还是那一个；`nodeSeq` 是下一次用的。
-    @State private var nodeTries: [String: Int] = [:]
-    @State private var nodeSeq: [String: Int] = [:]
+    /// 没有掷骰的局，打开着的那道题。
+    @State private var desks: [Int: QZStepDesk] = [:]
     @State private var pets = PetSheetStore()
     @StateObject private var feel: StoryHostFeel
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -223,7 +222,7 @@ public struct StoryRunView: View {
     private func done(_ one: Opened, _ result: QZFinished) {
         source.finished(one.stop, result)
         if let answer = result.answer { kept[one.stop] = Kept(question: one.ask.question, answer: answer) }
-        mark = nil
+        mark = nil; desks[one.stop] = nil
         isTextHidden = false; isDragging = false; bar = nil; opened = nil
         host.closed(run)
         Task { await reload(); host.changed(run) }
@@ -248,47 +247,37 @@ public struct StoryRunView: View {
         }
         // 上一次的回应丢在路上：已经判过了，不再交
         if let result = judged() { return result }
-        guard run != nil else { return await checkNode(one, request, payload) }
+        guard run != nil else { return await checkNode(one, request, seq) }
         await store.send(.check(stop: one.stop, seq: seq, payload: payload))
         if let result = judged() { return result }
         // 做到一半急停了：换成没有掷骰的那一种，接着做
-        if run == nil || store.failure?.code == "DR_OFF" { return await checkNode(one, request, payload) }
+        if run == nil || store.failure?.code == "DR_OFF" { return await checkNode(one, request, seq) }
         return unsent
     }
 
-    /// 没有掷骰的局。序号由服务器数，和画面自己数的可能差几个，这里换。
-    private func checkNode(_ one: Opened, _ request: QZSession.Request, _ payload: JSONValue) async -> QZSubmitResult {
-        guard let node = one.ask.node, let service = store.nodes else { return await whole(one, request) }
-        if nodeTries[request.id] == nil {
-            if nodeSeq[node] == nil {
-                switch await service.judged(node: node) {
-                case .judged(let old): nodeSeq[node] = old.judge.seq
-                case .offline: return .offline
-                default: nodeSeq[node] = 0
-                }
-            }
-            nodeTries[request.id] = nodeSeq[node]
-        }
-        switch await service.check(node: node, seq: nodeTries[request.id] ?? 0, payload: payload) {
-        case .judged(let now):
-            nodeSeq[node] = now.judge.seq
-            guard var verdict = QZJudge(now.judge).verdict(for: one.ask.question.body, word: now.word) else { return .offline }
-            verdict.seq = max(now.judge.seq, (request.seq ?? 0) + 1)
-            return .verdict(verdict)
-        case .whole: return await whole(one, request)
-        case .wait(let seconds): return .refused(retryAt: Date().timeIntervalSince1970 + seconds)
-        case .over(let message): return .verdict(QZVerdict(.ended, reply: message))
-        case .refused, .fresh: return .refused(retryAt: 0)
-        case .offline: return .offline
-        }
+    /// 没有掷骰的局，一道题一个，开题、判、退回整份都在里面。
+    private func makeDesk(_ stop: Int, _ ask: StoryRunQuestion) -> QZStepDesk? {
+        guard ask.question.body.kind.isStepwise, let node = ask.node, let service = store.nodes else { return nil }
+        let source = source
+        return QZStepDesk(kit: QZKit(ask.question, passed: ask.passed, answer: ask.answer, missedBefore: ask.missedBefore), nodeId: node,
+                          wire: QZStepNode(service, begin: { await source.begin(stop) }, submit: { await source.submit(stop, $0) }))
     }
 
-    /// 不能逐项判：排序、选字本来就是整份，照现有接口交；连线、分类一次只有一件，交给原来的画面。
-    private func whole(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {
-        switch one.ask.question.body {
-        case .order, .spell: return await source.submit(one.stop, request)
-        default: giveUp(one.stop); return .refused(retryAt: 0)
+    private func checkNode(_ one: Opened, _ request: QZSession.Request, _ seq: Int) async -> QZSubmitResult {
+        if desks[one.stop] == nil, let new = makeDesk(one.stop, one.ask) {
+            guard await new.join(at: seq) else { return .offline }
+            if desks[one.stop] == nil { desks[one.stop] = new }
         }
+        guard let desk = desks[one.stop] else {
+            // 主机没给 nodeId：排序、选字本来就是整份，连线、分类交给原来的画面
+            switch one.ask.question.body {
+            case .order, .spell: return await source.submit(one.stop, request)
+            default: giveUp(one.stop); return .refused(retryAt: 0)
+            }
+        }
+        let result = await desk.submit(request)
+        if await desk.run.needsOldScreen { giveUp(one.stop) }
+        return result
     }
 
     private func side(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {
@@ -340,16 +329,19 @@ public struct StoryRunView: View {
         }
         if opened?.stop != id {
             guard !given.contains(id), let ask = source.question(id), QZQuestionScreen.canStart(ask.question, look: look) else { source.openOther(id); return }
-            guard run == nil, ask.question.body.kind.isStepwise, let node = ask.node, let service = store.nodes else {
+            guard run == nil, let desk = makeDesk(id, ask) else {
                 opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
                 host.openStop(id); return
             }
             // 没有掷骰的局不带判题的进度，打开前问一次
             isWorking = true
             Task {
-                var one = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
-                if case .judged(let old) = await service.judged(node: node) { one.judge = QZJudge(old.judge); nodeSeq[node] = old.judge.seq }
-                isWorking = false; opened = one; host.openStop(id)
+                let at = await desk.open()
+                isWorking = false
+                guard !at.needsOldScreen else { given.insert(id); source.openOther(id); return }
+                desks[id] = desk
+                opened = Opened(stop: id, ask: StoryRunQuestion(at.question, missedBefore: at.missedBefore, passed: at.passed, answer: at.answer, node: ask.node), glyphs: readingGlyphs(), judge: at.judge)
+                host.openStop(id)
             }
             return
         }
@@ -358,7 +350,7 @@ public struct StoryRunView: View {
 
     /// 新题面没起来：收掉它，换现有的画面。没送到的那份还在本机。
     private func giveUp(_ stop: Int) {
-        given.insert(stop)
+        given.insert(stop); desks[stop] = nil
         isTextHidden = false; isDragging = false; bar = nil; opened = nil
         host.closed(run)
         source.openOther(stop)

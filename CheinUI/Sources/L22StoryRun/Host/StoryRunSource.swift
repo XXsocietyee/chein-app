@@ -17,6 +17,8 @@ import SRStory
     func openOther(_ stop: Int)
     /// 走现有的答题接口。逐项判的题全对以后，整份也从这里交。同一个 `request.id` 会再来一次。
     func submit(_ stop: Int, _ request: QZSession.Request) async -> QZSubmitResult
+    /// 没有掷骰的局，逐项判以前先用现有的接口把这道题开起来。开过了回 true，没送到回 false。
+    func begin(_ stop: Int) async -> Bool
     func hint(_ stop: Int) async -> String?
     /// 支线的题面默认由 `QZKit` 照现有配置换；它换不出来才问这里。
     func sideQuestion(_ side: SideQuestion) -> QZQuestion?
@@ -28,6 +30,7 @@ import SRStory
 }
 
 public extension StoryRunSource {
+    func begin(_ stop: Int) async -> Bool { true }
     func sideQuestion(_ side: SideQuestion) -> QZQuestion? { nil }
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra { StoryStopExtra() }
     func metersLeft(_ stop: Int) -> Int? { nil }

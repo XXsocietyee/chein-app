@@ -119,8 +119,8 @@ actor StepFakeWire: QZStepWire {
     }
 
     /// 现有接口：对错看交上来的整份和答案一不一样。
-    func whole(nodeId: String, id: String, _ write: QZKit.Write) async -> QZStepReply {
-        log.append("whole"); ids.append(id)
+    func whole(nodeId: String, request: QZSession.Request, _ write: QZKit.Write) async -> QZStepReply {
+        log.append("whole"); ids.append(request.id)
         let fault = next()
         if let reply = early(fault) { return reply }
         guard isStarted else { return .refused(code: "DR_ORDER") }
