@@ -16,7 +16,10 @@ public struct Skin: Equatable, Sendable {
 
     public var look: Look, palette: Palette
     public var ground: RGBA, ink: RGBA, dim: RGBA, line: RGBA, accent: RGBA
+    /// 发光、勾和叉用。写成字用下面 `text` 开头的三个。
     public var right: RGBA, wrong: RGBA
+    /// 「对」「错」「提示」写成字时的颜色。浅底上加深过，对底色不低于 4.5:1（业主 12-23 定，和小程序同一组）；深底和 right、wrong、hint 一样。
+    public var textRight: RGBA, textWrong: RGBA, textHint: RGBA
     public var die: Die
 
     /// 浅底深字
