@@ -16,6 +16,8 @@ public enum DGRollKind: String, CaseIterable, Codable, Sendable { case first, mi
 public enum DGStat: String, CaseIterable, Codable, Sendable {
     case hp, stamina, luck
     public var cap: Int { self == .stamina ? 10 : 5 }
+    /// 分点时至少要给几点。生命、体力不能是 0，不然一开局就进恢复球白拿。
+    public var floor: Int { self == .luck ? 0 : 1 }
 }
 
 /// 服务器给的三个数，手机只读。
@@ -36,12 +38,23 @@ public struct DGBonus: Equatable, Codable, Sendable, Identifiable {
     }
 }
 
-/// 服务器的一张回执。点数和输赢都由它说了算，画面只负责演到这个数。
+/// 重掷以前那一次。luck 是当时手里几颗幸运，也就是烧掉了几颗。
+public struct DGFirstRoll: Equatable, Codable, Sendable {
+    public var natural: Int, total: Int, luck: Int
+    public init(natural: Int, total: Int, luck: Int) { self.natural = natural; self.total = total; self.luck = luck }
+}
+
+/// 服务器的一张回执（合同里的「一颗骰子」）。点数和输赢都由它说了算，画面只负责演到这个数。
+/// base、extra 只有开局有：一共可以分几点、宠物补了几点。canReroll 为真才问要不要重掷；settled 就是合同的 final。
 public struct DGReceipt: Equatable, Codable, Sendable {
-    public var natural: Int, total: Int, passed: Bool, lucky: Bool, critical: Bool, rerolled: Bool, after: DGStats
-    public init(natural: Int, total: Int, passed: Bool, lucky: Bool, critical: Bool, rerolled: Bool, after: DGStats) {
+    public var natural: Int, total: Int, passed: Bool, lucky: Bool, critical: Bool, rerolled: Bool
+    public var canReroll: Bool, settled: Bool, base: Int, extra: Int, after: DGStats
+    public var previous: DGFirstRoll?
+    public init(natural: Int, total: Int, passed: Bool, lucky: Bool, critical: Bool, rerolled: Bool, after: DGStats,
+                canReroll: Bool = false, settled: Bool = true, base: Int = 0, extra: Int = 0, previous: DGFirstRoll? = nil) {
         self.natural = natural; self.total = total; self.passed = passed; self.lucky = lucky
         self.critical = critical; self.rerolled = rerolled; self.after = after
+        self.canReroll = canReroll; self.settled = settled; self.base = base; self.extra = extra; self.previous = previous
     }
 }
 
