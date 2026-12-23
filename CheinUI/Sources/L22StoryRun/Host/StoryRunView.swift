@@ -94,6 +94,7 @@ public struct StoryRunView: View {
         .preferredColorScheme(isPale ? .light : .dark)
         .task { await reload(); host.loaded(store.snapshot) }
         .task(id: run == nil) { if run != nil, warm == nil { warm = await StoryHostWarm.dice(look, palette) } }
+        .task(id: ahead) { if let ahead { await QZQuestionWarm.ready(ahead, look: look) } }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .loading { Task { await reload(); host.changed(run) } } }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
@@ -158,6 +159,8 @@ public struct StoryRunView: View {
         }
     }
 
+    /// 下一道是哪种题，读故事的时候先备着。
+    private var ahead: QZKind? { nextStop(source.page.chapters).flatMap { source.question($0) }?.question.body.kind }
     /// 该去的那一站。服务器说了到第几站，就不往回找。
     private func nextStop(_ all: [StoryChapter]) -> Int? {
         let from = run?.road.now ?? 0
