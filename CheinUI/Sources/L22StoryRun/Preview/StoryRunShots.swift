@@ -132,6 +132,41 @@ struct StoryRunShot: Identifiable {
     pet-game-watch|dice|小游戏：数秒|走故事||stardust|
     pet-game-dice|dice|小游戏：比大小|走故事||stardust|
     pet-game-ask|dice|小游戏：问|走故事||stardust|
+    pet-stand|dice|没碰，站着|走故事|SRPetTouchView||
+    pet-press|dice|按住 150 毫秒|走故事|SRPetTouchView|paper|
+    pet-rub-right|dice|往右摸|走故事|SRPetTouchView|paper|
+    pet-rub-up|dice|往上摸|走故事|SRPetTouchView|paper|
+    pet-rub-left|dice|往左摸|走故事|SRPetTouchView|paper|
+    pet-tuft|dice|掉毛|走故事|SRPetTouchView|paper|
+    pet-rub-hold|dice|手停住|走故事|SRPetTouchView|paper|
+    pet-release-33|dice|松手 33 毫秒|走故事|SRPetTouchView|paper|
+    pet-release-100|dice|松手 100 毫秒|走故事|SRPetTouchView|paper|
+    pet-release-200|dice|松手 200 毫秒|走故事|SRPetTouchView|paper|
+    pet-release-still|dice|停稳|走故事|SRPetTouchView|paper|
+    pet-tap-head|dice|点头|走故事|SRPetTouchView|paper|
+    pet-tap-belly-1|dice|点肚子第 1 下|走故事|SRPetTouchView|paper|
+    pet-tap-belly-2|dice|点肚子第 2 下|走故事|SRPetTouchView|paper|
+    pet-tap-belly-3|dice|点肚子第 3 下|走故事|SRPetTouchView|paper|
+    pet-tap-belly-4|dice|点肚子第 4 下|走故事|SRPetTouchView|paper|
+    pet-tap-foot|dice|点脚|走故事|SRPetTouchView|paper|
+    pet-lift|dice|拎起来|走故事|SRPetTouchView|paper|
+    pet-swing-right|dice|往右甩|走故事|SRPetTouchView|paper|
+    pet-swing-left|dice|往左甩|走故事|SRPetTouchView|paper|
+    pet-land|dice|松手落地|走故事|SRPetTouchView|paper|
+    pet-toss-1|dice|扔出去 66 毫秒|走故事|SRPetTouchView|paper|
+    pet-toss-2|dice|扔出去 0.25 秒|走故事|SRPetTouchView|paper|
+    pet-toss-3|dice|扔出去 0.5 秒|走故事|SRPetTouchView|paper|
+    pet-toss-4|dice|扔出去 0.8 秒|走故事|SRPetTouchView|paper|
+    pet-toss-5|dice|扔出去 1 秒|走故事|SRPetTouchView|paper|
+    pet-toss-6|dice|扔出去 1.6 秒|走故事|SRPetTouchView|paper|
+    pet-toss-7|dice|扔出去 2.4 秒|走故事|SRPetTouchView|paper|
+    pet-toss-8|dice|扔出去 3.4 秒|走故事|SRPetTouchView|paper|
+    pet-crash|dice|摔重了|走故事|SRPetTouchView|paper|
+    pet-sleep|dice|打瞌睡|走故事|SRPetTouchView|paper|
+    pet-wake|dice|碰醒|走故事|SRPetTouchView|paper|
+    pet-wander|dice|溜达|走故事|SRPetTouchView|paper|
+    pet-say|dice|说话|走故事|SRPetTouchView|paper|
+    pet-light|dice|轻：点脚以后 0.7 秒|走故事|SRPetTouchView|stardust paper|
     q-image|questions|选图|走故事|QZQuestionScreen||
     q-image-right|questions|选图：答对|走故事|QZQuestionScreen||
     q-image-wrong|questions|选图：答错|连线错了一对|QZQuestionScreen||
