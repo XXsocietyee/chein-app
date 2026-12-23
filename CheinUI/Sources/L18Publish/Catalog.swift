@@ -12,7 +12,7 @@ public enum L18Publish {
         ),
         CheinPageSpec(
             id: "studio2-site",
-            title: "去现场看过",
+            title: "实地核验",
             states: ["normal", "all-checked", "expired", "camera-denied", "hours", "closed", "door", "ask", "question", "answer-gone", "done", "no-place", "loading", "error"]
         ),
         CheinPageSpec(

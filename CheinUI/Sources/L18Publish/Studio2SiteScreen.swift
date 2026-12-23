@@ -8,7 +8,7 @@ import UIKit
 import AppKit
 #endif
 
-/// studio2-site · 去现场看过 (ui2-1222 spec `r3-phones.html` §st; HTML `proto/pages/studio2/zz-studio2-site.js`).
+/// studio2-site · 实地核验 (ui2-1222 spec `r3-phones.html` §st; HTML `proto/pages/studio2/zz-studio2-site.js`).
 ///
 /// One door per chapter that has a place. Colour photo = checked (30 days), black and white = expired, empty frame =
 /// never visited; the line under the name says the same, so colour is never the only sign. An open door starts the
@@ -46,7 +46,7 @@ struct Studio2SiteScreen: View {
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
 
     private var title: String {
-        guard model.phase == .ready, !model.doors.isEmpty else { return t("去现场看过", "Site check") }
+        guard model.phase == .ready, !model.doors.isEmpty else { return t("实地核验", "Site check") }
         let n = model.missing
         return n == 0 ? t("全部已到访", "All visited") : t("剩余 \(n) 处", "\(n) remaining")
     }
