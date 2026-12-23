@@ -54,6 +54,8 @@ struct SRPetPlayRig: Equatable, Sendable {
         default: break
         }
     }
+    /// 敲中一下以后松开：只收回按下去的样子，不再响一次。
+    mutating func release() { isDown = false; if thing == .projector { beam = 0 } }
     mutating func open(_ u: Double) {
         let u = min(1, max(0, u))
         switch thing { case .gate: door = u; case .robot: eyes = 1.2; case .projector: beam = 0.3; default: break }
@@ -70,8 +72,10 @@ struct SRPetPlayRig: Equatable, Sendable {
         let h = hours.truncatingRemainder(dividingBy: 12), m = (h - h.rounded(.down)) * 60
         minute = m * .pi / 30; hour = h * .pi / 6
     }
-    mutating func step(_ dt: Double) {
+    /// still：减弱动态，不自己晃，敲中、投中也不弹，只跟着手和结果变。
+    mutating func step(_ dt: Double, still: Bool = false) {
         guard dt > 0 else { return }
+        if still { swing = 0; knock = 0; press = 0; hop = 0; talking = 0; return }
         time += dt
         swing *= exp(-dt * 1.4); knock *= exp(-dt * 12); press *= exp(-dt * 6); hop *= exp(-dt * 7)
         talking = max(0, talking - dt)
