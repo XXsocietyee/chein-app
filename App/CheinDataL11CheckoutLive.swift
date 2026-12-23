@@ -250,7 +250,8 @@ final class L11CheckoutLive: L11CheckoutData {
             },
             notice: notice,
             action: officialAction(event, signedIn: signedIn, merchant: merchant, canSignUp: canSignUp),
-            signedUp: event.signed == true)
+            signedUp: event.signed == true,
+            category: nonempty(event.category))
     }
 
     // MARK: Text

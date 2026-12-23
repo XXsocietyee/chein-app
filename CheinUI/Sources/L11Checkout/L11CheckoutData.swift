@@ -115,6 +115,8 @@ public struct L11LiveOfficialEvent: Sendable, Equatable, Identifiable {
     public let coverURL: String?
     public let stage: L11LiveStage
     public let city: String?
+    /// The server's category (城市探索); nil leaves it out of the kicker.
+    public let category: String?
     public let dateText: String?
     public let participants: Int?
     public let story: String?
@@ -127,9 +129,9 @@ public struct L11LiveOfficialEvent: Sendable, Equatable, Identifiable {
 
     public init(id: String, title: String, subtitle: String?, coverURL: String?, stage: L11LiveStage, city: String?,
                 dateText: String?, participants: Int?, story: String?, missions: [L11LiveMission], notice: String?,
-                action: L11LiveAction, signedUp: Bool = false) {
+                action: L11LiveAction, signedUp: Bool = false, category: String? = nil) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.coverURL = coverURL; self.stage = stage
-        self.city = city; self.dateText = dateText; self.participants = participants; self.story = story
+        self.city = city; self.category = category; self.dateText = dateText; self.participants = participants; self.story = story
         self.missions = missions; self.notice = notice; self.action = action; self.signedUp = signedUp
     }
 }

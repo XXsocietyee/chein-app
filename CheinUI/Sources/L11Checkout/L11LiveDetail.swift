@@ -477,19 +477,37 @@ struct L11LiveOfficialBody: View {
     var safety: AnyView?
     @Environment(\.cheinLang) private var lang
 
+    @ViewBuilder private var metaLabels: some View {
+        if let date = event.dateText {
+            Label {
+                Text(date).monospacedDigit()
+            } icon: {
+                Image(systemName: "calendar").foregroundStyle(CheinPaper.ink2)
+            }
+        }
+        if let city = event.city {
+            Label {
+                Text(city)
+            } icon: {
+                Image(systemName: "mappin").foregroundStyle(CheinPaper.ink2)
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(event.title), title: event.title, sub: event.subtitle,
                          coverURL: event.coverURL) {
                 L11Kicker(status: showsSignedUp ? t("已报名", "Signed up") : L11LiveStageWord.word(event.stage, server: nil, lang: lang),
                           tone: showsSignedUp ? CheinPaper.coral : L11LiveStageWord.tone(event.stage),
-                          words: [t("城瘾官方", "Chein official")] + [event.city].compactMap { $0 })
+                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 })
             } meta: {
-                if let date = event.dateText {
-                    Label {
-                        Text(date).monospacedDigit()
-                    } icon: {
-                        Image(systemName: "calendar").foregroundStyle(CheinPaper.ink2)
+                // HTML zzz-r2-1219f.js :196-197: kicker 状态 · 城瘾官方 · 分类; the date and the pin city in the meta row.
+                if event.dateText != nil || event.city != nil {
+                    // Large type: the two labels stack instead of being cut.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { metaLabels }
+                        VStack(alignment: .leading, spacing: 6) { metaLabels }
                     }
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinPaper.ink)

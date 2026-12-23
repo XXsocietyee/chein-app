@@ -58,5 +58,15 @@ class L11DisabledButtonTests(unittest.TestCase):
         self.assertNotIn('? 0.4 : 1)', app)
 
 
+class L11OfficialKickerTests(unittest.TestCase):
+    def test_kicker_is_official_and_category_city_in_meta(self):
+        src = LIVE.read_text(encoding='utf-8')
+        self.assertIn('words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 })', src)
+        self.assertNotIn('[event.city].compactMap', src)
+        self.assertIn('Image(systemName: "mappin")', src)
+        app = (ROOT / 'App/CheinDataL11CheckoutLive.swift').read_text(encoding='utf-8')
+        self.assertIn('category: nonempty(event.category))', app)
+
+
 if __name__ == '__main__':
     unittest.main()
