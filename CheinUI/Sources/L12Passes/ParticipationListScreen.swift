@@ -109,7 +109,8 @@ struct ParticipationListScreen: View {
             }
             .refreshable { await refresh() }
         }
-        .sheet(item: $picked) { record in
+        // The kit sheet frame (C · medium): detents, drag indicator and corner radius come from CheinDesign.
+        .cheinSheet(item: $picked) { record in
             L12RecordSheet(record: record, receiptID: feed == nil ? "k1" : record.id, showsCharacter: feed == nil) { id, params in
                 picked = nil
                 session.open(CheinLink.to(id), params: params)
@@ -438,8 +439,5 @@ private struct L12RecordSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(CheinPaper.ground)
     }
 }

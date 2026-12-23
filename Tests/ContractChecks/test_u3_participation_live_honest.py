@@ -42,6 +42,12 @@ class ParticipationLiveHonestTests(unittest.TestCase):
         row = src.index('open("character", [:])')
         self.assertIn('if showsCharacter {', src[row - 250:row])
 
+    def test_list_record_sheet_uses_kit_frame(self):
+        src = LIST.read_text(encoding='utf-8')
+        self.assertIn('.cheinSheet(item: $picked) { record in', src)
+        self.assertNotIn('.sheet(item: $picked)', src)
+        self.assertNotIn('.presentationDetents(', src)
+
 
 if __name__ == '__main__':
     unittest.main()
