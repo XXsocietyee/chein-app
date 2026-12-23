@@ -4,7 +4,7 @@ import SRStory
 import SwiftUI
 
 public extension View {
-    /// 当前要做的事自己动一下示范。`active` 为真时出现示范一次，五秒没动再来一次，手一碰就停；
+    /// 当前要做的事自己动一下示范。`active` 为真时出现示范一次，五秒没动再来一次，手一碰就停，碰过它就不再来；
     /// 做完把 `active` 设回假。不依赖故事页，骰子和题目都能用。`aim` 不给就用这种动作的默认方向。
     func storyCue(active: Bool, kind: StoryCueKind, aim: StoryCueAim? = nil) -> some View {
         modifier(StoryCueModifier(active: active, kind: kind, aim: aim ?? StoryCuePose.aim(kind)))
@@ -74,7 +74,7 @@ private struct StoryCueModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(StoryCueMotion(progress: progress, kind: kind, aim: aim, still: beat?.look == .still))
-            .background { if active { StoryCueTouchWatch(onDown: { change { $0.touch(at: $1) } }, onUp: { change { $0.release(at: $1) } }) } }
+            .background { if active { StoryCueTouchWatch(onDown: { on in change { $0.touch(at: $1, onTarget: on) } }, onUp: { change { $0.release(at: $1) } }) } }
             .accessibilityRotorEntry(id: active ? StoryCueRotor.id : "", in: active ? (hostSpace ?? ownSpace) : ownSpace)
             .onAppear { onScreen = true; restart() }
             .onDisappear { onScreen = false; restart() }

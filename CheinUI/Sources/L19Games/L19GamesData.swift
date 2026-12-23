@@ -326,8 +326,11 @@ public struct L19QuestionRead: Sendable, Equatable {
     /// 上一次的提交还没有结果。
     public let unsettled: Bool
     public let canHint: Bool
+    /// 这一局的编号，重玩会换。题在本机存的东西按它分开。
+    public let run: String
 
-    public init(kit: String, config: Data, title: String = "", stepwise: Bool = false, judge: Data? = nil, unsettled: Bool = false, canHint: Bool = false) {
+    public init(kit: String, config: Data, title: String = "", stepwise: Bool = false, judge: Data? = nil, unsettled: Bool = false, canHint: Bool = false, run: String = "") {
+        self.run = run
         self.kit = kit; self.config = config; self.title = title; self.stepwise = stepwise
         self.judge = judge; self.unsettled = unsettled; self.canHint = canHint
     }

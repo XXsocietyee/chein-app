@@ -2,7 +2,7 @@ import Foundation
 import SRCore
 
 /// 示范的节奏。时间全部由外面传进来（秒，单调递增），自己不看钟。
-/// 出现示范一次；五秒没动再示范一次；手一碰就停；做完不再示范；看不见或被弹层挡住时暂停。
+/// 出现示范一次；五秒没动再示范一次；手一碰就停；碰过它自己、或者做完了，就不再示范；看不见或被弹层挡住时暂停。
 public struct StoryCueBeat: Equatable, Sendable {
     public enum Pause: Hashable, Sendable { case hidden, covered }
     public enum Look: Equatable, Sendable {
@@ -24,6 +24,8 @@ public struct StoryCueBeat: Equatable, Sendable {
     private var pauses: Set<Pause> = []
     private var held = false
     private var finished = false
+    /// 手碰过这件东西了，知道怎么动，不用再教。
+    private var learned = false
 
     public init(kind: StoryCueKind, reduced: Bool = false) {
         length = StoryCuePose.length(kind)
@@ -42,7 +44,7 @@ public struct StoryCueBeat: Equatable, Sendable {
 
     /// 离下一次开始或结束还有多久；nil 表示不用等（停着、做完、减弱动态）。
     public var nextChange: TimeInterval? {
-        guard live, !reduced, !held else { return nil }
+        guard live, !reduced, !held, !learned else { return nil }
         return running.map { max(0, length - $0) } ?? wait
     }
 
@@ -54,7 +56,7 @@ public struct StoryCueBeat: Equatable, Sendable {
     public mutating func advance(to now: TimeInterval) {
         guard let before = clock else { return }
         clock = max(before, now)
-        guard live, !reduced, !held else { return }
+        guard live, !reduced, !held, !learned else { return }
         // 一整圈一整圈地跳过，长时间没人叫醒也不会空转。
         var left = max(0, now - before)
         while left > 0 {
@@ -69,10 +71,11 @@ public struct StoryCueBeat: Equatable, Sendable {
         }
     }
 
-    /// 手碰到屏幕：正在示范的立刻停，手没抬起来之前不计时。
-    public mutating func touch(at now: TimeInterval) {
+    /// 手碰到屏幕：正在示范的立刻停，手没抬起来之前不计时。`onTarget`：碰的就是它，之后不再示范。
+    public mutating func touch(at now: TimeInterval, onTarget: Bool = false) {
         advance(to: now)
         guard live else { return }
+        if onTarget { learned = true }
         held = true; running = nil; wait = Self.rest
     }
 

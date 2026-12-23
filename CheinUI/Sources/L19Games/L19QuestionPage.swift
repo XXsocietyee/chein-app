@@ -31,18 +31,19 @@ enum L19QuestionRoute: Equatable {
     var isQuestion: Bool { if case .question = self { true } else { false } }
 
     static let kits: Set<String> = ["qa", "hangman", "sort", "match", "classify", "branch"]
-    /// 新画面已经能做的题。剧情选择的画面（a5-6）还没合进来，现在是一块空白，先走原来的岔路卡；合进来就删掉 `subtracting`。
-    static let ready: Set<QZKind> = Set(QZKind.allCases).subtracting([.story])
+    /// 新画面已经能做的题。
+    static let ready = Set(QZKind.allCases)
 
     /// 特殊玩法在前、基础题在后，和站点页、小程序的先后一样：特殊玩法不等到站，基础题要先到站。
     /// `kitPlayed`：这一次打开里特殊玩法那道题已经走完。
     static func of(_ station: L19PlayStation, canSubmit: Bool, kitPlayed: Bool = false, ready: Set<QZKind> = L19QuestionRoute.ready) -> L19QuestionRoute {
         guard canSubmit, !station.done, !station.locked, !station.closed else { return .old }
         if !kitPlayed {
-            if station.fork { return ready.contains(.story) ? .question(.fork) : .old }
             if let name = station.questionKit, kits.contains(name) {
                 return name == "branch" && !ready.contains(.story) ? .old : .question(.kit)
             }
+            // 主机认不出玩法、只说有岔路时才走岔路卡那个接口。
+            if station.fork { return ready.contains(.story) ? .question(.fork) : .old }
             if station.kit { return .old }
         }
         guard let kit = L19QuestionDesk.baseKit(station), ready.contains(kit.question.body.kind) else { return .old }
@@ -174,10 +175,11 @@ final class L19QuestionDesk {
     static func open(stationID: Int, source: L19QuestionRoute.Source, model: L19Session) async -> Found {
         guard let gate = model.questionGate(stationID), let station = model.liveStation(stationID) else { return .old }
         let outbox = makeOutbox()
+        let run = "\(gate.scope)"
         let scope = "\(gate.data.l19AccountKey ?? "-")|\(gate.scope)"
         switch source {
         case .base:
-            guard let kit = baseKit(station) else { return .old }
+            guard let kit = baseKit(station, run: run) else { return .old }
             // 上一次的提交还没结果，又不是新画面交的：原来的页面有「再发一次」。
             if let last = model.livePlay?.submission, last.stationID == stationID, last.isOpen,
                outbox.load(scope: scope, questionID: kit.question.id) == nil {
@@ -187,7 +189,7 @@ final class L19QuestionDesk {
             return make(stationID, source, "qa", kit, model: model, outbox: outbox, scope: scope)
         case .fork:
             guard case .loaded(let read) = await gate.data.l19StoryFork(scope: gate.scope, stationID: stationID), !read.ended else { return .old }
-            guard let kit = forkKit(read) else {
+            guard let kit = forkKit(read, run: run) else {
                 log("branch", "不认得")
                 return .old
             }
@@ -203,7 +205,7 @@ final class L19QuestionDesk {
                 return .old
             }
             guard let config = L19QuestionWords.json(read.config),
-                  let kit = QZKit(read.kit, config: config, id: "\(stationID).\(read.kit)", title: read.title, canHint: read.canHint) else {
+                  let kit = QZKit(read.kit, config: config, id: "\(read.run.isEmpty ? run : read.run)-\(stationID).\(read.kit)", title: read.title, canHint: read.canHint) else {
                 log(read.kit, "不认得")
                 return .old
             }
@@ -229,15 +231,17 @@ final class L19QuestionDesk {
         return .question(L19OpenQuestion(stationID: stationID, source: source, kit: kit, judge: judge, scope: scope, desk: desk))
     }
 
+    // 题的编号是「局号-站号.玩法」：选图的轮廓、写到一半的字按它存在本机，重玩不能看到上一局的。
+
     /// 站点自己的选项题，写成现有选项玩法的样子。打字作答的不是这七种。
-    nonisolated static func baseKit(_ station: L19PlayStation) -> QZKit? {
+    nonisolated static func baseKit(_ station: L19PlayStation, run: String = "") -> QZKit? {
         guard station.task == .answer, !station.options.isEmpty else { return nil }
         let options = station.options.map { JSONValue.object(["id": .string($0.id), "label": .string($0.text)]) }
-        return QZKit("qa", config: .object(["mode": .string("PICK"), "prompt": .string(station.question), "options": .array(options)]), id: "\(station.id).base")
+        return QZKit("qa", config: .object(["mode": .string("PICK"), "prompt": .string(station.question), "options": .array(options)]), id: "\(run)-\(station.id).base")
     }
 
-    nonisolated static func forkKit(_ read: L19StoryForkRead) -> QZKit? {
-        QZKit("branch", config: .object(["currentStep": step(read)]), id: "\(read.stationID).branch")
+    nonisolated static func forkKit(_ read: L19StoryForkRead, run: String = "") -> QZKit? {
+        QZKit("branch", config: .object(["currentStep": step(read)]), id: "\(run)-\(read.stationID).branch")
     }
 
     /// 岔路没有给这一段的编号：用题面和选项算一个，同一段永远一样，换一段就不一样。
@@ -440,7 +444,7 @@ struct L19QuestionPage: View {
                          missedBefore: open.kit.missedBefore, judge: open.judge, outbox: open.desk.outbox, host: host,
                          petVisit: { visit, speaks in L19QuestionPet(pet: pet, line: speaks ? visit.line : "", skin: skin) },
                          feel: { _ in EmptyView() })
-            .background { skin.ground.ignoresSafeArea() }
+            .background { StoryScreenBackdrop(look: look, palette: palette) }
             .overlay(alignment: .topLeading) { back(skin) }
             .environment(\.storySkin, skin)
             .environment(\.colorScheme, skin.isLight ? .light : .dark)

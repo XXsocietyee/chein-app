@@ -6,7 +6,10 @@ import SwiftUI
 /// 背包：三个数、收藏、物品／线索／任务三页；点开一件看详情。
 struct StoryBagCard: View {
     let data: StoryToolsRead, busy: StoryThing.Source?
-    let onPhoto: (StoryStamp) -> Void, onAct: (StoryToolsAct) -> Void
+    let onPhoto: (StoryStamp) -> Void
+    /// 点三个数，看「我的状态」。
+    var onStatus: () -> Void = {}
+    let onAct: (StoryToolsAct) -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,7 +29,13 @@ struct StoryBagCard: View {
     var body: some View {
         let bag = StoryBagView(data)
         VStack(alignment: .leading, spacing: 14) {
-            if !bag.stats.isEmpty { stats(bag.stats) }
+            if !bag.stats.isEmpty {
+                // 主题自己的数没有「我的状态」那一页，不能点。
+                if data.offers(.status) {
+                    Button(action: onStatus) { stats(bag.stats) }  // 验收放行 S16：附带看一眼，面板里没有必须做的一步
+                        .buttonStyle(.plain).accessibilityHint(Text(StoryToolsCopy.status.text(lang)))
+                } else { stats(bag.stats) }
+            }
             ForEach(bag.zero, id: \.self) { kind in
                 HStack(spacing: 12) {
                     StoryVitalGlyph(vital: kind).stroke(skin.ink, lineWidth: 2).frame(width: 24, height: 24).accessibilityHidden(true)
@@ -34,7 +43,7 @@ struct StoryBagCard: View {
                     StoryToolsButton(StoryToolsCopy.recover, isPrimary: true) { onAct(.recover) }
                 }
                 .padding(14)
-                .background(skin.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Color(StoryToolsFace.panel), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             StoryStampShelf(stamps: StoryStamp.all(data), all: data.stops.count)
             VStack(alignment: .leading, spacing: 14) {
@@ -100,6 +109,8 @@ struct StoryBagCard: View {
                     }
                 }
                 .background(Color(StoryToolsFace.panel), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .modifier(StoryStatJump(value: Int(stat.value)))
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: name)).accessibilityValue(Text(verbatim: stat.max.map { "\(stat.value) / \($0)" } ?? stat.value))
             }
@@ -116,9 +127,9 @@ struct StoryBagCard: View {
             ForEach(Tab.allCases, id: \.self) { one in
                 let isOn = one == tab
                 Button { pick(one) } label: {  // 验收放行 S16：面板里没有必须做的一步；用、放下由主按钮突出
-                    Text(one.name.text(lang)).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(isOn ? skin.ground : quiet)
+                    Text(one.name.text(lang)).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(isOn ? Color(StoryToolsFace(skin.base).tabInk) : quiet)
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .background { if isOn { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(skin.ink).padding(.vertical, 4).matchedGeometryEffect(id: "tab", in: space) } }
+                        .background { if isOn { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(StoryToolsFace(skin.base).tab)).padding(.vertical, 4).matchedGeometryEffect(id: "tab", in: space) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -318,6 +329,36 @@ struct StoryBagCard: View {
         .padding(.vertical, 9).frame(minHeight: 60)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// 数变了：格子弹一下，头上冒出「+2」，一秒散掉。用掉一件东西时看得到加在哪。
+private struct StoryStatJump: ViewModifier {
+    let value: Int?
+    @State private var change = 0
+    @State private var times = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: 1.0, trigger: times) { view, scale in view.scaleEffect(scale) } keyframes: { _ in
+                MoveKeyframe(reduceMotion || change == 0 ? 1.0 : change > 0 ? 1.18 : 0.86)
+                SpringKeyframe(1.0, duration: 1.0, spring: Spring(mass: 1, stiffness: 260, damping: 10))
+            }
+            .overlay(alignment: .top) {
+                Text(verbatim: (change > 0 ? "+" : "") + "\(change)").font(StorySkin.ui(13 * unit, .heavy)).foregroundStyle(Color(change > 0 ? StoryToolsFace.done : StoryToolsFace.tint(.hp)))
+                    .keyframeAnimator(initialValue: Rise(), trigger: times) { view, at in view.opacity(at.alpha).offset(y: at.y) } keyframes: { _ in
+                        KeyframeTrack(\.alpha) { LinearKeyframe(1, duration: 0.2); LinearKeyframe(0, duration: 0.85) }
+                        KeyframeTrack(\.y) { MoveKeyframe(reduceMotion ? -17 : -9); CubicKeyframe(reduceMotion ? -17 : -29, duration: 1.05) }
+                    }
+                    .accessibilityHidden(true)
+            }
+            .onChange(of: value) { old, new in
+                guard let old, let new, old != new else { return }
+                change = new - old; times += 1
+            }
+    }
+    private struct Rise { var alpha = 0.0, y = -8.0 }
 }
 
 /// 一件东西的图。没有图、还没下来，写名字的第一个字。

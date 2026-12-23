@@ -13,7 +13,9 @@ import SwiftUI
                            hints: i == 1 ? ["第三行的字是后来添上的"] : [], score: over || i + 1 < run.road.now ? 80 + i * 5 : nil, claimed: i == 0)
         }
         return StoryToolsRead(scope: "preview", topic: "最后一件失物", stops: stops, chapterID: "a", run: run, pet: pet, seconds: 3_720, kilometres: "2.4",
-                              ending: over ? "结局 · 她自己来拿" : nil, speaker: "守柜台的人")
+                              ending: over ? "结局 · 她自己来拿" : nil, speaker: "守柜台的人",
+                              people: [.init(id: "1", name: "守柜台的人", role: "失物招领处"), .init(id: "2", name: "船长", role: "末班船")],
+                              settings: [.init(.motion, isOn: true), .init(.bigText, isOn: false), .init(.music, isOn: false)])
     }
     static var plain: StoryToolsRead {
         var data = read(); data.run = nil
@@ -43,6 +45,9 @@ import SwiftUI
 #Preview("各站奖励") { StoryToolsSample.fourLooks(.rewards, StoryToolsSample.read()) }
 #Preview("我的游玩记录") { StoryToolsSample.fourLooks(.record, StoryToolsSample.read()) }
 #Preview("这一趟") { StoryToolsSample.fourLooks(.recap, StoryToolsSample.read("圆满", over: true)) }
+#Preview("我的状态") { StoryToolsSample.fourLooks(.status, StoryToolsSample.read()) }
+#Preview("人物表") { StoryToolsSample.fourLooks(.cast, StoryToolsSample.read()) }
+#Preview("设置") { StoryToolsSample.fourLooks(.settings, StoryToolsSample.read()) }
 #Preview("最大字号") { StoryToolsSheet(kind: .recap, data: StoryToolsSample.read("遗憾", over: true)).environment(\.dynamicTypeSize, .accessibility5) }
 #Preview("断网") {
     HStack { StoryToolsSheet(kind: .bag, data: StoryToolsSample.read(), phase: .failed); StoryToolsSheet(kind: .bag, data: nil, phase: .failed) }
