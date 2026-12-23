@@ -16,7 +16,7 @@ struct L19LivePlay: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
                     // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
-                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
+                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, menu: { model.sheet = .tools }, back: { model.back() })
                         .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)

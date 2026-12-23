@@ -97,6 +97,27 @@ extension AppSession {
         await base.l19SkipClosed(scope: scope, stationID: stationID)
     }
 
+    // ui-1 岔路三个：不转就落到协议的默认值，正式包里岔路卡一直是空的。
+    func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> {
+        await base.l19StoryFork(scope: scope, stationID: stationID)
+    }
+
+    func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome {
+        if let key = runKey(scope) { trackers[key, default: .init()].acting(on: stationID) }
+        return await base.l19ChooseFork(scope: scope, stationID: stationID, optionID: optionID)
+    }
+
+    func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome {
+        await base.l19RetryFork(scope: scope, stationID: stationID)
+    }
+
+    // 游玩菜单里的工具卡。
+    func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<L19StoryToolsRead> { await base.l19StoryTools(scope: scope) }
+
+    func l19StoryToolsAct(scope: L19PlayScope, act: L19StoryToolsAct) async -> L19StoryToolsReply {
+        await base.l19StoryToolsAct(scope: scope, act: act)
+    }
+
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let page = base.l19StationPage(scope: scope, stationID: stationID) else { return nil }
         // The station page submits on the same run; the read after it closes shows whether the stop landed.

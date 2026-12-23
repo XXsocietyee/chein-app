@@ -104,7 +104,7 @@ public struct StoryPageView: View {
                 if let cover = page.cover {
                     cover.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, onEvent: onEvent)
+                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: page.onBack != nil, bare: page.barSkin != nil, onEvent: onEvent)
                     .environment(\.storySkin, page.barSkin ?? skin)
                     .modifier(StoryPageAround(raised: raised))
                     .accessibilityElement(children: .contain)
@@ -554,7 +554,7 @@ public struct StoryPageView: View {
                 stopRow(stop, target)
             }
         case .side(let side):
-            StorySideRow(side: side, cued: target == .side(side.id)) { onEvent(.openSide(side.id)) }
+            StorySideRow(side: side, cued: target == .side(side.id)) { doing = nil; onEvent(.openSide(side.id)) }
         case .roll, .rollEntry:
             EmptyView() // `StoryPageFlow.rows` 已经把骰子并到句尾
         }

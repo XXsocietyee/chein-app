@@ -166,10 +166,11 @@ public enum L19GameReport {
 
     /// The text the support team reads: game, page, reason, note, app and system version. Cut to the server's 2000
     /// UTF-16 units at a character boundary.
-    public static func content(_ draft: L19ReportDraft, pageID: String?, appVersion: String, system: String) -> String {
+    public static func content(_ draft: L19ReportDraft, pageID: String?, topic: String? = nil, appVersion: String, system: String) -> String {
         var head: [String] = []
         if let game = draft.game { head.append("游戏 Game: \(game.title.zh) (\(game.rawValue))") }
         if let pageID, !pageID.isEmpty, pageID.count <= 40 { head.append("页面 Page: \(pageID)") }
+        if let topic, !cleaned(topic).isEmpty { head.append("主题 Topic: \(cleaned(topic).prefix(80))") }
         if let reason = draft.reason { head.append("原因 Reason: \(reason.title.zh) (\(reason.rawValue))") }
         let tail: [String] = ["App: \(String(appVersion.prefix(40)))", "系统 OS: \(String(system.prefix(40)))"]
         let label = "说明 Note: "
@@ -193,9 +194,9 @@ public enum L19GameReport {
         return String(text[text.startIndex..<end])
     }
 
-    public static func ticket(_ draft: L19ReportDraft, pageID: String?, appVersion: String, system: String) -> L19GameReportTicket {
+    public static func ticket(_ draft: L19ReportDraft, pageID: String?, topic: String? = nil, appVersion: String, system: String) -> L19GameReportTicket {
         L19GameReportTicket(type: type, contact: cleaned(draft.contact), orderId: "",
-                            content: content(draft, pageID: pageID, appVersion: appVersion, system: system))
+                            content: content(draft, pageID: pageID, topic: topic, appVersion: appVersion, system: system))
     }
 
     /// `1.2.0 (345)` from the bundle's Info.plist values.
@@ -325,6 +326,8 @@ enum L19ReportCopy {
 @MainActor
 struct L19GameReportSheet: View {
     let pageID: String?
+    /// 从真的一局里来：是哪个主题、哪一场，写进内容。
+    let topic: String?
     let lang: CheinLang
     @Environment(\.dismiss) private var dismiss
     @State private var draft: L19ReportDraft
@@ -333,8 +336,9 @@ struct L19GameReportSheet: View {
     @State private var failTick = 0
     private let fixedGame: L19ReportGame?
 
-    init(pageID: String?, lang: CheinLang) {
+    init(pageID: String?, topic: String? = nil, lang: CheinLang) {
         self.pageID = pageID
+        self.topic = topic
         self.lang = lang
         let game = L19ReportGame.from(pageID: pageID)
         fixedGame = game
@@ -516,7 +520,7 @@ struct L19GameReportSheet: View {
         #else
         let systemName = "macOS"
         #endif
-        let ticket = L19GameReport.ticket(draft, pageID: pageID,
+        let ticket = L19GameReport.ticket(draft, pageID: pageID, topic: topic,
                                           appVersion: L19GameReport.appVersion(short: info?["CFBundleShortVersionString"], build: info?["CFBundleVersion"]),
                                           system: L19GameReport.system(name: systemName, version: ProcessInfo.processInfo.operatingSystemVersion))
         guard let sender = L19GameReport.sender else {

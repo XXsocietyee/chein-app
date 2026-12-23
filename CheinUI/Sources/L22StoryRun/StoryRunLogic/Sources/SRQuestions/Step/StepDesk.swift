@@ -78,9 +78,7 @@ public actor QZStepDesk {
             case .start: reply = await wire.start(nodeId: run.nodeId)
             case let .check(nodeId, seq, payload): reply = await wire.check(nodeId: nodeId, seq: seq, payload: payload)
             case let .whole(write, all):
-                var whole = request
-                whole.payload = all; whole.seq = nil
-                reply = await wire.whole(nodeId: run.nodeId, request: whole, write)
+                reply = await wire.whole(nodeId: run.nodeId, request: .init(id: request.id, questionID: request.questionID, payload: all), write)
             }
             guard let next = run.take(reply, for: request.id, now: clock()) else { return .offline }
             step = next

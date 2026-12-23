@@ -32,6 +32,12 @@ public struct RunStats: Codable, Equatable, Sendable {
 /// 掷哪一颗。
 public enum RollSpot: String, Codable, Sendable { case start, mid, end }
 
+/// 做成的一件事对着的东西：`thing` 立着的物件，没有就是 `word` 那几个字，`part` 零件。那一站没配就只有站号。
+public struct RunMade: Codable, Equatable, Sendable {
+    public var stop: Int, thing: String?, word: String?, part: String?
+    public init(stop: Int, thing: String? = nil, word: String? = nil, part: String? = nil) { self.stop = stop; self.thing = thing; self.word = word; self.part = part }
+}
+
 public struct RunBonus: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case hp, deed, clue, side }
     public var k: Kind
@@ -86,7 +92,11 @@ public struct RunLog: Codable, Equatable, Sendable {
 
 /// 逐项判题判到哪了（连线、分类、排序、选字）。重进、换手机照 `done` 摆回来。
 public struct RunJudge: Codable, Equatable, Sendable {
-    public enum Result: String, Codable, Sendable { case step, solved, wrong }
+    public enum Result: String, Codable, Sendable {
+        case step, solved, wrong
+        /// 重新来过以后还没判过：`seq` 留着，`bad` 是空的。
+        case cleared = ""
+    }
     public var stop: Int, kind: QuestionKind, seq: Int, result: Result
     /// 错的是哪几项：连线、分类、排序是 id，选字是第几个字（从 0 数）。
     public var bad: [JSONValue]
@@ -216,6 +226,8 @@ public struct RunState: Codable, Equatable, Sendable {
     public var mid: DieResult?
     public var end: DieResult?
     public var deeds: [Int]
+    /// 每件做成的事是哪一站的什么东西，和 `deeds` 一样长。老服务器没有这一项。
+    public var made: [RunMade]?
     public var gifts: [RunGift]
     public var items: [RunItem]
     public var leg: RunLegSlot

@@ -136,6 +136,17 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(m.send(.verdictDone), [.finish(second)], "只能重掷一次")
     }
 
+    /// 重掷撞上冲突：另一台手机已经认了，照定下来的那张演完，不能一直滚。没定的旧结果，骰子回到手里。
+    func testRerollEndsWhenTheResultIsAlreadyFinal() {
+        func thrown() -> SRDuelMachine {
+            var m = rolling(); for e in [SRDuelEvent.receipt(card(5, luck: 2)), .landed, .bonusesDone, .verdictDone, .reroll, .ready, .release(vx: 0, vy: 0)] { _ = m.send(e) }
+            return m
+        }
+        var final = card(5, luck: 2); final.canReroll = false; final.settled = true
+        var a = thrown(); XCTAssertEqual(a.send(.receipt(final)), [.settle(final)])
+        var b = thrown(); XCTAssertEqual(b.send(.networkFailed), [.refetchState]); XCTAssertEqual(b.send(.stateFetched(card(5, luck: 2))), [.returnToHand, .prompt])
+    }
+
     func testNoLuckNoReroll() {
         var m = rolling(luck: 0); _ = m.send(.receipt(card(5))); _ = m.send(.landed); _ = m.send(.bonusesDone)
         XCTAssertEqual(m.send(.verdictDone), [.finish(card(5))])

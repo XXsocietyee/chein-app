@@ -20,6 +20,18 @@ final class NodeCheckTests: XCTestCase {
         XCTAssertEqual(fresh, .fresh)
     }
 
+    /// 重新来过以后：结果是空的、错的那几项是空的，序号还在。解不出来就会当成断网，题卡住。
+    func testClearedAfterStartingOver() async throws {
+        guard case .judged(let one) = await reply(#"{"code":200,"data":{"v":1,"enabled":false,"judges":{"9004":{"nodeId":"9004","kind":"match","seq":5,"result":"","bad":[],"done":{"pairs":[]}}}}}"#) else { return XCTFail() }
+        XCTAssertEqual(one.judge.result, .cleared); XCTAssertEqual(one.judge.seq, 5); XCTAssertTrue(one.judge.bad.isEmpty)
+    }
+
+    /// 掷骰那排要的物件：和做成的事一样长，没配的只有站号。
+    func testMadeThings() throws {
+        let made = try JSONDecoder().decode([RunMade].self, from: Data(#"[{"stop":2,"thing":"rail","part":"rope"},{"stop":3,"word":"旧车票"},{"stop":4}]"#.utf8))
+        XCTAssertEqual(made, [RunMade(stop: 2, thing: "rail", part: "rope"), RunMade(stop: 3, word: "旧车票"), RunMade(stop: 4)])
+    }
+
     /// 只有这三种退回整份交，别的照提示走。
     func testWhenToFallBack() async {
         let want: [(String?, NodeReply)] = [
