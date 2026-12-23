@@ -104,6 +104,10 @@ extension L18PublishLive {
         var found: [(Date, L18TopicSavedDraft)] = []
         for product in [ProjectEditProduct.city, .freeExplore] {
             let editor: ProjectEditCoordinator = await l18Loaded(session.projectEditor(product: product))
+            // A create whose answer was lost: the same request again (same `requestId`), so its topic is offered as
+            // the cloud draft instead of being continued by a different route later.
+            if editor.isLocked, editor.canReplayOriginalCreate { await editor.replayOriginalCreate() }
+            if editor.isLocked, editor.canCheckOutcome { await editor.checkOutcome() }
             if let topicID = Self.l18CloudDraftID(editor), let target = await l18Target(session, topicID: topicID),
                let baseline = target.snapshot, baseline.isServerDraft == true {
                 var saved = L18TopicSavedDraft(page: nil, draft: Self.l18Draft(from: baseline.draft), place: .cloud, topicID: topicID)
@@ -207,10 +211,14 @@ extension L18PublishLive {
         if editor.isLocked, editor.canCheckOutcome { await editor.checkOutcome() }
         if editor.isLocked { return .unconfirmed(step: .draft, topicID: nil) }
         var createdID: Int?
-        if wasLocked, let resolved = Self.l18CloudDraftID(editor) {
-            // The earlier create of this draft was answered on the replay: continue with that topic.
+        var continued = false
+        if wasLocked, let resolved = Self.l18CloudDraftID(editor),
+           Self.l18ContinuesLockedCreate(kept: Self.l18KeptPage(editor), page: page) {
+            // The earlier create of this very page was answered on the replay: continue with that topic.
             createdID = resolved
+            continued = true
         } else {
+            // Otherwise an answered earlier create stays a cloud draft of its own, and this page starts a new route.
             if editor.state == .acknowledged { _ = editor.startNextNewTopic() }
             guard let baseline = editor.snapshot else {
                 return .failed(step: .draft, topicID: nil, network: false, message: Self.l18Text(editor.messageKey))
@@ -243,7 +251,20 @@ extension L18PublishLive {
         }
         await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
         return await l18Publish(draft, page: page, countryCode: countryCode, topicID: created, loaded: nil,
-                                justCreated: !wasLocked, session: session)
+                                justCreated: !continued, session: session)
+    }
+
+    /// The page kept with the editor's draft (saved on this device just before its create went out).
+    static func l18KeptPage(_ editor: ProjectEditCoordinator) -> Data? {
+        guard case .ready(let envelope) = editor.restore else { return nil }
+        return l18Page(envelope.draft)
+    }
+
+    /// A create answered only on its replay is continued by this send only when it was this page's own draft: the
+    /// page kept with it is the page being sent. A different route never writes over it.
+    static func l18ContinuesLockedCreate(kept: Data?, page: Data) -> Bool {
+        guard let kept, !kept.isEmpty else { return false }
+        return kept == page
     }
 
     /// On a stored topic: the change (`v2/update`; a draft keeps `saveDraft = 1`, never 0), the country, and for a draft

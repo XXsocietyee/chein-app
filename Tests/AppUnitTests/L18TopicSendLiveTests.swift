@@ -756,3 +756,17 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     let saved = editor.saveLocal(changed)
     #expect(saved)
 }
+
+// MARK: a lost first create and a different route
+
+@Test func aLostCreateIsContinuedOnlyByItsOwnPage() {
+    let first = Data(#"{"form":{"name":"第一条路线"}}"#.utf8)
+    let second = Data(#"{"form":{"name":"第二条路线"}}"#.utf8)
+    // The same page sent again after the lost answer: continue on the topic the replay returned.
+    #expect(L18PublishLive.l18ContinuesLockedCreate(kept: first, page: first))
+    // A different route: the first stays a cloud draft of its own and the second is created.
+    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: first, page: second))
+    // Nothing kept with the create: never continued.
+    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: nil, page: second))
+    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: Data(), page: Data()))
+}
