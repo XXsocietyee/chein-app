@@ -41,6 +41,7 @@ enum QZStoryFace {
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
+            NSAttributedString.Key(kCTLanguageAttributeName as String): QZStoryPlate.language,
         ]
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
     }
@@ -96,7 +97,7 @@ private final class QZStoryHands: @unchecked Sendable {
     private static func draw(_ run: QZStoryRun, neon: Bool, width: Int) -> [UInt8]? {
         // 灯管先按四倍画，收成管子再缩回两倍
         let more = neon ? 2 : 1, w = width * more, h = height(run) * more, scale = Double(QZStoryMap.handScale * more), tall = Double(h) / scale
-        let flat = QZStoryArt.draw(width: w, height: h, scale: scale) { context in
+        let pale = QZStoryArt.draw(width: w, height: h, scale: scale) { context in
             for s in QZStoryStroke.all(run) {
                 let line = QZStoryFace.line(s.char, QZStoryFace.hand(s.size)), wide = Double(CTLineGetTypographicBounds(line, nil, nil, nil))
                 context.saveGState()
@@ -107,7 +108,8 @@ private final class QZStoryHands: @unchecked Sendable {
                 context.restoreGState()
             }
         }
-        guard let flat else { return nil }
+        guard let drawn = pale else { return nil }
+        let flat = QZStoryInk.lift(drawn, QZStoryInk.hand)
         return neon ? QZStoryPlate.tube(flat, width: w, height: h) : flat
     }
 }
