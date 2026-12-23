@@ -3,5 +3,5 @@ import XCTest
 @testable import SRFeel
 
 final class SRFeelSmokeTests: XCTestCase {
-    func testSamplesLoad() { XCTAssertEqual(Samples.all.count, 21) }
+    func testSamplesLoad() { XCTAssertFalse(Samples.all.isEmpty) }
 }

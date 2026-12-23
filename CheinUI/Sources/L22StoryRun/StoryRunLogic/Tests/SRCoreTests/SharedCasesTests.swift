@@ -70,6 +70,12 @@ final class SharedCasesTests: XCTestCase {
         case "side": try local.side(seq: s["seq"]!.int, right: s["right"] == .bool(true), kind: kind)
         case "wrong": try local.wrong(stop: stop, kind: kind)
         case "stop": try local.arrive(stop: stop, kind: kind, clean: s["clean"] == .bool(true), skip: s["skip"] == .bool(true))
+        case "check": try local.check(stop: stop, seq: s["seq"]!.int, kind: kind, answer: s["answer"]!, payload: .object(s))
+        case "hint": try local.hint(stop: stop, seq: s["seq"]!.int, left: s["hint"] == .bool(true))
+        case "look": try local.look(stop: stop)
+        case "item":
+            guard let what = RunAct.ItemDo(rawValue: s["do"]!.string) else { throw RunFailure.refused(code: "DR_BAD_REQUEST", message: "") }
+            try local.step(.item(stop: stop, what), dice: dice)
         default: XCTFail("不认识的一步 \(s)")
         }
     }
@@ -88,6 +94,7 @@ final class SharedCasesTests: XCTestCase {
             case "hasSideQuestion": c.hasSideQuestion = v == .bool(true)
             case "staStops": c.staStops = v.array.map(\.int)
             case "luckStops": c.luckStops = v.array.map(\.int)
+            case "itemStops": c.itemStops = v.array.map(\.int)
             case "safeStops": c.safeStops = v.array.map(\.int)
             default: XCTFail("考题多了一项配置 \(key)")
             }
@@ -105,6 +112,7 @@ extension JSONValue {
     var stats: RunStats { RunStats(hp: object["hp"]!.int, sta: object["sta"]!.int, luck: object["luck"]!.int) }
     /// want 只写要核对的字段；null 和没有这个字段是一回事。
     func covers(_ want: JSONValue) -> Bool {
+        if case .array(let w) = want, case .array(let mine) = self { return w.count == mine.count && zip(mine, w).allSatisfy { $0.covers($1) } }
         guard case .object(let w) = want, case .object(let mine) = self else { return self == want }
         return w.allSatisfy { (mine[$0.key] ?? .null).covers($0.value) }
     }
