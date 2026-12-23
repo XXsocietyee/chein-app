@@ -33,8 +33,15 @@ export function confirmedOf(j, body) {
   }
   return null;
 }
-/** 分类做完了几轮：服务器只给 placement，认下的条目里排得最后的那一类 */
+/** 选字的残字：个数不对、有不是数的、框是反的，当没有 */
+export function stubOf(s) {
+  const num = v => Array.isArray(v) && v.every(x => typeof x === 'number' && Number.isFinite(x)), fine = v => num(v) && v.every(x => Math.abs(x) < 1e5);
+  if (!s || !Array.isArray(s.d) || !num(s.box) || !num(s.o) || !s.d.every(num)) return null;
+  return s.box.length === 4 && s.o.length === 2 && fine(s.box) && s.box[2] > s.box[0] && s.box[3] > s.box[1] && s.o.every(x => Math.abs(x) < .5) && s.d.every(r => r.length >= 6 && r.length % 2 === 0 && fine(r)) ? { box: s.box, o: s.o, d: s.d } : null;
+}
+/** 分类做完了几轮，空的也算：服务器给了 done.rounds 就用它；老服务器只给 placement，看认下的条目里排得最后的那一类 */
 function roundsOf(j, body) {
+  if (body.kind !== 'sorting') return null; const given = whole(j.done?.rounds); if (given != null) return Math.max(0, Math.min(body.bins.length, given));
   const c = body.kind === 'sorting' ? confirmedOf(j, body) : null; if (!c) return null;
   const n = body.bins.map(b => Object.values(c.map).includes(b.id)).lastIndexOf(true); return n < 0 ? null : n + 1;
 }
@@ -150,14 +157,21 @@ export function standing(saved, question, scope, passed = false, seq = 0) {
   if (p.t === 'placement' && c?.t === 'placement' && Object.keys(p.map).every(k => c.map[k] === p.map[k])) return 'delivered';
   return fits(p, question.body) ? 'waiting' : 'unknown';
 }
+const words = t => (t ?? '').split('\n').some(l => l.trim()), ending = step => [step.title, step.text].filter(words).join('\n');
 export class Shell {
-  constructor(question, { scope = '局', missedBefore = false, passed = null, answer = null, judge = null, saved = null } = {}) {
+  constructor(question, { scope = '局', missedBefore = false, passed = null, answer = null, judge = null, saved = null, endingWritten = false } = {}) {
     this.scope = scope; const s = this.s = new Session(question, { missedBefore, passed }); if (judge) s.restore(judge);
-    this.answered = clone(s.question); this.answer = answer ?? s.question.confirmed; this.stage = s.isOver ? 'reading' : 'entering'; this.message = null; this.refusals = 0; this.finalState = 'none'; this.isRestored = false; this.lastPick = null; this.path = []; this.box = saved;
+    this.answered = clone(s.question); this.answer = answer ?? s.question.confirmed; this.stage = s.isOver ? 'reading' : 'entering'; this.message = null; this.refusals = 0; this.finalState = 'none'; this.isRestored = false; this.lastPick = null; this.path = []; this.box = saved; this.isEndingWritten = endingWritten && s.isOver && s.body.kind === 'story';
     if (s.isOver || !saved || standing(saved, s.question, scope, false, s.seq) !== 'waiting') return;
     s.entered(); if (s.submit(saved.payload, 0, saved.requestID)) { s.offline(saved.requestID); this.answer = added(saved.payload, s.question.confirmed); this.isRestored = true; if (saved.payload.t === 'pick') this.lastPick = saved.payload.index; this.stage = 'live'; }
   }
   get canContinue() { return this.stage === 'reading' && this.s.canContinue; }
+  get isLost() { return this.s.phase === 'ended' && this.s.body.kind !== 'story'; }
+  /** 做完以后写在回应那里的话：画面自己写过了就是空的 */
+  get closing() { if (this.isEndingWritten) return ''; const r = this.s.verdict?.reply ?? ''; return words(r) || !this.s.isOver || this.s.body.kind !== 'story' ? r : ending(this.s.body.step); }
+  /** 题面底下写什么；竹简坏掉那句里已经写着，剧情选择交给画面 */
+  get feedback() { return this.s.body.kind === 'story' || (this.s.body.kind === 'choice' && this.s.phase === 'wrong') ? '' : this.message ?? ''; }
+  get storyHint() { return this.s.body.kind === 'story' ? this.message ?? '' : ''; }
   opened() { return this.sendFinal(); }
   sendFinal() { if (!this.s.final || this.finalState === 'sending') return []; this.finalState = 'sending'; return [['send', this.s.final]]; }
   entered() { if (this.stage === 'entering') { this.stage = 'live'; this.s.entered(); } }
@@ -175,7 +189,7 @@ export class Shell {
     const s = this.s;
     if (s.final?.id === id) {
       if (this.finalState !== 'sending') return [];
-      if (res.verdict && res.verdict.o !== 'wrong') { this.finalState = 'none'; s.finalAccepted(id, res.verdict.reply); return []; }
+      if (res.verdict && res.verdict.o !== 'wrong') { this.finalState = 'none'; s.finalAccepted(id, res.verdict.reply, res.verdict.word); if (this.answered.body.kind === 'order') this.answered = clone(s.question); return []; }
       this.finalState = 'unsent'; return [['announce', '没送到']];
     }
     if (s.pending?.id !== id) return [];
@@ -188,12 +202,16 @@ export class Shell {
     else if (v.o === 'step') { this.answer = s.question.confirmed; this.message = v.reply || null; }
     else if (s.isOver) {
       this.message = null; if (this.answered.body.kind !== 'story') { this.answered = clone(s.question); this.answer = s.question.confirmed ?? this.answer; }
+      if (v.o === 'next' && !restored && !words(v.reply)) this.isEndingWritten = ending(v.step) !== '';
       fx.push(...this.sendFinal(), ...(restored && this.answered.body.kind !== 'choice' ? this.settle() : [['watchSettle']]));
     } else this.message = v.reply || null;
     return fx;
   }
+  /** 等太久：外壳自己往下走，最后一段改由外壳写 */
+  overdue() { if (this.stage !== 'live' || !this.s.isOver) return []; this.isEndingWritten = false; return this.settle(); }
   settle() {
     if (this.stage !== 'live' || !this.s.isOver) return []; this.stage = 'reading'; this.message = null;
+    if (this.isLost) return [];
     if (this.s.body.kind === 'story') return [['petRight', false]];
     return this.s.firstTry ? [['petRight', true], ['star']] : [['petRight', false]];
   }
@@ -224,7 +242,7 @@ export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {})
       if (pics === items.length && items.length <= 6) body = { kind: 'image', items }; else if (!pics && items.length <= 6 && items.every(x => x.text)) body = { kind: 'choice', items }; else return null;
     }
   } else if (kit === 'hangman') {
-    const pool = texts(c.pool), slots = list(c.slots).map((s, i) => { const k = ['BLANK', 'FILLED', 'PREFILLED', 'SEPARATOR'].includes(s.kind) ? s.kind : 'BLANK'; return { index: whole(s.i) ?? i, kind: k, char: k === 'BLANK' ? '' : txt(s.ch) ?? '' }; });
+    const pool = texts(c.pool), slots = list(c.slots).map((s, i) => { const k = ['BLANK', 'FILLED', 'PREFILLED', 'SEPARATOR'].includes(s.kind) ? s.kind : 'BLANK'; return { index: whole(s.i) ?? i, kind: k, char: k === 'BLANK' ? '' : txt(s.ch) ?? '', ...(k === 'BLANK' && stubOf(s.stub) ? { stub: stubOf(s.stub) } : {}) }; });
     if (c.inputMode !== 'pool' || !pool.length || !slots.some(fillable) || !uniq(slots.map(s => s.index))) return null; body = { kind: 'spell', slots, pool };
   } else if (kit === 'sort') { const items = rows(c.items); if (!sound(items, 2) || items.length > 8 || list(c.items).some(x => filled(x.img))) return null; body = { kind: 'order', items, word: null }; }
   else if (kit === 'match') { const left = rows(c.left), right = rows(c.right); if (!sound(left, 2) || !sound(right, left.length) || right.length > 8) return null; body = { kind: 'match', left, right }; }

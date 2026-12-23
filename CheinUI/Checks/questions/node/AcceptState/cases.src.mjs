@@ -1,4 +1,5 @@
 // 考题的原稿。`check.mjs --chengyin <目录> --write` 用小程序真的代码算出期望值，写成 cases.json 和 XCTest 里的常量。
+// todo：小程序有、App 还没做的，报「未到」，不算过；做好了会提醒去掉。diff：有意不同。
 // from：这一条搬自 chengyin dice/questions-integ 的哪个考题。ct = tests/playrun/m5/contract.test.js，pt = tests/playrun/m5-0/payload.test.js，st = tests/playrun/m5-0/side.test.js。
 const two = [{ id: 'a', label: '甲' }, { id: 'b', label: '乙' }], pic = two.map(o => ({ ...o, img: 'https://x.test/a.jpg' })), rows = s => [...s].map(c => ({ id: c, label: c }));
 const P = (index, id) => ({ t: 'pick', index, id }), S = map => ({ t: 'slots', map }), O = (...ids) => ({ t: 'order', ids }), M = (...list) => ({ t: 'pairs', list }), C = map => ({ t: 'placement', map }), B = (index, id) => ({ t: 'branch', index, id });
@@ -7,9 +8,9 @@ export const kits = [
   { name: '单选', from: 'ct「单选与选图」', kit: 'qa', config: pick(), ask: [P(1, 'b'), P(0, 'b')] },
   { name: '选图', from: 'ct「单选与选图」', kit: 'qa', config: pick({}, pic), ask: [P(0, 'a')] },
   { name: '单选，不判对错', from: 'pt「单选，不判对错」', kit: 'qa', config: pick({ judge: false }), ask: [P(1, 'b')] },
-  { name: '多选不接', from: 'ct「新题不接的」', kit: 'qa', config: pick({ multi: true }) },
-  { name: '有表格不接', from: 'ct「新题不接的」', kit: 'qa', config: pick({ table: { rows: [1] } }) },
-  { name: '空表格', from: 'ct「新题不接的」table:{}', kit: 'qa', config: pick({ table: {} }), diff: '小程序见到 table 是对象就不接，App 把空对象当没有。服务器不会下发空表，走不到' },
+  { name: '多选', from: 'contract.js question() 的 multi', kit: 'qa', config: pick({ multi: true }), todo: '小程序 2026-12-23 起新画面接了多选，App 的 QZKit 还不接，走现有画面。要改 Shared/QuestionKit.swift' },
+  { name: '有表格、和选项对不上', from: 'contract.js tableOf()', kit: 'qa', config: pick({ table: { rows: [1] } }), todo: '小程序把对不上的表当普通选项，对得上的有证据表那一种新画面；App 见到表就走现有画面。要改 Shared/QuestionKit.swift' },
+  { name: '空表格', from: 'contract.js tableOf()', kit: 'qa', config: pick({ table: {} }) },
   { name: '只有一半有图不接', from: 'ct「新题不接的」', kit: 'qa', config: pick({}, [pic[0], two[1]]) },
   { name: '有声音不接', from: 'ct「新题不接的」', kit: 'qa', config: pick({ audioUrl: 'https://x.test/a.mp3' }) },
   { name: '有大图不接', from: 'contract.js kindOf', kit: 'qa', config: pick({ imageUrl: 'https://x.test/a.jpg' }) },
