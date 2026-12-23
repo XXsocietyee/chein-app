@@ -76,7 +76,7 @@ final class KitTests: XCTestCase {
     func testSortingWithNothingLeftForTheLastClasses() throws {
         let bins = ["b1", "b2", "b3"].map { QZItem(id: $0, text: $0) }, items = ["i1", "i2"].map { QZItem(id: $0, text: $0) }
         let q = QZQuestion(id: "q", title: "", body: .sorting(bins: bins, items: items)); var s = QZSession(question: q); s.entered()
-        var b = QZSortingBoard(bins: bins, items: items, context: QZContext(look: .paper), measure: { Double($0.count) * 17 })
+        var b = QZSortingBoard(bins: bins, items: items, context: QZContext(look: .paper), measure: { t, s, _ in Double(t.count) * s })
         var asked: [QZPayload] = [], n = 0
         for i in 0..<2 { for _ in 0..<2 where b.rows[i].side != 1 { b.flip(i) } }
         b.pullApart()
