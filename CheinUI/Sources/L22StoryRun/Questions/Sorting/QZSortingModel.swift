@@ -34,7 +34,9 @@ final class QZSortingModel {
     @ObservationIgnored private var askedAt: Double?
     @ObservationIgnored private var pendingFit: QZContext?
 
-    static let leaveTime = 0.42, showTime = 0.4, showWait = 0.75
+    static let leaveTime = 0.42
+    static let showTime = 0.4
+    static let showWait = 0.75
 
     init(question: QZQuestion, bins: [QZItem], items: [QZItem], phase: QZSession.Phase, context: QZContext) {
         self.question = question; self.bins = bins; self.items = items; self.phase = phase; self.context = context

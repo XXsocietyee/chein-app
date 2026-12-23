@@ -123,31 +123,33 @@ public enum QZSortingStrips {
     /// `placement` 是服务器认下的整份；`traces` 是每一轮的线，第几轮就放第几个。
     public static func picture(bins: [QZItem], items: [QZItem], placement: [String: String], traces: [[Double]], context: QZContext, measure: QZSortingLayout.Measure) -> QZSortingPicture {
         let top = context.top + 18, left = 24.0, right = context.width - 24, room = max(200, min(560, context.bottom - top))
-        let part: (before: Double, all: Double) = context.look == .paper ? (17, 48) : (13, 41)
+        let isPaper = context.look == .paper
+        // 原型缩到 12 号还放不下就由它超出去；这里先把空隙收紧，再不行才接着缩字
+        var isTight = false
         var size = 17.0, labels: [QZSortingPicture.Label] = [], cuts: [(y: Double, round: Int)] = [], y = 0.0
         while true {
             y = top + 17; labels = []; cuts = []
-            var tight = 1.0
-            if size < 12 { tight = 0.6 }
+            let before: Double = isPaper ? (isTight ? 14 : 17) : (isTight ? 11 : 13), all: Double = isPaper ? (isTight ? 42 : 48) : (isTight ? 36 : 41)
+            let under: Double = isTight ? 22 : 27, between: Double = isTight ? 4 : 11
             for (k, bin) in bins.enumerated() {
                 let mine = items.filter { placement[$0.id] == bin.id }
                 if mine.isEmpty { continue }
-                if !labels.isEmpty { cuts.append((y + part.before, max(0, k - 1))); y += part.all }
+                if !labels.isEmpty { cuts.append((y + before, max(0, k - 1))); y += all }
                 let name = QZSortingLayout.wrap(bin.text, context.width - 88) { measure($0, QZSortingLayout.headSize, true) }.lines
                 for (i, t) in name.enumerated() {
                     labels.append(.init(text: t.trimmingCharacters(in: .whitespaces), x: left + 20, y: y + 11 + Double(i) * 21, size: QZSortingLayout.headSize, isHead: true, isTrailing: false))
                 }
-                y += 27 + Double(max(0, name.count - 1)) * 21
+                y += under + Double(max(0, name.count - 1)) * 21
                 for (i, item) in mine.enumerated() {
                     let cell = QZSortingLayout.wrap(item.text, context.width - 98) { measure($0, size, false) }.lines
                     for (j, t) in cell.enumerated() {
                         labels.append(.init(text: t.trimmingCharacters(in: .whitespaces), x: left + 20, y: y + (Double(j) + 0.5) * size * 1.4, size: size, isHead: false, isTrailing: false))
                     }
-                    y += Double(cell.count) * size * 1.4 + (i < mine.count - 1 ? 11 * tight : 0)
+                    y += Double(cell.count) * size * 1.4 + (i < mine.count - 1 ? between : 0)
                 }
             }
             if y + 18 - top < room || size <= 8 { break }
-            size -= 0.5
+            if size <= 12, !isTight { isTight = true } else { size -= 0.5 }
         }
         var p = QZSortingPicture(look: context.look, width: context.width, left: left, right: right, top: top, bottom: y + 18)
         p.labels = labels; p.isAcross = true

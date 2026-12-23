@@ -85,7 +85,7 @@ private struct QZSortingScene: View {
             if let ending = model.ending {
                 let shown = model.isDone ? 1 : min(1, max(0, (model.time - model.endingAt) / QZSortingModel.showTime))
                 QZSortingWhole(picture: ending, context: context)
-                    .offset(y: ending.keepsakeTop)
+                    .offset(y: context.sortingDesk.top + 18 - QZSortingPicture.margin)
                     .opacity(shown)
                     .accessibilityHidden(true)
             } else {
