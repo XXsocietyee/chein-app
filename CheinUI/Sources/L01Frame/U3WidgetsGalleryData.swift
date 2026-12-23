@@ -1,5 +1,6 @@
 import CheinDesign
 import CheinRoute
+import CoreGraphics
 import Foundation
 
 // MARK: - 小组件 (widgets-gallery) · data · u3 12-22
@@ -282,7 +283,6 @@ enum U3WidgetRules {
 enum U3WidgetCopy {
     static let pageTitle = CheinCopy(zh: "小组件", en: "Widgets")
     static let add = CheinCopy(zh: "添加小组件", en: "Add a widget")
-    static let back = CheinCopy(zh: "返回", en: "Back")
 
     static let passportTitle = CheinCopy(zh: "城市护照", en: "City Passport")
     static let passportSubtitle = CheinCopy(zh: "打开集邮册", en: "Open your stamp album")
