@@ -206,7 +206,6 @@ enum StoryCardPicture {
 
     @MainActor
     static func make(_ card: StoryCardFront, title: String, skin: StorySkin, lang: CheinLang) -> State {
-        #if os(iOS)
         // ImageRenderer 不继承环境：皮肤、语言、字号都在这里给定。
         let renderer = ImageRenderer(content: card
             .background(skin.ground)
@@ -216,10 +215,11 @@ enum StoryCardPicture {
             .environment(\.colorScheme, skin.isLight ? .light : .dark))
         renderer.scale = pixelWidth / StoryCardLayout.cardWidth
         renderer.isOpaque = true
+        #if os(iOS)
         guard let png = renderer.uiImage?.pngData(), let clean = UIImage(data: png) else { return .failed }
         return .ready(Image(uiImage: clean))
         #else
-        return .failed
+        return renderer.cgImage.map { .ready(Image(decorative: $0, scale: 1)) } ?? .failed
         #endif
     }
 }
