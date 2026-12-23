@@ -121,6 +121,9 @@ static float qz_order_glow(SwiftUI::Layer layer, float2 p, float r) {
             k = max(k, sd * sd * qz_order_ramp(0.42, 0.7, g * 0.5 + b * 0.5) * 0.5 * saturate(a * 2.0));
             w = min(1.0, w + sd * 0.7 * w);
         }
+        // 原型一捋就出词；这里词要等服务器，先洇开一层淡墨让人看得出捋到哪，词出来时墨收进笔画里
+        float pale = (shows ? 1.0 - qz_order_ramp(0.2, 1.5, aw) : 1.0) * w * (0.2 + (n - 0.5) * 0.16 + (g - 0.5) * 0.1) * (1.0 - sd * 0.8);
+        k = max(k, pale);
         k = saturate(k) * qz_order_ramp(0.0, 0.35, a) * (w > 0.02 ? 1.0 : 0.0);
         float wash = saturate(w * (0.13 + (g - 0.5) * 0.05 + (n - 0.5) * 0.06) + sd * w * 0.22);
         return half4(half3(float3(c1.rgb) * k + float3(c2.rgb) * wash * (1.0 - k)), half(k + wash * (1.0 - k)));
@@ -137,6 +140,9 @@ static float qz_order_glow(SwiftUI::Layer layer, float2 p, float r) {
                 float l = q * (0.62 + qz_order_soft(noise, float2(x * 1.7 + s, y * 1.7 + s)) * 0.5);
                 level = min(1.0, l > level ? l : level + q * 0.22);
             }
+            // 前沿还没过这一条的上沿，墨不许漫过来
+            float top = data[min(5, rows - 1)];
+            level *= top > 1e5 ? 0.0 : qz_order_ramp(0.0, 0.12, clock.x - top);
             if (level <= 0.0) { return half4(0.0h); }
         }
         float n = qz_order_soft(noise, float2(x * 0.8 + ax, y * 0.8)), show = late ? qz_order_ramp(0.0, 0.35, aw) : 1.0;
@@ -152,7 +158,7 @@ static float qz_order_glow(SwiftUI::Layer layer, float2 p, float r) {
     }
     if (look == 3) {
         // 词没出来之前，走过的地方只留一点余辉；断电的那几条不亮
-        float middle = saturate(1.0 - abs(bx - column.x * 0.5) / (column.x * 0.62)), rest = dead || whole ? 0.0 : (0.1 + 0.22 * exp(-a * 3.0)) * middle * middle;
+        float middle = saturate(1.0 - abs(bx - column.x * 0.5) / (column.x * 0.62)), rest = dead || whole ? 0.0 : (0.24 + 0.3 * exp(-a * 3.0)) * middle * middle;
         float k = rest;
         float3 c = float3(c1.rgb);
         if (shows && aw > 0.0) {

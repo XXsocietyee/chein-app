@@ -47,7 +47,7 @@ final class QZOrderModel {
     }
 
     var count: Int { items.count }
-    var isStill: Bool { board.stage == .settled && bits.isEmpty }
+    var isStill: Bool { board.stage == .settled }
     /// 交了，到捋完之前。
     private(set) var isAnswering = false
     var isWaiting: Bool { board.isWaiting }

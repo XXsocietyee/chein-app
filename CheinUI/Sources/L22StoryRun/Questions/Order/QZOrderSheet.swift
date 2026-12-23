@@ -90,9 +90,16 @@ struct QZOrderReveal: View {
     /// 前 `rows` 个是每一行的时刻，后面是拍的每一下。
     var data: [Float] = [0, 0], rows = 2
 
+    private func first(_ ink: QZOrderInk) -> RGBA {
+        switch look {
+        case .paper: return ink.wash
+        case .survival: return skin.deep
+        case .cyber, .stardust: return ink.tube
+        }
+    }
+
     var body: some View {
         let ink = QZOrderInk(skin), full = height + QZOrderLayout.pad * 2, wide = layout.revealWidth
-        let first: RGBA = switch look { case .paper: ink.wash; case .survival: skin.deep; default: ink.tube }
         ZStack {
             Color.black
             // 服务器没说对之前，这里连词的影子都没有
@@ -105,7 +112,7 @@ struct QZOrderReveal: View {
         .layerEffect(ShaderLibrary.bundle(.module).qz_order_trace(
             .float4(layout.revealX, height, Double(index), look.qzOrderCode), .float4(tornTop, tornBottom, isDead ? 1.0 : 0.0, isWhole ? 1.0 : 0.0),
             .float4(time, wordAt, reduced ? 1.0 : 0.0, QZOrderInk.photo(skin)), .float2(layout.column, Double(rows)),
-            .color(Color(first)), .color(Color(ink.wet)), .floatArray(data), .image(QZOrderFace.noise)), maxSampleOffset: CGSize(width: 6, height: 6))
+            .color(Color(first(ink))), .color(Color(ink.wet)), .floatArray(data), .image(QZOrderFace.noise)), maxSampleOffset: CGSize(width: 6, height: 6))
         .frame(width: layout.width + QZOrderLayout.pad * 2, height: full, alignment: .trailing)
         .offset(x: -QZOrderLayout.pad)
     }

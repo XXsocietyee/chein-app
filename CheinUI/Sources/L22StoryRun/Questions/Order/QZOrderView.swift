@@ -87,7 +87,7 @@ private struct QZOrderScene: View {
                 }
             }
             if isWhole { whole.zIndex(30) }
-            Canvas { c, _ in air(&c) }.allowsHitTesting(false).accessibilityHidden(true).zIndex(40)
+            if model.board.stage != .settled { Canvas { c, _ in air(&c) }.allowsHitTesting(false).accessibilityHidden(true).zIndex(40) }
             tool.zIndex(50)
         }
     }
