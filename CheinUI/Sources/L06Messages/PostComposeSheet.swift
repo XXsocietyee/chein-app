@@ -122,7 +122,7 @@ struct PostComposeView: View {
                     // 发布 / 保存 is the capsule of the foot, standing on the keyboard.
                     if showsEditor, layout.drafts {
                         ToolbarItem(placement: .l06Trail) {
-                            L06IconButton(systemName: "tray", label: CheinCopy(zh: "草稿箱", en: "Drafts")) { openDrafts() }
+                            L06IconButton(systemName: "doc.text", label: CheinCopy(zh: "草稿箱", en: "Drafts")) { openDrafts() }
                                 .disabled(busy)
                                 .accessibilityIdentifier("post-compose.drafts")
                         }
