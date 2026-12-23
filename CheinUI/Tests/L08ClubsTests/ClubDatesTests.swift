@@ -19,7 +19,8 @@ private func item(_ id: String, start: String?, reply: L08MeetEvent.Reply? = nil
         place: CheinCopy(zh: place, en: place.isEmpty ? "" : "Garden Bridge"), address: CheinCopy(zh: "", en: ""),
         going: nil, cap: nil, ended: ended, reply: reply, start: when, end: nil, topicState: "club-session"
     )
-    return ClubDatesItem(event: event, cancelled: cancelled, attended: attended)
+    // Shown in Shanghai, as an event the server sends with "Asia/Shanghai": the checks do not move with the Mac's zone.
+    return ClubDatesItem(event: event, cancelled: cancelled, attended: attended, timeZone: TimeZone(identifier: "Asia/Shanghai"))
 }
 
 private let now = date("2026-12-22 09:41")
@@ -142,12 +143,14 @@ private let now = date("2026-12-22 09:41")
 // MARK: Mapping prepared for POST /api/club/calendar/sessions (review on #792 / #794)
 
 private func row(_ id: Int, _ start: String, end: String? = nil, state: ClubDatesSession.State = .published, cover: String? = nil,
-                 place: String? = nil, reply: String? = nil, attended: Bool? = nil, zone: String? = nil) -> ClubDatesSession {
+                 place: String? = nil, reply: String? = nil, attended: Bool? = nil, zone: String? = nil,
+                 startAt: String? = nil) -> ClubDatesSession {
     ClubDatesSession(activityID: id, name: "外滩夜行", startDate: start, endDate: end, state: state, coverURL: cover,
-                     placeName: place, myReply: reply, attended: attended, timeZone: zone)
+                     placeName: place, myReply: reply, attended: attended, timeZone: zone, startAt: startAt)
 }
 
 private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+private let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
 
 @Test func clubDatesSessionFieldsMapIntoTheItem() throws {
     let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
@@ -165,11 +168,11 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
 @Test func clubDatesSessionMissingMeansNotShown() throws {
     let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
     let bare = try #require(ClubDatesSessions.item(row(21, "2026-12-27 14:00:00", cover: "/profile/x.jpg", place: "  ",
-                                                       reply: "MAYBE", zone: "Nowhere/City"), now: now))
+                                                       reply: "MAYBE", zone: "Nowhere/City"), now: now, phone: losAngeles))
     #expect(bare.event.cover.isEmpty)                  // not a web address: plain digits, never a stock picture
     #expect(bare.event.place.zh.isEmpty)
     #expect(ClubDatesRules.answerText(bare) == nil && !ClubDatesRules.inColour(bare))
-    #expect(bare.timeZone == nil && bare.zone == shanghai)   // unknown zone: Asia/Shanghai as today
+    #expect(bare.zone == losAngeles)                   // unknown zone: shown in the phone's zone
     let notThere = try #require(ClubDatesSessions.item(row(22, "2026-12-05 10:00:00", attended: false), now: now))
     #expect(ClubDatesRules.pastText(notThere) == nil)  // attended false: simply no stamp
     let notOver = try #require(ClubDatesSessions.item(row(24, "2026-12-30 10:00:00", attended: false), now: now))
@@ -180,20 +183,73 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     #expect(ClubDatesSessions.item(row(25, "soon"), now: now) == nil)
 }
 
-@Test func clubDatesOneZonePerEvent() throws {
-    // An event in New York at 21:00 on the 27th stands under 27 — whatever the phone's zone (here: Shanghai's "now").
-    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
-    let item = try #require(ClubDatesSessions.item(row(31, "2026-12-27 21:00:00", zone: "America/New_York"), now: now))
-    #expect(item.timeZone?.identifier == "America/New_York")
-    #expect(ClubDatesRules.day(item) == "27")
-    #expect(ClubDatesRules.when(item).zh == "周日 21:00")
+// MARK: Times and zones (server answer on #898, 12-23)
+
+/// The text is China time; with the phone in Los Angeles, 1 December 11:00 is 30 November 19:00 and stands under November.
+@Test func clubDatesTextIsChinaTimeShownInThePhoneZone() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-11-20 09:00:00", zone: shanghai))
+    let item = try #require(ClubDatesSessions.item(row(31, "2026-12-01 11:00:00"), now: now, phone: losAngeles))
+    #expect(item.zone == losAngeles)
+    #expect(ClubDatesRules.day(item) == "30")
+    #expect(ClubDatesRules.when(item).zh == "周一 19:00")
+    #expect(ClubDatesRules.sections([item], now: now).first?.title.zh == "11月")
+    #expect(ClubDatesRules.label(item).zh.hasPrefix("外滩夜行，11月30日，周一 19:00"))
+}
+
+@Test func clubDatesEventZoneWinsOverThePhone() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-11-20 09:00:00", zone: shanghai))
+    let item = try #require(ClubDatesSessions.item(row(32, "2026-12-01 11:00:00", zone: "America/New_York"), now: now, phone: losAngeles))
+    #expect(ClubDatesRules.when(item).zh == "周一 22:00")
+    #expect(ClubDatesRules.day(item) == "30")
+    // A series the server set up keeps "Asia/Shanghai": shown as sent, whatever the phone.
+    let series = try #require(ClubDatesSessions.item(row(33, "2026-12-01 11:00:00", zone: "Asia/Shanghai"), now: now, phone: losAngeles))
+    #expect(ClubDatesRules.day(series) == "01" && ClubDatesRules.when(series).zh == "周二 11:00")
+}
+
+@Test func clubDatesNothingChangesOnAPhoneInShanghai() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-11-20 09:00:00", zone: shanghai))
+    let item = try #require(ClubDatesSessions.item(row(34, "2026-12-01 11:00:00"), now: now, phone: shanghai))
+    #expect(ClubDatesRules.day(item) == "01" && ClubDatesRules.when(item).zh == "周二 11:00")
     #expect(ClubDatesRules.sections([item], now: now).first?.title.zh == "12月")
-    #expect(ClubDatesRules.label(item).zh.hasPrefix("外滩夜行，12月27日，周日 21:00"))
-    // In Shanghai the same moment is already the 28th: the page must not show that.
-    #expect(ClubDatesRules.string(item.event.start!, "d", .zh, zone: shanghai) == "28")
-    // Without a zone from the server the wall-clock text stays in Asia/Shanghai.
-    let plain = try #require(ClubDatesSessions.item(row(32, "2026-12-27 21:00:00"), now: now))
-    #expect(ClubDatesRules.day(plain) == "27" && ClubDatesRules.when(plain).zh == "周日 21:00")
+}
+
+/// The UTC moment wins over the text, and the text is never read in the event's own zone.
+@Test func clubDatesUTCMomentWinsOverTheText() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-12-01 09:00:00", zone: shanghai))
+    let item = try #require(ClubDatesSessions.item(row(35, "2026-12-20 19:30:00", zone: "America/New_York",
+                                                       startAt: "2026-12-19T22:30:00Z"), now: now, phone: shanghai))
+    #expect(item.event.start == ISO8601DateFormatter().date(from: "2026-12-19T22:30:00Z"))
+    #expect(ClubDatesRules.when(item).zh == "周日 06:30")
+    let text = try #require(ClubDatesSessions.item(row(36, "2026-12-20 19:30:00", zone: "America/New_York"), now: now, phone: shanghai))
+    #expect(text.event.start == ClubDatesSessions.parse("2026-12-20 19:30:00", zone: shanghai))
+}
+
+/// An event that came with two months is shown once; one outside the shown months is not shown.
+@Test func clubDatesAnEventInTwoMonthsAppearsOnce() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-11-20 09:00:00", zone: shanghai))
+    let item = try #require(ClubDatesSessions.item(row(37, "2026-12-01 11:00:00"), now: now, phone: losAngeles))
+    let far = try #require(ClubDatesSessions.item(row(38, "2027-08-01 11:00:00"), now: now, phone: losAngeles))
+    let read: [String: [ClubDatesItem]] = ["2026-11": [item], "2026-12": [item], "2027-08": [far]]
+    let shown = ClubDatesSessions.shown(read, order: ["2026-11", "2026-12", "2027-08"], shownMonths: ["2026-11", "2026-12"])
+    #expect(shown.map(\.id) == ["37"])
+}
+
+@Test func clubDatesReadsOneMonthMoreOnEachSide() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = losAngeles
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
+    #expect(ClubDatesSessions.readMonths(around: now, calendar: cal)
+            == ["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04"])
+}
+
+@Test func clubDatesAcceptsTimezoneAndTimeZone() throws {
+    let data = sessionsJSON("""
+    {"activityId":11,"startDate":"2026-12-25 19:30:00","timezone":"America/New_York","startAt":"2026-12-25T11:30:00Z","endAt":null},
+    {"activityId":12,"startDate":"2026-12-18 19:30:00","timeZone":"Asia/Shanghai"}
+    """)
+    let rows = try #require(ClubDatesSessions.decode(data, clubID: "7", month: "2026-12"))
+    #expect(rows[0].timeZone == "America/New_York" && rows[0].startAt == "2026-12-25T11:30:00Z" && rows[0].endAt == nil)
+    #expect(rows[1].timeZone == "Asia/Shanghai" && rows[1].startAt == nil)
 }
 
 // MARK: The month reader (review on #794, 15:46)

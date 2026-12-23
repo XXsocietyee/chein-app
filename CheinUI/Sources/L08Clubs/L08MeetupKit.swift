@@ -228,6 +228,8 @@ enum L08MeetLive {
 }
 
 enum L08MeetDate {
+    /// The server's date text is China time (GMT+8): it is read in this zone and shown in the phone's (club-calendar
+    /// rule 4: the event page, the check-in page and the calendar show one event at one time).
     private static let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
 
     static func parse(_ raw: String) -> Date? {
@@ -248,7 +250,7 @@ enum L08MeetDate {
     static func string(_ date: Date, _ format: String, _ lang: CheinLang) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
-        formatter.timeZone = zone
+        formatter.timeZone = .current
         formatter.dateFormat = format
         return formatter.string(from: date)
     }

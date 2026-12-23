@@ -443,7 +443,8 @@ struct ClubCalendarPage: View {
     @State private var returningMonth: String?
 
     private var sessionItems: [ClubDatesItem]? {
-        monthOrder.isEmpty ? nil : monthOrder.flatMap { sessionMonths[$0] ?? [] }
+        monthOrder.isEmpty ? nil : ClubDatesSessions.shown(sessionMonths, order: monthOrder,
+                                                            shownMonths: ClubDatesSessions.months(around: now))
     }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
@@ -550,7 +551,7 @@ struct ClubCalendarPage: View {
     private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String) async {
         let now = Date()
         let first = monthOrder.isEmpty
-        var months = ClubDatesSessions.months(around: now)
+        var months = ClubDatesSessions.readMonths(around: now)
         if let month = returningMonth, !first, monthOrder.contains(month) { months = [month] }
         returningMonth = nil
         let reads: [Int: ClubDatesMonthRead] = await withTaskGroup(of: (Int, ClubDatesMonthRead).self) { group in
@@ -576,7 +577,7 @@ struct ClubCalendarPage: View {
         }
         sessionMonths = next
         if first { monthOrder = months }
-        let all = monthOrder.flatMap { next[$0] ?? [] }
+        let all = ClubDatesSessions.shown(next, order: monthOrder, shownMonths: ClubDatesSessions.months(around: now))
         shown = all.isEmpty ? "empty" : "normal"
     }
 

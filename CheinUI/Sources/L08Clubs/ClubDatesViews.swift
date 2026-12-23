@@ -425,7 +425,16 @@ enum ClubDatesFixture {
         )
     }
 
-    static let upcoming: [ClubDatesItem] = [
+    /// The sample events are set in Shanghai, as an event the server sends with "Asia/Shanghai".
+    private static func pinned(_ items: [ClubDatesItem]) -> [ClubDatesItem] {
+        items.map { item in
+            var value = item
+            value.timeZone = ClubDatesRules.legacyZone
+            return value
+        }
+    }
+
+    static let upcoming: [ClubDatesItem] = pinned([
         ClubDatesItem(event: event("e1", "外滩夜行", "Bund night walk", cover: "fe-night.jpg", start: "2026-12-25 19:30",
                                    place: "外白渡桥北堍", placeEN: "North end of Garden Bridge", reply: .going)),
         ClubDatesItem(event: event("e2", "苏州河胶片散步", "Suzhou Creek film walk", cover: "city-camera.jpg", start: "2026-12-27 14:00",
@@ -439,9 +448,9 @@ enum ClubDatesFixture {
                                    place: "北外滩滨江", placeEN: "North Bund riverside", reply: nil), cancelled: true),
         ClubDatesItem(event: event("e4", "老城厢灯会", "Old town lanterns", cover: "", start: nil,
                                    place: "豫园九曲桥", placeEN: "Zigzag Bridge, Yuyuan", reply: nil))
-    ]
+    ])
 
-    static let past: [ClubDatesItem] = [
+    static let past: [ClubDatesItem] = pinned([
         ClubDatesItem(event: event("p1", "霓虹拾光", "Neon evening", cover: "club_apply_hero.jpg", start: "2026-12-18 19:30",
                                    place: "", placeEN: "", reply: nil, ended: true), attended: true),
         ClubDatesItem(event: event("p2", "新天地夜走", "Xintiandi night walk", cover: "city-camera.jpg", start: "2026-12-12 19:30",
@@ -452,6 +461,6 @@ enum ClubDatesFixture {
                                    place: "", placeEN: "", reply: nil, ended: true), attended: true),
         ClubDatesItem(event: event("p5", "第一次见面", "First meetup", cover: "fe-night.jpg", start: "2026-11-20 19:30",
                                    place: "", placeEN: "", reply: nil, ended: true), attended: true)
-    ]
+    ])
 }
 #endif
