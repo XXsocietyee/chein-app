@@ -314,7 +314,7 @@ struct StoryRunDuelView: View {
                 if let trouble { Text(trouble) }
             }
         }
-        .background { SkinBackdrop(skin: context.skin, reducedMotion: context.reducedMotion) }
+        .background { SkinBackdrop(skin: context.skin, reducedMotion: context.reducedMotion, place: BackdropPlace(credited: false)) }
         .task {
             guard run == nil else { return }
             do { run = try await StoryRunDuelRun(cell, context) } catch { trouble = "没走到这一步：\(error)" }

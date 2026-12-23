@@ -56,6 +56,8 @@ import UIKit
     func walk(to spot: DGGround, speed: Double) {
         if reduced { walk.jump(to: spot); onMove(spot); apply(); onArrive() } else { walk.go(to: spot, speed: speed); apply() }
     }
+    /// 较量里换位置：滑过去，不迈步。
+    func slide(to spot: DGGround, quick: Double) { if reduced { put(at: spot) } else { walk.slide(to: spot, quick: quick); apply() } }
     /// 走回家：快慢照网页。
     func walkHome(to spot: DGGround) { if reduced { walk(to: spot, speed: 20) } else { walk.goHome(to: spot); apply() } }
     /// 直接站过去，不走。
@@ -167,6 +169,8 @@ import UIKit
             clipLeft = left - dt
             if left <= dt { clipLeft = nil; clip = .idle; frame = nil; player.set(.idle) }
         }
+        let wasSliding = walk.slide != nil
+        if wasSliding { walk.stepSlide(dt); onMove(walk.spot) }
         if let left = bubbleLeft { bubbleLeft = left - dt; if left <= dt { bubble = nil; bubbleLeft = nil } }
         body.step(dt); time += dt
         puffs.step(dt)
@@ -174,7 +178,8 @@ import UIKit
         follow()
         canvas?.draw(self)
         if wasWalking, !walk.isWalking { stand(); onArrive() }
-        if walk.isWalking || !body.isResting || !puffs.isEmpty || canvas?.isSoft == true { return 60 }
+        if wasSliding, walk.slide == nil { stand() }
+        if walk.isWalking || walk.slide != nil || !body.isResting || !puffs.isEmpty || canvas?.isSoft == true { return 60 }
         return max(pace, reduced ? (clipLeft != nil || bubbleLeft != nil ? 10 : 0) : frame != nil && clipLeft == nil && bubbleLeft == nil && wet <= 0.3 && !isLight ? 10 : 30)
     }
 }
@@ -416,7 +421,6 @@ struct SRPetView: View {
             if let bubble = controller.bubble {
                 let at = SRPetPlace.bubble(head: (bubble.x, bubble.y), width: size.width, height: size.height, screen: controller.camera.width, top: top)
                 SRPetBubble(text: bubble.text, tail: at.tail)
-                    .frame(maxWidth: 270)
                     .fixedSize()
                     .background { GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, now in size = now } } }
                     .position(x: at.x, y: at.y)
@@ -432,16 +436,30 @@ struct SRPetView: View {
 }
 private struct SRPetHit: ButtonStyle { func makeBody(configuration: Configuration) -> some View { Color.clear.contentShape(Rectangle()) } }
 
+/// 一行放得下就包紧，放不下就折行，框撑满 270（字占 234）。
+private struct SRPetBubbleFold: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        let most = min(234, proposal.width ?? 234), one = text.sizeThatFits(.unspecified)
+        return one.width <= most ? one : CGSize(width: most, height: text.sizeThatFits(ProposedViewSize(width: most, height: nil)).height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 /// 白底黑字的一句话，尾巴指着头。
 struct SRPetBubble: View {
     let text: String
     var tail = 0.0, underlined = false
     var body: some View {
-        Text(text)
-            .font(.callout.weight(.medium)).underline(underlined)
-            .foregroundStyle(Color(white: 0.07))
-            .multilineTextAlignment(.leading)
-            .padding(.vertical, 13).padding(.horizontal, 18)
+        SRPetBubbleFold {
+            Text(text)
+                .font(.callout.weight(.medium)).underline(underlined)
+                .foregroundStyle(Color(white: 0.07))
+                .multilineTextAlignment(.leading).lineSpacing(5)
+        }
+            .padding(.vertical, 15.5).padding(.horizontal, 18)
             .background {
                 RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white)
                     .overlay(alignment: .bottom) {

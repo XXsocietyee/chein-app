@@ -19,7 +19,7 @@ private extension PartContext {
     var dgLook: DGLook { DGLook(rawValue: look.rawValue)! }
     var dgPalette: DGPalette { DGPalette(rawValue: palette.rawValue)! }
     var dgPet: DGPet { DGPet(rawValue: pet.rawValue)! }
-    var backdrop: SkinBackdrop { SkinBackdrop(skin: skin, reducedMotion: reducedMotion) }
+    var backdrop: SkinBackdrop { SkinBackdrop(skin: skin, reducedMotion: reducedMotion, place: BackdropPlace(credited: false)) }
 }
 
 /// 恢复球。球不等人，到了那一步把它停住，话也留着。

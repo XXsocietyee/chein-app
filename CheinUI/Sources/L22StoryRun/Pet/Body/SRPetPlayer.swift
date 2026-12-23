@@ -45,6 +45,8 @@ enum SRPetLoader {
 
     let pet: DGPet, size: SRPetSource.Size
     var reduced = false
+    /// 换动作直接切，不叠。较量和恢复球这样；宠物模式叠 0.14 秒。
+    var cuts = false
     /// 图到了，外面该重画一次。
     var onImage: () -> Void = {}
     private(set) var clip = DGPetClip.idle
@@ -89,7 +91,7 @@ enum SRPetLoader {
         if let was = old { old?.elapsed = was.elapsed + dt }
         guard images[clip] != nil else { return }   // 新图没到，旧的接着动，到了才开始叠
         fading += dt
-        if old != nil, fading >= SRPetClock.fade || reduced { old = nil; prune() }
+        if old != nil, fading >= SRPetClock.fade || reduced || cuts { old = nil; prune() }
     }
     /// 从下往上画的几层。空的就是什么图都还没有。
     var layers: [Layer] {
@@ -97,7 +99,7 @@ enum SRPetLoader {
             if let old, let image = images[old.clip] { return [layer(image, old.clip, old.elapsed, old.fixed, 1)] }
             return still.map { [Layer(image: $0, unit: CGRect(x: 0, y: 0, width: 1, height: 1), alpha: 1)] } ?? []
         }
-        guard let old, let image = images[old.clip], !reduced else { return [layer(now, clip, elapsed, fixed, 1)] }
+        guard let old, let image = images[old.clip], !reduced, !cuts else { return [layer(now, clip, elapsed, fixed, 1)] }
         let mix = clock.blend(elapsed: fading)
         return [layer(image, old.clip, old.elapsed, old.fixed, mix.old), layer(now, clip, elapsed, fixed, mix.new)]
     }

@@ -36,6 +36,8 @@ public struct StoryRunView: View {
     /// 掷完了，倒下去的那一页正在立起来。
     @State private var isStanding = false
     @State private var isWithPet = false
+    /// 没掷完就按了返回，骰子正缩回正文里。
+    @State private var isBackFromDie = false
     /// 提前备好的骰子数字，这一局里一直拿着。
     @State private var warm: AnyObject?
     @State private var screen = CGSize(width: 402, height: 874)
@@ -108,7 +110,7 @@ public struct StoryRunView: View {
             StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: nil, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
                            firstStop: page.firstStop, pet: pet, greeting: page.greeting, onStart: begin, onResume: begin)
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
-        case .opening: duel(.start).modifier(StoryHostBackSwipe(isOn: !isDragging, act: { host.back(run) })).overlay(alignment: .topLeading) { StoryHostBack(skin: skin, title: page.title) { host.back(run) } }.background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
+        case .opening: duel(.start).background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
         case .gate:
             if let first = chapters.first {
                 StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
@@ -145,7 +147,7 @@ public struct StoryRunView: View {
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
-            if case .roll(let spot) = host.cover { duel(spot).id(spot).overlay(alignment: .topLeading) { StoryHostBack(skin: skin) { isStanding = false; host.back(run) } } }
+            if case .roll(let spot) = host.cover { duel(spot).id(spot) }
             if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
     }
@@ -164,13 +166,17 @@ public struct StoryRunView: View {
         switch host.cover {
         case nil: return nil
         case .stop, .side: return { isReturning = true }
+        case .roll: return {}   // 掷骰那一场自己管返回，骰子先缩回正文
         default: return { isStanding = false; host.back(run) }
         }
     }
 
     private func duel(_ spot: RollSpot) -> some View {
-        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: spot == .start ? nil : reach.dieFrame(), isHolding: $isDragging,
-                      onFinish: { isStanding = true }) { isStanding = false; if spot == .start { host.opened(run) } else { host.closed(run) } }
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: spot == .start ? nil : reach.dieFrame(), title: page.title, home: { spot == .start ? nil : reach.dieFrame() }, isHolding: $isDragging,
+                      onFinish: { isStanding = true }, onGone: {
+                          isStanding = false
+                          if isBackFromDie { isBackFromDie = false; host.back(run) } else if spot == .start { host.opened(run) } else { host.closed(run) }
+                      }, onBack: { isStanding = true; isBackFromDie = true })
     }
 
     private var coverLayer: AnyView? {

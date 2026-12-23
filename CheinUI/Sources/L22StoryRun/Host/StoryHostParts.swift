@@ -25,14 +25,6 @@ struct StoryHostLoading: View {
     }
 }
 
-/// 不在故事页里的那几屏：从左边缘往右滑和点返回钮是同一个出口，系统自己的侧滑让开。
-struct StoryHostBackSwipe: ViewModifier {
-    let isOn: Bool, act: () -> Void
-    func body(content: Content) -> some View {
-        content.cheinSystemSwipeBack(false).background(StoryEdgeSwipe(enabled: isOn, onSwipe: act).frame(width: 0, height: 0).accessibilityHidden(true))
-    }
-}
-
 struct StoryHostBack: View {
     let skin: Skin
     /// 开局那一屏返回钮旁边有主题名，和网页一样。

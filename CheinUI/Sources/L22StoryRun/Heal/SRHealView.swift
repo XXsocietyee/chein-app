@@ -287,6 +287,7 @@ struct SRHealView<Pet: View>: View {
 extension SRPetController {
     /// 站到右下角球会滚过去的地方。
     func stand(in world: SRHealWorld) {
+        player.cuts = true
         let y = world.config.height - 30.7, d = camera.distance(atScreenY: y) + camera.push, k = camera.scale(at: d)
         tall = 110 / k
         put(at: DGGround(distance: d, x: (world.pet.x - camera.width / 2) / k + camera.pan))
