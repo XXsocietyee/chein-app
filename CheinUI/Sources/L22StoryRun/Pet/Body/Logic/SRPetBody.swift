@@ -35,13 +35,19 @@ struct SRPetBody: Equatable, Sendable {
     private var goal = (u: 0.0, v: 0.0), isPressed = false, isStill = true
     /// 有人拿着它，离地多高归别人说了算。
     private(set) var isHeld = false
+    /// 扔出去还没落地：没人捏着了，身子自己荡回来。
+    private(set) var isFlying = false
+    /// 星尘里轻，跳起来落得慢。
+    var isLight = false
+    /// 头往手指那边偏多少，按身高的比例。
+    private(set) var gaze = 0.0
 
     var scaleY: Double { 1 + min(0.35, max(-0.4, stretch)) }
     var scaleX: Double { 1 - min(0.35, max(-0.4, stretch)) * 0.7 }
     /// 头顶往旁边歪多少，按身高的比例。
     var tilt: Double { min(0.6, max(-0.6, shear)) }
     var isResting: Bool {
-        !isHeld && !isPressed && height == 0 && heightSpeed == 0 && abs(stretch) + abs(shear) + abs(fur.u) + abs(fur.v) + abs(swing) < 0.002
+        !isHeld && !isPressed && gaze == 0 && height == 0 && heightSpeed == 0 && abs(stretch) + abs(shear) + abs(fur.u) + abs(fur.v) + abs(swing) < 0.002
             && abs(stretchSpeed) + abs(shearSpeed) + abs(furSpeed.u) + abs(furSpeed.v) + abs(swingSpeed) < 0.02
     }
 
@@ -53,7 +59,7 @@ struct SRPetBody: Equatable, Sendable {
     mutating func squash(_ amount: Double) { if amount.isFinite { stretchSpeed = min(14, max(-14, stretchSpeed + amount)) } }
     mutating func lean(_ amount: Double) { if amount.isFinite { shearSpeed += min(6, max(-6, amount)) * 2.4 } }
     /// 减弱动态，或者换了一屏：立刻站好。
-    mutating func settle() { self = SRPetBody() }
+    mutating func settle() { let light = isLight; self = SRPetBody(); isLight = light }
 
     // MARK: 手
 
@@ -69,8 +75,10 @@ struct SRPetBody: Equatable, Sendable {
         touch.u += (u - touch.u) * 0.35; touch.v += (v - touch.v) * 0.35
         goal = (min(0.16, max(-0.16, du * 3.2)), min(0.12, max(-0.12, dv * 3.2)))
     }
+    /// 看着手指：u 是手指离它中间多远，nil 是不看了。
+    mutating func look(toward u: Double?) { gaze = u.map { $0.isFinite ? min(0.07, max(-0.07, $0 * 0.16)) : 0 } ?? 0 }
     /// 松手：弹回来。
-    mutating func release() { isPressed = false; goal = (0, 0) }
+    mutating func release() { isPressed = false; goal = (0, 0); gaze = 0 }
     /// 戳一下：头往下一缩，肚子往旁边一推，脚痒得跳起来。right 是戳在右半边。
     mutating func poke(_ part: SRPetShape.Part, u: Double, v: Double, right: Bool, times: Int) {
         release()
@@ -83,16 +91,18 @@ struct SRPetBody: Equatable, Sendable {
             squash(-1.6); hop(times > 2 ? 3 : 0)
         }
     }
-    /// 被拎起来。
-    mutating func lift() { release(); isHeld = true; heightSpeed = 0; squash(4) }
-    /// 拎着、飞着：现在离地多高，这一下横着挪得多快（每秒几个单位）。
+    /// 被拎起来。gently：减弱动态，不拉长。
+    mutating func lift(gently: Bool = false) { release(); isHeld = true; isFlying = false; heightSpeed = 0; if !gently { squash(4) } }
+    /// 拎着：现在离地多高，这一下横着挪得多快（每秒几个单位）。
     mutating func carry(height value: Double, sideSpeed: Double, dt: Double) {
         guard isHeld, value.isFinite, sideSpeed.isFinite, dt > 0 else { return }
         height = max(0, value)
         swingSpeed -= min(60, max(-60, sideSpeed)) * 2.2 * min(dt, 0.1)
     }
+    /// 扔出去以后：离地多高照抛物线来。
+    mutating func fly(height value: Double) { guard isHeld, value.isFinite else { return }; isFlying = true; height = max(0, value) }
     /// 落地：墩一下。
-    mutating func land() { isHeld = false; height = 0; heightSpeed = 0; squash(-7) }
+    mutating func land() { isHeld = false; isFlying = false; height = 0; heightSpeed = 0; squash(-7) }
 
     mutating func step(_ dt: Double) {
         guard dt.isFinite, dt > 0 else { return }
@@ -100,15 +110,15 @@ struct SRPetBody: Equatable, Sendable {
         let h = 1 / 240.0
         while left >= h - 1e-12 {
             left -= h
-            shearSpeed += (-shear * 150 - shearSpeed * 8) * h; shear += shearSpeed * h
+            shearSpeed += ((gaze - shear) * 150 - shearSpeed * 8) * h; shear += shearSpeed * h
             stretchSpeed += (-stretch * 210 - stretchSpeed * 11) * h; stretch += stretchSpeed * h
             if isPressed { goal.u *= exp(-h * 8); goal.v = isStill ? -0.07 : goal.v * exp(-h * 8) }
             furSpeed.u += ((goal.u - fur.u) * 260 - furSpeed.u * 13) * h; fur.u += furSpeed.u * h
             furSpeed.v += ((goal.v - fur.v) * 260 - furSpeed.v * 13) * h; fur.v += furSpeed.v * h
-            swingSpeed += (isHeld ? -swing * 60 - swingSpeed * 3.4 : -swing * 120 - swingSpeed * 9) * h
+            swingSpeed += (isHeld && !isFlying ? -swing * 60 - swingSpeed * 3.4 : -swing * 120 - swingSpeed * 9) * h
             swing = min(0.7, max(-0.7, swing + swingSpeed * h))
             guard !isHeld, height > 0 || heightSpeed > 0 else { continue }
-            heightSpeed -= 34 * h
+            heightSpeed -= SRPetFlight.gravity(floats: isLight) * h
             height += heightSpeed * h
             if height <= 0 { stretchSpeed += heightSpeed * 0.22; height = 0; heightSpeed = 0 }
         }
@@ -127,7 +137,7 @@ struct SRPetBody: Equatable, Sendable {
     }
 
     static func == (a: Self, b: Self) -> Bool {
-        a.height == b.height && a.stretch == b.stretch && a.shear == b.shear && a.touch == b.touch && a.fur == b.fur && a.swing == b.swing && a.isHeld == b.isHeld && a.isPressed == b.isPressed
+        a.height == b.height && a.stretch == b.stretch && a.shear == b.shear && a.touch == b.touch && a.fur == b.fur && a.swing == b.swing && a.isHeld == b.isHeld && a.isFlying == b.isFlying && a.isLight == b.isLight && a.gaze == b.gaze && a.isPressed == b.isPressed
             && a.heightSpeed == b.heightSpeed && a.stretchSpeed == b.stretchSpeed && a.shearSpeed == b.shearSpeed && a.furSpeed == b.furSpeed && a.swingSpeed == b.swingSpeed
     }
 }

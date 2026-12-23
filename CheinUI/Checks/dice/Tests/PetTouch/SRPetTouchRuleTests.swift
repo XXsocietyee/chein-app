@@ -20,7 +20,7 @@ final class SRPetTouchRuleTests: XCTestCase {
         for pet in DGPet.allCases {
             let s = SRPetShape.of(pet)
             var h = SRPetTouch(shape: s)
-            for (n, want) in [(0.95, SRPetShape.Part.head), (0.5, .belly), (0.08, .foot)] { XCTAssertEqual(tap(&h, v: s.tall * n, at: Double(n) * 100), [.tap(want, times: 1, right: true)], pet.rawValue) }
+            for (n, at, want) in [(0.95, 0.0, SRPetShape.Part.head), (0.5, 5, .belly), (0.08, 10, .foot)] { XCTAssertEqual(tap(&h, v: s.tall * n, at: at), [.tap(want, times: 1, right: true)], pet.rawValue) }
             XCTAssertTrue(SRPetTouch.isInside(u: 0, v: s.tall, shape: s)); XCTAssertFalse(SRPetTouch.isInside(u: s.half * 1.3, v: s.tall / 2, shape: s))
         }
         XCTAssertEqual(SRPetShape.of(.mashu).part(at: 0.6), .head)
