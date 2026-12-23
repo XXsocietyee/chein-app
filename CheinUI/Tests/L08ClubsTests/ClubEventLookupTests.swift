@@ -175,3 +175,36 @@ private let board = [topicRow("61", name: "苏州河胶片散步"), topicRow("62
     // With the route's club, the links carry it.
     #expect(ClubEventLinks.of(event, clubID: "9").album?.params["clubId"] == "9")
 }
+
+@MainActor @Test func clubEventActivityIdWithoutAMonthLooksThroughTheCalendarMonths() throws {
+    // No month in the route: the months the calendar reads, in order.
+    let months = ClubDatesSessions.readMonths(around: try now())
+    #expect(months.count >= 2)
+    let ask = ClubEventLookup.Ask(params: ["activityId": "12", "clubId": "9"])
+    #expect(ask.month == nil)
+    // Found in the second read month.
+    var reads = months.map { _ in ClubDatesMonthRead.empty }
+    reads[0] = .rows([session(11)])
+    reads[1] = .rows([session(13, name: "苏州河"), session(12, name: "纽约夜行", place: "Brooklyn Bridge")])
+    guard case .found(let hit) = ClubEventLookup.session("12", reads: reads, now: try now(), phone: shanghai) else {
+        Issue.record("session 12 not found in the second month")
+        return
+    }
+    #expect(hit.event.activityID == "12")
+    #expect(hit.event.title.zh == "纽约夜行")
+    #expect(hit.event.place.zh == "Brooklyn Bridge")
+    // In none of the months: not found, never another row.
+    #expect(ClubEventLookup.session("99", reads: reads, now: try now(), phone: shanghai) == .notFound)
+    // One month not read and the session in none of the others: an error, not "not found".
+    var broken = reads
+    broken[2] = .failed(nil)
+    #expect(ClubEventLookup.session("99", reads: broken, now: try now(), phone: shanghai) == .failed(nil))
+    let gone = months.map { _ in ClubDatesMonthRead.failed(ClubDatesSessionsFail.gone) }
+    #expect(ClubEventLookup.session("12", reads: gone, now: try now(), phone: shanghai) == .failed(ClubDatesSessionsFail.gone))
+    // The session in a month that was read is that session, whatever another month gave.
+    if case .found(let same) = ClubEventLookup.session("12", reads: broken, now: try now(), phone: shanghai) {
+        #expect(same.event.activityID == "12")
+    } else {
+        Issue.record("session 12 lost because another month failed")
+    }
+}

@@ -135,25 +135,55 @@ struct ClubEventPage: View {
         }
     }
 
-    /// The asked event: a session from the calendar's own month read, a topic among the club-events rows.
+    /// The asked event: a session from the calendar's month reads, a topic among the club-events rows.
     private func find(in board: L08MeetLive.Board) async {
         let ask = ClubEventLookup.Ask(params: params)
-        var rows: [ClubDatesSession]?
-        if ask.activityID != nil, let month = ask.month, let calendar = CheinData.resolve(ClubDatesSessionsData.self) {
-            let clubID = board.club.id
-            let load = await calendar.clubDatesSessions(clubID: clubID, month: month)
-            switch ClubDatesSessions.read(load, clubID: clubID, month: month) {
-            case .rows(let value): rows = value
-            case .empty: rows = []
-            case .failed(let message):
-                found = nil
+        guard let activityID = ask.activityID else {
+            found = ClubEventLookup.find(ask, sessionRows: nil, events: board.upcoming + board.past, now: Date())
+            shown = found == nil ? "gone" : ""
+            return
+        }
+        guard let calendar = CheinData.resolve(ClubDatesSessionsData.self) else {
+            found = nil
+            shown = "gone"
+            return
+        }
+        // With the route's month: that one read. Without one: the months the calendar reads.
+        let months = ask.month.map { [$0] } ?? ClubDatesSessions.readMonths(around: Date())
+        let reads = await Self.read(months, clubID: board.club.id, from: calendar)
+        switch ClubEventLookup.session(activityID, reads: reads, now: Date()) {
+        case .found(let value):
+            found = value
+            shown = ""
+        case .notFound:
+            found = nil
+            shown = "gone"
+        case .failed(let message):
+            found = nil
+            if ask.month != nil {
                 let state = ClubDatesSessions.state(for: message)
                 shown = ["signed-out", "gone"].contains(state) ? state : "error"
-                return
+            } else {
+                // Some month was not read: 加载失败 with 重试, never 活动不存在.
+                shown = "error"
             }
         }
-        found = ClubEventLookup.find(ask, sessionRows: rows, events: board.upcoming + board.past, now: Date())
-        shown = found == nil ? "gone" : ""
+    }
+
+    /// The month reads, all at the same time, kept in month order.
+    private static func read(_ months: [String], clubID: String, from calendar: ClubDatesSessionsData) async -> [ClubDatesMonthRead] {
+        let reads: [Int: ClubDatesMonthRead] = await withTaskGroup(of: (Int, ClubDatesMonthRead).self) { group in
+            for (index, month) in months.enumerated() {
+                group.addTask { @MainActor in
+                    let load = await calendar.clubDatesSessions(clubID: clubID, month: month)
+                    return (index, ClubDatesSessions.read(load, clubID: clubID, month: month))
+                }
+            }
+            var out: [Int: ClubDatesMonthRead] = [:]
+            for await (index, read) in group { out[index] = read }
+            return out
+        }
+        return months.indices.map { reads[$0] ?? .failed(nil) }
     }
 
     // MARK: layout

@@ -56,6 +56,35 @@ enum ClubEventLookup {
         return nil
     }
 
+    /// What the month reads gave for one activity id.
+    enum MonthsResult: Equatable {
+        case found(ClubEventShown)
+        case notFound
+        /// A month could not be read (its `ClubDatesSessionsFail` message, or nil) and no read month has the session.
+        case failed(String?)
+    }
+
+    /// One activity id among several month reads: with no month in the route (an invitation, a message, another page),
+    /// the months the calendar reads (`ClubDatesSessions.readMonths(around:)`). The session itself wins wherever it is:
+    /// an activity id is one session, so it can never be another row. Not there and a month not read: failed, never
+    /// "not found".
+    static func session(_ activityID: String, reads: [ClubDatesMonthRead], now: Date,
+                        phone: TimeZone = .current) -> MonthsResult {
+        var failure: String??
+        for read in reads {
+            switch read {
+            case .rows(let rows):
+                if let hit = session(activityID, in: rows, now: now, phone: phone) { return .found(hit) }
+            case .empty:
+                continue
+            case .failed(let message):
+                if failure == nil { failure = .some(message) }
+            }
+        }
+        if let failure { return .failed(failure) }
+        return .notFound
+    }
+
     /// The tapped session, as the calendar row shows it.
     static func session(_ activityID: String, in rows: [ClubDatesSession], now: Date,
                         phone: TimeZone = .current) -> ClubEventShown? {
