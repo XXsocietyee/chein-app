@@ -143,7 +143,7 @@ struct SRPetModeLight: SRPetModeRound {
     static let far = 46.0
     let tall = 4.6
     private(set) var state = State.count, walked = 0.0, advanced = 0.0, misses = 0
-    private var isHeld = false, since = 0.0, words = 0, born = [0.0, 0.0, 0.0], back = 0.0
+    private var isHeld = false, since = 0.0, words = 0, born = [0.0, 0.0, 0.0]
     private enum Do { static let word = 1, away = 100, here = 200, watching = 3, counting = 4, relax = 5, forgive = 6 }
     private static let poses: [DGPetClip] = [.walkb, .walkq, .walks, .walkr, .walkf]
     init(base: SRPetModeBase) { self.base = base }
@@ -182,7 +182,8 @@ struct SRPetModeLight: SRPetModeRound {
         guard !base.isOver else { return }
         if state == .watch, isHeld, base.time - since > 0.18 { caught() }
         if state == .caught {
-            walked += (back - walked) * min(1, dt * 2.2)
+            // 和网页一样：一直退，1.1 秒差不多退回起点。
+            walked += (max(0, walked - 12) - walked) * min(1, dt * 2.2)
         } else if isHeld, state == .count || state == .turn {
             let s = [6.4, 6, 5.6][base.level] * dt
             walked += s; advanced += s
@@ -190,7 +191,7 @@ struct SRPetModeLight: SRPetModeRound {
         }
     }
     private mutating func caught() {
-        misses += 1; back = max(0, walked - 12)
+        misses += 1
         base.send(.clip(.poke, nil), .hop(2), .say(.seen), .feel(.answerWrong))
         if misses >= 3 { base.end(false); return }
         state = .caught; base.later(1.1, Do.forgive)

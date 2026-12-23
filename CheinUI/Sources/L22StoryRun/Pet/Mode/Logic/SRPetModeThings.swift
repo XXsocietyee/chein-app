@@ -37,7 +37,7 @@ public enum SRPetModeThing: String, CaseIterable, Codable, Sendable {
         case .gate: Size(15.5, 13.4, 0.8)
         case .tree: Size(15, 9, 0.85)
         case .safe: Size(9.8, 9.4, spin: .init(-1, 5.4))
-        case .well: Size(11.4, 9, spin: .init(3.6, 8.4))
+        case .well: Size(11.4, 9, spin: .init(0, 8.4))
         case .meter: Size(12.4, 7, spin: .init(0, 2.4))
         case .radio: Size(10, 11, spin: .init(2.9, 2.6))
         case .boat: Size(11.5, 15, 0.72, mouth: 4)
