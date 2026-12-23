@@ -47,9 +47,9 @@
 | `openStop` | 提示 | 主机自己知道打开着哪一站 | ✓ |
 | `past` | 记录 | `GET /api/play/theme/history`，Core `PlayThemeRecords` 的 `sceneName`、`endedAt`、`summary` | ✓ |
 | `medals` | 这一趟 | `GET /api/play/theme/card`，同一个文件里的 `medals` | ✓ |
-| `ending` | 这一趟 | `GET /api/play/ending` 或 `/api/play/journey/ending`；掷骰局只给 `ending.endingId`，名字要从结局章里对 | 待查 |
-| `people` | 人物表 | Core `PlayExperienceDocument.castPayload` | 待查 |
-| `speaker` | 这一趟的评语落款 | `castPayload` 里的主角 | 待查 |
+| `ending` | 这一趟 | `GET /api/play/ending` 或 `/api/play/journey/ending`；掷骰局只给 `ending.endingId`，名字要从结局章里对。查过：`/api/play/ending` 只有 `opener`、`fragments`，没有名字；名字是 `/api/play/journey/ending` 的 `title`，这一局走完才问 | ✓ |
+| `people` | 人物表 | Core `PlayExperienceDocument.castPayload` 的 `castConfig.cast[]`（`CastRuntimeFacts.config`）：`id`、`name`、`identity` | ✓ |
+| `speaker` | 这一趟的评语落款 | 查过：`castConfig.cast[]` 没有标谁是主角，不猜，给 `nil`，界面用自带的称呼 | 没有 |
 | `settings` | 设置 | 主机自己的开关。旁白是 `L19Session` 的 `narration` / `toggleNarration()`；大字号、减弱动态 App 跟系统走，**不要给**；配乐按决定 #57 不放，**不要给** | ✓ |
 
 ## 现有接口里没有的
@@ -67,3 +67,16 @@
 | 城市名 | 邮票、星图、徽章、车票 | 只写站号 | 主机知道就能给，`StoryToolsRead` 再加一项 |
 | 彩蛋个数 | 这一趟的成就 | 不出现 | 不加也行 |
 | 没有掷骰的主题：一次答对几题、答错几次 | 记录、这一趟 | 不出现，不在手机上数 | 服务器记 |
+
+## 主机实际怎么接的（A2-T）
+
+写在 `App/CheinDataL19GamesLive.swift` 末尾（工程要逐个登记文件，没有开新文件）。Swift 未编译。
+
+- 这一局用页面手上的那份 `PlaySnapshot`，没有才读；读不到才 `.failed`。其余四样一起读，哪样失败哪样空着：`theme/state`（走完再加 `theme/card`）、`theme/history`、`journey/backpack`、`journey/ending`（走完才问）。
+- 主题开没开背包，`/api/play/nodes` 里没有字段，只有 `theme/state` 的 `inventoryEnabled` 知道。所以每局问一次，说没开就记在内存里，不再问；这种主题的 `bag`、`clues`、`medals` 都空着。
+- `stops[].hints`：服务器只给算解谜分的站（`puzzleScoring`）发 `usedHints`，别的站给 `nil`。
+- `stops[].claimed` 没有「没读到」这一档：`journey/backpack` 失败时是 `false`，奖励卡写成「已得到」那一档。
+- `openStop`、`settings`：打开着哪一站、旁白开关都在 `L19Session` 里，主机拿不到，没给。要的话在界面那边补。
+- `run`：App 里没有 `RunTransport` 的实现，给 `nil`；`stops[].answer` 跟着没有。
+- 写：`PlayThemeBackpackActions` 在 App 里从来没有装过，`PlayThemeBackpackTransport` 也没有实现，所以 `.use/.drop/.take` 现在都回 `.unavailable`，「使用」「丢掉」不出现。发送和恢复的代码写好了，等 `PlayThemeAuxiliaryStore` 给出带 `actions` 的协调器就会走。
+- 服务器拒绝背包写入时，`PlayThemeBackpackActions.fail` 把它记成 `unknown`，原话不留下来，所以会回 `.unknown`。要显示原话得改 Core。
