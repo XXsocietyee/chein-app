@@ -203,7 +203,7 @@ struct TopicEditorScreen: View {
                     } else if live == "error" {
                         ScrollView {
                             L18Cuv.error(
-                                c("这份主题没加载出来", "Couldn’t load this topic"),
+                                c("加载失败", "Couldn't load"),
                                 button: c("重新加载", "Reload"),
                                 busy: busy == "reload"
                             ) {
@@ -1185,7 +1185,7 @@ struct TopicEditorScreen: View {
             liveUnconfirmedBanner(step)
         } else if live == "failed" {
             VStack(alignment: .leading, spacing: 0) {
-                L18TopicEdResult(tone: .bad, title: mode == .publish ? c("这次还没有发布出去", "This didn't publish") : c("这次还没有保存", "Not saved yet"), message: liveFail ?? (mode == .publish ? c("修改后重试", "Edit and try again") : c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish."))) {
+                L18TopicEdResult(tone: .bad, title: mode == .publish ? c("这次还没有发布出去", "This didn't publish") : c("这次还没有保存", "Not saved yet"), message: liveFail ?? (mode == .publish ? c("修改后重试", "Edit and try again") : c("请检查网络后重试", "Check your connection and try again."))) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
                         .accessibilityLabel(c("重新发布", "Republish").text(lang))
                 }

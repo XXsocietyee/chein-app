@@ -250,7 +250,7 @@ struct L02Search: View {
         } else if catState == "error" {
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 CheinPaperRow(
-                    CheinCopy(zh: "类别没有加载出来", en: "Categories didn't load").l02(lang),
+                    CheinCopy(zh: "类别加载失败", en: "Couldn't load categories").l02(lang),
                     subtitle: CheinCopy(zh: "轻点重试", en: "Tap to retry").l02(lang),
                     chevron: false,
                     minHeight: 56,
@@ -750,7 +750,7 @@ struct L02SearchResults: View {
             if moreFailed {
                 L02SRBanner(
                     symbol: "wifi.slash",
-                    text: CheinCopy(zh: "这一页没有加载出来", en: "This page didn't load").l02(lang),
+                    text: CheinCopy(zh: "这一页加载失败", en: "Couldn't load this page").l02(lang),
                     tone: .err,
                     actionTitle: CheinCopy(zh: "重试本页", en: "Retry this page").l02(lang),
                     busy: loadingMore

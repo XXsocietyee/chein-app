@@ -3,7 +3,7 @@ import SwiftUI
 import CheinDesign
 
 enum L16Network {
-    static let detail = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
+    static let detail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
 }
 
 enum L16Tone {

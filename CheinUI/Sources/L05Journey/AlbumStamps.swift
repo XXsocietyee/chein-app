@@ -165,7 +165,7 @@ struct StampAlbumPage: View {
         case "page-failed":
             ScrollView {
                 L05HitButton(action: retryPage) {
-                    L05Text(copy: CheinCopy(zh: "这一页没读到 · 点此重试", en: "Couldn't read this page · Tap to retry"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                    L05Text(copy: CheinCopy(zh: "这一页加载失败 · 点此重试", en: "Couldn't load this page · Tap to retry"), style: .caption, color: CheinColor.textTertiary, align: .center)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
                 }
                 .padding(.top, CheinSpace.titleToContent - (CheinSpace.hit - CheinSpace.side) / 2)
@@ -343,7 +343,7 @@ private struct L05AlbCollage: View {
                 .frame(maxWidth: .infinity)
         } else if state == "page-failed" {
             L05HitButton(action: retry) {
-                L05Text(copy: CheinCopy(zh: "这一页没读到 · 点此重试", en: "Couldn't read this page · Tap to retry"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                L05Text(copy: CheinCopy(zh: "这一页加载失败 · 点此重试", en: "Couldn't load this page · Tap to retry"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
             }
         }
@@ -392,8 +392,8 @@ struct StampCameraPage: View {
         switch state {
         case "save-error":
             return (
-                CheinCopy(zh: "没有存进去", en: "Not saved"),
-                CheinCopy(zh: "网络开小差了，照片还在", en: "Network hiccup; your photo is still here")
+                CheinCopy(zh: "保存失败", en: "Couldn't save"),
+                CheinCopy(zh: "网络异常，照片已保留", en: "Network error. Your photo is kept.")
             )
         case "save-blocked":
             return (

@@ -110,7 +110,7 @@ struct TemplateRoot: View {
         if live == nil && shown == "merchant-locked" {
             session.toast(CheinCopy(zh: "仅店主、店长可发布", en: "Only the shop owner and managers can publish"))
         } else if live == nil && shown == "publish-error" {
-            session.toast(CheinCopy(zh: "发布信息没加载出来", en: "Publish info didn't load"))
+            session.toast(CheinCopy(zh: "发布信息加载失败", en: "Couldn't load publishing info"))
         } else {
             session.menu = publishMenu
         }
@@ -142,7 +142,7 @@ struct TemplateRoot: View {
             return CheinSealRowModel(
                 id: "merchant-error",
                 lead: .icon("exclamationmark.triangle.fill", tint: L01ClubsTone.warnTile),
-                title: CheinCopy(zh: "岗位权限没加载出来", en: "Role permissions didn't load").text(lang),
+                title: CheinCopy(zh: "岗位权限加载失败", en: "Couldn't load role permissions").text(lang),
                 subtitle: AnyView(Text(CheinCopy(zh: "点按重试", en: "Tap to retry").text(lang))),
                 dense: true
             ) { session.setState("template", "merchant") }
@@ -150,7 +150,7 @@ struct TemplateRoot: View {
             return CheinSealRowModel(
                 id: "publish-error",
                 lead: .icon("exclamationmark.triangle.fill", tint: L01ClubsTone.warnTile),
-                title: CheinCopy(zh: "发布信息没加载出来", en: "Publish info didn't load").text(lang),
+                title: CheinCopy(zh: "发布信息加载失败", en: "Couldn't load publishing info").text(lang),
                 subtitle: AnyView(Text(CheinCopy(zh: "点按重试", en: "Tap to retry").text(lang))),
                 dense: true
             ) { session.toast(CheinCopy(zh: "已重新加载", en: "Reloaded")) }
@@ -197,7 +197,7 @@ struct TemplateRoot: View {
         if live == nil {
             L01TplStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "模板没有加载出来", en: "Templates didn't load"),
+                title: CheinCopy(zh: "模板加载失败", en: "Couldn't load templates"),
                 detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                 actionTitle: CheinCopy(zh: "重试", en: "Retry")
             ) {

@@ -530,7 +530,7 @@ struct FriendProfileView: View {
                 L06PeopleEmpty(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "主页加载失败", en: "Couldn't load this profile"),
-                    detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
                     actionTitle: CheinCopy(zh: "重试", en: "Retry")
                 ) {
                     withAnimation(CheinMotion.push) { phase = "normal" }

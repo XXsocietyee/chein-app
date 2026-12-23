@@ -46,7 +46,7 @@ enum L04Copy {
     static let kmUnit = c("km", "km")
     static let loadingPassport = c("正在读取漫游护照", "Loading Roam Passport")
     static let passportFailed = c("护照暂时打不开", "Your passport can’t open right now")
-    static let networkAgain = c("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
+    static let networkAgain = c("网络异常，请稍后重试", "Network error. Please try again later.")
     /// Prototype `RJ.signedOut` detail under every 登录后查看 gate.
     static let loginSync = c("登录城瘾，同步你的票夹、俱乐部和城市印记", "Log in to Chein to sync your Tickets wallet, clubs, and city stamps")
     static let ownHistory = c("登录后查看自己的漫游记录", "Log in to view your own Roam history")
@@ -268,7 +268,7 @@ enum L04Copy {
     static let showMerchant = c("出示给商家扫码领券", "Show to the merchant to scan for a coupon")
     static let issuing = c("正在出码…", "Generating code…")
     static let issueFailed = c("出码失败", "Couldn't generate code")
-    static let network = c("网络开小差了", "Network hiccup")
+    static let network = c("网络异常，请稍后重试", "Network error. Please try again later.")
     static let refreshNow = c("立即刷新", "Refresh now")
     static let codeRefreshed = c("已刷新核销码", "Redemption code refreshed")
     static let loginCode = c("登录后出示核销码领券", "Log in and show your redemption code to claim the coupon")
@@ -296,8 +296,8 @@ enum L04Copy {
         "在设置里允许保存到相册后再存一次。",
         "Allow saving to Photos in Settings, then save once more."
     )
-    static let photoDidntUpload = c("图没传上去，回去重试一次", "The photo didn't upload. Go back and try once more.")
-    static let didntSave = c("没存上，回去重试一次", "It didn't save. Go back and try once more.")
+    static let photoDidntUpload = c("图片上传失败，请返回重试", "Couldn't upload the photo. Go back and try again.")
+    static let didntSave = c("保存失败，请返回重试", "Couldn't save. Go back and try again.")
     static let exchangeDropped = c("换的时候断了，回去重试一次", "The exchange dropped. Go back and try once more.")
     static let noImageToSave = c("这张没有图可存", "This one has no image to save")
     static let scratchFirst = c("先刮开 TA 留的那句", "Scratch off what they wrote first")
@@ -353,7 +353,7 @@ enum L04Copy {
     static let noneThisKind = c("这一类本月没有记录", "No records in this category this month")
     static let nextPage = c("读取下一页", "Load next page")
     static let readingMonth = c("正在读取当月记录…", "Loading this month's records…")
-    static let readFailed = c("暂时没读到，请重试", "Couldn't read it. Please retry")
+    static let readFailed = c("加载失败，请重试", "Couldn't load. Please try again.")
     static let recapFootnote = c(
         "仅统计已完成的路线、首次通关的主题、已结算的漫游地点和有效城市签。",
         "Counts finished routes, first theme clears, settled roam places and valid city stamps."
@@ -404,8 +404,8 @@ enum L04Copy {
     static let retryOriginal = c("以原操作重试", "Retry the original action")
     static let retriedOriginal = c("已按原操作重试", "Retried the original action")
     static let goalUnread = c("目标加载失败", "Couldn’t load the goal")
-    static let goalsListUnread = c("目标列表没有读到", "Couldn’t load your goals")
-    static let monthlyUnread = c("月度回顾没有读到", "Couldn’t load the monthly recap")
+    static let goalsListUnread = c("加载失败", "Couldn't load")
+    static let monthlyUnread = c("加载失败", "Couldn't load")
     static let chooseDate = c("选择日期", "Choose a date")
     static let decrease = c("减少", "Reduce")
     static let increase = c("增加", "Increase")
@@ -417,7 +417,7 @@ enum L04Copy {
     static let pickDay = c("换一天", "Pick another day")
     static let viewRoute = c("查看当前路线", "View current route")
     static let noMemory = c("这一天还没有回忆", "No memories on this day yet")
-    static let memoryUnread = c("回忆暂时没读到", "Memory not loaded yet")
+    static let memoryUnread = c("加载失败", "Couldn't load")
     static let completedWord = c("完成", "completed")
     static func yearsAgo(_ years: Int) -> CheinCopy {
         if years == 1 { return c("1 年前", "1 year ago") }

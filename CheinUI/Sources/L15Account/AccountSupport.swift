@@ -1652,7 +1652,7 @@ enum AccountLinks {
         "invite": C("邀请记录", "Invite history"),
         "widgets-gallery": C("小组件", "Widgets"),
         "onb-hero": C("欢迎", "Welcome"),
-        "complaint": C("投诉与建议", "Complaints & suggestions"),
+        "complaint": C("投诉建议", "Feedback"),
         "appeal": C("我的申诉", "My appeals"),
         "report-list": C("我的举报", "My reports"),
         "invoice-list": C("我的发票", "My invoices"),
