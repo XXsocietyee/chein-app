@@ -151,8 +151,7 @@ enum L18RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: Set<String>
         switch id {
-        // `topicId`: 我的项目 编辑 opens the route's own edit detail (L18 Catalog `publish-topic`).
-        case "publish-topic": keys = ["name", "color", "desc", "topicId"]
+        case "publish-topic": keys = ["name", "color", "desc"]
         case "topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner":
             keys = ["topicId", "topic", "id", "nodeId", "node", "toId", "toType", "registrationId"]
         default: keys = []

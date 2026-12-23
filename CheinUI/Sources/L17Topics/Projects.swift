@@ -442,7 +442,7 @@ enum L17ProjOps {
         let id = project.id
         let activity = project.kind == "activity"
         let edit = L17ProjAction(id: "edit-\(id)", title: L17Copy("编辑", "Edit"), symbol: "pencil") {
-            session.wrappedValue.go(activity ? "publish-activity" : "project-edit")
+            session.wrappedValue.go(activity ? "publish-activity" : "project-edit", params: ["id": id])
         }
         let audit = L17ProjAction(id: "audit-\(id)", title: L17Copy("审核记录", "Review history"), symbol: "clock") {
             session.wrappedValue.show(.audit(id))
@@ -517,7 +517,7 @@ enum L17ProjOps {
 
     /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 撤回审核,
     /// 另存为模板 and 取消主题并退款 have no writer; 收到的申请 is the merchant's page (a host sees no permission there);
-    /// 编辑 opens the route's own edit (`publish-topic?topicId=`), an event has no edit page.
+    /// 编辑 opens the route's own edit (`project-edit?topicId=`, #931), an event has no edit page.
     static func live(_ all: [L17ProjAction], kind: String, serverID: Int, session: Binding<L17Session>) -> [L17ProjAction] {
         let writes: Bool = L17Live.projectWrites
         return all.compactMap { (action: L17ProjAction) -> L17ProjAction? in
@@ -526,7 +526,7 @@ enum L17ProjOps {
             case "edit":
                 guard kind == "topic" else { return nil }
                 var opened: L17ProjAction = action
-                opened.run = { session.wrappedValue.go("publish-topic", params: ["topicId": String(serverID)]) }
+                opened.run = { session.wrappedValue.go("project-edit", params: ["id": "live-topic-\(serverID)", "topicId": String(serverID)]) }
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
@@ -1322,7 +1322,12 @@ struct L17ProjectDetail: View {
             metricRow([
                 // Live: the count only (the customer sheet is a sample).
                 L17ProjStat(value: soldCount.description, label: L17Copy("报名", "Sign-ups"), run: liveMode ? nil : ({ session.show(.customers) } as () -> Void)),
-                L17ProjStat(value: status == "草稿" ? "0" : "\(project.views)", label: L17Copy("浏览", "Views")) { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed \(project.views) times in the last 30 days")) },
+                L17ProjStat(value: status == "草稿" ? "0" : "\(project.views)", label: L17Copy("浏览", "Views")) {
+                    // The live count (`api/project/my`) names no period: no 近 30 天 for it.
+                    session.report(liveMode
+                        ? L17Copy("浏览 \(project.views) 次", "Viewed \(project.views) times")
+                        : L17Copy("近 30 天浏览 \(project.views) 次", "Viewed \(project.views) times in the last 30 days"))
+                },
                 liveMode ? nil : L17ProjStat(value: "¥\(L17Data.money(Double(soldCount * project.price)))", label: L17Copy("收入", "Income")) { session.go("income-detail") }
             ])
             // Live: no 定价 (no pricing read or write) and 已售份数 is a figure only (订单 lists the player's own orders).
@@ -1643,21 +1648,21 @@ struct L17ProjectDetail: View {
         }
     }
 
-    /// The edit page: a live route's own edit detail (`publish-topic?topicId=`), never the sample draft that
-    /// `project-edit` without a route starts from.
+    /// The edit page: `project-edit` with the live route's `topicId` (#931 reads its edit detail), never the sample
+    /// draft that `project-edit` without a route starts from.
     private func openEdit() {
         if liveMode, let ref = liveRef {
-            session.go("publish-topic", params: ["topicId": String(ref.id)])
+            session.go("project-edit", params: ["id": project.id, "topicId": String(ref.id)])
         } else {
             session.go("project-edit", params: ["id": project.id])
         }
     }
 
-    /// `publish-topic?topicId=` reads the route's edit detail; an event has no edit page (nil).
+    /// The route's own edit (`openEdit`); an event has no edit page (nil).
     private func liveEdit(_ action: L17ProjAction) -> L17ProjAction? {
         guard let ref = liveRef, ref.kind == "topic" else { return nil }
         var opened: L17ProjAction = action
-        opened.run = { session.go("publish-topic", params: ["topicId": String(ref.id)]) }
+        opened.run = { openEdit() }
         return opened
     }
 

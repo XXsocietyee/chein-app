@@ -354,24 +354,12 @@ struct QuestCertFinish: View {
             case .notOpen:
                 CheinUnavailable(.notOpen, actionTitle: QuestCertCopy.back) { l05.back() }
             case .signedOut:
-                ContentUnavailableView {
-                    Label(QuestCertCopy.signedOut.text(lang), systemImage: "person.crop.circle")
-                } actions: {
-                    Button(QuestCertCopy.signIn.text(lang)) { l05.open("login") }.buttonStyle(.cheinPrimary)
-                }
+                QuestCertPlain(title: QuestCertCopy.signedOut, action: QuestCertCopy.signIn) { l05.open("login") }
             case .notFinished:
                 // Not an error: the story is not finished yet, so there is nothing to keep and nothing to retry.
-                ContentUnavailableView {
-                    Label(QuestCertCopy.notFinished.text(lang), systemImage: "flag.checkered")
-                } actions: {
-                    Button(QuestCertCopy.back.text(lang)) { l05.back() }.buttonStyle(.cheinPrimary)
-                }
+                QuestCertPlain(title: QuestCertCopy.notFinished, action: QuestCertCopy.back) { l05.back() }
             case .failed:
-                ContentUnavailableView {
-                    Label(QuestCertCopy.failed.text(lang), systemImage: "exclamationmark.triangle")
-                } actions: {
-                    Button(QuestCertCopy.retry.text(lang)) { Task { await loadRun() } }.buttonStyle(.cheinPrimary)
-                }
+                QuestCertPlain(title: QuestCertCopy.failed, action: QuestCertCopy.retry) { Task { await loadRun() } }
             case .ready:
                 if let run { ready(run) }
             }
@@ -535,20 +523,12 @@ struct QuestCertStubs: View {
         case .notOpen:
             CheinUnavailable(.notOpen, actionTitle: QuestCertCopy.back) { l05.back() }
         case .signedOut:
-            ContentUnavailableView {
-                Label(QuestCertCopy.signedOut.text(lang), systemImage: "person.crop.circle")
-            } actions: {
-                Button(QuestCertCopy.signIn.text(lang)) { l05.open("login") }.buttonStyle(.cheinPrimary)
-            }
+            QuestCertPlain(title: QuestCertCopy.signedOut, action: QuestCertCopy.signIn) { l05.open("login") }
         case .failed:
-            ContentUnavailableView {
-                Label(QuestCertCopy.failed.text(lang), systemImage: "exclamationmark.triangle")
-            } actions: {
-                Button(QuestCertCopy.retry.text(lang)) { Task { await store.load() } }.buttonStyle(.cheinPrimary)
-            }
+            QuestCertPlain(title: QuestCertCopy.failed, action: QuestCertCopy.retry) { Task { await store.load() } }
         case .ready:
             if store.cards.isEmpty {
-                ContentUnavailableView(QuestCertCopy.noStubs.text(lang), systemImage: "ticket")
+                QuestCertPlain(title: QuestCertCopy.noStubs, action: nil) {}
             } else {
                 list
             }
@@ -689,11 +669,7 @@ struct QuestCertShow: View {
                     page(card, now: context.date)
                 }
             } else {
-                ContentUnavailableView {
-                    Label(QuestCertCopy.failed.text(lang), systemImage: "exclamationmark.triangle")
-                } actions: {
-                    Button(QuestCertCopy.back.text(lang)) { dismiss() }.buttonStyle(.cheinPrimary)
-                }
+                QuestCertPlain(title: QuestCertCopy.failed, action: QuestCertCopy.back) { dismiss() }
             }
         }
         .task {
@@ -829,3 +805,29 @@ private struct QuestCertPreview: View {
     }
 }
 #endif
+
+/// proto `.qc-plain`: one 22 pt bold line and the white capsule 18 pt below, centred on the black page.
+private struct QuestCertPlain: View {
+    let title: CheinCopy
+    /// Nil: the line only (暂无凭证).
+    let action: CheinCopy?
+    let run: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Text(title.text(lang))
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let action {
+                Button(action.text(lang), action: run)
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+            }
+        }
+        .padding(.horizontal, 30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
