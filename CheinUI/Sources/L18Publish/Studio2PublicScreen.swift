@@ -113,14 +113,14 @@ struct Studio2PublicScreen: View {
             unavailable(title: CheinCopy(zh: "暂未开放", en: "Not open yet"), symbol: "clock",
                         action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .error:
-            unavailable(title: CheinCopy(zh: "网络异常", en: "No connection"), symbol: "wifi.exclamationmark",
+            unavailable(title: CheinCopy(zh: "加载失败", en: "Couldn't load"), symbol: "exclamationmark.triangle",
                         action: CheinCopy(zh: "重试", en: "Try again")) { Task { await store.load() } }
         case .ready:
             if let s = store.snapshot { page(s) }
         }
     }
 
-    /// Signed out / not open / no connection: the one studio2 state view (`L18Cuv`), the page's own words.
+    /// Signed out / not open / failed read: the one studio2 state view (`L18Cuv`), the page's own words.
     private func unavailable(title: CheinCopy, symbol: String, action: CheinCopy, run: @escaping () -> Void) -> some View {
         L18Cuv(icon: symbol, title: title, button: action, action: run)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
