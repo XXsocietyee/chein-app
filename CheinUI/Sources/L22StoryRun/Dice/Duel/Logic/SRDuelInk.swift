@@ -5,8 +5,6 @@ struct SRDuelInk: Equatable, Sendable {
     var look: DGLook
     /// 字、最显眼的按钮底；bg 是压在最显眼按钮上的字；panel 是旁边那个按钮的底。
     var ink: String, bg: String, panel: String, accent: String
-    /// 故事里那颗平面小骰子。
-    var die: SRDuelChip
 
     static let hp = "#ff453a", stamina = "#f0b414", luck = "#34c759"
     static let paper = "#fbf4e2", paperInk = "#241a10", spark = "#fff6d8"
@@ -14,7 +12,7 @@ struct SRDuelInk: Equatable, Sendable {
 
     static func make(look: DGLook, palette: DGPalette) -> SRDuelInk {
         let tone = SRGroundTone.make(look: look, palette: palette), c = plate(look, palette)
-        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent, die: .plain(.make(look: look, palette: palette)))
+        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent)
     }
 
     private static func plate(_ look: DGLook, _ palette: DGPalette) -> (bg: String, panel: String) {
@@ -40,25 +38,5 @@ struct SRDuelInk: Equatable, Sendable {
         case (.cyber, .blue): ("#1c2128", "#2e353e")
         case (.cyber, .white): ("#1a2230", "#2c384b")
         }
-    }
-}
-
-/// 平面小骰子的四个颜色：底、前面那一面、棱、数字。
-struct SRDuelChip: Equatable, Sendable {
-    var body: String, facet: String, edge: String, number: String
-
-    static func plain(_ skin: SRDieSkin) -> SRDuelChip {
-        SRDuelChip(body: skin.base, facet: facet(skin.base), edge: skin.edge, number: skin.ink)
-    }
-    /// 掷完以后：过了绿字，没过红字，落在幸运面是金的。深底的红比网页亮一点点：网页那个在牛皮纸配色上只有 2.98:1。
-    func result(_ outcome: DGDieLight) -> SRDuelChip {
-        if outcome == .lucky { return SRDuelChip(body: "#7a5410", facet: "#ffd766", edge: "#ffe9a8", number: "#2e1d00") }
-        guard outcome != .none else { return self }
-        let bright = SRDieSkin.luminance(body), base = bright > 0.7 || bright < 0.055 ? body : "#f3f1ed", dark = SRDieSkin.luminance(base) < 0.2
-        let number = outcome == .failed ? (dark ? "#ff453a" : "#e0251b") : dark ? "#22b455" : "#12883b"
-        return SRDuelChip(body: base, facet: Self.facet(base), edge: SRDieSkin.mix(base, number, 0.52), number: number)
-    }
-    private static func facet(_ base: String) -> String {
-        SRDieSkin.luminance(base) > 0.6 ? SRDieSkin.mix(base, "#000000", 0.08) : SRDieSkin.mix(base, "#ffffff", 0.16)
     }
 }

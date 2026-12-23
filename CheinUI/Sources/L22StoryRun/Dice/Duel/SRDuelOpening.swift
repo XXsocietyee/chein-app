@@ -38,11 +38,11 @@ extension SRDuelDirector {
         }
         everyFrame = lay
         // 走两步，停下来舍不得，再走两步，最后一把推到你手里。
-        walk(to: path.first, speed: 24, limit: 0.6) { me in
+        walk(to: path.first, speed: 24, limit: 0.7) { me in
             me.petHold(.walkr, 1)
             me.pet.lean(1)
             me.later(0.17) { me in
-                me.walk(to: path.second, speed: 24, limit: 0.55) { me in
+                me.walk(to: path.second, speed: 24, limit: 0.8) { me in
                     me.petPlay(.sad, 0.26)
                     me.speak(me.input.lines.give, 1.3)
                     me.later(0.11) { me in
@@ -96,7 +96,7 @@ extension SRDuelDirector {
         pet.walk(to: goal, speed: speed)
         func poll(_ me: SRDuelDirector) {
             let away = hypot(me.pet.spot.distance - goal.distance, me.pet.spot.x - goal.x)
-            if away < 0.3 || me.clock.now - start >= limit || me.clock.rushing { done(me) } else { me.later(0.016, poll) }
+            if away < 0.6 || me.clock.now - start >= limit || me.clock.rushing { done(me) } else { me.later(0.016, poll) }
         }
         later(0.016, poll)
     }

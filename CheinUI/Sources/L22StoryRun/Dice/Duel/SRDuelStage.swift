@@ -34,7 +34,7 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
                 .opacity(director.isOut ? 0 : 1)
                 .animation(.linear(duration: reduceMotion ? 0 : 0.4), value: director.isOut)
                 // 飞进来、飞回故事里的那颗不跟着淡。
-                SRDuelChipLayer(flights: director.flights, chip: director.ink.die)
+                SRDuelChipLayer(flights: director.flights, skin: director.skin)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .coordinateSpace(.named(SRDuelSpace.name))
@@ -306,10 +306,10 @@ extension View {
 }
 
 extension SRDuelDirector {
-    /// 真骰子的画布和导演用同一个镜头。
-    func drive(_ stage: SRDieStage) {
-        stage.camera = camera
-        onCamera = { [weak stage] in stage?.camera = $0 }
+    /// 真骰子的画布、真宠物和导演用同一个镜头。
+    func drive(_ stage: SRDieStage, pet: SRPetController? = nil) {
+        stage.camera = camera; pet?.camera = camera
+        onCamera = { [weak stage, weak pet] in stage?.camera = $0; pet?.camera = $0 }
     }
 }
 #endif

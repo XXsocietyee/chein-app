@@ -46,7 +46,7 @@ struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight }
     struct Loose: Identifiable, Equatable { enum Kind { case star, spark }; var id: Int, kind: Kind, x: Double, y: Double, scale: Double, degrees: Double, size: Double }
     struct Trail: Equatable { var x: Double, y: Double, born: Double }
     struct Dust: Equatable { var x: Double, y: Double, unit: Double, born: Double, seed: UInt64, count: Int }
-    struct Chip: Equatable { var x: Double, y: Double, scale: Double, degrees: Double, outcome: DGDieLight, text: String? }
+    struct Chip: Equatable { var x: Double, y: Double, scale: Double, degrees: Double, state: SRDieMark.State }
     /// 宠物手里晃的那张小纸。
     struct Card: Equatable { var x: Double, y: Double, width: Double, radians: Double, scale: Double }
 

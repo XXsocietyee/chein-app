@@ -206,13 +206,12 @@ struct SRDuelFlightLayer: View {
 /// 故事里那颗平面小骰子，飞进来、掷完再飞回去。
 struct SRDuelChipLayer: View {
     @ObservedObject var flights: SRDuelFlightModel
-    let chip: SRDuelChip
+    let skin: SRDieSkin
 
     var body: some View {
         ZStack {
             if let one = flights.chip {
-                SRDuelChipView(chip: chip.result(one.outcome), text: one.text)
-                    .frame(width: 140, height: 140)
+                SRDieMarkView(skin: skin, state: one.state, size: 140)
                     .rotationEffect(.degrees(one.degrees))
                     .scaleEffect(one.scale)
                     .position(x: one.x, y: one.y)
@@ -221,33 +220,6 @@ struct SRDuelChipLayer: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// 一颗平面的二十面骰：故事里段落末尾那颗也能用。
-struct SRDuelChipView: View {
-    let chip: SRDuelChip
-    var text: String?
-
-    var body: some View {
-        Canvas { c, size in
-            let k = Double(min(size.width, size.height)) / 40
-            func shape(_ points: [(Double, Double)], close: Bool = true) -> Path {
-                var p = Path()
-                p.addLines(points.map { CGPoint(x: $0.0 * k, y: $0.1 * k) })
-                if close { p.closeSubpath() }
-                return p
-            }
-            c.fill(shape([(20, 1.5), (36.5, 11), (36.5, 29), (20, 38.5), (3.5, 29), (3.5, 11)]), with: .color(Color(duel: chip.body)))
-            c.fill(shape([(20, 9), (30.5, 27), (9.5, 27)]), with: .color(Color(duel: chip.facet)))
-            var lines = shape([(20, 38.5), (30.5, 27), (9.5, 27)])
-            let edges: [[(Double, Double)]] = [[(20, 1.5), (20, 9)], [(36.5, 11), (20, 9), (3.5, 11)], [(36.5, 11), (30.5, 27)], [(3.5, 11), (9.5, 27)], [(36.5, 29), (30.5, 27)], [(3.5, 29), (9.5, 27)]]
-            for part in edges { lines.addPath(shape(part, close: false)) }
-            c.stroke(lines, with: .color(Color(duel: chip.edge).opacity(0.8)), style: StrokeStyle(lineWidth: 1.1 * k, lineJoin: .round))
-            if let text {
-                c.draw(Text(text).font(.system(size: 15 * k, weight: .heavy)).foregroundColor(Color(duel: chip.number)), at: CGPoint(x: size.width / 2, y: size.height / 2))
-            }
-        }
     }
 }
 

@@ -17,7 +17,7 @@ import SwiftUI
         var isReady: Bool { poured == nil }
     }
 
-    let input: SRDuelInput, ink: SRDuelInk
+    let input: SRDuelInput, ink: SRDuelInk, skin: SRDieSkin
     /// 飞进去的先后，也是摆出来的先后。
     let bonuses: [DGBonus]
     let scene: SRDuelSceneModel, flights: SRDuelFlightModel
@@ -71,7 +71,7 @@ import SwiftUI
     init(input: SRDuelInput, look: DGLook, palette: DGPalette, camera: DGCamera, server: SRDuelServer, die: SRDuelDie, rival: SRDuelRival?,
          pet: DGPetHandle, verdict: SRDuelVerdict?, feel: DGFeelSink?, origin: (x: Double, y: Double, width: Double)? = nil, known: DGReceipt? = nil) {
         self.input = input
-        ink = .make(look: look, palette: palette)
+        ink = .make(look: look, palette: palette); skin = .make(look: look, palette: palette)
         bonuses = input.bonuses.enumerated().sorted { ($0.element.kind.rank, $0.offset) < ($1.element.kind.rank, $1.offset) }.map(\.element)
         self.server = server; self.die = die; self.rival = rival; self.pet = pet; self.verdict = verdict; self.feel = feel
         self.origin = origin; self.known = known
@@ -163,7 +163,7 @@ import SwiftUI
         let goal = die.onScreen
         clock.tween(0.6, { [weak self] u in
             let p = SRDuelLayout.arrive(u, from: from, to: (goal.x, goal.y))
-            self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, outcome: .none, text: nil)
+            self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, state: .waiting)
         }, done: { [weak self] in
             guard let self else { return }
             flights.chip = nil
@@ -497,12 +497,11 @@ import SwiftUI
         heatGoal = 0.55
         seen = ""
         askRun += 1
-        creep(0, run: askRun, from: clock.now)
-        UIAccessibility.post(notification: .announcement, argument: "\(input.pet.name)：\(input.lines.ask)")
+        creep(0, run: askRun)
     }
 
     /// 它一步一步过来收你的骰子。
-    private func creep(_ n: Int, run: Int, from start: Double) {
+    private func creep(_ n: Int, run: Int) {
         later(n > 5 ? 1.5 : 0.7) { me in
             guard run == me.askRun, me.phase == .asking else { return }
             let s = min(5, n + 1), goal = SRDuelLayout.creep(home: me.home, rival: me.rival?.onScreen, camera: me.camera), k = Double(s) / 5
@@ -511,7 +510,7 @@ import SwiftUI
             me.petPlay(s < 5 ? .walkf : .idle, s < 5 ? 0.42 : 0.9)
             me.pet.squash(-1.5)
             me.heatGoal = 0.55 - Double(s) * 0.07
-            me.creep(n + 1, run: run, from: start)
+            me.creep(n + 1, run: run)
         }
     }
 
@@ -587,11 +586,11 @@ import SwiftUI
         }
         guard input.kind == .mid, let origin, !clock.reduced else { return close(receipt) }
         // 路上那颗再飞回它原来那个字后面。
-        let from = die.onScreen, outcome: DGDieLight = receipt.lucky ? .lucky : receipt.passed ? .passed : .failed
+        let from = die.onScreen, state: SRDieMark.State = receipt.lucky ? .lucky(receipt.total) : receipt.passed ? .passed(receipt.total) : .failed(receipt.total)
         die.hide()
         clock.tween(0.42, { [weak self] u in
             let p = SRDuelLayout.depart(u, from: from, to: origin)
-            self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, outcome: outcome, text: String(receipt.total))
+            self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, state: state)
         }, done: { [weak self] in self?.flights.chip = nil })
         close(receipt)
     }

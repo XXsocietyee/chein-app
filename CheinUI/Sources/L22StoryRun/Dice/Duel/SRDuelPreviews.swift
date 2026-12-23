@@ -1,75 +1,6 @@
 #if canImport(UIKit) && DEBUG
 import SwiftUI
 
-/// 宠物的替身：一个会走、会跳、会说话的影子。真的那只到了就换掉。
-@MainActor private final class SRDuelPetStandIn: ObservableObject, DGPetHandle {
-    let pet: DGPet
-    @Published private(set) var spot: DGGround
-    @Published private(set) var clip = DGPetClip.idle
-    @Published private(set) var words: String?
-    @Published private(set) var lift = 0.0
-    var camera: DGCamera
-    private var goal: DGGround, speed = 5.0, mover: Task<Void, Never>?, hush: Task<Void, Never>?, back: Task<Void, Never>?
-
-    init(pet: DGPet, camera: DGCamera) { self.pet = pet; self.camera = camera; spot = SRDuelLayout.home(camera); goal = spot }
-
-    var headOnScreen: (x: Double, y: Double) { let p = camera.project(spot, height: 11); return (p.x, p.y) }
-    func play(_ clip: DGPetClip, duration: Double?) {
-        self.clip = clip
-        back?.cancel()
-        guard let duration else { return }
-        back = Task { [weak self] in try? await Task.sleep(for: .seconds(duration)); if !Task.isCancelled { self?.clip = .idle } }
-    }
-    func hold(_ clip: DGPetClip, frame: Int) { back?.cancel(); self.clip = clip }
-    func walk(to spot: DGGround, speed: Double) {
-        goal = spot; self.speed = speed
-        guard mover == nil else { return }
-        mover = Task { [weak self] in
-            while let self, !Task.isCancelled, hypot(self.goal.distance - self.spot.distance, self.goal.x - self.spot.x) > 0.05 {
-                let k = min(1, 0.016 * self.speed)
-                self.spot.distance += (self.goal.distance - self.spot.distance) * k
-                self.spot.x += (self.goal.x - self.spot.x) * k
-                try? await Task.sleep(for: .milliseconds(16))
-            }
-            self?.mover = nil
-        }
-    }
-    func hop(_ height: Double) {
-        lift = 1.5
-        Task { [weak self] in try? await Task.sleep(for: .milliseconds(180)); self?.lift = 0 }
-    }
-    func squash(_ amount: Double) {}
-    func lean(_ amount: Double) {}
-    func say(_ text: String?, duration: Double?) {
-        words = text
-        hush?.cancel()
-        guard text != nil, let duration else { return }
-        hush = Task { [weak self] in try? await Task.sleep(for: .seconds(duration)); if !Task.isCancelled { self?.words = nil } }
-    }
-}
-
-private struct SRDuelPetShadow: View {
-    @ObservedObject var pet: SRDuelPetStandIn
-    let camera: DGCamera
-    var body: some View {
-        let p = camera.project(pet.spot), w = 7 * p.scale, h = 10 * p.scale
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: w * 0.45).fill(.orange.opacity(0.85))
-                .overlay { Text("\(pet.pet.name)\n\(pet.clip.rawValue)").font(.system(size: 11, weight: .bold)).multilineTextAlignment(.center).foregroundStyle(.black) }
-                .frame(width: w, height: h)
-                .offset(x: p.x - w / 2, y: p.y - h - pet.lift * p.scale)
-                .animation(.spring(duration: 0.25), value: pet.lift)
-            if let words = pet.words {
-                Text(words).font(.callout.weight(.medium)).foregroundStyle(.black).padding(.horizontal, 18).padding(.vertical, 13)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 22))
-                    .frame(maxWidth: 270)
-                    .position(x: min(camera.width - 150, max(150, p.x + 18)), y: max(112, p.y - h - 40))
-            }
-        }
-        .onChange(of: camera, initial: true) { _, now in pet.camera = now }
-    }
-}
-
 /// 输赢的替身：按 SRWinPlan 的时间把格子点亮。
 @MainActor private final class SRDuelVerdictStandIn: ObservableObject, SRDuelVerdict {
     @Published private(set) var cells: [SRWinCell] = []
@@ -126,7 +57,7 @@ private struct SRDuelBench: View {
     @State private var isRolling = false
 
     @MainActor final class Kit {
-        let stage: SRDieStage, pet: SRDuelPetStandIn, verdict = SRDuelVerdictStandIn(), server: SRDuelFakeServer, director: SRDuelDirector
+        let stage: SRDieStage, pet: SRPetController, verdict = SRDuelVerdictStandIn(), server: SRDuelFakeServer, director: SRDuelDirector
         init(_ b: SRDuelBench, _ size: CGSize) {
             let camera = DGCamera(width: size.width, height: size.height), need = b.kind == .first ? 11 : b.kind == .mid ? 16 : 22
             let stats = DGStats(hp: 4, stamina: 6, luck: b.luck)
@@ -139,13 +70,14 @@ private struct SRDuelBench: View {
                                     lines: .make(kind: b.kind, pet: b.pet, need: need), reduced: b.reduced)
             let known = b.scene == .resumeAsk ? DGReceipt(natural: 6, total: 6 + plus, passed: false, lucky: false, critical: false, rerolled: false, after: stats, canReroll: true, settled: false) : nil
             stage = SRDieStage(look: b.look, palette: b.palette, camera: camera, luck: b.kind == .first ? 0 : b.luck, rival: need)
-            pet = SRDuelPetStandIn(pet: b.pet, camera: camera)
+            pet = SRPetController(pet: b.pet, camera: camera, spot: SRDuelLayout.home(camera))
+            pet.wet = SRGroundTone.make(look: b.look, palette: b.palette).wet
             server = SRDuelFakeServer(kind: b.kind, need: need, bonus: plus, stats: stats, faces: b.faces, saved: known)
             server.trouble = b.trouble
             verdict.stage = stage
             director = SRDuelDirector(input: input, look: b.look, palette: b.palette, camera: camera, server: server, die: stage.player, rival: stage.rival, pet: pet, verdict: verdict, feel: nil,
                                       origin: b.kind == .first ? nil : (x: size.width * 0.6, y: size.height * 0.45, width: 34), known: known)
-            director.drive(stage)
+            director.drive(stage, pet: pet)
         }
     }
 
@@ -180,8 +112,8 @@ private struct SRDuelBench: View {
             SRGroundView(look: look, palette: palette, camera: scene.camera, scroll: SRGroundScroll(), light: scene.light)
         } win: { _ in
             SRDuelVerdictCells(verdict: kit.verdict)
-        } pet: { scene in
-            SRDuelPetShadow(pet: kit.pet, camera: scene.camera)
+        } pet: { _ in
+            SRPetView(controller: kit.pet)
         } die: { _ in
             SRDieLayer(stage: kit.stage, enabled: kit.director.canTouchDie, onHold: { kit.director.held($0) }, onToss: { kit.director.tossed() })
         }

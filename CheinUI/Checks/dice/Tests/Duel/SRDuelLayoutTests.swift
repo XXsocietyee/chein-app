@@ -89,13 +89,12 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLayout.hintSlide(0), 0); XCTAssertEqual(SRDuelLayout.hintSlide(SRDuelLayout.hintLength), 0, accuracy: 1e-9)
     }
 
-    /// 按钮上的字 ≥ 4.5，掷完那颗小骰子上的数字 ≥ 3，五色乘四套全过。
+    /// 按钮上的字 ≥ 4.5，五色乘四套全过。
     func testContrast() {
         for look in DGLook.allCases { for palette in DGPalette.allCases {
             let ink = SRDuelInk.make(look: look, palette: palette)
             XCTAssertGreaterThanOrEqual(SRDieSkin.contrast(ink.ink, ink.bg), 4.5, "\(look) \(palette)")
             XCTAssertGreaterThanOrEqual(SRDieSkin.contrast(ink.ink, ink.panel), 4.5, "\(look) \(palette)")
-            for outcome in [DGDieLight.passed, .failed, .lucky] { let c = ink.die.result(outcome); XCTAssertGreaterThanOrEqual(SRDieSkin.contrast(c.number, outcome == .lucky ? c.facet : c.body), 3, "\(look) \(palette) \(outcome)") }
         } }
         XCTAssertGreaterThanOrEqual(SRDieSkin.contrast(SRDuelInk.paper, SRDuelInk.paperInk), 4.5)
     }
