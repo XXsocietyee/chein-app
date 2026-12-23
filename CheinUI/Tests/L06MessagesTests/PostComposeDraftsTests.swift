@@ -305,11 +305,19 @@ private func writeOld(_ text: String, _ images: [L06PostComposeImage], to url: U
     _ = L06PostComposeDraftStore.save(text: "看展", images: [], account: 3, root: root, now: day.addingTimeInterval(60))
     let list = listFolder(3, root)
     try Data("not a draft".utf8).write(to: list.appendingPathComponent("broken.json"))
-    // A damaged file of the earlier version stays where it is and hides nothing.
-    try Data("{".utf8).write(to: accountFolder(3, root).appendingPathComponent(L06PostComposeDraftStore.oldFile))
+    // A damaged file of the earlier version hides nothing; it is set aside once, its bytes kept, and not read again.
+    let old = accountFolder(3, root).appendingPathComponent(L06PostComposeDraftStore.oldFile)
+    let aside = accountFolder(3, root).appendingPathComponent("draft" + L06PostComposeDraftStore.damagedSuffix)
+    try Data("{".utf8).write(to: old)
     #expect(texts(3, root) == ["看展", "夜跑"])
     #expect(FileManager.default.fileExists(atPath: list.appendingPathComponent("broken.json").path))
-    #expect(FileManager.default.fileExists(atPath: accountFolder(3, root).appendingPathComponent(L06PostComposeDraftStore.oldFile).path))
+    #expect(!FileManager.default.fileExists(atPath: old.path))
+    #expect((try? Data(contentsOf: aside)) == Data("{".utf8))
+    // A second damaged one does not replace the first.
+    try Data("[".utf8).write(to: old)
+    #expect(texts(3, root) == ["看展", "夜跑"])
+    #expect((try? Data(contentsOf: aside)) == Data("{".utf8))
+    #expect(FileManager.default.fileExists(atPath: aside.path + "-2"))
 }
 
 @Test func theTwentiethDraftIsTheLast() throws {
