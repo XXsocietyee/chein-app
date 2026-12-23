@@ -29,6 +29,8 @@ public struct StoryRunView: View {
     @State private var veil = QZStoryVeil.none
     /// 按了返回，题正收回成故事里那几句。
     @State private var isReturning = false
+    /// 掷骰里按了返回，骰子正缩回故事里。
+    @State private var isRetreating = false
     /// 题把整屏换了底色，顶栏和状态栏跟着换。
     @State private var bar: QZBarColors?
     /// 新题面没起来的那几站，这一次进来都用现有的画面。
@@ -38,8 +40,6 @@ public struct StoryRunView: View {
     /// 掷完了，倒下去的那一页正在立起来。
     @State private var isStanding = false
     @State private var isWithPet = false
-    /// 没掷完就按了返回，骰子正缩回正文里。
-    @State private var isBackFromDie = false
     /// 提前备好的骰子数字，这一局里一直拿着。
     @State private var warm: AnyObject?
     @State private var screen = CGSize(width: 402, height: 874)
@@ -84,6 +84,8 @@ public struct StoryRunView: View {
     public var body: some View {
         ZStack {
             stage
+            // 开局和故事里的掷骰是同一个位置：开局按返回时故事在底下换上来，这一场接着演完
+            if let spot = rolling { duel(spot).id(spot) }
             // 掷骰那一场自己画输赢和加减
             if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink)).ignoresSafeArea() }
         }
@@ -100,7 +102,8 @@ public struct StoryRunView: View {
         .onDisappear { feel.stop(); buddy?.stage.shutdown() }
     }
 
-    private var isRolling: Bool { if case .roll = host.cover { true } else { host.stage == .opening } }
+    private var rolling: RollSpot? { if case .roll(let spot) = host.cover { spot } else { host.stage == .opening ? .start : nil } }
+    private var isRolling: Bool { rolling != nil }
 
     @ViewBuilder private var stage: some View {
         switch host.stage {
@@ -112,7 +115,7 @@ public struct StoryRunView: View {
             StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: nil, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
                            firstStop: page.firstStop, pet: pet, greeting: page.greeting, onStart: begin, onResume: begin)
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
-        case .opening: duel(.start).background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
+        case .opening: backdrop(BackdropPlace(chapter: 0, credited: false))
         case .gate:
             if let first = chapters.first {
                 StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
@@ -149,7 +152,6 @@ public struct StoryRunView: View {
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
-            if case .roll(let spot) = host.cover { duel(spot).id(spot) }
             if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
     }
@@ -168,17 +170,30 @@ public struct StoryRunView: View {
         switch host.cover {
         case nil: return nil
         case .stop, .side: return { isReturning = true }
-        case .roll: return {}   // 掷骰那一场自己管返回，骰子先缩回正文
-        default: return { isStanding = false; host.back(run) }
+        // 掷骰那一场自己有返回，底下这一页不接
+        case .roll: return {}
+        case .heal: return { host.back(run) }
         }
     }
 
     private func duel(_ spot: RollSpot) -> some View {
-        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: spot == .start ? nil : reach.dieFrame(), title: page.title, home: { spot == .start ? nil : reach.dieFrame() }, isHolding: $isDragging,
-                      onFinish: { isStanding = true }, onGone: {
-                          isStanding = false
-                          if isBackFromDie { isBackFromDie = false; host.back(run) } else if spot == .start { host.opened(run) } else { host.closed(run) }
-                      }, onBack: { isStanding = true; isBackFromDie = true })
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: host.stage == .story ? reach.dieFrame() : nil,
+                      title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat)
+    }
+
+    private func gone() {
+        isStanding = false
+        if host.stage == .opening { host.opened(run) } else if isRetreating { host.back(run) } else { host.closed(run) }
+        isRetreating = false
+    }
+
+    /// 掷骰里按了返回：故事立起来，骰子往那颗小骰子缩，收干净了再关。
+    private func retreat() {
+        isRetreating = true; isDragging = false
+        guard host.stage == .opening else { isStanding = true; return }
+        host.peek()
+        // 新换上来的这一页先是倒着的，下一拍再立起来
+        Task { @MainActor in isStanding = true }
     }
 
     private var coverLayer: AnyView? {

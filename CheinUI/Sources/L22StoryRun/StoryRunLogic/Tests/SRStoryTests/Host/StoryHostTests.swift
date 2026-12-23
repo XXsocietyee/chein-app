@@ -26,17 +26,19 @@ final class StoryHostTests: XCTestCase {
         var local = LocalRun(), host = StoryHost()
         begin(&host, local); XCTAssertEqual(host.stage, .opening)
         for step in 0...1 {
+            // 第一次：故事先在底下站起来，骰子缩完再关
+            if step == 0 { host.peek(); XCTAssertEqual(host.cover, .roll(.start)) }
             host.back(local.run); XCTAssertEqual(host.stage, .story); XCTAssertNil(host.cover)
             let all = chapters(local.run)
             XCTAssertEqual(all.count, 1); XCTAssertEqual(all[0].blocks.last?.id, StoryWeave.startID); XCTAssertFalse(all[0].blocks.contains { $0.stop != nil })
             host.changed(local.run); XCTAssertEqual(host.stage, .story, "回来以后不自己再开")
             if step == 0 { host.openRoll(local.run) } else { XCTAssertTrue(host.next(local.run, chapters: all, finished: false)) }
-            XCTAssertEqual(host.stage, .opening)
+            XCTAssertEqual(host.stage, .story, "盖在故事上掷，不换屏"); XCTAssertEqual(host.cover, .roll(.start))
             if step == 0 { try local.step(.start(pet: .peng)) { 14 } }
         }
         host.back(local.run); host.openRoll(local.run)
         try local.step(.points(local.run.suggest!)) { 0 }
-        host.opened(local.run); XCTAssertEqual(host.stage, .story, "那几行读过了，直接接着读")
+        host.closed(local.run); XCTAssertNil(host.cover); XCTAssertEqual(host.stage, .story, "那几行读过了，直接接着读")
         XCTAssertTrue(chapters(local.run)[0].blocks.contains { $0.stop?.id == 1 })
     }
 
