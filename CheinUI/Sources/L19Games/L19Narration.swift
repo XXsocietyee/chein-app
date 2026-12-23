@@ -45,6 +45,9 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     @Published private(set) var duration: Double?
     @Published private(set) var rate: Float = 1
     @Published private(set) var failed = false
+    /// The best length known so far: the server's, else the one the file told (`loadLength`, a tick). A dropped
+    /// player (stop, a failed start) falls back to it, so the bar keeps its length and position line.
+    private var knownLength: Double?
 
     let narration: L19ChapterNarration
     private var player: AVPlayer?
@@ -58,7 +61,8 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
 
     init(narration: L19ChapterNarration) {
         self.narration = narration
-        duration = narration.seconds
+        knownLength = narration.seconds
+        duration = knownLength
     }
 
     /// Reads the recording's length from the file without playing it, so the bar shows the length and the position
@@ -67,8 +71,14 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         guard duration == nil else { return }
         let asset = AVURLAsset(url: narration.url)
         guard let time = try? await asset.load(.duration) else { return }
-        let seconds = time.seconds
-        if duration == nil, seconds.isFinite, seconds > 0 { duration = seconds }
+        if duration == nil { recordLength(time.seconds) }
+    }
+
+    /// Takes a length the file told, when it is usable; it stays known after the player is dropped.
+    func recordLength(_ seconds: Double) {
+        guard seconds.isFinite, seconds > 0 else { return }
+        knownLength = seconds
+        duration = seconds
     }
 
     func toggle() { playing ? pause() : play() }
@@ -171,7 +181,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         itemObservers.forEach(NotificationCenter.default.removeObserver)
         itemObservers.removeAll()
         player = nil
-        duration = narration.seconds
+        duration = knownLength
         position = 0
     }
 
@@ -195,7 +205,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         if seconds.isFinite { position = seconds }
         let total = item.duration.seconds
         if total.isFinite, total > 0, duration != total {
-            duration = total
+            recordLength(total)
             publishNowPlaying()
         }
         if playing, player?.rate == 0, player?.timeControlStatus == .paused { playing = false }

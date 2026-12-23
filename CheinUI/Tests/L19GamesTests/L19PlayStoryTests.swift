@@ -21,6 +21,22 @@ import Testing
         #expect(L19NarrationPlayer(narration: narration).duration == 160)
     }
 
+    // Second round, point 7: a length the file told stays after the player is dropped (a failed start, stop), instead
+    // of falling back to the server's nil; an unusable length is ignored.
+    @Test @MainActor func narrationKeepsTheFoundLengthAfterTheDroppedPlayer() throws {
+        let narration = try #require(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.invalid/a.m4a"))
+        let player = L19NarrationPlayer(narration: narration)
+        #expect(player.duration == nil)
+        player.recordLength(.nan)
+        player.recordLength(0)
+        #expect(player.duration == nil)
+        player.recordLength(95)
+        #expect(player.duration == 95)
+        player.stop()
+        #expect(player.duration == 95)
+        #expect(player.position == 0)
+    }
+
     @Test func stationFindsItsChapterNarration() throws {
         let narration = try #require(L19ChapterNarration(id: 7, title: "第二章", rawURL: "https://example.com/7.m4a"))
         let inChapter = L19PlayStation(id: 1, name: "", address: "", story: "", passed: "", done: false, locked: false, lockReason: nil, chapterID: 7)
