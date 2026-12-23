@@ -179,8 +179,8 @@ struct SRDuelMachine: Sendable {
 
     // MARK: 小步
 
-    /// 重掷时，服务器可能先回了上一次的结果，那张不算。
-    private func answersThisThrow(_ candidate: DGReceipt) -> Bool { !isReroll || candidate.rerolled }
+    /// 重掷时，服务器可能先回了上一次的结果，那张不算。已经定了的算：在另一台手机上认了，再掷也掷不成。
+    private func answersThisThrow(_ candidate: DGReceipt) -> Bool { !isReroll || candidate.rerolled || candidate.settled && !candidate.canReroll }
 
     private mutating func take(_ new: DGReceipt) -> [SRDuelEffect] {
         guard isWaitingForServer, answersThisThrow(new) else { return [] }

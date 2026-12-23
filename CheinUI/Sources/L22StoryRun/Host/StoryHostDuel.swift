@@ -47,7 +47,12 @@ struct StoryHostDuel: View {
     init(_ store: RunStore, _ spot: RollSpot, _ pet: Pet) { self.store = store; self.spot = spot; self.pet = pet }
 
     func roll() async throws -> DGReceipt { try await ask(spot == .start ? .start(pet: pet) : .roll(spot)) }
-    func reroll() async throws -> DGReceipt { try await ask(.reroll(spot)) }
+    /// 两边同时改过时，拿回来的还是上一次那张。当成没掷成，骰子才会回到手里，不会一直滚。
+    func reroll() async throws -> DGReceipt {
+        let now = try await ask(.reroll(spot))
+        guard now.rerolled || now.settled else { throw RunFailure.offline }
+        return now
+    }
     func accept() async throws -> DGReceipt { try await ask(.accept(spot)) }
     func submit(_ s: DGStats) async throws -> DGStats {
         try await send(.points(RunStats(hp: s.hp, sta: s.stamina, luck: s.luck)))

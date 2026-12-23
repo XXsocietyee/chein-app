@@ -75,7 +75,7 @@ public struct QZOrderBoard: Equatable, Sendable {
         return sin(clamp((time - since - 0.3) / 0.6) * .pi) * 9
     }
     private var rest: Double { layout.top + 30 }
-    private var end: Double { layout.top + layout.height + 8 + (strips.map(\.dropY).max() ?? 0) }
+    private var bottom: Double { layout.top + layout.height + 8 + (strips.map(\.dropY).max() ?? 0) }
 
     // MARK: 手
 
@@ -191,14 +191,14 @@ public struct QZOrderBoard: Equatable, Sendable {
     private mutating func moveTool(_ dt: Double) {
         if case var .tool(d) = hold {
             d *= exp(-dt * 6); hold = .tool(d)
-            toolY = max(front > layout.top ? max(rest, front) : rest, min(end, finger.y + d))
+            toolY = max(front > layout.top ? max(rest, front) : rest, min(bottom, finger.y + d))
             toolGoal = layout.left + layout.columnX + max(-14, min(14, finger.x - layout.left - layout.columnX)) * 0.7
         } else if stage == .fallen || stage == .over {
-            let out = end + 74; toolY += (out - toolY) * (reduced ? 1 : 1 - exp(-dt * 7))
+            let out = bottom + 74; toolY += (out - toolY) * (reduced ? 1 : 1 - exp(-dt * 7))
             // 一直没碰：六秒后自己收拾好，工具回到上面。
             if stage == .fallen, time - since > 6 { wipeOff() }
-        } else if auto { toolY = min(end, toolY + dt * 330) }
-        else if front > layout.top, toolY > end - layout.row * 0.35 { toolY = end }
+        } else if auto { toolY = min(bottom, toolY + dt * 330) }
+        else if front > layout.top, toolY > bottom - layout.row * 0.35 { toolY = bottom }
         else if !(front > layout.top + 2 && clearing == 0) {
             if reduced { toolY = rest; toolV = 0 } else { toolV += ((rest - toolY) * (look == .stardust ? 70 : 150) - toolV * (look == .survival ? 26 : 17)) * dt; toolY += toolV * dt }
             toolGoal = layout.left + layout.columnX
@@ -212,10 +212,10 @@ public struct QZOrderBoard: Equatable, Sendable {
         let showing = stage == .show && t < 0.5, playing = stage == .play && (auto || front > layout.top || { if case .tool = hold { true } else { false } }())
         guard showing || playing, !asked, clearing == 0, front < toolY - 0.5 else { return }
         var next = min(toolY, front + feel.speed * dt)
-        if stage == .play, toolY >= end - 1, next > end - 1 { next = end + 2 }
+        if stage == .play, toolY >= bottom - 1, next > bottom - 1 { next = bottom + 2 }
         front = next
         // 前沿过了最底下才算捋完：这时交，只交这一次（kind.js 的 judge() 也在这里）。
-        guard stage == .play, next > end else { return }
+        guard stage == .play, next > bottom else { return }
         auto = false; hold = nil; asked = true; verdict = nil; cues.append(.submit(order))
     }
 
