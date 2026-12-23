@@ -80,7 +80,7 @@ public struct QZStepRun: Equatable, Sendable {
             case "DR_OFF" where w.stage == .checking, "DR_BAD_REQUEST" where w.stage == .checking: return fallBack(w)
             default: return finish(.refused(retryAt: 0))
             }
-        case let .ok(data):
+        case let .data(data):
             switch w.stage {
             case .idle: return nil
             case .starting: isStarted = true; return proceed(w)
@@ -150,7 +150,7 @@ public struct QZStepRun: Equatable, Sendable {
     /// `GET state` 带 `nodeId` 回来的那份（不逐项判的题给 nil）→ 画面怎么摆。读不到也能开：次数从 0 交起，服务器会回它记着的那一份。
     public mutating func open(_ state: QZStepReply?) -> QZStepOpening {
         switch state {
-        case let .ok(data)?: if adopt(data) { isStarted = true }
+        case let .data(data)?: if adopt(data) { isStarted = true }
         case .missing?, .refused("DR_OFF", _)?, .refused("DR_BAD_REQUEST", _)?: isStepwise = false
         default: break
         }
@@ -183,7 +183,7 @@ public struct QZStepRun: Equatable, Sendable {
         guard isClearing else { return nil }
         isClearing = false
         switch reply {
-        case let .ok(data):
+        case let .data(data):
             guard adopt(data), let judge else { return .offline }
             // 次数对不上（别处刚交过）：先记下新的，再点一次
             return judge.result.isEmpty ? .cleared(judge) : .refused(retryAt: 0)

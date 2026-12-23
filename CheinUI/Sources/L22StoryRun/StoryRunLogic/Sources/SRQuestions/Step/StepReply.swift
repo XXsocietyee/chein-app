@@ -4,7 +4,7 @@ import SRCore
 /// 服务器回了什么，已经分好类。三个接口（开题、逐项判、整份交）和 `GET state` 都用它。
 public enum QZStepReply: Equatable, Sendable {
     /// 收下了，里面是 `data` 原样。
-    case ok(JSONValue)
+    case data(JSONValue)
     /// 明确没收：合同里的 errorCode；`wait` 是 `data.wait`，还要等几秒。
     case refused(code: String, wait: Double? = nil)
     /// 限流。
@@ -17,13 +17,13 @@ public enum QZStepReply: Equatable, Sendable {
     /// 回应的原文 → 分类。`DR_NOT_YOURS` 也可能用 404 回，所以先看 errorCode。
     public static func read(status: Int, body: Data) -> QZStepReply {
         let root = (try? JSONDecoder().decode(JSONValue.self, from: body)) ?? .null
-        let code = root["code"].whole, wait = root["data"]["wait"].seconds
-        if status == 429 || code == 429 { return .limited(wait: wait) }
+        let number = root["code"].whole, wait = root["data"]["wait"].seconds
+        if status == 429 || number == 429 { return .limited(wait: wait) }
         if let name = root["errorCode"].text, !name.isEmpty { return .refused(code: name, wait: wait) }
-        if status == 404 || code == 404 { return .missing }
+        if status == 404 || number == 404 { return .missing }
         if status >= 500 { return .offline }
-        guard let code else { return .offline }
-        return code == 200 && status < 400 ? .ok(root["data"]) : .refused(code: "HTTP_\(code == 200 ? status : code)", wait: wait)
+        guard let code = number else { return .offline }
+        return code == 200 && status < 400 ? .data(root["data"]) : .refused(code: "HTTP_\(code == 200 ? status : code)", wait: wait)
     }
 }
 
