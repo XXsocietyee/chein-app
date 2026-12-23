@@ -26,6 +26,39 @@ public enum L15SettingsChatRead: Sendable, Equatable {
     case loaded([L15SettingsChatRecord], retentionDays: Int?)
 }
 
+/// Does the account have records?
+public enum L15SettingsChatAnswer: Sendable, Equatable {
+    case records, noRecords
+    /// Asked, and no answer came.
+    case failed
+    /// This account may not read its records in the app, so nothing was asked.
+    case unavailable
+}
+
+/// When 设置 shows the row. A person with records keeps the way to them on a bad connection; a person without never sees it.
+struct L15SettingsChatRowState: Equatable {
+    /// Nil while the first read runs.
+    var answer: L15SettingsChatAnswer?
+    /// The last answer this phone has for the account.
+    var last: Bool?
+
+    var shows: Bool {
+        switch answer {
+        case .records: return true
+        case .noRecords: return false
+        case .failed: return last ?? true
+        case .unavailable, nil: return last ?? false
+        }
+    }
+
+    /// The sheet was closed: a delete or a read in it may have changed the phone's answer.
+    mutating func sheetClosed(last now: Bool?) {
+        guard let now else { return }
+        last = now
+        answer = now ? .records : .noRecords
+    }
+}
+
 public enum L15SettingsChatClear: Sendable, Equatable {
     /// The server confirmed the deletion.
     case cleared
@@ -56,11 +89,6 @@ public enum L15SettingsChatClear: Sendable, Equatable {
     init(source: L15SettingsChatSource?, samplesAllowed: Bool) {
         self.source = source
         phase = source != nil ? .loading : (samplesAllowed ? .sample : .empty)
-    }
-
-    /// Signed-in accounts have the row, guests do not. `signedIn` is nil without a live provider.
-    static func showsRow(phase: String, signedIn: Bool?) -> Bool {
-        phase != "signed-out" && (signedIn ?? true)
     }
 
     func load() async {

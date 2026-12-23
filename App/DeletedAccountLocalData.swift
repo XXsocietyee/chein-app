@@ -16,6 +16,7 @@ enum DeletedAccountLocalData {
         PlayNodesFileCache.shared.removeAll()
         QuestCertLabels.clearAll(defaults: defaults)
         LeadGroupOutboxStore.clearAll(defaults: defaults)
+        NPCChatRecordsAnswer(defaults: defaults).removeAll()
     }
 
     @MainActor static func remove(_ accountID: Int, root: URL? = nil, defaults: UserDefaults = .standard) {

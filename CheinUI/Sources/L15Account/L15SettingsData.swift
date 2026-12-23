@@ -340,6 +340,10 @@ public struct L15SettingsPassport: Sendable, Equatable {
     // AI 对话记录
     /// A new source for one visit to the sheet.
     func settingsChats() -> L15SettingsChatSource
+    /// Asks the server whether this account has records, and keeps the answer for `settingsChatsLast`.
+    func settingsChatsAnswer() async -> L15SettingsChatAnswer
+    /// The last answer this phone has for this account; nil without one.
+    var settingsChatsLast: Bool? { get }
 
     /// 成为商家 for players; 切换到商家端 for a merchant account (QA-160).
     func settingsMerchantEntry() -> L15SettingsMerchantEntry

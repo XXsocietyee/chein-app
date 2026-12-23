@@ -31,6 +31,8 @@ struct SettingsScreen: View {
     @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
     /// st-update D2: 登录的设备 and 客服记录, hidden until the server offers them.
     @State private var entries = L15SettingsEntries()
+    /// AI 对话记录: what is known about the account's own records.
+    @State private var chatRow = L15SettingsChatRowState()
     /// 登录密码: nil hides the row.
     @State private var loginPassword: L15LoginPasswordStatus?
 
@@ -76,7 +78,8 @@ struct SettingsScreen: View {
                                 AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
                                     .accessibilityIdentifier("settings.signedInDevices")
                             }
-                            // A person's own records, also from the mini-program: shown whether or not the app offers AI.
+                            // A person's own records, also from the mini-program: only for an account that has some, whether
+                            // or not the app offers AI.
                             if showsChats {
                                 AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: CheinPaper.discPurple, action: {
                                     hub.pulse(.light)
@@ -167,6 +170,14 @@ struct SettingsScreen: View {
         }
         .task {
             await loadLive()
+        }
+        .task(id: phase == "signed-out") {
+            await loadChatRow()
+        }
+        // After a confirmed delete the row goes when the sheet closes, not while it is open.
+        .onChange(of: deck.layers.isEmpty) { _, closed in
+            guard closed, let live = L15SettingsSource.data else { return }
+            withAnimation(CheinMotion.pop) { chatRow.sheetClosed(last: live.settingsChatsLast) }
         }
         .task(id: phase == "signed-out") {
             let read = await L15SettingsEntriesSource.load()
@@ -377,9 +388,22 @@ struct SettingsScreen: View {
         L15SettingsEntries.shows(offer, signedIn: showsAccountEntry, pageRegistered: L15SettingsEntriesSource.registered(page))
     }
 
-    /// AI 对话记录: every signed-in account, never a guest.
+    /// AI 对话记录 (`L15SettingsChatRowState`), never for a guest. Previews without live data show the sample row.
     private var showsChats: Bool {
-        L15SettingsChatModel.showsRow(phase: phase, signedIn: L15SettingsSource.data?.isSignedIn)
+        guard phase != "signed-out" else { return false }
+        guard let live = L15SettingsSource.data else { return CheinData.samplesAllowed }
+        return live.isSignedIn && chatRow.shows
+    }
+
+    private func loadChatRow() async {
+        guard let live = L15SettingsSource.data, live.isSignedIn else {
+            chatRow = L15SettingsChatRowState()
+            return
+        }
+        chatRow = L15SettingsChatRowState(answer: nil, last: live.settingsChatsLast)
+        let answer: L15SettingsChatAnswer = await live.settingsChatsAnswer()
+        guard !Task.isCancelled else { return }
+        withAnimation(CheinMotion.pop) { chatRow.answer = answer }
     }
 
     private var showsAccountEntry: Bool {

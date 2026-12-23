@@ -19,13 +19,40 @@ import Testing
 
 private let chatRecord = L15SettingsChatRecord(id: "7", ask: "几点关门？", reply: "十点", time: "2026-12-01 20:00:00")
 
-@MainActor @Test func chatRowIsForSignedInAccountsOnly() {
-    #expect(L15SettingsChatModel.showsRow(phase: "normal", signedIn: true))
-    #expect(L15SettingsChatModel.showsRow(phase: "club", signedIn: true))
-    #expect(L15SettingsChatModel.showsRow(phase: "offline", signedIn: true))
-    // Before the first read answers, the phase is still "normal"; a guest has no row then either.
-    #expect(!L15SettingsChatModel.showsRow(phase: "normal", signedIn: false))
-    #expect(!L15SettingsChatModel.showsRow(phase: "signed-out", signedIn: false))
+@Test func anAccountWithRecordsHasTheRow() {
+    for last in [nil, true, false] as [Bool?] {
+        #expect(L15SettingsChatRowState(answer: L15SettingsChatAnswer.records, last: last).shows)
+    }
+}
+
+@Test func anAccountWithoutRecordsHasNoRow() {
+    for last in [nil, true, false] as [Bool?] {
+        #expect(!L15SettingsChatRowState(answer: L15SettingsChatAnswer.noRecords, last: last).shows)
+    }
+}
+
+@Test func aFailedOrRunningReadUsesTheLastAnswer() {
+    #expect(L15SettingsChatRowState(answer: .failed, last: true).shows)
+    #expect(!L15SettingsChatRowState(answer: .failed, last: false).shows)
+    // No answer yet: the row comes once the read has failed.
+    #expect(L15SettingsChatRowState(answer: .failed, last: nil).shows)
+    #expect(L15SettingsChatRowState(answer: nil, last: true).shows)
+    #expect(!L15SettingsChatRowState(answer: nil, last: false).shows)
+    #expect(!L15SettingsChatRowState(answer: nil, last: nil).shows)
+    // Nothing could be asked: that is not a bad connection.
+    #expect(!L15SettingsChatRowState(answer: .unavailable, last: nil).shows)
+}
+
+@Test func afterADeleteTheRowGoesWhenTheSheetCloses() {
+    // The phone's answer is already "none" while the sheet is open; the row only takes it on closing.
+    var row = L15SettingsChatRowState(answer: .failed, last: true)
+    #expect(row.shows)
+    row.sheetClosed(last: false)
+    #expect(!row.shows)
+    // Closing without a new answer changes nothing.
+    var kept = L15SettingsChatRowState(answer: .failed, last: nil)
+    kept.sheetClosed(last: nil)
+    #expect(kept.shows)
 }
 
 @MainActor @Test func liveChatsNeverShowTheSampleRows() async {

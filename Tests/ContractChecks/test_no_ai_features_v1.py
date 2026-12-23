@@ -98,15 +98,19 @@ class NoAIFeaturesV1(unittest.TestCase):
         settings = code("App/SettingsView.swift")
         row = settings.index("NPCChatDataReadSettingsEntry(")
         self.assertNotIn(FLAG, settings[max(0, row - NEAR):row])
-        # The page people see (CheinUI): for signed-in accounts, on live data, never by the AI flag.
+        # The page people see (CheinUI): for accounts with records, on live data, never by the AI flag.
         page = code("CheinUI/Sources/L15Account/SettingsScreen.swift")
         self.assertLess(page.index("if showsChats {"), page.index('AccountRow(title: C("AI 对话记录"'))
-        self.assertIn("showsRow(phase: phase, signedIn: L15SettingsSource.data?.isSignedIn)", page)
+        self.assertIn("return live.isSignedIn && chatRow.shows", page)
+        self.assertIn(".onChange(of: deck.layers.isEmpty)", page)
+        # The last answer is a yes/no and goes with the account.
+        cleared = code("App/DeletedAccountLocalData.swift").split("func clearCaches", 1)[1].split("func remove", 1)[0]
+        self.assertIn("NPCChatRecordsAnswer(defaults: defaults).removeAll()", cleared)
         sheet = page.split("struct AIHistorySheet", 1)[1].split("enum GovTone", 1)[0]
         self.assertIn("L15SettingsChatModel(source: L15SettingsSource.data?.settingsChats()", sheet)
         live = code("App/CheinDataL15ChatsLive.swift")
         self.assertIn("makeNPCChatDataReadCoordinator()", live)
-        self.assertRegex(live, r"case \.deleted: return \.cleared\n")
+        self.assertRegex(live, r"case \.deleted:\n[^\n]*Self\.save\(false, session\)[^\n]*\n\s+return \.cleared\n")
         self.assertEqual(live.count("return .cleared"), 1)
         for source in (page, live, code("CheinUI/Sources/L15Account/L15SettingsChats.swift")):
             self.assertNotIn("aiFeaturesEnabled", source)

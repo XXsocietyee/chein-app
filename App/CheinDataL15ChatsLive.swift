@@ -7,6 +7,8 @@ import L15Account
     private weak var session: AppSession?
     /// The records stay in this coordinator's memory and go with the sheet.
     private var coordinator: NPCChatDataCoordinator?
+    /// False when this account has no permission to read, so nothing was sent.
+    private var mayRead = false
 
     init(session: AppSession) {
         self.session = session
@@ -19,12 +21,36 @@ import L15Account
         let reader = session.makeNPCChatDataReadCoordinator()
         coordinator = reader
         reader.appear(active: true)
+        mayRead = reader.canLoad
         await reader.load()
         guard coordinator === reader, let data = reader.data else { return .failed }
+        Self.save(!data.records.isEmpty, session)
         let records: [L15SettingsChatRecord] = data.records.reversed().map { record in
             L15SettingsChatRecord(id: record.id, ask: record.userMessage, reply: record.npcReply, time: record.sourceTime)
         }
         return .loaded(records, retentionDays: data.retentionDays)
+    }
+
+    /// The export address has no page or limit, so this reads the export; only yes or no is kept, the texts go at once.
+    func answer() async -> L15SettingsChatAnswer {
+        let read = await chatRecords()
+        coordinator?.invalidate()
+        coordinator = nil
+        switch read {
+        case .loaded(let records, _): return records.isEmpty ? .noRecords : .records
+        case .failed: return mayRead ? .failed : .unavailable
+        }
+    }
+
+    static func last(_ session: AppSession) -> Bool? {
+        guard let account = session.account, let namespace = session.storageScope?.service else { return nil }
+        return NPCChatRecordsAnswer(defaults: .standard).last(namespace: namespace, accountID: account.id)
+    }
+
+    /// Removed at sign-out and account deletion (`DeletedAccountLocalData.clearCaches`).
+    private static func save(_ hasRecords: Bool, _ session: AppSession) {
+        guard let account = session.account, let namespace = session.storageScope?.service else { return }
+        NPCChatRecordsAnswer(defaults: .standard).save(hasRecords, namespace: namespace, accountID: account.id)
     }
 
     func chatCopy() -> Bool {
@@ -40,7 +66,9 @@ import L15Account
         reader.requestDeletion()
         await reader.confirmDeletion()
         switch reader.deletion {
-        case .deleted: return .cleared
+        case .deleted:
+            if let session { Self.save(false, session) }
+            return .cleared
         case .unknown: return Self.failure("failed")
         case .failed(let failure): return Self.failure(failure.rawValue)
         // The account or the approval changed while the request was out: the result was dropped.
