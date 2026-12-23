@@ -19,6 +19,7 @@ public struct StoryChapterHeading: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .caption) private var kickerSize: CGFloat = 12
     @State private var shown = false
 
     /// `showsRoute: false` 时只画标题；原型把路线放在第一段后面，那就单独用 `StoryChapterRoute`。
@@ -39,8 +40,8 @@ public struct StoryChapterHeading: View {
                 let above = name.isEmpty ? StoryFrontText.clean(topicTitle) : StoryFrontText.headingKicker(chapter.number, topic: topicTitle).text(lang)
                 if !above.isEmpty {
                     Text(above)
-                        .font(.chein(.caption, weight: .bold))
-                        .tracking(2.4)
+                        .font(skin.title(kickerSize, weight: .bold))
+                        .tracking(2.88)
                         .foregroundStyle(skin.accent)
                 }
                 Text(name.isEmpty ? mark : name)
@@ -52,8 +53,10 @@ public struct StoryChapterHeading: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .opacity(hidden ? 0 : 1)
-            .offset(y: hidden ? 10 : 0)
             .blur(radius: hidden ? 8 : 0)
+            .animation(reduceMotion ? nil : StoryGateTimeline.ease.animation(1.1), value: shown)
+            .offset(y: hidden ? 10 : 0)
+            .animation(reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 1.2), value: shown)
             if showsRoute { StoryChapterRoute(chapter: chapter, firstStopNumber: firstStopNumber, minutes: minutes) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

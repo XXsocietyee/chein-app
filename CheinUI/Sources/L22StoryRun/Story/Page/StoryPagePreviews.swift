@@ -28,16 +28,45 @@ enum StoryPageSample {
         return StoryChapter(id: "c1", number: 1, name: "最后一夜", blocks: blocks)
     }
 
+    static func route(done: Int) -> [StoryStop] {
+        names.enumerated().map { StoryStop(id: $0.offset + 1, name: $0.element, state: state($0.offset + 1, done)) }
+    }
+
     static func page(_ look: Look, _ palette: Palette = .standard, done: Int = 0, hp: Int = 5) -> some View {
         let run = StoryRunSnapshot(vitals: RunStats(hp: hp, sta: 8, luck: 2), start: start, rollable: done >= 3 ? .mid : nil)
         return StoryPageView(chapter: first(done: done), snapshot: run) { print($0) }
-            .storyPage(StoryPageContext(next: .chapter(number: 2, name: "簿子上的名字"), theme: "最后一件失物", minutes: 9, stopsDone: done, stops: names.enumerated().map { StoryStop(id: $0.offset + 1, name: $0.element, state: state($0.offset + 1, done)) }, onListen: {},
+            .storyPage(StoryPageContext(next: .chapter(number: 2, name: "簿子上的名字"), theme: "最后一件失物", minutes: 9, stopsDone: done, stops: route(done: done), onListen: {},
                                         stop: { StoryStopExtra(distance: $0.id == done + 1 ? "320 米" : nil) }))
             .environment(\.storySkin, StorySkin(look, palette))
             .preferredColorScheme(StorySkin(look, palette).isLight ? .light : .dark)
     }
 }
 
+/// 站点列表：走完一站、正在第二站。上面是页面用的，下面是章节标题里那一份。
+private struct StoryRoutePreview: View {
+    let look: Look
+    var pal: Palette = .standard
+
+    var body: some View {
+        let skin = StorySkin(look, pal), stops = StoryPageSample.route(done: 1)
+        VStack(alignment: .leading, spacing: 40) {
+            StoryPageRoute(stops: stops, minutes: 9)
+            StoryChapterRoute(stops: stops, minutes: 9)
+        }
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(skin.ground)
+        .environment(\.storySkin, skin)
+        .preferredColorScheme(skin.isLight ? .light : .dark)
+    }
+}
+
+#Preview("站点列表 星尘") { StoryRoutePreview(look: .stardust) }
+#Preview("站点列表 纸本") { StoryRoutePreview(look: .paper) }
+#Preview("站点列表 末世") { StoryRoutePreview(look: .survival) }
+#Preview("站点列表 城市") { StoryRoutePreview(look: .cyber) }
+#Preview("站点列表 浅色纸本") { StoryRoutePreview(look: .paper, pal: .red) }
+#Preview("站点列表 最大字号") { StoryRoutePreview(look: .stardust).dynamicTypeSize(.accessibility5) }
 #Preview("故事 星尘") { StoryPageSample.page(.stardust) }
 #Preview("故事 纸本") { StoryPageSample.page(.paper, .yellow, done: 1) }
 #Preview("故事 末世") { StoryPageSample.page(.survival, done: 3) }

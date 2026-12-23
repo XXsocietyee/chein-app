@@ -63,7 +63,14 @@ public enum StoryPageFlow {
         return last && run.rollable == .mid ? .die : nil
     }
 
-    /// 掷完或做完之后新长出来的几行：先等 0.25 秒，之后每行隔 0.26 秒。
+    /// 做完的站。
+    public static func doneStops(_ blocks: [StoryBlock]) -> Set<Int> {
+        var out: Set<Int> = []
+        for case .stop(let stop) in blocks.map(\.kind) { if case .done = stop.state { out.insert(stop.id) } }
+        return out
+    }
+
+    /// 掷完之后新长出来的几行：先等 0.25 秒，之后每行隔 0.26 秒。
     public static func growth(old: Set<String>, new: [String]) -> [String: Double] {
         var out: [String: Double] = [:]
         for id in new where !old.contains(id) { out[id] = 0.25 + Double(out.count) * 0.26 }

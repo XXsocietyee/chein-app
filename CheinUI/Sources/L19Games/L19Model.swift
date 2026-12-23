@@ -294,6 +294,16 @@ final class L19Session: ObservableObject {
     @Published private(set) var livePlayGated = false
     /// L11: the open station sheet of the live run.
     @Published var liveStop: L19LiveStopRef?
+    /// 铺满的那道题（七种题之一）。和 `liveStop` 同一时刻只有一个。
+    @Published var liveQuestion: L19OpenQuestion?
+    /// 正在取题的那一站。
+    @Published private(set) var liveOpening: Int?
+    /// 弹层收完以后接着开哪一站：到站以后直接进题，题做完还剩基础题，新画面起不来走原来的。
+    private(set) var liveNext: L19NextStop?
+    /// 题开着时读到的新进度，关了题再用：不然做完最后一站，回应还没看就翻页了。
+    private var heldRead: L19PlayRead?
+    /// 这一次打开里，特殊玩法那道题已经走完的站。
+    private var kitsPlayed: Set<Int> = []
     /// The station whose command is in flight; one command at a time.
     @Published var liveBusy: Int?
     /// ui-1 play-chapter: the open chapter page (a cover over the live run).
@@ -895,17 +905,26 @@ final class L19Session: ObservableObject {
             return
         }
         guard data.l19SignedIn else {
+            dropQuestion()
             livePlay = nil
             livePlayGated = true
             show("signed-out")
             return
         }
+        let account = data.l19AccountKey
+        if liveQuestion != nil, !L19ResumePolicy.accountChanged(from: liveAccount, to: account) {
+            // 题还开着：静静地读，不翻成「读取中」，免得把做到一半的题收走。
+            if case .loaded(let read) = await data.l19Play(scope: scope), read.scope == livePlay?.scope {
+                if liveQuestion == nil { accept(read) } else { heldRead = read }
+            }
+            return
+        }
         livePlayGated = true
         show("loading")
-        let account = data.l19AccountKey
         if L19ResumePolicy.accountChanged(from: liveAccount, to: account) {
             // Another account: forget the old run's view before reading for the new one.
             livePlay = nil; liveVersion = nil; offeredVersion = nil; ledger.reset(); liveStop = nil
+            dropQuestion(); kitsPlayed = []
             liveChapter = nil; chapterUnlocks.reset(); chapterMarks = [:]
         }
         liveAccount = account
@@ -1008,7 +1027,7 @@ final class L19Session: ObservableObject {
         } else {
             page = .other
         }
-        return L19ChapterGate(page: page, inFront: livePagesInFront > 0, stationSheet: liveStop != nil,
+        return L19ChapterGate(page: page, inFront: livePagesInFront > 0, stationSheet: liveStop != nil || liveQuestion != nil || liveOpening != nil || liveNext != nil,
                               chapterOpen: liveChapter != nil,
                               otherCover: sheet != nil || dialog != nil || seal != nil || !pushes.isEmpty,
                               narrating: L19NarrationPlayer.anyPlaying)
@@ -1024,8 +1043,119 @@ final class L19Session: ObservableObject {
 
     func openLiveStop(_ id: Int) {
         liveNotice = nil
-        liveStop = L19LiveStopRef(id: id)
+        liveNext = nil
         pulse()
+        guard liveRoute(id).isQuestion else {
+            liveStop = L19LiveStopRef(id: id)
+            return
+        }
+        guard liveOpening == nil else { return }
+        liveOpening = id
+        Task { await openQuestion(id) }
+    }
+
+    /// 这一站现在该开什么。
+    func liveRoute(_ id: Int) -> L19QuestionRoute {
+        guard let station = liveStation(id) else { return .old }
+        return L19QuestionRoute.of(station, canSubmit: livePlay?.canSubmit == true, kitPlayed: kitsPlayed.contains(id))
+    }
+
+    /// 取题，开新画面；取不到、不认得，走原来的弹层。
+    func openQuestion(_ id: Int) async {
+        guard case .question(let source) = liveRoute(id) else {
+            liveOpening = nil
+            return
+        }
+        liveOpening = id
+        let found = await L19QuestionDesk.open(stationID: id, source: source, model: self)
+        guard liveOpening == id else { return }
+        liveOpening = nil
+        guard liveRun, let station = liveStation(id), !station.done else { return }
+        switch found {
+        case .question(let open): liveQuestion = open
+        case .old: liveStop = L19LiveStopRef(id: id)
+        case .kitDone:
+            // 特殊玩法那道题早就过了：接着是这一站的基础题。
+            kitsPlayed.insert(id)
+            openLiveStop(id)
+        }
+    }
+
+    /// 题交上去之前的几道关，和 `liveCommand` 一样。nil：什么都不发，该翻的页已经翻了。
+    func questionGate(_ stationID: Int) -> (data: L19GamesData, scope: L19PlayScope)? {
+        guard let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return nil }
+        if L19ResumePolicy.accountChanged(from: liveAccount, to: data.l19AccountKey) {
+            accountSwitched()
+            return nil
+        }
+        if let station = liveStation(stationID), station.closed, !station.done {
+            showClosed(stationID)
+            return nil
+        }
+        return (data, scope)
+    }
+
+    /// 服务器的回执带着新进度：先收着，关了题再用。
+    func hold(_ read: L19PlayRead) {
+        guard read.scope == livePlay?.scope else { return }
+        if liveQuestion == nil { accept(read) } else { heldRead = read }
+    }
+
+    /// 点了「继续」：关掉题。站还没完（特殊玩法后面还有基础题）就接着开那一步。
+    func questionFinished(_ open: L19OpenQuestion) {
+        guard liveQuestion?.id == open.id else { return }
+        if open.source != .base {
+            kitsPlayed.insert(open.stationID)
+            // 特殊玩法的回执不带进度，手里这份是做完以前读的：重新读。
+            heldRead = nil
+        }
+        liveNext = L19NextStop(id: open.stationID, old: false)
+        liveQuestion = nil
+    }
+
+    /// 点了返回：没做完，下次进来还是这道题。
+    func leaveQuestion() {
+        liveNext = nil
+        liveQuestion = nil
+    }
+
+    /// 新画面交不了：马上走原来那条路，题一定能做完。
+    func questionFellBack(_ open: L19OpenQuestion) {
+        guard liveQuestion?.id == open.id else { return }
+        liveNext = L19NextStop(id: open.stationID, old: true)
+        liveQuestion = nil
+    }
+
+    /// 题的那一层收完了。
+    func questionClosed() async {
+        let next = liveNext
+        liveNext = nil
+        // 换了账号、站点打烊：那一页已经翻出来了，不要刷掉。
+        guard liveRun else { return }
+        if let read = heldRead {
+            heldRead = nil
+            accept(read)
+        } else if next?.old != true {
+            await loadLivePlay()
+        }
+        guard let next, liveRun, liveStop == nil, liveQuestion == nil, let station = liveStation(next.id), !station.done else {
+            openWaitingChapter()
+            return
+        }
+        if next.old { liveStop = L19LiveStopRef(id: next.id) } else { openLiveStop(next.id) }
+    }
+
+    /// 弹层收完了。到站以后要接着进题的，这时候开；true 就别再刷新页面。
+    func stopSheetClosed() -> Bool {
+        guard let next = liveNext else { return false }
+        liveNext = nil
+        guard liveRun, liveStation(next.id)?.done == false else { return false }
+        openLiveStop(next.id)
+        return true
+    }
+
+    private func dropQuestion() {
+        liveQuestion = nil; liveOpening = nil; liveNext = nil; heldRead = nil
     }
 
     func liveArrive(_ stationID: Int) async {
@@ -1091,6 +1221,11 @@ final class L19Session: ObservableObject {
             guard L19Recovery.of(state) == nil else { return }
             let done = read.stations.first { $0.id == stationID }?.done == true
             if done, liveStop?.id == stationID { liveStop = nil }
+            if !done, liveStop?.id == stationID, liveRoute(stationID).isQuestion {
+                // 到了直接进题：先收弹层，收完再开（两层同时换会开不出来）。
+                liveNext = L19NextStop(id: stationID, old: false)
+                liveStop = nil
+            }
             liveNotice = done ? nil : L19LiveNotice(text: L19LiveCopy.confirmedArrived, failed: false)
             if done {
                 if fresh, !wasDone { report(L19LiveCopy.confirmedDone, haptic: .success) }
@@ -1131,6 +1266,7 @@ final class L19Session: ObservableObject {
         let plan = L19ResumePolicy.plan(trigger)
         if plan.holdClock { clockHeld = true }
         if plan.closeStation { liveStop = nil; liveNotice = nil }
+        if plan.askToContinue || trigger == .relaunch { dropQuestion() }
         liveBusy = nil
         if L19ResumePolicy.accountChanged(from: liveAccount, to: data.l19AccountKey) {
             accountSwitched()
@@ -1163,6 +1299,7 @@ final class L19Session: ObservableObject {
     }
 
     private func accountSwitched() {
+        dropQuestion(); kitsPlayed = []
         livePlay = nil; liveStop = nil; liveNotice = nil; liveBusy = nil
         liveVersion = nil; offeredVersion = nil; ledger.reset(); clockHeld = true
         livePlayGated = true
@@ -1171,6 +1308,7 @@ final class L19Session: ObservableObject {
     }
 
     private func showClosed(_ stationID: Int) {
+        dropQuestion()
         liveStop = nil
         closedStationID = stationID
         livePlayGated = true
@@ -1263,6 +1401,7 @@ final class L19Session: ObservableObject {
     /// The copy says only what is true: saved on the server, saved on this phone (local game), or not confirmed.
     /// A failed save never traps the player: the first failure says so and stays; the next tap leaves anyway.
     func saveAndExit() async {
+        dropQuestion()
         liveStop = nil; liveNotice = nil; clockHeld = true
         guard let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope ?? L19PlayScope.from(params: routeParams) else {
             report(L19RecoveryCopy.savedLocal, haptic: .success)

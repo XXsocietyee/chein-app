@@ -1,6 +1,7 @@
 import CheinAssets
 import CheinDesign
 import SRCore
+import SRSkins
 import SRStory
 import SwiftUI
 
@@ -19,6 +20,7 @@ public struct StoryChapterGate: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 27
+    @ScaledMetric(relativeTo: .footnote) private var typeScale: CGFloat = 1
     @State private var start = Date.now
     @State private var skippedAt: Double?
     @State private var entered = false
@@ -45,7 +47,8 @@ public struct StoryChapterGate: View {
         case .survival: count = String(chapter.number).count
         case .cyber: count = StoryGateDots.digits(chapter.number).count
         }
-        return StoryGateTimeline(look: skin.look, chapterIndex: index, glyphs: count)
+        return StoryGateTimeline(look: skin.look, chapterIndex: index, glyphs: count,
+                                 writing: skin.look == .survival ? StoryGateDigits.of(chapter.number).writing : nil)
     }
     /// 三角锥停下来以后还在慢慢晃，其余画完就不再刷新。
     private var still: Bool { reduceMotion || (settled && skin.look != .stardust) }
@@ -59,7 +62,7 @@ public struct StoryChapterGate: View {
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottom)
         }
-        .background { StoryFrontBackdrop().ignoresSafeArea() }
+        .background { SkinBackdrop(skin: skin.base, reducedMotion: reduceMotion, place: BackdropPlace(chapter: index)) }
         .contentShape(Rectangle())
         .onTapGesture { if !captioned { skip() } }  // 验收放行 S16：点一下跳过过场，过场自己会走完
         .opacity(leaving ? 0 : entered ? 1 : 0)
@@ -75,7 +78,7 @@ public struct StoryChapterGate: View {
     private func begin() {
         start = .now
         if reduceMotion { entered = true; captioned = true; settled = true } else {
-            withAnimation(.easeInOut(duration: StoryGateTimeline.enter)) { entered = true }
+            withAnimation(StoryGateTimeline.ease.animation(StoryGateTimeline.enter)) { entered = true }
         }
     }
 
@@ -109,7 +112,7 @@ public struct StoryChapterGate: View {
 
     private func open() {
         guard !leaving else { return }
-        withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : StoryGateTimeline.leave)) { leaving = true }
+        withAnimation(StoryGateTimeline.ease.animation(reduceMotion ? 0.2 : StoryGateTimeline.leave)) { leaving = true }
         onOpen()
     }
 
@@ -130,7 +133,8 @@ public struct StoryChapterGate: View {
     private func art(_ layout: StoryGateLayout, insets: EdgeInsets) -> some View {
         let line = timeline
         let brush = StoryGateArt(line: line, layout: layout, skin: skin, number: chapter.number, index: index, glyphs: glyphs,
-                                 seal: StoryGateBrush.sealText(topic: topicTitle, chapter: chapter.name), faces: faces, dust: reduceMotion ? nil : dust)
+                                 seal: StoryGateBrush.sealText(topic: topicTitle, chapter: chapter.name), faces: faces,
+                                 digits: skin.look == .survival ? StoryGateDigits.of(chapter.number) : nil, dust: reduceMotion ? nil : dust)
         return TimelineView(.animation(minimumInterval: nil, paused: still)) { frame in
             let elapsed = max(0, frame.date.timeIntervalSince(start))
             let time = line.clock(elapsed: elapsed, skipped: reduceMotion || skippedAt != nil || settled)
@@ -145,21 +149,22 @@ public struct StoryChapterGate: View {
     }
 
     private func caption(_ layout: StoryGateLayout) -> some View {
-        VStack(spacing: 24) {
+        VStack(spacing: summary.isEmpty ? 12 : 27) {
             GeometryReader { room in
                 ScrollView {
                     VStack(spacing: 0) {
                         item(0) {
                             Text(StoryFrontText.gateKicker(chapter.number, stops: stopCount).text(lang))
                                 .font(.chein(.caption, weight: .semibold))
-                                .tracking(2.8)
-                                .foregroundStyle(skin.inkSoft)
+                                .tracking(2.88)
+                                .foregroundStyle(soft)
                         }
                         if !StoryFrontText.clean(chapter.name).isEmpty {
                             item(1) {
                                 Text(chapter.name)
                                     .font(skin.title(titleSize, weight: .bold))
-                                    .foregroundStyle(skin.ink)
+                                    .tracking(skin.look == .cyber ? 0.27 : 0)
+                                    .foregroundStyle(skin.look == .survival ? StoryPaint.light : skin.ink)
                                     .accessibilityAddTraits(.isHeader)
                                     .padding(.top, 14)
                             }
@@ -167,13 +172,15 @@ public struct StoryChapterGate: View {
                         if !summary.isEmpty {
                             item(2) {
                                 Text(summary)
-                                    .font(.chein(.footnote))
-                                    .lineSpacing(5)
-                                    .foregroundStyle(skin.inkSoft)
-                                    .padding(.top, 10)
+                                    .font(skin.title(13.5 * typeScale, weight: .regular))
+                                    .lineSpacing(6.8)
+                                    .foregroundStyle(soft)
+                                    .frame(maxWidth: typeSize.isAccessibilitySize ? nil : 300)
+                                    .padding(.top, 15)
                             }
                         }
                     }
+                    .shadow(color: StoryPaint.dark.opacity(shade), radius: 8, y: 1)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: .bottom)
@@ -192,9 +199,24 @@ public struct StoryChapterGate: View {
         .allowsHitTesting(captioned)
     }
 
+    /// 末世的字在暗的雾上，一律白字；其余用主题的次要色。
+    private var soft: Color { skin.look == .survival ? StoryPaint.light.opacity(0.8) : skin.mute }
+
+    /// 字后面的影子，纸本没有。
+    private var shade: Double {
+        switch skin.look {
+        case .stardust: skin.isLight ? 0 : 0.35
+        case .paper: 0
+        case .survival: 0.55
+        case .cyber: 0.6
+        }
+    }
+
     private func item(_ order: Int, @ViewBuilder content: () -> some View) -> some View {
         content()
             .opacity(captioned ? 1 : 0)
+            .animation(reduceMotion ? nil : StoryGateTimeline.ease.animation(StoryGateTimeline.captionLength)
+                .delay(StoryGateTimeline.captionDelays[order]), value: captioned)
             .offset(y: captioned ? 0 : 14)
             .animation(reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: StoryGateTimeline.captionLength)
                 .delay(StoryGateTimeline.captionDelays[order]), value: captioned)
@@ -211,17 +233,18 @@ struct StoryGateArt {
     let line: StoryGateTimeline, layout: StoryGateLayout, skin: StorySkin
     let number: Int, index: Int, glyphs: [String], seal: [String]
     let faces: [Int: CGImage]
+    let digits: StoryGateDigits?
     let dust: StoryGateDustBox?
 
     func draw(_ context: inout GraphicsContext, size: CGSize, top: CGFloat, time: Double, elapsed: Double, sway: Double) {
-        let stage = CGRect(x: (size.width - layout.stageWidth) / 2, y: top + layout.stageTop, width: layout.stageWidth, height: layout.stageHeight)
+        let stage = CGRect(x: (size.width - layout.stageWidth) / 2, y: top + layout.stageTop + layout.lift(line.look), width: layout.stageWidth, height: layout.stageHeight)
         switch line.look {
         case .stardust:
             specks(context, size, stage, elapsed)
             pyramid(context, stage, time, sway)
         case .paper: brush(context, stage, time)
         case .survival: fog(context, size, stage, time)
-        case .cyber: dots(context, stage, time)
+        case .cyber: dots(context, size, stage, time)
         }
     }
 
@@ -277,7 +300,14 @@ struct StoryGateArt {
 
     // MARK: 城市
 
-    private func dots(_ context: GraphicsContext, _ stage: CGRect, _ time: Double) {
+    private func dots(_ context: GraphicsContext, _ size: CGSize, _ stage: CGRect, _ time: Double) {
+        // 街上先压一层，中间深、四边浅，点阵才看得清（.gate__scrim）。
+        var scrim = context
+        let wide = size.width * 1.2, flat = size.height * 0.7 / max(1, wide)
+        scrim.translateBy(x: size.width / 2, y: size.height * 0.45)
+        scrim.scaleBy(x: 1, y: flat)
+        scrim.fill(Path(CGRect(x: -size.width / 2, y: -size.height * 0.45 / flat, width: size.width, height: size.height / flat)),
+                   with: .radialGradient(Gradient(colors: [StoryPaint.dark.opacity(0.55), StoryPaint.dark.opacity(0.25)]), center: .zero, startRadius: 0, endRadius: wide))
         let board = StoryGateDots(number: number, width: stage.width, height: stage.height)
         var context = context
         context.translateBy(x: stage.minX, y: stage.minY)
@@ -349,28 +379,26 @@ struct StoryGateArt {
     // MARK: 末世
 
     private func fog(_ context: GraphicsContext, _ size: CGSize, _ stage: CGRect, _ time: Double) {
-        let wiped = line.beats[0].progress(time), whole = Path(CGRect(origin: .zero, size: size)), digits = Double(String(number).count)
+        let wiped = line.beats[0].progress(time), whole = Path(CGRect(origin: .zero, size: size))
+        context.fill(whole, with: .color(StoryPaint.dark.opacity(0.4)))
         var veil = context
         veil.opacity = StoryGateFog.opacity(clear: line.beats[1].progress(time))
-        veil.fill(whole, with: .color(skin.ground.opacity(0.9)))
-        veil.fill(whole, with: .linearGradient(Gradient(colors: [skin.inkSoft.opacity(0.2), skin.inkSoft.opacity(0.04)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-        if wiped > 0 {
-            let font = Font.system(size: min(230, stage.height * 0.8, stage.width / digits * 1.5), weight: .bold)  // 验收放行 S10：画在雾气上的章号，跟画面一起大小，旁白念标题
-            let figure = veil.resolve(Text(String(number)).font(font).foregroundStyle(skin.ink.opacity(0.92)))
-            let area = figure.measure(in: size), origin = CGPoint(x: stage.midX - area.width / 2, y: stage.midY - area.height / 2)
-            var finger = veil
-            if wiped < 1 {
-                var trail = Path()
-                for spot in StoryGateFog.wiped(width: area.width, height: area.height, progress: wiped) {
-                    trail.addPath(circle(origin.x + spot.x, origin.y + spot.y, StoryGateFog.radius))
-                }
-                finger.clip(to: trail)
+        // 这种天自己的颜色，不是磨砂玻璃。
+        let sky = (SkinScene.weather(skin.base)?.sky ?? [skin.base.ground]).map { Color($0).opacity(0.9) }
+        veil.fill(whole, with: .linearGradient(Gradient(colors: sky), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+        if wiped > 0, let digits, digits.height > 0 {
+            let brush = StoryGateFog.radius, tall = Double(stage.height) / (digits.height + brush * 2), wide = Double(stage.width) / (digits.width + brush * 2)
+            let k: Double = min(1, tall, wide)
+            let left = Double(stage.midX) - digits.width * k / 2, up = Double(stage.midY) - digits.height * k / 2
+            var trail = Path()
+            for spot in digits.strokes.prefix(Int((Double(digits.strokes.count) * wiped).rounded(.up))) {
+                trail.addPath(circle(left + spot.x * k, up + spot.y * k, brush * k))
             }
-            finger.draw(figure, in: CGRect(origin: origin, size: area))
+            veil.fill(trail, with: .color(StoryPaint.light.opacity(0.9)))
         }
         // 字下面压一层静的底，雨不搅字。
         context.fill(Path(CGRect(x: 0, y: size.height * 0.48, width: size.width, height: size.height * 0.52)),
-                     with: .linearGradient(Gradient(colors: [skin.ground.opacity(0), skin.ground.opacity(0.6)]), startPoint: CGPoint(x: 0, y: size.height * 0.48), endPoint: CGPoint(x: 0, y: size.height)))
+                     with: .linearGradient(Gradient(colors: [StoryPaint.dark.opacity(0), StoryPaint.dark.opacity(0.5)]), startPoint: CGPoint(x: 0, y: size.height * 0.48), endPoint: CGPoint(x: 0, y: size.height)))
     }
 
     private func circle(_ x: Double, _ y: Double, _ radius: Double) -> Path {
