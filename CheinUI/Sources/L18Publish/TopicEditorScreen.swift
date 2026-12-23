@@ -212,7 +212,8 @@ struct TopicEditorScreen: View {
             // 创建玩法: template-editor hands back a template the server saved; it goes onto the stop being edited.
             .environment(\.l18TemplateCreated, { made in adoptCreatedTemplate(templateID: made.id, title: made.title) })
             .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
-                ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
+                ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show,
+                              name: form.name.isEmpty ? c("未命名主题", "Untitled topic") : show(form.name)) : nil)
     }
 
     /// What the page shows in its present state.

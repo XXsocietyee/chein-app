@@ -158,7 +158,17 @@ public struct L18PublishScreen: View {
                 TopicEditorScreen(mode: .publish, state: state, initialName: params["name"] ?? "", initialColor: params["color"] ?? "", initialDesc: params["desc"] ?? "")
             }
         case "project-edit":
-            TopicEditorScreen(mode: .edit, state: state)
+            if CheinData.resolve(L18PublishData.self) != nil {
+                // Live (an L18 push; other lanes open the app's own project page): the route named by the push,
+                // never the sample route; without an id, no editor opens.
+                if let topicID = L18PublishScreen.editTopicID(params) {
+                    TopicEditorScreen(mode: .edit, state: state, topicID: topicID)
+                } else {
+                    L18ProjectEditMissing()
+                }
+            } else {
+                TopicEditorScreen(mode: .edit, state: state)
+            }
         case "publish-map":
             PublishMapScreen(state: state)
         case "topic-pricing":
@@ -197,5 +207,37 @@ public struct L18PublishScreen: View {
         default:
             CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }
+    }
+}
+
+extension L18PublishScreen {
+    /// The route `project-edit` opens with live data: `topicId`, a numeric `id`, or a 我的项目 lane id
+    /// (`live-topic-12`). Nil for anything else.
+    static func editTopicID(_ params: [String: String]) -> Int? {
+        if let id = L18TopicSend.topicID(params) { return id }
+        guard params["clubId"] == nil, let raw = params["id"], raw.hasPrefix("live-topic-") else { return nil }
+        let digits: String = String(raw.dropFirst("live-topic-".count))
+        guard let value = Int(digits), value > 0 else { return nil }
+        return value
+    }
+}
+
+/// `project-edit` with live data and no route id: nothing to edit, so no sample route; a way back only.
+private struct L18ProjectEditMissing: View {
+    @Environment(\.l18PopAction) private var popAction
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            L18Cuv(
+                icon: "exclamationmark.triangle",
+                title: CheinCopy(zh: "无法打开这份主题", en: "Can’t open this topic"),
+                button: L18Copy.back
+            ) {
+                l18Leave(popAction, dismiss)
+            }
+        }
+        .cheinGround(.content)
+        .accessibilityIdentifier("project-edit")
     }
 }

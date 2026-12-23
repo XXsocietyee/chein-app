@@ -8,6 +8,8 @@ struct L18MapDraft {
     @Binding var selection: Int
     let title: @MainActor (TopicEditorScreen.Chapter, Int) -> CheinCopy
     let copy: @MainActor (String) -> CheinCopy
+    /// The route's own name, as the editor has it when the map opens.
+    let name: CheinCopy
 }
 
 private enum L18MapDraftKey: EnvironmentKey {
@@ -248,7 +250,10 @@ struct PublishMapScreen: View {
                         }
                     }
                     dropTick += 1
-                    report(CheinCopy(zh: "已移动节点位置", en: "Stop moved"))
+                    // The pin's point is not part of what the route sends: with live data nothing claims it was kept.
+                    if CheinData.resolve(L18PublishData.self) == nil {
+                        report(CheinCopy(zh: "已移动节点位置", en: "Stop moved"))
+                    }
                 } else {
                     select(index)
                 }
@@ -286,7 +291,8 @@ struct PublishMapScreen: View {
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s - 2))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        L18Label(copy: CheinCopy(zh: "城市线索路线", en: "City clue route"), style: .body, weight: .semibold)
+                        // The editor's route name; the sample route's name only without a draft (CheinHost catalogue).
+                        L18Label(copy: draft?.name ?? CheinCopy(zh: "城市线索路线", en: "City clue route"), style: .body, weight: .semibold)
                         L18Label(
                             copy: CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站", en: "\(chapters.count) chapters · \(shown.count) stops"),
                             style: .subhead,
