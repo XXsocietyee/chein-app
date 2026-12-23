@@ -138,8 +138,8 @@ public struct StoryPageView: View {
         .onDisappear { save(); edge.releaseAll(); pacer.reset(); away = nil; returning?.cancel() }
         .onChange(of: covered, initial: true) { _, now in
             model.isCovered = now
-            // 题关上了：没做完，卡回来，还能再点开。
-            if !now, pacer.telling == nil { away = nil }
+            // 题关上了：没做完，卡回来，还能再点开；下一站的话重新算。话还没说完时（看大图）不动它。
+            if !now, pacer.telling == nil { away = nil; pacer.reset() }
         }
         .onChange(of: page.paused) { _, now in if !now { pacer.reset() } }
         .onChange(of: scene) { _, now in if now != .active { save() } }
@@ -407,7 +407,7 @@ public struct StoryPageView: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     let delay = fresh[row.id]
                     view(row, layout, target)
-                        .environment(\.storyTextPace, row.id == opening ? .opening : .reading)
+                        .environment(\.storyTextPace, row.id == opening ? .opening : raised ? .hold : .reading)
                         .storyCue(active: target == .readOn && !model.begun && row.id == rows.first?.id, kind: .scroll)
                         .modifier(StoryArrive(y: delay == nil ? 0 : 14, opacity: delay == nil ? 1 : 0, motion: .easeOut(duration: 0.52).delay(delay ?? 0)))
                         .modifier(StoryPageRest(raised: raised && row.id != opening, index: index))

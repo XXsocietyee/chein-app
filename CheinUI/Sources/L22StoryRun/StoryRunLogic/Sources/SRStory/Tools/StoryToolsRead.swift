@@ -43,7 +43,8 @@ public struct StoryThemeBag: Equatable, Sendable {
 /// 背包里的一件。
 public struct StoryThing: Identifiable, Equatable, Sendable {
     public enum Source: Hashable, Sendable {
-        case run(stop: Int)
+        /// `asked`：问话送的那件。同一站可能两件都有，要分开认。
+        case run(stop: Int, asked: Bool = false)
         case theme(String)
     }
     public enum Effect: Equatable, Sendable {
@@ -166,9 +167,9 @@ public enum StoryToolsAct: Equatable, Sendable {
     /// 掷骰局的东西走 `POST item`；主题自己的走原来的背包接口。
     public var run: RunAct? {
         switch self {
-        case .use(.run(let stop)): .item(stop: stop, .use)
-        case .drop(.run(let stop)): .item(stop: stop, .drop)
-        case .take(.run(let stop)): .item(stop: stop, .take)
+        case .use(.run(let stop, let asked)): .item(stop: stop, .use, asked: asked)
+        case .drop(.run(let stop, let asked)): .item(stop: stop, .drop, asked: asked)
+        case .take(.run(let stop, let asked)): .item(stop: stop, .take, asked: asked)
         default: nil
         }
     }

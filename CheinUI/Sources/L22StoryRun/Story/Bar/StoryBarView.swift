@@ -26,6 +26,7 @@ public struct StoryBarView: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
+    @Environment(\.storyBagLanded) private var landed
     @State private var asking = false
     @State private var left = false
 
@@ -111,6 +112,8 @@ public struct StoryBarView: View {
         .accessibilityShowsLargeContentViewer { SwiftUI.Label(title.isEmpty ? menuName : title, systemImage: "ellipsis") }
         #endif
         .accessibilityIdentifier("story.bar.menu")
+        .background { GeometryReader { Color.clear.preference(key: StoryBagSpotKey.self, value: $0.frame(in: .global)) } }
+        .storyBagBump(landed)
     }
 
     private var menuName: String { CheinCopy(zh: "菜单", en: "Menu").text(lang) }

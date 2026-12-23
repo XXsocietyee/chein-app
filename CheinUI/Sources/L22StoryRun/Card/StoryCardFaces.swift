@@ -18,7 +18,7 @@ public struct StoryCardExtras {
     public var map: Image?, chapters: [String], photos: [Image]
     /// 背面最下面那一行印刷的话：支线里没写过话、也没拍过照片时才用。
     public var note: String?
-    /// 宠物的图；nil 时去 CheinAssets 找，再没有就写名字。
+    /// 宠物的图；nil 时用公用的静止图，没下来之前写名字。
     public var petPicture: Image?
 
     public init(heading: String? = nil, cover: Image? = nil, place: String? = nil, date: String? = nil, serial: String? = nil,
@@ -311,7 +311,7 @@ private struct StoryCardPet: View {
 
     var body: some View {
         Group {
-            if let shown { shown.resizable().scaledToFit() } else {
+            if let picture { picture.resizable().scaledToFit() } else {
                 Text(verbatim: pet.name)
                     .font(StoryCardFont.hand(skin, 22)).lineLimit(1).minimumScaleFactor(0.5)
                     .foregroundStyle(skin.accent)
@@ -321,12 +321,4 @@ private struct StoryCardPet: View {
         .frame(width: 64, height: 64, alignment: .bottom)
     }
 
-    private var shown: Image? {
-        if let picture { return picture }
-        #if canImport(UIKit)
-        return CheinAssets.uiImage("story-run/pet/\(pet.rawValue).png").map { Image(uiImage: $0) }
-        #else
-        return nil
-        #endif
-    }
 }

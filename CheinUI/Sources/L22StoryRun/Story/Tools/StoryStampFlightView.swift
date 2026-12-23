@@ -4,7 +4,7 @@ import SwiftUI
 
 public extension View {
     /// 走完一站，那一枚从屏幕中间落下，再缩进背包。盖在故事页上，每读回一份就和上一份比。
-    /// `bag`：背包按钮（App 里是右上角的菜单）的中心，用这个视图自己的坐标；不给就飞向右上角顶栏那一排。
+    /// `bag`：背包按钮（App 里是右上角的菜单）的中心，用这个视图自己的坐标；不给就飞向顶栏的菜单按钮。
     /// `onLanded`：落进去了。主机拿它让背包按钮弹一下，见 `storyBagBump`。
     func storyStampFlights(_ read: StoryToolsRead?, paused: Bool = false, bag: CGPoint? = nil, onLanded: @escaping () -> Void = {}) -> some View {
         modifier(StoryStampFlights(read: read, paused: paused, bag: bag, onLanded: onLanded))
@@ -25,16 +25,37 @@ private struct StoryBagBump: ViewModifier {
     }
 }
 
+private struct StoryBagLandedKey: EnvironmentKey { static let defaultValue = 0 }
+extension EnvironmentValues {
+    /// 飞进背包几件了。菜单按钮看它弹一下。
+    var storyBagLanded: Int {
+        get { self[StoryBagLandedKey.self] }
+        set { self[StoryBagLandedKey.self] = newValue }
+    }
+}
+
+/// 背包收在菜单里，所以飞向菜单按钮。
+struct StoryBagSpotKey: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = value ?? nextValue() }
+}
+
 private struct StoryStampFlights: ViewModifier {
     let read: StoryToolsRead?, paused: Bool, bag: CGPoint?, onLanded: () -> Void
     @State private var gains = StoryStampGains()
+    @State private var landed = 0
+    /// 菜单按钮在屏幕上的框，它自己报上来的。
+    @State private var spot: CGRect?
     func body(content: Content) -> some View {
         content
+            .environment(\.storyBagLanded, landed)
+            .onPreferenceChange(StoryBagSpotKey.self) { spot = $0 }
             .overlay {
                 if !paused, let stamp = gains.showing {
                     GeometryReader { geo in
-                        let to = bag ?? CGPoint(x: geo.size.width - 38, y: 26)
-                        StoryStampFlightView(stamp: stamp, topic: read?.topic ?? "", dx: to.x - geo.size.width / 2, dy: to.y - geo.size.height / 2) { gains.next(); onLanded() }
+                        let corner = geo.frame(in: .global).origin
+                        let to = bag ?? spot.map { CGPoint(x: $0.midX - corner.x, y: $0.midY - corner.y) } ?? CGPoint(x: geo.size.width - 38, y: 26)
+                        StoryStampFlightView(stamp: stamp, topic: read?.topic ?? "", dx: to.x - geo.size.width / 2, dy: to.y - geo.size.height / 2) { gains.next(); landed += 1; onLanded() }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .id(stamp.id)
