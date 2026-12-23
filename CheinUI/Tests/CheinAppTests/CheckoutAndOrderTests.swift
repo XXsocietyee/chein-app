@@ -68,7 +68,7 @@ import CheinDesign
     #expect(hop.params["id"] == ticket.orderID)
     session.adopt(page: hop.id, params: hop.params)
     #expect(session.orderID == ticket.orderID)
-    #expect(session.order().id == ticket.orderID)
+    #expect(session.order()?.id == ticket.orderID)
 }
 
 @MainActor @Test func undoingARefundedOrderDeletionCannotRestoreItsEntryCode() throws {
@@ -145,7 +145,7 @@ import CheinDesign
 
 @MainActor @Test func transitionsDoNotExposeOldCodes() throws {
     let session = L13Session()
-    let active = try #require(session.tickets.first { !$0.completed && !$0.locked && session.order(id: $0.orderID).status == .notStarted })
+    let active = try #require(session.tickets.first { !$0.completed && !$0.locked && session.order(id: $0.orderID)?.status == .notStarted })
     let id = active.id
     #expect(session.codeBlockReason(for: id) == nil)
     for state: L13OrderStatus in [.completed, .pendingPayment, .cancelled, .refunding, .refunded] {
