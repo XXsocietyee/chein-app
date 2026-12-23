@@ -383,12 +383,13 @@ enum L03Entry: Equatable {
     /// `walk`: the app registered `L03RoamWalkData` and `L03WalkSwitch.useAppRecorder` is off: the walk itself
     /// (`roam-session`) is native too, on the app's `RoamLiveSessionController`. Otherwise it still opens the
     /// app's old walk recorder screen (the rollback path).
-    static func resolve(_ id: String, hosted: Bool, live: Bool = false, walk: Bool = false) -> Self {
+    /// `poi`: the app registered `L03PlaceDetailData`: poi-detail reads the node from its `id` param.
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false, walk: Bool = false, poi: Bool = false) -> Self {
         guard hosted else { return .local }
         switch id {
         case "roam-map", "roam-start", "official-routes": return live ? .local : .session(id)
         case "roam-session": return walk ? .local : .session("roam-start")
-        case "poi-detail": return .missingPOI
+        case "poi-detail": return poi ? .local : .missingPOI
         case "official-route": return live ? .local : .missingRoute
         default: return .local
         }
@@ -438,7 +439,7 @@ struct L03Root: View {
 
     @ViewBuilder
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
-        switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil, walk: L03WalkWire.native) {
+        switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil, walk: L03WalkWire.native, poi: L03PlaceDetailWire.data != nil) {
         case .local:
             CheinNavigationRoot {
                 L03Page(pageID: id, state: state, params: params, isRoot: root)
@@ -539,7 +540,14 @@ struct L03Page: View {
             }
         case "roam-map": RoamMapPage(state: state, isRoot: isRoot)
         case "roam-nearby": RoamNearbyPage(state: state, isRoot: isRoot)
-        case "poi-detail": POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
+        case "poi-detail":
+            if let data = L03PlaceDetailWire.data {
+                POIDetailLivePage(data: data, poiParam: L03PlaceDetailWire.param(params), isRoot: isRoot)
+            } else if CheinData.samplesAllowed {
+                POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
+            } else {
+                POIDetailMissingPage(isRoot: isRoot)
+            }
         case "official-routes": OfficialRoutesPage(state: state, isRoot: isRoot)
         case "official-route": OfficialRoutePage(state: state, isRoot: isRoot, routeParam: params["id"])
         case "place-card": PlaceCardHostPage(state: state, params: params)
@@ -1129,9 +1137,13 @@ struct L03SpotSheet: View {
                         leave()
                         chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                     }
-                    CheinButton(L03Text.code.text(lang), kind: .secondary) {
-                        leave()
-                        chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
+                    // std-roam-1223: the app has no live code factory for citynode-code (hosted it always shows
+                    // missing-param), so the entry is hidden outside previews and the review host.
+                    if CheinData.samplesAllowed {
+                        CheinButton(L03Text.code.text(lang), kind: .secondary) {
+                            leave()
+                            chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
+                        }
                     }
                 }
             } else {

@@ -710,10 +710,13 @@ struct RoamMapPage: View {
                     cover = nil
                     chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                 }
-                CheinButton(L03Text.code.text(lang), kind: .secondary) {
-                    sheet = nil
-                    cover = nil
-                    chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
+                // std-roam-1223: no live code factory for citynode-code in the app; hidden outside previews / review host.
+                if CheinData.samplesAllowed {
+                    CheinButton(L03Text.code.text(lang), kind: .secondary) {
+                        sheet = nil
+                        cover = nil
+                        chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
+                    }
                 }
             }
         }

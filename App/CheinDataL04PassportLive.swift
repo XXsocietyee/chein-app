@@ -528,6 +528,92 @@ import L04Passport
     static func register(_ session: AppSession) {
         CheinData.register(L04PassportData.self, L04PassportLive(session: session) as L04PassportData)
         CheinData.register(RecordShareData.self, RecordShareLive(session: session) as RecordShareData)
+        // roam-record (std-roam-1223): the native record page reads the same facts as RoamPassportRecordView /
+        // RoamHistoryDetailView did.
+        CheinData.register(L04RecordData.self, L04RecordLive { [weak session] id in
+            await L04RecordLiveRead.read(session: session, id: id)
+        } as L04RecordData)
+    }
+}
+
+// MARK: - roam-record (std-roam-1223)
+
+/// `server:<sessionId>`: the server record (`api/roam/passport/record`) plus this phone's record of the same walk
+/// (places, medals, photos, share). A device timestamp: this phone's walk history. Same reads as the old screens.
+@MainActor enum L04RecordLiveRead {
+    static func read(session: AppSession?, id: String) async -> L04RecordRead {
+        guard let session else { return .failed }
+        guard session.account != nil else { return .signedOut }
+        let local: [RoamHistoryRecord] = (try? session.roamExperienceReader.history()) ?? []
+        if id.hasPrefix("server:") {
+            let sessionID = String(id.dropFirst("server:".count))
+            guard RoamPassportHistoryContract.isSessionID(sessionID) else { return .notFound }
+            let reader: RoamPassportHistoryReader = session.roamPassportHistoryReader
+            guard reader.isConfigured else { return .failed }
+            do {
+                let fact: RoamPassportHistoryFact = try await reader.record(sessionID: sessionID)
+                let match: RoamHistoryRecord? = local.first { $0.ts > 0 && $0.serverSessionID.map(String.init) == sessionID }
+                return .loaded(server(id: id, fact: fact, local: match))
+            } catch {
+                if error as? APIError == .httpStatus(404) || error as? APIError == .businessCode(404) { return .notFound }
+                if error as? APIError == .unauthorized { return .signedOut }
+                return .failed
+            }
+        }
+        guard let ts = Int64(id), ts > 0, let record = local.first(where: { $0.ts == ts }) else { return .notFound }
+        return .loaded(device(id: id, record: record))
+    }
+
+    private static func medals(_ record: RoamHistoryRecord?) -> [String] {
+        [record?.medal, record?.shopMedalName].compactMap { $0 }.filter { !$0.isEmpty }
+    }
+
+    private static func places(_ record: RoamHistoryRecord?) -> [L04LiveRecordPlace] {
+        (record?.pois ?? []).filter { !$0.isDemoEntry }.map { place in
+            L04LiveRecordPlace(name: place.name, poiID: place.id.flatMap { $0 > 0 ? String($0) : nil })
+        }
+    }
+
+    private static func points(_ track: [RoamHistoryPoint]) -> [RecordSharePoint] {
+        track.map { RecordSharePoint(lat: $0.lat, lng: $0.lng) }
+    }
+
+    static func server(id: String, fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRecord {
+        let started: Int64 = fact.startedAt.flatMap { $0 > 0 ? $0 : nil } ?? fact.timestamp
+        let track: [RoamHistoryPoint] = (local?.track.count ?? 0) >= 2 ? (local?.track ?? []) : fact.track
+        return L04LiveRecord(
+            id: id,
+            shareRunID: local.map { String($0.ts) },
+            zone: local?.meaningfulZone,
+            startedAtMs: started,
+            kilometers: fact.distanceKM,
+            seconds: fact.durationSeconds.map { Int(clamping: max(0, $0)) },
+            explorePct: local?.explorePct,
+            shops: fact.shops.map { Int(clamping: max(0, $0)) },
+            arrived: local?.footprintCount,
+            stamps: local?.photos.count,
+            places: places(local),
+            medals: medals(local),
+            track: points(track)
+        )
+    }
+
+    static func device(id: String, record: RoamHistoryRecord) -> L04LiveRecord {
+        L04LiveRecord(
+            id: id,
+            shareRunID: String(record.ts),
+            zone: record.meaningfulZone,
+            startedAtMs: record.ts,
+            kilometers: record.distance,
+            seconds: record.durSec,
+            explorePct: record.explorePct,
+            shops: record.shops,
+            arrived: record.footprintCount,
+            stamps: record.photos.count,
+            places: places(record),
+            medals: medals(record),
+            track: points(record.track)
+        )
     }
 }
 

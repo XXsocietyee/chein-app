@@ -50,6 +50,9 @@ enum L04PassportContract {
         #expect(L04Entry.resolve(id, hosted: true) == .local)
     }
     #expect(L04Entry.resolve("roam-record", hosted: true) == .missingRecord)
+    // std-roam-1223: with the record read registered, a 漫游记录 row opens the native record page of the HTML.
+    #expect(L04Entry.resolve("roam-record", hosted: true, record: true) == .local)
+    #expect(L04Entry.resolve("official-detail", hosted: true, record: true) == .officialEvent)
     // QA-259: the 官方活动 tile is the live official event, not the checkout lane's unavailable page.
     #expect(L04Entry.resolve("official-detail", hosted: true) == .officialEvent)
     #expect(L04Entry.recordPath("server:9001") == "roam-record/server:9001")
@@ -57,6 +60,39 @@ enum L04PassportContract {
     for id in L04PassportContract.ids {
         #expect(L04Entry.resolve(id, hosted: false) == .local)
     }
+}
+
+/// roam-record names a walk by `server:<sessionId>` or a device timestamp; anything else is never read.
+@Test func recordIDsAreServerSessionsOrTimestamps() {
+    #expect(L04RecordWire.isRecordID("server:9001"))
+    #expect(L04RecordWire.isRecordID("1700000000000"))
+    #expect(L04RecordWire.isRecordID("server:") == false)
+    #expect(L04RecordWire.isRecordID("server:9a") == false)
+    #expect(L04RecordWire.isRecordID("s1") == false)
+    #expect(L04RecordWire.isRecordID("0") == false)
+    #expect(L04RecordWire.isRecordID("-5") == false)
+}
+
+/// A figure the read did not send shows 「—」, never a made-up value.
+@Test func recordFiguresWithoutAValueShowADash() {
+    #expect(L04RecordWire.clock(nil) == "—")
+    #expect(L04RecordWire.clock(3_900) == "1:05")
+    #expect(L04RecordWire.kilometers(nil) == "—")
+    #expect(L04RecordWire.kilometers(3.24) == "3.2")
+    #expect(L04RecordWire.count(nil) == "—")
+    #expect(L04RecordWire.count(4) == "4")
+}
+
+@MainActor @Test func recordLiveReadsOnlyRealIDs() async {
+    var asked: [String] = []
+    let live = L04RecordLive { id in
+        asked.append(id)
+        return .notFound
+    }
+    #expect(await live.l04Record(id: "s1") == .notFound)
+    #expect(asked.isEmpty)
+    _ = await live.l04Record(id: "server:12")
+    #expect(asked == ["server:12"])
 }
 
 // MARK: O3 · my runs after playing — dedupe and month boundaries (漫游记录, 月度回顾)

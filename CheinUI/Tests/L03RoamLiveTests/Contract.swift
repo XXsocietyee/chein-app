@@ -43,9 +43,46 @@ enum L03RoamLiveContract {
     }
     #expect(L03Entry.resolve("roam-session", hosted: true, live: true) == .session("roam-start"))
     #expect(L03Entry.resolve("poi-detail", hosted: true, live: true) == .missingPOI)
+    // std-roam-1223: with the node read registered, poi-detail is the native page reading the place from its id.
+    #expect(L03Entry.resolve("poi-detail", hosted: true, poi: true) == .local)
+    #expect(L03Entry.resolve("poi-detail", hosted: true, live: true, poi: true) == .local)
     // Live walk registered (and the rollback switch off): the walk is native too.
     #expect(L03Entry.resolve("roam-session", hosted: true, live: true, walk: true) == .local)
     #expect(L03Entry.resolve("roam-session", hosted: false, live: true, walk: true) == .local)
+}
+
+/// poi-detail takes the node id from `id` (or the mini-program's `poiId`); a non-numeric id is not a node.
+@Test func poiDetailReadsTheNodeFromItsParam() {
+    #expect(L03PlaceDetailWire.param(["id": "42"]) == "42")
+    #expect(L03PlaceDetailWire.param(["poiId": "7"]) == "7")
+    #expect(L03PlaceDetailWire.param(["id": "", "poiId": "7"]) == "7")
+    #expect(L03PlaceDetailWire.param([:]) == nil)
+    #expect(L03PlaceDetailWire.poiID("42") == 42)
+    #expect(L03PlaceDetailWire.poiID(" 42 ") == 42)
+    #expect(L03PlaceDetailWire.poiID("p1") == nil)
+    #expect(L03PlaceDetailWire.poiID("0") == nil)
+    #expect(L03PlaceDetailWire.poiID(nil) == nil)
+}
+
+@MainActor @Test func poiDetailLiveAsksTheServerOnlyForANodeID() async {
+    var asked: [Int] = []
+    let place = L03LivePlaceDetail(
+        id: 42, name: "河畔咖啡", merchantName: " ", address: "南苏州路", description: nil, tags: ["咖啡", ""],
+        challengeTitle: nil, completed: false, pendingRedeem: false, favourited: true, rating: nil,
+        latitude: 31.2, longitude: 121.4
+    )
+    let live = L03PlaceDetailLive { id in
+        asked.append(id)
+        return id == 42 ? .loaded(place) : .notFound
+    }
+    #expect(await live.place(id: "p1") == .notFound)
+    #expect(asked.isEmpty)
+    #expect(await live.place(id: "42") == .loaded(place))
+    #expect(asked == [42])
+    // Blank values are left out, never shown as empty rows.
+    #expect(place.merchantName == nil)
+    #expect(place.tags == ["咖啡"])
+    #expect(place.located)
 }
 
 @Test func walkProjectionStaysOnTheMap() {
