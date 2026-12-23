@@ -107,6 +107,29 @@ import XCTest
         XCTAssertEqual(access.sent.count, 1)
     }
 
+    // MARK: saveCustomer
+
+    func testCustomerTwoSavesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.saveCustomer) }
+    func testCustomerRefusalCorrectedAndSaved() async throws {
+        try await assertRefusalCorrectedAndSent(.saveCustomer, .rejected(code: 403, message: "当前岗位没有客户编辑权限"))
+    }
+    func testCustomerUnclearIsReleasedOnlyWhenTheDetailShowsWhatWasSent() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.saveCustomer)
+        let identity = try XCTUnwrap(access.identity)
+        // The detail still shows the old note: no clear answer.
+        let before = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(before, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: identity))
+        var detail = ClubGovernanceFixtures.value(.customer).object ?? [:]
+        detail["tags"] = command.fields["tags"] ?? .array([])
+        detail["remark"] = command.fields["remark"] ?? .string("")
+        access.inner.overrideValue[.customer] = .object(detail)
+        let after = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(after, .applied)
+        XCTAssertFalse(restarted.isLocked(command, identity: identity))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+
     // MARK: never released
 
     func testCancelEndTopicDissolveAndTransferStayLockedAfterAnAnswer() async throws {

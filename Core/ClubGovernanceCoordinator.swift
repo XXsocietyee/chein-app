@@ -69,6 +69,8 @@ public enum ClubGovernanceSettlement: Equatable {
         .correctAttendance,
         // ClubEventNotificationServiceImpl.send: a repeated requestId returns the first campaign.
         .sendNotification,
+        // ClubCrmAppServiceImpl.saveTagRemark overwrites tags and remark; the customer detail shows them.
+        .saveCustomer,
     ]
     /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
     /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
@@ -223,6 +225,13 @@ public enum ClubGovernanceSettlement: Equatable {
             guard let row = rows.first(where: { $0["memberId"].int == command.scope.memberID }),
                   case .integer = row["correctionVersion"] else { return .unknown }
             outcome = .current(changed: row["correctionVersion"] != command.fields["expectedVersion"])
+        case .saveCustomer:
+            // The customer detail shows the tags and remark that were sent. Anything else: the lock stays.
+            guard let snapshot = try? await access.read(.customer, scope: command.scope, options: [:]),
+                  snapshot.value["summary"]["memberId"].int == command.scope.memberID,
+                  (snapshot.value["tags"].array ?? []).compactMap(\.string) == (command.fields["tags"]?.array ?? []).compactMap(\.string),
+                  (snapshot.value["remark"].string ?? "") == (command.fields["remark"]?.string ?? "") else { return .unknown }
+            outcome = .applied
         default:
             return .unknown
         }

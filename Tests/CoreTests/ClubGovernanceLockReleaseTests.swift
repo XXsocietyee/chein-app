@@ -89,7 +89,7 @@ import XCTest
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: nil)))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: nil, message: nil)))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.unknown(message: nil)))
-        XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance, .sendNotification])
+        XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance, .sendNotification, .saveCustomer])
     }
 
     func testConflictOnAnEditIsReleased() async throws {
@@ -177,7 +177,7 @@ import XCTest
     }
 
     func testOtherOperationsKeepTheirLockAfterARefusal() async throws {
-        for operation in [ClubGovernanceMutation.cancelOccurrence, .saveCustomer, .ban] {
+        for operation in [ClubGovernanceMutation.cancelOccurrence, .ban] {
             let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
             let coordinator = coordinator(access, url)
             access.writeFailure = .rejected(code: 400, message: nil)
