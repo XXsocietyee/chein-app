@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-/// 五个动手模块的样子。布局一套，材质跟主题走；规则都在 SRPetModeKit。
+/// 删字、新旧对照、拼合三个动手模块的样子，由 SRPetPlayKitView 来用。规则都在 SRPetModeKit。
 struct SRPetModeKitView: View {
     let content: SRPetModeKitContent, look: DGLook, colors: SRPetModeColors
     var variant = 0
@@ -11,10 +11,9 @@ struct SRPetModeKitView: View {
 
     var body: some View {
         switch content {
-        case .unpack(let screws, let items): SRPetModeKitUnpack(rule: .init(screws: screws), items: items, m: material, feel: feel, onSolved: onSolved)
+        case .unpack, .dial: EmptyView()   // 拆开、数一数在 SRPetPlayKitView 里画
         case .trim(let text, let keep, let need): SRPetModeKitTrim(rule: .init(text: text, keep: keep, need: need), m: material, colors: colors, isSerif: look == .paper, feel: feel, say: say, onSolved: onSolved)
         case .overlay(let before, let after): SRPetModeKitOverlay(before: before, after: after, feel: feel, onSolved: onSolved)
-        case .dial(let rows, let known, let picture): SRPetModeKitDial(rule: .init(answers: rows.map(\.answer)), rows: Array(rows.prefix(4)), known: known, picture: picture, m: material, colors: colors, feel: feel, say: say, onSolved: onSolved)
         case .join(let picture, let columns, let rows, let ratio): SRPetModeKitJoin(rule: .init(columns: columns, rows: rows, ratio: ratio), picture: picture, colors: colors, feel: feel, onSolved: onSolved)
         }
     }
@@ -51,92 +50,6 @@ private struct SRPetModePicture: ViewModifier {
 }
 
 private let kitWidth = SRPetModeKit.width
-
-// MARK: 拧
-
-private struct SRPetModeKitUnpack: View {
-    @State var rule: SRPetModeKit.Unpack
-    let items: [String], m: SRPetModeMaterial, feel: (DGFeel) -> Void, onSolved: () -> Void
-    @State private var isTouching = false
-    @State private var isStuck = false
-    @State private var demo = false
-    @State private var ticks = 0
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 14).fill(LinearGradient(colors: [Color(white: 0.05), Color(white: 0.12)], startPoint: .top, endPoint: .bottom))
-            inside
-            lid.offset(y: rule.isOpen ? -SRPetModeKit.Unpack.height * 1.25 : rule.lid).rotationEffect(.degrees(rule.isOpen ? -9 : rule.lid * 0.03)).offset(x: isStuck ? 3 : 0, y: rule.left == 0 && demo ? -9 : 0)
-        }
-        .frame(width: kitWidth, height: SRPetModeKit.Unpack.height)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged(drag).onEnded { _ in isTouching = false; rule.up() })
-        .animation(reduced ? nil : .easeInOut(duration: 0.55), value: rule.isOpen).animation(reduced ? nil : .easeInOut(duration: 0.12), value: isStuck).animation(reduced ? nil : .easeInOut(duration: 0.35), value: demo)
-        .shows($demo, busy: isTouching || rule.isOpen)
-        .accessibilityElement(children: .ignore).accessibilityLabel(rule.left > 0 ? "拧开，还有 \(rule.left) 颗" : "掀开盖子").accessibilityAddTraits(.isButton)
-        .accessibilityAction { rule.assist(); feel(.tap) }
-        .task(id: rule.isOpen) {
-            guard rule.isOpen else { return }
-            feel(.bonusLeap); try? await Task.sleep(for: .seconds(items.isEmpty ? 0.7 : 1.5))
-            if !Task.isCancelled { onSolved() }
-        }
-    }
-    private func drag(_ g: DragGesture.Value) {
-        if !isTouching {
-            isTouching = true
-            if !rule.down(g.startLocation.x, g.startLocation.y) { isStuck = true; feel(.answerWrong); Task { try? await Task.sleep(for: .milliseconds(120)); isStuck = false } }
-        }
-        let left = rule.left
-        rule.move(g.location.x, g.location.y)
-        if rule.left < left { feel(.dieSettle); return }
-        let now = Int(rule.turned.reduce(0, +) / 24)
-        if now != ticks { ticks = now; feel(.tap) }
-    }
-    private var inside: some View {
-        let shown = Array(items.prefix(7)), step = shown.count > 5 ? 34.0 : 46
-        return ZStack {
-            ForEach(shown.indices, id: \.self) { i in
-                let k = Double(i) - Double(shown.count - 1) / 2
-                Text(shown[i].map { String($0) }.joined(separator: "\n")).font(.system(size: 17, weight: .semibold)).lineSpacing(1).minimumScaleFactor(0.5).padding(.top, 12)
-                    .foregroundStyle("#33241a".tint).frame(width: 92, height: 138, alignment: .top)
-                    .background(LinearGradient(colors: ["#f7edd6".tint, "#e2cfa6".tint], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 7)).shadow(color: .black.opacity(0.45), radius: 8, y: 6)
-                    .rotationEffect(.degrees(rule.isOpen ? k * 5 : 0)).offset(x: rule.isOpen ? k * step : 0, y: rule.isOpen ? abs(k) * 6 : 60).scaleEffect(rule.isOpen ? 1 : 0.86)
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-    private var lid: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 14).fill(m.face).overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(m.ink.tint.opacity(0.26), lineWidth: 1.5).padding(.horizontal, 62).padding(.vertical, 44))
-            ForEach(rule.places.indices, id: \.self) { i in
-                let off = rule.isOff(i), isNext = i == rule.turned.indices.first { !rule.isOff($0) }
-                fastener.scaleEffect(1 + min(1, rule.turned[i] / SRPetModeKit.Unpack.loose) * 0.22)
-                    .rotationEffect(.degrees(rule.angle[i] + (demo && isNext ? 46 : 0)))
-                    .frame(width: 64, height: 64).offset(x: rule.places[i].x - 32, y: rule.places[i].y - 32 + (off ? 240 : 0)).opacity(off ? 0 : 1)
-                    .animation(reduced ? nil : .easeIn(duration: 0.5), value: off)
-            }
-        }
-    }
-    @ViewBuilder private var fastener: some View {
-        let mark = m.mark.tint, shine = LinearGradient(colors: [.white.opacity(0.85), mark, .black.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        switch m.fastener {
-        case .screw: Circle().fill(LinearGradient(colors: ["#f4e7cf".tint, "#b49a72".tint, "#2c2115".tint], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 40, height: 40).overlay(RoundedRectangle(cornerRadius: 2).fill("#1b130b".tint).frame(width: 28, height: 6)).shadow(radius: 3, y: 3)
-        case .wax: Ellipse().fill(LinearGradient(colors: ["#d9695b".tint, "#a03226".tint, "#5f1912".tint], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 50, height: 47).overlay { ZStack { Circle().strokeBorder("#3c0804".tint.opacity(0.55), lineWidth: 2); Rectangle().fill("#3c0804".tint.opacity(0.5)).frame(width: 3); Rectangle().fill("#3c0804".tint.opacity(0.5)).frame(height: 3) }.frame(width: 28, height: 28).clipShape(Circle()) }.shadow(radius: 3, y: 3)
-        case .pin: Circle().fill(LinearGradient(colors: ["#fff3d2".tint, "#d8a64c".tint, "#7a5315".tint], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 36, height: 36).overlay(Capsule().fill("#462805".tint.opacity(0.42)).frame(width: 26, height: 12)).shadow(radius: 3, y: 3)
-        case .star: Star().fill(LinearGradient(colors: [.white, "#ffe5a6".tint, "#c78b25".tint], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 44, height: 44)
-        case .gem: RoundedRectangle(cornerRadius: 9).fill(shine).frame(width: 34, height: 34).rotationEffect(.degrees(45)).shadow(radius: 3, y: 3)
-        case .led: Circle().fill("#0a0d12".tint).frame(width: 40, height: 40).overlay { ZStack { Circle().trim(from: 0, to: 0.25).stroke(mark, lineWidth: 8); Circle().trim(from: 0.5, to: 0.75).stroke(mark, lineWidth: 8) }.padding(8) }.shadow(color: mark, radius: 8)
-        }
-    }
-    private struct Star: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path()
-            p.addLines((0..<10).map { i in let a = Double(i) * .pi / 5 - .pi / 2, d = (i % 2 == 0 ? 0.5 : 0.21) * r.width; return CGPoint(x: r.midX + cos(a) * d, y: r.midY + sin(a) * d) }); p.closeSubpath()
-            return p
-        }
-    }
-}
 
 // MARK: 按
 
@@ -242,54 +155,6 @@ private struct SRPetModeKitOverlay: View {
     }
     @ViewBuilder private func picture(_ image: CGImage?, _ h: Double) -> some View {
         if let image { Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: kitWidth, height: h).clipped() } else { Rectangle().fill(.gray.opacity(0.35)).frame(width: kitWidth, height: h) }
-    }
-}
-
-// MARK: 拨
-
-private struct SRPetModeKitDial: View {
-    @State var rule: SRPetModeKit.Dial
-    let rows: [SRPetModeRow], known: String?, picture: URL?, m: SRPetModeMaterial, colors: SRPetModeColors, feel: (DGFeel) -> Void, say: (String) -> Void, onSolved: () -> Void
-    @State private var image: CGImage?
-    @State private var active: Int?
-    @State private var stuck: Int?
-    @State private var demo = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    var body: some View {
-        VStack(spacing: 14) {
-            if picture != nil { ZStack { Rectangle().fill(.gray.opacity(0.3)); if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }.frame(width: kitWidth, height: 200).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true) }
-            HStack(alignment: .bottom, spacing: 10) {
-                if let known, !known.isEmpty { column("已知") { Text(known).font(.system(size: 34, weight: .bold)).minimumScaleFactor(0.4).lineLimit(1).foregroundStyle(m.ink.tint).frame(maxWidth: .infinity).frame(height: 112).background(m.dark.tint.opacity(0.62), in: RoundedRectangle(cornerRadius: 14)) } }
-                ForEach(rows.indices, id: \.self) { i in column(rows[i].ask) { wheel(i) } }
-            }
-            SRPetModeAction(title: "打开", colors: colors, isPrimary: true) {
-                guard let i = rule.submit() else { feel(.answerRight); return }
-                stuck = i; feel(.answerWrong); say("「\(rows[i].ask)」再数一次"); Task { try? await Task.sleep(for: .milliseconds(300)); stuck = nil }
-            }
-        }
-        .frame(width: kitWidth)
-        .animation(reduced ? nil : .easeInOut(duration: 0.35), value: demo)
-        .shows($demo, busy: !rule.touched.isEmpty || active != nil).modifier(SRPetModePicture(url: picture, image: $image))
-        .task(id: rule.isSolved) { guard rule.isSolved else { return }; try? await Task.sleep(for: .seconds(0.7)); if !Task.isCancelled { onSolved() } }
-    }
-    private func column(_ title: String, @ViewBuilder _ body: () -> some View) -> some View {
-        VStack(spacing: 8) { Text(title).font(.footnote.weight(.medium)).foregroundStyle(colors.ink.color).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.6); body() }.frame(maxWidth: 110)
-    }
-    private func wheel(_ i: Int) -> some View {
-        let shift = rule.offset[i] + (demo && i == 0 ? 0.35 : 0), base = Int(shift.rounded())
-        return ZStack {
-            ForEach(-2...2, id: \.self) { k in
-                Text("\((((rule.values[i] + base + k) % 10) + 10) % 10)").font(.system(size: 38, weight: .bold).monospacedDigit()).foregroundStyle(m.ink.tint).offset(y: (Double(base + k) - shift) * 56)
-            }
-        }
-        .frame(maxWidth: .infinity).frame(height: 112).background(LinearGradient(colors: [m.dark.tint, m.light.tint, m.dark.tint], startPoint: .top, endPoint: .bottom)).clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(m.mark.tint, lineWidth: rule.isSolved ? 2 : 0)).offset(x: stuck == i ? 4 : 0).animation(reduced ? nil : .easeInOut(duration: 0.08).repeatCount(3), value: stuck).contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { g in
-            if active != i { active = i; rule.down(i, g.startLocation.y) }
-            if rule.move(g.location.y) { feel(.tap) }
-        }.onEnded { _ in active = nil; rule.up(); feel(.tap) })
-        .accessibilityElement(children: .ignore).accessibilityLabel(rows[i].ask).accessibilityValue("\(rule.values[i])")
-        .accessibilityAdjustableAction { way in rule.nudge(i, way == .increment ? 1 : -1); feel(.tap) }
     }
 }
 

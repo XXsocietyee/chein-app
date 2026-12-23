@@ -54,6 +54,8 @@ public struct SRPetModeMachine: Equatable, Sendable {
         phase = isStowed ? .stowed : .story
     }
 
+    /// 到了：站在跟前、正在玩、玩成了都算。
+    public var isArrived: Bool { phase == .arrived || phase == .playing || phase == .solved }
     public var isInside: Bool { phase != .story && phase != .stowed }
     /// 到了、有得玩、还没玩成：装上去是现在唯一要做的事。
     public var canStart: Bool { phase == .arrived && leg.playable != nil }

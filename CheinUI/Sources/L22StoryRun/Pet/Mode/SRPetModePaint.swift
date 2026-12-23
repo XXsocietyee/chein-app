@@ -51,28 +51,24 @@ import UIKit
 /// 一层台面：前面一层、后面一层各用一次。
 @MainActor struct SRPetModePaint {
     let camera: DGCamera, colors: SRPetModeColors, time: Double
-    /// 影子剪影和照片要用宠物自己的图。
-    var ghost: Image?, ghostAspect = 480.0 / 508, photos: [Image] = []
+    /// 影子剪影要用宠物自己的图。
+    var ghost: Image?, ghostAspect = 480.0 / 508
 
     func draw(_ items: [SRPetModeItem], _ context: GraphicsContext) {
-        var photo = 0
-        let shown = items.reduce(0) { if case .photo = $1.art { return $0 + 1 }; return $0 }
         for item in items.sorted(by: { $0.spot.distance > $1.spot.distance }) {
             let p = camera.project(item.spot, height: item.height), k = p.scale * item.scale
             guard item.spot.distance > 1, k.isFinite, k > 0 else { continue }
             var c = context
             c.opacity *= min(1, max(0, item.alpha))
             switch item.art {
-            case .thing(let thing):
-                shadow(c, item, width: thing.size.width * item.scale)
-                stand(&c, p, k, item.angle)
-                SRPetModeSketch.of(thing).draw(c, spin: item.spin, glow: item.glow, time: time, turnsFlat: thing == .sign)
+            case .thing, .word, .dash, .die, .photo, .clock: continue   // 会动的东西、大字、骰子这些由 SRPetPlayPaint 画
             case .part(let part):
                 stand(&c, p, k, item.angle)
+                if item.spin != 0 { let w = cos(item.spin); c.scaleBy(x: abs(w) < 0.08 ? (w < 0 ? -0.08 : 0.08) : w, y: 1) }   // 绕着竖轴转，正面看是压扁再展开
                 SRPetModeSketch.of(part).draw(c, spin: 0, glow: 0, time: time, turnsFlat: false)
             case .paper(let paper, let mark):
                 c.translateBy(x: p.x, y: p.y); c.rotate(by: .radians(item.angle)); Self.paper(paper, mark: mark, c, unit: k)
-            case .tag(let name): shadow(c, item, width: 6 * item.scale); c.translateBy(x: p.x, y: p.y - 3.2 * k); c.rotate(by: .radians(item.angle)); tag(name, c, k)
+            case .tag(let name): shadow(c, item, width: 6 * item.scale); c.translateBy(x: p.x, y: p.y - 3.2 * k); c.rotate(by: .radians(item.angle)); Self.tag(name, c, k)
             case .drop:
                 stand(&c, p, k, 0)
                 var path = Path(); path.move(to: CGPoint(x: 0, y: 1.1)); path.addCurve(to: CGPoint(x: 0, y: -0.8), control1: CGPoint(x: 0.75, y: 0.1), control2: CGPoint(x: 0.75, y: -0.8)); path.addCurve(to: CGPoint(x: 0, y: 1.1), control1: CGPoint(x: -0.75, y: -0.8), control2: CGPoint(x: -0.75, y: 0.1))
@@ -81,16 +77,7 @@ import UIKit
                 let rx = r * p.scale, ry = rx * DGCamera.eye / item.spot.distance, side = 0.5 * p.scale, top = CGRect(x: p.x - rx, y: p.y - ry, width: rx * 2, height: ry * 2)
                 c.fill(Path(ellipseIn: top.offsetBy(dx: 0, dy: side)), with: .color(colors.pad.mixed(.black, 0.35).color))
                 c.fill(Path(ellipseIn: top), with: .color(colors.pad.mixed(colors.accent, item.glow).color)); c.stroke(Path(ellipseIn: top), with: .color(colors.ink.color.opacity(0.55)), lineWidth: 1.5)
-            case .dash(let long):
-                let w = (long ? 2.3 : 0.85) * p.scale * (1 + item.glow * 0.15), h = 0.84 * p.scale * (1 + item.glow * 0.15)
-                c.fill(Path(roundedRect: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h), cornerRadius: h / 2), with: .color(colors.ink.mixed(colors.accent, item.glow >= 1 ? 1 : 0).color))
-            case .word(let text):
-                let t = c.resolve(Text(text).font(.system(size: max(8, k * 0.9), weight: .heavy, design: colors.look == .paper ? .serif : .default)).foregroundColor(colors.ink.mixed(colors.accent, item.glow).color))
-                c.draw(t, at: CGPoint(x: p.x, y: p.y), anchor: .bottom)
-            case .die(let face, let sides): die(face, sides, c, item, p, k)
             case .ghost(let tall): silhouette(tall, c, p)
-            case .photo: photo += 1; print(photos.count - shown + photo - 1, c, p, k, item.angle)
-            case .clock(let angle, let tolerance, let radius): clock(angle, tolerance, radius * p.scale, c, p)
             case .ball: ball(c, p, k * SRPetModeBall.radius, item.angle)
             case .cookie: Self.cookie(c, center: CGPoint(x: p.x, y: p.y), radius: k * 0.75)
             case .puff:
@@ -110,55 +97,10 @@ import UIKit
         s.fill(Path(ellipseIn: CGRect(x: -rx, y: -rx, width: rx * 2, height: rx * 2)), with: .radialGradient(Gradient(colors: [colors.shadow.color.opacity(colors.shadowAlpha), colors.shadow.color.opacity(0)]), center: .zero, startRadius: rx * 0.2, endRadius: rx))
     }
 
-    private func die(_ face: Int, _ sides: Int, _ context: GraphicsContext, _ item: SRPetModeItem, _ p: (x: Double, y: Double, scale: Double), _ k: Double) {
-        shadow(context, item, width: item.scale * 1.8 / (1 + item.height * 0.12))
-        var c = context
-        c.translateBy(x: p.x, y: p.y - k); c.rotate(by: .radians(item.angle))
-        if sides == 20 {
-            func hex(_ r: Double) -> [CGPoint] { (0..<6).map { let a = Double($0) * .pi / 3 - .pi / 2; return CGPoint(x: cos(a) * r, y: sin(a) * r) } }
-            let out = hex(k), inner = [CGPoint(x: 0, y: -k * 0.62), CGPoint(x: k * 0.58, y: k * 0.4), CGPoint(x: -k * 0.58, y: k * 0.4)]
-            var body = Path(); body.addLines(out); body.closeSubpath()
-            c.fill(body, with: .linearGradient(Gradient(colors: [SRGroundRGB(214, 84, 66).color, SRGroundRGB(140, 32, 24).color]), startPoint: CGPoint(x: -k, y: -k), endPoint: CGPoint(x: k, y: k)))
-            var edge = Path(); edge.addLines(inner); edge.closeSubpath()
-            for (i, a) in inner.enumerated() { for j in [i * 2, (i * 2 + 1) % 6, (i * 2 + 5) % 6] { edge.move(to: a); edge.addLine(to: out[j]) } }
-            c.fill(Path { $0.addLines(inner); $0.closeSubpath() }, with: .color(SRGroundRGB(184, 55, 42).color)); c.stroke(edge, with: .color(SRGroundRGB(255, 217, 192).color.opacity(0.7)), lineWidth: 1.2)
-            c.draw(c.resolve(Text("\(face)").font(.system(size: max(8, k * 0.56), weight: .heavy, design: .rounded)).foregroundColor(SRGroundRGB(255, 244, 220).color)), at: CGPoint(x: 0, y: k * 0.1))
-        } else {
-            let r = CGRect(x: -k, y: -k, width: k * 2, height: k * 2)
-            c.fill(Path(roundedRect: r, cornerRadius: k * 0.3), with: .linearGradient(Gradient(colors: [.white, SRGroundRGB(214, 206, 188).color]), startPoint: CGPoint(x: -k, y: -k), endPoint: CGPoint(x: k, y: k)))
-            let spots = Self.pips[min(6, max(1, face)) - 1]
-            let d = k * (face == 1 ? 0.27 : 0.18), ink = face == 1 ? SRGroundRGB(174, 56, 38).color : SRGroundRGB(28, 31, 38).color
-            for s in spots { c.fill(Path(ellipseIn: CGRect(x: s.0 * k * 0.53 - d, y: s.1 * k * 0.53 - d, width: d * 2, height: d * 2)), with: .color(ink)) }
-        }
-    }
-
-    private static let pips: [[(Double, Double)]] = [[(0, 0)], [(-1, -1), (1, 1)], [(-1, -1), (0, 0), (1, 1)], [(-1, -1), (1, -1), (-1, 1), (1, 1)], [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)], [(-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1)]]
-
     private func silhouette(_ tall: Double, _ c: GraphicsContext, _ p: (x: Double, y: Double, scale: Double)) {
         let h = tall * p.scale * SRPetPlace.cellHeight, w = h * ghostAspect, rect = CGRect(x: p.x - w / 2, y: p.y - h * (1 - SRPetPlace.foot), width: w, height: h)
         guard let ghost else { c.fill(Path(ellipseIn: rect.insetBy(dx: w * 0.24, dy: h * 0.14)), with: .color(colors.ink.color)); return }
         c.drawLayer { layer in layer.draw(ghost, in: rect); layer.blendMode = .sourceIn; layer.fill(Path(rect), with: .color(colors.ink.color)) }
-    }
-
-    private func print(_ i: Int, _ context: GraphicsContext, _ p: (x: Double, y: Double, scale: Double), _ k: Double, _ angle: Double) {
-        var c = context
-        let w = 2.5 * k, h = 2.84 * k, inside = CGRect(x: -w * 0.445, y: -h * 0.452, width: w * 0.89, height: h * 0.76)
-        c.translateBy(x: p.x, y: p.y); c.rotate(by: .radians(angle))
-        c.fill(Path(CGRect(x: -w / 2, y: -h / 2, width: w, height: h)), with: .color(SRGroundRGB(255, 253, 246).color))
-        c.fill(Path(inside), with: .linearGradient(Gradient(colors: [colors.ground.mixed(.white, 0.3).color, colors.pad.color]), startPoint: CGPoint(x: 0, y: inside.minY), endPoint: CGPoint(x: 0, y: inside.maxY)))
-        guard photos.indices.contains(i) else { return }
-        c.clip(to: Path(inside)); let tall = inside.width / ghostAspect
-        c.draw(photos[i], in: CGRect(x: inside.minX, y: inside.minY - tall * 0.06, width: inside.width, height: tall))
-    }
-
-    private func clock(_ angle: Double, _ tolerance: Double, _ r: Double, _ context: GraphicsContext, _ p: (x: Double, y: Double, scale: Double)) {
-        var c = context
-        c.translateBy(x: p.x, y: p.y)
-        c.stroke(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)), with: .color(colors.ink.color.opacity(0.4)), lineWidth: 5)
-        var arc = Path(); arc.addArc(center: .zero, radius: r, startAngle: .radians(-.pi / 2 - tolerance), endAngle: .radians(-.pi / 2 + tolerance), clockwise: false)
-        c.stroke(arc, with: .color(colors.accent.color), style: StrokeStyle(lineWidth: 13, lineCap: .butt))
-        let d = 11.0
-        c.fill(Path(ellipseIn: CGRect(x: sin(angle) * r - d, y: -cos(angle) * r - d, width: d * 2, height: d * 2)), with: .color(colors.ink.color))
     }
 
     private func ball(_ context: GraphicsContext, _ p: (x: Double, y: Double, scale: Double), _ r: Double, _ angle: Double) {
@@ -187,7 +129,8 @@ import UIKit
         }
     }
 
-    private func tag(_ name: String, _ c: GraphicsContext, _ k: Double) {
+    /// 没有图的零件：黄纸吊牌写着名字，中心在原点，k 是一个单位几个点。
+    static func tag(_ name: String, _ c: GraphicsContext, _ k: Double) {
         let w = 9.6 * k, h = 6.4 * k
         var path = Path(); path.addLines([CGPoint(x: -w * 0.36, y: -h / 2), CGPoint(x: w / 2, y: -h / 2), CGPoint(x: w / 2, y: h / 2), CGPoint(x: -w * 0.36, y: h / 2), CGPoint(x: -w / 2, y: 0)]); path.closeSubpath()
         c.fill(path, with: .color(SRGroundRGB(230, 211, 166).color)); c.fill(Path(ellipseIn: CGRect(x: -w * 0.4, y: -h * 0.07, width: h * 0.14, height: h * 0.14)), with: .color(SRGroundRGB(122, 74, 30).color))
