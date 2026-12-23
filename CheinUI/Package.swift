@@ -92,6 +92,8 @@ let package = Package(
             .process("Questions/Order/QZOrder.metal"),
             .process("Questions/Sorting/QZSorting.metal"),
             .process("Questions/Spell/QZSpell.metal"),
+            .process("Questions/Story/QZStory.metal"),
+            .process("Story/Echo/StoryInk.metal"),
         ], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

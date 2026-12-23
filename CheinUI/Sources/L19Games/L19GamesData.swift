@@ -242,6 +242,8 @@ public struct L19PlayRead: Sendable, Equatable {
     public let lookFamily: String?
     public let lookPalette: String?
     public let pet: String?
+    /// 这一局的编号，重玩会换。题在本机存的东西按它分开；没有就给 nil。
+    public let runKey: String?
 
     public init(
         scope: L19PlayScope,
@@ -262,7 +264,8 @@ public struct L19PlayRead: Sendable, Equatable {
         chapters: [L19PlayChapter] = [],
         lookFamily: String? = nil,
         lookPalette: String? = nil,
-        pet: String? = nil
+        pet: String? = nil,
+        runKey: String? = nil
     ) {
         self.scope = scope
         self.title = title
@@ -283,6 +286,7 @@ public struct L19PlayRead: Sendable, Equatable {
         self.lookFamily = lookFamily
         self.lookPalette = lookPalette
         self.pet = pet
+        self.runKey = runKey
     }
 
     /// The same read with other stations (used by the live side to close ended forks).
