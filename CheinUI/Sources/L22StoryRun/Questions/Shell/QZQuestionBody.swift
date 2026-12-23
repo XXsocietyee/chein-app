@@ -33,6 +33,15 @@ public struct QZKeepsake: View {
         self.question = question; self.answer = answer; self.context = context
     }
 
+    /// 题里收尾时成品停在哪，外壳就从哪接过去。没说就摆在正中。
+    static func top(question: QZQuestion, context: QZContext) -> Double? {
+        switch question.body.kind {
+        case .order: QZOrderView.keepsakeTop(question: question, context: context)
+        case .match: QZMatchView.keepsakeTop(question: question, context: context)
+        default: nil
+        }
+    }
+
     public var body: some View {
         switch question.body.kind {
         case .choice:

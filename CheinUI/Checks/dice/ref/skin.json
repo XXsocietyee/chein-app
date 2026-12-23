@@ -1,0 +1,142 @@
+{
+ "source": {
+  "stardust": {
+   "default": {
+    "body": "#e6e9ef",
+    "ink": "#ffffff",
+    "edge": "#ffffff"
+   },
+   "red": {
+    "body": "#b3322b",
+    "ink": "#ffeadf",
+    "edge": "#ffb9a4"
+   },
+   "yellow": {
+    "body": "#e2ad35",
+    "ink": "#2b1d05",
+    "edge": "#fff0bf"
+   },
+   "blue": {
+    "body": "#1f6a5a",
+    "ink": "#e6fff6",
+    "edge": "#9fe3cf"
+   },
+   "white": {
+    "body": "#1b1c21",
+    "ink": "#ffffff",
+    "edge": "#8a8f9c"
+   }
+  },
+  "paper": {
+   "default": {
+    "body": "#17130f",
+    "ink": "#e4b850",
+    "edge": "#b98f35"
+   },
+   "red": {
+    "body": "#b23a2a",
+    "ink": "#fff1dc",
+    "edge": "#ffc7ae"
+   },
+   "yellow": {
+    "body": "#f6ebcf",
+    "ink": "#5a2c16",
+    "edge": "#a9824f"
+   },
+   "blue": {
+    "body": "#27405f",
+    "ink": "#f3e7cd",
+    "edge": "#a9bcd2"
+   },
+   "white": {
+    "body": "#26231f",
+    "ink": "#f4ecdb",
+    "edge": "#a59a86"
+   }
+  },
+  "survival": {
+   "default": {
+    "body": "#373c43",
+    "ink": "#ffd54a",
+    "edge": "#98a1ab"
+   },
+   "red": {
+    "body": "#9a4a28",
+    "ink": "#ffe6c9",
+    "edge": "#e9a37b"
+   },
+   "yellow": {
+    "body": "#c98f45",
+    "ink": "#23170a",
+    "edge": "#ffe0ad"
+   },
+   "blue": {
+    "body": "#27475f",
+    "ink": "#eef8ff",
+    "edge": "#9cc3dc"
+   },
+   "white": {
+    "body": "#a3a9ac",
+    "ink": "#14181a",
+    "edge": "#e8ecee"
+   }
+  },
+  "cyber": {
+   "default": {
+    "body": "#12151d",
+    "ink": "#ff7bcb",
+    "edge": "#5fe3ff"
+   },
+   "red": {
+    "body": "#331628",
+    "ink": "#ff9dba",
+    "edge": "#ff5f8f"
+   },
+   "yellow": {
+    "body": "#35200f",
+    "ink": "#ffbe57",
+    "edge": "#ff8a3c"
+   },
+   "blue": {
+    "body": "#16263c",
+    "ink": "#86d8ff",
+    "edge": "#4aa8e0"
+   },
+   "white": {
+    "body": "#f4f5f8",
+    "ink": "#e6256b",
+    "edge": "#ff8fb8"
+   }
+  }
+ },
+ "luck": {
+  "stardust": [
+   "#b98a7c",
+   "#d28d6c",
+   "#ea9358",
+   "#ff9c4a",
+   "#ffd257"
+  ],
+  "paper": [
+   "#b0826a",
+   "#c9835a",
+   "#e0854a",
+   "#f58c42",
+   "#f0bd4a"
+  ],
+  "survival": [
+   "#b27f6c",
+   "#cf7f58",
+   "#ea8044",
+   "#ff8636",
+   "#ffbe32"
+  ],
+  "cyber": [
+   "#b88492",
+   "#d8867e",
+   "#f28a66",
+   "#ff9552",
+   "#ffc926"
+  ]
+ }
+}

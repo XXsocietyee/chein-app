@@ -3,6 +3,9 @@ public enum RunRules {
     public static let caps = RunStats(hp: 5, sta: 10, luck: 5)
     public static let floor = RunStats(hp: 1, sta: 1, luck: 0)
 
+    /// 背包几格。
+    public static let bag = 6
+
     /// 可以分的点数：不到 6 的宠物补到 6。
     public static func base(_ n: Int) -> Int { max(6, n) }
 
@@ -51,6 +54,15 @@ public enum RunRules {
         case .reroll(let spot), .accept(let spot): run.die(spot)?.canReroll == true
         case .heal: !run.zero.isEmpty
         case .deed(let stop): run.stat != nil && !run.deeds.contains(stop)
+        case .check(let stop, _, _): run.stat != nil && (stop == 0 ? run.side?.done == false : stop == run.road.now) && run.judges["\(stop)"]?.result != .solved
+        case .hint(let stop, _): stop == run.road.now && (run.stat?.luck ?? 0) > 0 && run.passes["\(stop)"] == nil
+        case .item(let stop, let what): run.items.first { $0.stop == stop }.map { item in
+            switch what {
+            case .use: item.in == .bag && item.stat.map { run.stat![$0] < caps[$0] } ?? false
+            case .drop: true
+            case .take: item.in == .wait && run.items.filter { $0.in == .bag }.count < bag
+            }
+        } ?? false
         case .side: run.side.map { !$0.done && $0.question != nil } ?? false
         }
     }
