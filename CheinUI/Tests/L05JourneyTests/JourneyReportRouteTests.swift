@@ -55,6 +55,18 @@ private let c = JourneyReportPoint(31.2357, 121.4917)
     #expect(JourneyReportScrubberCopy.spoken(1, stop: route.stops[1], lang: .zh) == "第 2 站，站1，14:26")
 }
 
+/// The ruler never mixes times and numbers (20:40, 5, 6): one stop without a time → numbers for all.
+@Test func runReportRulerLabelsAreAllTimesOrAllNumbers() {
+    var timed = [stop(0, a), stop(1, b), stop(2, c)]
+    timed[0].time = "20:40"; timed[1].time = "20:52"; timed[2].time = "21:05"
+    #expect(JourneyReportScrubberCopy.rulerLabels(timed) == ["20:40", "20:52", "21:05"])
+    var mixed = timed
+    mixed[2].time = nil
+    #expect(JourneyReportScrubberCopy.rulerLabels(mixed) == ["1", "2", "3"])
+    #expect(JourneyReportScrubberCopy.rulerLabels([stop(0, a)]) == ["1"])
+    #expect(JourneyReportScrubberCopy.rulerLabels([]).isEmpty)
+}
+
 @MainActor @Test func runReportRulerSettlesOnAStop() {
     let ruler = JourneyReportRulerModel()
     ruler.configure(count: 8)

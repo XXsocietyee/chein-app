@@ -366,12 +366,13 @@ enum JourneyReportLiveMapping {
         return JourneyReportPoint(latitude, longitude)
     }
 
-    /// C1 + C2. Choices only from the player's own log, with the play read's stop names; nearby only when the
-    /// provider found one.
-    static func extras(play: JourneyReportLivePlay?, nearby: JourneyReportLiveNearby?) -> JourneyReportExtras? {
+    /// C1 + C2. Choices only from the player's own log, with the play read's stop names, their times in `zone` (the
+    /// phone's); nearby only when the provider found one.
+    static func extras(play: JourneyReportLivePlay?, nearby: JourneyReportLiveNearby?,
+                       zone: TimeZone = CheinZone.player) -> JourneyReportExtras? {
         var names: [Int: CheinCopy] = [:]
         for stop in play?.stops ?? [] { if let name = copy(stop.name), names[stop.nodeID] == nil { names[stop.nodeID] = name } }
-        let choices = JourneyReportChoice.rows((play?.choices ?? []).map { ($0.fromNodeID, $0.toNodeID, $0.at) }, names: names)
+        let choices = JourneyReportChoice.rows((play?.choices ?? []).map { ($0.fromNodeID, $0.toNodeID, $0.at) }, names: names, zone: zone)
         let card = nearby.flatMap { live -> JourneyReportNearby? in
             JourneyReportNearby.shown(featureOn: true, card: JourneyReportNearby(
                 activityID: live.activityID, title: text(live.title), cover: https(live.coverURL),

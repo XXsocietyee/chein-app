@@ -52,10 +52,9 @@ struct L19LivePlay: View {
             .refreshable { await model.loadLivePlay() }
             .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
                 if let station = model.liveStation(ref.id), station.fork, !station.done {
+                    // The fork sheet owns its height (as tall as its content) and grabber (`cheinPresentation`).
                     L19StoryForkSheet(stationID: ref.id)
                         .environmentObject(model)
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
                 } else if let page = model.liveStationPage(ref.id),
                           model.liveStation(ref.id)?.kit == true || model.liveStation(ref.id)?.task == .other {
                     L19LiveKitSheet(page: page)
