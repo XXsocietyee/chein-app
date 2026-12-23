@@ -545,7 +545,8 @@ struct L02SearchResults: View {
     }
 
     private var shown: [L02Result] {
-        let ordered = session.filter.recent ? base : base.reversed()
+        // Live sends no sort: keep the server order.
+        let ordered = isLive || session.filter.recent ? base : base.reversed()
         if activeTab == "all" { return ordered }
         return ordered.filter { $0.type == activeTab }
     }
@@ -1292,6 +1293,23 @@ struct L02FilterSheet: View {
     @State private var picks = 0
 
     private let categories = ["咖啡", "餐饮", "书店", "文创", "酒吧", "展览"]
+    private var isLive: Bool { L02Live.data != nil }
+
+    /// The 年 wheel: this year and the next one when live; the prototype's fixed 2026–2027 in samples.
+    private var yearRange: ClosedRange<Int> {
+        guard isLive else { return 2026...2027 }
+        let now = Calendar(identifier: .gregorian).component(.year, from: Date())
+        return now...(now + 1)
+    }
+
+    /// The date a blank 开始 / 结束 field opens the wheels on: today / two days on when live, the prototype days otherwise.
+    private func seedDate(_ key: String) -> String {
+        guard isLive else { return key == "start" ? "2026-12-12" : "2026-12-14" }
+        let calendar = Calendar(identifier: .gregorian)
+        let day = calendar.date(byAdding: .day, value: key == "start" ? 0 : 2, to: Date()) ?? Date()
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 1, parts.day ?? 1)
+    }
     private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
@@ -1310,10 +1328,13 @@ struct L02FilterSheet: View {
                 }
                 heading(L02Copy.price)
                 priceBlock
-                heading(CheinCopy(zh: "排序", en: "Sort"))
-                group {
-                    option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
-                        draft.recent.toggle()
+                // Live: the search request carries no sort (L02Live.query), so 最近 would only flip the server order.
+                if !isLive {
+                    heading(CheinCopy(zh: "排序", en: "Sort"))
+                    group {
+                        option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
+                            draft.recent.toggle()
+                        }
                     }
                 }
                 actions
@@ -1414,7 +1435,7 @@ struct L02FilterSheet: View {
     // MARK: layered sheets
 
     /// `hs-date` (a plain sheet, not a cover): 取消 · 开始日期 / 结束日期 · 确定 over three wheels
-    /// (年 2026–2027 · 月 · 日); 确定 writes the field, both return to the filter underneath.
+    /// (年 this year and the next · 月 · 日); 确定 writes the field, both return to the filter underneath.
     private var datePicker: some View {
         L02SRSheet(
             title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
@@ -1424,7 +1445,7 @@ struct L02FilterSheet: View {
             onConfirm: { commitDate() },
             content: {
                 HStack(spacing: 0) {
-                    wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: 2026...2027) { CheinCopy(zh: "\($0)年", en: "\($0)") }
+                    wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: yearRange) { CheinCopy(zh: "\($0)年", en: "\($0)") }
                     wheel(CheinCopy(zh: "月", en: "Month"), value: $month, range: 1...12) { CheinCopy(zh: "\($0)月", en: Self.monthsEN[$0 - 1]) }
                     wheel(CheinCopy(zh: "日", en: "Day"), value: $day, range: 1...31) { CheinCopy(zh: "\($0)日", en: "\($0)") }
                 }
@@ -1564,7 +1585,7 @@ struct L02FilterSheet: View {
     private func dateField(_ key: String, _ value: String, _ placeholder: CheinCopy) -> some View {
         Button {
             picks += 1
-            apply(value.isEmpty ? (key == "start" ? "2026-12-12" : "2026-12-14") : value)
+            apply(value.isEmpty ? seedDate(key) : value)
             picking = key
         } label: {
             Text(value.isEmpty ? placeholder.l02(lang) : value)
