@@ -1,6 +1,193 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "playkit.photoConsent.noModelCheck.continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue without a photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不拍照继续"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo model processing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片模型处理"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your photo will be sent to third-party model providers (DeepSeek; Alibaba Cloud for cut-outs) to judge the photo task, recognise objects, cut out the subject or make a 3D collectible. Do you separately agree to photo processing in this play session? Declining won’t affect other features."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片将发送给第三方模型服务商（DeepSeek；抠图时为阿里云），用于拍照判定、识别物品、抠图或生成立体藏品。是否单独同意本局游玩中的照片处理？拒绝不会影响其他功能。"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.agree" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree separately"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单独同意"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.decline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decline"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒绝"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.declined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined. Only this feature is stopped."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒绝，仅停止此功能"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account or this page changed. Please confirm again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号或页面已变化，请重新确认"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.notCompleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The separate agreement could not be saved. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单独同意记录失败，请重试"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.signIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in to this account first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先登录当前账号"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.noModelCheck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo check unavailable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂不支持照片识别"
+          }
+        }
+      }
+    },
+    "playkit.photoConsent.without.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photo is kept for this stop, and it won’t count towards your collection."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一站不留照片，不计入收集。"
+          }
+        }
+      }
+    },
     "im.group.more.info" : {
       "extractionState" : "manual",
       "localizations" : {

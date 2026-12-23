@@ -491,8 +491,8 @@ struct TopicPurchaseFlowHost: View {
         options = TopicPurchaseCheckout.ticketOptions(topicID: topicID, selfPlay: selfPlay, selfPlayPrice: catalogPrice, products: products)
         if selectionID == nil { selectionID = options.first?.id }
         catalogLoading = false
-        // The link form was pushed meanwhile; this runs again when the person is back.
-        if Task.isCancelled, phoneLink?.showsForm == true { return }
+        // The link form or 投诉建议 was pushed meanwhile; this runs again when the person is back.
+        if Task.isCancelled, phoneLink?.coversCheckout == true { return }
         if phoneLink?.takeStalePhone() == true, participantLoaded {
             boundPhone = await loadParticipant?()?.phone
             reportIdentity()

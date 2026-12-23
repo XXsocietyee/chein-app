@@ -69,6 +69,10 @@ struct L10TablesFloor: View {
     @State private var seededState: String?
     @State private var account: String?
     @State private var accountRead = false
+    /// Asks the server for the team's conversation before 群聊 opens it.
+    @StateObject private var chat = L10TeamChatOpener()
+    /// 群聊 did not open: the short line on that table.
+    @State private var chatNotice: [Int: CheinCopy] = [:]
     @Namespace private var zoom
 
     /// The nearby tables, with the ones that just filled up drawn full.
@@ -130,6 +134,7 @@ struct L10TablesFloor: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await readMine() } }
         }
+        .onChange(of: focus?.id) { _, _ in chatNotice = [:] }
     }
 
     // MARK: floor
@@ -247,7 +252,9 @@ struct L10TablesFloor: View {
             L10TablesFocus(team: current, mine: mine[team.id] ?? .none, members: members[team.id] ?? [],
                            code: codes[team.id], busy: gate.sending == team.id, failed: failed.contains(team.id),
                            unconfirmed: unconfirmed.contains(team.id), justFull: filled.contains(team.id),
-                           sample: sample, verified: verified) { action in
+                           sample: sample, verified: verified,
+                           chatOffered: L10TeamChatOpener.offered(sample: sample, live: live),
+                           chatBusy: chat.asking == team.id, chatNotice: chatNotice[team.id]) { action in
                 act(action, team)
             }
         }
@@ -274,6 +281,10 @@ struct L10TablesFloor: View {
             }
         case .leave: leave(team)
         case .chat:
+            guard sample else {
+                openChat(team)
+                return
+            }
             focus = nil
             router.to("channel-chat", params: ["teamId": id, "name": team.title])
         case .report:
@@ -282,6 +293,29 @@ struct L10TablesFloor: View {
         case .verify:
             focus = nil
             router.to("verify")
+        }
+    }
+
+    /// 群聊, live: the server's conversation id first; the table closes only once it is there.
+    private func openChat(_ team: L10TablesTeam) {
+        guard let live, live.opensTeamChat, mine[team.id] == .joined, chat.asking == nil else { return }
+        chatNotice[team.id] = nil
+        Task { @MainActor in
+            guard let answer = await chat.open(live: live, teamID: team.id, name: team.title) else { return }
+            switch answer {
+            case .open(let params):
+                // The table was closed or I am not at it any more meanwhile: nothing opens.
+                guard focus?.id == team.id, mine[team.id] == .joined else { return }
+                focus = nil
+                router.to("channel-chat", params: params)
+            case .notMember:
+                chatNotice[team.id] = L10TablesWords.chatFailed
+                session.feel(.error)
+                await readMine(force: true)
+            case .failed(let copy):
+                chatNotice[team.id] = copy
+                session.feel(.error)
+            }
         }
     }
 
@@ -601,6 +635,12 @@ private struct L10TablesFocus: View {
     let justFull: Bool
     let sample: Bool
     let verified: Bool
+    /// 群聊 is there only where it opens the team's real chat (always on the sample pages).
+    let chatOffered: Bool
+    /// The conversation id is being asked for: 群聊 shows progress and takes no tap.
+    let chatBusy: Bool
+    /// 群聊 did not open: one short line.
+    let chatNotice: CheinCopy?
     let act: (L10TablesAction) -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -673,6 +713,9 @@ private struct L10TablesFocus: View {
         .onChange(of: unconfirmed) { _, now in
             if now { AccessibilityNotification.Announcement(L10TablesWords.unconfirmed.text(lang)).post() }
         }
+        .onChange(of: chatNotice) { _, now in
+            if let now { AccessibilityNotification.Announcement(now.text(lang)).post() }
+        }
     }
 
     private func column(fill: Bool) -> some View {
@@ -696,7 +739,13 @@ private struct L10TablesFocus: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 18)
-            if (failed || unconfirmed) && !justFull && mine != .refused {
+            if let chatNotice, mine == .joined, !justFull {
+                Text(chatNotice.text(lang))
+                    .font(.chein(.subhead, weight: .medium))
+                    .foregroundStyle(Color.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.bottom, 10)
+            } else if (failed || unconfirmed) && !justFull && mine != .refused {
                 Text((unconfirmed ? L10TablesWords.unconfirmed : L10TablesWords.failed).text(lang))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(Color.white)
@@ -777,11 +826,19 @@ private struct L10TablesFocus: View {
         }
     }
 
-    private var chat: some View {
-        Button { act(.chat) } label: {
-            Label(CheinCopy(zh: "群聊", en: "Group chat").text(lang), systemImage: "bubble.left")
+    @ViewBuilder private var chat: some View {
+        if chatOffered {
+            Button { act(.chat) } label: {
+                if chatBusy {
+                    ProgressView()
+                        .accessibilityLabel(Text(L10TablesWords.chatOpening.text(lang)))
+                } else {
+                    Label(L10TablesWords.chat.text(lang), systemImage: "bubble.left")
+                }
+            }
+            .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+            .disabled(chatBusy)
         }
-        .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
     }
 
     /// 邀请好友: the join code or its QR picture, only when the server gave a code.
