@@ -769,6 +769,8 @@ enum ReviewedPlayerReadRoute {
         // G1 play runtime (owner-approved, non-money): server-rolled checks, shared team help, run clear,
         // personal gameplay preview/action, the player-side shared preview, and circle record/answer.
         "api/play/check/roll", "api/play/check/reroll", "api/play/check/settle", "api/play/help/shared",
+        // Step-by-step answer check for match / classify / sort / spell stops. POST, one step per call. Not money.
+        "api/play/check/run/check",
         "api/play/run-session/clear", "api/play/theme/gameplay-action", "api/play/theme/gameplay-preview",
         "api/game/session/shared/preview", "api/circle-theme/session/answer", "api/circle-theme/session/record",
         // g-partials: the circle page's own player reads and open/join, so answer/record reach production.
@@ -841,6 +843,8 @@ enum ReviewedPlayerReadRoute {
     /// G1 play runtime GET reads. Host control/export and circle instance configure are not here.
     static let playRuntimeReadPaths: Set<String> = [
         "api/play/encounter", "api/play/check/receipt", "api/play/advanced/receipt",
+        // Restores the steps already judged when a player reopens a match / classify / sort / spell stop. GET, query, no body.
+        "api/play/check/run/state",
         // K40 (plan audit J-08f / J-09h, J-07 leaderboard modifier): kit refresh and recovery read
         // `advanced/state`; the per-node board reads `advanced/leaderboard`. GET, query, no body.
         // `advanced/start` and `/action` were already on the play grant. Not money.
