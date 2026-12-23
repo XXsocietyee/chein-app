@@ -234,9 +234,14 @@ struct SRWinInk: Equatable, Sendable {
         }
     }
 
+    /// 网页的地面亮色：脚下扬起来的那一小撮也用它。
+    static func ground(_ tone: SRGroundTone) -> SRGroundRGB {
+        let low = SRGroundRGB(hex: tone.ground)
+        return tone.isLight ? low.mixed(.white, 0.5) : low.mixed(SRGroundRGB(hex: tone.ink), 0.34)
+    }
     /// 地本来有多白：越白，加上去的光越要收着，不然一片惨白。
     static func pale(_ tone: SRGroundTone) -> Double {
-        let low = SRGroundRGB(hex: tone.ground), up = tone.isLight ? low.mixed(.white, 0.5) : low.mixed(SRGroundRGB(hex: tone.ink), 0.34)
+        let up = ground(tone)
         return SRWinPlan.smooth(((0.3 * up.r + 0.59 * up.g + 0.11 * up.b) / 255 - 0.3) / 0.45)
     }
 }
