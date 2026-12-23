@@ -259,7 +259,7 @@ public struct StoryRunView: View {
         return extra
     }
 
-    private func readingGlyphs() -> [QZGlyph] { reach.glyphs(look: look, scale: em / 17, top: 110, bottom: screen.height - 60) }
+    private func readingGlyphs() -> [QZGlyph] { reach.glyphs(look: look, scale: em / 17) }
 
     private func question(_ one: Opened, _ isShown: Bool) -> some View {
         QZQuestionScreen(question: one.ask.question, scope: scope, look: look, palette: palette, pet: pet,

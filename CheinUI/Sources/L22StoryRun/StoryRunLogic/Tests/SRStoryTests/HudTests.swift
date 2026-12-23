@@ -76,6 +76,8 @@ final class HudTests: XCTestCase {
     func testTopFade() {
         func page(_ sealed: Bool, _ hud: Double = 63) -> StoryPageLayout { StoryPageLayout(width: 390, height: 844, safeTop: 47, safeBottom: 34, sealed: sealed, hud: hud) }
         XCTAssertEqual(page(false).hudTop, 100)
+        XCTAssertEqual(page(false).seen, 166...844, "开题时只收看得见的字")
+        XCTAssertEqual(47 + StoryNoticeMotion.top, 148, "得到东西的提示在这一排下面")
         XCTAssertEqual(page(false).fadeStart, 166); XCTAssertEqual(page(false).fadeTop, 200)
         XCTAssertEqual(page(true).fadeStart, 172); XCTAssertEqual(page(false, 46).fadeStart, 149)
     }
