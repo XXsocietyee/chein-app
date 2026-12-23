@@ -49,3 +49,9 @@ enum L15AccountContract {
     #expect(L15Route(pageID: "follow-list", state: "normal", params: ["tab": "1"]).socialSessionID == "follow-list-followers")
     #expect(L15Route(pageID: "follow-list", state: "normal", params: ["tab": "other"]).socialSessionID == "follow-list")
 }
+
+/// A tap on a live follower opened `user-profile`, which has no member there and said 链接已失效.
+@Test func liveFollowRowsOpenTheMemberPage() {
+    #expect(FollowListScreen.profilePage(live: true) == "member-profile")
+    #expect(FollowListScreen.profilePage(live: false) == "user-profile")
+}
