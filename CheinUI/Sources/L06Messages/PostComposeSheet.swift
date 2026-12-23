@@ -778,7 +778,7 @@ struct PostComposeView: View {
             return
         }
         guard !busy else { return }
-        switch L06PostComposeRules.cancelDecision(dirty: dirty) {
+        switch L06PostComposeRules.cancelDecision(dirty: dirty, editing: editing) {
         case .close:
             closeComposer()
         case .confirmDiscard:

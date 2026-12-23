@@ -52,8 +52,10 @@ enum L06PostComposeRules {
         case confirmDiscard
     }
 
-    static func cancelDecision(dirty: Bool) -> CancelDecision {
-        dirty ? .confirmDiscard : .close
+    /// post.js `cmpCancel` (post.js:221-224): editing a post, or nothing written, closes at once; new text or pictures
+    /// ask 要保存为草稿吗？.
+    static func cancelDecision(dirty: Bool, editing: Bool = false) -> CancelDecision {
+        dirty && !editing ? .confirmDiscard : .close
     }
 
     /// O8: the done page after 发布 (proto channel/post.js `success` / `review`). A post is published first and
