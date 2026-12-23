@@ -147,18 +147,17 @@ final class StoryFrontTests: XCTestCase {
         XCTAssertEqual(StoryGateFog.opacity(clear: 1), 0.5)
     }
 
-    func testDustIsPulledInAndStops() {
-        var dust = StoryGateDust(chapterIndex: 1)
-        // 围着中心的那一圈往里收：离得最近的一半，平均距离变小。
-        func near() -> Double {
-            let gaps = dust.motes.map { hypot($0.x - 195, $0.y - 337.6) }.sorted().prefix(75)
-            return gaps.reduce(0, +) / 75
-        }
-        let before = near()
-        dust.advance(to: dust.pull)
-        XCTAssertLessThan(near(), before)
-        dust.advance(to: 100); XCTAssertLessThanOrEqual(dust.time, dust.end)
-        XCTAssertTrue(dust.motes.allSatisfy { $0.x.isFinite && $0.y.isFinite })
+    // 星尘绕着中心转，不散掉；同样的时刻永远是同样的画面；到点就停。
+    func testDustStaysAroundAndStops() {
+        var dust = StoryGateDust(chapterIndex: 1), again = dust
+        let first = dust.motes.map(\.x)
+        dust.advance(to: 1); dust.advance(to: dust.pull); again.advance(to: again.pull)
+        XCTAssertNotEqual(dust.motes.map(\.x), first)
+        XCTAssertEqual(dust.motes.map(\.x), again.motes.map(\.x))
+        dust.advance(to: 100)
+        XCTAssertEqual(dust.time, dust.end, accuracy: StoryGateDust.step * 2)
+        XCTAssertTrue(dust.motes.allSatisfy { hypot($0.x - 195, $0.y - 337.6) < 700 })
+        XCTAssertLessThan(StoryGateDust(chapterIndex: 0).pull, dust.pull)
     }
 
     func testSeal() {
