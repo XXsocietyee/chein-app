@@ -94,7 +94,7 @@
     fav: {},
     buy: { opt: 0, qty: 1 },
     sess: { day: 0, ticket: null, qty: 1 },
-    ck: { consent: false, promo: '', promoOk: false, phone: '', name: '探索者' },
+    ck: { consent: false, promo: '', promoOk: false, name: '探索者' }, // the phone number lives in P.link
     vote: { star: -1, text: '', photos: [] },
     prep: [false, false, false],
     pr: { mode: 0, leadCost: '200', teamSize: '10', price: 49 },
@@ -768,14 +768,35 @@
     const off = S.ck.promoOk ? Math.min(10, sub) : 0;
     return { unit, sub, off, total: sub - off };
   }
+  /* 手机号绑定 (pages/core/phone-link.js): the phone row opens the form inside this sheet; ticket, name and promo code stay in S.
+     After a switch to the other account the consent needs a new tick. */
+  const LK = P.link;
+  const ckPhone = () => { const n = LK.phone || LK.orderPhone; return n ? LK.mask(n) : ''; };
+  const ckLinked = () => {
+    const sh = document.getElementById('sheet'); const em = sh.querySelector('[data-tp="phone"]'); if (!em) return;
+    const n = ckPhone(); em.textContent = n || '绑定手机号'; em.classList.toggle('ok', !!n);
+    const c = sh.querySelector('[data-ttact="ck-consent"]'); c.classList.toggle('on', S.ck.consent); c.setAttribute('aria-checked', String(S.ck.consent));
+    if (LK.owned) { sh.querySelector('.ckopt b').textContent = LK.T.owned(); sh.querySelector('[data-ttact="ck-pay"]').textContent = LK.T.keepPlaying(); }
+  };
+  LK.hosts.checkout = {
+    pays: true,
+    show: (state) => {
+      if (state) { S.ck.consent = /done/.test(state) && !/switched/.test(state); S.ck.promo = /done|cancel/.test(state) ? 'CHENGYIN10' : ''; S.ck.promoOk = !!S.ck.promo; }
+      P.openSheet('checkout', true); ckLinked();
+    },
+    open: (start, instant) => LK.pushIn(LK.hosts.checkout, start, instant),
+    close: () => { LK.popIn(); ckLinked(); },
+    done: ({ switched }) => { if (switched) S.ck.consent = false; LK.popIn(); ckLinked(); },
+    contact: () => LK.contactMenu(),
+  };
   function checkoutSheet(T) {
-    const t = ckTotals(T); const o = BUY_OPTS[S.buy.opt]; const ck = S.ck;
+    const t = ckTotals(T); const o = BUY_OPTS[S.buy.opt]; const ck = S.ck; const ph = ckPhone();
     return `<h4>确认订单</h4><div class="topic-template-tpd-sh topic-template-tpd-ck">
       <div class="hero" style="background-image:url(${T.cover})"><div><b>${esc(T.title)}</b><div class="pills"><span>${esc(T.type)}</span><span>${D.chapters.length} 章</span><span>${esc(T.city)}</span></div></div></div>
       <div class="ckopt" role="button" data-sheet="buy"><span class="dot"></span><b>${esc(o.name)} × ${S.buy.qty}</b><span class="num">${yuan(t.unit)}</span>${I('chev', 14)}</div>
       <div class="m topic-template-tpd-snote" style="margin:6px 4px 0">可玩至购买后 90 天 · 期间随时开玩</div>
       <h5>参与人信息</h5><div class="grp"><label class="fld"><span>姓名</span><input data-ttin="ck-name" value="${esc(ck.name)}" placeholder="输入姓名" aria-label="姓名"></label>
-        <div class="fld" role="button" data-ttact="ck-phone"><span>手机号</span><em class="${ck.phone ? 'ok' : ''}" data-tp="phone">${ck.phone || '绑定手机号'}</em>${I('chev', 14)}</div></div>
+        <div class="fld" role="button" data-ttact="ck-phone"><span>手机号</span><em class="${ph ? 'ok' : ''}" data-tp="phone">${ph || '绑定手机号'}</em>${I('chev', 14)}</div></div>
       <h5>费用明细</h5><div class="grp"><div class="tot" style="border-top:0"><span class="muted">${esc(o.name)} × ${S.buy.qty}</span><span data-tp="sub">${yuan(t.sub)}</span></div>
         <div class="tot" data-tp="offrow"${t.off ? '' : ' hidden'}><span class="muted">优惠码</span><span class="minus" data-tp="off">-${yuan(t.off)}</span></div>
         <div class="tot"><span class="muted">截止日期</span><span>购买后 90 天</span></div>
@@ -1184,7 +1205,7 @@
       case 'sess-ticket': { if (el.classList.contains('off')) { P.toast('该票种已售罄'); break; } S.sess.ticket = el.dataset.id; refreshSess(); break; }
       case 'sess-next': { const k = TD.tickets.find((x) => x.id === S.sess.ticket); const T = topicOf(currentParams()); closeThen(() => P.nav.push('checkout', { topic: T.id, ticket: k && k.name, qty: S.sess.qty, day: TD.days[S.sess.day].day })); break; }
       case 'ck-consent': { S.ck.consent = !S.ck.consent; el.classList.toggle('on', S.ck.consent); el.classList.remove('alert'); el.setAttribute('aria-checked', String(S.ck.consent)); sheet.querySelector('[data-tp="consenterr"]').hidden = true; break; }
-      case 'ck-phone': { if (!S.ck.phone) { S.ck.phone = '138****6620'; const em = el.querySelector('em'); em.textContent = S.ck.phone; em.classList.add('ok'); P.toast('已绑定手机号'); } else P.toast('手机号已绑定'); break; }
+      case 'ck-phone': { if (ckPhone()) P.toast('手机号已绑定'); else LK.hosts.checkout.open(); break; }
       case 'ck-promo': {
         const err = sheet.querySelector('[data-tp="promoerr"]');
         if (S.ck.promoOk) { S.ck.promoOk = false; S.ck.promo = ''; sheet.querySelector('[data-ttin="ck-promo"]').value = ''; err.hidden = true; refreshCk(); break; }
@@ -1194,7 +1215,8 @@
         break;
       }
       case 'ck-pay': {
-        if (!S.ck.phone) { P.toast('请先绑定手机号'); break; }
+        if (LK.owned) { closeThen(() => P.nav.push('play-session', { topic: topicOf(currentParams()).id })); break; }
+        if (!ckPhone()) { P.toast('请先绑定手机号'); break; }
         if (!S.ck.consent) { sheet.querySelector('[data-tp="consenterr"]').hidden = false; sheet.querySelector('.topic-template-tpd-consent').classList.add('alert'); break; }
         el.classList.add('busy'); el.textContent = '';
         setTimeout(() => { el.classList.remove('busy'); closeThen(() => P.nav.push('checkout-success', { topic: topicOf(currentParams()).id })); }, 900);
