@@ -93228,6 +93228,23 @@
         }
       }
     },
+    "cyTask.submittingPlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submitting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在提交"
+          }
+        }
+      }
+    },
     "cyTask.syncNow": {
       "extractionState": "manual",
       "localizations": {

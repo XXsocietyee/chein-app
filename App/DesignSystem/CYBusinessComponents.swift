@@ -422,12 +422,15 @@ public enum CYTaskStatusCopy {
 public enum CYTaskStatusState {
     case locked(requirement: String, prereqTitle: String? = nil, onOpenPrereq: (() -> Void)? = nil)
     case available(methodLabel: String, ctaTitle: String = CYTaskStatusCopy.defaultCTATitle, onStart: () -> Void)
-    case submitting(requestId: String)
+    /// QA-096: `requestId` nil reads only 正在提交 (player pages show no request number).
+    case submitting(requestId: String?)
     case completed(receiptNo: String, completedAt: String, onViewReceipt: (() -> Void)? = nil)
+    /// QA-096: `requestId` nil hides the number line; `onQueryOriginalReceipt` nil leaves only the retry button
+    /// (a settled failure such as a wrong answer has nothing to check).
     case retryableFailure(
-        requestId: String,
+        requestId: String?,
         detail: String,
-        onQueryOriginalReceipt: () -> Void,
+        onQueryOriginalReceipt: (() -> Void)?,
         onRetry: () -> Void
     )
     case offlineAwaitingSync(
@@ -551,6 +554,11 @@ public struct CYTaskStatusCard: View {
         }
     }
 
+    static func submittingText(_ requestId: String?) -> Text {
+        guard let requestId else { return Text("cyTask.submittingPlain") }
+        return Text("cyTask.submitting \(requestId)")
+    }
+
     @ViewBuilder
     private var detailBody: some View {
         let tokens = Self.tokens(for: state, in: palette)
@@ -566,7 +574,7 @@ public struct CYTaskStatusCard: View {
         case .submitting(let requestId):
             HStack(spacing: CYSpacing.sm) {
                 CYButtonSpinner(tint: palette.info)
-                Text("cyTask.submitting \(requestId)")
+                Self.submittingText(requestId)
                     .cyText(.meta, monospacedDigit: true)
                     .foregroundStyle(tokens.detailForeground)
             }
@@ -584,9 +592,11 @@ public struct CYTaskStatusCard: View {
                 Text(verbatim: detail)
                     .cyText(.meta)
                     .foregroundStyle(tokens.detailForeground)
-                Text("cyTask.retryHint \(requestId)")
-                    .cyText(.caption, monospacedDigit: true)
-                    .foregroundStyle(palette.textTertiary)
+                if let requestId {
+                    Text("cyTask.retryHint \(requestId)")
+                        .cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(palette.textTertiary)
+                }
             }
         case .offlineAwaitingSync(let draftId, let savedAt, _, _):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -630,10 +640,12 @@ public struct CYTaskStatusCard: View {
             }
         case .retryableFailure(_, _, let onQueryOriginalReceipt, let onRetry):
             HStack(spacing: CYSpacing.md) {
-                Button(action: onQueryOriginalReceipt) {
-                    Text("cyTask.queryReceipt")
+                if let onQueryOriginalReceipt {
+                    Button(action: onQueryOriginalReceipt) {
+                        Text("cyTask.queryReceipt")
+                    }
+                    .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true, size: .sm))
                 }
-                .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true, size: .sm))
 
                 Button(action: onRetry) {
                     Text("cyTask.retry")

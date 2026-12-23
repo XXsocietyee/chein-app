@@ -109,41 +109,14 @@ enum PlayTaskStatusCardMapper {
             )
         }
         if let recovery = model.submitRecovery, recovery.nodeID == node.id {
-            switch recovery {
-            case .checking, .pending:
-                return .submitting(requestId: "REQ-\(node.id)")
-            case .confirmed:
-                return .completed(
-                    receiptNo: "DONE-\(node.id)",
-                    completedAt: copy.t("已核验完成", "Verified"),
-                    onViewReceipt: onOpen
-                )
-            case .failed(_, let refusal):
-                return .retryableFailure(
-                    requestId: "REQ-\(node.id)",
-                    detail: refusal.message ?? copy.t("提交未生效，可先核对原回执或重试", "Submission not applied; check receipt or retry"),
-                    onQueryOriginalReceipt: onRefresh,
-                    onRetry: onOpen
-                )
-            case .conflict:
-                return .retryableFailure(
-                    requestId: "SYNC-\(node.id)",
-                    detail: copy.t("路线状态已更新，请刷新后再提交", "Route state updated; refresh before retrying"),
-                    onQueryOriginalReceipt: onRefresh,
-                    onRetry: onOpen
-                )
-            }
+            return recoveryState(recovery, copy: copy, onOpen: onOpen, onRefresh: onRefresh)
         }
+        // QA-096: player pages show no request number; the idempotent request id itself is unchanged.
         if model.phase == .submitting || model.phase == .needsReadback {
-            return .submitting(requestId: "REQ-\(node.id)")
+            return .submitting(requestId: nil)
         }
         if model.unresolved || model.phase == .failed {
-            return .retryableFailure(
-                requestId: "REQ-\(node.id)",
-                detail: copy.t("结果尚未确认，先刷新回执而不重复扣次", "Outcome unconfirmed; refresh receipt before retrying"),
-                onQueryOriginalReceipt: onRefresh,
-                onRetry: onOpen
-            )
+            return unconfirmedState(copy: copy, onOpen: onOpen, onRefresh: onRefresh)
         }
         if snapshot.isDone(node) {
             return .completed(
@@ -167,6 +140,47 @@ enum PlayTaskStatusCardMapper {
             }
         }()
         return .available(methodLabel: methodLabel, ctaTitle: ctaTitle, onStart: onOpen)
+    }
+
+    /// QA-096: what the card says about the last submission. No request number is shown to players.
+    /// A settled failure (a wrong answer included) has one retry button; only an unknown result asks to check first.
+    static func recoveryState(_ recovery: PlaySubmitRecoveryState, copy: CoreLoopCopy,
+                              onOpen: @escaping () -> Void, onRefresh: @escaping () -> Void) -> CYTaskStatusState {
+        switch recovery {
+        case .checking, .pending:
+            return .submitting(requestId: nil)
+        case .confirmed(let nodeID):
+            return .completed(
+                receiptNo: "DONE-\(nodeID)",
+                completedAt: copy.t("已核验完成", "Verified"),
+                onViewReceipt: onOpen
+            )
+        case .failed(_, let refusal):
+            // MP pages/play/index.js answer handler: a wrong answer shows the feedback line (r.msg, else the
+            // stop's default 答案还没咬合，再看看四周……) and 重新提交; nothing to check.
+            let fallback = refusal.answerWrong
+                ? copy.t("答案还没咬合，再看看四周……", "That answer doesn't fit yet. Look around again…")
+                : copy.t("这次提交没有生效，可以重新提交。", "This submission didn't go through. You can submit again.")
+            return .retryableFailure(requestId: nil, detail: refusal.message ?? fallback, onQueryOriginalReceipt: nil, onRetry: onOpen)
+        case .conflict:
+            return .retryableFailure(
+                requestId: nil,
+                detail: copy.t("路线状态已更新，请刷新后再提交", "Route state updated; refresh before retrying"),
+                onQueryOriginalReceipt: onRefresh,
+                onRetry: onOpen
+            )
+        }
+    }
+
+    /// QA-096: a really unknown result (the reply was lost) keeps its check-first button, in plain words.
+    static func unconfirmedState(copy: CoreLoopCopy, onOpen: @escaping () -> Void, onRefresh: @escaping () -> Void) -> CYTaskStatusState {
+        .retryableFailure(
+            requestId: nil,
+            detail: copy.t("还不确定这次提交是否成功。请先查看结果，再决定要不要重新提交。",
+                           "We don't know yet whether this went through. Check the result first, then submit again if needed."),
+            onQueryOriginalReceipt: onRefresh,
+            onRetry: onOpen
+        )
     }
 
     static func routeCompletion(for node: PlayNode, in snapshot: PlaySnapshot, currentNodeID: Int?) -> CYRouteNodeCompletion {
