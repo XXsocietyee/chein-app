@@ -26,8 +26,8 @@ public struct LocalRun: Sendable {
     private var missed: Set<Int> = [], hinted: Set<Int> = []
     /// 用掉、丢掉的道具，按送的那一站记。
     private var gone: Set<Int> = []
-    /// 分类判完了几轮。
-    private var rounds = 0
+    /// 分类判完了几轮，按站记。
+    private var rounds: [Int: Int] = [:]
     private var sideMiss = false
 
     public init(_ config: Config = .init()) {
@@ -127,16 +127,14 @@ public struct LocalRun: Sendable {
                 if $0.done.contains(stop) { return }
                 guard stop == $0.run.road.now else { throw refuse("DR_ORDER") }
             }
-            let old = $0.run.judge.flatMap { $0.stop == stop ? $0 : nil }
-            if old == nil { $0.rounds = 0 }
-            var j = old ?? RunJudge(stop: stop, kind: kind, seq: 0, result: .step, bad: [], done: empty)
+            var j = $0.run.judges["\(stop)"] ?? RunJudge(stop: stop, kind: kind, seq: 0, result: .step, bad: [], done: empty)
             guard seq >= j.seq, j.result != .solved else { return }
             guard seq == j.seq else { throw refuse("DR_BAD_REQUEST") }
-            guard let v = LocalJudge.judge(kind, answer: answer, done: j.done, payload: payload, round: $0.rounds) else { throw refuse("DR_BAD_REQUEST") }
+            guard let v = LocalJudge.judge(kind, answer: answer, done: j.done, payload: payload, round: $0.rounds[stop, default: 0]) else { throw refuse("DR_BAD_REQUEST") }
             j.seq += 1; j.bad = v.bad; j.done = v.done
             j.result = !v.bad.isEmpty ? .wrong : v.solved ? .solved : .step
-            $0.run.judge = j
-            if v.bad.isEmpty { $0.rounds += 1; return }
+            $0.run.judge = j; $0.run.judges["\(stop)"] = j
+            if v.bad.isEmpty { $0.rounds[stop, default: 0] += 1; return }
             $0.run.tally.wrong += 1; $0.missed.insert(stop)
             if !$0.config.safeStops.contains(stop) { $0.loseHeart() }
         }
@@ -235,7 +233,7 @@ public struct LocalRun: Sendable {
         if right {
             let sample = Samples.run("支线做完").side!
             run.side!.done = true; run.side!.reply = sample.reply; run.side!.gift = sample.gift
-            if side.tries == 0, graded { addLuck() }
+            if side.tries == 0, graded, !missed.contains(0) { addLuck() }
         } else if graded { loseHeart() }
     }
 

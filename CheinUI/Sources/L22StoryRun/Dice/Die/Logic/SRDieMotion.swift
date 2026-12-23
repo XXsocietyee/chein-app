@@ -1,0 +1,464 @@
+import Foundation
+
+/// 演到哪一步了。外面照着它震、让宠物有反应。
+enum SRDieBeat: Equatable, Sendable {
+    case thrown(power: Double)
+    case bounce(index: Int, strength: Double, wall: Bool)
+    /// 最后一次翻棱之前放慢；near 是还在争的几个数。
+    case slow(near: [Int])
+    case settled(face: Int)
+    /// 进场落地、原地示范落回来。
+    case landed(strength: Double)
+    case home
+    case turned
+}
+
+/// 现在要跑多快：不动就停表，只有里面的光在流就慢一点，真在动才跑满。
+enum SRDieTempo: Int, Sendable { case still, shimmer, lively }
+
+/// 玩家那颗的全部动作：进场、等着、拎、扔、等点数、落定、回手里、转身。值类型，时间从外面传进来。
+struct SRDieMotion: Sendable {
+    enum Mode: Equatable, Sendable { case hidden, dropping, idle, held, looping, rolling, returning, resting }
+
+    private(set) var mode = Mode.hidden
+    private(set) var position: DGVec3
+    private(set) var rotation: SRQuat
+    var body: SRDieBody
+    var camera: DGCamera { didSet { if camera.width != oldValue.width || camera.height != oldValue.height { moveHome() } } }
+    /// 减弱动态：每一步都直接到结果。
+    var reduced = false
+    /// 正等着玩家动手，可以自己先晃一下示范。
+    var inviting = true { didSet { if inviting != oldValue { nudge.reset() } } }
+    /// 外面给的光，nil 是自己呼吸。
+    var heat: Double?
+    /// 上一步到现在发生的事，读完要清。
+    private(set) var beats: [SRDieBeat] = []
+
+    private(set) var loop: SRDieLoop?
+    private var plan: SRDiePlan?, joined: (at: Double, plan: SRDiePlan)?
+    private(set) var flight = 0.0
+    private var hit = 0, bounces = 0, slowed = false, hurry = false
+    private var lift = 0.0, fall = 0.0
+    private var carry: SRDieCarry?, target = DGVec3(0, 0, 0)
+    private var from = (position: DGVec3(0, 0, 0), rotation: SRQuat.identity), pace = 0.0, paceTime = 0.42
+    private var turning: (from: SRQuat, to: SRQuat, t: Double, time: Double)?
+    private var stand: SRQuat
+    private var nudge = DGNudge(), beckon: Double?, clock = 0.0, quiet = 0.0
+
+    static let radius = SRDieGeometry.radius
+    static let floor = SRDieGeometry.inner * SRDieGeometry.radius
+
+    init(skin: SRDieSkin, camera: DGCamera, luck: Int = 0) {
+        self.camera = camera
+        body = SRDieBody(skin: skin)
+        body.setLuck(luck, duration: 0, burn: false)
+        stand = luck > 0 ? SRDieGeometry.restCap(azimuth: 0) : SRDieGeometry.rest(face: 20, azimuth: 0)
+        rotation = stand
+        position = DGVec3(0, Self.floor, -camera.distance(atScreenY: camera.line(0.93)))
+    }
+
+    var home: DGVec3 { DGVec3(0, Self.floor, -camera.distance(atScreenY: camera.line(0.93))) }
+    var visible: Bool { mode != .hidden }
+    var flying: Bool { mode == .looping || mode == .rolling }
+    var canGrab: Bool { mode == .idle || mode == .resting }
+    var isTurning: Bool { turning != nil }
+    /// 停稳以后朝人的是几。
+    var face: Int { body.face }
+
+    var tempo: SRDieTempo {
+        guard visible else { return .still }
+        if flying || mode == .held || mode == .dropping || mode == .returning || turning != nil || beckon != nil || body.moving { return .lively }
+        // 停下来没人碰，二十秒以后里面的光也歇了，省电；等玩家动手的时候五秒就要示范一次，不歇。
+        if reduced { return .still }
+        return mode == .idle && inviting || quiet < 20 ? .shimmer : .still
+    }
+
+    mutating func drainBeats() -> [SRDieBeat] { let b = beats; beats.removeAll(keepingCapacity: true); return b }
+
+    private mutating func moveHome() {
+        if mode == .idle || mode == .hidden { position = home }
+        // 转屏、分屏时正滚着的那一把是按旧场地算的，直接收到结果。
+        if mode == .rolling || joined != nil { finish() }
+    }
+
+    // MARK: 进场
+
+    /// falling：从上面掉下来落地；不然就是从故事里飞进来，轻轻一放。
+    mutating func appear(falling: Bool) {
+        guard mode == .hidden else { return }
+        position = home
+        rotation = stand
+        nudge.reset()
+        if reduced { mode = .idle; beats.append(.landed(strength: 0)); return }
+        mode = .dropping
+        lift = falling ? 9 : 1.3
+        fall = 0
+        position.y = Self.floor + lift
+        if !falling { body.kick(0.8) }
+    }
+
+    mutating func hide() { mode = .hidden }
+
+    // MARK: 拎
+
+    mutating func grab() {
+        guard canGrab else { return }
+        if mode == .resting { body.darken() }
+        endBeckon()
+        if turning != nil { turning = nil; beats.append(.turned) }
+        mode = .held
+        carry = SRDieCarry(position: position, rotation: rotation)
+        target = position
+        quiet = 0
+    }
+
+    mutating func hold(x: Double, y: Double, dx: Double, dy: Double) {
+        guard mode == .held else { return }
+        target = SRDieHand.hold(x: x, y: y, camera: camera, distance: -home.z)
+        if !reduced { carry?.push(dx: dx, dy: dy) }
+    }
+
+    // MARK: 扔
+
+    mutating func toss(velocityX: Double, velocityY: Double, seed: UInt64) {
+        guard mode == .held || canGrab else { return }
+        endBeckon()
+        if turning != nil { turning = nil; beats.append(.turned) }
+        let warm = carry?.heat ?? 0
+        carry = nil
+        body.darken()
+        body.want(.heat, 0.3 + warm * 0.5, 5)
+        flight = 0; hit = 0; bounces = 0; slowed = false; hurry = false; joined = nil; plan = nil; quiet = 0
+        let l = SRDieLoop(throwing: SRDieThrow(velocityX: velocityX, velocityY: velocityY, start: position, rotation: rotation), camera: camera, seed: seed)
+        loop = l
+        mode = .looping
+        body.kick(0.3 + 0.4 * l.power)
+        beats.append(.thrown(power: l.power))
+    }
+
+    /// 计划算好了。接缝已经过了就返回 false，外面往后挪一点再算。
+    mutating func join(at: Double, plan p: SRDiePlan) -> Bool {
+        guard mode == .looping else { return true }
+        if hurry { joined = (at, p); finish(); return true }
+        guard at >= flight else { return false }
+        joined = (at, p)
+        return true
+    }
+
+    /// 直接到落定：朝向和数字都对。
+    mutating func finish() {
+        guard let p = plan ?? joined?.plan else { hurry = true; return }
+        let end = p.pose(at: p.duration)
+        land(p.face, end)
+    }
+
+    /// 不滚，直接摆好：减弱动态，或者画面没在跑。
+    mutating func place(face: Int, avoid: [(x: Double, y: Double, radius: Double)]) {
+        let yard = SRDieYard(camera: camera), d = yard.middle
+        let spot = SRDieJudge(yard: yard, camera: camera, avoid: avoid, radius: Self.radius, power: 0, length: 0).place(x: 0, distance: d)
+        let n = min(20, max(1, face))
+        land(n, (DGVec3(spot.x, Self.floor, -spot.d), SRDieGeometry.rest(face: n, azimuth: atan2(-spot.x, spot.d))))
+    }
+
+    private mutating func land(_ face: Int, _ end: (position: DGVec3, rotation: SRQuat)) {
+        position = end.position
+        rotation = end.rotation
+        loop = nil; plan = nil; joined = nil; carry = nil; turning = nil; beckon = nil
+        mode = .resting
+        heat = nil
+        quiet = 0
+        body.turn(to: face)
+        body.settle(quick: reduced)
+        if reduced { body.finish() }
+        beats.append(.settled(face: face))
+    }
+
+    /// 太久没有点数：飞回手里，可以再扔。
+    mutating func comeBack() {
+        guard mode != .hidden, mode != .dropping, mode != .returning else { return }
+        loop = nil; plan = nil; joined = nil; carry = nil; beckon = nil
+        body.darken()
+        body.turn(to: 20)
+        if reduced { position = home; rotation = stand; mode = .idle; nudge.reset(); beats.append(.home); return }
+        from = (position, rotation)
+        let far = SRDieMath.length(SRDieMath.sub(position, home))
+        paceTime = 0.3 + min(0.3, far * 0.03)
+        pace = 0
+        mode = .returning
+    }
+
+    // MARK: 转身、字、光
+
+    /// 1…4 把那一面朝人，5 是五瓣围成的那朵，0 转回 20。转到一半再叫就从那儿接着转。
+    mutating func turn(toLuck count: Int, duration: Double) {
+        let n = min(5, max(0, count))
+        guard canGrab else { beats.append(.turned); return }
+        endBeckon()
+        let az = atan2(-position.x, -position.z), to = n == 5 ? SRDieGeometry.restCap(azimuth: az) : SRDieGeometry.rest(face: n == 0 ? 20 : n, azimuth: az)
+        if mode == .resting { body.darken(); mode = .idle }
+        body.turn(to: n == 0 ? 20 : n)
+        stand = to
+        if turning != nil { beats.append(.turned) }
+        if reduced || duration <= 0 { turning = nil; rotation = to; beats.append(.turned); return }
+        turning = (rotation, to, 0, max(0.08, duration))
+    }
+
+    /// 收干净，等下一次扔。
+    mutating func reset() {
+        body.darken()
+        heat = nil
+        if reduced { body.finish() }
+        if mode == .resting { mode = .idle; stand = rotation; nudge.reset() }
+    }
+
+    private mutating func endBeckon() {
+        guard beckon != nil else { return }
+        beckon = nil
+        rotation = stand
+        position.y = Self.floor
+    }
+
+    // MARK: 每一帧
+
+    /// demo：旁白开着就不靠示范。
+    mutating func step(_ dt: Double, demo: Bool = true) {
+        guard visible, dt > 0 else { return }
+        clock += dt
+        quiet += dt
+        switch mode {
+        case .looping, .rolling: stepFlight(dt)
+        case .held: stepHeld(dt)
+        case .dropping: stepDrop(dt)
+        case .returning: stepReturn(dt)
+        case .idle, .resting: stepStand(dt, demo: demo)
+        case .hidden: break
+        }
+        body.tick(dt)
+    }
+
+    private mutating func stepFlight(_ dt: Double) {
+        if let heat { body.want(.heat, heat, 9) }
+        flight += dt
+        if mode == .looping, let j = joined, flight >= j.at {
+            // 差的那一小段时间算到计划里，接缝两边才连得上。
+            plan = j.plan
+            joined = nil; loop = nil
+            flight -= j.at
+            hit = 0
+            mode = .rolling
+        }
+        if let p = plan {
+            let s = p.shown(at: flight)
+            position = s.position; rotation = s.rotation
+            ring(p.hits)
+            if !slowed && flight >= p.slowAt {
+                slowed = true
+                body.want(.heat, 0.12, 5); body.want(.dim, 0.4, 4)
+                beats.append(.slow(near: p.near))
+            }
+            if flight >= p.duration { land(p.face, p.pose(at: p.duration)) }
+        } else if let l = loop {
+            let s = l.pose(at: flight)
+            position = s.position; rotation = s.rotation
+            ring(l.hits)
+            if flight >= SRDieLoop.longest - 0.5 { comeBack() }
+        }
+    }
+
+    private mutating func ring(_ hits: [(time: Double, strength: Double, wall: Bool)]) {
+        while hit < hits.count && hits[hit].time <= flight {
+            let h = hits[hit]
+            hit += 1
+            body.kick(0.25 + h.strength * 0.75)
+            beats.append(.bounce(index: bounces, strength: h.strength, wall: h.wall))
+            bounces += 1
+        }
+    }
+
+    private mutating func stepHeld(_ dt: Double) {
+        guard carry != nil else { return }
+        carry!.step(toward: target, dt: dt)
+        position = carry!.position
+        if !reduced { rotation = carry!.rotation }
+        let h = max(heat ?? 0, carry!.heat)
+        body.want(.heat, h, 12); body.want(.seam, h * 0.8, 10)
+    }
+
+    private mutating func stepDrop(_ dt: Double) {
+        fall -= 62 * dt
+        lift += fall * dt
+        if lift <= 0 {
+            lift = 0
+            if fall < -5 {
+                let v = SRDieMath.clamp(-fall / 24, 0.2, 1)
+                body.kick(v)
+                beats.append(.landed(strength: v))
+                fall *= -0.34
+            } else { fall = 0; mode = .idle; nudge.reset() }
+        }
+        position.y = Self.floor + lift
+    }
+
+    private mutating func stepReturn(_ dt: Double) {
+        pace = min(1, pace + dt / paceTime)
+        let e = SRDieMath.ease(pace)
+        rotation = from.rotation.slerp(to: stand, e)
+        var p = SRDieMath.mix(from.position, home, e)
+        p.y = max(p.y + sin(pace * .pi) * 1.4, SRDieGeometry.drop(rotation) * Self.radius)
+        position = p
+        if pace >= 1 { position = home; rotation = stand; mode = .idle; nudge.reset(); beats.append(.home) }
+    }
+
+    private mutating func stepStand(_ dt: Double, demo: Bool) {
+        if var t = turning {
+            t.t = min(1, t.t + dt / t.time)
+            rotation = t.from.slerp(to: t.to, SRDieMath.ease(t.t))
+            // 转的时候角会往下戳，抬起来一点别钻地。
+            position.y = SRDieGeometry.drop(rotation) * Self.radius
+            turning = t
+            if t.t >= 1 { turning = nil; rotation = t.to; position.y = Self.floor; nudge.reset(); beats.append(.turned) }
+            return
+        }
+        guard mode == .idle else { return }
+        if reduced {
+            // 不会动，就一直亮着，说的是同一件事。
+            let on = inviting && demo
+            body.want(.heat, max(heat ?? 0, on ? 0.45 : 0.1), 4); body.want(.seam, on ? 0.6 : 0, 4)
+            return
+        }
+        body.want(.heat, max(heat ?? 0, 0.10 + 0.05 * sin(clock * 1.9)), 4)
+        body.want(.seam, beckon == nil ? 0 : 0.5, 6)
+        if nudge.tick(now: clock, busy: !inviting || !demo || beckon != nil) { beckon = 0; stand = rotation; body.kick(0.5) }
+        if let b = beckon {
+            let t = b + dt, p = SRDieBeckon.pose(at: t)
+            if t >= SRDieBeckon.length { endBeckon(); beats.append(.landed(strength: 0.12)); return }
+            beckon = t
+            rotation = SRQuat(axis: DGVec3(0, 0, 1), angle: p.tilt) * stand
+            position.y = SRDieGeometry.drop(rotation) * Self.radius + p.lift
+        }
+    }
+}
+
+/// 宠物那颗：放在它脚边，亮着、蹦一下、原地滚出一个新数。
+struct SRDieRivalMotion: Sendable {
+    let radius: Double
+    private(set) var position: DGVec3
+    private(set) var rotation: SRQuat
+    private(set) var number: Int
+    var body: SRDieBody
+    var camera: DGCamera
+    var reduced = false
+    var heat = 0.0
+    private(set) var spot: DGGround
+    private(set) var beats: [SRDieBeat] = []
+    private var lift = 0.0, speed = 0.0, plan: SRDiePlan?, flight = 0.0, hit = 0, quiet = 0.0, dark = false
+
+    /// scale 是和玩家那颗比有多大，网页是 1.34。
+    init(skin: SRDieSkin, camera: DGCamera, number: Int, spot: DGGround, scale: Double = 1.34, lit: Bool = true) {
+        self.camera = camera
+        self.spot = spot
+        self.number = number
+        radius = SRDieGeometry.radius * scale
+        let face = number > 20 ? 20 : max(1, number)
+        position = DGVec3(spot.x, SRDieGeometry.inner * SRDieGeometry.radius * scale, -spot.distance)
+        rotation = SRDieGeometry.rest(face: face, azimuth: atan2(-spot.x, spot.distance))
+        body = SRDieBody(skin: skin, clock: 5)
+        body.turn(to: face)
+        if number > 20 { body.setText(String(number), duration: 0) }
+        if lit { body.settle(quick: true); body.finish() } else { dark = true }
+    }
+
+    var rolling: Bool { plan != nil }
+    var tempo: SRDieTempo {
+        if plan != nil || lift > 0 || speed > 0 || body.moving { return .lively }
+        return reduced || quiet > 20 ? .still : .shimmer
+    }
+
+    mutating func drainBeats() -> [SRDieBeat] { let b = beats; beats.removeAll(keepingCapacity: true); return b }
+
+    mutating func hop(_ v: Double) {
+        guard !reduced, plan == nil else { return }
+        quiet = 0
+        speed = v
+        lift = max(lift, 0.001)
+        body.kick(0.35)
+    }
+
+    /// nil 是平常亮着；dimmed 是熄下去。
+    mutating func light(_ outcome: DGDieLight) {
+        quiet = 0
+        body.settle(quick: true)
+        if outcome != .none { body.light(outcome, quick: true); body.want(.fill, 0.7); body.kick(0.8) } else { body.light(.none, quick: true); body.settle(quick: true) }
+        if reduced { body.finish() }
+    }
+
+    mutating func dim() {
+        quiet = 0
+        body.want(.lit, 0.3, 4); body.want(.fill, 0.1, 4); body.want(.seam, 0.1, 4); body.want(.heat, 0.06, 4)
+        if reduced { body.finish() }
+    }
+
+    /// 它这一把怎么滚，后台算好再交给 roll。
+    func rollPlan(to n: Int, seed: UInt64) -> SRDiePlan {
+        var r = DGRandom(seed: seed)
+        func u(_ k: Double) -> Double { (Double.random(in: 0..<1, using: &r) - 0.5) * k }
+        let d = spot.distance, x = spot.x
+        var yard = SRDieYard(camera: camera, near: d - 3.2 * radius, far: d + 1.6 * radius)
+        yard.walls[0] = .init(x: 1, z: 0, offset: x - 2.6 * radius)
+        yard.walls[1] = .init(x: -1, z: 0, offset: -x - 2.6 * radius)
+        let launch = SRDieLaunch(position: position, rotation: rotation, velocity: DGVec3(u(5), 15 * (radius / SRDieGeometry.radius).squareRoot(), u(4)),
+                                 spin: DGVec3(u(26), u(10), u(26)), power: 0.4)
+        return SRDiePlan.make(face: min(20, max(1, n)), launch: launch, yard: yard, camera: camera, avoid: [], tense: 0, elapsed: 0, seed: r.next(), radius: radius, length: 1.3)
+    }
+
+    mutating func roll(to n: Int, plan p: SRDiePlan) {
+        number = n
+        quiet = 0
+        body.darken()
+        body.want(.heat, 0.4, 8)
+        plan = p
+        flight = 0; hit = 0; lift = 0; speed = 0
+        if reduced { finish() }
+    }
+
+    mutating func finish() {
+        guard let p = plan else { return }
+        let end = p.pose(at: p.duration)
+        position = end.position; rotation = end.rotation
+        spot = DGGround(distance: -end.position.z, x: end.position.x)
+        plan = nil
+        body.turn(to: p.face)
+        if number > 20 { body.setText(String(number), duration: 0) }
+        body.settle(quick: reduced)
+        if reduced { body.finish() }
+        beats.append(.settled(face: p.face))
+    }
+
+    mutating func step(_ dt: Double) {
+        guard dt > 0 else { return }
+        quiet += dt
+        if let p = plan {
+            flight += dt
+            let s = p.shown(at: flight)
+            position = s.position; rotation = s.rotation
+            while hit < p.hits.count && p.hits[hit].time <= flight {
+                let h = p.hits[hit]
+                body.kick(0.25 + h.strength * 0.75)
+                beats.append(.bounce(index: hit, strength: h.strength, wall: h.wall))
+                hit += 1
+            }
+            if flight >= p.duration { finish() }
+        } else if lift > 0 || speed > 0 {
+            speed -= 62 * dt
+            lift += speed * dt
+            if lift <= 0 {
+                lift = 0
+                body.kick(SRDieMath.clamp(-speed / 20, 0.1, 0.8))
+                speed = speed < -5 ? speed * -0.34 : 0
+            }
+            position.y = SRDieGeometry.inner * radius + lift
+        }
+        if heat > 0 && !reduced { body.kick(heat * 0.5) }
+        body.tick(dt)
+    }
+}

@@ -10,8 +10,9 @@ enum LocalJudge {
     static func judge(_ kind: QuestionKind, answer: JSONValue, done: JSONValue, payload: JSONValue, round: Int) -> (bad: [JSONValue], done: JSONValue, solved: Bool)? {
         switch kind {
         case .match:
-            let all = answer.list.map(\.strings), made = done["pairs"].list.map(\.strings), pair = payload["pair"].strings
-            guard pair.count == 2, all.contains(where: { $0[0] == pair[0] }), all.contains(where: { $0[1] == pair[1] }),
+            // 右边有多出来的，答案就写成 {pairs, extra}；连到多出来的算错，左边全对上就算完
+            let all = (answer["pairs"].list + answer.list).map(\.strings), extra = answer["extra"].strings, made = done["pairs"].list.map(\.strings), pair = payload["pair"].strings
+            guard pair.count == 2, all.contains(where: { $0[0] == pair[0] }), all.contains(where: { $0[1] == pair[1] }) || extra.contains(pair[1]),
                   !made.contains(where: { $0[0] == pair[0] || $0[1] == pair[1] }) else { return nil }
             guard all.contains(pair) else { return (pair.map(JSONValue.string), done, false) }
             return ([], .object(["pairs": .array(done["pairs"].list + [payload["pair"]])]), made.count + 1 == all.count)

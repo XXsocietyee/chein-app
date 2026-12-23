@@ -158,6 +158,8 @@ public struct RunState: Codable, Equatable, Sendable {
     /// 用幸运换过几次，也是下一次 `.hint` 的 seq。
     public var swaps: Int
     public var judge: RunJudge?
+    /// 每一站判到哪了，键是站号，支线是 "0"。重进、换手机、主线支线来回，都照这里摆回来。
+    public var judges: [String: RunJudge]
     /// 排序拼出来的大词，答对才有。
     public var words: [Word]
     /// 最近 12 次变化，新的在前。
