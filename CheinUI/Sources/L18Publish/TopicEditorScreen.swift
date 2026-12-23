@@ -1325,7 +1325,7 @@ struct TopicEditorScreen: View {
             .padding(.top, 4)
             .l18TopicRise(0)
         } else if liveReadOnly && (live == "normal" || live == "step3") {
-            L18TopicEdBanner(icon: "lock.fill", copy: c("此路线含本页无法编辑的内容，仅可查看", "This route has content this page can't edit. View only."), tint: CheinColor.warning) {
+            L18TopicEdBanner(icon: "lock.fill", copy: c("此路线部分内容无法在此编辑，仅可查看", "Parts of this route can’t be edited here. View only."), tint: CheinColor.warning) {
                 L18TopicEdPill(title: L18Copy.projects, kind: .secondary, small: true) { openPage("my-projects") }
             }
             .padding(.top, 4)
