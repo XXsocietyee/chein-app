@@ -3057,7 +3057,7 @@ struct TopicEditorScreen: View {
                 }
             }
         } else if templatesFailed {
-            L18TopicEdStateBox(icon: "exclamationmark.triangle", title: c("未成功，请重试", "Not completed. Try again."), detail: nil, button: L18Copy.retry) {
+            L18TopicEdStateBox(icon: "exclamationmark.triangle", title: c("加载失败", "Couldn’t load"), detail: nil, button: L18Copy.retry) {
                 Task { @MainActor in await loadTemplates(force: true) }
             }
         } else {
