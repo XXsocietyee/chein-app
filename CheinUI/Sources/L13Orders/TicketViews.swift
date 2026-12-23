@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 #if os(iOS)
 import UIKit.UIGestureRecognizerSubclass
 #endif
@@ -1449,6 +1452,8 @@ struct L13TicketDetailView: View {
     @State private var retrying = false
     @State private var brightTold: Date?
     @State private var brightnessHint: CheinCopy?
+    /// The screen brightness before 提亮 raised it; restored when the code goes or the page leaves.
+    @State private var savedBrightness: CGFloat?
     @State private var covers: [L13Cover] = []
     /// Live: the server-issued entry code (memory only); nil while issuing.
     @State private var liveCode: String?
@@ -1507,8 +1512,16 @@ struct L13TicketDetailView: View {
             }
         }
         .overlay { L13CoverHost(stack: $covers) }
-        .onAppear(perform: announceBright)
-        .onChange(of: live) { _, _ in announceBright() }
+        .onAppear {
+            syncBrightness()
+            announceBright()
+        }
+        .onChange(of: live) { _, _ in
+            syncBrightness()
+            announceBright()
+        }
+        .onChange(of: bright) { _, _ in syncBrightness() }
+        .onDisappear(perform: restoreBrightness)
         .task(id: live) { await tick() }
         .task { await issueLive() }
         .task { await readOrder() }
@@ -1971,6 +1984,43 @@ struct L13TicketDetailView: View {
             left = 30
             live = "normal"
         }
+    }
+
+    /// 已调至最高亮度，离开后恢复 is true: while 提亮 is on and a code is shown, the screen runs at full brightness;
+    /// otherwise, and when the page leaves, the player's own brightness comes back.
+    static func raisesBrightness(bright: Bool, live: String) -> Bool {
+        bright && ["normal", "landscape", "offline"].contains(live)
+    }
+
+    private func syncBrightness() {
+        if Self.raisesBrightness(bright: bright, live: live) {
+            brighten()
+        } else {
+            restoreBrightness()
+        }
+    }
+
+    #if canImport(UIKit)
+    /// The screen of the active window scene (as `official-detail` brightens its check-in code).
+    private var screen: UIScreen? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
+    }
+    #endif
+
+    private func brighten() {
+        #if canImport(UIKit)
+        guard savedBrightness == nil, let screen else { return }
+        savedBrightness = screen.brightness
+        screen.brightness = 1
+        #endif
+    }
+
+    private func restoreBrightness() {
+        #if canImport(UIKit)
+        if let savedBrightness, let screen { screen.brightness = savedBrightness }
+        savedBrightness = nil
+        #endif
     }
 
     private func announceBright() {

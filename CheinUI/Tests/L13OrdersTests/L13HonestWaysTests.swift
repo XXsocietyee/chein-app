@@ -27,3 +27,13 @@ import Testing
     #expect(L13OrderDetailPage.liveApplyMode(status: .notStarted, invoicesOpen: true) == .can)
     #expect(L13OrderDetailPage.liveApplyMode(status: .refunding, invoicesOpen: true) == nil)
 }
+
+/// 已调至最高亮度，离开后恢复: the screen is raised only while 提亮 is on and an entry code is shown.
+@MainActor @Test func entryCodeRaisesBrightnessOnlyWhileACodeShows() {
+    #expect(L13TicketDetailView.raisesBrightness(bright: true, live: "normal"))
+    #expect(L13TicketDetailView.raisesBrightness(bright: true, live: "landscape"))
+    #expect(!L13TicketDetailView.raisesBrightness(bright: false, live: "normal"))
+    for state in ["loading", "error", "used", "expired", "void", "signed-out"] {
+        #expect(!L13TicketDetailView.raisesBrightness(bright: true, live: state))
+    }
+}
