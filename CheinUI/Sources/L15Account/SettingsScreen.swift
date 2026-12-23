@@ -129,7 +129,11 @@ struct SettingsScreen: View {
                                 AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield.fill", tint: .gray, action: { hub.go(CheinLink.to("appeal")) })
                             }
                             // proto member/settings.js g3: 未成年模式 between 我的申诉 and 我的举报.
-                            AccountRow(title: C("未成年模式", "Minor mode"), value: L15SettingsMinorValue.value(sample: L15SettingsMinorValue.isSample), systemImage: "person.2.fill", tint: .orange, action: { hub.go("minor-mode") })
+                            // Hidden while no minor-mode provider is registered: the page (and 监护授权, 确认年龄
+                            // behind it) would always end in the unavailable state.
+                            if L15SettingsMinorValue.isOffered {
+                                AccountRow(title: C("未成年模式", "Minor mode"), value: L15SettingsMinorValue.value(sample: L15SettingsMinorValue.isSample), systemImage: "person.2.fill", tint: .orange, action: { hub.go("minor-mode") })
+                            }
                             if L15SettingsSource.data?.settingsHelpAvailable("report-list") ?? true {
                                 AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle.fill", tint: .red, action: { hub.go(CheinLink.to("report-list")) })
                             }
@@ -172,7 +176,9 @@ struct SettingsScreen: View {
         .task {
             await loadLive()
         }
-        .task(id: phase == "signed-out") {
+        // Read again when the page is back on top, so 登录的设备 follows devices signed out there.
+        .task(id: "\(phase == "signed-out")|\(hub.stack.last?.pageID ?? "")") {
+            guard hub.stack.last.map({ $0.pageID == "settings" }) ?? true else { return }
             let read = await L15SettingsEntriesSource.load()
             withAnimation(CheinMotion.pop) { entries = read }
         }
@@ -481,6 +487,12 @@ enum L15SettingsHostSheet {
 /// (`L15MinorData.minorStatus`), so the live row shows no value rather than a guess. Only the sample shows the HTML's 关闭 / Off.
 @MainActor enum L15SettingsMinorValue {
     static let off = C("关闭", "Off")
+
+    /// The row leads somewhere: a live provider, or the sample where the build shows samples.
+    static var isOffered: Bool {
+        if case .unavailable = L15MinorSource.source("minor-mode") { return false }
+        return true
+    }
 
     /// True only without a live minor provider where the build shows samples.
     static var isSample: Bool {

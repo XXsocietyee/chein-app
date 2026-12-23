@@ -210,7 +210,7 @@ public struct L15LoginPasswordForm: View {
 
     private var sendTitle: String {
         if cooldown > 0 { return "\(cooldown)s" }
-        return hub.text(codeSent ? C("重新获取", "Fetch again") : LoginPasswordCopy.getCode)
+        return hub.text(codeSent ? C("重新获取", "Resend code") : LoginPasswordCopy.getCode)
     }
 }
 
