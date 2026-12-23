@@ -22,6 +22,12 @@ struct SkinBackdrop: View {
     var place = BackdropPlace()
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var plates: SkinPlates?
+    #if os(iOS)
+    @StateObject private var lean = StoryCardTilt()
+    private var tilt: CGSize { reducedMotion ? place.tilt : CGSize(width: lean.x, height: lean.y) }
+    #else
+    private var tilt: CGSize { place.tilt }
+    #endif
 
     var body: some View {
         GeometryReader { box in
@@ -30,7 +36,7 @@ struct SkinBackdrop: View {
                 if !solid {
                     switch skin.look {
                     case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion)
-                    case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled, tilt: place.tilt, isLight: skin.isLight)
+                    case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled, tilt: tilt, isLight: skin.isLight)
                     case .stardust, .survival: sky
                     }
                 }
@@ -44,6 +50,11 @@ struct SkinBackdrop: View {
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+        #if os(iOS)
+        // 手机歪一点，星星、云、纸跟着挪一点；城市是一段片子，不挪
+        .onChange(of: reducedMotion || skin.look == .cyber, initial: true) { _, still in still ? lean.stop() : lean.start() }
+        .onDisappear { lean.stop() }
+        #endif
         .overlay(alignment: .bottomTrailing) {
             if skin.look == .cyber, place.credited, !solid {
                 Text(verbatim: SkinScene.Street.credit)
@@ -56,12 +67,14 @@ struct SkinBackdrop: View {
         }
     }
 
+    private var leaned: BackdropPlace { var p = place; p.tilt = tilt; return p }
+
     private struct Plate: Hashable { var look: Look, palette: Palette, size: CGSize }
 
     private var sky: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion)) { timeline in
             // 取余：时间戳太大，直接乘会丢小数
-            let time = reducedMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 7200)
+            let place = leaned, time = reducedMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 7200)
             Canvas(opaque: true) { context, size in
                 let paint = SkyPaint(skin: skin, place: place, plates: plates?.images ?? [], w: size.width, h: size.height, time: time, still: reducedMotion)
                 if let weather = SkinScene.weather(skin) { paint.weather(&context, weather) } else { paint.stars(&context) }
