@@ -276,7 +276,7 @@ extension View {
             Button(action: action) {
                 Text(title)
             }
-            .tint(CheinColor.destructive)
+            .tint(CheinColor.swipeDelete)
         }
         #else
         self

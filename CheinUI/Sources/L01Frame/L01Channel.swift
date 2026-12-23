@@ -647,7 +647,7 @@ struct ChannelRoot: View {
 
     private func swipeActs(_ item: L01ChanItem) -> [L01ChanAct] {
         let readAct = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.swipePin) { markRead(item) }
-        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { delete(item) }
+        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.swipeDelete) { delete(item) }
         switch item.kind {
         case .conv:
             let muted = isMuted(item)

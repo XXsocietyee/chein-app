@@ -616,7 +616,7 @@ private extension View {
         self
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button(action: read) { Label(readTitle, systemImage: "checkmark") }
-                    .tint(CheinColor.accent)
+                    .tint(CheinColor.swipePin)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive, action: delete) { Label(deleteTitle, systemImage: "trash") }

@@ -194,7 +194,7 @@ struct U3ImListView: View {
                                 Button { askRemove(c) } label: {
                                     Label(CheinCopy(zh: "移除", en: "Remove").text(lang), systemImage: "trash")
                                 }
-                                .tint(CheinColor.destructive)
+                                .tint(CheinColor.swipeDelete)
                                 Button { toggleMute(c) } label: {
                                     Label((c.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Mute")).text(lang),
                                           systemImage: c.muted ? "bell" : "bell.slash")

@@ -641,7 +641,7 @@ struct L02Square: View {
             L02SQAct(
                 system: liked ? "heart.fill" : "heart",
                 count: likeCount,
-                tint: liked ? CheinPaper.ink : CheinPaper.ink,
+                tint: CheinPaper.ink,
                 label: CheinCopy(zh: "点赞，当前 \(likeCount)", en: "Like, currently \(likeCount)").text(lang),
                 isOn: liked,
                 bursts: true,

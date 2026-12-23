@@ -466,7 +466,7 @@ struct OrientScorePage: View {
             L16ListCard {
                 reviewRow(
                     symbol: "exclamationmark.triangle",
-                    tint: appealed.isEmpty ? CheinColor.raised : CheinColor.raised,
+                    tint: CheinColor.raised,
                     title: CheinCopy(zh: "计分申诉", en: "Score appeals").text(lang),
                     sub: appealed.isEmpty ? CheinCopy(zh: "暂无", en: "None").text(lang) : nil,
                     status: appealed.isEmpty ? nil : (CheinCopy(zh: "\(appealed.count) 条处理中", en: "\(appealed.count) in review").text(lang), CheinColor.warning),
