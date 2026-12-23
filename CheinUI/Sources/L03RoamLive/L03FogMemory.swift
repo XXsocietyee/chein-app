@@ -3,8 +3,8 @@ import CheinRoute
 import CheinDesign
 
 // ui-1 lane fog-memory (design/ui1-1222 · ui1-play phone B2 「以前走亮的地方」).
-// The walk map's layers button and its 地图显示 sheet: two switches, 迷雾 (display only, recording goes on) and
-// 以前走亮的地方 (earlier walks' tiles, drawn one step darker than today's walk by the app's map surface).
+// The walk map's layers button and its 地图图层 sheet: two switches, 迷雾 (display only, recording goes on) and
+// 已点亮的区域 (earlier walks' tiles, drawn one step darker than today's walk by the app's map surface).
 // Both switches are stored on this phone only (UserDefaults), never synced or sent.
 // This is the personal footprint on the roam map. The city fog game is something else and is not touched here.
 
@@ -27,12 +27,7 @@ public enum L03FogDisplay {
 
 enum L03FogText {
     static let layers = CheinCopy(zh: "图层", en: "Layers")
-    static let title = CheinCopy(zh: "地图显示", en: "Map display")
-    static let fog = CheinCopy(zh: "迷雾", en: "Fog")
-    static let fogSub = CheinCopy(zh: "关掉也照样记录", en: "Still recording when off")
-    static let earlier = CheinCopy(zh: "以前走亮的地方", en: "Places you lit before")
-    static let earlierSub = CheinCopy(zh: "来自你的全部漫游", en: "From all your walks")
-    static let close = CheinCopy(zh: "关闭", en: "Close")
+    static let earlier = CheinCopy(zh: "已点亮的区域", en: "Places you've lit")
 }
 
 /// The round layers button on the walk map. Opens `L03MapDisplaySheet`.
@@ -47,9 +42,10 @@ struct L03FogLayersButton: View {
     }
 }
 
-/// 地图显示: a system sheet (grabber, Close leading, title in the middle) over one card of two switch rows
-/// (proto `zzzzz-fog-memory-1222.js` `.fm-gl` / `.fm-row`: card 16 pt in from the sides, radius 16, rows 12 / 14 pt
-/// padding, at least 48 pt, a hairline between them, 15 pt title and a 12 pt grey line).
+/// 地图图层: the same sheet as the city map's layers sheet (`RoamMapView.layersSheet`, proto roam.js `layers:`):
+/// title in the bar, plain switch rows without a second line, then the footer 关掉迷雾就能看到整座城.
+/// Only the layers the live walk map really reads are listed (迷雾 and 已点亮的区域); the walk map has no switch for
+/// 据点, 街区名 or 路线, so those rows are not shown here. The sheet is as tall as its content.
 struct L03MapDisplaySheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -59,23 +55,19 @@ struct L03MapDisplaySheet: View {
 
     var body: some View {
         L03SheetNav {
-            ScrollView {
-                L03CardGroup {
-                    row(L03FogText.fog, L03FogText.fogSub, on: $fog)
-                        .accessibilityIdentifier("roam.mapDisplay.fog")
-                    L03CardDivider()
-                    row(L03FogText.earlier, L03FogText.earlierSub, on: $earlier)
-                        .accessibilityIdentifier("roam.mapDisplay.earlier")
-                }
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinSpace.sectionTop)
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                row(L03Text.fog, on: $fog)
+                    .accessibilityIdentifier("roam.mapDisplay.fog")
+                row(L03FogText.earlier, on: $earlier)
+                    .accessibilityIdentifier("roam.mapDisplay.earlier")
+                Text(L03Text.fogFoot.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(CheinColor.sheet.ignoresSafeArea())
-            .navigationTitle(L03FogText.title.text(lang))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { closeButton }
-            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .l03SheetBody(L03Text.layers.text(lang)) { dismiss() }
         }
         .cheinPresentation(.medium)
         .onChange(of: fog) { _, _ in flips += 1 }
@@ -83,30 +75,16 @@ struct L03MapDisplaySheet: View {
         .cheinHaptic(.selection, trigger: flips)
     }
 
-    @ViewBuilder private var closeButton: some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            Button(role: .close) { dismiss() }
-        } else {
-            Button(L03FogText.close.text(lang)) { dismiss() }
-                .foregroundStyle(CheinColor.textPrimary)
-        }
-    }
-
-    /// Title and a one-line note; the system Toggle reads both to VoiceOver and keeps the switch trait.
-    private func row(_ title: CheinCopy, _ note: CheinCopy, on: Binding<Bool>) -> some View {
+    /// One plain row, as `RoamMapView.layer`: the title only; the kit Toggle keeps the switch trait for VoiceOver.
+    private func row(_ title: CheinCopy, on: Binding<Bool>) -> some View {
         Toggle(isOn: on) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(note.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            Text(title.text(lang))
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l03Fit()
         }
-        .toggleStyle(.chein)
-        .modifier(L03CardRow())
+        .toggleStyle(CheinToggleStyle())
+        .frame(minHeight: CheinSpace.rowHeight)
     }
 }
 
@@ -143,7 +121,7 @@ struct L03CardDivider: View {
 }
 
 #if DEBUG
-#Preview("地图显示") {
+#Preview("地图图层") {
     Color.black
         .sheet(isPresented: .constant(true)) { L03MapDisplaySheet() }
 }

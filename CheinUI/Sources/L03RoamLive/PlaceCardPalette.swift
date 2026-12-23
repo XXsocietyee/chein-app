@@ -50,6 +50,8 @@ enum PlaceCardMetric {
     static let pinRing: CGFloat = 3
     static let pinTailWidth: CGFloat = 12
     static let pinTailHeight: CGFloat = 8
+    /// The whole pin, disc and tail (the tail overlaps the disc by 1 pt); its tip is the place.
+    static let pinHeight: CGFloat = pin + pinTailHeight - 1
     /// Walking line: 9 pt × .52, dotted 1 / 18 × .52.
     static let lineWidth: CGFloat = 4.7
     static let lineDash: [CGFloat] = [0.5, 9.4]

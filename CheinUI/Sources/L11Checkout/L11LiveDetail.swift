@@ -119,7 +119,7 @@ struct L11LiveDetailPage: View {
         .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) {
             if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }
         }
-        .modifier(L11LiveTools(request: shareRequest, tool: $tool))
+        .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener))
         .task(id: loads) { await load() }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
@@ -131,6 +131,12 @@ struct L11LiveDetailPage: View {
         if isOfficial, case .read(.loaded(let value)) = official { return L11SendToChat.request(value) }
         if !isOfficial, case .read(.loaded(let value)) = activity { return L11SendToChat.request(value) }
         return nil
+    }
+
+    /// 查看主题路线: the theme's server id (`id`, the parameter `topic-detail` reads a server topic by); nil hides the row.
+    private var topicOpener: (() -> Void)? {
+        guard !isOfficial, case .read(.loaded(let value)) = activity, let topicID = L11LiveIDs.valid(value.topicID) else { return nil }
+        return { go(L11Dest("topic-detail", params: ["id": topicID])) }
     }
 
     private func back() {

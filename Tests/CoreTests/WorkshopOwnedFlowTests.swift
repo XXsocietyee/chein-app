@@ -37,8 +37,8 @@ import FoundationNetworking
         return .init(browser: browser, service: service, transport: t, state: state, listPermit: try XCTUnwrap(browser.presentList()))
     }
     private var unauthorized: (Data, Int) { (Data("{\"code\":401}".utf8), 200) }
-    private func wait(_ ready: () -> Bool) async throws {
-        for _ in 0..<100 { if ready() { return }; await Task.yield() }
+    private func wait(_ ready: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        await waitUntil("the flow to reach the expected state", file: file, line: line) { ready() }
         XCTAssertTrue(ready()); if !ready() { throw WorkshopOwnedIssue.unavailable }
     }
     func testDefaultOffDoesNotDispatch() async throws {

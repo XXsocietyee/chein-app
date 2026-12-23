@@ -294,13 +294,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The board is frozen. No new actions can be taken; actions already in progress will still be settled."
+            "value": "The board is locked. No new actions can be taken; actions already in progress will still be settled."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "棋盘已冻结，无法进行新操作；进行中的结果仍会结算。"
+            "value": "棋盘已锁定，不能再进行新操作；进行中的结果仍会结算。"
           }
         }
       }
@@ -518,13 +518,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blocked by a venue pause, safety closure or frozen board."
+            "value": "Blocked by a venue pause, safety closure or locked board."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "因商户暂停、安全关闭或棋盘冻结而被阻止。"
+            "value": "因商户暂停、安全关闭或棋盘锁定而无法进行。"
           }
         }
       }

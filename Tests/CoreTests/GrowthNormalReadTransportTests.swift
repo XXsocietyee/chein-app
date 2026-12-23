@@ -138,10 +138,7 @@ import FoundationNetworking
                 try await withCheckedThrowingContinuation { pending = $0 }
             }
         }
-        for _ in 0..<1000 {
-            if pending != nil { break }
-            await Task.yield()
-        }
+        await waitUntil("pending is set") { pending != nil }
         guard let continuation = pending else {
             old.cancel()
             XCTFail("Old read did not reach the synthetic suspension point")

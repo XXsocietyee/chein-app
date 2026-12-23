@@ -19,12 +19,7 @@ import FoundationNetworking
         /// main actor can end before it gets a thread on a loaded CI runner (run 46634436775), so each attempt also
         /// gives it 1 ms of wall time. Still fails if the read never pauses.
         func wait() async {
-            for _ in 0..<2000 {
-                if pending != nil { return }
-                await Task.yield()
-                try? await Task.sleep(nanoseconds: 1_000_000)
-            }
-            XCTFail("Expected synthetic delayed continuation")
+            await waitUntil("the synthetic delayed continuation") { pending != nil }
         }
         func releaseNetworkFailure() { let old = pending; pending = nil; old?.resume(throwing: URLError(.timedOut)) }
     }

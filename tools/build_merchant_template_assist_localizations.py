@@ -28,7 +28,7 @@ ROWS = {
     'error.malformed': ('The service returned an unreadable result. Nothing was applied.', '服务返回的内容无法解析，尚未填入任何内容。'),
     'error.empty': ('No usable content was generated. Try another description or continue manually.', '没有生成可用内容，请换种描述重试或继续手动编辑。'),
     'error.disabled': ('AI generation is not enabled. No request was sent.', '尚未启用 AI 生成，未发送请求。'),
-    'error.unknown': ('The request outcome is unknown. Do not repeat it; it may have used provider quota. Your draft was not changed.', '请求结果未知，请勿重复提交，可能已消耗服务额度。草稿未被修改。'),
+    'error.unknown': ('The result isn\'t confirmed yet. Don\'t submit again; it may have used service quota. Your draft wasn\'t changed.', '结果待确认，请勿重复提交，可能已消耗服务额度。草稿未被修改。'),
     'error.cancelled': ('Stopped waiting. Your draft was not changed; a request already sent may still complete.', '已停止等待。草稿未被修改，已发送的请求仍可能完成。'),
     'error.stale': ('The account, access, or source draft changed. Close this sheet and reopen it from the current draft.', '账号、权限或源草稿已变化，请关闭后从当前草稿重新打开。'),
     'field.title': ('Title', '标题'), 'field.description': ('Description', '描述'),

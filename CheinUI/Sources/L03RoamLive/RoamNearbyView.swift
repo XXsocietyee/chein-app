@@ -1222,7 +1222,7 @@ fileprivate struct L03NearbyCard: ViewModifier {
 /// Live nearby mapping: lat/lng → the lane's normalized map drawing, around the viewer's dot.
 enum L03NearbyLive {
     static let needsTicket = CheinCopy(zh: "需要先购票才能申请加入", en: "Get a ticket first to request to join")
-    static let applyFailed = CheinCopy(zh: "申请没有发出，请稍后再试", en: "Couldn't send the request. Try again later")
+    static let applyFailed = CheinCopy(zh: "申请发送失败，请稍后重试", en: "Couldn't send the request. Try again later")
     static let pending = CheinCopy(zh: "等待队长同意", en: "Waiting for the captain")
     static let inTeam = CheinCopy(zh: "已在队伍中", en: "Already in this team")
     static let rejected = CheinCopy(zh: "申请未通过", en: "Request declined")

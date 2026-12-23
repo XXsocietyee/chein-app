@@ -303,7 +303,7 @@ final class ClubOperationsServiceTests: XCTestCase {
         let access = ClubOperationsFixtureAccess(scenario: .delayed), coordinator = ClubOperationsCoordinator(access: access)
         let review = try await prepare(access, coordinator)
         let task = Task { await coordinator.confirm(review) }
-        for _ in 0..<1000 { if access.writeCount == 1 { break }; await Task.yield() }
+        await waitUntil("access.writeCount is 1") { access.writeCount == 1 }
         XCTAssertEqual(access.writeCount, 1)
         coordinator.leaveScreen(target: target, expectedIdentity: try XCTUnwrap(access.identity), ownerID: owner)
         await task.value
@@ -318,7 +318,7 @@ final class ClubOperationsServiceTests: XCTestCase {
         access.onWriteFinished = { finished = true }
         let review = try await prepare(access, coordinator)
         let task = Task { await coordinator.confirm(review) }
-        for _ in 0..<1000 { if release != nil { break }; await Task.yield() }
+        await waitUntil("release is set") { release != nil }
         guard let pending = release else { task.cancel(); return XCTFail("Synthetic write never reached its gate") }
         XCTAssertEqual(access.writeCount, 1); XCTAssertFalse(finished)
         access.switchAccount(); coordinator.synchronizeSession(); pending.resume()

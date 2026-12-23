@@ -868,13 +868,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The service returned incompatible native data."
+          "value": "The service returned data we couldn't read."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "服务返回了不兼容的原生数据。"
+          "value": "返回的数据无法识别。"
         }
       }
     }

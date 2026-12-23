@@ -31,9 +31,10 @@ private final class WeChatSDKFixture: WeChatAppAuthorizing {
 @MainActor
 private final class WeChatSuspendedExchange: WeChatAppExchanging {
     var continuation: CheckedContinuation<LoginResult, Error>?
-    var reads = 0
+    var reads = 0, finished = 0
     func exchange(code: String) async throws -> LoginResult {
-        try await withCheckedThrowingContinuation { continuation = $0 }
+        defer { finished += 1 }
+        return try await withCheckedThrowingContinuation { continuation = $0 }
     }
     func currentAccount(token: String) async throws -> Account {
         reads += 1
@@ -128,7 +129,7 @@ final class WeChatAppAuthTests: XCTestCase {
         XCTAssertEqual(sdk.requests.count, 1)
         XCTAssertEqual(sdk.requests[0].scope, "snsapi_userinfo")
         sdk.respond(.code("fixture")); sdk.respond(.code("duplicate"))
-        await drain()
+        await waitUntil("the coordinator to be signed in") { coordinator.phase == .signedIn }
         XCTAssertEqual(http.requests.count, 2); XCTAssertEqual(commits, 1); XCTAssertEqual(coordinator.phase, .signedIn)
     }
     /// The commit handed to the session carries the server Bool, including false. A non-Bool does not block sign-in.
@@ -147,7 +148,8 @@ final class WeChatAppAuthTests: XCTestCase {
                 XCTAssertEqual(result.account.id, 7)
                 return true
             })
-            coordinator.start(); sdk.respond(.code("fixture")); await drain()
+            coordinator.start(); sdk.respond(.code("fixture"))
+            await waitUntil("the coordinator to be signed in") { coordinator.phase == .signedIn }
             XCTAssertEqual(seen, expected)
             XCTAssertEqual(coordinator.phase, .signedIn)
         }
@@ -160,7 +162,8 @@ final class WeChatAppAuthTests: XCTestCase {
         let coordinator = WeChatAppAuthCoordinator(adapter: sdk, service: try service(http), gate: { self.enabled() }, context: { self.context() }, commit: { result, _ in
             role = result.account.role; return true
         })
-        coordinator.start(); sdk.respond(.code("fixture")); await drain()
+        coordinator.start(); sdk.respond(.code("fixture"))
+        await waitUntil("the coordinator to be signed in") { coordinator.phase == .signedIn }
         XCTAssertEqual(role, "merchant")
         XCTAssertEqual(coordinator.phase, .signedIn)
     }
@@ -187,7 +190,8 @@ final class WeChatAppAuthTests: XCTestCase {
             let sdk = WeChatSDKFixture()
             let http = WeChatHTTPFixture([(login, 200), (storageFails ? account : #"{"code":200,"appUser":{"id":8}}"#, 200)])
             let coordinator = WeChatAppAuthCoordinator(adapter: sdk, service: try service(http), gate: { self.enabled() }, context: { self.context() }, commit: { _, _ in throw WeChatAppAuthError.storage })
-            coordinator.start(); sdk.respond(.code("fixture")); await drain()
+            coordinator.start(); sdk.respond(.code("fixture"))
+            await waitUntil("the attempt to end") { coordinator.phase == .idle }
             XCTAssertEqual(coordinator.issue, storageFails ? .storage : .invalidResponse)
             XCTAssertEqual(coordinator.phase, .idle)
         }
@@ -195,10 +199,12 @@ final class WeChatAppAuthTests: XCTestCase {
     func testLateExchangeAfterCancelDoesNotStopNewAttempt() async throws {
         let sdk = WeChatSDKFixture(), service = WeChatSuspendedExchange()
         let coordinator = WeChatAppAuthCoordinator(adapter: sdk, service: service, gate: { self.enabled() }, context: { self.context() }, commit: { _, _ in XCTFail(); return false })
-        coordinator.start(); sdk.respond(.code("old")); await drain()
+        coordinator.start(); sdk.respond(.code("old"))
+        await waitUntil("the old exchange to be suspended") { service.continuation != nil }
         XCTAssertNotNil(service.continuation)
         coordinator.cancel(); coordinator.start()
-        try service.resume(); await drain()
+        try service.resume()
+        await waitUntil("the old exchange to return to the coordinator") { service.finished == 1 }
         XCTAssertEqual(coordinator.phase, .authorizing)
         XCTAssertEqual(service.reads, 0)
         coordinator.cancel()
@@ -207,8 +213,10 @@ final class WeChatAppAuthTests: XCTestCase {
         var active = context()
         let sdk = WeChatSDKFixture(), service = WeChatSuspendedExchange()
         let coordinator = WeChatAppAuthCoordinator(adapter: sdk, service: service, gate: { self.enabled() }, context: { active }, commit: { _, _ in XCTFail(); return false })
-        coordinator.start(); sdk.respond(.code("fixture")); await drain()
-        active = context(epoch: 2); try service.resume(); await drain()
+        coordinator.start(); sdk.respond(.code("fixture"))
+        await waitUntil("the exchange to be suspended") { service.continuation != nil }
+        active = context(epoch: 2); try service.resume()
+        await waitUntil("the attempt to end") { coordinator.phase == .idle }
         XCTAssertEqual(coordinator.issue, .staleSession); XCTAssertEqual(service.reads, 0)
     }
     func testProviderFailuresAndCancellationWithoutStateDoNotExchange() throws {

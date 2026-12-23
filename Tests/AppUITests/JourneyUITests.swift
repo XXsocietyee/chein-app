@@ -267,7 +267,7 @@ final class JourneyUITests: XCTestCase {
         let visible = app.staticTexts.count + app.buttons.count + app.images.count
         XCTAssertGreaterThan(visible, 2, "\(id): screen looks blank (\(visible) elements)", file: file, line: line)
         XCTAssertFalse(text(containing: "can't be opened right now").exists, "\(id): lane fallback page", file: file, line: line)
-        XCTAssertFalse(text(containing: "这个页面暂时打不开").exists, "\(id): lane fallback page (zh)", file: file, line: line)
+        XCTAssertFalse(text(containing: "页面暂时无法打开").exists, "\(id): lane fallback page (zh)", file: file, line: line)
     }
 
     /// A full-screen game covers the window (within the safe-area rounding).

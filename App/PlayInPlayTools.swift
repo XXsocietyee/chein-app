@@ -554,6 +554,8 @@ extension EnvironmentValues {
     /// it softens the cut (MP `.chfull__cap` does the same at the top edge with the flat ground colour).
     var ground: Color? = nil
     @Environment(\.playClueBackpack) private var backpack
+    /// QA-410: the chapter page's run values, handed to the backpack page the dock pushes.
+    @Environment(\.playPushedRuntime) private var pushedRuntime
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawer = false
     @State private var hintNode: Int?
@@ -588,7 +590,7 @@ extension EnvironmentValues {
             }
             .navigationDestination(item: $hintNode) { id in nodeDestination(id) }
             .navigationDestination(isPresented: $showBackpack) {
-                if let backpack { PlayThemeBackpackView(model: backpack) }
+                if let backpack { PlayThemeBackpackView(model: backpack).playPushedRuntime(pushedRuntime) }
             }
             .cyToast(message: $toast)
             .sensoryFeedback(.selection, trigger: drawer, condition: CYHapticTransition.turnedOn)

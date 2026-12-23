@@ -85,14 +85,16 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let hostIsShop: Bool
     public let tickets: [L11LiveTicket]
     public let action: L11LiveAction
+    /// The server id of the event's theme (`topicId`, positive only); nil when the event has none.
+    public let topicID: String?
 
     public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
-                host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction) {
+                host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil) {
         self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
         self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
         self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
-        self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action
+        self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action; self.topicID = topicID
     }
 }
 

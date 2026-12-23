@@ -486,13 +486,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fact pages stay on one immutable snapshot. Retries neither skip nor duplicate rows; late facts require a new query. No player names, locations or answers are shown."
+            "value": "All pages come from the same point in time, so retrying never skips or repeats rows. Newer data needs a new query. No player names, locations or answers are shown."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "事实分页固定在同一快照。重试不漏项不重复；迟到事实需重新查询。无玩家姓名、位置或答案。"
+            "value": "各页数据来自同一时刻，重试不会漏项或重复；之后产生的数据需重新查询。不显示玩家姓名、位置或答案。"
           }
         }
       }
@@ -854,13 +854,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read a new fact snapshot"
+            "value": "Get latest data"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取新事实快照"
+            "value": "获取最新数据"
           }
         }
       }
@@ -886,13 +886,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read saved report"
+            "value": "View saved report"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读已保存报表"
+            "value": "查看已保存报表"
           }
         }
       }
@@ -1020,7 +1020,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读真实访问状态"
+            "value": "刷新到访状态"
           }
         }
       }

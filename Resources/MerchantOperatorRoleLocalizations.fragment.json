@@ -356,13 +356,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Read sensitive customer fields allowed by the server. Contact access may require separate consent and checks."
+          "value": "Read sensitive customer fields you're allowed to see. Contact details may need separate consent and checks."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "读取服务端允许查看的客户敏感字段。获取联系方式可能还需单独同意和校验。"
+          "value": "读取你有权查看的客户敏感字段。获取联系方式可能还需单独同意和校验。"
         }
       }
     }
@@ -420,13 +420,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Request customer exports under the server’s access and audit rules."
+          "value": "Request customer exports under the platform's access and audit rules."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "按照服务端权限和审计规则申请导出客户记录。"
+          "value": "按照平台权限和审计规则申请导出客户记录。"
         }
       }
     }
@@ -740,13 +740,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Manage staff invitations and roles when the server also confirms team-management access."
+          "value": "Manage staff invitations and roles when you also have team-management access."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "在服务端同时确认团队管理资格时，管理员工邀请和岗位。"
+          "value": "具备团队管理资格时，可管理员工邀请和岗位。"
         }
       }
     }

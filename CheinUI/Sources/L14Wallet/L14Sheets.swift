@@ -574,7 +574,7 @@ struct L14Host: View {
     }
 
     private var page: some View {
-        L14PageSwitch(session: session)
+        L14PageSwitch(session: session, rowBack: !systemBack)
             .environment(\.cheinLocalBack, localBack.map { back in { @MainActor @Sendable in back() } })
     }
 }
@@ -665,6 +665,9 @@ struct L14SystemStack: View {
 
 struct L14PageSwitch: View {
     @ObservedObject var session: L14Session
+    /// The wallet's own nav row draws the back (`L14Host` without `systemBack`).
+    var rowBack = false
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
         switch session.route.pageID {
@@ -685,7 +688,21 @@ struct L14PageSwitch: View {
         case "withdraw-apply":
             L14WithdrawApply(session: session).id(session.route.token)
         default:
+            // QA-349: in the wallet's own host (nav row, no system bar) another lane's page is swapped in place (登录 from
+            // the wallet): it pops one wallet page, and the row's back is the only one (`cheinPushedPage` true). Under the
+            // system bar (`L14SystemStack`) every wallet page is a real push, so `dismiss` already pops one page there.
             CheinRoutedPage(id: session.route.pageID, state: session.route.state, params: session.route.params).id(session.route.token)
+                .environment(\.cheinInPlacePage, rowBack ? inPlaceBack.map { CheinInPlacePage(id: session.route.pageID, back: $0) } : nil)
+                .environment(\.cheinPushedPage, rowBack || pushed)
+        }
+    }
+
+    private var inPlaceBack: (@MainActor @Sendable () -> Void)? {
+        guard session.routes.count > 1 else { return nil }
+        let token = session.route.token
+        return { [weak session] in
+            guard session?.route.token == token, (session?.routes.count ?? 0) > 1 else { return }
+            session?.back()
         }
     }
 }

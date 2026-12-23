@@ -1306,7 +1306,7 @@ struct ReportPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
         .padding(.bottom, CheinSpace.sectionTop)
-        .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
+        .cheinBottomFade(overlapping: CheinSpace.side + CheinRadius.xs / 4, overlaysContent: true)
     }
 }
 
@@ -1728,7 +1728,7 @@ struct ReportDetailPage: View {
             }
         case .unknown:
             L16RepSheet(title: CheinCopy(zh: "还没确认申诉是否提交", en: "Not sure the appeal went through"), close: closeTop) {
-                Text(CheinCopy(zh: "网络异常，暂时没读到申诉记录。再试一次不会重复提交。", en: "Network error. The appeal record isn't available yet. Trying again won't submit a duplicate.").text(lang))
+                Text(CheinCopy(zh: "网络异常，申诉记录加载失败。重试不会重复提交。", en: "Network error. Couldn't load the appeal record. Retrying won't submit a duplicate.").text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)

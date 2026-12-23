@@ -623,7 +623,7 @@ public enum ChannelMessageBurstGrouper {
         guard !visibleAfterBlock.isEmpty else { return [] }
 
         let wireMessages = visibleAfterBlock.map(\.wireMessage)
-        let dividersByMessageID = IMInboxTime.dividers(for: wireMessages, now: now)
+        let dividersByMessageID = IMInboxTime.dividers(for: wireMessages, now: now, zone: IMInboxTime.chinaZone)
 
         var groups: [ChannelMessageBurstGroup] = []
         var currentMessages: [ChannelTranscriptMessage] = []
@@ -638,7 +638,7 @@ public enum ChannelMessageBurstGrouper {
             let headerTimestamp = firstWire.createdAt.flatMap {
                 IMInboxTime.parse($0)
             }.map {
-                formatDivider(IMInboxTime.dividerText($0, now: now), locale: contentFilter.locale)
+                formatDivider(IMInboxTime.dividerText($0, now: now, zone: IMInboxTime.chinaZone), locale: contentFilter.locale)
             } ?? (firstWire.createdAt ?? "")
 
             let burstItems: [ChannelBurstMessageItem] = currentMessages.enumerated().map { index, item in
@@ -704,7 +704,7 @@ public enum ChannelMessageBurstGrouper {
                 return !calendar.isDate(parsedDate, inSameDayAs: previousDate)
             }()
             let rawDivider: String? = dayChanged
-                ? parsedDate.map { formatDayDivider(IMInboxTime.dividerText($0, now: now), locale: contentFilter.locale) }
+                ? parsedDate.map { formatDayDivider(IMInboxTime.dividerText($0, now: now, zone: IMInboxTime.chinaZone), locale: contentFilter.locale) }
                 : nil
             let gapDivider = index == 0 ? nil : rawDivider
             let senderID = message.senderID ?? 0

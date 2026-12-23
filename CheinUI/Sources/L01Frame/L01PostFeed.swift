@@ -802,68 +802,93 @@ struct L01ThreadCard: View {
 
     // MARK: actions
 
+    /// One line; at larger text sizes more lines when one is too narrow, so no icon covers a count.
     private var actions: some View {
-        HStack(spacing: CheinRadius.xs / 4) {
-            actButton(
-                symbol: liked ? "heart.fill" : "heart",
-                count: likeCount,
-                label: CheinCopy(zh: "赞", en: "Like"),
-                tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
-                pop: likeTicks,
-                spin: false
-            ) {
-                if card.liveID != nil {
-                    toggleLiveLike()
-                    return
+        Group {
+            if typeSize >= .xLarge {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CheinRadius.xs / 4) { likeAct; replyAct; repostAct; shareAct }
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: CheinRadius.xs / 4) { likeAct; replyAct }
+                        HStack(spacing: CheinRadius.xs / 4) { repostAct; shareAct }
+                    }
+                    VStack(alignment: .leading, spacing: 0) { likeAct; replyAct; repostAct; shareAct }
                 }
-                let was = liked
-                session.toggleLike(card.id)
-                lightTicks += 1
-                if !was { likeTicks += 1 }
+            } else {
+                HStack(spacing: CheinRadius.xs / 4) { likeAct; replyAct; repostAct; shareAct }
             }
-            actButton(
-                symbol: "bubble.right",
-                count: l01FeedCount(card.comments, lang),
-                label: CheinCopy(zh: "回复", en: "Reply"),
-                tint: CheinColor.textSecondary,
-                pop: 0,
-                spin: false
-            ) {
-                session.open("post-detail", params: card.detailParams, fromCard: true)
-            }
-            actButton(
-                symbol: "arrow.2.squarepath",
-                count: card.reposts < 0 ? "" : l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
-                label: CheinCopy(zh: "转发", en: "Repost"),
-                tint: reposted ? CheinColor.success : CheinColor.textSecondary,
-                pop: repostTicks,
-                spin: true
-            ) {
-                if card.liveID != nil, !CheinData.samplesAllowed {
-                    // F10: no repost endpoint for live posts; don't mark it reposted locally.
-                    session.toast(CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
-                } else if reposted {
-                    session.toggleRepost(card.id)
-                } else {
-                    session.reposted.insert(card.id)
-                    repostTicks += 1
-                    session.menu = session.threadRepostMenu()
-                }
-            }
-            actButton(
-                symbol: "paperplane",
-                count: l01FeedCount(card.shares, lang),
-                label: CheinCopy(zh: "分享", en: "Share"),
-                tint: CheinColor.textSecondary,
-                pop: 0,
-                spin: false
-            ) {
-                session.presentShare()
-            }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, -CheinRadius.xs)
         .padding(.top, CheinRadius.xs / 8)
+    }
+
+    private var likeAct: some View {
+        actButton(
+            symbol: liked ? "heart.fill" : "heart",
+            count: likeCount,
+            label: CheinCopy(zh: "赞", en: "Like"),
+            tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
+            pop: likeTicks,
+            spin: false
+        ) {
+            if card.liveID != nil {
+                toggleLiveLike()
+                return
+            }
+            let was = liked
+            session.toggleLike(card.id)
+            lightTicks += 1
+            if !was { likeTicks += 1 }
+        }
+    }
+
+    private var replyAct: some View {
+        actButton(
+            symbol: "bubble.right",
+            count: l01FeedCount(card.comments, lang),
+            label: CheinCopy(zh: "回复", en: "Reply"),
+            tint: CheinColor.textSecondary,
+            pop: 0,
+            spin: false
+        ) {
+            session.open("post-detail", params: card.detailParams, fromCard: true)
+        }
+    }
+
+    private var repostAct: some View {
+        actButton(
+            symbol: "arrow.2.squarepath",
+            count: card.reposts < 0 ? "" : l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
+            label: CheinCopy(zh: "转发", en: "Repost"),
+            tint: reposted ? CheinColor.success : CheinColor.textSecondary,
+            pop: repostTicks,
+            spin: true
+        ) {
+            if card.liveID != nil, !CheinData.samplesAllowed {
+                // F10: no repost endpoint for live posts; don't mark it reposted locally.
+                session.toast(CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
+            } else if reposted {
+                session.toggleRepost(card.id)
+            } else {
+                session.reposted.insert(card.id)
+                repostTicks += 1
+                session.menu = session.threadRepostMenu()
+            }
+        }
+    }
+
+    private var shareAct: some View {
+        actButton(
+            symbol: "paperplane",
+            count: l01FeedCount(card.shares, lang),
+            label: CheinCopy(zh: "分享", en: "Share"),
+            tint: CheinColor.textSecondary,
+            pop: 0,
+            spin: false
+        ) {
+            session.presentShare()
+        }
     }
 
     // MARK: live post writes (MP 广场: like, delete, report, block)

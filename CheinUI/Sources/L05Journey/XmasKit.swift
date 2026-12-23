@@ -492,21 +492,27 @@ struct L05XmsMapCanvas: View {
             fog.fill(blocks, with: .color(CheinColor.surface))
             var dots = fog
             dots.clip(to: blocks)
+            // About 3,400 fog dots in two kinds: each kind is collected into one path and filled once (two fills, not
+            // one per dot). The dots never overlap (tile 14, radii 1.1 and 1.4), so the look is the same.
             let tile = L05XmsGeo.tile
+            let ra = 1.1 * scale
+            let rb = 1.4 * scale
+            var small = Path()
+            var large = Path()
             var column: CGFloat = 0
             while column < L05XmsGeo.width {
                 var row: CGFloat = 0
                 while row < L05XmsGeo.height {
                     let a = placed(CGPoint(x: column + 3, y: row + 4))
                     let b = placed(CGPoint(x: column + 10, y: row + 10))
-                    let ra = 1.1 * scale
-                    let rb = 1.4 * scale
-                    dots.fill(Path(ellipseIn: CGRect(x: a.x - ra, y: a.y - ra, width: ra * 2, height: ra * 2)), with: .color(CheinColor.textPrimary.opacity(0.15)))
-                    dots.fill(Path(ellipseIn: CGRect(x: b.x - rb, y: b.y - rb, width: rb * 2, height: rb * 2)), with: .color(CheinColor.textPrimary.opacity(0.11)))
+                    small.addEllipse(in: CGRect(x: a.x - ra, y: a.y - ra, width: ra * 2, height: ra * 2))
+                    large.addEllipse(in: CGRect(x: b.x - rb, y: b.y - rb, width: rb * 2, height: rb * 2))
                     row += tile
                 }
                 column += tile
             }
+            dots.fill(small, with: .color(CheinColor.textPrimary.opacity(0.15)))
+            dots.fill(large, with: .color(CheinColor.textPrimary.opacity(0.11)))
             // `.§fog` stroke #2b2f36 sits clearly lighter than the fog fill, so the street grid reads through the fog.
             fog.stroke(blocks, with: .color(CheinColor.strong), style: streetStyle)
             fog.stroke(blocks, with: .color(CheinColor.textPrimary.opacity(0.04)), style: streetStyle)

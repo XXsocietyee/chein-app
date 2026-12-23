@@ -97,5 +97,37 @@ class RuntimeDependencyWiringTests(unittest.TestCase):
         self.assertEqual(self.read('Tests/CoreTests/RuntimeDependencyTests.swift').count('func test'), 8)
         self.assertEqual(self.read('Tests/CoreTests/NearbyMerchantCoordinatorTests.swift').count('func test'), 19)
         # 18: QA-093 (cf3e453ed) added testOnlyTheInnermostSheetHostPresentsDeviceSheets.
-        self.assertEqual(self.read('Tests/AppUnitTests/RuntimeDependencyAppTests.swift').count('func test'), 18)
+        # 20: QA-093 (pushed play pages) added testLibraryCaptureWithoutHostFailsAtOnceAndLeavesCoordinatorIdle and
+        # testCaptureCoordinatorHandsOutTheSessionNativeProvider.
+        # 21: QA-093 review added testCoveredHostLeavingKeepsTheLibraryCaptureOfThePushedHost.
+        # 23: QA-410 added testPushedRuntimeValuesWriteAllThreeAndLeaveAMissingOneNil and
+        # testPushedRuntimeModifierHandsTheValuesToItsContent.
+        self.assertEqual(self.read('Tests/AppUnitTests/RuntimeDependencyAppTests.swift').count('func test'), 23)
+
+    def test_pushed_play_pages_get_the_run_values(self):
+        # QA-410: a push on the shell stack does not inherit the play page's environment, so each pushed page
+        # gets the pushing page's run values through `.playPushedRuntime(pushedRuntime)`. None is set at the root.
+        runtime = self.read('App/SessionPlayRuntimeView.swift')
+        for token in ['struct PlayPushedRuntimeValues {', 'var playPushedRuntime: PlayPushedRuntimeValues {',
+                      'if let nativePlatform { environment.nativePlatformRuntime = nativePlatform }',
+                      'if let runtimeGap { environment.playRuntimeGap = runtimeGap }',
+                      'if let themeReplay { environment.playThemeReplay = themeReplay }',
+                      'struct PlayPushedRuntime: ViewModifier {',
+                      'func playPushedRuntime(_ values: PlayPushedRuntimeValues) -> some View {']:
+            self.assertIn(token, runtime)
+        play = self.read('App/PlayExperienceView.swift')
+        self.assertEqual(play.count('@Environment(\\.playPushedRuntime) private var pushedRuntime'), 2)
+        # stop page, chapter list link, reader chapter, free-exploration chapter, records, backpack, team backpack,
+        # the two backpack destinations (push and reader HUD), and the stop page's 特殊玩法 push.
+        self.assertEqual(play.count('.playPushedRuntime(pushedRuntime)'), 10)
+        for token in ['backpackDestination.playPushedRuntime(pushedRuntime).cyPushedChrome(domain: screenDomain)',
+                      'PlayThemeRecordsView(model: themeRecordsModel, title: model.snapshot?.result.topicName).playPushedRuntime(pushedRuntime)',
+                      'openNode: { selectedNode = $0 }, opensHelp: opensHelp, openClues: openClues)\n            .playPushedRuntime(pushedRuntime)',
+                      '.environment(\\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))\n                .task { if model.snapshot == nil { await model.load() } }']:
+            self.assertIn(token, play)
+        dock = self.read('App/PlayInPlayTools.swift')
+        self.assertIn('if let backpack { PlayThemeBackpackView(model: backpack).playPushedRuntime(pushedRuntime) }', dock)
+        for path in ['App/QuestifyApp.swift', 'CheinUI/Sources/CheinApp/CheinAppRoot.swift']:
+            if (ROOT / path).exists():
+                self.assertNotIn("playPushedRuntime", self.read(path))
 if __name__ == '__main__': unittest.main()

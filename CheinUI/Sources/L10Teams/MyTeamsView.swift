@@ -191,7 +191,7 @@ struct MyTeamsView: View {
         case .signedOut:
             router.to(CheinLink.to("login"))
         case .failed:
-            session.say(CheinCopy(zh: "邀请没能打开，稍后再试", en: "Couldn't open the invite. Try again later."), lang)
+            session.say(CheinCopy(zh: "邀请打开失败，请稍后重试", en: "Couldn't open the invite. Try again later."), lang)
         }
     }
 
@@ -332,7 +332,7 @@ struct MyTeamsView: View {
                 session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
             case .unknown:
                 session.feel(.warning)
-                session.say(CheinCopy(zh: "结果还没确认，稍后在我的队伍里看看", en: "Result not confirmed yet. Check My teams later."), lang)
+                session.say(CheinCopy(zh: "结果待确认，请稍后在“我的队伍”查看", en: "Result not confirmed yet. Check My teams later."), lang)
             case .signedOut:
                 openInvite = nil
                 router.to(CheinLink.to("login"))
@@ -1158,7 +1158,7 @@ private struct MyTeam: Identifiable, Equatable {
         case .lead:
             var pending: CheinCopy? = nil
             if row.applicantsUnread {
-                pending = CheinCopy(zh: "申请数没读到", en: "Requests not loaded")
+                pending = CheinCopy(zh: "申请数加载失败", en: "Requests not loaded")
             } else if let count = row.pendingApplicants, count > 0 {
                 pending = CheinCopy(zh: "\(count) 条入队申请", en: "\(count) join requests")
             }

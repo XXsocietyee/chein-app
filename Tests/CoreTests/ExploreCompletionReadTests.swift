@@ -326,10 +326,10 @@ import FoundationNetworking
         let model = ExploreCompletionReadModel(reader: client), request = try target(), identity = try XCTUnwrap(client.identity)
         let presentation = model.beginPresentation()
         let first = Task { await model.load(request, expectedIdentity: identity, presentationID: presentation) }
-        for _ in 0..<100 where wire.pending.isEmpty { await Task.yield() }
+        await waitUntil("wire.pending has an entry") { !wire.pending.isEmpty }
         guard wire.pending.count == 1 else { first.cancel(); XCTFail("First read did not suspend"); return }
         let second = Task { await model.load(request, expectedIdentity: identity, presentationID: presentation) }
-        for _ in 0..<100 where wire.pending.count < 2 { await Task.yield() }
+        await waitUntil("wire.pending.count reaches 2") { wire.pending.count >= 2 }
         guard wire.pending.count == 2 else {
             wire.pending[0].resume(throwing: CancellationError()); first.cancel(); second.cancel(); XCTFail("Second read did not suspend"); return
         }

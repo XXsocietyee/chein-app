@@ -1427,7 +1427,10 @@ import UIKit
             PlayBackgroundMusic.shared.syncStation(rawURL: music?["audioUrl"].text, loop: music?["loop"].bool != false,
                                                    enabled: PlatformBGMPreference.isEnabled(in: .standard), approvedHosts: approvedArtworkHosts)
         }
-        .onDisappear { device?.cancel(); dirty(false); PlayBackgroundMusic.shared.stopStation() }
+        .onDisappear { dirty(false); PlayBackgroundMusic.shared.stopStation() }
+        // QA-093: the chapter page is pushed; the inline kit hosts its own camera / library sheets. A stop page pushed
+        // from here shares `device` and keeps a capture it started.
+        .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost, onLeave: { device?.cancel() }))
     }
     @ViewBuilder private func kindNavigation(_ state: PlayAdvancedState, current: PlayKitScreenKind) -> some View {
         let kinds = PlayKitScreenKind.present(in: state)

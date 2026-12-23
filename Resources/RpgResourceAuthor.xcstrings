@@ -262,13 +262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave blank to omit a morale floor; no default recovery amount is used. Only published versions with morale explicitly enabled apply this floor during the original chapter stage rest. This adds no rest button and does not change existing runs’ frozen rules."
+            "value": "Leave blank for no morale floor; no default recovery amount is used. It applies only in published versions with morale turned on, during chapter stage rests. It adds no rest button and doesn’t change the rules of games already started."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空即不声明士气保底，不会采用默认恢复量。仅明确启用士气的发布版本在原章节阶段休整时执行；不新增休息按钮，不改变旧局冻结规则。"
+            "value": "留空即不设士气保底，也不会使用默认恢复量。仅在明确开启士气的发布版本中，于章节阶段休整时生效；不新增休息按钮，也不改变已开始游戏的既定规则。"
           }
         }
       }
@@ -332,7 +332,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认写回并保存原项目草稿"
+            "value": "确认并保存本地草稿"
           }
         }
       }
@@ -358,13 +358,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local draft was saved through the original save flow. Nothing has been saved to the server or published."
+            "value": "The local draft is saved. It hasn’t been saved to the platform or published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已沿原保存器保存本地草稿，尚未保存服务器或发布。"
+            "value": "本地草稿已保存，尚未保存到平台或发布。"
           }
         }
       }
@@ -374,13 +374,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue through the original project save, same-request recovery, publication and new-run initialization. Existing runs receive no resource refill or balance migration. Spending, skill points, talents and TEAM writes stay unchanged. Only the original STAGE_REST writer uses the explicitly frozen morale floor."
+            "value": "You still need to save the project, confirm the result, publish and start a new run. Games already started get no resource refill or balance transfer. Spending, skill points, talents and team settings stay unchanged. The stage morale floor applies only at stage rests, using the value you set."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "沿原项目保存／同请求恢复／发布及真实新局初始化。旧局不补资源、不迁移余额；原消费、技能点、专长及TEAM写端均不改；阶段士气保底只由原STAGE_REST写端使用明确冻结值。"
+            "value": "仍需保存项目、确认结果、发布，并开始新的一局。已开始的游戏不补资源、不迁移余额；原有消耗、技能点、专长和队伍设置不变；阶段士气保底只在阶段休整时按已设定的值生效。"
           }
         }
       }
@@ -518,13 +518,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Health contains fields outside the original resource contract. They won't be deleted."
+            "value": "Health contains unsupported fields. They won’t be deleted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "hp含原资源合同之外字段；不会删除它们。"
+            "value": "生命值包含不支持的字段，这些字段不会被删除。"
           }
         }
       }
@@ -662,13 +662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Morale contains fields outside the original resource contract. They will not be deleted."
+            "value": "Morale contains unsupported fields. They won’t be deleted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "morale含原资源合同之外字段；不会删除它们。"
+            "value": "士气包含不支持的字段，这些字段不会被删除。"
           }
         }
       }
@@ -774,13 +774,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Luck contains fields outside the original resource contract. They will not be deleted."
+            "value": "Luck contains unsupported fields. They won’t be deleted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "luck含原资源合同之外字段；不会删除它们。"
+            "value": "幸运包含不支持的字段，这些字段不会被删除。"
           }
         }
       }
@@ -886,13 +886,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inspiration contains fields outside the original resource contract. They will not be deleted."
+            "value": "Inspiration contains unsupported fields. They won’t be deleted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "inspiration含原资源合同之外字段；不会删除它们。"
+            "value": "灵感包含不支持的字段，这些字段不会被删除。"
           }
         }
       }

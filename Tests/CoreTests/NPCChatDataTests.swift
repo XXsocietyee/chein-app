@@ -187,7 +187,7 @@ private final class NPCDataHTTP: HTTPTransport {
             calls += 1; return await withCheckedContinuation { continuation = $0 }
         })
         flow.appear(active: true); let task = Task { await flow.load() }
-        for _ in 0..<1_000 { if continuation != nil { break }; await Task.yield() }
+        await waitUntil("continuation is set") { continuation != nil }
         await flow.load(); XCTAssertEqual(calls, 1)
         flow.invalidate(); continuation?.resume(returning: value); await task.value
         XCTAssertNil(flow.data); XCTAssertFalse(flow.canLoad)
@@ -387,7 +387,7 @@ private final class NPCDeleteHTTP: HTTPTransport {
                 deletionAvailable: { _ in true }, deleteLogs: { _ in await withCheckedContinuation { continuation = $0 } })
             flow.appear(active: true); await flow.load(); flow.requestDeletion()
             let task = Task { await flow.confirmDeletion() }
-            for _ in 0..<1_000 { if continuation != nil { break }; await Task.yield() }
+            await waitUntil("continuation is set") { continuation != nil }
             XCTAssertEqual(flow.deletion, .deleting); XCTAssertFalse(flow.canLoad); XCTAssertFalse(flow.canRequestDeletion)
             if variant == 0 { flow.invalidate() }
             else if variant == 1 { flow.suspend() }

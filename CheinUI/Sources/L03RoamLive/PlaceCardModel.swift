@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import CheinDesign
+import CheinRoute
 #if canImport(MapKit)
 import MapKit
 #endif
@@ -28,6 +29,9 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
         public static let photo = "photo"
         /// Meeting time: ISO 8601, or Unix seconds / milliseconds.
         public static let meeting = "meet"
+        /// Zone id of the place (e.g. Asia/Shanghai) as the server sends it for the event. The meeting time is shown
+        /// in it (`CheinZone` rule 2); without one it is Beijing time.
+        public static let zone = "tz"
         /// City node id (`api/city/nodes/{id}`): only then 收藏 can show.
         public static let poi = "poi"
         /// The node's current favourite flag from the same read ("1" / "0").
@@ -47,6 +51,11 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
     public var favourited: Bool
     /// Roam point id (`roam` param, PlaceCardVisitors.swift): only then 谁来过 can show.
     public var roamID: Int? = nil
+    /// The place's zone id from the server, nil when it sent none (`Key.zone`).
+    public var zoneID: String? = nil
+
+    /// The zone the meeting time is shown in: the place's, else Beijing (`CheinZone` rule 2), never the phone's.
+    public var meetingZone: TimeZone { CheinZone.place(zoneID) }
 
     public var id: String { "\(name)|\(latitude)|\(longitude)" }
 
@@ -81,6 +90,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
             meeting: params[Key.meeting].flatMap(Self.date), poiID: poi, favourited: params[Key.favourited] == "1"
         )
         roamID = Self.roamID(params)
+        zoneID = Self.clean(params[Key.zone])
     }
 
     /// The params another lane passes to `CheinRoute.view("place-card", params:)`.
@@ -95,6 +105,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
         out[Key.poi] = poiID.map(String.init)
         if poiID != nil { out[Key.favourited] = favourited ? "1" : "0" }
         out[Key.roam] = roamID.map(String.init)
+        out[Key.zone] = zoneID
         return out
     }
 
@@ -171,9 +182,9 @@ enum PlaceCardText {
     static let routeMenu = CheinCopy(zh: "步行前往", en: "Walk there")
     static let mapLabel = CheinCopy(zh: "地图", en: "Map")
     static let mapWithYou = CheinCopy(zh: "地图，显示你和地点之间的步行路线", en: "Map with the walking route from you to the place")
-    static let saveFailed = CheinCopy(zh: "收藏没有成功", en: "Couldn't save")
+    static let saveFailed = CheinCopy(zh: "收藏失败", en: "Couldn't save")
     static let missing = CheinCopy(zh: "没有这个地点", en: "No place to show")
-    static let working = CheinCopy(zh: "正在计算", en: "Working it out")
+    static let working = CheinCopy(zh: "计算中", en: "Calculating")
 
     static func minutes(_ seconds: TimeInterval, _ lang: CheinLang) -> String {
         let m = max(1, Int((seconds / 60).rounded()))
@@ -193,10 +204,11 @@ enum PlaceCardText {
         return lang == .en ? "\(text) km" : "\(text) 公里"
     }
 
-    /// 12 月 27 日 14:00 / Dec 27, 14:00 (the design's spacing), in the device time zone.
-    static func meeting(_ date: Date, _ lang: CheinLang, timeZone: TimeZone = .current) -> String {
+    /// 12 月 27 日 14:00 / Dec 27, 14:00 (the design's spacing), in the zone of the place: an event time follows
+    /// `CheinZone` rule 2 (the place's zone, Beijing when the server sent none), so a phone abroad shows the same hour.
+    static func meeting(_ date: Date, _ lang: CheinLang, timeZone: TimeZone = CheinZone.beijing) -> String {
         let f = DateFormatter()
-        f.timeZone = timeZone
+        f.timeZone = CheinZone.fixed(timeZone)
         f.locale = Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_Hans_CN")
         f.dateFormat = lang == .en ? "MMM d, HH:mm" : "M 月 d 日 HH:mm"
         return f.string(from: date)
@@ -277,10 +289,25 @@ final class PlaceCardRouteModel: ObservableObject {
         #endif
     }
 
+    /// The walking line's points, start (you) first; empty without a line.
+    var lineCoordinates: [CLLocationCoordinate2D] {
+        #if canImport(MapKit)
+        guard let polyline, polyline.pointCount > 1 else { return [] }
+        var points = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: polyline.pointCount)
+        polyline.getCoordinates(&points, range: NSRange(location: 0, length: polyline.pointCount))
+        return points
+        #else
+        return []
+        #endif
+    }
+
     #if DEBUG
-    /// Previews and CheinHost fixtures only.
-    func fixture(_ phase: Phase) {
+    /// Previews and CheinHost fixtures only. The line is set before the phase, so framing sees it.
+    func fixture(_ phase: Phase, line: [CLLocationCoordinate2D] = []) {
         started = true
+        #if canImport(MapKit)
+        if line.count > 1 { polyline = MKPolyline(coordinates: line, count: line.count) }
+        #endif
         self.phase = phase
     }
     #endif

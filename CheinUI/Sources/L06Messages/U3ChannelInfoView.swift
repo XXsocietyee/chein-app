@@ -105,7 +105,7 @@ struct U3ChannelInfoView: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
         case "error":
             ContentUnavailableView {
-                Label(CheinCopy(zh: "没能打开群资料", en: "Couldn't open the group").text(lang), systemImage: "exclamationmark.triangle")
+                Label(CheinCopy(zh: "群资料加载失败", en: "Couldn't load group info").text(lang), systemImage: "exclamationmark.triangle")
             } description: {
                 Text(CheinCopy(zh: "网络开小差了，稍后再试", en: "Network hiccup. Try again later.").text(lang))
             } actions: {

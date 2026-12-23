@@ -167,7 +167,7 @@ import XCTest
         box.payload = Data(TemplateAuthoringIntroFixtureData.recommended.utf8)
         let coordinator = TemplateAuthoringIntroCoordinator(homeData: { try await box.read() })
         let first = coordinator.load()
-        for _ in 0..<200 where box.calls == 0 { await Task.yield() }
+        await waitUntil("box.calls is more than 0") { box.calls > 0 }
         XCTAssertEqual(box.calls, 1)
         XCTAssertNil(coordinator.load())
         coordinator.cancel()

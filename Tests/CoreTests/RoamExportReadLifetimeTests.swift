@@ -11,9 +11,8 @@ import FoundationNetworking
         let range = model.presets[0]
         await model.prepare(startDate: range.startDate, endDateExclusive: range.endDateExclusive)
     }
-    private func held(_ check: () -> Bool) async {
-        for _ in 0..<100 { if check() { return }; await Task.yield() }
-        XCTFail("Synthetic suspended read was not entered")
+    private func held(_ check: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
+        await waitUntil("the synthetic read to be suspended", file: file, line: line) { check() }
     }
     func testLateFinalChunkCannotMintLeaseAfterSuspendEvenIfForegroundAlreadyReturned() async throws {
         let tools = ExportReadTools(), model = RoamExportCoordinator(tools: tools, pageSize: 2)

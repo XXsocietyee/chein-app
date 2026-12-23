@@ -3,13 +3,16 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// ui-1 st-privacy (WIP). 隐私与定位 › 你的数据 › 使用数据.
-// Backend contract (open draft, not live, not on TEST):
+// 隐私与定位 › 你的数据 › 使用数据. The switch is OFF until the person turns it on (coordinator 2026-12-22): without that
+// choice the app queues and sends no usage event, signed in or not.
+// Backend contract (chengyin #469, docs/api/analytics-opt-out.md, open draft):
 //   POST /api/privacy/analytics/state (no body)              → { enabled, changedAt (ms or null), source: DEFAULT | MEMBER }
 //   POST /api/privacy/analytics/set   { "enabled": Bool }     → same answer
 //   errors: ANALYTICS_LOGIN_REQUIRED, ANALYTICS_ENABLED_REQUIRED, ANALYTICS_PREFERENCE_UNAVAILABLE (try again); 20 changes a minute.
-// Both paths are refused by the reviewed allowlist today ("/api/privacy/" is in backendAbsentGrantPaths); until a
-// reviewer admits them every call ends as `.notOffered` and the row stays hidden.
+// `source: DEFAULT` is the server's own setting for a member who never chose. It is not this person's choice, so the app
+// reads it as off whatever `enabled` says.
+// Release refuses both paths until chengyin master serves them (`TestHostOnlyRouteAdmission.signedInRawRoutes`); then
+// the row stays hidden and nothing is sent.
 
 public struct PrivacyAnalyticsState: Equatable, Sendable {
     public enum Source: String, Sendable { case `default` = "DEFAULT", member = "MEMBER" }
@@ -59,6 +62,15 @@ public enum PrivacyAnalyticsReply: Equatable, Sendable {
 extension PlayerGapService {
     public static let privacyAnalyticsPaths: Set<String> = ["api/privacy/analytics/state", "api/privacy/analytics/set"]
 
+    /// Whether the switch can work on this host: the TEST host now, Release once its reviewed list has the route. The
+    /// signed-out row asks this too, so nobody turns on what a member could not turn off again.
+    public static func offersPrivacyAnalytics(baseURL: URL?) -> Bool {
+        let set = "api/privacy/analytics/set"
+        return TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: set, method: "POST")
+            || ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: set, method: "POST")
+            || ChinaReviewedRouteCapability.offersFeature("/" + set, baseURL: baseURL)
+    }
+
     public func privacyAnalyticsState() async -> PrivacyAnalyticsReply {
         await privacyAnalytics("api/privacy/analytics/state", json: [:])
     }
@@ -81,7 +93,9 @@ extension PlayerGapService {
 /// - A signed-out person's choice is kept on the phone (`device`) and marked unsent. Right after sign-in it is sent with
 ///   `/set` before any waiting event: while it is unsent, `mayFlush` is false for every account.
 /// - Off means: `mayTrack` false at once, and the caller drops the waiting queue (`AnalyticsEventClient.dropQueued`).
-/// - No choice anywhere = the server default; the app keeps sending as it does today.
+/// - No choice anywhere = off. Only the person's own choice turns it on; a server `DEFAULT` never does.
+/// - A stored "on" counts only on a host that offers the switch. Without that, a tester who goes from a TEST build to the
+///   store version would send events with no switch to stop them.
 @MainActor public final class PrivacyAnalyticsGate {
     public static let shared = PrivacyAnalyticsGate(defaults: .standard)
     static let memberPrefix = "privacy_analytics_member_v1"
@@ -92,12 +106,15 @@ extension PlayerGapService {
     public init(defaults: UserDefaults) { self.defaults = defaults }
 
     /// Called by the client on every event and every flush.
-    public func mayTrack(accountID: Int) -> Bool {
+    public func mayTrack(accountID: Int, baseURL: URL?) -> Bool {
+        guard PlayerGapService.offersPrivacyAnalytics(baseURL: baseURL) else { return false }
         if deviceUnsent, let device = deviceChoice { return device }
-        return memberChoice(accountID) ?? true
+        return memberChoice(accountID) ?? false
     }
 
-    public func mayFlush(accountID: Int) -> Bool { !deviceUnsent && mayTrack(accountID: accountID) }
+    public func mayFlush(accountID: Int, baseURL: URL?) -> Bool {
+        !deviceUnsent && mayTrack(accountID: accountID, baseURL: baseURL)
+    }
 
     public func memberChoice(_ accountID: Int) -> Bool? {
         defaults.object(forKey: "\(Self.memberPrefix):\(accountID)") as? Bool
@@ -106,9 +123,14 @@ extension PlayerGapService {
     public var deviceChoice: Bool? { defaults.object(forKey: Self.deviceKey) as? Bool }
     public var deviceUnsent: Bool { defaults.bool(forKey: Self.deviceUnsentKey) }
 
-    /// The server's answer for this member (state read or a confirmed set).
+    /// The server's answer for this member (state read or a confirmed set). `DEFAULT` = no choice made, which is off.
     public func recordServer(_ state: PrivacyAnalyticsState, accountID: Int) {
+        guard state.source == .member else { forgetMember(accountID); return }
         defaults.set(state.enabled, forKey: "\(Self.memberPrefix):\(accountID)")
+    }
+
+    public func forgetMember(_ accountID: Int) {
+        defaults.removeObject(forKey: "\(Self.memberPrefix):\(accountID)")
     }
 
     /// Signed out: kept on the phone until the next sign-in.
@@ -120,6 +142,11 @@ extension PlayerGapService {
     /// After the post-sign-in `/set` succeeded: the phone's choice now belongs to that member only.
     public func deviceChoiceSent(_ state: PrivacyAnalyticsState, accountID: Int) {
         recordServer(state, accountID: accountID)
+        forgetDevice()
+    }
+
+    /// A choice made after sign-in replaces an unsent one from before it, so the older one never goes out later.
+    public func forgetDevice() {
         defaults.removeObject(forKey: Self.deviceKey)
         defaults.removeObject(forKey: Self.deviceUnsentKey)
     }

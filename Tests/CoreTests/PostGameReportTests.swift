@@ -124,7 +124,7 @@ final class PostGameReportTests: XCTestCase {
          "moments":[{"nodeId":11,"name":"桥","picUrl":"https://cdn.example/a.jpg","checkinTime":"2026-11-08 10:05:00"},
                     {"nodeId":12,"name":"塔","picUrl":"http://cdn.example/b.jpg","checkinTime":"2026-11-08 11:00:00"},
                     {"nodeId":13,"fragmentText":"夜","checkinTime":"2026-11-09 00:10:00"}]}
-        """#)))
+        """#), zone: TimeZone(identifier: "Asia/Shanghai")!))  // a phone on Beijing time
         XCTAssertEqual(memory.runID, "77")
         XCTAssertEqual(memory.companions, 3)
         XCTAssertFalse(memory.peerPhotosAvailable)

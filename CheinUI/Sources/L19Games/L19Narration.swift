@@ -19,13 +19,16 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     public let id: Int
     public let title: String
     public let url: URL
+    /// The recording's length when the server sends it (seconds); nil until the file itself tells it.
+    public let seconds: Double?
 
-    public init?(id: Int, title: String, rawURL: String?) {
+    public init?(id: Int, title: String, rawURL: String?, seconds: Double? = nil) {
         guard let raw = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
               let url = URL(string: raw), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return nil }
         self.id = id
         self.title = title
         self.url = url
+        self.seconds = seconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     }
 }
 
@@ -42,6 +45,9 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     @Published private(set) var duration: Double?
     @Published private(set) var rate: Float = 1
     @Published private(set) var failed = false
+    /// The best length known so far: the server's, else the one the file told (`loadLength`, a tick). A dropped
+    /// player (stop, a failed start) falls back to it, so the bar keeps its length and position line.
+    private var knownLength: Double?
 
     let narration: L19ChapterNarration
     private var player: AVPlayer?
@@ -55,6 +61,24 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
 
     init(narration: L19ChapterNarration) {
         self.narration = narration
+        knownLength = narration.seconds
+        duration = knownLength
+    }
+
+    /// Reads the recording's length from the file without playing it, so the bar shows the length and the position
+    /// line as soon as the page opens (before, both waited for the first tap on play). Nothing is played or kept.
+    func loadLength() async {
+        guard duration == nil else { return }
+        let asset = AVURLAsset(url: narration.url)
+        guard let time = try? await asset.load(.duration) else { return }
+        if duration == nil { recordLength(time.seconds) }
+    }
+
+    /// Takes a length the file told, when it is usable; it stays known after the player is dropped.
+    func recordLength(_ seconds: Double) {
+        guard seconds.isFinite, seconds > 0 else { return }
+        knownLength = seconds
+        duration = seconds
     }
 
     func toggle() { playing ? pause() : play() }
@@ -69,7 +93,12 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         activateSession()
         if wasFailed || player?.currentItem?.status == .failed { discardPlayer() }
         installSessionObservers()
+        let fresh = self.player == nil
         let player = self.player ?? makePlayer()
+        // The position line can be moved before the first play: start from there.
+        if fresh, position > 0 {
+            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
         player.playImmediately(atRate: rate)
         playing = true
         publishNowPlaying()
@@ -152,7 +181,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         itemObservers.forEach(NotificationCenter.default.removeObserver)
         itemObservers.removeAll()
         player = nil
-        duration = nil
+        duration = knownLength
         position = 0
     }
 
@@ -176,7 +205,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         if seconds.isFinite { position = seconds }
         let total = item.duration.seconds
         if total.isFinite, total > 0, duration != total {
-            duration = total
+            recordLength(total)
             publishNowPlaying()
         }
         if playing, player?.rate == 0, player?.timeControlStatus == .paused { playing = false }
@@ -307,6 +336,7 @@ struct L19NarrationBar: View {
         .padding(.vertical, 9)
         .background(CheinColor.raised, in: Capsule())
         .padding(.horizontal, 12)
+        .task { await player.loadLength() }
         .onDisappear { player.stop() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("play.story.narration")
@@ -333,5 +363,5 @@ enum L19NarrationCopy {
     static let pause = CheinCopy(zh: "暂停旁白", en: "Pause narration")
     static let speed = CheinCopy(zh: "播放速度", en: "Playback speed")
     static let position = CheinCopy(zh: "播放位置", en: "Position")
-    static let failed = CheinCopy(zh: "录音暂时放不了", en: "The recording can’t play right now")
+    static let failed = CheinCopy(zh: "录音暂时无法播放", en: "Recording unavailable")
 }

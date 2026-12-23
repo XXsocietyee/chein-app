@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set the values explicitly according to the original contract. Nothing has been written back."
+            "value": "Set each value explicitly. Nothing has been saved yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请按原合同明确配置；未写回。"
+            "value": "请明确设置各项；尚未保存。"
           }
         }
       }
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original save flow saved the complete local draft. Nothing has been saved to the server or published."
+            "value": "The full local draft is saved. It hasn’t been saved to the platform or published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原保存器已保存完整本地草稿，尚未保存服务器或发布。"
+            "value": "完整本地草稿已保存，尚未保存到平台或发布。"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original project or configuration changed. Nothing was overwritten."
+            "value": "The project or settings changed. Nothing was overwritten."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原项目或配置已变化，未覆盖。"
+            "value": "项目或设置已变化，未覆盖。"
           }
         }
       }
@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This page declares only the original three switches. Template weather and indoor configuration editing aren't connected. It provides neither live observations nor location authorization. The original project still needs to be saved and published."
+            "value": "This page sets only these three switches. Template weather and indoor settings can’t be edited yet, and it provides neither live observations nor location access. You still need to save and publish the project."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本页只声明原三个开关；模板天气与室内配置编辑尚未接入，不提供实时观测或定位授权。仍需原项目保存与发布。"
+            "value": "本页只设置这三个开关；模板天气和室内设置暂不支持编辑，也不提供实时观测或定位授权。仍需保存项目并发布。"
           }
         }
       }

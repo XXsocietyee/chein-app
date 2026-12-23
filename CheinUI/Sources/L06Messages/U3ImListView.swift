@@ -230,7 +230,7 @@ struct U3ImListView: View {
         case "refresh-error":
             U3ImListBanner(text: CheinCopy(zh: "没刷新成功", en: "Couldn’t refresh")) { Task { await reload() } }
         case "invite-error":
-            U3ImListBanner(text: CheinCopy(zh: "邀请没读到", en: "Couldn’t load invitations")) { session.go("im-list", state: "merchant") }
+            U3ImListBanner(text: CheinCopy(zh: "邀请暂时没读到", en: "Couldn’t load invitations")) { session.go("im-list", state: "merchant") }
         default:
             EmptyView()
         }
@@ -460,7 +460,7 @@ struct U3ImListView: View {
         // The conversations endpoint sends no last-message text yet: the second line stays empty, never a sample.
         return U3ImListConv(id: "live-\(c.id)", liveID: c.id, name: title, picture: nil, initials: String(title.zh.prefix(1)),
                             official: c.kind == .system, last: CheinCopy(zh: "", en: ""),
-                            time: c.lastAt.map { L06IMListClock.label($0) } ?? CheinCopy(zh: "", en: ""),
+                            time: c.lastAt.map { L06IMListClock.label($0, now: Date(), zone: CheinZone.player) } ?? CheinCopy(zh: "", en: ""),
                             at: c.lastAt ?? .distantPast, unread: c.unread, muted: c.muted,
                             route: L06IMListRoute(page: "im-chat", context: context))
     }
@@ -483,7 +483,7 @@ struct U3ImListView: View {
                 session.toast(done, haptic: haptic)
             } else {
                 withAnimation(reduceMotion ? .easeOut(duration: 0.2) : CheinMotion.push) { undo() }
-                session.toast(CheinCopy(zh: "没有成功，请再试一次", en: "That didn’t work. Try again"), haptic: .warning)
+                session.toast(CheinCopy(zh: "操作失败，请重试", en: "Something went wrong. Try again"), haptic: .warning)
             }
         }
     }

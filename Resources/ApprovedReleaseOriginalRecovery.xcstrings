@@ -143,13 +143,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved server receipt"
+            "value": "Saved result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的服务端回执"
+            "value": "已保存的结果"
           }
         }
       }
@@ -330,13 +330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved immutable release ID"
+            "value": "Saved version number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的不可变版本 ID"
+            "value": "已保存的版本编号"
           }
         }
       }

@@ -167,8 +167,15 @@ final class L06Session: ObservableObject {
     /// A page under this one: this lane's own stack, or the lane that pushed this one.
     var canGoBack: Bool { stack.count > 1 || CheinRoute.hasExit }
 
+    /// Pops this lane's first page where another stack shows it (the channel page over a game). `CheinRoute.exit` belongs
+    /// to the app's frame and would pop the page under the game.
+    var leave: (() -> Void)?
+
     func back() {
-        guard stack.count > 1 else { CheinRoute.exitRoute(); return }
+        guard stack.count > 1 else {
+            if let leave { leave() } else { CheinRoute.exitRoute() }
+            return
+        }
         stack.removeLast()
     }
 

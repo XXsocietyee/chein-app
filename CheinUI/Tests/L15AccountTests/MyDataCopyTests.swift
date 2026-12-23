@@ -4,7 +4,7 @@ import Testing
 
 // ui-1 · st-data-copy (WIP). NOT RUN: written without a Swift toolchain.
 
-// MARK: 确认是你
+// MARK: 身份验证
 
 @Test func memberWithPhoneMustUseSMS() {
     let device = AccountProofDevice(hasPhoneNumber: true, canUseWeChatApp: true, canUseApple: true)

@@ -39,7 +39,7 @@ public enum L13Orders {
         CheinPageSpec(
             id: "ticket-detail",
             title: "入场码",
-            states: ["normal", "loading", "error", "offline", "used", "expired", "landscape", "void", "signed-out"]
+            states: ["normal", "loading", "error", "offline", "used", "expired", "landscape", "void", "signed-out", "focus-missing"]
         ),
         CheinPageSpec(
             id: "coupon-wallet",

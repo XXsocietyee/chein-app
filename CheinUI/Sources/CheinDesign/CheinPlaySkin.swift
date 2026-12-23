@@ -286,6 +286,7 @@ public struct CheinPaperCapsuleStyle: ButtonStyle {
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinDisabledLook())
     }
 }
 
@@ -305,5 +306,6 @@ public struct CheinPaperButtonStyle: ButtonStyle {
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinDisabledLook())
     }
 }

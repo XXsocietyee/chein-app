@@ -11,7 +11,7 @@ public enum L01Frame {
         CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]),
         CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error", "merchant", "merchant-locked", "merchant-error", "publish-error"]),
         CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "error", "signed-out"]),
-        CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out"]),
+        CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out", "live", "live-dm"]),
         CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "code", "code-filled", "code-error", "code-loading", "consent"] + L01LoginFixture.passwordStates),
         CheinPageSpec(id: "onb-hero", title: "欢迎", states: ["normal"]),
         CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
@@ -52,21 +52,35 @@ public extension EnvironmentValues {
 
 public struct L01FrameShell: View {
     @Environment(\.cheinLoginHost) private var loginHost
+    @Environment(\.cheinLanePop) private var lanePop
+    @Environment(\.cheinInPlacePage) private var inPlace
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.cheinRootTab) private var outerRootTab
+    @Environment(\.cheinPushedPage) private var pushed
     @StateObject private var session: L01Session
     private let bootPage: String
     private let bootState: String
+    private let hosted: Bool
 
-    public init(page: String = "home", state: String = "normal") {
+    /// `hosted`: QA-349, only for the route resolver (`CheinLane.frame`). The frame page is a page of the lane stack
+    /// around it: no dock, no edge swipe of its own, and leaving its first page pops that page. The app's own shell
+    /// passes nothing and keeps the dock, the root tabs and its edge swipe.
+    public init(page: String = "home", state: String = "normal", hosted: Bool = false) {
         bootPage = page
         bootState = state
-        _session = StateObject(wrappedValue: L01FrameShell.l01Preboot(page: page, state: state))
+        self.hosted = hosted
+        _session = StateObject(wrappedValue: L01FrameShell.l01Preboot(page: page, state: state, hosted: hosted))
     }
 
     /// A deep-linked page is on screen from the first frame: the stack is set before the shell
     /// renders, so home no longer flashes (and pushes in) underneath a booted page. `boot` still
     /// runs on appear for the page's own side effects (sheets, toggles), which need a live view.
-    private static func l01Preboot(page: String, state: String) -> L01Session {
+    static func l01Preboot(page: String, state: String, hosted: Bool) -> L01Session {
         let session = L01Session()
+        session.hosted = hosted
+        session.hostsRoot = hosted && L01Frame.rootIDs.contains(page)
         session.states[page] = state
         if L01Frame.rootIDs.contains(page) {
             session.rootID = page
@@ -78,10 +92,71 @@ public struct L01FrameShell: View {
     }
 
     public var body: some View {
+        let _ = installHostedLeave()
         L01ShellBody()
             .environmentObject(session)
-            .onAppear { session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview) }
+            .onAppear {
+                session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview)
+                if hosted { session.syncExit() }
+            }
+            // QA-349: only a hosted frame; the app's own frame keeps its exit while it has pages.
+            .onDisappear { if hosted { session.dropHostedExit() } }
             .modifier(L01OpenIntake(session: session))
+            // QA-349 / QA-314: a lane that shows this page in place (`L20Router`) pops one of its own pages and asks the
+            // page to draw its own back; the system back of the push around the lane would leave the whole lane, so
+            // it is hidden here. One back control, one step.
+            .modifier(L01HidesOuterBack(hidden: hosted && inPlace?.id == bootPage && !pushed))
+    }
+
+    /// The pop of the page around a hosted frame, in `L01HostedLeave.run`'s order.
+    private func installHostedLeave() {
+        guard hosted else { return }
+        let lanePop = lanePop, localBack = localBack, dismiss = dismiss, isPresented = isPresented
+        let inPlace = inPlace, bootPage = bootPage
+        if let outerRootTab {
+            session.hostedRootTab = { id in outerRootTab(id, nil, nil) }
+        } else {
+            session.hostedRootTab = nil
+        }
+        session.hostedLeave = { [weak session] in
+            L01HostedLeave.run(page: bootPage, inPlace: inPlace, isPresented: isPresented, dismiss: { dismiss() },
+                               lanePop: lanePop, localBack: localBack) {
+                if let session { CheinRoute.exitRoute(skipping: session) }
+            }
+        }
+    }
+}
+
+/// QA-349: how a hosted frame leaves the page around it, first that applies:
+/// 1. the lane's in-place back (`cheinInPlacePage`), only when it names this frame's own page;
+/// 2. `dismiss` when presented: it always closes exactly the page (push or sheet) that shows this frame;
+/// 3. `cheinLanePop`, 4. `cheinLocalBack`, 5. the exit of the frame below.
+/// `cheinLanePop` is not first: plain pushes inherit it from the hosted lane root around them, and it would close the lane.
+enum L01HostedLeave {
+    @MainActor
+    static func run(page: String, inPlace: CheinInPlacePage?, isPresented: Bool, dismiss: () -> Void,
+                    lanePop: (@MainActor @Sendable () -> Void)?, localBack: (@MainActor @Sendable () -> Void)?,
+                    exitBelow: () -> Void) {
+        if let inPlace, inPlace.id == page {
+            inPlace.back()
+        } else if isPresented {
+            dismiss()
+        } else if let lanePop {
+            lanePop()
+        } else if let localBack {
+            localBack()
+        } else {
+            exitBelow()
+        }
+    }
+}
+
+private struct L01HidesOuterBack: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        // native-ok: shown in place inside a lane; the page's own back pops that one step, the outer back would leave the whole lane (QA-349)
+        if hidden { content.navigationBarBackButtonHidden(true) } else { content }
     }
 }
 
@@ -102,6 +177,15 @@ struct L01Screen: View {
         }
     }
 
+    /// `live` and `live-dm`: the page of the signed-in app with scripted answers, for the picture pairs.
+    @ViewBuilder private var sampleChannel: some View {
+        #if DEBUG
+        if state.hasPrefix("live") { U3ChannelLiveSampleRoot() } else { ChannelRoot(state: state) }
+        #else
+        ChannelRoot(state: state)
+        #endif
+    }
+
     @ViewBuilder private var localPage: some View {
         switch id {
         case "home": HomePage(state: state)
@@ -111,8 +195,8 @@ struct L01Screen: View {
         case "template": TemplateRoot(state: state)
         case "me": MeRoot(state: state)
         case "channel":
-            if case .host = loginHost { L01LinkedPage(id: "im-list") }
-            else { ChannelRoot(state: state) }
+            if case .host = loginHost { U3ChannelLiveRoot() }
+            else { sampleChannel }
         case "login": loginPage
         case "onb-hero": OnbHeroPage()
         case "onb-location": OnbLocationPage(state: loginHost.isPreview ? state : "loc-denied")

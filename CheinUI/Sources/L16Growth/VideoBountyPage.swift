@@ -397,7 +397,7 @@ struct VideoBountyPage: View {
                 liveTick += 1
             case .rejected(let message):
                 phase = "normal"
-                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "投稿没有提交成功", en: "The entry wasn't submitted")), lang: lang)
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "投稿提交失败", en: "The entry wasn't submitted")), lang: lang)
             case .pending(let message):
                 phase = "normal"
                 bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result pending; refresh later")), lang: lang)
@@ -434,7 +434,6 @@ struct VideoBountyPage: View {
                 phase = "submitting"
             }
             .accessibilityValue(Text(disabledReason ?? ""))
-            .opacity(check.ok ? 1 : 0.38)
             .animation(CheinMotion.glass, value: check.ok)
         }
     }

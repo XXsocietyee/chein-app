@@ -38,7 +38,9 @@ import XCTest
         XCTAssertTrue(memory.peerPhotosHidden)
         XCTAssertTrue(memory.hasPhotos)
         XCTAssertEqual(memory.participants, 2)
-        XCTAssertEqual(memory.moments.first?.dayText, "2026.11.08")
+        // A moment is dated on the phone's clock (TimeZone.autoupdatingCurrent); the text is read as Beijing time.
+        let checkin = Date(timeIntervalSince1970: 1_794_103_200)  // 2026-11-08 10:00:00 Asia/Shanghai
+        XCTAssertEqual(memory.moments.first?.dayText, PostGameText.day(checkin, in: .autoupdatingCurrent))
         if case .ready = PlayerJourneyProjection.memory(ok(#"{"runId":78,"moments":[{"nodeId":3}]}"#), runID: "77") { XCTFail("another run") }
     }
 

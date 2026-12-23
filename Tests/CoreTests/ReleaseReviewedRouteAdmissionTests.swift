@@ -164,7 +164,15 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
 
     /// The routes chengyin master does not serve stay TEST-only and refused in Release.
     func testTheTestOnlyRoutesStayClosedInRelease() throws {
-        XCTAssertTrue(TestHostOnlyRouteAdmission.signedInRawRoutes.isEmpty)
+        // chengyin #469 (使用数据) is an open draft: both routes are TEST-only until master serves them.
+        XCTAssertEqual(TestHostOnlyRouteAdmission.signedInRawRoutes,
+                       ["POST /api/privacy/analytics/state", "POST /api/privacy/analytics/set"])
+        for entry in TestHostOnlyRouteAdmission.signedInRawRoutes {
+            let path = String(entry.split(separator: " ", maxSplits: 1)[1])
+            XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: String(path.dropFirst()), method: "POST"), entry)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), entry)
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(try request(entry)), entry)
+        }
         for path in TestHostOnlyRouteAdmission.rawPaths {
             XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .missing, path)
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)

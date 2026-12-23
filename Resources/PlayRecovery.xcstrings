@@ -1419,7 +1419,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本局冻结内容"
+            "value": "本局已锁定的内容"
           }
         }
       }

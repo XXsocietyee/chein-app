@@ -10,10 +10,21 @@ enum SignedInDevicesMetrics {
     static let notchWidth: CGFloat = 25
     static let notchHeight: CGFloat = 7
     static let headerGap: CGFloat = 20
+    /// `.sd1-me` side padding: the drawn phone starts 22 pt from the edge.
+    static let headerSide: CGFloat = 22
+    /// `.sd1-me b`: 25 pt bold device name.
+    static let nameSize: CGFloat = 25
+    /// `.sd1-gt` top padding.
+    static let groupTitleTop: CGFloat = 20
     static let rowMin: CGFloat = 52
-    /// `.r5a .cell` padding, as `AccountRow`.
-    static let rowSide: CGFloat = 18
+    /// `.sd1-r` padding: 14 pt at the sides, 11 pt above and below.
+    static let rowSide: CGFloat = 14
+    static let rowPad: CGFloat = 11
     static let rowGap: CGFloat = 12
+    /// `.sd1-r > svg.i`: the icon column.
+    static let icon: CGFloat = 20
+    /// `.sd1-foot` top padding.
+    static let footTop: CGFloat = 28
     static let pillHeight: CGFloat = 32
     static let pillSide: CGFloat = 14
     static let capsule: CGFloat = 52

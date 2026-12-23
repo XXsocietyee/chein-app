@@ -168,7 +168,7 @@ struct L06ChatView: View {
 
     func name(_ id: String) -> CheinCopy {
         if live.isOn { return U3ChatLiveNames.display(id) }
-        switch id {
+        return switch id {
         case "me": CheinCopy(zh: "我", en: "Me")
         case "you": CheinCopy(zh: "阿柚", en: "A-You")
         default: L06People.name(id)
@@ -283,7 +283,7 @@ struct L06ChatView: View {
         case "error":
             return Self.loadError(room: kind == .room, busy: retrying) { retry() }
         case "missing" where kind == .direct:
-            return L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"), detail: CheinCopy(zh: "没有找到要打开的会话", en: "Couldn't find the conversation to open"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() }
+            return L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "找不到这个会话", en: "Can't find this chat"))
         case "ended" where kind == .direct && (!live.isOn || model.messages.isEmpty):
             return L06ChatStateBox(icon: "flag", title: CheinCopy(zh: "这个组局已结束", en: "This meetup has ended"))
         case "no-permission" where kind == .direct:

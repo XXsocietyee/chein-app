@@ -21,6 +21,14 @@ class ModuleImportTests(unittest.TestCase):
             self.assertEqual(check(path, "@testable import Questify\nlet r = CheinReportReason.spam\n"), ["CheinReportReason (CheinRoute)"])
             self.assertEqual(check(path, "@testable import CheinRoute\nlet r = CheinReportReason.spam\n"), [])
 
+    def test_the_ui_tests_are_read_too(self):
+        """Batch 20: Studio2ResultsModelTests.swift used Studio2Chapter (CheinRoute) with only `@testable import L18Publish`."""
+        path = "CheinUI/Tests/L18PublishTests/ResultsTests.swift"
+        self.assertEqual(check(path, "@testable import L18Publish\nlet r = CheinReportReason.spam\n"), ["CheinReportReason (CheinRoute)"])
+        self.assertEqual(check(path, "import CheinRoute\n@testable import L18Publish\nlet r = CheinReportReason.spam\n"), [])
+        other = {"CheinUI/Tests/L19GamesTests/Helper.swift": "public enum CheinTestHelper {}\n"}
+        self.assertEqual(check(path, "enum CheinTestHelper {}\nlet h = CheinTestHelper.self\n", other), [])
+
     def test_comments_strings_and_members_do_not_count(self):
         self.assertEqual(check(self.copy, '// CheinReportReason\n/* CheinReportReason */\nlet a = "CheinReportReason"\nlet b = Other.CheinReportReason.self\n'), [])
 

@@ -50,32 +50,42 @@ public enum SquareRelativeAge: Equatable {
 }
 
 /// `components/cy/post-card` `postTimeLabel`. Chinese only: a space before 分钟/小时/天,
-/// then `M月D日` in the same China year and `YYYY年M月D日` after that. Month and day are the digits in the source string.
+/// then `M月D日` in the same year and `YYYY年M月D日` after that. A post is something the player did, so the day and the
+/// year are those of `zone` (by default the phone's): a server wall-clock text (Beijing time, `yyyy-MM-dd HH:mm[:ss]`)
+/// is read in Beijing and dated in `zone`. Any other text keeps the digits of the source string, as before. On a phone on
+/// Beijing time this is the same text as the source.
 public enum SquareListTime {
-    public static func chinese(_ createTime: String, now: Date) -> String? {
+    public static func chinese(_ createTime: String, now: Date, zone: TimeZone = .autoupdatingCurrent) -> String? {
         switch SquareRelativeAge.of(createTime, now: now) {
         case .justNow?: return "刚刚"
         case .days(let days)?:
             if days < 7 { return "\(days) 天前" }
-            return absolute(createTime, now: now)
+            return absolute(createTime, now: now, zone: zone)
         case .hoursMinutes(let hours, let minutes)?:
             if hours > 0 { return "\(hours) 小时前" }
             return "\(minutes) 分钟前"
         case nil: return nil
         }
     }
-    public static func absolute(_ raw: String, now: Date) -> String? {
+    public static func absolute(_ raw: String, now: Date, zone: TimeZone = .autoupdatingCurrent) -> String? {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let head = value.split(whereSeparator: { $0 == " " || $0 == "T" }).first.map(String.init) ?? ""
         let bits = head.split(separator: "-")
-        guard bits.count == 3, let year = Int(bits[0]), let month = Int(bits[1]), let day = Int(bits[2]),
+        guard bits.count == 3, var year = Int(bits[0]), var month = Int(bits[1]), var day = Int(bits[2]),
               (1...12).contains(month), (1...31).contains(day) else { return nil }
-        return year == chinaYear(of: now) ? "\(month)月\(day)日" : "\(year)年\(month)月\(day)日"
+        let calendar = zoneCalendar(zone)
+        if value.range(of: #"^\d{4}-\d{1,2}-\d{1,2}[ T]\d{1,2}:\d{2}(:\d{2})?$"#, options: .regularExpression) != nil,
+           let date = SquareXcxTime.date(value) {
+            let fields = calendar.dateComponents([.year, .month, .day], from: date)
+            if let y = fields.year, let m = fields.month, let d = fields.day { year = y; month = m; day = d }
+        }
+        return year == calendar.component(.year, from: now) ? "\(month)月\(day)日" : "\(year)年\(month)月\(day)日"
     }
-    private static func chinaYear(of date: Date) -> Int {
-        var china = Calendar(identifier: .gregorian)
-        china.timeZone = TimeZone(secondsFromGMT: 8 * 3600) ?? .gmt
-        return china.component(.year, from: date)
+    /// Built per call: `zone` may be the phone's, which can change while the app runs.
+    private static func zoneCalendar(_ zone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
     }
 }
 

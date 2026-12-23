@@ -10,9 +10,7 @@ enum L06ChatInk {
     static let raised = CheinColor.raised
     static let secondary = Color(white: 199 / 255)
     static let muted = Color(white: 168 / 255)
-    static let admin = Color(red: 100 / 255, green: 168 / 255, blue: 1)
     static let mention = Color(red: 156 / 255, green: 200 / 255, blue: 1)
-    static let highlight = Color(red: 1, green: 214 / 255, blue: 10 / 255)
 }
 
 /// Shared pieces of the chat engine (proto/pages/channel/_shared.js from l.501 + discord.js chat CSS):
@@ -297,7 +295,7 @@ struct L06ChatFace: View {
 
     private var tint: Color {
         if live { return L06Lists.groupColors[L06ChatPhoto.seed(id) % L06Lists.groupColors.count] }
-        switch id {
+        return switch id {
         case "host": Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
         case "lin": Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
         default: L06People.color(id)
@@ -308,11 +306,7 @@ struct L06ChatFace: View {
         ZStack {
             Circle().fill(tint)
             if live, let url = U3ChatLiveNames.picture(id) {
-                CheinAsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    letter
-                }
+                CheinRemotePicture(url: url) { _ in letter }
                 .frame(width: size, height: size)
                 .clipShape(Circle())
             } else if !live, let path = L06People.picture(id) {
