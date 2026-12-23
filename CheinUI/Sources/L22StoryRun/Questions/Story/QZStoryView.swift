@@ -39,7 +39,7 @@ public struct QZStoryView: View {
     public nonisolated static func petSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> QZPetSpot { QZPetSpot() }
 
     /// 写完以后那几句的上沿：外壳从这里接过成品，不跳。
-    @MainActor static func keepsakeTop(question: QZQuestion, context: QZContext, scope: String = "") -> Double? {
+    @MainActor static func keepsakeTop(question: QZQuestion, context: QZContext, scope: String) -> Double? {
         guard case .story = question.body, let r = QZStoryMemory.record(question.id, scope: scope), r.isDone, let top = r.top else { return nil }
         return top - QZStoryKeep.margin
     }
@@ -152,7 +152,7 @@ enum QZStoryMemory {
     /// 刚写完的那一页，成品直接拿来用。
     private static var fresh: (id: String, keep: QZStoryKeep, art: QZStoryArt)?
 
-    static func record(_ id: String, scope: String = "") -> QZStoryRecord? {
+    static func record(_ id: String, scope: String) -> QZStoryRecord? {
         let name = QZStoryRecord.key(id, scope: scope)
         return entries.last { $0.id == name }?.record
     }
@@ -170,7 +170,7 @@ enum QZStoryMemory {
         guard let art = QZStoryArt.make(keep.scene.runs, look: desk.look, width: width) else { return }
         fresh = (id: id, keep: keep, art: art)
     }
-    static func finished(_ id: String, _ look: Look, width: Double, scope: String = "") -> (keep: QZStoryKeep, art: QZStoryArt)? {
+    static func finished(_ id: String, _ look: Look, width: Double, scope: String) -> (keep: QZStoryKeep, art: QZStoryArt)? {
         guard let fresh, fresh.id == QZStoryRecord.key(id, scope: scope), fresh.art.page.look == look, fresh.art.page.width == width else { return nil }
         return (keep: fresh.keep, art: fresh.art)
     }
