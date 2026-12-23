@@ -343,6 +343,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
 
     // MARK: club-ai-plan
 
+    var offersAIPlan: Bool { PlayerLaunch.aiFeaturesEnabled }
+
     func aiPlan(clubID: String?, idea: String, people: Int?) async -> L08AIPlanResult {
         guard let session else { return .unavailable }
         guard session.account != nil, session.publishingSession != nil else { return .signedOut }
