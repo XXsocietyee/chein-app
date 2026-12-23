@@ -33,13 +33,14 @@ public enum ClubGovernanceWriteState: Equatable { case idle, reviewing, prefligh
 
 /// What 查看结果 found for an unconfirmed series create, series edit or attendance mark.
 public enum ClubGovernanceSettlement: Equatable {
-    /// createSeries: the original was applied. The lock is released.
-    case applied
+    /// createSeries: the original was applied. The lock is released. `ownRequest` is false when the stored request
+    /// is an older one than the form's (another `requestId`): the form's values were never sent.
+    case applied(ownRequest: Bool)
     /// createSeries: the server holds no such request. The lock is released; the same `requestId` may be sent again.
     case absent
     /// createSeries: the identical stored request, sent again, was refused with 409 (`requestId` already used): the
-    /// first one arrived. Released; read the series list, never create another.
-    case arrivedElsewhere
+    /// first one arrived. Released; read the series list, never create another. `ownRequest` as for `applied`.
+    case arrivedElsewhere(ownRequest: Bool)
     /// updateSeries / correctAttendance: read again and released; `changed` when the version moved on.
     case current(changed: Bool)
     /// No clear answer: the lock stays.
@@ -73,10 +74,17 @@ public enum ClubGovernanceSettlement: Equatable {
         .updateSeries,
         .correctAttendance,
     ]
-    /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409).
-    static func isDefinite(_ failure: ClubGovernanceFailure) -> Bool {
+    /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409). For a releasable
+    /// operation also the server's in-transaction refusal (code 500 / 501 with its sentence; see
+    /// `ClubGovernanceService.transactionalRefusal`), which only those operations' dispatch produces.
+    static func isDefinite(_ failure: ClubGovernanceFailure, operation: ClubGovernanceMutation? = nil) -> Bool {
         switch failure {
-        case .rejected(let code, _): guard let code, code != 408 else { return false }; return (400..<500).contains(code)
+        case .rejected(let code, let message):
+            guard let code, code != 408 else { return false }
+            if (400..<500).contains(code) { return true }
+            guard code == 500 || code == 501, let operation, releasableOperations.contains(operation),
+                  let message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            return true
         case .conflict: return true
         default: return false
         }
@@ -192,14 +200,16 @@ public enum ClubGovernanceSettlement: Equatable {
         case .createSeries:
             let scope = ClubGovernanceScope(clubID: command.scope.clubID, topicID: command.scope.topicID)
             guard let original = try? seriesRequests?.read(lockKey: lock, realm: realm, accountID: accountID) else { return .unknown }
+            // The lock is per club and theme: the stored request may be an older one than this form's.
+            let own: Bool = original.fields["requestId"] == command.fields["requestId"]
             // A missing route, a 404, a network error or any other answer is unclear: never a release. 查看结果 then
             // sends the identical stored request again (same requestId, same fields).
             guard let result = try? await readOriginalSeriesResult(scope: scope, identity: identity, check: {}) else {
-                return await resendOriginal(original, lock: lock, identity: identity)
+                return await resendOriginal(original, lock: lock, identity: identity, own: own)
             }
             switch result {
             case .applied:
-                outcome = .applied
+                outcome = .applied(ownRequest: own)
             case .unknown:
                 // Not found counts only when the first send is old enough that it can't still arrive.
                 guard let sent = original.sentAtEpochMs,
@@ -232,7 +242,8 @@ public enum ClubGovernanceSettlement: Equatable {
     }
     /// Sends a stored create again, exactly as first sent. Success: applied, released. 409 (`requestId` already used
     /// with other content): the first arrived, released. Any other answer, 408, 5xx or no answer: the lock stays.
-    private func resendOriginal(_ original: ClubSeriesOriginalRequest, lock: String, identity: ClubReadIdentity) async -> ClubGovernanceSettlement {
+    private func resendOriginal(_ original: ClubSeriesOriginalRequest, lock: String, identity: ClubReadIdentity,
+                                own: Bool) async -> ClubGovernanceSettlement {
         guard let club = original.fields["clubId"]?.int, let topic = original.fields["topicId"]?.int else { return .unknown }
         var values = original.fields
         values.removeValue(forKey: "clubId"); values.removeValue(forKey: "topicId")
@@ -245,13 +256,13 @@ public enum ClubGovernanceSettlement: Equatable {
         do {
             let review = try await prepare(again)
             _ = try await confirm(review)
-            return .applied
+            return .applied(ownRequest: own)
         } catch {
             guard case .conflict(let message)? = error as? ClubGovernanceFailure, Self.isRequestIDReplay(message),
                   access.identity == identity, !Task.isCancelled,
                   release(lock, operation: .createSeries) else { return .unknown }
             state = .conflict
-            return .arrivedElsewhere
+            return .arrivedElsewhere(ownRequest: own)
         }
     }
     /// A 409 on a create resend proves the first request arrived only when it is the server's `requestId` replay
@@ -416,7 +427,7 @@ public enum ClubGovernanceSettlement: Equatable {
             if !access.allowsOfflineWrites {
                 // A definite refusal or conflict releases these three; no answer, a changed account or a cancelled
                 // task keeps the lock.
-                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure), firstSend,
+                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure, operation: pending.command.operation), firstSend,
                    Self.releasableOperations.contains(pending.command.operation),
                    access.identity == pending.identity, access.storageNamespace == pending.storageNamespace,
                    access.authorizationGeneration == pending.authorizationGeneration, !Task.isCancelled,

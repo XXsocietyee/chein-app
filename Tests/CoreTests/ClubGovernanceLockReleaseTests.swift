@@ -92,6 +92,68 @@ import XCTest
         XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance])
     }
 
+    // MARK: the server's in-transaction refusals (ClubSessionServiceImpl.open)
+
+    private func envelope(code: Int, msg: String?, errorCode: String? = nil) -> Data {
+        var body: [String: ClubGovernanceValue] = ["code": .integer(code), "data": .null]
+        if let msg { body["msg"] = .string(msg) }
+        if let errorCode { body["errorCode"] = .string(errorCode) }
+        return try! JSONEncoder().encode(ClubGovernanceValue.object(body))
+    }
+
+    func testAnInTransactionRefusalIsRecognised() {
+        let taken = "这个时间已有一场，请换个时间或直接修改那一场"
+        XCTAssertEqual(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: taken), status: 200)?.message, taken)
+        XCTAssertEqual(ClubGovernanceService.transactionalRefusal(data: envelope(code: 501, msg: "主题还没开售，开售后才能开一场"), status: 200)?.code, 501)
+        XCTAssertNotNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: taken, errorCode: "SESSION_TAKEN"), status: 200))
+        // Unclear: the general text, an internal errorCode, no text, another HTTP status, another code.
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: "系统繁忙，请稍后重试"), status: 200))
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: taken, errorCode: "INTERNAL_ERROR"), status: 200))
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: taken, errorCode: "UPSTREAM_UNAVAILABLE"), status: 200))
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: "  "), status: 200))
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: nil), status: 200))
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: taken), status: 500))
+        XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 502, msg: taken), status: 200))
+        // Definite only for the releasable operations.
+        XCTAssertTrue(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: taken), operation: .createSeries))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: taken), operation: .cancelOccurrence))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: taken)))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: nil), operation: .createSeries))
+    }
+
+    func testAnInTransactionRefusalOnAFirstSendReleasesAndKeepsItsText() async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.createSeries)
+        let coordinator = coordinator(access, url)
+        let taken = "这个时间已有一场，请换个时间或直接修改那一场"
+        access.writeFailure = .rejected(code: 500, message: taken)
+        do { _ = try await send(coordinator, command); XCTFail() } catch {
+            XCTAssertEqual((error as? ClubGovernanceFailure)?.message, taken)
+        }
+        XCTAssertEqual(coordinator.state, .rejected)
+        XCTAssertFalse(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        // A corrected create goes out.
+        access.writeFailure = nil
+        _ = try await send(coordinator, command)
+        XCTAssertEqual(access.sent.count, 2)
+    }
+
+    func testTheGeneralErrorTextKeepsTheLock() async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.createSeries)
+        let coordinator = coordinator(access, url)
+        // The service leaves the general text unclear (`.unknown`), as before.
+        access.writeFailure = .unknown(message: "系统繁忙，请稍后重试")
+        do { _ = try await send(coordinator, command); XCTFail() } catch {}
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
+    func testAnInTransactionRefusalOfACancelKeepsTheLock() async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.cancelOccurrence)
+        let coordinator = coordinator(access, url)
+        access.writeFailure = .rejected(code: 500, message: "本场已有退款处理中")
+        do { _ = try await send(coordinator, command); XCTFail() } catch {}
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
     func testConflictOnAnEditIsReleased() async throws {
         let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.updateSeries)
         let coordinator = coordinator(access, url)
@@ -242,7 +304,7 @@ import XCTest
         let command = try command(original), identity = try XCTUnwrap(f.access.identity)
         XCTAssertTrue(f.coordinator.isLocked(command, identity: identity))
         let settlement = await f.coordinator.settleUnconfirmed(command)
-        XCTAssertEqual(settlement, .applied)
+        XCTAssertEqual(settlement, .applied(ownRequest: true))
         XCTAssertFalse(try f.store.contains(lockKey: original.lockKey))
         XCTAssertFalse(f.coordinator.isLocked(command, identity: identity))
         XCTAssertTrue(f.access.sent.isEmpty)
@@ -385,7 +447,7 @@ import XCTest
         let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
         access.writeFailure = nil
         let settlement = await coordinator.settleUnconfirmed(command)
-        XCTAssertEqual(settlement, .applied)
+        XCTAssertEqual(settlement, .applied(ownRequest: true))
         XCTAssertFalse(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
     }
 
@@ -393,7 +455,7 @@ import XCTest
         let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
         access.writeFailure = .conflict(message: "requestId 已用于不同系列配置")
         let settlement = await coordinator.settleUnconfirmed(command)
-        XCTAssertEqual(settlement, .arrivedElsewhere)
+        XCTAssertEqual(settlement, .arrivedElsewhere(ownRequest: true))
         XCTAssertFalse(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
         XCTAssertEqual(access.sent.count, 2)
     }
@@ -404,12 +466,37 @@ import XCTest
             access.writeFailure = .conflict(message: message)
             let settlement = await coordinator.settleUnconfirmed(command)
             XCTAssertEqual(settlement, .unknown, "\(String(describing: message))")
-            XCTAssertNotEqual(settlement, .arrivedElsewhere)
+            XCTAssertNotEqual(settlement, .arrivedElsewhere(ownRequest: true))
             XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
         }
         XCTAssertTrue(ClubGovernanceCoordinator.isRequestIDReplay("requestId 已用于不同系列配置"))
         XCTAssertFalse(ClubGovernanceCoordinator.isRequestIDReplay("系列创建冲突"))
         XCTAssertFalse(ClubGovernanceCoordinator.isRequestIDReplay(nil))
+    }
+
+    func testAnInTransactionRefusalOfTheResendStaysLocked() async throws {
+        let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
+        access.writeFailure = .rejected(code: 500, message: "这个时间已有一场，请换个时间或直接修改那一场")
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
+    func testAnOlderStoredCreateIsNotTheFormsOwn() async throws {
+        let (_, access, coordinator, stored) = try await lostCreateWithoutTheRoute()
+        // A new form for the same theme, typed after a restart: another requestId, other values.
+        var values = stored.fields
+        for key in ["clubId", "topicId"] { values.removeValue(forKey: key) }
+        values["requestId"] = .string("new-form-request")
+        values["startTime"] = .string("20:00")
+        let form = try ClubGovernanceCommand(operation: .createSeries, scope: stored.scope, values: values)
+        access.writeFailure = nil
+        let settlement = await coordinator.settleUnconfirmed(form)
+        XCTAssertEqual(settlement, .applied(ownRequest: false))
+        // What went out again was the stored request, never the form's values.
+        XCTAssertEqual(access.sent.last?.fields, access.sent.first?.fields)
+        XCTAssertEqual(access.sent.last?.fields["requestId"], stored.fields["requestId"])
+        XCTAssertFalse(coordinator.isLocked(form, identity: try XCTUnwrap(access.identity)))
     }
 
     func testAnotherRefusalOfTheResendStaysLocked() async throws {
