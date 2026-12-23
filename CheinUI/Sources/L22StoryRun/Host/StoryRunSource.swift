@@ -22,11 +22,14 @@ import SRStory
     /// 做完了一道题，题交还给故事。写过的话、最后那份答案在里面，存哪里由主机定；支线 `stop` 是 0。
     func finished(_ stop: Int, _ result: QZFinished)
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra
+    /// 离这一站还有几米，宠物陪着走用。没有定位给 nil。
+    func metersLeft(_ stop: Int) -> Int?
 }
 
 public extension StoryRunSource {
     func sideQuestion(_ side: SideQuestion) -> QZQuestion? { nil }
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra { StoryStopExtra() }
+    func metersLeft(_ stop: Int) -> Int? { nil }
 }
 
 public struct StoryRunQuestion {

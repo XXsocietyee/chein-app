@@ -16,6 +16,8 @@ import SwiftUI
 
     init(dice: [Int], pet: Pet = .peng) {
         var config = LocalRun.Config()
+        // 两站有得玩：收音机的旋钮，信箱的邮票
+        config.petStops = [1: .object(["thing": .string("radio"), "part": .string("knob"), "play": .string("turn")]), 2: .object(["thing": .string("mailbox"), "part": .string("stamp"), "play": .string("toss"), "count": .number(3)])]
         if case let .order(items, _) = QZSamples.short(.order).body { config.answers[3] = (.order, .array(items.map { .string($0.id) })) }
         server = LocalRunServer(config, dice: dice)
         self.pet = pet

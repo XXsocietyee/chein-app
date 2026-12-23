@@ -15,6 +15,8 @@ public struct StoryRunView: View {
 
     @State private var host = StoryHost()
     @State private var reach = StoryPageReach()
+    /// 陪着的那只。进了故事才有，一局一只，不能中途换。
+    @State private var buddy: StoryHostPet?
     /// 做完的题的记号在屏幕哪里，成品往那里飞。
     @State private var mark: CGRect?
     /// 这一次进来做完的。重进以后从主机给的答案画。
@@ -71,7 +73,10 @@ public struct StoryRunView: View {
         .task { await reload(); host.loaded(store.snapshot) }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .loading { Task { await reload(); host.changed(run) } } }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
-        .onDisappear { feel.stop() }
+        .onChange(of: host.stage, initial: true) { _, _ in accompany() }
+        .onChange(of: run?.stateVersion) { _, _ in accompany() }
+        .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
+        .onDisappear { feel.stop(); buddy?.stage.shutdown() }
     }
 
     private var isRolling: Bool { if case .roll = host.cover { true } else { host.stage == .opening } }
@@ -116,13 +121,21 @@ public struct StoryRunView: View {
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
-                    stops: all[at].stops, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
+                    stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
                     stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered,
                     isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, onNotice: actions.notice))
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
             if case .roll(let spot) = host.cover { duel(spot).id(spot) }
+            if let buddy { StoryHostPetFace(stage: buddy.stage) }
         }
+    }
+
+    /// 开局那只定下来以后才有它；没开掷骰的主题没有。
+    private func accompany() {
+        guard host.stage == .story, let run, run.pet != nil else { return }
+        let meters = source.metersLeft(run.road.now)
+        if let buddy { buddy.follow(run, meters: meters) } else { buddy = StoryHostPet(run, store: store, pet: pet, look: look, palette: palette, feel: feel.haptics, meters: meters) }
     }
 
     /// 题可以收起来接着读；恢复球没补满不能收，返回照样是离开。
