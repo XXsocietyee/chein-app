@@ -1,0 +1,174 @@
+{
+ "kind": "order",
+ "look": "stardust",
+ "palette": "default",
+ "moment": "open",
+ "note": "几条刚落位；网页在 0.75 秒接着就示范一遍捋，示范完才能动",
+ "question": {
+  "id": "99000013",
+  "stop": 3,
+  "name": "断成四截的带子",
+  "title": "四截声音，先后是什么？",
+  "data": {
+   "k": "order",
+   "q": "四截声音，先后是什么？",
+   "o": [
+    "姑娘坐下来，按了录音",
+    "船笛响了，她跑下船去",
+    "座位空了，带子还在转",
+    "有人捡起它，送到这儿"
+   ],
+   "w": "末班船",
+   "ok": "她下船太急，把它忘在了座位上。",
+   "no": "有一处接不上，再听一遍。",
+   "h": [
+    "先有人录，才会有人忘。",
+    "她跑下去以后，座位才空。"
+   ],
+   "n": "断成四截的带子"
+  },
+  "onScreen": [
+   "有人捡起它，送到这儿",
+   "船笛响了，她跑下船去",
+   "姑娘坐下来，按了录音",
+   "座位空了，带子还在转"
+  ]
+ },
+ "t": 0.7333,
+ "step": 0.016666666666666666,
+ "touches": [],
+ "marks": [],
+ "title": {
+  "text": "四截声音，先后是什么？",
+  "x": 28,
+  "y": 122,
+  "w": 334,
+  "h": 32.39,
+  "size": 20,
+  "line": 32.4,
+  "weight": "500",
+  "family": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+  "color": "rgb(242, 242, 240)",
+  "opacity": 1
+ },
+ "message": null,
+ "colors": {
+  "ink": "#f2f2f0",
+  "strong": "#f5f5f4",
+  "ground": "#0a0a0a",
+  "accent": "#e9e2d0",
+  "gold": "#EDBB5C",
+  "light": false
+ },
+ "numbers": {
+  "stage": "in",
+  "grid": {
+   "left": 12,
+   "top": 283,
+   "row": 92,
+   "height": 368,
+   "columnX": 292.5,
+   "columnWidth": 101,
+   "rubLeft": 216,
+   "rubWidth": 142,
+   "end": 659,
+   "rest": 313
+  },
+  "font": {
+   "list": [
+    [
+     "姑娘坐下来，按了录音"
+    ],
+    [
+     "船笛响了，她跑下船去"
+    ],
+    [
+     "座位空了，带子还在转"
+    ],
+    [
+     "有人捡起它，送到这儿"
+    ]
+   ]
+  },
+  "word": "末班船",
+  "front": 273,
+  "tool": {
+   "x": 308.5,
+   "y": 313,
+   "held": false
+  },
+  "over": false,
+  "clearing": 0,
+  "faults": {},
+  "fusingFor": null,
+  "sag": 0,
+  "strips": [
+   {
+    "id": 3,
+    "text": "有人捡起它，送到这儿",
+    "slot": 0,
+    "x": 0,
+    "y": 282.2719,
+    "turn": 0.0005,
+    "lift": 0,
+    "dropX": 0,
+    "dropY": 0,
+    "alpha": 1,
+    "tornTop": 0,
+    "tornBottom": 0,
+    "dead": false,
+    "held": false
+   },
+   {
+    "id": 1,
+    "text": "船笛响了，她跑下船去",
+    "slot": 1,
+    "x": 0,
+    "y": 373.8798,
+    "turn": 0.0008,
+    "lift": 0,
+    "dropX": 0,
+    "dropY": 0,
+    "alpha": 1,
+    "tornTop": 0,
+    "tornBottom": 0,
+    "dead": false,
+    "held": false
+   },
+   {
+    "id": 0,
+    "text": "姑娘坐下来，按了录音",
+    "slot": 2,
+    "x": 0,
+    "y": 465.4877,
+    "turn": 0.0011,
+    "lift": 0,
+    "dropX": 0,
+    "dropY": 0,
+    "alpha": 1,
+    "tornTop": 0,
+    "tornBottom": 0,
+    "dead": false,
+    "held": false
+   },
+   {
+    "id": 2,
+    "text": "座位空了，带子还在转",
+    "slot": 3,
+    "x": 0,
+    "y": 557.0956,
+    "turn": 0.0013,
+    "lift": 0,
+    "dropX": 0,
+    "dropY": 0,
+    "alpha": 1,
+    "tornTop": 0,
+    "tornBottom": 0,
+    "dead": false,
+    "held": false
+   }
+  ]
+ },
+ "reply": null,
+ "pet": null
+}
