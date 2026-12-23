@@ -1327,21 +1327,17 @@ struct ClubApplyPage: View {
                             .id("body-\(step)")
                             if let submitError {
                                 L08FmInlineErr(
-                                    title: CheinCopy(zh: "提交没有完成", en: "Submission didn't go through"),
-                                    detail: submitError,
-                                    action: submitUnknown ? CheinCopy(zh: "重新检查", en: "Recheck") : L08Strings.retry
+                                    title: submitUnknown ? CheinCopy(zh: "未确认", en: "Not confirmed") : CheinCopy(zh: "提交没有完成", en: "Submission didn't go through"),
+                                    detail: submitUnknown ? nil : submitError,
+                                    action: submitUnknown ? CheinCopy(zh: "查看结果", en: "Check result") : L08Strings.retry
                                 ) {
                                     if submitUnknown {
-                                        // The result is unconfirmed: re-read the host status instead of sending again.
+                                        // The result is unconfirmed: the status is read, nothing is sent again.
                                         Task { @MainActor in
+                                            guard let data, await data.checkHostApply(hostApplication) else { return }
+                                            submitUnknown = false
+                                            self.submitError = nil
                                             await loadStatus(first: false)
-                                            if mode == "done" {
-                                                submitUnknown = false
-                                                self.submitError = nil
-                                            } else if live == "normal" {
-                                                // Still not a host: the application did not land, so 重试 is safe again.
-                                                submitUnknown = false
-                                            }
                                         }
                                     } else {
                                         advance()
@@ -1697,20 +1693,25 @@ struct ClubApplyPage: View {
         finishSubmit()
     }
 
+    /// What the form holds, as sent to `api/club/become-leader`.
+    private var hostApplication: L08HostApplication {
+        L08HostApplication(
+            leaderName: leaderName.trimmingCharacters(in: .whitespacesAndNewlines),
+            phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
+            identity: identity.trimmingCharacters(in: .whitespacesAndNewlines),
+            coFounders: coFounders.trimmingCharacters(in: .whitespacesAndNewlines),
+            experience: experience,
+            maxEventSize: maxSize.trimmingCharacters(in: .whitespacesAndNewlines),
+            avgEventSize: avgSize.trimmingCharacters(in: .whitespacesAndNewlines),
+            capabilities: L08ClubCopy.capabilities.map { $0.0 }.filter { caps.contains($0) },
+            hasGuideCert: hasCert
+        )
+    }
+
     private func finishSubmit() {
         let ticket = token
         if let data {
-            let application = L08HostApplication(
-                leaderName: leaderName.trimmingCharacters(in: .whitespacesAndNewlines),
-                phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
-                identity: identity.trimmingCharacters(in: .whitespacesAndNewlines),
-                coFounders: coFounders.trimmingCharacters(in: .whitespacesAndNewlines),
-                experience: experience,
-                maxEventSize: maxSize.trimmingCharacters(in: .whitespacesAndNewlines),
-                avgEventSize: avgSize.trimmingCharacters(in: .whitespacesAndNewlines),
-                capabilities: L08ClubCopy.capabilities.map { $0.0 }.filter { caps.contains($0) },
-                hasGuideCert: hasCert
-            )
+            let application = hostApplication
             Task { @MainActor in
                 let result = await data.applyHost(application)
                 guard ticket == token else { return }

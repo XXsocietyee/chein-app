@@ -649,6 +649,7 @@ public enum L08BadgeWriteResult: Sendable, Equatable {
 }
 
 public extension L08ClubsData {
+    func checkHostApply(_ application: L08HostApplication) async -> Bool { false }
     func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool { false }
 }
 
@@ -661,6 +662,8 @@ public protocol L08ClubsData: AnyObject {
     // club-apply
     func hostStatus() async -> CheinLoad<L08HostStatus>
     func applyHost(_ application: L08HostApplication) async -> L08HostApplyResult
+    /// 查看结果 after an unconfirmed application: true once the status read shows the result. Never sends.
+    func checkHostApply(_ application: L08HostApplication) async -> Bool
 
     // club-create
     func createEligibility() async -> CheinLoad<L08CreateEligibility>
