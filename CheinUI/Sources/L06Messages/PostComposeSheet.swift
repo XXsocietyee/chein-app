@@ -402,7 +402,15 @@ struct PostComposeView: View {
     private func pickDraft() {
         guard !busy, !editing else { return }
         if let owner, let draft = L06PostComposeDraftStore.load(account: owner) {
-            // Into an empty editor the file stays (as `restoreDraft`); with text, the editor's text is kept as the draft.
+            // The stored draft is what the editor already holds (it was restored on opening): nothing is written, the
+            // sheet closes and the draft counts as this editor's own.
+            if U3PostDraftLink.holdsSame(storedText: draft.text, storedImages: draft.images.map(\.data),
+                                         editorText: text, editorImages: photos.map(\.upload.data)) {
+                draftLink.picked(swapped: false)
+                sheet = nil
+                return
+            }
+            // Into an empty editor the file stays (as `restoreDraft`); with other text, the editor's text is kept as the draft.
             let swapped = dirty
             if swapped {
                 guard L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload), account: owner) else {
@@ -818,8 +826,8 @@ struct PostComposeView: View {
                 status = CheinCopy(zh: "帖文内容不符合发布要求", en: "This post doesn't meet the posting requirements").text(lang)
             case .failed(let message):
                 phase = "normal"
-                // threads.js failed line with 重试; V17: the real reason under it when the lane has one (e.g. which
-                // picture failed to upload). The post stays in the editor.
+                // threads.js failed line with 重试: 发布失败：<the lane's reason> (e.g. which picture failed to upload),
+                // or 网络开小差了 without one. The post stays in the editor.
                 failed = true
                 failReason = message.isEmpty ? nil : message
                 status = nil
@@ -855,8 +863,8 @@ struct PostComposeView: View {
                 status = CheinCopy(zh: "内容有更新，请重新发布", en: "Something changed. Please post again.").text(lang)
             case .failed(let message):
                 phase = "normal"
-                // threads.js failed line with 重试; V17: the real reason under it when the lane has one (e.g. which
-                // picture failed to upload). The post stays in the editor.
+                // threads.js failed line with 重试: 发布失败：<the lane's reason> (e.g. which picture failed to upload),
+                // or 网络开小差了 without one. The post stays in the editor.
                 failed = true
                 failReason = message.isEmpty ? nil : message
                 status = nil

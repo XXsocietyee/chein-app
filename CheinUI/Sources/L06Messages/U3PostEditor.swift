@@ -168,6 +168,11 @@ struct U3PostDraftLink: Equatable, Sendable {
     /// 再发一条, another account, or the draft removed in 草稿箱.
     mutating func detached() { storedIsEditor = false }
 
+    /// The stored draft is exactly what the editor holds (same text, same pictures in the same order).
+    static func holdsSame(storedText: String, storedImages: [Data], editorText: String, editorImages: [Data]) -> Bool {
+        storedText == editorText && storedImages == editorImages
+    }
+
     /// 不保存 and a published post clear the stored draft only when it is this editor's text.
     var clearsOnLeave: Bool { storedIsEditor }
 }
