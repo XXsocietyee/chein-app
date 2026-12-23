@@ -1,0 +1,208 @@
+import Observation
+import SRCore
+import SRQuestions
+import SwiftUI
+
+/// 外壳要主机做的事。外壳自己不联网、不震动、不管返回。
+public struct QZQuestionHost {
+    /// 把这一份交给服务器。同一个 `request.id` 会再来一次，服务器要认得是同一次。
+    public var submit: (QZSession.Request) async -> QZSubmitResult
+    public var hint: () async -> String?
+    public var feel: (FeelCue) -> Void
+    /// true：正在拖，锁住左边缘返回。
+    public var lockBack: (Bool) -> Void
+    /// true：故事里那几行字先藏起来，它们正在外壳里变成题。
+    public var hideStory: (Bool) -> Void
+    /// 成品要飞回去的那一处（屏幕坐标）。先把故事滚到位再返回；没有就原地淡出。
+    public var slot: () -> CGRect?
+    public var finished: (QZFinished) -> Void
+
+    public init(submit: @escaping (QZSession.Request) async -> QZSubmitResult, hint: @escaping () async -> String? = { nil },
+                feel: @escaping (FeelCue) -> Void = { _ in }, lockBack: @escaping (Bool) -> Void = { _ in },
+                hideStory: @escaping (Bool) -> Void = { _ in }, slot: @escaping () -> CGRect? = { nil },
+                finished: @escaping (QZFinished) -> Void = { _ in }) {
+        self.submit = submit; self.hint = hint; self.feel = feel; self.lockBack = lockBack
+        self.hideStory = hideStory; self.slot = slot; self.finished = finished
+    }
+}
+
+/// 看得见的后果，画由 app-dice 组的 `SRFeelOverlay` 负责。
+public enum QZShellFeel: Equatable, Sendable {
+    /// 答错：掉一颗心。扣不扣、剩几颗以服务器为准。
+    case missed(misses: Int)
+    /// 一次答对：得一颗星。
+    case star
+}
+
+@MainActor @Observable
+final class QZQuestionModel {
+    private(set) var shell: QZShell
+    private(set) var visit: QZPetVisit?
+    private(set) var petIsIn = false
+    private(set) var petSpeaks = false
+    private(set) var feelNow: QZShellFeel?
+    /// 字开始变成题的时刻；变完了是 nil。
+    private(set) var entranceStart: Date?
+    /// 到点要重画的（反馈该出来了、冷却到了）。
+    private(set) var now = QZQuestionModel.clock()
+
+    @ObservationIgnored var host: QZQuestionHost
+    @ObservationIgnored var hearts: Int?
+    @ObservationIgnored var context = QZContext(look: .stardust)
+    @ObservationIgnored var layout = QZShellLayout()
+    /// 回应最后一行的底边，宠物据此决定站哪。
+    @ObservationIgnored var replyBottom: Double?
+    @ObservationIgnored private let outbox: any QZOutbox
+    @ObservationIgnored private let scope: String
+    @ObservationIgnored private var turn = 0
+    @ObservationIgnored private var petTask: Task<Void, Never>?
+    @ObservationIgnored private var begun = false
+
+    static func clock() -> Double { Date().timeIntervalSince1970 }
+
+    init(question: QZQuestion, scope: String, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?, outbox: any QZOutbox, host: QZQuestionHost) {
+        self.scope = scope; self.outbox = outbox; self.host = host
+        let saved = outbox.load(scope: scope, questionID: question.id)
+        shell = QZShell(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, saved: saved)
+        if let saved, QZShell.standing(saved, question: question, scope: scope, passed: passed != nil) == .delivered {
+            outbox.remove(scope: scope, questionID: question.id, requestID: saved.requestID)
+        }
+    }
+
+    /// 打开。`plays` 是字会不会飞出来；不飞就直接能动手。
+    func begin(plays: Bool) {
+        guard !begun else { return }
+        begun = true
+        guard shell.stage == .entering else { return }
+        guard plays else { shell.entered(); return }
+        let times = QZEnter.times(shell.question.body.kind)
+        entranceStart = Date()
+        after(times.open) { $0.shell.entered() }
+        after(times.done + 0.05) { $0.entranceStart = nil }
+    }
+
+    func handle(_ event: QZEvent) {
+        now = Self.clock()
+        run(shell.handle(event, now: now, id: UUID().uuidString))
+        if case .submit = event { petLeaves() }
+    }
+    func resend() { run(shell.resend()) }
+    func proceed() { petLeaves(); run(shell.proceed()) }
+    func landed() { run(shell.landed()) }
+    func leave() { run(shell.left()) }
+
+    private func run(_ effects: [QZShell.Effect]) {
+        for effect in effects {
+            switch effect {
+            case let .save(value): outbox.save(value)
+            case let .send(request): send(request)
+            case let .erase(id): outbox.remove(scope: scope, questionID: shell.question.id, requestID: id)
+            case .askHint: askHint()
+            case let .feel(cue): host.feel(cue)
+            case let .lockBack(on): host.lockBack(on)
+            case let .announce(text): AccessibilityNotification.Announcement(text).post()
+            case let .missed(misses): feelNow = .missed(misses: misses)
+            case let .petWrong(misses): petWrong(misses)
+            case let .petRight(first): petRight(first)
+            case .star: after(context.reduced ? 0 : QZShellTime.star) { $0.feelNow = .star }
+            case .watchSettle: after(QZShellTime.settleLimit) { $0.handle(.settled) }
+            case .land: host.hideStory(false)
+            case let .finished(value): host.finished(value)
+            }
+        }
+    }
+
+    /// 任务握着自己：画面被收走，回执照样收得到、照样删掉本机那份。
+    private func send(_ request: QZSession.Request) {
+        Task {
+            let result = await host.submit(request)
+            now = Self.clock()
+            run(shell.receive(result, for: request.id, now: now))
+            wake(at: shell.message?.showAt)
+            wake(at: shell.session.readyAt)
+        }
+    }
+
+    private func askHint() {
+        Task {
+            let text = await host.hint()
+            now = Self.clock()
+            run(shell.hinted(text, now: now))
+        }
+    }
+
+    private func wake(at time: Double?) {
+        guard let time, time > now else { return }
+        after(time - now + 0.02) { $0.now = Self.clock() }
+    }
+
+    private func after(_ seconds: Double, _ work: @escaping @MainActor (QZQuestionModel) -> Void) {
+        Task { [weak self] in
+            if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
+            guard let self else { return }
+            work(self)
+        }
+    }
+
+    // MARK: 宠物
+
+    private func petWrong(_ misses: Int) {
+        let question = shell.question, cue = QZQuestionPet.cue(question)
+        come(after: context.reduced ? 0 : cue.waitWrong) { me in
+            guard case .wrong = me.shell.phase else { return nil }
+            let visit = QZShellPet.wrong(cue, spot: QZQuestionPet.wrongSpot(question, me.context), pet: me.context.pet, hearts: me.hearts,
+                                         misses: misses, canHint: me.shell.canHint, turn: me.turn)
+            me.turn += 1
+            return visit
+        }
+    }
+
+    private func petRight(_ first: Bool) {
+        let kind = shell.question.body.kind, cue = QZQuestionPet.cue(shell.question)
+        let lines = QZShellTime.replyLines(shell.verdict?.reply ?? "").count
+        come(after: QZShellPet.rightDelay(kind, replyLines: lines, reduced: context.reduced)) { me in
+            guard me.shell.stage == .reading else { return nil }
+            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn)
+            me.turn += 1
+            return visit
+        }
+    }
+
+    private func come(after delay: Double, _ make: @escaping @MainActor (QZQuestionModel) -> QZPetVisit?) {
+        petTask?.cancel()
+        petIsIn = false; petSpeaks = false
+        petTask = Task { [weak self] in
+            // 至少等一拍，让回应先量好高度
+            try? await Task.sleep(for: .seconds(max(0.05, delay)))
+            guard !Task.isCancelled, let self, let next = make(self) else { return }
+            self.visit = next
+            try? await Task.sleep(for: .seconds(0.03))
+            guard !Task.isCancelled else { return }
+            self.petIsIn = true
+            try? await Task.sleep(for: .seconds(next.sayAt))
+            guard !Task.isCancelled else { return }
+            self.petSpeaks = !next.line.isEmpty
+            try? await Task.sleep(for: .seconds(next.saySeconds))
+            guard !Task.isCancelled else { return }
+            self.petSpeaks = false
+            guard let leaveAt = next.leaveAt else { return }
+            try? await Task.sleep(for: .seconds(max(0, leaveAt - next.sayAt - next.saySeconds)))
+            guard !Task.isCancelled else { return }
+            self.petIsIn = false
+        }
+    }
+
+    private func petLeaves() { petTask?.cancel(); petIsIn = false; petSpeaks = false }
+
+    /// 点了它：给提示，它低头闻一下就走。
+    func petTapped() {
+        guard visit?.offersHint == true, petIsIn else { return }
+        handle(.hint)
+        petTask?.cancel(); petSpeaks = false
+        petTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.3))
+            guard !Task.isCancelled else { return }
+            self?.petIsIn = false
+        }
+    }
+}
