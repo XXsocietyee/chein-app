@@ -113,7 +113,7 @@ final class U3ChatLiveSample: U3ChatLiveData {
         let open = state != "poll-closed"
         return U3ChatLivePoll(messageID: messageID, creatorIsMe: state == "poll-own", question: Self.question,
                               options: Self.choices.indices.map { .init(id: $0 + 1, title: Self.choices[$0], votes: votes[$0]) },
-                              myOptionID: state == "poll" ? nil : 2, open: open, deadline: Self.at(22, 0), canVote: open,
+                              myOptionID: state == "poll" ? nil : 2, open: open, deadline: Self.at(22, 0), canVote: open && state == "poll",
                               canClose: open && state == "poll-own")
     }
 

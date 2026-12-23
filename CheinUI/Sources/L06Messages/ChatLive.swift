@@ -31,6 +31,8 @@ extension L06ChatView {
             .sheet(isPresented: $pollForm) {
                 L06ChatPollForm(close: { pollForm = false }, send: createLivePoll)
             }
+            .onAppear { live.setOnScreen(true) }
+            .onDisappear { live.setOnScreen(false) }
     }
 
     /// Older messages go in front; the first one on screen stays where it was (`keepTop`).
@@ -135,7 +137,7 @@ extension L06ChatView {
         if live.attach.route {
             items.append(L06MenuItem("路线", "Route") { sheet = .routes })
         }
-        if kind == .room, live.allowed.poll {
+        if kind == .room, live.allowed.poll, live.votesHere {
             items.append(L06MenuItem("投票", "Poll") { pollForm = true })
         }
         return items
@@ -212,8 +214,9 @@ extension L06ChatView {
             profileFace(bubble, size: 40, label: dcName(bubble.author))
             VStack(alignment: .leading, spacing: 2) {
                 dcHeader(bubble, index: index, role: model.role(bubble.author))
-                L06ChatPollEmbed(poll: poll, busy: live.busy, vote: { voteLive(poll.id, $0) },
-                                 end: canClose ? { endLivePoll(poll.id) } : nil)
+                L06ChatPollEmbed(poll: poll, busy: live.busy, interactive: live.votesHere, vote: { voteLive(poll, $0) },
+                                 end: canClose ? { endLivePoll(poll.id) } : nil,
+                                 expired: { live.refreshPoll(pollItemID: poll.id) })
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -223,11 +226,16 @@ extension L06ChatView {
         .padding(.bottom, 2)
     }
 
-    /// Shown only after the server's read; nothing moves before.
-    func voteLive(_ pollID: String, _ option: Int) {
+    /// Shown only after the server's read; nothing moves before. A tap that sent nothing (a second tap, a write still
+    /// running) says nothing; a page that is no longer on screen says nothing either.
+    func voteLive(_ poll: U3ChannelChatPoll, _ option: Int) {
         Task { @MainActor in
-            if await live.vote(pollItemID: pollID, index: option) {
+            guard let done = await live.vote(pollItemID: poll.id, index: option), live.onScreen else { return }
+            if done {
                 session.bump(.success)
+                if let title = poll.options.first(where: { $0.id == option })?.title {
+                    AccessibilityNotification.Announcement(CheinCopy(zh: "已投票：\(title.zh)", en: "Voted: \(title.en)").text(lang)).post()
+                }
             } else {
                 session.toast("投票没有成功，请重试", "Your vote didn't go through. Try again.", haptic: .error)
             }
@@ -237,7 +245,8 @@ extension L06ChatView {
     func endLivePoll(_ pollID: String) {
         session.ask(CheinCopy(zh: "结束投票？", en: "End this poll?"), message: CheinCopy(zh: "结束后不能再投票。", en: "No one can vote after it ends."), confirm: CheinCopy(zh: "结束投票", en: "End poll")) {
             Task { @MainActor in
-                if await live.closePoll(pollItemID: pollID) {
+                guard let done = await live.closePoll(pollItemID: pollID), live.onScreen else { return }
+                if done {
                     session.bump(.success)
                 } else {
                     session.toast("投票没有结束，请重试", "The poll didn't end. Try again.", haptic: .error)
@@ -246,14 +255,16 @@ extension L06ChatView {
         }
     }
 
-    /// True once the form can close. No answer counts too: sending the same poll again could post it twice.
+    /// True once the form can close. No answer counts too: sending the same poll again could post it twice, so the
+    /// form goes and ＋ offers no new poll until the server's answer is known.
     func createLivePoll(question: String, options: [String], deadline: Date?) async -> Bool {
-        switch await live.createPoll(question: question, options: options, deadline: deadline) {
+        let outcome = await live.createPoll(question: question, options: options, deadline: deadline)
+        switch outcome {
         case .done:
-            session.bump(.success)
+            if live.onScreen { session.bump(.success) }
             return true
         case .notConfirmed:
-            session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
+            if live.onScreen { session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning) }
             return true
         case .notApplied, .failed, .unavailable:
             return false

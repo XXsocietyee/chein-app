@@ -1240,38 +1240,70 @@ final class U3ChatLiveStore: ObservableObject {
         }
     }
 
-    /// Vote for option `index` of a poll item. True only when the server's read shows the vote.
-    func vote(pollItemID: String, index: Int) async -> Bool {
+    /// Vote for option `index` of a poll item. The server takes one vote per person and no change, so a poll that
+    /// already has this person's vote sends nothing. nil = nothing was sent (a second tap, a write still running, not
+    /// allowed, or the page ended); false = sent, and the server's read does not show the vote; true = it does.
+    func vote(pollItemID: String, index: Int) async -> Bool? {
         guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canVote,
-              poll.options.indices.contains(index), !busy, current() else { return false }
+              poll.open, poll.myOptionID == nil, poll.options.indices.contains(index), votesHere, !busy, current() else { return nil }
         let option = poll.options[index].id
         busy = true
         let fresh = await data.vote(optionID: option, messageID: messageID, conversationID: conversationID)
         busy = false
-        guard current(), let fresh else { return false }
+        guard current() else { return nil }
+        guard let fresh else { return false }
         polls[messageID] = fresh
         return fresh.myOptionID == option
     }
 
-    func closePoll(pollItemID: String) async -> Bool {
+    /// Ends a poll this person started. nil = nothing was sent; otherwise whether the server's read shows it ended.
+    func closePoll(pollItemID: String) async -> Bool? {
         guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canClose,
-              !busy, current() else { return false }
+              poll.open, votesHere, !busy, current() else { return nil }
         busy = true
         let fresh = await data.closePoll(messageID: messageID, conversationID: conversationID)
         busy = false
-        guard current(), let fresh else { return false }
+        guard current() else { return nil }
+        guard let fresh else { return false }
         polls[messageID] = fresh
         return !fresh.open
     }
 
+    /// A new poll. No answer (`notConfirmed`) is never sent again from here: the server may already have it. What ＋
+    /// offers is read again either way, so a poll still waiting for its answer cannot be started a second time.
     func createPoll(question: String, options: [String], deadline: Date?) async -> U3ChatLiveOutcome {
         guard let data, allowed.poll, !busy, current() else { return .unavailable }
         busy = true
         let outcome = await data.createPoll(question: question, options: options, deadline: deadline, conversationID: conversationID)
         busy = false
+        guard current() else { return outcome }
+        allowed = data.allowed(conversationID: conversationID, kind: kind)
         if outcome == .done { await refreshLatest() }
         return outcome
     }
+
+    /// One poll read again now, for a closing time that passed while the page is open: the final counts.
+    func refreshPoll(pollItemID: String) {
+        guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), polls[messageID] != nil,
+              !pollRefreshes.contains(messageID), current() else { return }
+        pollRefreshes.insert(messageID)
+        Task { @MainActor [weak self] in
+            let poll = await data.poll(messageID: messageID, conversationID: self?.conversationID ?? 0)
+            guard let self else { return }
+            self.pollRefreshes.remove(messageID)
+            guard self.current(), let poll else { return }
+            self.polls[messageID] = poll
+        }
+    }
+
+    /// Votes and 结束投票 need a chat this person can still write in: not read only, banned, left or ended.
+    var votesHere: Bool { phase == .ready && allowed.send && !ended }
+
+    /// Whether the page is the one on screen. A write that answers after the page went away changes the store, but
+    /// the page says nothing about it (no notice, no sound).
+    private(set) var onScreen = true
+
+    func setOnScreen(_ value: Bool) { onScreen = value }
 
     /// Whether a bubble is the line that announces a poll.
     func isPoll(_ bubbleID: String) -> Bool {
@@ -1279,6 +1311,7 @@ final class U3ChatLiveStore: ObservableObject {
         return true
     }
 
+    /// The card's picture of a server read. `canVote` comes from the server's own rule (open, a member, no vote yet).
     static func pollItem(_ poll: U3ChatLivePoll) -> U3ChannelChatPoll {
         let options = poll.options.enumerated().map { index, option in
             U3ChannelChatPoll.Option(id: index, title: CheinCopy(zh: option.title, en: option.title), votes: max(0, option.votes ?? 0))
@@ -1289,7 +1322,9 @@ final class U3ChatLiveStore: ObservableObject {
             options: options,
             mine: poll.myOptionID.flatMap { mine in poll.options.firstIndex { $0.id == mine } },
             deadline: poll.deadline,
-            closed: !poll.open
+            closed: !poll.open,
+            canVote: poll.open && poll.canVote && poll.myOptionID == nil,
+            hasCounts: !poll.options.isEmpty && poll.options.allSatisfy { $0.votes != nil }
         )
     }
 

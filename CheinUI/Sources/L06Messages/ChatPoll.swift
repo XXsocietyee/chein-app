@@ -24,6 +24,10 @@ struct U3ChannelChatPoll: Identifiable, Equatable {
     var deadline: Date? = nil
     /// Ended by the creator (`api/im/poll/close`).
     var closed = false
+    /// The server takes this person's vote now: open, a member, no vote yet. One vote each, never changed.
+    var canVote = true
+    /// The server sent the counts; without them none are drawn, not even after the poll ended.
+    var hasCounts = true
 
     var total: Int { options.reduce(0) { $0 + $1.votes } }
 
@@ -105,27 +109,37 @@ enum U3ChannelChatPollDeadline: Hashable {
 }
 
 /// A poll in a channel row (`chat-poll` in the HTML), built like the approved embeds: 4 pt bar, type line, title, options,
-/// action under a line. One tap votes; a tap on another option moves the vote. Counts show once this person voted or the
-/// poll ended. The chosen option has a filled check and an outline; the text stays white on every bar.
+/// action under a line. One tap votes; the server takes one vote each and no change, so after voting the options rest.
+/// Counts show once this person voted or the poll ended. The chosen option has a filled check and an outline; the text
+/// stays white on every bar. A closing time that passes while the card is on screen ends it here, for this card only.
 struct L06ChatPollEmbed: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var check: CGFloat = 20
     let poll: U3ChannelChatPoll
     var busy = false
+    /// False in a chat this person can only read (read only, banned, left): the card shows, the options rest.
+    var interactive = true
     let vote: (Int) -> Void
     /// 结束投票, for the person who started it.
     var end: (() -> Void)?
+    /// The closing time passed while on screen: read the poll again for its final counts.
+    var expired: (() -> Void)?
 
-    private var closed: Bool { poll.isClosed() }
-    private var counted: Bool { poll.mine != nil || closed }
+    /// Moves only when the closing time passes, so nothing redraws on a clock.
+    @State private var now = Date.now
+
+    private var closed: Bool { poll.isClosed(at: now) }
+    private var counted: Bool { poll.hasCounts && (poll.mine != nil || closed) }
+    private var active: Bool { !closed && poll.canVote && poll.mine == nil && interactive }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             L06Label(CheinCopy(zh: "投票", en: "Poll"), style: .caption, color: L06ChatInk.muted)
                 .padding(.bottom, 6)
             L06Label(poll.question, style: .subhead, weight: .semibold)
-            if let line = poll.line() {
+            if let line = poll.line(at: now) {
                 L06Label(line, style: .caption, color: L06ChatInk.muted)
                     .padding(.top, 2)
             }
@@ -133,24 +147,25 @@ struct L06ChatPollEmbed: View {
                 choice(option, index: index)
                     .padding(.top, CheinRadius.xs)
             }
-            if let end, !closed {
+            if let end, !closed, interactive {
                 Rectangle().fill(CheinColor.secondaryFill)
                     .frame(height: 0.5)
                     .padding(.horizontal, -CheinRadius.s)
                     .padding(.top, CheinRadius.s)
-                Button(action: end) {
+                Button { if !busy { end() } } label: {
                     L06Label(CheinCopy(zh: "结束投票", en: "End poll"), style: .footnote, color: L06ChatInk.secondary)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .allowsHitTesting(!busy)
                 .padding(.bottom, -CheinRadius.s)
             }
         }
         .padding(.leading, CheinRadius.s + 4)
         .padding(.trailing, CheinRadius.s)
         .padding(.vertical, CheinRadius.s)
-        .frame(maxWidth: 280, alignment: .leading)
+        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 280, alignment: .leading)
         .background(CheinColor.secondaryFill.opacity(0.5))
         .overlay(alignment: .leading) {
             Rectangle().fill(CheinColor.primaryFill).frame(width: 4)
@@ -158,23 +173,37 @@ struct L06ChatPollEmbed: View {
         .clipShape(CheinRadius.continuous(CheinRadius.xs))
         .padding(.top, 6)
         .accessibilityElement(children: .contain)
+        .task(id: poll.deadline) { await waitForDeadline() }
+    }
+
+    /// One sleep until the closing time, then this card alone draws itself ended.
+    private func waitForDeadline() async {
+        now = .now
+        guard !poll.closed, let deadline = poll.deadline, deadline > now else { return }
+        try? await Task.sleep(for: .seconds(deadline.timeIntervalSince(now)))
+        guard !Task.isCancelled else { return }
+        now = .now
+        if closed { expired?() }
     }
 
     private func choice(_ option: U3ChannelChatPoll.Option, index: Int) -> some View {
         let shape = CheinRadius.continuous(CheinRadius.xs)
         let mine = poll.mine == index
         let top = closed && poll.leaders.contains(index)
-        return Button { vote(index) } label: {
+        // Circles mean "tap to vote" or "your vote"; an ended or read-only card keeps only the own check.
+        let circles = !closed && (active || poll.mine != nil)
+        return Button { if active && !busy { vote(index) } } label: {
             HStack(spacing: 10) {
-                if !closed { mark(mine) }
+                if circles { mark(mine) }
                 L06Label(option.title, style: .subhead, weight: top ? .semibold : .regular)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if closed, mine { mark(true) }
+                if !circles, mine { mark(true) }
                 Text(verbatim: "\(option.votes)")
                     .font(.chein(.subhead, weight: top ? .semibold : .regular))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(mine || top ? CheinColor.textPrimary : L06ChatInk.secondary)
+                    .fixedSize()
                     .opacity(counted ? 1 : 0)
             }
             .padding(.horizontal, CheinRadius.s)
@@ -193,12 +222,24 @@ struct L06ChatPollEmbed: View {
             .animation(reduceMotion ? nil : CheinMotion.sheet, value: poll)
         }
         .buttonStyle(L06PressStyle())
-        // Not `.disabled`: an ended poll keeps its colours.
-        .allowsHitTesting(!closed && !busy)
-        .accessibilityRemoveTraits(closed ? .isButton : [])
+        // Not `.disabled`: a resting card keeps its colours.
+        .allowsHitTesting(active && !busy)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(option.title.text(lang)))
-        .accessibilityValue(Text(counted ? CheinCopy(zh: "\(option.votes) 票", en: option.votes == 1 ? "1 vote" : "\(option.votes) votes").text(lang) : ""))
-        .accessibilityAddTraits(mine ? .isSelected : [])
+        .accessibilityValue(Text(spoken(option, mine: mine).text(lang)))
+        .accessibilityAddTraits(active ? .isButton : [])
+        .accessibilityRemoveTraits(active ? [] : .isButton)
+    }
+
+    /// 我的选择，3 票 · 3 票 · nothing before the counts show.
+    private func spoken(_ option: U3ChannelChatPoll.Option, mine: Bool) -> CheinCopy {
+        let votes = CheinCopy(zh: "\(option.votes) 票", en: option.votes == 1 ? "1 vote" : "\(option.votes) votes")
+        switch (mine, counted) {
+        case (true, true): return CheinCopy(zh: "我的选择，" + votes.zh, en: "Your vote, " + votes.en)
+        case (true, false): return CheinCopy(zh: "我的选择", en: "Your vote")
+        case (false, true): return votes
+        case (false, false): return CheinCopy(zh: "", en: "")
+        }
     }
 
     private func mark(_ on: Bool) -> some View {
@@ -307,7 +348,8 @@ private struct L06ChatPollFields: View {
         .animation(CheinMotion.sheet, value: draft.deadline)
         .onChange(of: draft) { draft.clip(); failed = false }
         .cheinSheetBody()
-        .cheinSheetBar(t("投票", "Poll"), close: { (requestDismiss ?? close)() })
+        // While the poll is on its way ✕ waits: its answer decides whether the text is still needed.
+        .cheinSheetBar(t("投票", "Poll"), close: { if !sending { (requestDismiss ?? close)() } })
     }
 
     /// The closing time as one field: a system menu, and the system date picker for 自选时间.

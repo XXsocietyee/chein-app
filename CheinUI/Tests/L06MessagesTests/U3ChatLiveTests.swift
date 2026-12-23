@@ -86,9 +86,36 @@ private final class FakeChatData: U3ChatLiveData {
         pollReadCount += 1
         return pollAnswers.isEmpty ? nil : pollAnswers.removeFirst()
     }
-    func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
-    func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
-    func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome { .failed }
+    var voteAnswer: U3ChatLivePoll?
+    var holdVote = false
+    private var heldVote: CheckedContinuation<U3ChatLivePoll?, Never>?
+    private(set) var votes: [Int] = []
+    func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
+        votes.append(optionID)
+        if holdVote { return await withCheckedContinuation { heldVote = $0 } }
+        return voteAnswer
+    }
+
+    func releaseVote() {
+        heldVote?.resume(returning: voteAnswer)
+        heldVote = nil
+    }
+
+    private(set) var closeCalls = 0
+    func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
+        closeCalls += 1
+        return nil
+    }
+
+    var createAnswer: U3ChatLiveOutcome = .failed
+    private(set) var createCalls = 0
+    /// What ＋ may offer after a create (the server's own rule decides it).
+    var permissionsAfterCreate: U3ChatLiveAllowed?
+    func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome {
+        createCalls += 1
+        if let permissionsAfterCreate { permissions = permissionsAfterCreate }
+        return createAnswer
+    }
     func picture(messageID: Int, conversationID: Int) async -> Data? { nil }
 
     var offers = U3ChatLiveAttach(picture: true, route: true)
@@ -442,6 +469,88 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     #expect(item.mine == 1)
     #expect(item.options.map(\.votes) == [3, 0])
     #expect(item.isClosed())
+    // One option without a count: no counts are drawn at all.
+    #expect(!item.hasCounts)
+    #expect(!item.canVote)
+}
+
+private func groupPoll(mine: Int? = nil, open: Bool = true, canVote: Bool = true, canClose: Bool = false) -> U3ChatLivePoll {
+    U3ChatLivePoll(messageID: 30, creatorIsMe: canClose, question: "去哪？",
+                   options: [.init(id: 1, title: "生煎", votes: 1), .init(id: 2, title: "面馆", votes: 0)],
+                   myOptionID: mine, open: open, deadline: nil, canVote: canVote && mine == nil, canClose: canClose)
+}
+
+@MainActor
+private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> U3ChatLiveStore {
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
+    data.latestPages = [page([U3ChatLiveMessage(id: 30, sender: peer, body: .poll(question: "去哪？"), sentAt: nil)])]
+    data.pollAnswers = [poll]
+    let (store, _) = await openStore(data, kind: .group)
+    for _ in 0..<20 { await Task.yield() }
+    return store
+}
+
+@MainActor
+@Test func oneVoteEachAndASecondTapSendsNothing() async {
+    let data = FakeChatData()
+    data.voteAnswer = groupPoll(mine: 2)
+    data.holdVote = true
+    let store = await openPollStore(data, poll: groupPoll())
+    #expect(U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).canVote)
+    let first = Task { @MainActor in await store.vote(pollItemID: "live-poll-30", index: 1) }
+    for _ in 0..<10 { await Task.yield() }
+    // Still waiting for the server: another tap, or 结束投票, sends nothing and says nothing.
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == nil)
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == nil)
+    data.releaseVote()
+    #expect(await first.value == true)
+    #expect(data.votes == [2])
+    // The server takes no change of vote: the card rests and a tap on another option sends nothing.
+    #expect(!U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).canVote)
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == nil)
+    #expect(data.votes == [2])
+}
+
+@MainActor
+@Test func aVoteWithoutAnAnswerIsAFailureAndSignOutSaysNothing() async {
+    let data = FakeChatData()
+    let store = await openPollStore(data, poll: groupPoll())
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == false)
+    data.holdVote = true
+    data.voteAnswer = groupPoll(mine: 1)
+    let pending = Task { @MainActor in await store.vote(pollItemID: "live-poll-30", index: 0) }
+    for _ in 0..<10 { await Task.yield() }
+    data.isSignedIn = false
+    data.releaseVote()
+    #expect(await pending.value == nil)
+    #expect(store.polls.isEmpty)
+}
+
+@MainActor
+@Test func aReadOnlyChatShowsThePollButTakesNoVote() async {
+    let data = FakeChatData()
+    data.permissions = U3ChatLiveAllowed(send: false, poll: false, mute: true, report: true, block: false, hide: false)
+    let store = await openPollStore(data, poll: groupPoll(canClose: true))
+    #expect(store.polls[30] != nil)
+    #expect(!store.votesHere)
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == nil)
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == nil)
+    #expect(data.votes.isEmpty && data.closeCalls == 0)
+}
+
+@MainActor
+@Test func aPollWithoutAnAnswerIsNotOfferedAgain() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
+    data.permissions = U3ChatLiveAllowed(send: true, poll: true, mute: true, report: true, block: false, hide: false)
+    data.latestPages = [page([])]
+    let (store, _) = await openStore(data, kind: .group)
+    data.createAnswer = .notConfirmed
+    data.permissionsAfterCreate = U3ChatLiveAllowed(send: true, poll: false, mute: true, report: true, block: false, hide: false)
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .notConfirmed)
+    #expect(!store.allowed.poll)
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .unavailable)
+    #expect(data.createCalls == 1)
 }
 
 @MainActor
