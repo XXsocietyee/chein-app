@@ -526,6 +526,7 @@ public enum IMReviewState: Equatable { case idle, reviewing(IMMutation), submitt
     }
     public func confirm(stillAuthorized: () -> Bool = { true }) async {
         guard case .reviewing(let mutation) = state, stillAuthorized() else { return }
+        if case .send = mutation { guard AgeSessionGate.shared.enter(.directMessagesWithNonConnections) else { cancelReview(); return } }
         if case .read = mutation, ordinaryReadSelected { await dispatchOrdinaryRead(stillAuthorized: stillAuthorized); return }
         await dispatch(mutation, stillAuthorized: stillAuthorized)
     }
@@ -881,6 +882,7 @@ public struct IMRefreshGate: Equatable {
     }
     public func confirm() async {
         guard writer.identity == identity, case .reviewing(let mutation) = state else { return }
+        guard AgeSessionGate.shared.enter(.directMessagesWithNonConnections) else { state = .idle; onChange?(); return }
         state = .submitting(mutation); onChange?()
         do {
             let receipt = try await writer.perform(mutation, expectedIdentity: identity)

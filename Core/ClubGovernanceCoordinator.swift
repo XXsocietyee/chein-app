@@ -177,6 +177,7 @@ public enum ClubGovernanceWriteState: Equatable { case idle, reviewing, prefligh
         guard !busy else { throw ClubGovernanceFailure.busy }
         guard review == pending, access.identity == pending.identity, access.storageNamespace == pending.storageNamespace, access.authorizationGeneration == pending.authorizationGeneration, let accountID = pending.identity.accountID else { throw ClubGovernanceFailure.staleReview }
         guard !isLocked(pending.command, identity: pending.identity) else { throw ClubGovernanceFailure.outcomeLocked }
+        if pending.command.operation == .createSeries { guard AgeSessionGate.shared.enter(.studioPublishing) else { throw ClubGovernanceFailure.notConfigured } }
         busy = true; state = .preflighting; let revision = generation
         defer { busy = false }
         do {

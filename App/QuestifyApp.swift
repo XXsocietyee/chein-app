@@ -718,6 +718,9 @@ enum CheinNativeUI {
         ProcessInfo.processInfo.arguments.contains("--chein-ui") || UserDefaults.standard.bool(forKey: "chein.nativeUI")
     }
 
+    /// The language on screen now, for a window outside the app's root view.
+    static var currentLang: CheinLang { lang(UserDefaults.standard.string(forKey: AppLanguage.storageKey) ?? "") }
+
     static func lang(_ stored: String) -> CheinLang {
         if stored == AppLanguage.english.rawValue { return .en }
         if stored == AppLanguage.simplifiedChinese.rawValue { return .zh }

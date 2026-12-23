@@ -234,6 +234,7 @@ public enum GroupPollPhase: Equatable {
     }
     private func dispatch(_ mutation: GroupPollMutation, retryCreate: Bool, sourceIsCurrent: () -> Bool = { true }) async {
         guard sourceIsCurrent(), isCurrent, client.permits(mutation.path), canRead, !Task.isCancelled else { return }
+        if case .create = mutation { guard AgeSessionGate.shared.enter(.directMessagesWithNonConnections) else { return } }
         generation &+= 1; let request = generation
         phase = .submitting; changed()
         var record: OperationPendingRecord?
