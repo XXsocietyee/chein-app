@@ -18,10 +18,13 @@ public struct L17LiveIncomeRow: Sendable, Identifiable {
     public let dateZH: String
     public let dateEN: String
     public let income: Bool
-    /// Unsigned amount text, e.g. "23.40".
+    /// Unsigned amount text, e.g. "23.40"; empty when the server sent no amount (the row then shows none).
     public let amount: String
+    /// The row's currency code as the server sent it (`CNY`, `USD`); nil when it sent none.
+    public let currency: String?
 
-    public init(id: String, event: Int, title: String, dateZH: String, dateEN: String, income: Bool, amount: String) {
+    public init(id: String, event: Int, title: String, dateZH: String, dateEN: String, income: Bool, amount: String,
+                currency: String? = nil) {
         self.id = id
         self.event = event
         self.title = title
@@ -29,6 +32,7 @@ public struct L17LiveIncomeRow: Sendable, Identifiable {
         self.dateEN = dateEN
         self.income = income
         self.amount = amount
+        self.currency = currency
     }
 }
 
@@ -42,14 +46,18 @@ public struct L17LiveEarnings: Sendable {
     /// Month label for the 本月收入明细 link, e.g. "12月" / "Dec".
     public let monthZH: String
     public let monthEN: String
+    /// The balance's currency code as the server sent it; nil when it sent none.
+    public let currency: String?
 
-    public init(balance: Double, withdrawable: Double?, pending: Double?, month: [L17LiveIncomeRow], monthZH: String, monthEN: String) {
+    public init(balance: Double, withdrawable: Double?, pending: Double?, month: [L17LiveIncomeRow], monthZH: String, monthEN: String,
+                currency: String? = nil) {
         self.balance = balance
         self.withdrawable = withdrawable
         self.pending = pending
         self.month = month
         self.monthZH = monthZH
         self.monthEN = monthEN
+        self.currency = currency
     }
 }
 
@@ -88,12 +96,15 @@ public struct L17LiveAnalysis: Sendable {
     public let income: [Double]
     public let withdraw: [Double]
     public let sources: [L17LiveSource]
+    /// The currency the figures are in (the ledger's, `CNY` first); nil when the rows name none.
+    public let currency: String?
 
-    public init(months: [String], income: [Double], withdraw: [Double], sources: [L17LiveSource]) {
+    public init(months: [String], income: [Double], withdraw: [Double], sources: [L17LiveSource], currency: String? = nil) {
         self.months = months
         self.income = income
         self.withdraw = withdraw
         self.sources = sources
+        self.currency = currency
     }
 }
 
@@ -589,7 +600,8 @@ enum L17LiveCache {
     nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
-        L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount)
+        L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount,
+                  currency: row.currency)
     }
 
     static func doc(_ live: L17LiveDoc) -> L17Doc {

@@ -86,7 +86,7 @@ import L17Topics
         }
         let label = L17TopicsLiveFormat.monthLabel(Date())
         return .loaded(L17LiveEarnings(balance: total, withdrawable: withdrawable, pending: pending, month: month,
-                                       monthZH: label.zh, monthEN: label.en))
+                                       monthZH: label.zh, monthEN: label.en, currency: balance.currency))
     }
 
     func l17Income(filter: L17LiveIncomeFilter, page: Int) async -> CheinLoad<L17LiveIncomePage> {
@@ -132,7 +132,8 @@ import L17Topics
         let withdrawSeries: [Double] = withdrawal.months.map { L17TopicsLiveFormat.double($0.amount) }
         let sources: [L17LiveSource] = income.sources.map { L17LiveSource(key: $0.id, amount: L17TopicsLiveFormat.double($0.amount)) }
         if slice.rows.isEmpty && !slice.isPartial { return .empty }
-        return .loaded(L17LiveAnalysis(months: months, income: incomeSeries, withdraw: withdrawSeries, sources: sources))
+        return .loaded(L17LiveAnalysis(months: months, income: incomeSeries, withdraw: withdrawSeries, sources: sources,
+                                       currency: currency))
     }
 
     // MARK: info-guide
@@ -440,7 +441,9 @@ enum L17TopicsLiveFormat {
 
     static func row(_ row: WalletLedgerRow) -> L17LiveIncomeRow {
         let reason = (row.changeReason ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let amount: Decimal = row.changeBalance?.value ?? 0
+        // No amount from the server: the row shows none (never 0.00).
+        let sent: Decimal? = row.changeBalance?.value
+        let amount: Decimal = sent ?? 0
         let magnitude: Double = abs(double(amount))
         let income: Bool
         switch row.incomeDirection {
@@ -455,7 +458,8 @@ enum L17TopicsLiveFormat {
                                 dateZH: date.zh,
                                 dateEN: date.en,
                                 income: income,
-                                amount: String(format: "%.2f", magnitude))
+                                amount: sent == nil ? "" : String(format: "%.2f", magnitude),
+                                currency: row.currency)
     }
 
     static func game(_ row: DiscoveryPlayTemplate, rating: String? = nil) -> L17LiveGame {

@@ -65,7 +65,10 @@ struct L17Income: Identifiable {
     var title: CheinCopy
     var date: CheinCopy
     var income: Bool
+    /// Empty when the server sent no amount.
     var amount: String
+    /// Currency code from the server; nil for the samples and when it sent none (read as CNY).
+    var currency: String? = nil
 }
 
 struct L17Game: Identifiable {

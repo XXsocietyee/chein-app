@@ -37,6 +37,9 @@ struct L17Earnings: View {
 
     private var empty: Bool { state == "empty" }
 
+    /// The balance's unit: the server's currency, 元 when it names none.
+    private var unit: CheinCopy { L17Currency.unit(liveValue?.currency) }
+
     /// `BAL` in projects.js. L17Data keeps it as display text.
     private var balance: Double {
         if let liveValue { return liveValue.balance }
@@ -109,7 +112,7 @@ struct L17Earnings: View {
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "earn-club": session.go("club-settlement", params: ["mine": "1"])
-            case "earn-receiver": session.show(.receiver)
+            case "earn-receiver": if !L17Live.isLive { session.show(.receiver) }
             case "earn-history": session.go("withdraw-history")
             case "earn-invite": session.go("invite")
             default: break
@@ -131,7 +134,7 @@ struct L17Earnings: View {
     // columns of 56 pt circles (提现 is the cream one).
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L17Text(L17Copy("账户收益（元）", "Balance (¥)"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+            L17Text(L17Copy("账户收益（\(unit.zh)）", "Balance (\(unit.en))"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
                 .padding(.top, L17Metric.tight)
             L17EarnCountUp(target: empty ? 0 : balance, animated: state == "normal")
                 .padding(.top, CheinRadius.xs * 3 / 4)
@@ -144,12 +147,13 @@ struct L17Earnings: View {
                 action("list.bullet", L17Copy("明细", "Activity"), primary: false) { session.go("income-detail") }
                 action("chart.xyaxis.line", L17Copy("分析", "Insights"), primary: false) { session.go("earnings-analysis") }
                 action("ellipsis", L17Copy("更多", "More"), primary: false) {
-                    session.show(.menu(L17Menu(id: "earn-more", title: nil, items: [
-                        L17MenuItem(id: "earn-club", title: L17Copy("本人俱乐部结算", "My club payouts")),
-                        L17MenuItem(id: "earn-receiver", title: L17Copy("个人收款", "Payout account")),
-                        L17MenuItem(id: "earn-history", title: L17Copy("提现记录", "Withdrawals")),
-                        L17MenuItem(id: "earn-invite", title: L17Copy("邀请记录", "Invites"))
-                    ])))
+                    // 个人收款 only with the sample sheet: there is no read of the payee, and its 解除绑定 sends nothing.
+                    let receiver: [L17MenuItem] = L17Live.isLive ? [] : [L17MenuItem(id: "earn-receiver", title: L17Copy("个人收款", "Payout account"))]
+                    let items: [L17MenuItem] = [L17MenuItem(id: "earn-club", title: L17Copy("本人俱乐部结算", "My club payouts"))]
+                        + receiver
+                        + [L17MenuItem(id: "earn-history", title: L17Copy("提现记录", "Withdrawals")),
+                           L17MenuItem(id: "earn-invite", title: L17Copy("邀请记录", "Invites"))]
+                    session.show(.menu(L17Menu(id: "earn-more", title: nil, items: items)))
                 }
             }
             .padding(.top, CheinRadius.card + CheinRadius.xs * 3 / 4)
@@ -209,7 +213,7 @@ struct L17Earnings: View {
             L17EarnSection(title: L17Copy("近 6 个月", "Last 6 months"), link: L17Copy("分析", "Insights")) {
                 session.go("earnings-analysis")
             }
-            L17EarnBarCard(months: chartMonths, values: values, selection: $chartPick)
+            L17EarnBarCard(months: chartMonths, values: values, currency: liveChart?.currency, selection: $chartPick)
         }
     }
 
@@ -220,7 +224,8 @@ struct L17Earnings: View {
         let symbol: String
         let title: CheinCopy
         let sub: CheinCopy
-        let value: String
+        /// Nil when the server sent no amount.
+        let value: String?
         let club: Bool
     }
 
@@ -228,7 +233,8 @@ struct L17Earnings: View {
         if let liveValue {
             return liveValue.month.prefix(5).map { item in
                 let row = L17Live.income(item)
-                return MonthRow(id: row.id, symbol: L17EarnLedger.icon(row.event), title: row.title, sub: L17EarnLedger.sub(row), value: "+\(row.amount)", club: false)
+                let value: String? = L17Currency.signed(row.amount, income: true, currency: row.currency)
+                return MonthRow(id: row.id, symbol: L17EarnLedger.icon(row.event), title: row.title, sub: L17EarnLedger.sub(row), value: value, club: false)
             }
         }
         var rows = L17Data.income.filter(\.income).prefix(4).map { row in
@@ -489,11 +495,16 @@ struct L17IncomeDetail: View {
         let hinted = L17Handoff.incomeFilter
         L17Handoff.incomeFilter = nil
         let filter = state == "brand" ? 2 : state == "capsule-empty" ? 1 : (state == "profit-empty" ? 3 : (hinted ?? 0))
-        _filter = State(initialValue: filter)
+        // 主办分润 has no live read: a live app does not offer it.
+        _filter = State(initialValue: L17Live.isLive && filter == 3 ? 0 : filter)
     }
 
+    /// 分佣 and 主办分润 have no live read, so a live app has neither (no empty state that would claim there are none).
+    private var shares: Bool { !L17Live.isLive }
+
     private var filters: [CheinCopy] {
-        [L17Copy("全部", "All"), L17Copy("创作", "Creator"), L17Copy("品牌", "Brand"), L17Copy("主办分润", "Host share")]
+        let base: [CheinCopy] = [L17Copy("全部", "All"), L17Copy("创作", "Creator"), L17Copy("品牌", "Brand")]
+        return shares ? base + [L17Copy("主办分润", "Host share")] : base
     }
 
     var body: some View {
@@ -511,8 +522,10 @@ struct L17IncomeDetail: View {
                 } else if session.pageState == "profit-login" {
                     L17SignedOut { session.go("login") }
                 } else {
-                L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment, filled: true)
-                    .padding(.horizontal, L17Metric.inset)
+                if shares {
+                    L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment, filled: true)
+                        .padding(.horizontal, L17Metric.inset)
+                }
                 if signedOut {
                     L17SignedOut { session.go("login") }
                 } else if state == "error" {
@@ -526,7 +539,7 @@ struct L17IncomeDetail: View {
                     L17Skeleton()
                         .l17EarnShimmer()
                         .padding(.top, L17Metric.inset)
-                } else if segment == 1 {
+                } else if segment == 1 && shares {
                     commission
                         .padding(.top, L17Metric.block - CheinRadius.xs * 3 / 4)
                         .transition(.opacity)
@@ -669,13 +682,15 @@ struct L17IncomeDetail: View {
             tint: row.income ? CheinColor.success : CheinColor.textSecondary,
             title: row.title,
             sub: L17EarnLedger.sub(row),
-            value: "\(row.income ? "+" : "−")\(row.amount)",
+            value: L17Currency.signed(row.amount, income: row.income, currency: row.currency),
             valueColor: row.income ? CheinColor.success : CheinColor.textPrimary,
             separator: separator
         ) {
+            // The figure with its sign (`+¥23.40`, `+$23.40`); only the date when the server sent no amount.
+            let figure: String = row.amount.isEmpty ? "" : " · \(row.income ? "+" : "−")\(L17Currency.sign(row.currency))\(row.amount)"
             session.ask(L17Dialog(
                 title: row.title,
-                message: L17Copy("\(row.date.zh) · \(row.income ? "+" : "−")¥\(row.amount)", "\(row.date.en) · \(row.income ? "+" : "−")¥\(row.amount)"),
+                message: L17Copy("\(row.date.zh)\(figure)", "\(row.date.en)\(figure)"),
                 confirmTitle: L17Copy("好", "OK"),
                 cancelTitle: nil,
                 confirmID: "income-ok"
@@ -849,8 +864,10 @@ struct L17Analysis: View {
                     L17SignedOut { session.go("login") }
                 default:
                     VStack(alignment: .leading, spacing: 0) {
-                        L17EarnBarCard(months: months, values: series, withdraw: mode == 1, selection: $picks[mode])
-                            .id(mode)
+                        if let values = series {
+                            L17EarnBarCard(months: months, values: values, withdraw: mode == 1, currency: liveValue?.currency, selection: $picks[mode])
+                                .id(mode)
+                        }
                         if mode == 0 {
                             sources
                                 .transition(.opacity)
@@ -874,11 +891,14 @@ struct L17Analysis: View {
         .task { await reload() }
     }
 
-    private var series: [Double] {
-        if state == "empty" { return Array(repeating: 0, count: 6) }
-        if let liveValue, liveValue.income.count == 6, liveValue.withdraw.count == 6 {
+    /// The six bars; nil (no chart) when the live read has not six months: never the sample series in a live app.
+    private var series: [Double]? {
+        if let liveValue {
+            guard liveValue.months.count == 6, liveValue.income.count == 6, liveValue.withdraw.count == 6 else { return nil }
             return mode == 0 ? liveValue.income : liveValue.withdraw
         }
+        if provider != nil { return nil }
+        if state == "empty" { return Array(repeating: 0, count: 6) }
         return mode == 0 ? L17Data.incomeSeries : L17Data.withdrawSeries
     }
 
@@ -901,7 +921,7 @@ struct L17Analysis: View {
                             HStack(alignment: .firstTextBaseline) {
                                 L17Text(source.0, style: .body)
                                 Spacer(minLength: L17Metric.tight)
-                                Text(verbatim: "¥\(L17Data.money(source.1))")
+                                Text(verbatim: "\(L17Currency.sign(liveValue?.currency))\(L17Data.money(source.1))")
                                     .font(.chein(.body, weight: .semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(CheinColor.textPrimary)
