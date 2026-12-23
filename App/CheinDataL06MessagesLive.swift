@@ -645,9 +645,12 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         owner.reviewVote(optionID: optionID, sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return nil }
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        guard still(captured), owner.visiblePhase == .acknowledged else { return nil }
+        guard still(captured) else { return nil }
+        let acknowledged = owner.visiblePhase == .acknowledged
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        return Self.poll(owner, messageID: messageID, accountID: accountID)
+        // Refused because an earlier vote of this person did arrive: the card shows the vote the server has.
+        guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || poll.myOptionID != nil else { return nil }
+        return poll
     }
 
     func closePoll(messageID: Int, conversationID id: Int) async -> U3ChatLivePoll? {
@@ -657,9 +660,12 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         owner.reviewClose(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return nil }
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        guard still(captured), owner.visiblePhase == .acknowledged else { return nil }
+        guard still(captured) else { return nil }
+        let acknowledged = owner.visiblePhase == .acknowledged
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        return Self.poll(owner, messageID: messageID, accountID: accountID)
+        // Refused because an earlier end did arrive: the card shows the poll ended.
+        guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || !poll.open else { return nil }
+        return poll
     }
 
     func createPoll(question: String, options: [String], deadline: Date?, conversationID id: Int) async -> U3ChatLiveOutcome {

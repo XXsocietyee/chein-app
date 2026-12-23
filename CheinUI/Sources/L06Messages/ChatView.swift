@@ -1319,7 +1319,7 @@ struct L06ChatView: View {
         L06ChatStateBox(
             icon: "exclamationmark.triangle",
             title: room ? CheinCopy(zh: "频道消息加载失败", en: "Couldn't load channel messages") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-            detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Try again later."),
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
             busy: busy,
             action: retry

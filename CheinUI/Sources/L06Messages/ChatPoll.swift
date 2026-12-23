@@ -429,8 +429,6 @@ private struct L06ChatPollFields: View {
                 .disabled(resend)
             if failed {
                 CheinFieldFooter(error: refusal ?? t("投票没有发起，请重试", "The poll wasn't started. Try again."))
-            } else if resend {
-                CheinFieldFooter(helper: t("上次未确认，可重新发送", "Not confirmed. Send again."))
             }
             CheinCapsuleButton(resend ? t("重新发送", "Send again") : t("发送", "Send"), isLoading: sending, action: submit)
                 .disabled(!draft.isReady())
@@ -442,7 +440,7 @@ private struct L06ChatPollFields: View {
         .onChange(of: draft) { draft.clip(); failed = false; refusal = nil }
         .cheinSheetBody()
         // While the poll is on its way ✕ waits: its answer decides whether the text is still needed.
-        .cheinSheetBar(t("投票", "Poll"), close: { if !sending { (requestDismiss ?? close)() } })
+        .cheinSheetBar(resend ? t("投票未确认", "Poll not confirmed") : t("投票", "Poll"), close: { if !sending { (requestDismiss ?? close)() } })
     }
 
     /// The closing time as one field: a system menu, and the system date picker for 自选时间.

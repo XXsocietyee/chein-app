@@ -542,6 +542,18 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
 }
 
 @MainActor
+@Test func aSecondVoteRefusedBecauseTheFirstArrivedShowsTheServersVote() async {
+    let data = FakeChatData()
+    // Tapped 面馆 (option 2); the server already has 生煎 (option 1) from a vote whose answer was lost.
+    data.voteAnswer = groupPoll(mine: 1)
+    let store = await openPollStore(data, poll: groupPoll())
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 1) == true)
+    #expect(store.polls[30]?.myOptionID == 1)
+    #expect(U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).mine == 0)
+    #expect(!U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).canVote)
+}
+
+@MainActor
 @Test func aReadOnlyChatShowsThePollButTakesNoVote() async {
     let data = FakeChatData()
     data.permissions = U3ChatLiveAllowed(send: false, poll: false, mute: true, report: true, block: false, hide: false)
@@ -568,12 +580,16 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
     // 投票 stays in ＋ and brings back the poll as it was sent; nothing new is created.
     #expect(store.allowed.poll)
     #expect(store.pendingPoll == sent)
+    // The form is taken at the tap: what it holds stays while the store's waiting poll changes.
+    let form = L06ChatPollSheet(pending: store.pendingPoll)
     #expect(U3ChannelChatPollDraft(pending: sent).filled == ["a", "b"])
     #expect(await store.resendPoll() == .notConfirmed)
     #expect(store.pendingPoll == sent)
     data.resendAnswer = .done
     #expect(await store.resendPoll() == .done)
     #expect(store.pendingPoll == nil)
+    #expect(form.pending == sent)
+    #expect(L06ChatPollSheet(pending: store.pendingPoll).pending == nil)
     #expect(data.createCalls == 1 && data.resendCalls == 2)
     // Nothing waiting: nothing is sent again.
     #expect(await store.resendPoll() == .unavailable)

@@ -213,6 +213,11 @@ extension L06ChatView {
 
     // MARK: - Polls
 
+    func livePoll(pollItemID: String) -> U3ChannelChatPoll? {
+        guard let id = U3ChatLive.pollMessageID(pollItemID), let poll = live.polls[id] else { return nil }
+        return U3ChatLiveStore.pollItem(poll)
+    }
+
     func livePoll(_ bubble: L06Bubble) -> U3ChannelChatPoll? {
         guard live.isOn, let id = U3ChatLive.serverID(bubble.id), let poll = live.polls[id] else { return nil }
         return U3ChatLiveStore.pollItem(poll)
@@ -252,7 +257,9 @@ extension L06ChatView {
             guard let done = await live.vote(pollItemID: poll.id, index: option), live.onScreen else { return }
             if done {
                 session.bump(.success)
-                if let title = poll.options.first(where: { $0.id == option })?.title {
+                // The option the server has, which may be an earlier vote than the one tapped.
+                let chosen = livePoll(pollItemID: poll.id)?.mine ?? option
+                if let title = poll.options.first(where: { $0.id == chosen })?.title {
                     AccessibilityNotification.Announcement(CheinCopy(zh: "已投票：\(title.zh)", en: "Voted: \(title.en)").text(lang)).post()
                 }
             } else {

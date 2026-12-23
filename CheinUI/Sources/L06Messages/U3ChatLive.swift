@@ -1277,7 +1277,8 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// Vote for option `index` of a poll item. The server takes one vote per person and no change, so a poll that
     /// already has this person's vote sends nothing. nil = nothing was sent (a second tap, a write still running, not
-    /// allowed, or the page ended); false = sent, and the server's read does not show the vote; true = it does.
+    /// allowed, or the page ended); false = sent, and the server's read shows no vote of this person; true = it shows
+    /// one (the card then draws the server's vote, even an earlier one).
     func vote(pollItemID: String, index: Int) async -> Bool? {
         guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canVote,
               poll.open, poll.myOptionID == nil, poll.options.indices.contains(index), votesHere, !busy, current() else { return nil }
@@ -1288,7 +1289,8 @@ final class U3ChatLiveStore: ObservableObject {
         guard current() else { return nil }
         guard let fresh else { return false }
         polls[messageID] = fresh
-        return fresh.myOptionID == option
+        // The server's vote, also when it is an earlier one that arrived (a second vote is refused): no error then.
+        return fresh.myOptionID != nil
     }
 
     /// Ends a poll this person started. nil = nothing was sent; otherwise whether the server's read shows it ended.

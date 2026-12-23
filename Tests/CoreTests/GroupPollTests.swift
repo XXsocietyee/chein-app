@@ -267,6 +267,26 @@ final class GroupPollTests: XCTestCase {
         client.failure = nil; owner.reviewClose(); await owner.confirm()
         XCTAssertEqual(owner.visiblePhase, .acknowledged); XCTAssertEqual(client.mutations.count, 2)
     }
+    /// 结束投票 without an answer, read too early: a read that started while the request was out clears nothing,
+    /// even when the poll still shows open; after a restart the first read counts as after it.
+    @MainActor func testUnknownCloseReadTooEarlyKeepsTheLockAndARestartReadReleasesIt() async throws {
+        let client = PollClient(), reader = PollReader(), journal = PollJournal(), owner = try owner(client, reader, journal)
+        let gate = PollCompletionGate<GroupPoll>()
+        await owner.refresh(); owner.reviewClose()
+        client.mutationOperation = { _ in try await gate.wait() }
+        let write = Task { await owner.confirm() }; await gate.waitUntilStarted()
+        let lock = journal.values
+        owner.suspend(); owner.resume()
+        // Another owner over the same journal (the old chat screen) reads while the request is out.
+        let other = try self.owner(client, reader, journal); await other.refresh()
+        XCTAssertEqual(journal.values, lock); XCTAssertFalse(other.canClose)
+        gate.resolve(.failure(URLError(.timedOut))); await write.value
+        XCTAssertEqual(journal.values, lock)
+        // The app starts again: the first read of the poll comes after the request.
+        client.mutationOperation = nil
+        let restarted = try self.owner(client, reader, journal); await restarted.refresh()
+        XCTAssertTrue(journal.values.isEmpty); XCTAssertTrue(restarted.canClose); XCTAssertEqual(client.mutations.count, 1)
+    }
     @MainActor func testUnknownVoteReadbackUsesServerChoiceWithoutInventingAcknowledgment() async throws {
         let client = PollClient(), reader = PollReader(), journal = PollJournal(), owner = try owner(client, reader, journal)
         await owner.refresh(); client.failure = URLError(.timedOut); owner.reviewVote(optionID: 51); await owner.confirm()
