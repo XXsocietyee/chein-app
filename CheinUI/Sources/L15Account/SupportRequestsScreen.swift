@@ -39,6 +39,14 @@ extension SupportRequestsScreen {
 }
 
 /// One loading outcome both screens share.
+/// Texts of 客服记录 as its approved HTML writes them (#882).
+enum SupportRequestsCopy {
+    /// The list's and the detail's load error.
+    static let loadFailed = C("加载失败", "Couldn't load")
+    static let loadFailedDetail = C("网络异常，请稍后重试", "Network error. Please try again later.")
+    static let newRequest = C("提交反馈", "Send feedback")
+}
+
 enum SupportRequestsPhase: Equatable {
     case loading, normal, empty, error, signedOut, off, missing
 
@@ -85,7 +93,7 @@ private struct SupportRequestListScreen: View {
             }
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
-        // Runs again each time the page shows: after 写新的反馈 the new request is on top.
+        // Runs again each time the page shows: after 提交反馈 the new request is on top.
         .task { await load(reset: true) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
@@ -107,8 +115,8 @@ private struct SupportRequestListScreen: View {
         case .error:
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("客服记录没有加载出来", "Couldn’t load your support requests"),
-                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                title: SupportRequestsCopy.loadFailed,
+                detail: SupportRequestsCopy.loadFailedDetail,
                 actionTitle: C("重试", "Retry")
             ) { Task { await load(reset: true) } }
         case .empty:
@@ -188,7 +196,7 @@ private struct SupportRequestsWriteButton: View {
         Button {
             hub.go(CheinLink.to("complaint"))
         } label: {
-            Text(hub.text(C("写新的反馈", "New feedback")))
+            Text(hub.text(SupportRequestsCopy.newRequest))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(SupportRequestsPalette.onInk)
                 .multilineTextAlignment(.center)
@@ -320,8 +328,8 @@ private struct SupportRequestDetailScreen: View {
         case .error:
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("这条记录没有加载出来", "Couldn’t load this request"),
-                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                title: SupportRequestsCopy.loadFailed,
+                detail: SupportRequestsCopy.loadFailedDetail,
                 actionTitle: C("重试", "Retry")
             ) { Task { await load() } }
         case .normal:

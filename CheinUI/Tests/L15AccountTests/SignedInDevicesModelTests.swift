@@ -1,3 +1,4 @@
+import CheinDesign
 import Foundation
 import Testing
 @testable import L15Account
@@ -72,9 +73,9 @@ private func device(_ id: String, _ name: String?, _ kind: SignedInDeviceKind, l
 
 @Test func currentLinesLeaveOutWhatTheServerDidNotSend() {
     let bare = SignedInDevice(id: "a", name: nil, kind: .app, system: nil, signedInAt: nil, lastActiveAt: nil, current: true)
-    #expect(SignedInDevicesModel.currentLines(bare, now: now, calendar: calendar).map(\.zh) == ["未知设备", "这台手机"])
+    #expect(SignedInDevicesModel.currentLines(bare, now: now, calendar: calendar).map(\.zh) == ["未知设备", "本机"])
     let full = SignedInDevice(id: "a", name: "iPhone 17", kind: .app, system: "iOS 27.0", signedInAt: at(2026, 12, 2, 9), lastActiveAt: now, current: true)
-    #expect(SignedInDevicesModel.currentLines(full, now: now, calendar: calendar).map(\.zh) == ["iPhone 17", "iOS 27.0", "12月2日登录", "这台手机"])
+    #expect(SignedInDevicesModel.currentLines(full, now: now, calendar: calendar).map(\.zh) == ["iPhone 17", "iOS 27.0", "12月2日登录", "本机"])
 }
 
 @Test func mergedSignOutStopsAtTheFirstErrorAndCountsWhatIsLeft() async {
@@ -106,4 +107,8 @@ private func device(_ id: String, _ name: String?, _ kind: SignedInDeviceKind, l
 @Test func rateLimitedMergedLineUsesTheAppsWords() {
     #expect(SignedInDevicesModel.leftLine(2, because: .rateLimited).zh == "操作过于频繁，请稍后重试。还有 2 个小程序登录未退出")
     #expect(SignedInDevicesModel.leftLine(1, because: .rateLimited).en == "Too many requests. Try again shortly. 1 mini-program sign-in still active")
+}
+
+@Test func thisPhoneReadsAsTheHTMLWritesIt() {
+    #expect(SignedInDevicesModel.thisPhone == CheinCopy(zh: "本机", en: "This phone"))
 }
