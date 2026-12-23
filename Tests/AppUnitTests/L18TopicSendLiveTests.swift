@@ -509,12 +509,27 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: 查看结果 after a lost publish-draft answer
 
-@Test func aKeptPublishRequestIsResentOnlyWhileTheRouteIsStillADraft() {
-    #expect(L18PublishLive.l18KeptRequestStep(nil) == .resend)
-    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(draft: .init(isDraft: true))) == .resend)
-    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(review: .init(state: "DRAFT"))) == .resend)
-    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(draft: .init(isDraft: false), review: .init(state: "PENDING", pending: true))) == .sent)
-    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(review: .init(state: "REJECTED"))) == .sent)
+@Test func aKeptPublishRequestIsResentOnlyForTheSamePageWhileStillADraft() {
+    let draft = TopicPublicationStatus(draft: .init(isDraft: true))
+    let review = TopicPublicationStatus(draft: .init(isDraft: false), review: .init(state: "PENDING", pending: true))
+    // Unchanged (same hash, or an older record without one), still a draft: the same request again.
+    #expect(L18PublishLive.l18KeptRequestStep(draft, keptHash: "h1", pageHash: "h1") == .resend)
+    #expect(L18PublishLive.l18KeptRequestStep(draft, keptHash: nil, pageHash: "h1") == .resend)
+    #expect(L18PublishLive.l18KeptRequestStep(nil, keptHash: "h1", pageHash: "h1") == .resend)
+    #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(review: .init(state: "DRAFT")), keptHash: "h1", pageHash: "h1") == .resend)
+    // Changed, still a draft: update first, then publish-draft with the kept id.
+    #expect(L18PublishLive.l18KeptRequestStep(draft, keptHash: "h1", pageHash: "h2") == .update)
+    // Already sent: the state is shown; a changed page keeps its device copy.
+    #expect(L18PublishLive.l18KeptRequestStep(review, keptHash: "h1", pageHash: "h1") == .sent(keepLocal: false))
+    #expect(L18PublishLive.l18KeptRequestStep(review, keptHash: "h1", pageHash: "h2") == .sent(keepLocal: true))
+}
+
+@Test func aRefusedPublishLooksOnceWhetherTheFirstRequestFinished() {
+    // 该主题不是草稿: the first request finished in between, so the state is shown.
+    #expect(L18PublishLive.l18PublishedMeanwhile(TopicPublicationStatus(draft: .init(isDraft: false), review: .init(state: "PENDING"))) == true)
+    // Still a draft: the server's message, as before.
+    #expect(L18PublishLive.l18PublishedMeanwhile(TopicPublicationStatus(draft: .init(isDraft: true))) == false)
+    #expect(L18PublishLive.l18PublishedMeanwhile(nil) == false)
 }
 
 // MARK: every new route through v2/create

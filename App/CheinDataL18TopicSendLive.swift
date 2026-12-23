@@ -257,15 +257,21 @@ extension L18PublishLive {
         // An update without an answer (production has no request read-back): settled by reading the topic again.
         if target.isLocked { await target.resolveStaleUpdate() }
         if target.isLocked { return .unconfirmed(step: loaded == nil ? .draft : .publish, topicID: topicID) }
-        // 查看结果 after a lost publish-draft answer: look first. Never update over a send that may have arrived.
-        if l18PublishRequestID(topicID: topicID, session: session, create: false) != nil {
+        // 查看结果 after a lost publish-draft answer: look first, then compare the page with the form that request sent.
+        let pageHash: String = ProjectEditRequestContract.digest(page)
+        if let kept = l18KeptRequest(topicID: topicID, session: session) {
             let status: TopicPublicationStatus? = target.supportsPublicationStatus ? (try? await target.readPublicationStatus(topicID: topicID)) : nil
-            switch Self.l18KeptRequestStep(status) {
+            switch Self.l18KeptRequestStep(status, keptHash: kept.hash, pageHash: pageHash) {
             case .resend:
-                return await l18PublishDraft(target, topicID: topicID, session: session)
-            case .sent:
-                l18PublishRequestID(topicID: topicID, session: session, create: false, clear: true)
-                target.discardLocalDraft()
+                // Unchanged and still a draft: the same request again, nothing else.
+                return await l18PublishDraft(target, topicID: topicID, session: session, pageHash: pageHash)
+            case .update:
+                // Changed and still a draft: update, country, check, then publish-draft with the kept id.
+                break
+            case .sent(let keepLocal):
+                _ = l18Keep(nil, topicID: topicID, session: session)
+                // Changed after the send: the newer text exists only on this phone, so it stays there.
+                if !keepLocal { target.discardLocalDraft() }
                 return await l18Result(target, topicID: topicID, session: session)
             }
         }
@@ -292,6 +298,11 @@ extension L18PublishLive {
             case .acknowledged:
                 await l18ContinueIfAcknowledged(target)
                 if let stored = target.snapshot?.draft { l18Remember(draft, topicID: topicID, stored: stored, session: session) }
+                // The stored draft now is this page: a kept request id goes on with this page's hash.
+                if var kept = l18KeptRequest(topicID: topicID, session: session) {
+                    kept.hash = pageHash
+                    _ = l18Keep(kept, topicID: topicID, session: session)
+                }
             case .blocked:
                 if target.messageKey == "projectEdit.preflightFailed" {
                     return .failed(step: step, topicID: topicID, network: false, message: nil)
@@ -338,7 +349,7 @@ extension L18PublishLive {
             }
             if !problems.isEmpty { return .problems(problems, topicID: topicID) }
         }
-        return await l18PublishDraft(target, topicID: topicID, session: session)
+        return await l18PublishDraft(target, topicID: topicID, session: session, pageHash: pageHash)
     }
 
     static let l18DateCodes: Set<String> = ["SALE_DATES_MISSING", "SALE_END_MISSING", "SALE_END_AFTER_ROUTE_END", "SALE_END_PASSED"]
@@ -369,54 +380,64 @@ extension L18PublishLive {
         return await l18SaveCloud(wire, on: target)
     }
 
-    /// What a kept `publishRequestId` means once `publish-status` is read: still a draft (or no status to read) → send
-    /// `publish-draft` again with the same id, nothing else; anything else → it arrived.
-    enum L18KeptRequestStep: Equatable { case resend, sent }
+    /// What a kept `publishRequestId` means once `publish-status` is read and the page is compared with the form that
+    /// request sent (`keptHash`; nil on an older record = unchanged):
+    /// - still a draft (or no status to read), unchanged → the same request again, nothing else;
+    /// - still a draft, changed → update, country, check, then publish-draft with the same id;
+    /// - no longer a draft → it arrived; a changed page keeps its device copy.
+    enum L18KeptRequestStep: Equatable { case resend, update, sent(keepLocal: Bool) }
 
-    static func l18KeptRequestStep(_ status: TopicPublicationStatus?) -> L18KeptRequestStep {
-        guard let status else { return .resend }
-        if status.draft?.isDraft == true || status.review?.state == "DRAFT" { return .resend }
-        return .sent
+    static func l18KeptRequestStep(_ status: TopicPublicationStatus?, keptHash: String?, pageHash: String) -> L18KeptRequestStep {
+        let unchanged: Bool = keptHash == nil || keptHash == pageHash
+        let draft: Bool = status == nil || status?.draft?.isDraft == true || status?.review?.state == "DRAFT"
+        if draft { return unchanged ? .resend : .update }
+        return .sent(keepLocal: !unchanged)
+    }
+
+    /// After publish-draft refused (该主题不是草稿，无法发布): true when `publish-status` shows the route is no longer a
+    /// draft, i.e. the first request finished in between.
+    static func l18PublishedMeanwhile(_ status: TopicPublicationStatus?) -> Bool {
+        guard let status else { return false }
+        if status.draft?.isDraft == true || status.review?.state == "DRAFT" { return false }
+        return status.draft?.isDraft == false || status.review?.state != nil
     }
 
     /// publish-draft (form fields `id`, `publishRequestId`). The id is kept until the server answers, so a send after a
     /// timeout repeats it and the server answers it once.
-    private func l18PublishDraft(_ target: ProjectEditCoordinator, topicID: Int, session: AppSession) async -> L18TopicSendResult {
+    private func l18PublishDraft(_ target: ProjectEditCoordinator, topicID: Int, session: AppSession,
+                                 pageHash: String) async -> L18TopicSendResult {
         guard let editorService = CreatorEditorProduction.topicEditor(session: session) else {
             return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text("projectEdit.unconfigured"))
         }
-        guard let requestID = l18PublishRequestID(topicID: topicID, session: session, create: true) else {
+        // The kept id (with the hash of the form it sends), or a new one, stored before the request goes out.
+        var request: L18KeptRequest = l18KeptRequest(topicID: topicID, session: session)
+            ?? L18KeptRequest(id: UUID().uuidString.lowercased(), hash: pageHash)
+        if request.hash == nil { request.hash = pageHash }
+        guard l18Keep(request, topicID: topicID, session: session) else {
             return .failed(step: .publish, topicID: topicID, network: false, message: nil)
         }
         do {
-            _ = try await editorService.publishDraft(topicID: Int64(topicID), configVersion: nil, registryVersion: nil, publishRequestID: requestID)
+            _ = try await editorService.publishDraft(topicID: Int64(topicID), configVersion: nil, registryVersion: nil, publishRequestID: request.id)
         } catch TopicCreatorEditorIssue.outcomeUnknown {
             return .unconfirmed(step: .publish, topicID: topicID)
         } catch TopicCreatorEditorIssue.unauthorized {
             return .signedOut
         } catch TopicCreatorEditorIssue.rejected(let message) {
-            _ = l18PublishRequestID(topicID: topicID, session: session, create: false, clear: true)
+            // 该主题不是草稿: the first request may have finished between the status read and this one. Look once.
+            let status: TopicPublicationStatus? = target.supportsPublicationStatus ? (try? await target.readPublicationStatus(topicID: topicID)) : nil
+            _ = l18Keep(nil, topicID: topicID, session: session)
+            if Self.l18PublishedMeanwhile(status) {
+                if request.hash == pageHash { target.discardLocalDraft() }
+                return await l18Result(target, topicID: topicID, session: session)
+            }
             return .failed(step: .publish, topicID: topicID, network: false, message: message.isEmpty ? nil : message)
         } catch {
-            _ = l18PublishRequestID(topicID: topicID, session: session, create: false, clear: true)
+            _ = l18Keep(nil, topicID: topicID, session: session)
             return .failed(step: .publish, topicID: topicID, network: Self.l18IsNetwork(error), message: nil)
         }
-        _ = l18PublishRequestID(topicID: topicID, session: session, create: false, clear: true)
+        _ = l18Keep(nil, topicID: topicID, session: session)
         target.discardLocalDraft()
         return await l18Result(target, topicID: topicID, session: session)
-    }
-
-    /// Every new route of this page goes through `v2/create`, which carries `requestId`: a 自由探索 chapter without a
-    /// story flow gets the editor's own legacy-shaped one (its text, then its stops), marked as a stored flow
-    /// (`_nativeStoredStoryFlow`, local only), so `ProjectEditStoryContract.path` selects v2. City routes already do.
-    static func l18UseV2(_ wire: inout ProjectEditDraft) {
-        guard wire.product == .freeExplore else { return }
-        for index in wire.chapters.indices where wire.chapters[index].blocks == nil {
-            var blocks: [ProjectEditBlock] = [ProjectEditBlock(kind: .text, content: wire.chapters[index].description)]
-            blocks += wire.chapters[index].nodes.map { ProjectEditBlock(kind: .node, nodeID: $0.id) }
-            wire.chapters[index].blocks = blocks
-            wire.chapters[index].preserved["_nativeStoredStoryFlow"] = .bool(true)
-        }
     }
 
     /// After sending: `publish-status`. 已发布 only when the route is public and on sale; refused with the server's reason;
@@ -451,22 +472,36 @@ extension L18PublishLive {
         }
     }
 
-    /// The `publishRequestId` for this topic's publish-draft, kept in the editor's secure storage per account until the
-    /// server answers. `clear` drops it (an answer arrived); `create` makes one when none is kept.
-    @discardableResult
-    func l18PublishRequestID(topicID: Int, session: AppSession, create: Bool, clear: Bool = false) -> String? {
-        guard let account = session.account?.id else { return nil }
+    /// A `publishRequestId` kept until the server answers, with the hash of the page form it sends (or, after an
+    /// acknowledged update, of the form that update stored).
+    struct L18KeptRequest: Codable, Equatable {
+        var id: String
+        var hash: String?
+    }
+
+    private func l18RequestKey(topicID: Int, session: AppSession) -> String? {
+        session.account.map { "l18PublishRequest:\($0.id):\(topicID)" }
+    }
+
+    /// The kept request for this topic (an older record holds the id alone).
+    func l18KeptRequest(topicID: Int, session: AppSession) -> L18KeptRequest? {
+        guard let key = l18RequestKey(topicID: topicID, session: session) else { return nil }
         let storage: any ProjectEditDataStorage = session.composition.storage.projectEditStorage(scope: session.storageScope)
-        let key = "l18PublishRequest:\(account):\(topicID)"
-        if clear {
-            try? storage.remove(key)
-            return nil
-        }
-        if let data = try? storage.read(key), let kept = String(data: data, encoding: .utf8), !kept.isEmpty { return kept }
-        guard create else { return nil }
-        let fresh = UUID().uuidString.lowercased()
-        do { try storage.write(Data(fresh.utf8), key: key) } catch { return nil }
-        return fresh
+        guard let data = try? storage.read(key), !data.isEmpty else { return nil }
+        if let value = try? JSONDecoder().decode(L18KeptRequest.self, from: data), !value.id.isEmpty { return value }
+        guard let id = String(data: data, encoding: .utf8), !id.isEmpty else { return nil }
+        return L18KeptRequest(id: id, hash: nil)
+    }
+
+    /// Keeps `request` (nil removes it). False when it could not be written.
+    @discardableResult
+    func l18Keep(_ request: L18KeptRequest?, topicID: Int, session: AppSession) -> Bool {
+        guard let key = l18RequestKey(topicID: topicID, session: session) else { return false }
+        let storage: any ProjectEditDataStorage = session.composition.storage.projectEditStorage(scope: session.storageScope)
+        do {
+            if let request { try storage.write(try JSONEncoder().encode(request), key: key) } else { try storage.remove(key) }
+            return true
+        } catch { return false }
     }
 
     /// The server's dates are China time (GMT+8), whatever the phone's time zone is.
