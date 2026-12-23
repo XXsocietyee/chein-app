@@ -195,3 +195,10 @@ import Testing
     #expect(!U3PostDraftLink.holdsSame(storedText: "夜跑", storedImages: [Data([1]), Data([2])], editorText: "夜跑", editorImages: [Data([2]), Data([1])]))
     #expect(U3PostDraftLink.holdsSame(storedText: "", storedImages: [], editorText: "", editorImages: []))
 }
+
+// Review 12-23 (3): FOLLOWERS is the people who follow me (squareWorkspace.policy.FOLLOWERS = 关注者 / Followers).
+@Test func theFollowersChoiceNamesTheFollowers() {
+    #expect(U3PostAudience.followers.title.zh == "仅关注者")
+    #expect(U3PostAudience.followers.title.en == "Followers only")
+    #expect(U3PostAudience.followers.live == .followers)
+}
