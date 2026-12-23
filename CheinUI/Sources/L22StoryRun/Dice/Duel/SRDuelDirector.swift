@@ -65,6 +65,10 @@ import SwiftUI
     private var rollStart = 0.0, shuffleAt = 0.0, swing = 0.0, stepsLeft = false, tauntAt = Double.infinity, taunt = 0
     /// 骰子和宠物的光交给输赢那一层了。
     private var isHandedOver = false
+    /// 宠物该站的地方。人还没走到就又往前挪一点时，从这儿接着算。
+    var post: DGGround
+    /// 什么时候按的「出发」。
+    var setOffAt: Double?
     private var landedAt = 0.0, leaped = false, bounces = 0, askRun = 0, loose = 0, nudge = DGNudge()
 
     /// origin：故事里那颗骰子（中心、多宽），整屏坐标。known：上次走到一半，服务器上已经有的结果。
@@ -74,7 +78,7 @@ import SwiftUI
         ink = .make(look: look, palette: palette); skin = .make(look: look, palette: palette)
         bonuses = input.bonuses.enumerated().sorted { ($0.element.kind.rank, $0.offset) < ($1.element.kind.rank, $1.offset) }.map(\.element)
         self.server = server; self.die = die; self.rival = rival; self.pet = pet; self.verdict = verdict; self.feel = feel
-        self.origin = origin; self.known = known
+        self.origin = origin; self.known = known; post = SRDuelLayout.home(camera)
         machine = SRDuelMachine(input: input)
         scene = SRDuelSceneModel(SRDuelScene(camera: camera, light: SRGroundLight(die: nil, pet: pet.spot)))
         flights = SRDuelFlightModel(count: input.bonuses.count)
@@ -86,6 +90,8 @@ import SwiftUI
     /// 正在演的那张回执。
     var shownReceipt: DGReceipt? { machine.receipt }
     private var plus: Int { bonuses.reduce(0) { $0 + $1.value } }
+    /// 把手现在能不能拨、「出发」能不能按：交出去以后都收起来，没交成再还回来。
+    var canDeal: Bool { phase == .dealing && !isBusy && deal?.isReady == true }
     /// 骰子这一层现在能不能摸。
     var canTouchDie: Bool { phase == .waiting || phase == .spent || phase == .asking && !isBusy }
     /// 整块画面点一下就赶路。
@@ -129,7 +135,7 @@ import SwiftUI
         next.push = camera.push; next.pan = camera.pan
         show(next)
         guard isStarted, !isOver, phase == .waiting || phase == .asking else { return }
-        pet.walk(to: home, speed: 9)
+        go(to: home, speed: 9)
     }
 
     func setReduced(_ on: Bool) { clock.reduced = on || input.reduced }
@@ -329,8 +335,8 @@ import SwiftUI
         isLeadGone = true
         speak(nil)
         rollStart = clock.now; shuffleAt = 0; bounces = 0
-        // 滚的时候里面的光归骰子自己，先给它一个底。
-        die.setHeat(0.5)
+        // 滚的时候里面的光停在松手那一刻：摇得越凶，飞出去越亮。
+        die.setHeat(heat)
         die.toss(velocityX: x, velocityY: y)   // 手里扔出来的已经在飞了，这一句不起作用
         petPlay(.idle)
         watch()
@@ -345,6 +351,7 @@ import SwiftUI
         let burnt = machine.isReroll ? nil : receipt.previous?.luck
         act { me in
             if let burnt, burnt > 0 {
+                me.buzz(.luckBurn)
                 me.die.setLuck(0, duration: 0.6, burn: true)
                 me.speak(me.input.lines.again, 1.1)
                 try? await Task.sleep(for: .milliseconds(me.clock.reduced ? 120 : 600))
@@ -374,6 +381,7 @@ import SwiftUI
                 step(-3, speed: 5)
                 speak(input.lines.edge, 0.9)
             } else { stretch = 0.1 }
+        case .shaken: flinch(0.18)   // 拎着晃，它跟着缩
         case .landed(let strength):
             if strength > 0.3 { flinch(strength * 0.6) }
         default: break
@@ -384,6 +392,7 @@ import SwiftUI
 
     private func addBonuses(_ receipt: DGReceipt) {
         landedAt = clock.now
+        if receipt.critical { buzz(.crit) }   // 二十这一下，停稳就知道
         leaning = 0
         speak(nil)
         heatGoal = 1
@@ -396,7 +405,7 @@ import SwiftUI
             unwatch()
             homeward(7)
             speak(input.lines.fooled(receipt.natural), 0.74)
-        } else if receipt.natural < input.need, plus > 0, !receipt.critical {
+        } else if receipt.natural < input.need, plus > 0 {
             stretch = -0.05
             petPlay(.sniff)
         } else { watch() }
@@ -444,20 +453,20 @@ import SwiftUI
     private func taken(_ i: Int, total: Int, leap: Bool, sure: Bool) {
         flights.pieces[i].isUsed = true
         flights.pieces[i].isLeaping = false
-        die.setFace(String(total))
+        die.setFace(String(total), duration: 0.09)
         heat = leap ? 1.3 : 1.1
         buzz(leap ? .bonusLeap : .bonusIn)
         if leap {
             if let spot = dieSpot { dust(at: spot, 5) }
             rival?.hop(9)
             foeGoal = 0.3
-            pet.walk(to: clear(DGGround(distance: home.distance + 3, x: home.x - 0.8)), speed: 9)
+            go(to: DGGround(distance: home.distance + 3, x: home.x - 0.8), speed: 9)
             pet.squash(-7)
             push = 0
             petHold(.idle, 10)
         } else if !sure {
             flinch(0.4)
-            pet.walk(to: clear(DGGround(distance: pet.spot.distance + 0.3, x: pet.spot.x - 0.06)), speed: 7)
+            go(to: DGGround(distance: post.distance + 0.3, x: post.x - 0.06), speed: 7)
         }
     }
 
@@ -502,11 +511,12 @@ import SwiftUI
 
     /// 它一步一步过来收你的骰子。
     private func creep(_ n: Int, run: Int) {
-        later(n > 5 ? 1.5 : 0.7) { me in
+        let beat = SRDuelLayout.creepBeat(n)
+        later(beat.wait) { me in
             guard run == me.askRun, me.phase == .asking else { return }
-            let s = min(5, n + 1), goal = SRDuelLayout.creep(home: me.home, rival: me.rival?.onScreen, camera: me.camera), k = Double(s) / 5
+            let s = beat.step, goal = SRDuelLayout.creep(home: me.home, rival: me.rival?.onScreen, camera: me.camera), k = Double(s) / 5
             let spot = DGGround(distance: me.home.distance + (goal.distance - me.home.distance) * k, x: me.home.x + (goal.x - me.home.x) * k)
-            me.pet.walk(to: spot, speed: 4)
+            me.go(to: spot, speed: 4)
             me.petPlay(s < 5 ? .walkf : .idle, s < 5 ? 0.42 : 0.9)
             me.pet.squash(-1.5)
             me.heatGoal = 0.55 - Double(s) * 0.07
@@ -518,6 +528,7 @@ import SwiftUI
         askRun += 1
         let count = max(1, min(5, luck)), from = (0..<count).map { starFrames[$0] ?? CGRect(x: camera.width / 2 - 14, y: camera.height - 120, width: 28, height: 28) }
         askLuck = nil
+        buzz(.luckBurn)
         verdict?.leave()
         clock.calm()
         petPlay(.poke, 0.7)
@@ -567,7 +578,7 @@ import SwiftUI
             flights.pieces[i].opacity = 0
             later(Double(i) * 0.026) { me in
                 me.clock.tween(0.3) { [weak me] u in
-                    let e = SRDuelLead.curve(u), r = 1 - e
+                    let e = SRDuelLead.back(u), r = 1 - e
                     me?.flights.pieces[i] = .init(x: from.x * r, y: from.y * r, degrees: from.degrees * r, scale: from.scale + (1 - from.scale) * e, opacity: e)
                 }
             }
@@ -579,9 +590,8 @@ import SwiftUI
     private func finish(_ receipt: DGReceipt) {
         askLuck = nil
         if input.kind == .first {
-            petPlay(.poke, 0.9)
-            pet.hop(1)
-            later(0.26) { $0.close(receipt) }
+            // 按下去那一刻它已经跳过了，这里只把剩下的等完。
+            later(SRDuelLayout.farewell(since: setOffAt, now: clock.now)) { $0.close(receipt) }
             return
         }
         guard input.kind == .mid, let origin, !clock.reduced else { return close(receipt) }
@@ -611,6 +621,7 @@ import SwiftUI
     private func frame(_ dt: Double) {
         let now = clock.now
         moveCamera(dt)
+        if isHeld { heatGoal = SRDuelLayout.heldHeat(charge: die.charge) }
         glow(dt)
         if !clock.reduced, !isHandedOver { posture(dt, now) }
         if isWatching, now >= petBusyUntil { gaze(die.onScreen.x) }
@@ -651,7 +662,7 @@ import SwiftUI
             if now > shuffleAt {
                 shuffleAt = now + 0.42 - 0.2 * e
                 stepsLeft.toggle()
-                pet.walk(to: clear(DGGround(distance: pet.spot.distance, x: home.x - 0.4 + (stepsLeft ? -0.55 : 0.55))), speed: 5)
+                go(to: DGGround(distance: post.distance, x: home.x - 0.4 + (stepsLeft ? -0.55 : 0.55)), speed: 5)
                 pet.squash(-0.9 - e)
             }
         }
@@ -671,7 +682,7 @@ import SwiftUI
             later(0.5) { $0.foeGoal = 0.8 }
         case 2:
             petPlay(.sniff, 1.3)
-            pet.walk(to: clear(DGGround(distance: home.distance - 2.4, x: home.x + 0.4)), speed: 3)
+            go(to: DGGround(distance: home.distance - 2.4, x: home.x + 0.4), speed: 3)
             later(1.3) { me in if me.phase == .waiting { me.homeward(3) } }
         default:
             petPlay(.talk, 1.1)
@@ -690,7 +701,7 @@ import SwiftUI
     /// 没人动手就自己动一下：把手、再掷、收进背包。骰子的示范归骰子自己。
     private func demonstrate(_ dt: Double, _ now: Double) {
         if let t = hint { hint = t + dt < SRDuelLayout.hintLength ? t + dt : nil }
-        let waiting = askLuck != nil || paper?.isMine == true || deal?.isReady == true
+        let waiting = askLuck != nil || paper?.isMine == true || canDeal
         guard waiting, !clock.reduced else { return }
         if nudge.tick(now: now, busy: isBusy || isTouchingBar || hint != nil) { hint = 0 }
     }
@@ -787,8 +798,14 @@ import SwiftUI
         pet.squash(-3.2 * v)
         pet.lean((Bool.random() ? -1 : 1) * 0.33 * v)
     }
-    private func step(_ closer: Double, speed: Double) { pet.walk(to: clear(DGGround(distance: home.distance + closer, x: home.x)), speed: speed) }
-    func homeward(_ speed: Double) { stretch = 0; leaning = 0; pet.walk(to: home, speed: speed) }
+    private func step(_ closer: Double, speed: Double) { go(to: DGGround(distance: home.distance + closer, x: home.x), speed: speed) }
+    func homeward(_ speed: Double) { stretch = 0; leaning = 0; go(to: home, speed: speed) }
+    /// speed 是网页那种「多快贴过去」。
+    private func go(to spot: DGGround, speed: Double) {
+        post = spot
+        let to = clear(spot)
+        pet.walk(to: to, speed: SRDuelLayout.pace(speed, distance: hypot(to.distance - pet.spot.distance, to.x - pet.spot.x)))
+    }
     func clear(_ spot: DGGround) -> DGGround {
         guard let rival else { return spot }
         let radius = rival.onScreen.radius / camera.scale(at: rival.spot.distance)

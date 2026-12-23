@@ -58,8 +58,6 @@ enum SRRunLedger {
         let settle: Double = switch kind { case .first: 0.78; case .mid: 0.09; case .end: 0.14 }
         return fromStory ? sit + flyIn + settle : settle
     }
-    /// 从能扔到把幸运那几面转给你看：骰子放下来还要弹一下，弹完才转得动。
-    static let luckShown = 0.3
     /// 从骰子落定到能往下走：算加成，再比出高下。
     static func untilVerdict(receipt: DGReceipt, bonuses: [DGBonus], need: Int, kind: DGRollKind, reduced: Bool) -> Double {
         let line = SRDuelTimeline.make(receipt: receipt, bonuses: bonuses, need: need, kind: kind, reduced: reduced)
