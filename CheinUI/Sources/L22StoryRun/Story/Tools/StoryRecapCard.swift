@@ -77,7 +77,7 @@ struct StoryRecapCard: View {
                 .overlay(alignment: .leading) {
                     GeometryReader { box in
                         // 颜色按整条铺，走到哪露到哪。
-                        LinearGradient(colors: [0x34C759, 0x32ADE6, 0xAF52DE, 0xFF7A18].map { Color.storyBar($0) }, startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: StoryPaint.score, startPoint: .leading, endPoint: .trailing)
                             .mask(alignment: .leading) { Capsule().frame(width: box.size.width * (filled ? score.part : 0)) }
                     }
                 }

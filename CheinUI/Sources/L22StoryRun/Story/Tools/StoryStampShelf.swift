@@ -41,13 +41,13 @@ struct StoryStampView: View {
     }
 
     private var number: String { "No." + (stamp.number < 10 ? "0" : "") + "\(stamp.number)" }
-    private var paper: Color { .storyBar(0xFAF6EC) }
-    private var print: Color { .storyBar(0x8A2B1C) }
+    private var paper: Color { StoryPaint.stampPaper }
+    private var print: Color { StoryPaint.stampInk }
 
     private var postage: some View {
         VStack(alignment: .leading, spacing: 3) {
-            picture(paper: .storyBar(0xD9D2C2), ink: print).frame(width: 60, height: 58).clipped()
-            Text(verbatim: stamp.name).font(.system(size: 8, weight: .bold, design: .serif)).foregroundStyle(.black).lineLimit(1)
+            picture(paper: StoryPaint.stampBlank, ink: print).frame(width: 60, height: 58).clipped()
+            Text(verbatim: stamp.name).font(.system(size: 8, weight: .bold, design: .serif)).foregroundStyle(StoryPaint.dark).lineLimit(1)
             Text(verbatim: number).font(.system(size: 7, weight: .bold, design: .serif)).foregroundStyle(print)
         }
         .frame(width: 60).padding(7)
@@ -61,8 +61,8 @@ struct StoryStampView: View {
             ZStack {
                 picture(paper: skin.ink.opacity(0.12), ink: skin.ink).clipShape(Circle()).padding(4)
                 Circle().strokeBorder(skin.accent.opacity(0.8), lineWidth: 1)
-                StoryConstellation(seed: stamp.number).stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 0.8, lineCap: .round)).padding(14)
-                StoryConstellation(seed: stamp.number, dots: 1.8).fill(.white).padding(14)
+                StoryConstellation(seed: stamp.number).stroke(StoryPaint.light.opacity(0.85), style: StrokeStyle(lineWidth: 0.8, lineCap: .round)).padding(14)
+                StoryConstellation(seed: stamp.number, dots: 1.8).fill(StoryPaint.light).padding(14)
             }
             .frame(width: 72, height: 72)
             label
@@ -75,8 +75,8 @@ struct StoryStampView: View {
         return VStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [skin.accent.opacity(0.9), Color(skin.base.accent2)], startPoint: .top, endPoint: .bottom))
                 .frame(width: 72, height: 72)
-                .overlay { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 3) }
-                .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.5), lineWidth: 1.5) }
+                .overlay { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(StoryPaint.light).shadow(color: .black.opacity(0.4), radius: 3) }
+                .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(StoryPaint.light.opacity(0.5), lineWidth: 1.5) }
             label
         }
         .frame(width: 80)

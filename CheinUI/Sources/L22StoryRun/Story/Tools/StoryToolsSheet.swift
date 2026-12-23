@@ -212,7 +212,7 @@ struct StoryToolsEmpty: View {
     @Environment(\.cheinLang) private var lang
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 40, weight: .light)).foregroundStyle(skin.inkSoft).accessibilityHidden(true)
+            Image(systemName: symbol).font(.largeTitle.weight(.light)).foregroundStyle(skin.inkSoft).accessibilityHidden(true)
             Text(text.text(lang)).font(.body).foregroundStyle(skin.ink).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 170)

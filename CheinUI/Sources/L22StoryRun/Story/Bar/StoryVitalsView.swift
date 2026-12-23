@@ -3,12 +3,6 @@ import SRCore
 import SRStory
 import SwiftUI
 
-extension Color {
-    static func storyBar(_ hex: Int) -> Color {
-        Color(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, opacity: 1)
-    }
-}
-
 /// 右上角的生命、体力、幸运。变的那一个自己动一下，下面冒出变了多少；只剩一颗心时心一直跳、外框一直是红的。
 struct StoryVitalsView: View {
     let vitals: RunStats
@@ -27,7 +21,7 @@ struct StoryVitalsView: View {
         .padding(.horizontal, layout.padding)
         .fixedSize()
         .frame(minWidth: StoryBarLayout.hit, minHeight: StoryBarLayout.hit)
-        .modifier(StoryBarGlass(shape: Capsule(), edge: last ? .storyBar(StoryVitalsTint.life) : nil))
+        .modifier(StoryBarGlass(shape: Capsule(), edge: last ? Color(StoryVitalsTint.life) : nil))
         .onChange(of: vitals) { old, new in changed(StoryVitalChange.between(old, new)) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(StoryVitalsSpeech.whole(vitals, english: lang == .en)))
@@ -88,7 +82,7 @@ struct StoryVitalsView: View {
         let value = vitals[vital], low = StoryVitalsTint.low(vital, vitals)
         return Text("\(value)")
             .font(.system(size: layout.fontSize, weight: heavy || low ? .heavy : .semibold, design: .rounded).monospacedDigit())
-            .foregroundStyle(low ? Color.storyBar(StoryVitalsTint.life) : skin.ink)
+            .foregroundStyle(low ? Color(StoryVitalsTint.life) : skin.ink)
             .contentTransition(still ? .identity : .numericText(value: Double(value)))
     }
 
@@ -96,9 +90,9 @@ struct StoryVitalsView: View {
     private func tint(_ vital: StatKind) -> Color? {
         guard vitals[vital] > 0 else { return nil }
         switch vital {
-        case .hp: return .storyBar(StoryVitalsTint.life)
-        case .sta: return .storyBar(StoryVitalsTint.sta)
-        case .luck: return StoryVitalsTint.luck(vitals.luck, look: skin.look).map { .storyBar($0) }
+        case .hp: return Color(StoryVitalsTint.life)
+        case .sta: return Color(StoryVitalsTint.sta)
+        case .luck: return skin.base.glow.luckyFace(vitals.luck).map { Color($0) }
         }
     }
 
@@ -108,7 +102,7 @@ struct StoryVitalsView: View {
         let mark = shape.fill(color ?? .clear)
             // 浅色主题里黄和金看不清，描一道墨边；空心时只剩这一道。
             .overlay(shape.stroke(color == nil ? skin.inkSoft : skin.ink.opacity(skin.isLight ? 0.55 : 0), lineWidth: color == nil ? 1.4 : 1))
-            .shadow(color: gold ? .storyBar(StoryVitalsTint.gold(skin.look)).opacity(0.8) : .clear, radius: gold ? 4 : 0)
+            .shadow(color: gold ? Color(StoryVitalsTint.gold(skin.base)).opacity(0.8) : .clear, radius: gold ? 4 : 0)
             .frame(width: layout.glyphSize, height: layout.glyphSize)
         if vital == .hp, last, !still {
             mark.keyframeAnimator(initialValue: 1.0, repeating: true) { view, size in
@@ -129,12 +123,12 @@ struct StoryVitalsView: View {
     private func chip(_ change: StoryVitalChange) -> some View {
         let up = change.delta > 0
         return HStack(spacing: 2) {
-            StoryVitalGlyph(vital: change.vital).fill(Color.black).frame(width: layout.glyphSize * 0.7, height: layout.glyphSize * 0.7)
-            Text(change.label).font(.system(size: layout.fontSize * 0.9, weight: .heavy, design: .rounded).monospacedDigit()).foregroundStyle(Color.black)
+            StoryVitalGlyph(vital: change.vital).fill(StoryPaint.dark).frame(width: layout.glyphSize * 0.7, height: layout.glyphSize * 0.7)
+            Text(change.label).font(.system(size: layout.fontSize * 0.9, weight: .heavy, design: .rounded).monospacedDigit()).foregroundStyle(StoryPaint.dark)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .background(Color.storyBar(up ? StoryVitalsTint.up : StoryVitalsTint.down), in: Capsule())
+        .background(Color(up ? StoryVitalsTint.up : StoryVitalsTint.down), in: Capsule())
         .fixedSize()
         .transition(still ? .identity : .asymmetric(
             insertion: .offset(y: up ? 16 : -16).combined(with: .opacity),

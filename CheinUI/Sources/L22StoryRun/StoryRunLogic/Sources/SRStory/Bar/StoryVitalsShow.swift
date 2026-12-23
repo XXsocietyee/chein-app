@@ -1,5 +1,6 @@
 import Foundation
 import SRCore
+import SRSkins
 
 public extension StatKind {
     var most: Int { RunRules.caps[self] }
@@ -83,27 +84,13 @@ public enum StoryVitalsSpeech {
     }
 }
 
-/// 三个数的颜色（0xRRGGBB）和提醒。幸运一颗比一颗暖，满 5 颗才是金色；四套主题各有各的金。
-/// 色值照网页 skin.js 的 LUCK、run.css 的 .k-hp / .k-sta。
+/// 三个数的颜色和提醒。幸运一颗比一颗暖，满 5 颗才是金色；四套主题各有各的金。
+/// 幸运的五档在公用外观的 `glow.lucky`；其余照网页 run.css 的 .k-hp / .k-sta。
 public enum StoryVitalsTint {
-    public static let life = 0xFF453A, sta = 0xE8A800, up = 0x34C759, down = 0xFF453A
+    public static let life = RGBA(0xFF453A), sta = RGBA(0xE8A800), up = RGBA(0x34C759), down = RGBA(0xFF453A)
 
-    private static func ramp(_ look: Look) -> [Int] {
-        switch look {
-        case .stardust: [0xB98A7C, 0xD28D6C, 0xEA9358, 0xFF9C4A, 0xFFD257]
-        case .paper: [0xB0826A, 0xC9835A, 0xE0854A, 0xF58C42, 0xF0BD4A]
-        case .survival: [0xB27F6C, 0xCF7F58, 0xEA8044, 0xFF8636, 0xFFBE32]
-        case .cyber: [0xB88492, 0xD8867E, 0xF28A66, 0xFF9552, 0xFFC926]
-        }
-    }
-
-    public static func gold(_ look: Look) -> Int { ramp(look)[4] }
+    public static func gold(_ skin: Skin) -> RGBA { skin.glow.lucky[RunRules.caps.luck - 1] }
     public static func isGold(_ luck: Int) -> Bool { luck >= RunRules.caps.luck }
-
-    /// nil：一颗都没有，只画空心。
-    public static func luck(_ count: Int, look: Look) -> Int? {
-        count <= 0 ? nil : ramp(look)[min(count, RunRules.caps.luck) - 1]
-    }
 
     /// 只剩一颗心：一直提醒，直到不是一颗。
     public static func lastHeart(_ vitals: RunStats) -> Bool { vitals.hp == 1 }

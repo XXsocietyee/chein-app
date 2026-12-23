@@ -25,10 +25,6 @@ public struct StoryCardExtras {
     }
 }
 
-extension StoryCardHue {
-    var color: Color { let p = parts; return Color(.sRGB, red: p[0] / 255, green: p[1] / 255, blue: p[2] / 255, opacity: 1) }
-}
-
 /// 卡面自己的字体：卡是一张画，整张一起放大缩小，所以字号固定在卡的坐标里。
 enum StoryCardFont {
     static func body(_ skin: StorySkin, _ size: Double, _ weight: Font.Weight = .regular) -> Font {
@@ -334,19 +330,19 @@ struct StoryDieFace: View {
     var body: some View {
         let tint = StoryCardTint(look: skin.look, pal: skin.pal, ok: roll.ok, lucky: roll.lucky), unit = size / 40
         ZStack {
-            outline(Self.hex, unit, closed: true).fill(tint.outer.color)
-            outline(Self.face, unit, closed: true).fill(tint.inner.color)
+            outline(Self.hex, unit, closed: true).fill(Color(tint.outer))
+            outline(Self.face, unit, closed: true).fill(Color(tint.inner))
             ForEach(Self.ridges.indices, id: \.self) { i in
-                outline(Self.ridges[i], unit, closed: false).stroke(tint.edge.color, style: StrokeStyle(lineWidth: 1.1 * unit, lineJoin: .round))
+                outline(Self.ridges[i], unit, closed: false).stroke(Color(tint.edge), style: StrokeStyle(lineWidth: 1.1 * unit, lineJoin: .round))
             }
             outline(Self.hex, unit, closed: true)
-                .stroke(tint.edge.color, style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round, dash: withoutColor && !roll.ok ? [CGFloat(3 * unit), CGFloat(2 * unit)] : []))
+                .stroke(Color(tint.edge), style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round, dash: withoutColor && !roll.ok ? [CGFloat(3 * unit), CGFloat(2 * unit)] : []))
             Text(verbatim: "\(roll.shown)")
                 .font(.system(size: size * 0.37, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.4)
                 .frame(width: size * 0.6)
-                .foregroundStyle(tint.number.color)
-                .shadow(color: roll.lucky ? .clear : tint.number.color.opacity(0.75), radius: 4.5)
+                .foregroundStyle(Color(tint.number))
+                .shadow(color: roll.lucky ? .clear : Color(tint.number).opacity(0.75), radius: 4.5)
         }
         .frame(width: size, height: size)
         .rotationEffect(.degrees(turn))

@@ -89,8 +89,8 @@ struct StoryBagCard: View {
 
     private func tint(_ kind: StatKind) -> Color {
         switch kind {
-        case .hp: .storyBar(StoryVitalsTint.life)
-        case .sta: .storyBar(StoryVitalsTint.sta)
+        case .hp: Color(StoryVitalsTint.life)
+        case .sta: Color(StoryVitalsTint.sta)
         case .luck: Color(skin.base.glow.lucky[4])
         }
     }

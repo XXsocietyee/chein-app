@@ -29,6 +29,15 @@ public struct StorySkin {
     public static let preview = StorySkin(.stardust)
 }
 
+/// 不跟主题变的颜色：看大图的黑底，彩色小牌上的深字，纸章本来的纸和印油。只在这里写。
+enum StoryPaint {
+    static let dark = Color.black, light = Color.white
+    static let caption = Color(RGBA(0xF4F3EE)), lampButton = Color(RGBA(0x333333))
+    static let stampPaper = Color(RGBA(0xFAF6EC)), stampBlank = Color(RGBA(0xD9D2C2)), stampInk = Color(RGBA(0x8A2B1C))
+    /// 得分条从左到右。
+    static let score = [RGBA(0x34C759), RGBA(0x32ADE6), RGBA(0xAF52DE), RGBA(0xFF7A18)].map { Color($0) }
+}
+
 /// 字体名只认一次。`SkinFont` 负责登记字体文件；没有这个字体时系统会悄悄给别的，所以要核对名字。
 private struct StoryFonts {
     static let shared = StoryFonts()

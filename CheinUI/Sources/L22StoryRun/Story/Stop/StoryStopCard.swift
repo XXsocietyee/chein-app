@@ -98,10 +98,10 @@ public struct StoryStopCard: View {
                     Label(StoryStopCopy.map.text(lang), systemImage: "map")
                         .font(.system(.caption, weight: .bold))
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(StoryPaint.light)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(.black.opacity(0.72), in: Capsule())
+                        .background(StoryPaint.dark.opacity(0.72), in: Capsule())
                         .padding(10)
                 }
         }
