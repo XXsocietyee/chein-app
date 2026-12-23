@@ -1,11 +1,11 @@
 import Foundation
 import SRCore
 
-// 游玩菜单里的七张卡：背包、线索、证据、提示、奖励、记录、这一趟。
+// 游玩菜单里的卡：背包、线索、证据、提示、奖励、记录、这一趟、我的状态、人物表、设置。
 // 主机把现有接口读到的东西填进 `StoryToolsRead`，卡片只摆，不算。
 // 是 nil 的都是「没读到，或者服务器没有」：那一格、那一行不出现，不写 0，不写横线。
 
-public enum StoryToolsKind: String, CaseIterable, Sendable { case bag, clues, evidence, hints, rewards, record, recap }
+public enum StoryToolsKind: String, CaseIterable, Sendable { case bag, clues, evidence, hints, rewards, record, recap, status, cast, settings }
 
 /// 一站。走别的分支、这一局到不了的站不放进来。
 public struct StoryToolsStop: Identifiable, Equatable, Sendable {
@@ -78,7 +78,22 @@ public struct StoryToolsPast: Identifiable, Equatable, Sendable {
     public init(id: Int, title: String, date: String? = nil, summary: String? = nil) { self.id = id; self.title = title; self.date = date; self.summary = summary }
 }
 
-/// 七张卡共用的一份。换账号、换局 `scope` 就变，旧的那份不会接着显示。
+/// 人物表的一位。
+public struct StoryToolsPerson: Identifiable, Equatable, Sendable {
+    public let id: String
+    public var name: String, role: String?
+    public init(id: String, name: String, role: String? = nil) { self.id = id; self.name = name; self.role = role }
+}
+
+/// 设置里的一个开关。主机能管的才给，没给的不出现。
+public struct StoryToolsSetting: Identifiable, Equatable, Sendable {
+    public enum Kind: String, CaseIterable, Sendable { case motion, bigText, voice, music }
+    public var kind: Kind, isOn: Bool
+    public var id: Kind { kind }
+    public init(_ kind: Kind, isOn: Bool) { self.kind = kind; self.isOn = isOn }
+}
+
+/// 几张卡共用的一份。换账号、换局 `scope` 就变，旧的那份不会接着显示。
 public struct StoryToolsRead: Equatable, Sendable {
     public var scope: String, topic: String, stops: [StoryToolsStop]
     /// 正在读的那一章。
@@ -100,13 +115,19 @@ public struct StoryToolsRead: Equatable, Sendable {
     public var past: [StoryToolsPast]
     /// 掷骰局的东西长什么样：按 id 给图。
     public var pictures: [String: URL]
+    /// 玩家的名字，写在「我的状态」上。
+    public var you: String?
+    public var people: [StoryToolsPerson]
+    public var settings: [StoryToolsSetting]
 
     public init(scope: String, topic: String, stops: [StoryToolsStop], chapterID: String? = nil, run: RunState? = nil, pet: Pet = .peng, bag: StoryThemeBag? = nil,
                 clues: [StoryToolsClue] = [], openStop: Int? = nil, seconds: Int? = nil, kilometres: String? = nil, ending: String? = nil,
-                speaker: String? = nil, medals: [String] = [], past: [StoryToolsPast] = [], pictures: [String: URL] = [:]) {
+                speaker: String? = nil, medals: [String] = [], past: [StoryToolsPast] = [], pictures: [String: URL] = [:],
+                you: String? = nil, people: [StoryToolsPerson] = [], settings: [StoryToolsSetting] = []) {
         self.scope = scope; self.topic = topic; self.stops = stops; self.chapterID = chapterID; self.run = run; self.pet = pet; self.bag = bag; self.clues = clues
         self.openStop = openStop; self.seconds = seconds; self.kilometres = kilometres; self.ending = ending; self.speaker = speaker
         self.medals = medals; self.past = past; self.pictures = pictures
+        self.you = you; self.people = people; self.settings = settings
     }
 
     var done: [StoryToolsStop] { stops.filter(\.done) }
@@ -125,6 +146,9 @@ public struct StoryToolsRead: Equatable, Sendable {
         case .clues, .evidence, .record, .rewards: !stops.isEmpty
         case .hints: hintStop != nil
         case .recap: ending != nil
+        case .status: run?.stat != nil
+        case .cast: !people.isEmpty
+        case .settings: !settings.isEmpty
         }
     }
     var hintStop: StoryToolsStop? { openStop.flatMap { id in stops.first { $0.id == id } } ?? current }
@@ -135,6 +159,7 @@ public enum StoryToolsAct: Equatable, Sendable {
     case use(StoryThing.Source), drop(StoryThing.Source), take(StoryThing.Source)
     case recover           // 去打恢复球
     case reload
+    case set(StoryToolsSetting.Kind, Bool)
 
     /// 掷骰局的东西走 `POST item`；主题自己的走原来的背包接口。
     public var run: RunAct? {
