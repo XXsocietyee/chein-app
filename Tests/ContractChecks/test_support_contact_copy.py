@@ -62,6 +62,9 @@ class SupportContactCopyChecks(unittest.TestCase):
         self.assertIn('.navigationDestination(isPresented: $model.showsFeedback) { CheinRoutedPage(id: "complaint") }', model)
         sheet = (ROOT / "App/TopicSelfPlaySheet.swift").read_text(encoding="utf-8")
         self.assertIn("if phoneLink?.coversCheckout != true { model.flow.leave() }", sheet)
+        # A read cancelled by the pushed page runs again; otherwise name and phone stay empty.
+        checkout = (ROOT / "App/TopicPurchaseCheckoutView.swift").read_text(encoding="utf-8")
+        self.assertIn("if Task.isCancelled, phoneLink?.coversCheckout == true { return }", checkout)
 
 
 if __name__ == "__main__":
