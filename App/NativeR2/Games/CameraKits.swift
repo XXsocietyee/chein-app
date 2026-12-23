@@ -31,6 +31,8 @@ import VisionKit
     var hasPrior = false
     var locked = false
     var recordOnly = false
+    /// QA-412: at a checked stop the photo agreement is asked before the photo leaves the phone. Nil elsewhere.
+    var beforeUpload: PlayPhotoUploadGate? = nil
     let onDirty: () -> Void
     let onURL: (String) -> Void
     @State private var capturedIdentity: String?
@@ -51,6 +53,12 @@ import VisionKit
         return url
     }
     private var denied: Bool { model.issue == .disabled }
+    /// The upload confirm opens only after the photo agreement allows it (checked stops); otherwise at once.
+    private func openUploadReview() {
+        guard let beforeUpload else { uploadReview = true; return }
+        let expected = identity
+        beforeUpload { if mounted && capturedIdentity == expected && identity == expected { uploadReview = true } }
+    }
 
     var body: some View {
         // One row carries the dialogs and lifecycle: modifiers on a multi-row Section or Group
@@ -158,7 +166,7 @@ import VisionKit
                         .accessibilityIdentifier("playkit.photo.use")
                     } else {
                         Button {
-                            uploadReview = true
+                            openUploadReview()
                         } label: {
                             Label("nativeR2.gamesB.camera.uploadSubmit", systemImage: "icloud.and.arrow.up")
                         }
@@ -1101,6 +1109,7 @@ extension PlayKitScreen {
                 hasPrior: !(raw["lastUrl"].text ?? "").isEmpty,
                 locked: kind == .photoCheck && raw["passed"].bool == true,
                 recordOnly: kind == .photoCheck && (raw["mode"].text ?? "").uppercased() == "RECORD",
+                beforeUpload: photoUploadGate,
                 onDirty: { dirty = true },
                 onURL: onURL
             )

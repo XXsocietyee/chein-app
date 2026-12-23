@@ -298,6 +298,79 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         XCTAssertEqual(second, .noModelCheck)
     }
 
+    // MARK: ask before the upload (mini-program `_ensurePhotoConsent(...).then(upload)`)
+
+    /// The photo input's order: the agreement first, the upload only in `go`, then the submit (`prepare`), which the
+    /// gate lets through because it remembers the agreement.
+    @MainActor private final class EventLog { var items: [String] = [] }
+    private func tapSubmitThisPhoto(_ gate: PhotoModelConsentGate, answer: SeparateConsentFeature.Answer, log: EventLog) async {
+        let start = await gate.begin()
+        if case .ask(let open) = start {
+            let result = await gate.finish(open, answer: answer, pageStillCurrent: { true })
+            guard result == .proceed else { return }
+        } else if start != .proceed { return }
+        log.items.append("upload")
+        let atSubmit = await gate.begin()
+        XCTAssertEqual(atSubmit, .proceed, "the submit is not asked a second time")
+        log.items.append("submit")
+    }
+
+    func testAfterDeclineThereIsNoUploadAndNoSubmission() async {
+        let recorder = FakePhotoConsent(); let log = EventLog()
+        await tapSubmitThisPhoto(makeGate(.china, recorder), answer: .decline, log: log)
+        XCTAssertEqual(log.items, []); XCTAssertFalse(recorder.log.contains("save"))
+    }
+
+    func testAgreeSavesBeforeTheUploadAndTheSubmit() async {
+        let recorder = FakePhotoConsent(); let log = EventLog()
+        recorder.onSave = { log.items.append("save") }
+        await tapSubmitThisPhoto(makeGate(.china, recorder), answer: .agree, log: log)
+        XCTAssertEqual(log.items, ["save", "upload", "submit"])
+    }
+
+    @available(macOS 14.0, *)
+    func testDeclineAfterTheServerRefusalReleasesTheStopForGoingOnWithoutAPhoto() async throws {
+        let (player, wire) = try await refusedPhotoPlayer(notExecuted: true)
+        let refused = try XCTUnwrap(player.photoModelConsentRefusal)
+        XCTAssertTrue(refused.notExecuted)
+        XCTAssertFalse(player.canInteract, "rejected: read-only until the state is read again")
+        let released = await player.releaseRefusedPhoto(refused)
+        XCTAssertTrue(released); XCTAssertTrue(player.canInteract); XCTAssertNil(player.pending)
+        await PlayKitInputContract.postRecord(.textConfirmed, through: player)
+        let actions = wire.requests.filter { $0.url?.path == "/api/play/advanced/action" }
+        XCTAssertEqual(actions.count, 2, "the refused photo is not sent again")
+        let body = (try? JSONSerialization.jsonObject(with: actions[1].httpBody ?? Data())) as? [String: Any] ?? [:]
+        XCTAssertEqual(body["action"] as? String, PlayKitInputContract.recordAction)
+        XCTAssertEqual((body["payload"] as? [String: Any])?["textConfirmed"] as? Bool, true)
+    }
+
+    @available(macOS 14.0, *)
+    func testWithoutTheServersProofNothingIsReleased() async throws {
+        let (player, _) = try await refusedPhotoPlayer(notExecuted: false)
+        let refused = try XCTUnwrap(player.photoModelConsentRefusal)
+        let released = await player.releaseRefusedPhoto(refused)
+        XCTAssertFalse(released); XCTAssertEqual(player.photoModelConsentRefusal, refused)
+    }
+
+    @available(macOS 14.0, *)
+    private func refusedPhotoPlayer(notExecuted: Bool) async throws -> (PlayAdvancedCoordinator, PlayRecoveryRecordingTransport) {
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic-gp", token: "synthetic-token")
+        let wire = PlayRecoveryRecordingTransport()
+        wire.responses["/api/play/advanced/start"] = .reply(PlayExperienceSyntheticFixtures.envelope(Self.photoView), 200)
+        wire.responses["/api/play/advanced/state"] = .reply(PlayExperienceSyntheticFixtures.envelope(Self.photoView), 200)
+        let proof = notExecuted ? #","intentNotExecuted":true"# : ""
+        wire.queues["/api/play/advanced/action"] = [
+            .reply(Data(#"{"code":400,"msg":"synthetic","data":{"reason":"PHOTO_MODEL_CONSENT_REQUIRED"\#(proof)}}"#.utf8), 200),
+            .reply(PlayExperienceSyntheticFixtures.envelope(Self.photoView.replacingOccurrences(of: "\"version\":2", with: "\"version\":3")), 200)
+        ]
+        let player = PlayAdvancedCoordinator(activityID: 41, topicID: 71, nodeID: 701,
+            service: .init(configuration: try .init(baseURL: URL(string: "https://example.test")!), transport: wire, enabled: [.reads, .advanced]),
+            currentSession: { session })
+        await player.start()
+        await player.submit(kind: "photoCheck", action: "SUBMIT_PHOTO_CHECK", detail: ["imageUrl": .string("https://a.example/p.jpg")])
+        return (player, wire)
+    }
+
     // MARK: withdrawing from outside play (QA-419 entry points)
 
     func testForgettingForTheCurrentAccountAsksAgainAtTheNextCheckedStop() async throws {
@@ -393,7 +466,7 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         let service = PlayExperienceService(configuration: try .init(baseURL: URL(string: "https://example.test")!), transport: wire, enabled: [.reads, .advanced])
         let pending = PlayAdvancedPending(sessionID: 601, version: 2, key: "k1", action: "SUBMIT_PHOTO_CHECK", payload: ["imageUrl": .string("https://a.example/p.jpg")])
         do { _ = try await service.advancedAction(pending, token: "synthetic-token"); XCTFail() }
-        catch { XCTAssertEqual(error as? PlayPhotoModelConsentRefusal, PlayPhotoModelConsentRefusal(code: 400, message: "synthetic")) }
+        catch { XCTAssertEqual(error as? PlayPhotoModelConsentRefusal, PlayPhotoModelConsentRefusal(code: 400, message: "synthetic", notExecuted: true)) }
         // Any other refusal stays the ordinary rejection.
         wire.responses["/api/play/advanced/action"] = .reply(Data(#"{"code":400,"msg":"other","data":{"reason":"SOMETHING_ELSE"}}"#.utf8), 200)
         do { _ = try await service.advancedAction(pending, token: "synthetic-token"); XCTFail() }

@@ -41,6 +41,22 @@ class PhotoCheckPlayerMarketContracts(unittest.TestCase):
         for term in DEPLOYMENT:
             self.assertNotIn(term, branch.group(1))
 
+    def test_checked_stops_ask_before_the_upload(self):
+        # Mini-program `_ensurePhotoConsent(...).then(upload)`: the upload confirm opens only through `beforeUpload`.
+        for path, struct in [('App/NativeR2/Games/CameraKits.swift', 'struct CameraPhotoInput'),
+                             ('App/PlayKitPersonalForms.swift', 'struct PlayKitPhotoInput')]:
+            text = read(path)
+            start = text.index(struct)
+            body = text[start:text.index('\n}\n', start)]
+            helper = re.search(r'private func openUploadReview\(\) \{(.*?)\n    \}', body, re.S)
+            self.assertIsNotNone(helper, path)
+            self.assertIn('beforeUpload {', helper.group(1))
+            self.assertEqual(body.count('uploadReview = true'), 2, path + ': only inside openUploadReview')
+            self.assertIn('openUploadReview()', body)
+            self.assertIn('beforeUpload: photoUploadGate,', text, path + ': the checked-stop gate is passed in')
+        gate = read('App/PlayPhotoModelConsent.swift')
+        self.assertIn('guard kind == .photoCheck, !PhotoCheckPolicy.isRecordOnly(mode: raw["mode"].text) else { return nil }', gate)
+
     def test_the_rule_stays_in_one_place(self):
         text = read('Core/PhotoCheckPolicy.swift')
         self.assertIn('public static func allowsModelCheck(market: RegionalMarket?) -> Bool { market == .china }', text)

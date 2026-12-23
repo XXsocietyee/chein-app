@@ -392,7 +392,8 @@ public struct PlayExperienceService {
         // QA-412: a checked stop photo refused for a missing photo agreement keeps that reason (`data.reason`).
         if code != 200, configuration.baseURL.appendingPathComponent("api/play/advanced/action") == route.url,
            envelope?["data"]["reason"].text == PhotoCheckPolicy.consentRequiredReason {
-            throw PlayPhotoModelConsentRefusal(code: code, message: envelope?["msg"].text)
+            throw PlayPhotoModelConsentRefusal(code: code, message: envelope?["msg"].text,
+                                               notExecuted: envelope?["data"]["intentNotExecuted"].bool == true)
         }
         guard code == 200 else { throw PlayExperienceError.rejected(code, envelope?["msg"].text) }
         return envelope?["data"] ?? .null

@@ -31,6 +31,9 @@ extension AppSession {
     }
 }
 
+/// Runs `go` once the photo agreement allows the upload (or at once where no question is needed). Never runs it after 拒绝.
+typealias PlayPhotoUploadGate = (@escaping @MainActor () -> Void) -> Void
+
 /// Injected at the session root, so pushed play pages, sheets and covers all get the same gate.
 @MainActor struct PlayPhotoModelConsentEnvironment: ViewModifier {
     @State private var gate: PhotoModelConsentGate
@@ -48,13 +51,15 @@ extension AppSession {
     private(set) var working = false
     @ObservationIgnored private var gate: PhotoModelConsentGate?
     @ObservationIgnored private var proceed: (@MainActor () -> Void)?
+    @ObservationIgnored private var onDecline: (@MainActor () -> Void)?
     @ObservationIgnored private var stillCurrent: @MainActor () -> Bool = { false }
 
     var asking: Bool { ticket != nil }
 
     /// Proceeds at once when the agreement is known; otherwise opens the question. Never proceeds without a gate.
     func request(gate: PhotoModelConsentGate?, agreementRequired: Bool? = nil, askAgain: Bool = false,
-                 stillCurrent: @escaping @MainActor () -> Bool, proceed: @escaping @MainActor () -> Void) {
+                 stillCurrent: @escaping @MainActor () -> Bool, proceed: @escaping @MainActor () -> Void,
+                 declined: (@MainActor () -> Void)? = nil) {
         guard !working, ticket == nil, let gate else { return }
         working = true; notice = nil
         Task { [weak self] in
@@ -65,7 +70,8 @@ extension AppSession {
             switch start {
             case .proceed: proceed()
             case .ask(let open):
-                self.gate = gate; self.stillCurrent = stillCurrent; self.proceed = proceed; self.ticket = open
+                self.gate = gate; self.stillCurrent = stillCurrent; self.proceed = proceed; self.onDecline = declined
+                self.ticket = open
             case .signedOut: self.notice = .signIn
             case .noModelCheck: break
             }
@@ -75,15 +81,15 @@ extension AppSession {
     /// 单独同意 saves AGREE first; the photo goes on only after the server confirmed it. 拒绝 sends nothing.
     func answer(_ answer: SeparateConsentFeature.Answer) {
         guard let open = ticket, let gate else { return }
-        let proceed = self.proceed, stillCurrent = self.stillCurrent
-        ticket = nil; self.proceed = nil; working = true
+        let proceed = self.proceed, stillCurrent = self.stillCurrent, onDecline = self.onDecline
+        ticket = nil; self.proceed = nil; self.onDecline = nil; working = true
         Task { [weak self] in
             let result = await gate.finish(open, answer: answer, pageStillCurrent: stillCurrent)
             guard let self else { return }
             self.working = false
             switch result {
             case .proceed: proceed?()
-            case .declined: self.notice = .declined
+            case .declined: self.notice = .declined; onDecline?()
             case .reconfirm: self.notice = .changed
             case .failed: self.notice = .notCompleted
             }
@@ -93,7 +99,7 @@ extension AppSession {
     /// Page or stop state changed: an open question is dropped and records nothing.
     func reset() {
         if let open = ticket { gate?.abandon(open) }
-        ticket = nil; proceed = nil; notice = nil
+        ticket = nil; proceed = nil; onDecline = nil; notice = nil
     }
 }
 
@@ -156,7 +162,7 @@ extension AppSession {
             .modifier(PlayKitConfirmSheet(isPresented: $confirming, title: "playkit.photo.skipConfirm.title",
                                           message: "playkit.photoConsent.without.message",
                                           confirmTitle: "playkit.photo.skipConfirm.continue",
-                                          cancelTitle: "playkit.photoConsent.without.cancel",
+                                          cancelTitle: "playkit.cancel",
                                           confirmIdentifier: "playkit.photoConsent.withoutConfirm") { continueWithout() })
         }
     }
@@ -166,15 +172,26 @@ extension PlayKitScreen {
     /// `PhotoCheckPolicy.allowsModelCheck` for this session's market; false without a gate.
     var photoModelCheckAllowed: Bool { photoModelConsent?.allowsModelCheck == true }
 
-    /// The one place every checked stop photo passes before its review (CameraKits and PlayKitPersonalForms both
-    /// send through `prepare`). Record-only stops and every other action go straight on.
+    /// Checked stops ask BEFORE the upload (mini-program `_ensurePhotoConsent(...).then(upload)`): the photo input
+    /// calls this when 提交这张 is tapped, and uploads only in `go`. Nil at a record-only stop and for other kits.
+    var photoUploadGate: PlayPhotoUploadGate? {
+        guard kind == .photoCheck, !PhotoCheckPolicy.isRecordOnly(mode: raw["mode"].text) else { return nil }
+        return { go in requestPhotoAgreement(then: go) }
+    }
+
+    /// The submit side of the same question (CameraKits and PlayKitPersonalForms both send through `prepare`). After
+    /// the upload the gate already remembers the agreement, so this goes straight on; it still guards a resubmit.
     func preparePhotoCheck(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
+        requestPhotoAgreement(then: { makeReview(action, payload, completion) })
+    }
+
+    private func requestPhotoAgreement(then go: @escaping @MainActor () -> Void) {
         guard photoModelCheckAllowed else { issue = .unsupported; return }   // US / unknown market: never sent for checking
         let identity = runtimeIdentity
         let advanced = model
         photoConsent.request(gate: photoModelConsent, agreementRequired: PhotoCheckPolicy.agreementRequired(segment: raw), stillCurrent: {
             advanced.isCurrent && (advanced.state.map { "\($0.sessionID):\($0.version)" } ?? "") == identity
-        }, proceed: { makeReview(action, payload, completion) })
+        }, proceed: go)
     }
 
     /// Row under a checked stop: the market has no AI check, or the last question did not end in 单独同意.
@@ -207,6 +224,10 @@ extension PlayKitScreen {
             advanced.isCurrent && advanced.photoModelConsentRefusal == refused
         }, proceed: {
             Task { await advanced.resubmitPhotoAfterConsent(refused) }
+        }, declined: {
+            // 拒绝 after the server's refusal: release the proven-unrun request and read the stop again, so
+            // 不拍照继续 can be tapped without 刷新.
+            Task { await advanced.releaseRefusedPhoto(refused) }
         })
     }
 }

@@ -188,23 +188,6 @@
         }
       }
     },
-    "playkit.photoConsent.without.cancel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not yet"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再想想"
-          }
-        }
-      }
-    },
     "im.group.more.info" : {
       "extractionState" : "manual",
       "localizations" : {

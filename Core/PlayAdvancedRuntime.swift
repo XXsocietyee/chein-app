@@ -558,6 +558,25 @@ extension PlayExperienceService {
         await submit(kind: "photoCheck", action: PhotoCheckPolicy.checkAction, detail: ["imageUrl": .string(url)])
         return true
     }
+    /// QA-412 C after a server refusal: the player answered 拒绝 to the new question. Only when the server proved the
+    /// refused photo intent never ran (`intentNotExecuted`) is that request retired (durable record included), so the
+    /// stop is not left read-only; then the state is read again, which lets 不拍照继续 be sent. Returns true when the
+    /// kit can be used again. Without that proof nothing is released and the existing reconcile path stays.
+    @discardableResult public func releaseRefusedPhoto(_ refused: PlayPhotoModelConsentRefused) async -> Bool {
+        guard refused.notExecuted, photoModelConsentRefusal == refused, let session = owner, currentSession() == session else { return false }
+        photoModelConsentRefusal = nil
+        if let held = pending {
+            guard held.key == refused.key, held.action == PhotoCheckPolicy.checkAction, phase != "submitting" else { return false }
+            if let recovery, let stored = recoverySnapshot {
+                do { try await retireDurably(stored, recovery: recovery, session: session, generation: generation) }
+                catch { return false }
+                recoverySnapshot = nil
+            }
+            pending = nil; pendingRequestedCard = false
+        }
+        await refreshAuthoritative()
+        return canInteract
+    }
     /// MP terminal panel retry gate (`advanced-game` `retry()` + page `retry` case).
     public var canRetryTerminal: Bool {
         guard isCurrent, phase == "ready", pending == nil, !modInstallationRecoveryRequired, !modProofRequired,
@@ -992,7 +1011,7 @@ extension PlayExperienceService {
         guard currentSession() == session else { clearAdvancedLeaderboard(); self.state = nil; clearObjectCardReceipt(); phase = "stale"; return }
         if consentRefusal != nil, let refused = pending, refused.action == PhotoCheckPolicy.checkAction {
             photoModelConsentRefusal = PlayPhotoModelConsentRefused(sessionID: refused.sessionID, version: refused.version,
-                key: refused.key, imageURL: refused.payload["imageUrl"]?.text)
+                key: refused.key, imageURL: refused.payload["imageUrl"]?.text, notExecuted: consentRefusal?.notExecuted == true)
         }
         // r17 #8: the server rolled the whole action back (4xx inside its transaction) and retrying cannot pass.
         if let refused = error as? PlayCommandRefusal,

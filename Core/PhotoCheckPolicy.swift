@@ -42,7 +42,11 @@ public enum PhotoCheckPolicy {
 public struct PlayPhotoModelConsentRefusal: Error, Equatable, Sendable {
     public let code: Int
     public let message: String?
-    public init(code: Int, message: String?) { self.code = code; self.message = message }
+    /// `data.intentNotExecuted`: the server proved the photo intent was never prepared (no side effect).
+    public let notExecuted: Bool
+    public init(code: Int, message: String?, notExecuted: Bool = false) {
+        self.code = code; self.message = message; self.notExecuted = notExecuted
+    }
 }
 
 /// The photo the server refused for a missing agreement, at the stop state it was sent for.
@@ -52,10 +56,12 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
     /// Idempotency key of the refused request (the durable path keeps that exact request for an exact replay).
     public let key: String
     public let imageURL: String?
+    /// The server proved nothing ran for this request (`data.intentNotExecuted`).
+    public let notExecuted: Bool
     /// Once per stop state: a second refusal at the same state never leads to a further automatic resubmit.
     public var stateKey: String { "\(sessionID):\(version)" }
-    public init(sessionID: Int, version: Int, key: String, imageURL: String?) {
-        self.sessionID = sessionID; self.version = version; self.key = key; self.imageURL = imageURL
+    public init(sessionID: Int, version: Int, key: String, imageURL: String?, notExecuted: Bool = false) {
+        self.sessionID = sessionID; self.version = version; self.key = key; self.imageURL = imageURL; self.notExecuted = notExecuted
     }
 }
 
