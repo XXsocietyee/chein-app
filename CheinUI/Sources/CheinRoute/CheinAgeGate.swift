@@ -111,8 +111,13 @@ public struct CheinAgeGate: Sendable, Equatable {
     @Published public private(set) var signIn = SignIn.ownQuestion
     /// Asks the system again. Nil when there is nothing to ask again.
     @Published public private(set) var checkAgain: (@MainActor () -> Void)?
+    /// The person asked the system again in this app start and the session is still closed.
+    @Published public private(set) var askedAgain = false
     /// The system's answer in this app start; nil when it was not asked or gave an error.
     public private(set) var reply: CheinAgeRangeReply?
+
+    /// The person did not share a range, so nothing is known about the age.
+    public var notShared: Bool { reply == .declined }
 
     /// Shows the closed page over the current one. Set by the app.
     public var showClosed: (@MainActor () -> Void)?
@@ -122,8 +127,9 @@ public struct CheinAgeGate: Sendable, Equatable {
 
     public init() {}
 
-    public func install(signIn: SignIn, reply: CheinAgeRangeReply?, checkAgain: (@MainActor () -> Void)?) {
+    public func install(signIn: SignIn, reply: CheinAgeRangeReply?, askedAgain: Bool = false, checkAgain: (@MainActor () -> Void)?) {
         self.reply = reply == .unavailable ? nil : reply
+        self.askedAgain = askedAgain
         self.checkAgain = checkAgain
         if signIn != self.signIn { self.signIn = signIn }
     }

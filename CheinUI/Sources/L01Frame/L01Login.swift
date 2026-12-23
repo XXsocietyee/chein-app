@@ -66,7 +66,7 @@ struct L01AgeDeclinedContent: View {
             .padding(.horizontal, CheinRadius.xs)
             L01Empty(
                 title: signedIn ? CheinCopy(zh: "暂时无法使用", en: "Not available") : CheinCopy(zh: "暂时无法注册", en: "You can't sign up yet"),
-                detail: L01AgeCopy.audience(CheinAgeGate.current),
+                detail: L01AgeCopy.closed(CheinAgeGate.current, notShared: age.notShared, askedAgain: age.askedAgain),
                 actionTitle: age.checkAgain == nil ? CheinCopy(zh: "返回", en: "Back") : CheinCopy(zh: "重新确认", en: "Check again"),
                 action: { if let checkAgain = age.checkAgain { checkAgain() } else { onBack() } }
             )

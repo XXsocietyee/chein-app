@@ -44,6 +44,7 @@ import UIKit
     private static var privacySettled = false
     private static var started = false
     private static var asking = false
+    private static var askedAgain = false
     private static var eligibility = SystemAgeEligibility.unavailable
     private static var reply: SystemAgeReply?
 
@@ -99,6 +100,14 @@ import UIKit
         install()
     }
 
+    /// The button on the closed page. Declined again, or an error, changes the page's line, so the tap has a result.
+    private static func askAgain() async {
+        guard !asking else { return }
+        await ask()
+        askedAgain = true
+        install()
+    }
+
     private static func install() {
         let now = access()
         let shared: CheinAgeRangeReply? = switch reply {
@@ -107,12 +116,13 @@ import UIKit
         case .unavailable, nil: nil
         }
         var checkAgain: (@MainActor () -> Void)?
-        if now == .closed, SystemAgeCheck.canAskAgain(reply) { checkAgain = { Task { await ask() } } }
+        if now == .closed, SystemAgeCheck.canAskAgain(reply) { checkAgain = { Task { await askAgain() } } }
         CheinAgeSession.shared.install(
             signIn: .init(unanswered: step(now, confirmed: false, declined: false),
                           confirmed: step(now, confirmed: true, declined: false),
                           declined: step(now, confirmed: false, declined: true)),
             reply: shared,
+            askedAgain: askedAgain && now == .closed,
             checkAgain: checkAgain
         )
         CheinAgeSession.shared.showClosed = { AgeClosedWindow.show() }
