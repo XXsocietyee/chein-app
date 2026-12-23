@@ -204,6 +204,27 @@ import XCTest
         XCTAssertFalse(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
     }
 
+    // MARK: appeal
+
+    func testAppealTwoSendsOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.appeal) }
+    func testAppealRefusalCorrectedAndSent() async throws {
+        try await assertRefusalCorrectedAndSent(.appeal, .rejected(code: 400, message: "申诉原因不能为空"))
+    }
+    func testAppealUnclearIsReleasedByMyCases() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.appeal)
+        let identity = try XCTUnwrap(access.identity)
+        access.inner.readFailure = .unknown(message: nil)
+        let unread = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(unread, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: identity))
+        access.inner.readFailure = nil
+        access.inner.overrideValue[.cases] = json(#"[{"id":172,"clubId":81,"caseType":"APPEAL","targetType":"BAN","targetId":161,"status":"PENDING","version":0,"reason":"Fixture reason"}]"#)
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .applied)
+        XCTAssertFalse(restarted.isLocked(command, identity: identity))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+
     // MARK: saveCustomer
 
     func testCustomerTwoSavesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.saveCustomer) }

@@ -81,6 +81,8 @@ public enum ClubGovernanceSettlement: Equatable {
         .ban,
         // ClubGovernanceServiceImpl.unban: one transaction; unbanCas compares the version.
         .unban,
+        // ClubGovernanceServiceImpl.submitAppeal: one transaction; a second appeal on the same ban is refused with 409.
+        .appeal,
     ]
     /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
     /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
@@ -263,6 +265,12 @@ public enum ClubGovernanceSettlement: Equatable {
             let row = rows.first { $0["id"].int == banID }
             let unchanged = row?["status"].string == "ACTIVE" && row?["version"].int == version
             outcome = unchanged ? .current(changed: false) : .applied
+        case .appeal:
+            // My cases: a pending appeal is applied. None: a late first request and a new one can't both be pending
+            // (该封禁已有待处理申诉).
+            guard let snapshot = try? await access.read(.cases, scope: command.scope, options: [:]),
+                  let rows = snapshot.value.array ?? snapshot.value["data"].array else { return .unknown }
+            outcome = rows.contains { $0["caseType"].string == "APPEAL" && $0["status"].string == "PENDING" } ? .applied : .current(changed: false)
         default:
             return .unknown
         }
