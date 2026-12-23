@@ -14,14 +14,14 @@ struct SRPetPlace: Equatable, Sendable {
     /// 手指点得到的一块，再小也有 44。
     var touch: Box
 
-    static func make(camera: DGCamera, spot: DGGround, tall: Double, body: SRPetBody) -> SRPetPlace {
+    static func make(camera: DGCamera, spot: DGGround, tall: Double, body: SRPetBody, shape: SRPetShape) -> SRPetPlace {
         let at = camera.project(spot), up = body.height * at.scale, h = tall * at.scale
         let cell = Box(x: at.x - h * cellHeight * cellAspect / 2, y: at.y - up - h * cellHeight * (1 - foot), width: h * cellHeight * cellAspect, height: h * cellHeight)
         // 跳得越高影子越小越淡。
         let left = 1 / (1 + body.height / max(1, tall) * 1.6), near = camera.project(DGGround(distance: spot.distance - 0.27 * tall * left, x: spot.x)), far = camera.project(DGGround(distance: spot.distance + 0.27 * tall * left, x: spot.x))
-        let half = 0.62 * h * left
-        let headX = at.x + body.tilt * h * 0.98, headY = at.y - up - h * 0.98 * body.scaleY
-        let w = max(44, h * 0.56), t = max(44, h)
+        let half = min(0.62, shape.half + 0.12) * h * left   // 瘦的影子也瘦
+        let top = body.place(x: 0, y: shape.tall), headX = at.x + top.x * h, headY = at.y - up - top.y * h
+        let w = max(44, h * min(0.56, shape.half * 1.1) * 2), t = max(44, h * shape.tall)   // 网页点得到的是中间左右各一半多身高
         return SRPetPlace(ground: (at.x, at.y), cell: cell, shadow: Box(x: at.x - half, y: far.y, width: half * 2, height: max(2, near.y - far.y)), shadowAlpha: 0.55 * left,
                           scaleX: body.scaleX, scaleY: body.scaleY, shear: body.tilt, head: (headX, headY), touch: Box(x: at.x - w / 2, y: at.y - up - t, width: w, height: t))
     }

@@ -120,7 +120,7 @@ struct SRFeelOverlay: View {
             let paint: Color = switch m.paint {
             case .tint: own
             case .ink: ink
-            case .back: Color(red: 0.659, green: 0.196, blue: 0.165)
+            case .back: own   // 纸的背面：自己的颜色压暗
             case .tube: Color(red: 0.435, green: 0.455, blue: 0.502)
             case .white: .white
             case .spark: Color(red: 1, green: 0.824, blue: 0.478)
@@ -133,6 +133,7 @@ struct SRFeelOverlay: View {
             case .fill(let l):
                 if stage.look == .paper { g.addFilter(.shadow(color: .black.opacity(0.4), radius: 4)) }
                 g.fill(path(l, closed: true), with: .color(paint))
+                if case .back = m.paint { c.fill(path(l, closed: true), with: .color(.black.opacity(0.34 * m.alpha))) }
             case .stroke(let l, let w): g.stroke(path(l, closed: false), with: .color(paint), style: StrokeStyle(lineWidth: w, lineCap: stage.look == .paper ? .butt : .round, lineJoin: .round))
             }
         }
