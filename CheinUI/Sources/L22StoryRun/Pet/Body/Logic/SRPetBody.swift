@@ -48,7 +48,7 @@ struct SRPetBody: Equatable, Sendable {
     mutating func hop(_ amount: Double) {
         guard amount.isFinite, !isHeld else { return }
         stretchSpeed += 2.2
-        if height < 1.2 { heightSpeed = 8 + min(4, max(0, amount)) * 1.7 }   // 已经在半空就不再往上加，连点不会飞走
+        heightSpeed = 8 + min(4, max(0, amount)) * 1.7   // 在半空再戳一下就再往上蹦，和网页一样
     }
     mutating func squash(_ amount: Double) { if amount.isFinite { stretchSpeed = min(14, max(-14, stretchSpeed + amount)) } }
     mutating func lean(_ amount: Double) { if amount.isFinite { shearSpeed += min(6, max(-6, amount)) * 2.4 } }

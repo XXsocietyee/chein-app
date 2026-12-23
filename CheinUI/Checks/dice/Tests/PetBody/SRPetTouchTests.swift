@@ -43,7 +43,6 @@ final class SRPetTouchTests: XCTestCase {
     func testEachPartReactsItsOwnWay() {
         var head = SRPetBody(), belly = SRPetBody(), foot = SRPetBody()
         head.poke(.head, u: 0, v: 0.9, right: false, times: 1); belly.poke(.belly, u: 0.2, v: 0.5, right: true, times: 1); foot.poke(.foot, u: 0, v: 0.1, right: false, times: 1)
-        for b in [0, 1, 2] { _ = b }
         head.step(0.05); belly.step(0.05); foot.step(0.05)
         XCTAssertLessThan(head.fur.v, -0.05); XCTAssertEqual(head.height, 0)
         XCTAssertLessThan(belly.fur.u, -0.05); XCTAssertGreaterThan(foot.height, 0.2)
@@ -82,6 +81,25 @@ final class SRPetTouchTests: XCTestCase {
             b.step(.random(in: 0.001...0.1, using: &random))
             for p in SRPetMesh.points(b) { XCTAssertTrue(p.x.isFinite && p.y.isFinite && abs(p.x) < 6 && abs(p.y) < 6) }
         }
+    }
+    /// 小程序出过的毛病：跳起来那一下去量身子在哪，把速度清零了，跳被吃掉。这里每一帧都量、都按、都算网，跳多高一点不能少。
+    func testJumpIsNotEatenByMeasuringOrTouching() {
+        func peak(_ start: (inout SRPetBody) -> Void) -> Double {
+            var b = SRPetBody(), top = 0.0
+            start(&b)
+            for _ in 0..<90 {
+                _ = SRPetPlace.make(camera: DGCamera(width: 390, height: 844), spot: DGGround(distance: 20, x: 0), tall: 11, body: b, shape: .of(.mashu)); _ = SRPetMesh.points(b)
+                b.press(u: 0, v: 0.5); b.stroke(u: 0, v: 0.5, du: 0.01, dv: 0); b.release()
+                b.step(1 / 60); top = max(top, b.height)
+            }
+            XCTAssertEqual(b.height, 0)
+            return top
+        }
+        func web(_ n: Double) -> Double { pow(8 + n * 1.7, 2) / 68 }
+        XCTAssertEqual(peak { $0.poke(.foot, u: 0, v: 0.1, right: false, times: 1) }, web(2), accuracy: 0.08)            // 点脚
+        XCTAssertEqual(peak { $0.poke(.belly, u: 0, v: 0.4, right: false, times: 3) }, web(3), accuracy: 0.08)          // 连点肚子
+        XCTAssertEqual(peak { $0.hop(3) }, web(3), accuracy: 0.08)                                                       // 答对、玩赢
+        XCTAssertEqual(peak { $0.squash(-4); $0.hop(2.4) }, web(2.4), accuracy: 0.08)                                    // 掷赢
     }
     func testTuftsFadeAndGo() {
         var p = SRPetPuffs(), random = DGRandom(seed: 3)

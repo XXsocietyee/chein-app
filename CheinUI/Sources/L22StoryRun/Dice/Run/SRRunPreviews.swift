@@ -8,7 +8,8 @@ private struct SRRunBench: View {
     /// 一进来就开着；不然停在故事里等人点。
     var opens = true
     @State private var game: Game?
-    @State private var isRolling = false, isHolding = false
+    @State private var isRolling = false
+    @State private var isHolding = false
     @State private var mark = SRRunMarkState.waiting
     @State private var round = 0
 
