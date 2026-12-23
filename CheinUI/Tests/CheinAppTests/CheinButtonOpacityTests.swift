@@ -18,3 +18,10 @@ import CheinDesign
     // A disabled button cannot be pressed; if the flag comes anyway it stays at the disabled look.
     #expect(CheinButton.capsuleOpacity(isEnabled: false, isPressed: true) == 0.38)
 }
+
+@Test func everyKitStyleSharesTheDisabledLook() {
+    // CheinButtonStyle keeps its own 0.82 press dim; disabled is the one shared 38 %.
+    #expect(CheinButton.capsuleOpacity(isEnabled: true, isPressed: true, pressed: 0.82) == 0.82)
+    #expect(CheinButton.capsuleOpacity(isEnabled: true, isPressed: false, pressed: 0.82) == 1)
+    #expect(CheinButton.capsuleOpacity(isEnabled: false, isPressed: false, pressed: 0.82) == CheinButton.disabledOpacity)
+}

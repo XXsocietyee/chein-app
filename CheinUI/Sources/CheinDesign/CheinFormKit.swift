@@ -1086,8 +1086,8 @@ public struct CheinSegmentedChoice<Value: Hashable>: View {
 
 // MARK: - Buttons
 
-/// Full-width capsule button (`.fk-btn`): white primary, muted secondary, destructive; disabled = grey capsule with a
-/// dim label; loading = spinner in place of the label and no second tap.
+/// Full-width capsule button (`.fk-btn`): white primary, muted secondary, destructive; disabled = the same capsule drawn
+/// at `CheinButton.disabledOpacity`; loading = spinner in place of the label and no second tap.
 public struct CheinCapsuleButton: View {
     public enum Kind: Sendable { case primary, secondary, destructive }
 
@@ -1113,7 +1113,7 @@ public struct CheinCapsuleButton: View {
 
     private var fill: Color {
         switch kind {
-        case .primary: isEnabled ? palette.primaryFill : palette.disabledFill
+        case .primary: palette.primaryFill
         case .secondary: palette.secondaryButton
         case .destructive: palette.destructive.opacity(0.16)
         }
@@ -1121,8 +1121,8 @@ public struct CheinCapsuleButton: View {
 
     private var ink: Color {
         switch kind {
-        case .primary: isEnabled ? palette.primaryText : palette.disabledText
-        case .secondary: isEnabled ? palette.textPrimary : palette.textTertiary
+        case .primary: palette.primaryText
+        case .secondary: palette.textPrimary
         case .destructive: palette.destructive
         }
     }
@@ -1150,6 +1150,8 @@ public struct CheinCapsuleButton: View {
             .frame(maxWidth: .infinity, minHeight: height)
             .background(fill, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
+            // U10: disabled keeps the enabled colours and draws the whole capsule at `CheinButton.disabledOpacity`.
+            .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
         }
         .buttonStyle(CheinCapsulePressStyle())
         .allowsHitTesting(!isLoading)

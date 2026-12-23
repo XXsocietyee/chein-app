@@ -334,6 +334,10 @@ struct PublishActivityScreen: View {
                     if index < 2 { go(index + 1) } else { submit() }
                 }
                 .opacity(ready || busy ? 1 : 0.4)
+                // Kept enabled while publishing for the full-brightness spinner: no tap (and no haptic) reaches it,
+                // and VoiceOver reads the publishing line instead of an empty title.
+                .allowsHitTesting(!busy)
+                .accessibilityLabel(Text((busy ? CheinCopy(zh: "正在发布，请稍候", en: "Publishing, please wait") : title).text(lang)))
                 if busy {
                     ProgressView()
                         .tint(CheinColor.primaryText)
