@@ -16,7 +16,7 @@ import UIKit
 
     static let waiting = "等你掷", rollingWord = "正在滚"
     private var landings: [CheckedContinuation<Void, Never>] = [], turns: [CheckedContinuation<Void, Never>] = []
-    private var run = 0, due: Int?, last: (x: Double, y: Double)?, travel = 0.0, nextShake = 40.0
+    private var run = 0, due: Int?, last: (x: Double, y: Double)?
 
     init(skin: SRDieSkin, camera: DGCamera, luck: Int = 0) { motion = SRDieMotion(skin: skin, camera: camera, luck: luck) }
 
@@ -27,7 +27,7 @@ import UIKit
     func grab() {
         guard motion.canGrab else { return }
         motion.grab()
-        last = nil; travel = 0; nextShake = 40
+        last = nil
         feel?.feel(.dieGrab, strength: 1)
         changed()
     }
@@ -36,10 +36,8 @@ import UIKit
         guard motion.mode == .held else { return }
         let dx = x - (last?.x ?? x), dy = y - (last?.y ?? y)
         last = (x, y)
-        travel += hypot(dx, dy)
-        if travel > nextShake { nextShake = travel + 46; feel?.feel(.dieShake, strength: min(1, hypot(dx, dy) / 30)) }
         motion.hold(x: x, y: y, dx: dx, dy: dy)
-        stage?.wake()
+        changed()
     }
 
     func toss(velocityX: Double, velocityY: Double) {
@@ -51,11 +49,12 @@ import UIKit
     }
 
     func settle(on face: Int, tense: Double) async {
-        if !motion.flying { toss(velocityX: 0, velocityY: 0) }
+        // 接着上次来的：刚放下就要停在那个数上，不再扔一遍。
+        if !motion.flying, motion.mode != .dropping { toss(velocityX: 0, velocityY: 0) }
         run += 1
         due = nil
         let mine = run, avoid = stage?.rival.map { [$0.onScreen] } ?? []
-        // 画面没在跑、减弱动态、正在进场扔不出去：点数是定了的，直接摆好。
+        // 画面没在跑、减弱动态、刚进场就有结果：点数是定了的，直接摆好。
         guard let stage, stage.live, !motion.reduced, motion.flying else {
             motion.place(face: face, avoid: avoid)
             changed()
@@ -102,15 +101,16 @@ import UIKit
     }
 
     func setLuck(_ count: Int, duration: Double, burn: Bool) {
-        let burning = burn && count < motion.body.luck
         motion.body.setLuck(count, duration: motion.reduced ? 0 : duration, burn: burn)
-        if burning { feel?.feel(.luckBurn, strength: 1) }
         changed()
     }
 
-    func setFace(_ text: String?) {
+    func setFace(_ text: String?) { setFace(text, duration: 0.24) }
+
+    /// 换字用几秒：平常 0.24；加成一颗接一颗飞进来时要快，不然上一个字还没长好就又换。
+    func setFace(_ text: String?, duration: Double) {
         if let text { stage?.prepare(text) }
-        motion.body.setText(text, duration: motion.reduced ? 0 : 0.24)
+        motion.body.setText(text, duration: motion.reduced ? 0 : duration)
         if motion.mode == .resting { spoken = text ?? String(motion.face) }
         changed()
     }
@@ -137,6 +137,8 @@ import UIKit
     /// falling：从上面掉下来；不然是从故事里飞进来，轻轻一放。
     func appear(falling: Bool) { motion.appear(falling: falling); changed() }
     func hide() { motion.hide(); changed() }
+    /// 拎着摇得多用力，0…1.1。
+    var charge: Double { motion.charge }
 
     /// 现在是不是轮到玩家动手：是就自己晃一下示范，五秒没动再晃。
     var inviting: Bool {
@@ -168,6 +170,7 @@ import UIKit
             case .settled(let n): feel?.feel(.dieSettle, strength: 1); spoken = String(n); release(&landings)
             case .home: spoken = Self.waiting; release(&landings)
             case .turned: release(&turns)
+            case .shaken(let v): feel?.feel(.dieShake, strength: v)
             case .slow: break
             }
             onBeat?(b)
@@ -221,6 +224,8 @@ import UIKit
     func light(_ outcome: DGDieLight) { motion.light(outcome); stage?.wake() }
     func dim() { motion.dim(); stage?.wake() }
     func setHeat(_ value: Double) { motion.heat = min(1, max(0, value)); stage?.wake() }
+    /// 被宠物推着在地上挪到 spot，用几秒；画面没在跑就直接到位。
+    func slide(to spot: DGGround, seconds: Double) { motion.slide(to: spot, seconds: stage?.live == true ? seconds : 0); stage?.wake() }
 
     func roll(to number: Int) async {
         run += 1

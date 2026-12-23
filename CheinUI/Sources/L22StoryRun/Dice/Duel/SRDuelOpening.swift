@@ -38,11 +38,11 @@ extension SRDuelDirector {
         }
         everyFrame = lay
         // 走两步，停下来舍不得，再走两步，最后一把推到你手里。
-        walk(to: path.first, speed: 24, limit: 0.7) { me in
+        walk(to: path.first, seconds: 0.35) { me in
             me.petHold(.walkr, 1)
             me.pet.lean(1)
             me.later(0.17) { me in
-                me.walk(to: path.second, speed: 24, limit: 0.8) { me in
+                me.walk(to: path.second, seconds: 0.27) { me in
                     me.petPlay(.sad, 0.26)
                     me.speak(me.input.lines.give, 1.3)
                     me.later(0.11) { me in
@@ -54,8 +54,8 @@ extension SRDuelDirector {
                             me.everyFrame = nil
                             me.paperArrived(endY)
                             me.later(0.62) { me in
-                                guard me.phase == .clue else { return }
-                                me.walk(to: me.home, speed: 14, limit: 1.2) { $0.petPlay(.sad) }
+                                guard me.phase != .done else { return }
+                                me.walk(to: me.home, seconds: 0.7) { if $0.phase != .done { $0.petPlay(.sad) } }
                             }
                         })
                     }
@@ -90,15 +90,15 @@ extension SRDuelDirector {
         }, done: { [weak self] in self?.paper = nil })
     }
 
-    /// 走到了，或者等够了，就往下走：不靠宠物那边报信，免得卡住。
-    private func walk(to spot: DGGround, speed: Double, limit: Double, _ done: @escaping (SRDuelDirector) -> Void) {
-        let goal = clear(spot), start = clock.now
-        pet.walk(to: goal, speed: speed)
-        func poll(_ me: SRDuelDirector) {
-            let away = hypot(me.pet.spot.distance - goal.distance, me.pet.spot.x - goal.x)
-            if away < 0.6 || me.clock.now - start >= limit || me.clock.rushing { done(me) } else { me.later(0.016, poll) }
+    /// 说好几秒走到，到时间就往下走：不靠宠物那边报信，免得卡住。赶路的时候后面那段从它当时站的地方接着走。
+    private func walk(to spot: DGGround, seconds: Double, _ done: @escaping (SRDuelDirector) -> Void) {
+        let goal = clear(spot), time = clock.rushing ? min(seconds, 0.04) : seconds
+        post = spot
+        petPlay(.walkf)
+        if let walker = pet as? any SRDuelPetWalker { walker.walk(to: goal, seconds: time) } else {
+            pet.walk(to: goal, speed: hypot(goal.distance - pet.spot.distance, goal.x - pet.spot.x) / time)
         }
-        later(0.016, poll)
+        later(seconds, done)
     }
 
     // MARK: 输了：纸条在你眼前晃两下，再塞回屁股底下
@@ -151,7 +151,7 @@ extension SRDuelDirector {
                 } done: { me in
                     me.flights.loose.removeAll { $0.id == id }
                     given += 1
-                    me.die.setFace(String(receipt.natural + given))
+                    me.die.setFace(String(receipt.natural + given), duration: 0.09)
                     me.setGlow(die: 1)
                     me.buzz(.bonusIn)
                     if given == points { me.later(0.26, then) }
@@ -201,7 +201,7 @@ extension SRDuelDirector {
     }
 
     func moveHandle(_ handle: Int, to value: Int) {
-        guard let now = deal, now.isReady, !isBusy else { return }
+        guard canDeal, let now = deal else { return }
         let next = SRDeal.move(handle: handle, to: value, stats: now.stats, points: now.bar.points)
         guard next != now.stats else { return }
         deal?.stats = next
@@ -209,9 +209,22 @@ extension SRDuelDirector {
         if next.luck != now.stats.luck { showLuck(next.luck, 0.17) }
     }
 
+    /// 键盘左右键、读屏上下划：拨一格。
+    func nudgeHandle(_ handle: Int, by step: Int) {
+        guard let now = deal else { return }
+        // 当成碰了一下，示范停掉，五秒重新数。
+        isTouchingBar = true
+        later(0.05) { $0.isTouchingBar = false }
+        moveHandle(handle, to: (handle == 0 ? now.stats.hp : now.stats.hp + now.stats.stamina) + step)
+    }
+
     func setOff() {
-        guard let now = deal, now.isReady else { return }
+        guard canDeal, let now = deal else { return }
         buzz(.tap)
+        // 不等服务器，按下去它就跳。
+        petPlay(.poke, 0.9)
+        pet.hop(1)
+        setOffAt = clock.now
         send(.dealt(now.stats))
     }
 }

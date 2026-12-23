@@ -445,4 +445,28 @@ struct SRPetBubble: View {
             }
     }
 }
+
+extension SRPetController {
+    /// 说好几秒走到就几秒走到：先快后慢，一路踩四下。到了还是走路的样子，接下来做什么由叫的人换。
+    /// 半路被叫去别处、被拎起来，就让给那一边。它借用 onFrame，手在它身上的那几屏别叫。
+    func walk(to spot: DGGround, seconds: Double) {
+        guard spot.x.isFinite, spot.distance.isFinite, !body.isHeld else { return }
+        guard !reduced, seconds > 0 else { put(at: spot); onArrive(); return }
+        let from = walk.spot
+        var last = from, time = 0.0, steps = 0
+        walk.jump(to: from)
+        play(.walkf, duration: nil)
+        onFrame = { [weak self] dt in
+            guard let self else { return }
+            guard self.walk.spot == last, !self.walk.isWalking, !self.body.isHeld else { self.onFrame = nil; return }
+            time += dt
+            let u = self.reduced ? 1 : min(1, time / seconds), k = 1 - pow(1 - u, 1.4)
+            last = DGGround(distance: from.distance + (spot.distance - from.distance) * k, x: from.x + (spot.x - from.x) * k)
+            self.walk.jump(to: last)
+            self.onMove(last)
+            if u * 4 > Double(steps) { steps += 1; self.squash(-1.7) }
+            if u >= 1 { self.onFrame = nil; self.onArrive() }
+        }
+    }
+}
 #endif

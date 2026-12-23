@@ -11,6 +11,8 @@ enum SRDieBeat: Equatable, Sendable {
     case landed(strength: Double)
     case home
     case turned
+    /// 拎着又晃过了一小段。
+    case shaken(strength: Double)
 }
 
 /// 现在要跑多快：不动就停表，只有里面的光在流就慢一点，真在动才跑满。
@@ -40,6 +42,9 @@ struct SRDieMotion: Sendable {
     private var hit = 0, bounces = 0, slowed = false, hurry = false
     private var lift = 0.0, fall = 0.0
     private var carry: SRDieCarry?, target = DGVec3(0, 0, 0)
+    /// 摇得多用力，0…1.1；拎起来从零算，不晃就慢慢落。
+    private(set) var charge = 0.0
+    private var travel = 0.0, nextShake = SRDieMotion.firstShake
     private var from = (position: DGVec3(0, 0, 0), rotation: SRQuat.identity), pace = 0.0, paceTime = 0.42
     private var turning: (from: SRQuat, to: SRQuat, t: Double, time: Double)?
     private var stand: SRQuat
@@ -47,6 +52,8 @@ struct SRDieMotion: Sendable {
 
     static let radius = SRDieGeometry.radius
     static let floor = SRDieGeometry.inner * SRDieGeometry.radius
+    /// 拎着走过这么多点算晃了一下：头一下早一点，后面隔得匀。
+    static let firstShake = 40.0, shakeGap = 46.0
 
     init(skin: SRDieSkin, camera: DGCamera, luck: Int = 0) {
         self.camera = camera
@@ -60,7 +67,8 @@ struct SRDieMotion: Sendable {
     var home: DGVec3 { DGVec3(0, Self.floor, -camera.distance(atScreenY: camera.line(0.93))) }
     var visible: Bool { mode != .hidden }
     var flying: Bool { mode == .looping || mode == .rolling }
-    var canGrab: Bool { mode == .idle || mode == .resting }
+    /// 落地还在弹的时候也抓得到、转得动，不让人等它停稳。
+    var canGrab: Bool { mode == .idle || mode == .resting || mode == .dropping }
     var isTurning: Bool { turning != nil }
     /// 停稳以后朝人的是几。
     var face: Int { body.face }
@@ -109,6 +117,7 @@ struct SRDieMotion: Sendable {
         mode = .held
         carry = SRDieCarry(position: position, rotation: rotation)
         target = position
+        charge = 0; travel = 0; nextShake = Self.firstShake
         quiet = 0
     }
 
@@ -116,6 +125,11 @@ struct SRDieMotion: Sendable {
         guard mode == .held else { return }
         target = SRDieHand.hold(x: x, y: y, camera: camera, distance: -home.z)
         if !reduced { carry?.push(dx: dx, dy: dy) }
+        let moved = (dx * dx + dy * dy).squareRoot()
+        guard moved.isFinite else { return }
+        travel += moved
+        charge = min(1.1, charge + moved / 620)
+        if travel > nextShake { nextShake = travel + Self.shakeGap; beats.append(.shaken(strength: min(1, moved / 30))) }
     }
 
     // MARK: 扔
@@ -269,7 +283,8 @@ struct SRDieMotion: Sendable {
         while hit < hits.count && hits[hit].time <= flight {
             let h = hits[hit]
             hit += 1
-            body.kick(0.25 + h.strength * 0.75)
+            // 头一下最响，里面的光至少亮到一半。
+            body.kick(max(bounces == 0 ? 0.5 : 0, 0.25 + h.strength * 0.75))
             beats.append(.bounce(index: bounces, strength: h.strength, wall: h.wall))
             bounces += 1
         }
@@ -277,6 +292,7 @@ struct SRDieMotion: Sendable {
 
     private mutating func stepHeld(_ dt: Double) {
         guard carry != nil else { return }
+        charge *= exp(-dt * 1.1)
         carry!.step(toward: target, dt: dt)
         position = carry!.position
         if !reduced { rotation = carry!.rotation }
@@ -296,7 +312,7 @@ struct SRDieMotion: Sendable {
                 fall *= -0.34
             } else { fall = 0; mode = .idle; nudge.reset() }
         }
-        position.y = Self.floor + lift
+        position.y = Self.floor + lift + stepTurn(dt)   // 一边弹一边转
     }
 
     private mutating func stepReturn(_ dt: Double) {
@@ -309,16 +325,18 @@ struct SRDieMotion: Sendable {
         if pace >= 1 { position = home; rotation = stand; mode = .idle; nudge.reset(); beats.append(.home) }
     }
 
+    /// 转身走一帧。转的时候角会往下戳，返回要抬高多少才不钻地。
+    private mutating func stepTurn(_ dt: Double) -> Double {
+        guard var t = turning else { return 0 }
+        t.t = min(1, t.t + dt / t.time)
+        guard t.t < 1 else { turning = nil; rotation = t.to; nudge.reset(); beats.append(.turned); return 0 }
+        turning = t
+        rotation = t.from.slerp(to: t.to, SRDieMath.ease(t.t))
+        return SRDieGeometry.drop(rotation) * Self.radius - Self.floor
+    }
+
     private mutating func stepStand(_ dt: Double, demo: Bool) {
-        if var t = turning {
-            t.t = min(1, t.t + dt / t.time)
-            rotation = t.from.slerp(to: t.to, SRDieMath.ease(t.t))
-            // 转的时候角会往下戳，抬起来一点别钻地。
-            position.y = SRDieGeometry.drop(rotation) * Self.radius
-            turning = t
-            if t.t >= 1 { turning = nil; rotation = t.to; position.y = Self.floor; nudge.reset(); beats.append(.turned) }
-            return
-        }
+        if turning != nil { position.y = Self.floor + stepTurn(dt); return }
         guard mode == .idle else { return }
         if reduced {
             // 不会动，就一直亮着，说的是同一件事。
@@ -352,6 +370,7 @@ struct SRDieRivalMotion: Sendable {
     private(set) var spot: DGGround
     private(set) var beats: [SRDieBeat] = []
     private var lift = 0.0, speed = 0.0, plan: SRDiePlan?, flight = 0.0, hit = 0, quiet = 0.0, dark = false
+    private var sliding: (from: DGGround, to: DGGround, t: Double, time: Double)?
 
     /// scale 是和玩家那颗比有多大，网页是 1.34。
     init(skin: SRDieSkin, camera: DGCamera, number: Int, spot: DGGround, scale: Double = 1.34, lit: Bool = true) {
@@ -369,8 +388,9 @@ struct SRDieRivalMotion: Sendable {
     }
 
     var rolling: Bool { plan != nil }
+    var isSliding: Bool { sliding != nil }
     var tempo: SRDieTempo {
-        if plan != nil || lift > 0 || speed > 0 || body.moving { return .lively }
+        if plan != nil || sliding != nil || lift > 0 || speed > 0 || body.moving { return .lively }
         return reduced || quiet > 20 ? .still : .shimmer
     }
 
@@ -383,6 +403,15 @@ struct SRDieRivalMotion: Sendable {
         lift = max(lift, 0.001)
         body.kick(0.35)
     }
+
+    /// 被推着在地上挪到另一处，朝向不变，挪的时候照样能蹦。推到一半再叫就从那儿接着挪；减弱动态直接到位。
+    mutating func slide(to: DGGround, seconds: Double) {
+        guard plan == nil, to.x.isFinite, to.distance.isFinite, seconds.isFinite else { return }
+        quiet = 0
+        if reduced || seconds <= 0 { sliding = nil; stand(at: to) } else { sliding = (spot, to, 0, seconds) }
+    }
+
+    private mutating func stand(at: DGGround) { spot = at; position.x = at.x; position.z = -at.distance }
 
     /// nil 是平常亮着；dimmed 是熄下去。
     mutating func light(_ outcome: DGDieLight) {
@@ -416,7 +445,7 @@ struct SRDieRivalMotion: Sendable {
         quiet = 0
         body.darken()
         body.want(.heat, 0.4, 8)
-        plan = p
+        plan = p; sliding = nil
         flight = 0; hit = 0; lift = 0; speed = 0
         if reduced { finish() }
     }
@@ -437,6 +466,12 @@ struct SRDieRivalMotion: Sendable {
     mutating func step(_ dt: Double) {
         guard dt > 0 else { return }
         quiet += dt
+        if var s = sliding {
+            s.t = min(1, s.t + dt / s.time)
+            let e = SRDieMath.ease(s.t)
+            stand(at: DGGround(distance: s.from.distance + (s.to.distance - s.from.distance) * e, x: s.from.x + (s.to.x - s.from.x) * e))
+            sliding = s.t < 1 ? s : nil
+        }
         if let p = plan {
             flight += dt
             let s = p.shown(at: flight)
