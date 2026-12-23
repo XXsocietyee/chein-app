@@ -18,6 +18,10 @@ import UIKit
     func open(words: SRPetVisit.Words = .init()) { visit.open(words: words); player.warm([.walk, .cheer, .talk, .sad, .sniff]) }
     func close() { visit.close() }
     func solved(firstTry: Bool) { visit.solved(firstTry: firstTry, now: Self.now()) }
+    /// 剧情选择写完了：等字都显出来再叫。
+    func keepCompany() { visit.keepCompany(now: Self.now()) }
+    /// 玩家又把工具拿起来了。
+    func lookUp() { visit.lookUp(now: Self.now()) }
     func missed(livesLeft: Int, hasHint: Bool) { visit.missed(livesLeft: livesLeft, hasHint: hasHint, now: Self.now()) }
     func tap() { if visit.tap(now: Self.now()) { feel?.feel(.tap, strength: 1); onHint() } }
 }
@@ -29,26 +33,32 @@ struct SRPetVisitView: View {
     var floor = 96.0
     /// 回复下面到「继续」还空着多少点；地方小，它就缩小一点。
     var room = 150.0
+    /// 答错时从哪儿露头。
+    var spot = SRPetVisitSpot.standard
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var pose = SRPetVisit.Pose()
     /// 走掉以后还要留一会儿才拆，让它缩回去。
     @State private var side: SRPetVisit.Side?
 
-    private var size: Double { pose.side == .bad || side == .bad ? 0.9 : min(0.92, max(0.5, room / 150)) }
+    private var isBad: Bool { pose.side == .bad || side == .bad }
+    /// 回复太长，上面没地方：缩到一半站在「继续」右边，话放到底下那条空里。外面看它，把「继续」往左让到离右边 98。
+    static func isLow(room: Double) -> Bool { room / 150 <= 0.7 }
+    private var isLow: Bool { !isBad && Self.isLow(room: room) }
+    private var size: Double { isBad ? spot.scale : isLow ? 0.5 : min(0.92, room / 150) }
+    private var isLeft: Bool { isBad && spot.isLeft }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ZStack(alignment: isLeft ? .bottomLeading : .bottomTrailing) {
             Color.clear.allowsHitTesting(false)
             if let side {
                 HStack(alignment: .top, spacing: -14) {
-                    if let line = pose.line {
-                        SRPetBubble(text: stage.pet.fill(line), tail: 0, underlined: pose.offersHint)
-                            .frame(maxWidth: 210, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
-                            .transition(.scale(scale: 0.94, anchor: .bottomTrailing).combined(with: .opacity))
-                    }
+                    if !isLeft { bubble }
                     SRPetPicture(player: stage.player, reduced: reduced)
                         .frame(width: 150 * size, height: 159 * size)
-                        .offset(y: -pose.hop)
+                        .scaleEffect(x: pose.flourish.scaleX * (pose.flourish.isFlipped ? -1 : 1), y: pose.flourish.scaleY, anchor: UnitPoint(x: 0.5, y: 0.96))
+                        .rotationEffect(.degrees(pose.flourish.degrees))
+                        .offset(x: pose.flourish.x, y: -pose.hop * (isLow ? 0.3 : 1))
+                    if isLeft { bubble }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { stage.tap() }
@@ -58,13 +68,36 @@ struct SRPetVisitView: View {
                 .accessibilityAddTraits(pose.offersHint ? .isButton : [])
                 .accessibilityAction { stage.tap() }
                 .accessibilityHidden(pose.line == nil)
-                .padding(.trailing, 4)
-                .padding(.bottom, side == .ok ? floor - 9 : 0)
-                .modifier(SRPetArrive(side: side, isIn: pose.isIn, reduced: reduced))
+                .padding(isLeft ? .leading : .trailing, isBad ? spot.side : 4)
+                .padding(.bottom, side == .ok ? (isLow ? floor - 56 : floor - 9 * size) : spot.bottom)
+                .modifier(SRPetArrive(side: side, isIn: pose.isIn, reduced: reduced, spot: spot, seconds: pose.arrive))
+            }
+            if isLow, let line = pose.line {
+                Text(stage.pet.fill(line)).font(.subheadline.weight(.semibold)).foregroundStyle(Color(white: 0.07)).lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.vertical, 6).padding(.horizontal, 13).background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 15, bottomLeadingRadius: 15, bottomTrailingRadius: 15, topTrailingRadius: 4))
+                    .padding(.trailing, 26).padding(.bottom, 7).transition(.opacity).allowsHitTesting(false).accessibilityHidden(true)
+            }
+            if isBad, spot.hidesBubble, pose.offersHint {
+                Button { stage.tap() } label: {
+                    Text(SRPetVisit.Words.hint).font(.footnote.weight(.medium)).underline().foregroundStyle(Color(white: 0.07))
+                        .padding(.horizontal, 14).frame(minHeight: 36).background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18))
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).padding(.leading, 112).padding(.top, 70)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
             }
         }
         .animation(reduced ? nil : .easeOut(duration: 0.25), value: pose.line)
         .task(id: stage.visit) { await follow(stage.visit) }
+    }
+
+    @ViewBuilder private var bubble: some View {
+        if let line = pose.line, !isLow, !(isBad && spot.hidesBubble) {
+            SRPetBubble(text: stage.pet.fill(line), tail: 0, underlined: pose.offersHint)
+                .frame(maxWidth: isBad ? spot.bubble : 210, alignment: isLeft ? .leading : .trailing).fixedSize(horizontal: false, vertical: true)
+                .transition(.scale(scale: 0.94, anchor: isLeft ? .bottomLeading : .bottomTrailing).combined(with: .opacity))
+        }
     }
 
     /// 只在它来的这几秒里看表。
@@ -90,11 +123,12 @@ struct SRPetVisitView: View {
 
 /// 对：从右边匀速走进来。错：从底下探出来，再缩回去。
 private struct SRPetArrive: ViewModifier {
-    let side: SRPetVisit.Side, isIn: Bool, reduced: Bool
+    let side: SRPetVisit.Side, isIn: Bool, reduced: Bool, spot: SRPetVisitSpot, seconds: Double
     func body(content: Content) -> some View {
-        if reduced { content.offset(y: side == .bad ? 46 : 0).opacity(isIn ? 1 : 0).animation(.easeInOut(duration: 0.2), value: isIn) }
-        else if side == .ok { content.offset(x: isIn ? 0 : 190).animation(.linear(duration: 0.62), value: isIn) }
-        else { content.offset(y: isIn ? 46 : 170).animation(isIn ? .timingCurve(0.2, 1.2, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.42), value: isIn) }
+        if reduced { content.offset(y: side == .bad ? spot.sink : 0).opacity(isIn ? 1 : 0).animation(.easeInOut(duration: 0.2), value: isIn) }
+        else if side == .ok { content.offset(x: isIn ? 0 : 190).animation(.linear(duration: seconds), value: isIn) }
+        else if spot.slidesIn { content.offset(x: isIn ? 0 : 260 * spot.scale).animation(isIn ? .timingCurve(0.3, 0.9, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.45), value: isIn) }
+        else { content.offset(y: isIn ? spot.sink : 170 + max(0, spot.bottom) * 1.2).animation(isIn ? .timingCurve(0.2, 1.2, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.42), value: isIn) }
     }
 }
 
