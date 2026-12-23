@@ -55,6 +55,8 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 底下从 `fadeEnd` 开始有字，到 `fadeBottom` 完全看清；没有控件时一直淡到屏幕底。
     public var fadeEnd: Double { dock > 0 ? dock + Self.clear : 0 }
     public var fadeBottom: Double { dock > 0 ? fadeEnd + Self.melt : 80 }
+    /// 看得见字的那一段：罗盘那一排下面到底下的控件上面。
+    public var seen: ClosedRange<Double> { fadeStart...max(fadeStart, height - fadeEnd) }
     /// 阅读线：顶上第一行完全看得清的地方。
     public var line: Double { fadeTop }
 

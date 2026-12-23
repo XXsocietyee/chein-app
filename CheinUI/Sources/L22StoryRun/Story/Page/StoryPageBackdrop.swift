@@ -32,7 +32,7 @@ struct StorySeals: View {
                         Text(verbatim: "城印").font(skin.fixedBody(7.5)).fontWeight(.bold).foregroundStyle(skin.ground.opacity(0.9))  // 验收放行 S17：红印上刻的字，是图案，旁白不念
                             .frame(width: 9).multilineTextAlignment(.center).lineSpacing(-1)
                     }
-                    .frame(width: 20, height: 20)
+                    .frame(width: 22, height: 22)
                     .rotationEffect(.degrees(-8))
             }
         }

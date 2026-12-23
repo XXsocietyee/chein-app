@@ -117,8 +117,8 @@ public struct StoryPageView: View {
                 if skin.look == .paper, let count = page.stopsDone, count > 0 {
                     StorySeals(count: count)
                         .modifier(StoryPageAround(raised: raised))
-                        .padding(.leading, bar.sealLeft(label: label) + 1)
-                        .padding(.top, layout.hudTop - Double(safe.top) + StoryHudLayout.sealTop + 1)
+                        .padding(.leading, bar.sealLeft(label: label))
+                        .padding(.top, layout.hudTop - Double(safe.top) + StoryHudLayout.sealTop)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .opacity(isBarAway ? 0 : 1)
                         .animation(reduced ? nil : .easeOut(duration: 0.22), value: isBarAway)
@@ -243,6 +243,7 @@ public struct StoryPageView: View {
             .onChange(of: rows.map(\.id)) { _, ids in known = Set(ids) }
             // 做没做完变了，行还是那几行：记号在哪要照新的答
             .onChange(of: doneKey) { connect(proxy, layout) }
+            .onChange(of: layout.seen) { connect(proxy, layout) }
             .onChange(of: hold?.id) { _, id in model.setPending(id) }
             .onChange(of: arrived) { _, id in if let id, id == asked { tell(id, proxy, layout) } }
             .onChange(of: reopened) { _, id in
@@ -379,6 +380,7 @@ public struct StoryPageView: View {
             guard let id = doing, told.contains(id), let stop = Self.stop(id, in: chapter) else { return [] }
             return StoryArrival.spoken(page.stop(stop).lines)
         }
+        reach.seen = layout.seen
         reach.die = { model.dieSpot == .zero ? nil : model.dieSpot }
         reach.mark = { id in
             // 写过的那句整宽留着，没有小记号

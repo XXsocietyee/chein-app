@@ -94,6 +94,8 @@ struct SRFeelOverlay: View {
     var ink = Color.primary
     /// 题面自己有颜色（圆点选择题）就用题面的。
     var tint: Color?
+    /// 上面那一排五颗画不画。只有做题时画，故事里那个位置是标题。
+    var hasStrip = true
     /// 停在某一刻，看图用。
     var freeze: (scene: SRFeelScene, time: Double)?
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -105,7 +107,7 @@ struct SRFeelOverlay: View {
                 c.scaleBy(x: k, y: k)
                 if let freeze { draw(freeze.scene.marks(at: freeze.time), stat(freeze.scene), &c); return }
                 red(now - stage.hitAt, size, k, c)
-                strip(now, &c)
+                if hasStrip { strip(now, &c) }
                 for show in stage.shows { draw(show.scene.marks(at: now - show.start), stat(show.scene), &c) }
             }
         }
