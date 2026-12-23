@@ -257,6 +257,25 @@ private func flow() -> L09EventOpsSubmit {
     #expect(!state.offersCancel)
 }
 
+@Test func eventOpsServerSentencesInEnglishOnlyWithoutChinese() {
+    #expect(L09EventOpsText.hasChinese("这个时间已有一场，请换个时间或直接修改那一场"))
+    #expect(L09EventOpsText.hasChinese("requestId 已用于不同系列配置"))
+    #expect(!L09EventOpsText.hasChinese("Capacity must be 1-10000"))
+    #expect(!L09EventOpsText.hasChinese(""))
+}
+
+@Test func eventOpsAnEarlierEventKeepsTheFormForItsOwnSend() {
+    // 查看结果 found an older stored request created: the form, never sent, may be sent with its own request.
+    var state = flow()
+    let own = state.begin()
+    state.finish(.notConfirmed)
+    let checking = state.beginCheck()
+    #expect(checking == true)
+    state.checkFoundNothing()
+    let next = state.begin()
+    #expect(next == own)
+}
+
 @Test func eventOpsSubmitKeepsTheRequestAfterANetworkFailure() {
     var state = flow()
     let first = state.begin()

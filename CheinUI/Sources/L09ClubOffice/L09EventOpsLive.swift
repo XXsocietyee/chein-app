@@ -208,6 +208,9 @@ public enum L09EventOpsCheck: Sendable, Equatable {
     case absent
     /// Create: the first request arrived (its `requestId` is taken); the list shows its series, no second create.
     case exists
+    /// Create: an older stored request for this theme (not this form's) was created; this form was never sent and
+    /// may be sent now.
+    case earlierCreated
     /// Edit or mark: read again; `changed` when the version moved on (内容已更新，请重新确认).
     case current(changed: Bool)
     /// Still no answer: nothing may be sent again.
