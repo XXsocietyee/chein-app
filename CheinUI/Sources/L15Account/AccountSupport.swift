@@ -26,6 +26,10 @@ enum AccountMetrics {
     static let personRow: CGFloat = 70
     /// `.r5-ini`: 42 pt seal initial on participant rows.
     static let initial: CGFloat = 42
+    /// `.group`: 20 pt corners (measured in the HTML: settings, about, marketing, privacy, deregister, address-list, profile-edit).
+    static let groupRadius: CGFloat = CheinRadius.card
+    /// `.sd1-gl` (登录的设备) and `.dc-gl` (我的资料副本): the glass lists, 18 pt corners.
+    static let glassListRadius: CGFloat = 18
     /// `.r5a .cell .ic`: 40 pt icon tile, 9 pt corners.
     static let tile: CGFloat = 40
     static let tileRadius: CGFloat = 9
@@ -878,6 +882,8 @@ struct AccountGroup<Content: View>: View {
     var rise: Int = 0
     /// `.group{padding:6px 0}`: the room above the first row and below the last.
     var inset: CGFloat = 6
+    /// `.group` as the HTML renders it: 20 pt corners on every page of this module (measured, 402 pt viewport).
+    var corner: CGFloat = AccountMetrics.groupRadius
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -885,9 +891,9 @@ struct AccountGroup<Content: View>: View {
             content()
         }
         .padding(.vertical, inset)
-        // `.r5a .group`: --card #231D17, 26 pt corners, 16 pt margins.
-        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        // `.r5a .group`: --card, 20 pt corners, 16 pt margins.
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .padding(.horizontal, CheinPaper.side)
         .accountRise(rise)
     }
@@ -1436,6 +1442,9 @@ struct AccountToggleRow: View {
     var requestEnable: (() -> Void)? = nil
     /// `M.tcell({ tint })`: icon well colour; nil is the neutral well.
     var tint: Color? = nil
+    /// Live switches: the write, after the binding was set. `onText` / `offText` show only once it returns true, so the
+    /// row never says 已开启 / 已关闭 before the server saved it. On false the caller restores the value and shows its error.
+    var save: (@MainActor (Bool) async -> Bool)? = nil
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1512,7 +1521,15 @@ struct AccountToggleRow: View {
         let scaled = signed / CheinSpace.side
         let motion = scaled == 0 ? CheinMotion.pop : L15Feel.spring(response: 0.36, dampingFraction: 0.78, velocity: scaled)
         withAnimation(motion) { isOn = next }
-        hub.say(next ? onText : offText, haptic: .selection)
+        guard let save else {
+            hub.say(next ? onText : offText, haptic: .selection)
+            return
+        }
+        let receipt = next ? onText : offText
+        Task { @MainActor in
+            guard await save(next) else { return }
+            hub.say(receipt, haptic: .selection)
+        }
     }
 }
 

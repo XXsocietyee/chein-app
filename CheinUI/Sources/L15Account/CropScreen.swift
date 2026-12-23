@@ -35,7 +35,8 @@ struct CropScreen: View {
     }
 
     /// Live, but nothing was picked for this crop (opened by link or after the photo was dropped).
-    private var liveMissing: Bool { L15ALive.data != nil && !hero && livePhoto == nil }
+    /// A live `from=hero` link has no cover to crop either (the cover is not part of the profile).
+    private var liveMissing: Bool { L15ALive.data != nil && livePhoto == nil }
 
     /// Drawn height of the source at 520 pt wide, keeping its own aspect.
     private var drawnHeight: CGFloat {

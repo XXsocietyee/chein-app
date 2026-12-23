@@ -130,7 +130,7 @@ struct SignedInDevicesScreen: View {
                 .padding(.bottom, AccountMetrics.tight)
                 .accessibilityAddTraits(.isHeader)
             // `.sd1-gl`: the rows fill the card, no room above the first or below the last.
-            AccountGroup(inset: 0) {
+            AccountGroup(inset: 0, corner: AccountMetrics.glassListRadius) {
                 ForEach(Array(parts.rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 {
                         Rectangle().fill(CheinPaper.line).frame(height: 1).accessibilityHidden(true)
@@ -303,7 +303,7 @@ struct SignedInDevicesScreen: View {
                 .frame(width: SignedInDevicesMetrics.phoneWidth, height: SignedInDevicesMetrics.phoneHeight)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
-            RoundedRectangle(cornerRadius: 26, style: .continuous) // AccountGroup's corners
+            RoundedRectangle(cornerRadius: AccountMetrics.glassListRadius, style: .continuous) // `.sd1-gl`, as the list
                 .fill(CheinPaper.card)
                 .frame(height: (CheinHit.minimum + SignedInDevicesMetrics.rowPad * 2) * 3)
                 .padding(.horizontal, CheinSpace.side)

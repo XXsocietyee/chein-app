@@ -158,8 +158,11 @@ struct AddressListScreen: View {
         HStack(spacing: 14) {
             Button {
                 picked = person.id
-                hub.say(selectedCopy(person.name), haptic: .selection)
-                if choosing { hub.back() }
+                // Only a caller that picks (mode=participant) receives the choice; from 设置 nothing would.
+                if choosing {
+                    hub.say(selectedCopy(person.name), haptic: .selection)
+                    hub.back()
+                }
             } label: {
                 HStack(spacing: 14) {
                     // `.r5-ini`: 42 pt seal disc with the name's first character in the serif face.

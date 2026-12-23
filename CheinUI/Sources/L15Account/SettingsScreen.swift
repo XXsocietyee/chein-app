@@ -91,11 +91,15 @@ struct SettingsScreen: View {
                         }
                         AccountSectionTitle(title: C("通知", "Notifications"), top: 28, bottom: 10)
                         AccountGroup(rise: 2) {
-                            AccountToggleRow(title: C("活动提醒", "Event reminders"), hint: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
-                            AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: CheinPaper.discGreen)
-                            AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"), tint: .orange)
-                            AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: CheinPaper.discPink)
-                            AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
+                            if L15SettingsSource.data != nil {
+                                // Live: the five switches below only changed this page's memory and said 已开启 / 已关闭
+                                // without saving. The app's notification settings (system permission and channel
+                                // notifications) are the page that really saves.
+                                AccountRow(title: C("通知设置", "Notification settings"), systemImage: "bell.fill", tint: .red, action: { hub.go(CheinLink.to("notify-settings")) })
+                                    .accessibilityIdentifier("settings.notifySettings")
+                            } else {
+                                sampleNotificationRows
+                            }
                         }
                         AccountFoot(text: C("系统通知权限可在 iPhone 设置中修改", "System permission is managed in iPhone Settings"))
                         AccountSectionTitle(title: C("通用", "General"), top: 28, bottom: 10)
@@ -210,6 +214,15 @@ struct SettingsScreen: View {
             howto()
         }
         .animation(CheinMotion.push, value: phase)
+    }
+
+    /// The HTML's five notification switches: preview and review host only (they save nowhere).
+    @ViewBuilder private var sampleNotificationRows: some View {
+        AccountToggleRow(title: C("活动提醒", "Event reminders"), hint: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
+        AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: CheinPaper.discGreen)
+        AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"), tint: .orange)
+        AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: CheinPaper.discPink)
+        AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
     }
 
     @ViewBuilder private var firstRow: some View {

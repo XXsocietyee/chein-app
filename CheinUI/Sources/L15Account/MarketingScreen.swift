@@ -149,12 +149,15 @@ struct MarketingScreen: View {
 
     private func toggle(_ title: CheinCopy, key: String, name: CheinCopy, coupon: Bool) -> some View {
         let binding: Binding<Bool>
+        var save: (@MainActor (Bool) async -> Bool)?
         if liveRows != nil {
             let merchantID = String(key.dropLast(coupon ? "-coupon".count : "-event".count))
+            // The switch follows the server's rows; the receipt waits for the write (`AccountToggleRow.save`).
             binding = Binding(
                 get: { liveValue(merchantID, coupon: coupon) },
-                set: { write(merchantID, coupon: coupon, on: $0, name: name) }
+                set: { _ in }
             )
+            save = { on in await write(merchantID, coupon: coupon, on: on) }
         } else {
             binding = Binding(
                 get: { hub.marketing[key] ?? false },
@@ -163,7 +166,7 @@ struct MarketingScreen: View {
         }
         let onText = merchantReceipt(name, coupon: coupon, on: true)
         let offText = merchantReceipt(name, coupon: coupon, on: false)
-        return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText)
+        return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText, save: save)
     }
 }
 
@@ -207,27 +210,28 @@ extension MarketingScreen {
     }
 
     /// The switch moves only once the server confirms; a failure restores it and shows the 未更新 banner.
-    fileprivate func write(_ merchantID: String, coupon: Bool, on: Bool, name: CheinCopy) {
-        guard let data = L15SettingsSource.data, writing == nil else { return }
+    /// True when the server saved the change (the row then shows its receipt).
+    @MainActor fileprivate func write(_ merchantID: String, coupon: Bool, on: Bool) async -> Bool {
+        guard let data = L15SettingsSource.data, writing == nil else { return false }
         guard let row = liveRows?.first(where: { $0.id == merchantID }), row.editable else {
             hub.say(C("上一次修改还在确认中，请稍后再试", "Your last change is still being confirmed. Try again shortly"), haptic: .warning)
-            return
+            return false
         }
         writing = merchantID
         hub.pulse(.selection)
-        Task { @MainActor in
-            let result: L15SettingsMarketingWrite = await data.settingsSetMarketing(merchantID: merchantID, coupon: coupon, on: on)
-            writing = nil
-            switch result {
-            case .saved(let rows):
-                withAnimation(CheinMotion.pop) {
-                    liveRows = rows
-                    phase = rows.isEmpty ? "empty" : "normal"
-                }
-            case .failed:
-                withAnimation(CheinMotion.pop) { phase = "failed" }
-                hub.pulse(.warning)
+        let result: L15SettingsMarketingWrite = await data.settingsSetMarketing(merchantID: merchantID, coupon: coupon, on: on)
+        writing = nil
+        switch result {
+        case .saved(let rows):
+            withAnimation(CheinMotion.pop) {
+                liveRows = rows
+                phase = rows.isEmpty ? "empty" : "normal"
             }
+            return true
+        case .failed:
+            withAnimation(CheinMotion.pop) { phase = "failed" }
+            hub.pulse(.warning)
+            return false
         }
     }
 }
