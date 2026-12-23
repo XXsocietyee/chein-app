@@ -234,10 +234,10 @@ final class QZStoryModel {
         let before = desk?.isWaiting ?? false
         let events = change { $0.sync(phase: phase, question: question, refusals: refusals) }
         if before, let desk, !desk.isWaiting { hint = "" } // 上一段的提示不带到下一段
-        if before, let desk, !desk.isWaiting, let text = desk.record.said.last?.text { warm(phase, question, desk, text) }
+        if before, let desk, !desk.isWaiting, let text = desk.record.said.last?.text { warm(question, desk, text) }
         return events
     }
-    private func warm(_ phase: QZSession.Phase, _ question: QZQuestion, _ desk: QZStoryDesk, _ text: String) {
+    private func warm(_ question: QZQuestion, _ desk: QZStoryDesk, _ text: String) {
         guard case let .story(step) = question.body, step != desk.board.scene, !step.options.isEmpty else { return }
         let layout = desk.layout, scale = desk.board.sizes.scale, look = desk.look, wide = width
         Task.detached(priority: .userInitiated) { QZStoryArt.warm(step, after: text, layout: layout, scale: scale, look: look, width: wide) }

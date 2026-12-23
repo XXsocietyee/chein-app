@@ -231,7 +231,7 @@ public struct QZStoryDesk: Equatable, Sendable {
     public var voices: [Voice] {
         let moving = board.stage == .turn || board.stage == .finish
         guard !moving else { return [] }
-        return (tail?.runs ?? board.runs).enumerated().compactMap { n, r in
+        return (tail?.runs ?? board.runs).enumerated().compactMap { n, r -> Voice? in
             guard case let .option(i) = r.kind else {
                 let name = switch r.kind { case .previous: "你写的："; case .hint: "提示："; default: "" }
                 return r.gone < 0.999 && !r.text.isEmpty ? Voice(id: "\(board.scene.id)·字\(n)", option: nil, label: name + r.text, value: "", frame: QZRect(x: r.x, y: r.y, width: layout.inner, height: r.height), isButton: false) : nil
