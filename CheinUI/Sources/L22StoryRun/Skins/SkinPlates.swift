@@ -7,13 +7,15 @@ import SRSkins
 struct SkinPlates: Sendable {
     /// 云两张远近各一；星云、雾、纸各一张。
     var images: [CGImage]
+    /// 纸比屏幕四边各多出这些，手机倾斜时露不出边。
+    static let margin = 10.0
 
     /// 尺寸是点。云、星云、雾本来就糊，一点一像素够了；纸要看得见纤维，画两倍。
     static func draw(_ skin: Skin, width: Double, height: Double) -> SkinPlates {
         var plates: [CGImage?] = []
         switch skin.look {
         case .stardust: plates = [nebula(skin, width, height)]
-        case .paper: if let sheet = skin.sheet { plates = [paper(skin, sheet, width, height)] }
+        case .paper: if let sheet = skin.sheet { plates = [paper(skin, sheet, width + margin * 2, height + margin * 2)] }
         case .survival:
             if let cloud = SkinScene.weather(skin)?.cloud { plates = [clouds(cloud, 1, 11, width, height), clouds(cloud, 0.8, 23, width, height)] }
             if SkinScene.weather(skin)?.hasHaze == true { plates = [haze(width, height)] }
@@ -61,10 +63,10 @@ struct SkinPlates: Sendable {
         let area = w * h / (390 * 844), long = sheet.length.upperBound > 90
         return canvas(w, h, scale: 2) { c, dice in
             fill(c, skin.ground, CGRect(x: 0, y: 0, width: w, height: h))
-            // 纸浆厚薄不匀
-            for _ in 0..<Int(16 + sheet.cloud * 220) {
-                let x = dice() * w, y = dice() * h, r = 40 + dice() * 150, d = (dice() - 0.5) * sheet.cloud * 2.2
-                disc(c, x, y, r, RGBA(d > 0 ? 0xFFFFFF : 0x281C10), abs(d))
+            // 纸浆厚薄不匀：大中小三层，一层亮一层暗
+            for (cell, part) in [(150.0, 1.0), (52, 0.6), (18, 0.35)] {
+                blotch(c, w, h, cell, sheet.cloud * part, 255, dice)
+                blotch(c, w, h, cell, sheet.cloud * part * (skin.isLight ? 0.8 : 1.2), 0, dice)
             }
             for _ in 0..<Int(Double(sheet.count) * area) {
                 let x = dice() * w, y = dice() * h, l = sheet.length.lowerBound + pow(dice(), 1.6) * (sheet.length.upperBound - sheet.length.lowerBound)
@@ -101,17 +103,57 @@ struct SkinPlates: Sendable {
                 }
                 c.fillPath()
             }
-            // 纸面的细齿
-            for _ in 0..<Int(9000 * area) {
-                let up = dice() < 0.5
-                fill(c, RGBA(up ? 0xFFFFFF : 0, sheet.grain / 255 * dice()), CGRect(x: dice() * w, y: dice() * h, width: 1, height: 1))
-            }
+            tooth(c, Int(w), Int(h), sheet.grain, dice)
             if sheet.isRuled {
                 for (inset, line, alpha) in [(24.0, 1.3, 0.5), (28.0, 0.6, 0.38)] {
                     for x in [inset, w - inset] { fill(c, RGBA(0xB22E24, alpha), CGRect(x: x - line / 2, y: 0, width: line, height: h)) }
                 }
             }
         } seed: { 11 }
+    }
+
+    /// 一小张随机的浓淡放大铺满，放大时自己就化开了。
+    private static func blotch(_ c: CGContext, _ w: Double, _ h: Double, _ cell: Double, _ alpha: Double, _ gray: UInt8, _ dice: () -> Double) {
+        let columns = max(2, Int((w / cell).rounded(.up))), rows = max(2, Int((h / cell).rounded(.up)))
+        var pixels = [UInt8](repeating: 0, count: columns * rows * 4)
+        for i in 0..<columns * rows {
+            let a = UInt8(dice() * 255)
+            // 颜色先乘过透明度
+            pixels[i * 4] = gray == 0 ? 0 : a; pixels[i * 4 + 1] = pixels[i * 4]; pixels[i * 4 + 2] = pixels[i * 4]; pixels[i * 4 + 3] = a
+        }
+        guard let data = CGDataProvider(data: Data(pixels) as CFData),
+              let small = CGImage(width: columns, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: columns * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return }
+        c.saveGState()
+        c.setAlpha(alpha); c.interpolationQuality = .high
+        c.draw(small, in: CGRect(x: 0, y: 0, width: w, height: h))
+        c.restoreGState()
+    }
+
+    /// 纸面的细齿：高低不平的一层，左上来光，压在画好的纸上。按点算高低，按像素上色。
+    private static func tooth(_ c: CGContext, _ w: Int, _ h: Int, _ grain: Double, _ dice: () -> Double) {
+        guard let base = c.data, w > 2, h > 2 else { return }
+        var high = [Float](repeating: 0, count: w * h), shade = high
+        for i in high.indices { high[i] = Float(dice()) }
+        for y in 1..<h - 1 { for x in 1..<w - 1 {
+            let i = y * w + x
+            high[i] = (high[i] * 2 + high[i - 1] + high[i + 1] + high[i - w] + high[i + w]) / 6
+        } }
+        let g = Float(grain)
+        for y in 1..<h - 1 { for x in 1..<w - 1 {
+            let i = y * w + x
+            shade[i] = (high[i - w - 1] - high[i + w + 1]) * g * 4 + (Float(dice()) - 0.5) * g
+        } }
+        let scale = c.width / w, row = c.bytesPerRow, pixels = base.assumingMemoryBound(to: UInt8.self), step = 1 / Float(scale)
+        for py in 0..<min(c.height, (h - 1) * scale) {
+            let v = Float(py) * step, y = Int(v), fy = v - Float(y)
+            for px in 0..<min(c.width, (w - 1) * scale) {
+                let u = Float(px) * step, x = Int(u), fx = u - Float(x), i = y * w + x
+                let top = shade[i] + (shade[i + 1] - shade[i]) * fx, low = shade[i + w] + (shade[i + w + 1] - shade[i + w]) * fx
+                let add = top + (low - top) * fy, at = py * row + px * 4
+                for k in 0..<3 { pixels[at + k] = UInt8(max(0, min(255, Float(pixels[at + k]) + add + 0.5))) }
+            }
+        }
     }
 
     // MARK: 画法

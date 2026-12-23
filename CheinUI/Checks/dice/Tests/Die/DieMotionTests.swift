@@ -162,6 +162,132 @@ final class DieMotionTests: XCTestCase {
         }
     }
 
+    // MARK: 落地还在弹的时候
+
+    /// 掉下来的每一刻都抓得到，抓的那一下不跳。
+    func testGrabsWhileStillBouncing() {
+        for k in stride(from: 0, to: 200, by: 5) {
+            var m = fresh()
+            m.appear(falling: true)
+            for _ in 0..<k { m.step(frame) }
+            XCTAssertTrue(m.canGrab)
+            m.grab()
+            XCTAssertEqual(m.mode, .held, "第 \(k) 格")
+            let y = m.position.y
+            m.step(frame)
+            XCTAssertEqual(m.position.y, y, accuracy: 0.02)
+        }
+        var m = fresh()
+        m.appear(falling: true)
+        _ = run(&m, 0.2)
+        m.toss(velocityX: 0, velocityY: -1, seed: 4)   // 不拎，直接掷也行
+        XCTAssertEqual(m.mode, .looping)
+        m.comeBack()
+        XCTAssertFalse(m.canGrab, "飞回手里的路上不行")
+    }
+
+    /// 从故事里放下，弹着就转到第三面。高度是网页 die.js 每秒 120 步跑出来的，见 vectors/Die.json 第一段。
+    func testTurnsWhileStillBouncing() {
+        var m = fresh(390, 844, luck: 3), beats: [SRDieBeat] = []
+        m.inviting = false
+        m.appear(falling: false)
+        let web: [Int: Double] = [16: 2.388892, 32: 2.11731, 48: 1.89835, 64: 1.63101, 80: 1.629042]
+        for k in 1...130 {
+            if k == 11 { m.turn(toLuck: 3, duration: 0.46); XCTAssertTrue(m.isTurning, "不能丢") }
+            m.step(frame)
+            beats += m.drainBeats()
+            XCTAssertGreaterThan(m.position.y - SRDieGeometry.drop(m.rotation) * SRDieMotion.radius, -1e-6, "第 \(k) 格钻地")
+            if let y = web[k] { XCTAssertEqual(m.position.y, y, accuracy: 2e-4, "第 \(k) 格") }
+        }
+        XCTAssertEqual(beats.filter { $0 == .turned }.count, 1)
+        XCTAssertEqual(m.mode, .idle)
+        XCTAssertEqual(m.position, m.home)
+        XCTAssertLessThan(m.rotation.angle(to: SRDieGeometry.rest(face: 3, azimuth: 0)), 1e-6)
+        // 转到一半抓走：转身算完了，等着它的人不会被挂住。
+        var n = fresh(luck: 2)
+        n.appear(falling: false)
+        n.step(frame)
+        n.turn(toLuck: 2, duration: 0.46)
+        n.step(frame)
+        n.grab()
+        XCTAssertFalse(n.isTurning)
+        XCTAssertTrue(n.drainBeats().contains(.turned))
+        XCTAssertEqual(n.mode, .held)
+    }
+
+    /// 拎着晃：头一下 40 点，以后每 46 点报一次；摇得越凶 charge 越大，不晃就落。
+    func testShakesEvery46Points() {
+        var m = idle(), at: [Int] = []
+        m.grab()
+        _ = m.drainBeats()
+        for d in 1...300 {
+            m.hold(x: 190, y: 500, dx: 1, dy: 0)
+            if m.drainBeats().contains(where: { if case .shaken = $0 { true } else { false } }) { at.append(d) }
+        }
+        XCTAssertEqual(at, [41, 88, 135, 182, 229, 276])
+        XCTAssertEqual(m.charge, 300 / 620.0, accuracy: 1e-9)
+        _ = run(&m, 1)
+        XCTAssertEqual(m.charge, 300 / 620.0 * exp(-1.1), accuracy: 0.01)
+        m.hold(x: 190, y: 500, dx: .nan, dy: 0)
+        XCTAssertTrue(m.charge.isFinite)
+        m.comeBack()
+        _ = run(&m, 1)
+        m.grab()
+        XCTAssertEqual(m.charge, 0, "重新拎起来从零算")
+    }
+
+    /// 九十毫秒换一个字：下一颗到之前上一个字已经长好。
+    func testFastFaceIsDoneInTime() {
+        var b = SRDieBody(skin: .make(look: .stardust, palette: .standard))
+        b.setText("12", duration: 0.09)
+        for _ in 0..<10 { b.tick(frame) }
+        XCTAssertNotNil(b.oldText)
+        func mix(_ b: SRDieBody) -> Float { b.uniform(position: DGVec3(0, 1.6, -13), rotation: .identity, scale: 2.05, camera: DGCamera(width: 393, height: 852)) { Int($0) ?? 0 }.text.y }
+        XCTAssertLessThan(mix(b), 1)
+        b.tick(frame)
+        XCTAssertEqual(mix(b), 1)
+        var slow = SRDieBody(skin: .make(look: .stardust, palette: .standard))
+        slow.setText("12", duration: 0.24)
+        for _ in 0..<11 { slow.tick(frame) }
+        XCTAssertLessThan(mix(slow), 0.5)
+    }
+
+    /// 它那颗被推着挪：先慢后快再慢，正好到，脚不离地，路上还能蹦；减弱动态直接到。
+    func testRivalSlides() {
+        let cam = DGCamera(width: 390, height: 844), start = DGGround(distance: 34, x: 5), goal = DGGround(distance: 26, x: 3)
+        var r = SRDieRivalMotion(skin: .make(look: .paper, palette: .red), camera: cam, number: 22, spot: start)
+        let floor = r.position.y, facing = r.rotation
+        r.slide(to: goal, seconds: 0.5)
+        XCTAssertTrue(r.isSliding)
+        XCTAssertEqual(r.tempo, .lively)
+        var last = r.position.z, half = 0.0
+        for k in 1...60 {
+            r.step(frame)
+            XCTAssertGreaterThanOrEqual(r.position.z, last - 1e-9)
+            last = r.position.z
+            if k == 30 { half = r.spot.distance }
+        }
+        r.step(frame)
+        XCTAssertEqual(half, 30, accuracy: 0.05)
+        XCTAssertFalse(r.isSliding)
+        XCTAssertEqual(r.spot, goal)
+        XCTAssertEqual(r.position, DGVec3(3, floor, -26))
+        XCTAssertEqual(r.rotation, facing)
+        r.slide(to: start, seconds: 0.5)
+        r.hop(9)
+        for _ in 0..<12 { r.step(frame) }
+        XCTAssertGreaterThan(r.position.y, floor)
+        XCTAssertLessThan(r.position.z, -26)
+        r.slide(to: goal, seconds: 0)
+        XCTAssertEqual(r.spot, goal)
+        r.reduced = true
+        r.slide(to: start, seconds: 0.5)
+        XCTAssertFalse(r.isSliding)
+        XCTAssertEqual(r.spot, start)
+        r.slide(to: DGGround(distance: .nan, x: 0), seconds: 0.5)
+        XCTAssertEqual(r.spot, start)
+    }
+
     func testStopsTheClockWhenNothingMoves() {
         var m = idle()
         m.place(face: 5, avoid: [])

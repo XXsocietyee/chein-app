@@ -8,15 +8,16 @@ import SwiftUI
 public struct QZImageView: View {
     public static let petCue: QZPetCue = QZImagePet.cue
     /// 答错时宠物站哪：图底下空多少就露多少。
-    @MainActor public static func petSpot(_ question: QZQuestion, _ context: QZContext) -> QZPetSpot {
+    @MainActor public static func petSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> QZPetSpot {
         guard case let .image(items) = question.body else { return QZPetSpot() }
-        return QZImagePet.petSpot(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context))
+        return QZImagePet.petSpot(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context), screen: height)
     }
 
     private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
     @State private var model = QZImageModel()
     @State private var hasEnded = false
     @GestureState private var isPressing = false
+    @Environment(\.qzQuestionReady) private var ready
     @Environment(\.displayScale) private var displayScale
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
@@ -45,7 +46,12 @@ public struct QZImageView: View {
         .onAppear(perform: open)
         .onChange(of: phase) { sync() }
         .onChange(of: context.refusals) { sync() }
-        .onChange(of: model.isReady) { sync() }
+        .onChange(of: model.isReady) { sync(); if model.isReady { ready?() } }
+        .task {
+            // 图还在下也算准备好：等满 2.5 秒就先摆占位，点得动、能重试，不能当成坏了
+            try? await Task.sleep(for: .seconds(2.6))
+            if !Task.isCancelled, isDownloading { ready?() }
+        }
         .onChange(of: isPressing) { _, on in
             // 手势被系统收走时没有 onEnded：当作没画
             if !on, model.isTouching { send(model.up(cancelled: true)) }
@@ -57,6 +63,10 @@ public struct QZImageView: View {
         sync()
         // 打开就已经做完了，没有收尾可演
         if phase.isOver, !hasEnded { hasEnded = true; onEvent(.settled) }
+    }
+    private var isDownloading: Bool {
+        guard case let .image(items) = question.body else { return false }
+        return items.contains { if case .waiting = QZImageShelf.now($0) { true } else { false } }
     }
     private func sync() { send(model.sync(phase: phase, refusals: context.refusals)) }
     private func send(_ events: [QZEvent]) { for event in events { onEvent(event) } }
@@ -211,7 +221,7 @@ public struct QZImageKeepsake: View {
         if case .waiting = picture { picture = await QZImageShelf.load(item) }
         guard !Task.isCancelled else { return }
         let still = QZImageStill(traced, context: context), ratio = still.loop.halfWidth / still.loop.halfHeight
-        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], side: 1100), let sheet = QZImageSheet.picture(still.field), !Task.isCancelled else { return }
+        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], blank: QZImageScene.blank(context.skin), side: 1100), let sheet = QZImageSheet.picture(still.field), !Task.isCancelled else { return }
         art = QZImageStillArt(still: still, atlas: atlas, sheet: sheet)
     }
 }

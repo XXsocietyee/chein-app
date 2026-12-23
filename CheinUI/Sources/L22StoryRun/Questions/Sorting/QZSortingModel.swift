@@ -27,9 +27,7 @@ final class QZSortingModel {
     @ObservationIgnored private let items: [QZItem]
     @ObservationIgnored private var traces: [[Double]] = []
     @ObservationIgnored private var last: Date?
-    @ObservationIgnored private var down = false
-    @ObservationIgnored private var start = CGPoint.zero
-    @ObservationIgnored private var far = 0.0
+    @ObservationIgnored private var hand = QZSortingHand()
     @ObservationIgnored private var wasDragging = false
     @ObservationIgnored private var askedAt: Double?
     @ObservationIgnored private var pendingFit: QZContext?
@@ -43,7 +41,8 @@ final class QZSortingModel {
         let done = Self.confirmed(question)
         board = QZSortingBoard(bins: bins, items: items, confirmed: done, rounds: question.rounds, context: context.sortingDesk, measure: QZSortingFace.measure(context.look))
         traces = [[Double]](repeating: [], count: max(1, bins.count - 1))
-        if phase.isOver { isDone = true; ending = QZSortingMemory.picture(question, done, context) }
+        if phase.isOver { isDone = true }
+        if case .right = phase { ending = QZSortingMemory.picture(question, done, context) }
     }
 
     private static func confirmed(_ q: QZQuestion) -> [String: String] { if case let .placement(map)? = q.confirmed { map } else { [:] } }
@@ -79,7 +78,6 @@ final class QZSortingModel {
             board.receive(verdict)
         case .unsent:
             isUnsent = true; board.setUnsent(true)
-            say(QZSortingVoice.unsent)
         case .sending: resume()
         case .playing:
             guard was == .sending || was == .unsent else { return }
@@ -87,7 +85,11 @@ final class QZSortingModel {
             if question.rounds > before.rounds || question.confirmed != before.confirmed {
                 accept(QZVerdict(.step))
             } else { letGo() }
-        case .entering, .ended: break
+        case let .ended(verdict):
+            // 没做对就结束：照答错演，拽住以后停住
+            resume()
+            if board.isWaiting { board.receive(verdict) } else { board.end() }
+        case .entering: break
         }
     }
 
@@ -113,7 +115,7 @@ final class QZSortingModel {
         guard let next = pendingFit else { return }
         if isDone {
             pendingFit = nil; context = next
-            ending = QZSortingMemory.picture(question, Self.confirmed(question), next)
+            if case .right = phase { ending = QZSortingMemory.picture(question, Self.confirmed(question), next) }
             return
         }
         guard board.stage == .draw || board.stage == .pull, !board.isDragging, !board.isWaiting, ending == nil else { return }
@@ -131,31 +133,19 @@ final class QZSortingModel {
 
     // MARK: 手
 
+    var stroke: Int { hand.stroke }
+
     func touch(_ from: CGPoint, _ now: CGPoint) {
-        if !down {
-            down = true; start = from; far = 0
-            guard phase.canTouch || phase == .sending else { return }
-            // 回执到了、还在演的时候不收手
-            guard askedAt == nil || board.isWaiting else { return }
-            if board.stage == .draw || board.stage == .pull { announceTouch() }
-            board.down(x: Double(from.x), y: Double(from.y))
-        }
-        far = max(far, Double(hypot(now.x - start.x, now.y - start.y)))
-        board.move(x: Double(now.x), y: Double(now.y))
+        // 回执到了、还在演的时候不收手
+        let isOpen = (phase.canTouch || phase == .sending) && (askedAt == nil || board.isWaiting)
+        if hand.touch(from: (Double(from.x), Double(from.y)), now: (Double(now.x), Double(now.y)), isOpen: isOpen, board: &board) { announceTouch() }
         drain()
     }
 
-    func release(cancelled: Bool = false) {
-        guard down else { return }
-        down = false
-        let before = board.rows.map(\.side), ready = board.stage == .pull && !board.isWaiting && board.isDragging
-        board.up(cancelled: cancelled)
-        // 一行字不到 44 点高：点在字的上下边上也算点到它
-        if !cancelled, ready, far < 7, board.rows.map(\.side) == before, let i = nearest(Double(start.y)) { board.flip(i) }
+    /// `stroke`：晚到的「抬起」只收它自己那一笔。
+    func release(cancelled: Bool = false, stroke: Int? = nil) {
+        hand.lift(cancelled: cancelled, stroke: stroke, board: &board)
         drain()
-    }
-    private func nearest(_ y: Double) -> Int? {
-        board.rows.firstIndex { abs(y - ($0.top + $0.bottom) / 2) <= max(22, ($0.bottom - $0.top) / 2 + 8) }
     }
 
     /// 答错以后玩家又动手了。
@@ -180,9 +170,11 @@ final class QZSortingModel {
     // MARK: 每一帧
 
     func tick(_ now: Date) {
-        let dt = last.map { min(0.05, max(0.001, now.timeIntervalSince($0))) } ?? 1.0 / 60
+        let slices = QZSortingPace.slices(last.map { now.timeIntervalSince($0) } ?? 1.0 / 60)
         last = now
-        guard !isDone else { return }
+        for dt in slices where !isDone { advance(dt) }
+    }
+    private func advance(_ dt: Double) {
         time += dt
         refit()
         if ending != nil {
@@ -211,26 +203,25 @@ final class QZSortingModel {
             case .passed: send(.feel(.snap))
             case let .submit(payload):
                 askedAt = time
-                say(QZSortingVoice.waiting)
                 send(.submit(payload))
             case .stuck:
                 askedAt = nil
                 send(.feel(.wrong))
                 var held: String?
-                if case let .wrong(verdict) = phase, let id = verdict.wrongIDs?.first { held = items.first { $0.id == id }?.text }
-                say(QZSortingVoice.wrong(held))
+                let named: [String]? = switch phase { case let .wrong(v), let .ended(v): v.wrongIDs; default: nil }
+                if let id = named?.first { held = items.first { $0.id == id }?.text }
+                follow(QZSortingVoice.wrong(held))
             case .parted:
                 askedAt = nil
                 if traces.indices.contains(board.round) { traces[board.round] = QZSortingStrips.trace(board.path, top: board.layout.top, bottom: board.layout.bottom) }
                 send(.feel(.right))
-                say(QZSortingVoice.right(isLast: phase.isOver))
             case .nextRound:
                 // 服务器说全对了，后面就没有要划的了
                 if phase.isOver { close(shown); break }
                 if !context.reduced { leaving = shown; leftAt = time }
                 dot = 0
-                say(QZSortingVoice.task(bins, board.round))
-            case .settled: close(shown)
+                follow(QZSortingVoice.task(bins, board.round))
+            case .settled: if board.stage == .over { finish() } else { close(shown) }
             }
         }
         if board.isDragging != wasDragging { wasDragging = board.isDragging; send(.dragging(wasDragging)) }
@@ -258,4 +249,11 @@ final class QZSortingModel {
     }
 
     private func say(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+    /// 「交上去了」「对了。」「不对。」「没送到」归外壳念；这一句排在它后面，不打断。
+    private func follow(_ text: String) {
+        guard !text.isEmpty else { return }
+        var line = AttributedString(text)
+        line.accessibilitySpeechAnnouncementPriority = .low
+        AccessibilityNotification.Announcement(line).post()
+    }
 }

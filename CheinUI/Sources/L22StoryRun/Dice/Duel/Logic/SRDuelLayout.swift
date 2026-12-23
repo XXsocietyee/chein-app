@@ -41,6 +41,39 @@ enum SRDuelLayout {
         return DGGround(distance: d, x: min(home.x, (rival.x - rival.radius - 120 - camera.width / 2) * d / camera.focal))
     }
 
+    /// 宠物挪到一处，网页是越远越快地贴过去；换成走路要的速度。
+    static func pace(_ quick: Double, distance: Double) -> Double { quick * (1 + max(0, distance)) }
+
+    /// 结尾输了，它把自己那颗推到你那颗旁边：能推多近推多近，两颗在屏幕上不压着。没地方推就是 nil。
+    /// rivalRadius、dieRadius 是场景单位；isRight 是它那颗在它右手边，推的时候也往那边偏一点，绕开宠物。
+    static func pushed(rival: DGGround, rivalRadius: Double, isRight: Bool, die: DGGround, dieRadius: Double, camera: DGCamera) -> DGGround? {
+        func seen(_ spot: DGGround, _ radius: Double) -> (x: Double, y: Double, radius: Double) {
+            let h = SRDieGeometry.inner * radius, p = camera.project(spot, height: h)
+            let far = max(0.5, spot.distance - camera.push), drop = h - DGCamera.eye, side = spot.x - camera.pan
+            return (p.x, p.y, radius * camera.focal / (far * far + drop * drop + side * side).squareRoot())
+        }
+        let mine = seen(die, dieRadius), room = mine.radius + seen(rival, rivalRadius).radius * 1.25
+        var u = 0.5
+        while u > 0.02 {
+            let spot = DGGround(distance: rival.distance + (die.distance - rival.distance) * u, x: rival.x + (die.x - rival.x) * u + (isRight ? 2.4 : -2.4) * u)
+            let p = seen(spot, rivalRadius)
+            if hypot(p.x - mine.x, p.y - mine.y) > room { return spot }
+            u -= 0.04
+        }
+        return nil
+    }
+    /// 推这一下要几秒。
+    static let pushTime = 1 / 2.1
+
+    /// 拎着的时候，摇得越凶里面越亮。
+    static func heldHeat(charge: Double) -> Double { 0.14 + 0.7 * clamp(charge, 0, 1) }
+
+    /// 等你决定的时候它一步一步过来：第 n 次（从 0 数）之前等多久、走到五步里的第几步。
+    static func creepBeat(_ n: Int) -> (wait: Double, step: Int) { (n >= 5 ? 1.5 : 0.7, min(5, n + 1)) }
+
+    /// 按下「出发」它跳一下，至少等这么久再退下；等服务器用掉的算在里面。
+    static func farewell(since pressed: Double?, now: Double) -> Double { max(0, 0.26 - (pressed.map { now - $0 } ?? 0)) }
+
     /// 飞过去的路上多大：中间鼓一点，到头缩成 end。
     static func flightScale(_ u: Double, end: Double) -> Double { 1 + sin(u * .pi) * 0.22 - (1 - end) * u * u * u }
 
@@ -154,13 +187,15 @@ enum SRDuelLead {
         let v = zip(a.value, b.value).map { $0 + ($1 - $0) * k }
         return (v[0], v[1], v[2], v[3], v[4])
     }
-    /// cubic-bezier(.16, 1, .3, 1)
-    static func curve(_ x: Double) -> Double {
+    /// 用掉的加成弹回原处。
+    static func back(_ x: Double) -> Double { curve(x, 0.2, 0.8, 0.3, 1) }
+    /// cubic-bezier；不给数就是大字用的那条。
+    static func curve(_ x: Double, _ x1: Double = 0.16, _ y1: Double = 1, _ x2: Double = 0.3, _ y2: Double = 1) -> Double {
         guard x > 0 else { return 0 }
         guard x < 1 else { return 1 }
         func axis(_ s: Double, _ p: Double, _ q: Double) -> Double { let r = 1 - s; return 3 * r * r * s * p + 3 * r * s * s * q + s * s * s }
         var low = 0.0, high = 1.0
-        for _ in 0..<30 { let m = (low + high) / 2; if axis(m, 0.16, 0.3) < x { low = m } else { high = m } }
-        return axis((low + high) / 2, 1, 1)
+        for _ in 0..<30 { let m = (low + high) / 2; if axis(m, x1, x2) < x { low = m } else { high = m } }
+        return axis((low + high) / 2, y1, y2)
     }
 }

@@ -69,13 +69,16 @@ struct QZOrderWords: View, Equatable {
     var rows: [[String]], look: Look, layout: QZOrderLayout, color: RGBA
 
     var body: some View {
-        let nudge = QZOrderEdge.y(60, look) * 0.6, font = Font(QZOrderFace.text(look, layout.fontSize))
+        let nudge = QZOrderEdge.y(60, look) * 0.6, font = Font(QZOrderFace.text(look, layout.fontSize)), ruler = QZOrderFace.measure(look)
+        let placed: [[[QZOrderLayout.Piece]]] = rows.map { lines in lines.map { line in QZOrderLayout.pieces(line) { ruler($0, layout.fontSize) } } }
         Canvas { c, _ in
-            for (n, lines) in rows.enumerated() {
+            for (n, lines) in placed.enumerated() {
                 let start = QZOrderLayout.pad + Double(n) * layout.row + (layout.row - Double(lines.count) * layout.lineHeight) / 2 + nudge
                 for (k, line) in lines.enumerated() {
-                    c.draw(Text(line).font(font).foregroundStyle(Color(color)),
-                           at: CGPoint(x: QZOrderLayout.pad + layout.textX, y: start + (Double(k) + 0.5) * layout.lineHeight), anchor: .leading)
+                    for piece in line {
+                        c.draw(Text(piece.text).font(font).foregroundStyle(Color(color)),
+                               at: CGPoint(x: QZOrderLayout.pad + layout.textX + piece.x, y: start + (Double(k) + 0.5) * layout.lineHeight), anchor: .leading)
+                    }
                 }
             }
         }
@@ -148,7 +151,7 @@ struct QZOrderWhole: View {
                 QZOrderHalo(word: word, layout: layout, height: layout.height, shift: 0, color: ink.tube).equatable().blendMode(.plusLighter).opacity(0.85)
             }
             QZOrderReveal(look: look, skin: skin, layout: layout, word: word, height: layout.height, shift: 0, index: 0, isWhole: true)
-            QZOrderWords(rows: lines, look: look, layout: layout, color: look == .stardust ? RGBA(0xe6e6e2) : ink.text).equatable()
+            QZOrderWords(rows: lines, look: look, layout: layout, color: look == .stardust ? QZOrderInk.developed : ink.text).equatable()
             if look == .survival { QZOrderGold(layout: layout, progress: gold, color: skin.gold) }
         }
         .frame(width: layout.width + QZOrderLayout.pad * 2, height: layout.height + QZOrderLayout.pad * 2)

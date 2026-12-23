@@ -47,12 +47,12 @@ final class QZOrderModel {
     }
 
     var count: Int { items.count }
-    var isStill: Bool { board.stage == .settled }
-    /// 交了，到捋完之前。
-    private(set) var isAnswering = false
+    var isStill: Bool { board.isDone }
+    /// 交了，还不知道结果。
+    var isAnswering: Bool { board.isLocked }
     var isWaiting: Bool { board.isWaiting }
     /// 工具正在干活。
-    var isWorking: Bool { board.stage == .show || (board.stage == .play && (isAnswering || (board.isDragging && held == nil))) }
+    var isWorking: Bool { board.stage == .show || (board.stage == .play && (isAnswering || board.isWiping || (board.isDragging && held == nil))) }
     private(set) var held: Int?
     /// 裂开以后最下面那条掉了多少。
     var sag: Double { board.strips.map(\.dropY).max() ?? 0 }
@@ -75,13 +75,16 @@ final class QZOrderModel {
             board.receive(verdict); spell()
         case .unsent:
             isUnsent = true; board.setUnsent(true)
-            say(QZOrderVoice.unsent)
         case .sending:
             if isUnsent { isUnsent = false; board.setUnsent(false) }
         case .playing:
             // 服务器明确没收：退回可以再改
             if was == .sending || was == .unsent { isUnsent = false; letGo() }
-        case .entering, .ended: break
+        case let .ended(verdict):
+            // 没做对就结束：照答错演，演完停住
+            isUnsent = false
+            if board.isWaiting { board.receive(verdict); spell() } else { board.end() }
+        case .entering: break
         }
     }
 
@@ -93,7 +96,7 @@ final class QZOrderModel {
         word = QZOrderFace.word(next, layout, context.look)
     }
 
-    private func letGo() { board.release(); isAnswering = false; askedAt = nil }
+    private func letGo() { board.release(); askedAt = nil }
 
     /// 题面量好高度、换了屏幕宽、换了主题：重新排一遍，玩家摆好的次序不丢。
     func fit(_ context: QZContext) {
@@ -106,7 +109,7 @@ final class QZOrderModel {
     }
     private func refit() {
         guard let next = pendingFit else { return }
-        let free = board.stage == .enter || board.stage == .show || (board.stage == .play && !isAnswering && !board.isDragging) || board.stage == .settled
+        let free = board.stage == .enter || board.stage == .show || (board.stage == .play && !board.isAsked && !board.isDragging) || board.stage == .settled
         guard free else { return }
         pendingFit = nil
         let settled = board.stage == .settled, order = board.order, fresh = board.time < 0.4
@@ -164,9 +167,12 @@ final class QZOrderModel {
     // MARK: 每一帧
 
     func tick(_ now: Date) {
-        let dt = last.map { min(0.05, max(0.001, now.timeIntervalSince($0))) } ?? 1.0 / 60
+        let slices = QZOrderPace.slices(last.map { now.timeIntervalSince($0) } ?? 1.0 / 60)
         last = now
         refit()
+        for dt in slices where !board.isDone { advance(dt) }
+    }
+    private func advance(_ dt: Double) {
         let before = board.front, stage = board.stage
         board.step(dt); spell()
         if board.stage != stage {
@@ -220,13 +226,12 @@ final class QZOrderModel {
                 if look == .survival { dust(middle, at + layout.row / 2, 7, layout.width * 0.8) }
                 if look == .stardust { ring(middle, at, 0.5) }
             case .wipe:
-                isAnswering = false; askedAt = nil
+                askedAt = nil
                 let x = layout.left + layout.columnX, long = max(4, board.front - layout.top)
                 if look == .survival { dust(x, layout.top + min(layout.height, long) / 2, 26, layout.column, long) }
                 if look == .stardust { ring(x, board.front, 1) }
             case let .submit(order):
-                isAnswering = true; askedAt = board.time
-                say(QZOrderVoice.sending)
+                askedAt = board.time
                 send(.submit(.order(order)))
             case let .cracked(slot):
                 send(.feel(.snap))
@@ -235,11 +240,11 @@ final class QZOrderModel {
                 if look == .cyber, !context.reduced { bits.spark(x: board.toolX, y: y, count: 22); bits.spark(x: x - layout.column * 0.3, y: y, count: 10) }
                 if look == .stardust { ring(board.toolX, y, 1.2); ring(layout.left + layout.width * 0.4, y, 0.8) }
             case .refused:
-                isAnswering = false; askedAt = nil
+                askedAt = nil
                 send(.feel(.wrong))
-                say(QZOrderVoice.wrong(brokenSlots))
+                follow(QZOrderVoice.wrong(brokenSlots))
             case .right:
-                isAnswering = false; askedAt = nil
+                askedAt = nil
                 // 词还没到：等到长合时再念
                 if board.wordAt >= 0 { speakRight() }
             case .settled: send(.settled)
@@ -251,9 +256,16 @@ final class QZOrderModel {
     private func speakRight() {
         guard !spokeRight else { return }
         spokeRight = true
-        say(QZOrderVoice.right(board.word))
+        follow(QZOrderVoice.spelled(board.word))
     }
     private var heldSlot: Int? { held.flatMap { i in board.strips.first { $0.index == i }?.slot } }
 
     private func say(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+    /// 「交上去了」「对了。」「不对。」「没送到」归外壳念；这一句排在它后面，不打断。
+    private func follow(_ text: String) {
+        guard !text.isEmpty else { return }
+        var line = AttributedString(text)
+        line.accessibilitySpeechAnnouncementPriority = .low
+        AccessibilityNotification.Announcement(line).post()
+    }
 }

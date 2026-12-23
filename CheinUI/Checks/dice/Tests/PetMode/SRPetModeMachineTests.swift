@@ -82,6 +82,15 @@ final class SRPetModeMachineTests: XCTestCase {
         XCTAssertEqual(SRPetModeStop(number: 1, leg: SRPetModeLeg(hasGame: true, game: "unpack"), kit: .unpack(screws: 3, items: [])).leg.playable, .unpack)
     }
 
+    /// 到了才刨出来的：点它只是收下，装上去要再点一下。
+    func testTappingThePetOnlyTakesThePart() {
+        var m = SRPetModeMachine(leg: leg)
+        _ = m.send(.open)
+        XCTAssertEqual(m.send(.arrive), [.cheer, .say(.here), .dig])
+        XCTAssertFalse(m.hasPart); XCTAssertEqual(m.send(.tapPet), [.takePart]); XCTAssertTrue(m.hasPart); XCTAssertEqual(m.phase, .arrived)
+        XCTAssertEqual(m.send(.tapPet), [.touched]); XCTAssertEqual(m.send(.pick), [.startGame(.turn)])
+    }
+
     func testWorksWithoutLocation() {
         var m = SRPetModeMachine(leg: SRPetModeLeg(hasGame: true, object: "clock", part: "hand", game: "strike"))
         XCTAssertFalse(m.hasLocation)
@@ -153,5 +162,24 @@ final class SRPetModeMachineTests: XCTestCase {
         XCTAssertEqual(tick(30, 10)?.topic, .here); XCTAssertEqual(tick(33, 10)?.clip, .idle)
         XCTAssertNil(tick(34, stop: 2, 10, quiet: true)); XCTAssertNil(tick(34, stop: 2, 10, tucked: true)); XCTAssertEqual(tick(35, stop: 2, nil)?.clip, .idle)
         XCTAssertEqual(SRPetModeCorner.swiped(30), true); XCTAssertEqual(SRPetModeCorner.swiped(-30), false); XCTAssertNil(SRPetModeCorner.swiped(10))
+    }
+
+    func testThreeQuestions() {
+        XCTAssertEqual(SRPetModeAsk.open(leg, isHere: false), [.ahead, .far, .spin]); XCTAssertEqual(SRPetModeAsk.open(leg, isHere: true), [])
+        XCTAssertEqual(SRPetModeAsk.open(SRPetModeLeg(hasGame: false), isHere: false), [.spin], "前面没东西、没有定位就不问")
+        XCTAssertEqual(SRPetModeAsk.allCases.map { SRPetModeLines.ask[$0] }, ["前面是什么？", "还有多远？", "转个圈"])
+        func say(_ q: SRPetModeAsk, _ leg: SRPetModeLeg) -> SRPetModeAsk.Answer? { q.answer(leg, object: SRPetModeStop(number: 1, leg: leg).objectName, pet: .peng) }
+        XCTAssertEqual(say(.ahead, leg)?.line, "收音机！到了咱俩一起摇。")
+        XCTAssertEqual(say(.ahead, SRPetModeLeg(hasGame: false, object: "gate"))?.line, "有扇门，敲不敲？", "没配玩法就不说到了一起玩")
+        XCTAssertEqual(say(.far, leg), .init(line: "还有 300 米。慢慢走，我不急。", clip: .talk, seconds: 2))
+        var near = leg; near.metersLeft = 150
+        XCTAssertEqual(say(.far, near), .init(line: "还有 150 米，我闻到了。", clip: .sniff, seconds: 2)); XCTAssertEqual(say(.spin, leg), .init(line: "看好了！", clip: .cheer, seconds: 1.9, hop: 4))
+        near.metersLeft = nil; XCTAssertNil(say(.far, near)); near.object = nil; XCTAssertNil(say(.ahead, near))
+    }
+
+    /// 宠物本体报的话题，到这边还是同一句话、同一个次序。
+    func testTouchTopicsMatchTheBody() {
+        for t in SRPetTopic.allCases { XCTAssertEqual(SRPetModeTopic(t).rawValue, t.rawValue); XCTAssertEqual(SRPetModeLines.lines(SRPetModeTopic(t)), SRPetTouchTalk.lines(t)) }
+        XCTAssertEqual(SRPetModeTalk.seconds("痒！"), 1.88, accuracy: 1e-9)
     }
 }

@@ -149,4 +149,23 @@ final class QuestionSharedTests: XCTestCase {
             s.receive(.init(.right), for: "a", now: 0); XCTAssertNil(s.final); XCTAssertTrue(s.canContinue)
         }
     }
+
+    /// 分类做完一轮退出再进：服务器只给 `placement`，轮数从它推。
+    func testSortingRoundsComeFromPlacement() throws {
+        let bins = ["b1", "b2", "b3"].map { QZItem(id: $0, text: $0) }, items = ["i1", "i2", "i3"].map { QZItem(id: $0, text: $0) }
+        let body = QZBody.sorting(bins: bins, items: items)
+        func v(_ placement: String, _ result: String = "step") throws -> QZVerdict {
+            let text = #"{"stop":1,"kind":"sorting","seq":1,"result":"\#(result)","bad":[],"done":{"placement":\#(placement)}}"#
+            return try XCTUnwrap(try JSONDecoder().decode(QZJudge.self, from: Data(text.utf8)).verdict(for: body))
+        }
+        XCTAssertEqual(try v(#"{"i1":"b1"}"#).rounds, 1)
+        XCTAssertEqual(try v(#"{"i1":"b1","i2":"b2"}"#).rounds, 2)
+        XCTAssertNil(try v("{}", "wrong").rounds)
+        // 第二类是空的：表里看不出做过，手里这一局照样往下走
+        var s = QZSession(question: QZQuestion(id: "q", title: "", body: body)); s.entered()
+        _ = s.submit(.round(bin: "b1", rows: ["i1", "i2", "i3"], inside: ["i1"]), now: 0, id: "a")
+        XCTAssertTrue(s.receive(try v(#"{"i1":"b1"}"#), for: "a", now: 0)); XCTAssertEqual(s.question.rounds, 1)
+        _ = s.submit(.round(bin: "b2", rows: ["i2", "i3"], inside: []), now: 1, id: "b")
+        XCTAssertTrue(s.receive(try v(#"{"i1":"b1"}"#), for: "b", now: 1)); XCTAssertEqual(s.question.rounds, 2)
+    }
 }

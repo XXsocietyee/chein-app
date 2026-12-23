@@ -60,8 +60,10 @@ final class QZQuestionModel {
     @ObservationIgnored var layout = QZShellLayout()
     /// 回应最后一行的底边，宠物据此决定站哪。
     @ObservationIgnored var replyBottom: Double?
+    /// 剧情选择停好以后，屏幕上要读的每一行字在哪。
+    @ObservationIgnored var storyLines: [QZRect] = []
     @ObservationIgnored private let outbox: any QZOutbox
-    @ObservationIgnored private let scope: String
+    @ObservationIgnored let scope: String
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var petTask: Task<Void, Never>?
     @ObservationIgnored private var begun = false
@@ -73,7 +75,8 @@ final class QZQuestionModel {
     init(question: QZQuestion, scope: String, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?, judge: QZJudge?, outbox: any QZOutbox, host: QZQuestionHost) {
         self.scope = scope; self.outbox = outbox; self.host = host
         let saved = outbox.load(scope: scope, questionID: question.id)
-        shell = QZShell(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, judge: judge, saved: saved)
+        shell = QZShell(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, judge: judge, saved: saved,
+                        endingWritten: passed != nil && QZStoryEnd.isWritten(question, answer, scope))
         if let saved, QZShell.standing(saved, question: question, scope: scope, passed: shell.phase.isOver, seq: shell.session.seq) == .delivered {
             outbox.remove(scope: scope, questionID: question.id, requestID: saved.requestID)
         }
@@ -104,13 +107,13 @@ final class QZQuestionModel {
 
     /// 题的画面说它能动了。
     func ready() { isReady = true }
-    /// 从题的画面出现那一刻开始等。
+    /// 从题的画面出现那一刻开始等。拿成品顶着找回来的那一份时，题的画面还没出现，不等。
     func watchReady() {
-        guard !isWatching, shell.stage == .live else { return }
+        guard !isWatching, shell.stage == .live, !shell.isRestored || QZShell.putsBack(shell.question.body.kind) else { return }
         isWatching = true
         after(QZShell.readyLimit) { me in
             guard me.shell.stage == .live, !me.shell.phase.isOver else { return }
-            if QZQuestionBody.isReady(me.shell.question, me.context, told: me.isReady) == false { me.host.failed() }
+            if !QZQuestionBody.isReady(me.shell.question, me.context, told: me.isReady) { me.host.failed() }
         }
     }
 
@@ -139,9 +142,11 @@ final class QZQuestionModel {
             case let .petWrong(misses): petWrong(misses)
             case let .petRight(first): petRight(first)
             case .star: after(context.reduced ? 0 : QZShellTime.star) { $0.feelNow = .star }
-            case .watchSettle: after(QZShellTime.settleLimit) { $0.handle(.settled) }
+            case .watchSettle: after(QZShellTime.settleLimit) { $0.run($0.shell.overdue()) }
             case .land: host.hideStory(false)
-            case let .finished(value): host.finished(value)
+            case var .finished(value):
+                value.path = QZStoryChoice.whole(value.path, written: QZStoryEnd.written(shell.question, scope))
+                host.finished(value)
             }
         }
     }
@@ -198,6 +203,7 @@ final class QZQuestionModel {
         let lines = QZShellTime.replyLines(shell.closing).count
         come(after: QZShellPet.rightDelay(kind, replyLines: lines, reduced: context.reduced)) { me in
             guard me.shell.stage == .reading else { return nil }
+            if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout) }
             let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn)
             me.turn += 1
             return visit

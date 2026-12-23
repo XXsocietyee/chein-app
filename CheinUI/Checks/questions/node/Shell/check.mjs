@@ -72,7 +72,21 @@ const cover = (() => {
   return { enterAt: Math.round(enterAt * 100) / 100, burstAt: Math.round(burstAt * 100) / 100, backAt: Math.round(backAt * 100) / 100, pages: seen, bars, hint, titleTop: top };
 })();
 
-const text = JSON.stringify({ questionBottom: Y0, avoid: AVOID, lines: LINES, enter, gait, reading, pet, cues, time, cover }), swift = `// 由 CheinUI/Checks/questions/node/Shell/check.mjs --write 生成，不手改。和同目录的 cases.json 是同一份。\nenum ShellCases {\n    static let json = #"""\n${text}\n"""#\n}\n`;
+// ---------- 三种字和题面底边：core.css 的 font、core.js 的 y0 ----------
+const font = re => { const m = css.match(re); if (!m) throw Error('原型里找不到 ' + re); return { size: +m[1], leading: +m[2] }; };
+const type = { title: font(/\.jn-q\{[^}]*font:500 ([\d.]+)px\/([\d.]+)/), message: font(/\.jn-m\{[^}]*font:400 ([\d.]+)px\/([\d.]+)/), reply: font(/\.jn-r p\{[^}]*font:400 ([\d.]+)px\/([\d.]+)/), hint: font(/\.jn-h\{[^}]*font:500 ([\d.]+)px\/([\d.]+)/), top: num(/\.jn-q\{[^}]*top:(\d+)px/, css) };
+type.replyGap = r4(type.reply.size * num(/\.jn-r p\{margin:0 0 (\.\d+)em/, css));
+const y0 = Function('U', 'q', `return ${grab(/me\.y0 = (Math\.ceil\([^;]*\));/, core)};`);
+type.bottoms = [1, 2, 3, 4, 5].map(rows => ({ rows, y0: y0({ rect: q => q }, { y: type.top, h: Math.floor(rows * type.title.size * type.title.leading * 64) / 64 }) }));  // 浏览器的长度按 1/64 点往下取
+
+// ---------- 剧情选择的宠物坐哪：真的跑 pet.js 的 floor() ----------
+const floors = (() => {
+  const body = grab(/(const G = \[748[\s\S]*?return best;)/, read('kinds/story/pet.js')), run = Function('L', 'TALL', 'WIDE', body);
+  const row = (x, y, w, h = 20) => [x, y, w, h], page = (n, w, from = 130, step = 28) => Array.from({ length: n }, (_, i) => row(28, from + i * step, w));
+  return [[], page(6, 330), page(22, 330), page(22, 200), [...page(14, 330), ...page(8, 120, 522)], [row(28, 700, 334)], [...page(10, 330), row(28, 640, 334)]].map(lines => { const b = run(lines.map(([x, y, w, h]) => [x, x + w, y, y + h]), 112, 114); return { lines, y: b ? r4(b.y) : null, by: b ? r4(b.by) : null }; });
+})();
+
+const text = JSON.stringify({ questionBottom: Y0, avoid: AVOID, lines: LINES, enter, gait, reading, pet, cues, time, cover, type, floors }), swift = `// 由 CheinUI/Checks/questions/node/Shell/check.mjs --write 生成，不手改。和同目录的 cases.json 是同一份。\nenum ShellCases {\n    static let json = #"""\n${text}\n"""#\n}\n`;
 if (write) { fs.writeFileSync(file, text + '\n'); fs.writeFileSync(xctest, swift); console.log('已写入 cases.json 和 ShellCases.swift'); }
 let bad = 0; const ok = (n, v) => { console.log((v ? 'ok   ' : 'FAIL ') + n); if (!v) bad++; };
 for (const k in enter) ok(`进场 ${k}：${enter[k].length} 个时刻，阶段 ${enter[k].map(f => f.stage).join('')}`, enter[k].at(-1).stage === 2 && enter[k].some(f => f.n > 0));
@@ -84,9 +98,24 @@ const app = path.join(here, '../../../../Sources/L22StoryRun'), src = d => fs.ex
 const logic = src(path.join(app, 'StoryRunLogic/Sources/SRQuestions/Shell')), ui = src(path.join(app, 'Questions/Shell'));
 ok('纯逻辑只引 Foundation、SRCore、SRSkins', logic.every(([, s]) => [...s.matchAll(/^import (\w+)/gm)].every(m => ['Foundation', 'SRCore', 'SRSkins'].includes(m[1]))));
 ok('界面不联网、不直接震动', ui.every(([, s]) => !/URLSession|UIImpactFeedback|UINotificationFeedback|sensoryFeedback/.test(s)));
+ok(`字：题面 ${type.title.size}/${type.title.leading}，一行到五行题从 ${type.bottoms.map(b => b.y0).join('、')} 起`, type.bottoms[0].y0 === 155 && type.bottoms[1].y0 === 187);
+ok(`剧情选择的宠物 ${floors.length} 组：${floors.map(f => f.y == null ? '不来' : `${f.y}×${f.by}`).join('，')}`, floors.some(f => f.y == null) && floors.some(f => f.y === 748) && floors.some(f => f.y != null && f.y !== 748));
+// 各题自己的台词就是 pet.js 那几句；外壳不再另抄一份
+{ const dir = path.join(app, 'StoryRunLogic/Sources/SRQuestions'), where = { choice: ['Choice/Bamboo/ChoiceBambooPaint.swift', 'Choice/Dot/ChoiceDotPaint.swift'], image: ['Image/ImageScene.swift'], spell: ['Spell/SpellDesk.swift'], order: ['Order/OrderMaterial.swift'], match: ['Match/MatchDesk.swift'], sorting: ['Sorting/SortingMaterial.swift'] }, list = a => '[' + a.map(x => JSON.stringify(x)).join(', ') + ']';
+  for (const k in where) for (const f of where[k]) { const s = fs.readFileSync(path.join(dir, f), 'utf8'), q = cues[k]; ok(`${f} 的台词和等待 = kinds/${k}/pet.js`, s.includes('right: ' + list(q.ok)) && s.includes('rightAfterMiss: ' + list(q.ok2)) && s.includes('wrong: ' + list(q.bad)) && s.includes(`waitRight: ${q.waitOK}, waitWrong: ${q.waitBad}`)); }
+  ok('外壳没有另抄台词', [...logic, ...ui].every(([, s]) => !Object.values(cues).some(q => [...q.ok, ...q.ok2, ...q.bad].some(t => s.includes(t))))); }
 const has = (f, ...words) => { const s = [...logic, ...ui].find(q => q[0] === f)[1]; return words.every(w => s.includes(w)); }, ring = fs.readFileSync(path.join(app, 'StoryRunLogic/Sources/SRQuestions/Choice/Dot/ChoiceDotRing.swift'), 'utf8');
 ok('ShellCover.swift 用的就是这几个数', has('ShellCover.swift', `enterAt = ${cover.enterAt}, burstAt = ${cover.burstAt}`, 'l > 0.62', 'l < 0.4') && ring.includes(`? 0.1 : ${cover.backAt}) { stage = .seal`));
-ok('句号那版外壳不画题面和回应，上沿不加题面高度', has('QZQuestionScreen.swift', 'if !isCovered { title }', '!text.isEmpty, !isCovered', 'isCovered ? 0 : titleHeight'));
+ok('句号那版外壳不画题面和回应，上沿不加题面高度', has('QZQuestionScreen.swift', 'if !isCovered { title }', '!text.isEmpty, !isCovered', 'isCovered ? layout.questionTop : layout.questionBottom'));
 for (const w of [375, 393, 402, 440]) { const safe = 47, hint = [62, safe + 3, 44], line = safe + 75 - 18, title = safe + 65, retry = 28 + 16 * 2 + 16 * 5.4; ok(`${w} 宽：提示、再交一次、冷却线、题面不叠`, cover.hint.join() === hint.join() && cover.titleTop === title && hint[1] + 44 <= line && line + 2 <= title && hint[0] + 48 <= w - retry); }
+// ---------- 接线：只看源码写没写，不证明能编译 ----------
+const view = f => fs.readFileSync(path.join(app, 'Questions', f), 'utf8');
+for (const f of ['Spell/QZSpellView.swift', 'Image/QZImageView.swift', 'Story/QZStoryView.swift']) ok(`${f} 能动了才报准备好`, /onChange\(of: model\.isReady\) \{[^}]*if model\.isReady \{ ready\?\(\) \}/.test(view(f)));
+ok('选图还在下载也算准备好', view('Image/QZImageView.swift').includes('isDownloading { ready?() }'));
+ok('没报准备好就算坏，找回来的那一份先不等', has('QZQuestionBody.swift', 'case .choice, .image, .spell, .story: return false') && has('QZQuestionModel.swift', '!shell.isRestored || QZShell.putsBack'));
+ok('剧情选择的字走环境值，外壳不写', has('QZQuestionScreen.swift', '.environment(\\.qzStoryHint, shell.storyHint(model.now))', 'shell.feedback(model.now)'));
+ok('外壳的字号都从 ShellType.swift 来', has('ShellType.swift', ...['title', 'message', 'reply', 'hint'].map(k => `${k} = QZShellType(size: ${type[k].size}, leading: ${type[k].leading})`)) && !/font\((20|14\.5|16\.5|14),/.test(view('Shell/QZQuestionScreen.swift')));
+// 小屏上宠物压不压最底下那个圆：照验收二量的宠物外框算
+{ const spot = (screen, bottom) => -6 + Math.min(0, screen - bottom - 44); ok('667 高的屏宠物低 24，别的屏不变', spot(667, 647) === -30 && [812, 844, 852, 956].every(h => spot(h, h - 44) === -6) && has('ShellPet.swift', 's.bottom += min(0, screen - bottom - 44)')); }
 ok('没有写死宠物名', [...logic, ...ui].every(([, s]) => !s.replace(/\/\/.*$/gm, '').includes('阿蓬')));
 console.log(bad ? `${bad} 项没过` : '全部通过'); process.exit(bad ? 1 : 0);

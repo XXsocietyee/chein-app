@@ -20,8 +20,23 @@ public struct QZItem: Identifiable, Equatable, Codable, Sendable {
 public struct QZSlot: Equatable, Codable, Sendable {
     public enum Kind: String, Codable, Sendable { case blank = "BLANK", filled = "FILLED", prefilled = "PREFILLED", separator = "SEPARATOR" }
     public var index: Int, kind: Kind, char: String
-    public init(index: Int, kind: Kind, char: String = "") { self.index = index; self.kind = kind; self.char = char }
+    /// 空格子露在缺口外面的那几笔。没有就画一个空缺口。
+    public var stub: QZStub?
+    public init(index: Int, kind: Kind, char: String = "", stub: QZStub? = nil) { self.index = index; self.kind = kind; self.char = char; self.stub = stub }
     public var isFillable: Bool { kind == .blank || kind == .filled }
+}
+
+/// 选字的残字：只有轮廓，没有字。单位是千分之一个字，y 朝下，0 是基线。
+public struct QZStub: Equatable, Codable, Sendable {
+    /// 整个字的框（左、上、右、下）；缺口往哪边偏；一圈一个数组 x y x y…，奇偶填充。
+    public let box: [Double], o: [Double], d: [[Double]]
+    /// 个数不对、有不是数的、框是反的：当没有。
+    public init?(box: [Double], o: [Double], d: [[Double]]) {
+        let fine: (Double) -> Bool = { $0.isFinite && abs($0) < 100_000 }
+        guard box.count == 4, o.count == 2, box.allSatisfy(fine), box[2] > box[0], box[3] > box[1], o.allSatisfy({ $0.isFinite && abs($0) < 0.5 }),
+              d.allSatisfy({ $0.count >= 6 && $0.count % 2 == 0 && $0.allSatisfy(fine) }) else { return nil }
+        self.box = box; self.o = o; self.d = d
+    }
 }
 
 /// 剧情选择的一段。选完以后下一段由服务器给。

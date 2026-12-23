@@ -19,16 +19,24 @@ public struct QZKit: Equatable, Sendable {
     public private(set) var missedBefore: Bool
     private let isTyped: Bool
 
+    /// 题已经换好了，只借它把答案换成整份交的样子。
+    public init(_ question: QZQuestion, passed: QZVerdict? = nil, answer: QZPayload? = nil, missedBefore: Bool = false) {
+        self.question = question; self.passed = passed; self.answer = answer; self.missedBefore = missedBefore; isTyped = false
+    }
+
     static let most = (choice: 6, image: 6, order: 8, match: 8)
 
     /// - kit: `qa`、`hangman`、`sort`、`match`、`classify`、`branch`，就是现有配置里那一段的名字。
     /// - config: 服务器下发的那一段，原样给。
-    /// - title: 选字没写题面时用这一站的题干。
+    /// - title: 选字没写题面时用这一站的题干。`fallbackTitle` 是同一件事，两个都给就用它。
     /// - image: 选项里的图怎么变成能取的地址；默认只认 https。
     /// 指认结案（带人物卡的选项题）不是这七种，主机自己先分开。
-    public init?(_ kit: String, config c: JSONValue, id: String, title: String = "", canHint: Bool = false,
+    public init?(_ kit: String, config c: JSONValue, id: String, title: String = "", canHint: Bool = false, fallbackTitle: String = "",
                  image: (String) -> URL? = { $0.hasPrefix("https://") ? URL(string: $0) : nil }) {
-        var typed = false, asked = c["prompt"].text ?? c["title"].text ?? ""
+        func first(_ keys: [String]) -> String {
+            keys.compactMap { c[$0].text }.first { !$0.allSatisfy(\.isWhitespace) } ?? ""
+        }
+        var typed = false, asked = first(["prompt", "title"])
         let body: QZBody
         switch kit {
         case "qa":
@@ -53,11 +61,10 @@ public struct QZKit: Equatable, Sendable {
             let pool = c["pool"].texts
             let slots = c["slots"].list.enumerated().map { i, s -> QZSlot in
                 let kind = QZSlot.Kind(rawValue: s["kind"].text ?? "") ?? .blank
-                return QZSlot(index: s["i"].whole ?? i, kind: kind, char: kind == .blank ? "" : s["ch"].text ?? "")
+                return QZSlot(index: s["i"].whole ?? i, kind: kind, char: kind == .blank ? "" : s["ch"].text ?? "", stub: kind == .blank ? Self.stub(s["stub"]) : nil)
             }
             guard c["inputMode"].text == "pool", !pool.isEmpty, slots.contains(where: \.isFillable), Set(slots.map(\.index)).count == slots.count else { return nil }
             body = .spell(slots: slots, pool: pool)
-            if asked.isEmpty { asked = title }
         case "sort":
             let rows = c["items"].list, items = Self.rows(rows)
             guard Self.isSound(items, 2), items.count <= Self.most.order, !rows.contains(where: { $0["img"].isFilled }) else { return nil }
@@ -74,9 +81,14 @@ public struct QZKit: Equatable, Sendable {
             // 主线给现在这一段，支线给整份配置里的第一段
             let s = c["currentStep"].isFilled ? c["currentStep"] : c["steps"].list.first ?? .null
             let step = Self.step(s)
-            guard !step.id.isEmpty, step.terminal || Self.isSound(step.options, 2) else { return nil }
+            // 只剩一个选项的一段也有，照样写
+            guard !step.id.isEmpty, step.terminal || Self.isSound(step.options, 1) else { return nil }
             asked = ""; body = .story(step)
         default: return nil
+        }
+        if body.kind == .spell {
+            asked = first(["prompt", "title", "question"])
+            if asked.isEmpty { asked = fallbackTitle.allSatisfy(\.isWhitespace) ? title : fallbackTitle }
         }
         question = QZQuestion(id: id, title: asked.trimmingCharacters(in: .whitespacesAndNewlines), body: body, canHint: canHint)
         isTyped = typed
@@ -92,12 +104,18 @@ public struct QZKit: Equatable, Sendable {
     /// 逐项判的走 `QZJudge.verdict`，整份补交的回应用这里的 `reply`。
     public static func verdict(_ c: JSONValue) -> QZVerdict? {
         let isRight = c["passed"].flag == true || c["solved"].flag == true
-        let said = (c["lastFeedback"].text ?? c["feedback"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let reply = said.hasPrefix("[手写]") ? String(said.dropFirst(4)).trimmingCharacters(in: .whitespaces) : said
+        // 逐字猜词（只有它有 `solved`）答对以后，`lastFeedback` 还是上次答错的那句
+        let reply = said(c["solved"].flag == true ? c["feedback"].text : c["lastFeedback"].text ?? c["feedback"].text)
         if isRight { return QZVerdict(.right, reply: reply) }
         if c["finished"].flag == true { return QZVerdict(.ended, reply: reply) }
         guard (c["attempts"].whole ?? 0) > 0 else { return nil }
         return QZVerdict(.wrong, reply: reply, cooldown: Double(min(30, max(0, c["mistakeCooldownSec"].whole ?? 0))))
+    }
+
+    /// 作者写的一句话，去掉两头的空白和「[手写]」记号。
+    static func said(_ text: String?) -> String {
+        let said = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return said.hasPrefix("[手写]") ? String(said.dropFirst(4)).trimmingCharacters(in: .whitespaces) : said
     }
 
     /// 剧情选择交过以后：下一段，或者走到头。
@@ -133,6 +151,17 @@ public struct QZKit: Equatable, Sendable {
     private static func rows(_ list: [JSONValue]) -> [QZItem] { list.map { QZItem(id: $0["id"].text ?? "", text: $0["label"].text ?? $0["t"].text ?? "") } }
     private static func isSound(_ items: [QZItem], _ least: Int) -> Bool {
         items.count >= least && !items.contains { $0.id.isEmpty } && Set(items.map(\.id)).count == items.count
+    }
+    /// 选字的残字：少一样、多一样、有不是数的，就当没有。
+    private static func stub(_ s: JSONValue) -> QZStub? {
+        func numbers(_ v: JSONValue) -> [Double]? {
+            guard case let .array(all) = v else { return nil }
+            let out: [Double] = all.compactMap { if case let .number(n) = $0 { n } else { nil } }
+            return out.count == all.count ? out : nil
+        }
+        guard case let .array(rings) = s["d"], let box = numbers(s["box"]), let o = numbers(s["o"]) else { return nil }
+        let d = rings.compactMap(numbers)
+        return d.count == rings.count ? QZStub(box: box, o: o, d: d) : nil
     }
     private static func step(_ s: JSONValue) -> QZStoryStep {
         QZStoryStep(id: s["id"].text ?? "", title: s["title"].text ?? "", text: s["body"].text ?? "", options: rows(s["options"].list), terminal: s["terminal"].flag == true)

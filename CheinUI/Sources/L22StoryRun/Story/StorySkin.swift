@@ -7,8 +7,8 @@ import SwiftUI
 /// 本组界面用的颜色和字体。数值全部来自 `Skin.of(look, pal)`，这里只换成界面能用的类型。
 public struct StorySkin {
     public let look: Look, pal: Palette
-    public private(set) var ground: Color, ink: Color, inkSoft: Color, accent: Color
-    public private(set) var isLight: Bool
+    public internal(set) var ground: Color, ink: Color, inkSoft: Color, accent: Color
+    public internal(set) var isLight: Bool
     /// 正文字体名；nil 用系统字体。字号一律跟系统字号走（relativeTo: .body）。
     public let bodyFont: String?
     /// 手写体，只给玩家写过的话和纪念卡用。

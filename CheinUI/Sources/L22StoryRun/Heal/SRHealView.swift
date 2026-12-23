@@ -10,8 +10,8 @@ import UIKit
 
 /// 这一场：球、一格格、宠物、和服务器的来回。外面只要建一个，放进 SRHealView，完了叫 onClose。
 @MainActor final class SRHealGame: ObservableObject {
-    struct Slot { var stat: DGStat, full: Bool, pop = 1.0 }
-    struct Mark { var filled = 0.0, shaken = 0.0, age = 0.0, fullAt: Double?, fly = 0.0, landed = false, slot = 0 }
+    struct Slot { var stat: DGStat, full: Bool, landedAt: Double? = nil }
+    struct Mark { var filled = 0.0, shaken = 0.0, age = 0.0, fullAt: Double? = nil, fly = 0.0, landed = false, slot = 0 }
     struct Ring { var x: Double, y: Double, age: Double, force: Double }
 
     @Published private(set) var frame = 0
@@ -27,8 +27,8 @@ import UIKit
     weak var server: SRHealServer?
 
     private var session: SRHealSession, link: CADisplayLink?, last = 0.0, id = 0, work: Task<Void, Never>?, ending: Task<Void, Never>?
-    private var hand: (start: CGPoint, last: CGPoint, moved: Double)?, handDelta = CGSize.zero, handPull = CGSize.zero, poke: CGPoint?, jolt = 0.0
-    private var told = 0, touched = false, isAccepted = false, isShown = false, hasClosed = false, nudge = DGNudge()
+    private var hand: (start: CGPoint, last: CGPoint, moved: Double)?, handDelta = CGSize.zero, handPull = CGSize.zero, poke: CGPoint?, shove: (x: Double, y: Double)?, joltAt = -1.0
+    private var told = 0, touched = false, sensed = false, isAccepted = false, isShown = false, hasClosed = false, nudge = DGNudge()
     private let motion = SRHealMotion(), stats: [DGStat]
 
     /// before 是归零那一刻三项各几；limit 是最多几格。
@@ -68,11 +68,11 @@ import UIKit
         if hand!.moved > 14, !touched { touched = true; pet?.say(nil, duration: nil) }
     }
     func release() {
-        if needsRetry { retry() } else if let h = hand, h.moved < 9 { poke = h.start; touched = true; feel?.feel(.tap, strength: 1) }
-        hand = nil; handPull = .zero
+        if needsRetry { retry() } else if let h = hand, h.moved < 9 { poke = h.start; touched = true; feel?.buzz(.healTap) }
+        hand = nil   // 带着页面走的那一截自己慢慢退回去
     }
     /// 旁白用：往哪边推一把。
-    func push(x: Double, y: Double) { poke = CGPoint(x: world.ball.x + x * 100, y: world.ball.y + y * 100); touched = true }
+    func push(x: Double, y: Double) { shove = (x, y); touched = true }
     func help() { handle(world.help()) }
     var spoken: String { world.finished ? "撞满了" : "还差 \(world.hitsLeft) 下" }
 
@@ -83,10 +83,11 @@ import UIKit
         last = now; time += dt
         let input: SRHealInput
         if let p = poke { input = .poke(x: p.x, y: p.y); poke = nil }
+        else if let s = shove { input = .shove(x: s.x, y: s.y); shove = nil }
         else if hand != nil { input = .finger(dx: handDelta.width, dy: handDelta.height) }
         else { input = motion.input ?? .none }
         handDelta = .zero
-        if case .tilt(_, _, let s) = input, hypot(s.x, s.y) > 9 { touched = true }
+        if case .tilt(_, _, let s) = input, hypot(s.x, s.y) > 1.5 { sensed = true; if hypot(s.x, s.y) > 9 { touched = true } }
         handle(world.step(dt, input: input))
 
         for i in marks.indices {
@@ -96,27 +97,29 @@ import UIKit
             marks[i].fly = reduced ? 1 : min(1, marks[i].fly + dt / 0.46)
             if marks[i].fly >= 1 { land(i) }
         }
-        for i in slots.indices where slots[i].pop > 1 { slots[i].pop = max(1, slots[i].pop - dt * 3) }
         for i in rings.indices { rings[i].age += dt / 0.36 }
         rings.removeAll { $0.age >= 1 }
-        squash *= exp(-dt * 11); jolt = max(0, jolt - dt / 0.22)
+        squash *= exp(-dt * 11)
+        if hand == nil { let left = CGFloat(exp(-dt * 14)); handPull.width *= left; handPull.height *= left }
         if !reduced {
-            let k = 1 - exp(-dt * 26), shake = sin(jolt * .pi * 3) * jolt
+            let k = 1 - exp(-dt * 26), shake = SRHealBeat.jolt(time - joltAt)
             shift.width += (handPull.width - shift.width) * k; shift.height += (handPull.height - shift.height) * k
             joltShift = CGSize(width: shake * 5, height: shake * 3)
             trail.append((world.ball.x, world.ball.y, id % 997)); id += 1
             if trail.count > 16 { trail.removeFirst() }
         } else { shift = .zero; joltShift = .zero; trail = [] }
         talk()
-        if time > 1, nudge.tick(now: time, busy: touched || world.finished) { pet?.hop(1) }   // 没人动，它自己蹦一下招呼
+        if time > 1, nudge.tick(now: time, busy: touched || world.finished) { hop(1) }   // 没人动，它自己蹦一下招呼
         frame &+= 1
     }
     private(set) var joltShift = CGSize.zero
+    /// 自己蹦一下，手上没有感觉：网页里它跳是不震的。
+    private func hop(_ height: Double) { if let own = pet as? SRPetController { own.bounce(height) } else { pet?.hop(height) } }
 
     private func talk() {
-        if told == 0, time > 0.5 { told = 1; pet?.say(Self.line(stats, done: false), duration: 3.6) }
+        if told == 0, time > 0.5 { told = 1; let line = Self.line(stats, done: false); pet?.say(line, duration: SRHealBeat.talk(line)) }
         // 一直没人动：再说一句最省事的玩法。
-        if told == 1, time > 4.6, !touched, !world.finished { told = 2; pet?.play(.talk, duration: 1.2); pet?.say("按住屏幕，来回晃！", duration: 3) }
+        if told == 1, time > SRHealBeat.hintAt, !touched, !sensed, !world.finished { told = 2; let line = "按住屏幕，来回晃！"; pet?.play(.talk, duration: 1.2); pet?.say(line, duration: SRHealBeat.talk(line)) }
     }
     static func line(_ stats: [DGStat], done: Bool) -> String {
         let both = stats.contains(.hp) && stats.contains(.stamina)
@@ -127,16 +130,17 @@ import UIKit
     private func handle(_ events: [SRHealEvent]) {
         for e in events {
             switch e {
-            case .wall(let v): bump(v); if v > 0.25 { feel?.feel(.dieBounce, strength: v) }
+            case .wall(let v): bump(v); if v > SRHealBeat.wallFelt { feel?.buzz(.healWall) }
             case .hit(let i, let v):
-                marks[i].shaken = 1; bump(v); jolt = 1
-                feel?.feel(.healHit, strength: v)
+                marks[i].shaken = 1; bump(v); joltAt = time
+                // 撞满的那一下是另一种震法，不叠着震。
+                if !events.contains(.filled(i)) { feel?.buzz(.healHit) }
             case .filled(let i):
                 marks[i].fullAt = time + 0.26
                 marks[i].slot = nextSlot(world.targets[i].stat)
-                feel?.feel(.healFull, strength: 1)
+                feel?.buzz(.healFull)
             case .kick:
-                pet?.play(.poke, duration: 0.7); pet?.hop(0.6); bump(0.42); feel?.feel(.healKick, strength: 1)
+                feel?.buzz(.healKick); pet?.play(.poke, duration: 0.7); hop(0.6); bump(700 / SRHealWorld.fastest)
             case .done: run(session.submit())   // 先交上去，等飞完的时候多半已经回来了
             }
         }
@@ -147,15 +151,15 @@ import UIKit
         claimed.insert(i); return i
     }
     private func bump(_ v: Double) {
-        squash = min(0.42, v * SRHealWorld.fastest / 2600); squashAngle = atan2(world.ball.velocityY, world.ball.velocityX)
-        if v > 0.16, !reduced { rings.append(Ring(x: world.ball.x, y: world.ball.y, age: 0, force: v)) }
+        squash = min(0.42, v * SRHealWorld.fastest / 2600); squashAngle = world.contact.angle
+        if v > SRHealBeat.ringSeen, !reduced { rings.append(Ring(x: world.contact.x, y: world.contact.y, age: 0, force: v)) }
     }
     private func land(_ i: Int) {
         marks[i].landed = true
-        if slots.indices.contains(marks[i].slot) { slots[marks[i].slot].full = true; slots[marks[i].slot].pop = reduced ? 1 : 2 }
-        feel?.feel(.gain, strength: 1)
+        if slots.indices.contains(marks[i].slot) { slots[marks[i].slot].full = true; slots[marks[i].slot].landedAt = reduced ? nil : time }
+        feel?.buzz(.healLand)
         guard marks.allSatisfy(\.landed) else { return }
-        pet?.play(.cheer, duration: 1.8); pet?.say(Self.line(stats, done: true), duration: 2); feel?.feel(.healDone, strength: 1)
+        pet?.play(.cheer, duration: 1.8); let line = Self.line(stats, done: true); pet?.say(line, duration: SRHealBeat.talk(line))
         UIAccessibility.post(notification: .announcement, argument: "撞满了")
         ending = Task { [weak self] in
             try? await Task.sleep(for: .seconds(self?.reduced == true ? 0.7 : 1.5))
@@ -243,7 +247,7 @@ struct SRHealView<Pet: View>: View {
         for (i, s) in game.slots.enumerated() {
             let at = Self.slot(i, of: game.slots.count, width: width)
             var g = c; g.translateBy(x: at.x, y: at.y)
-            paint.icon(g, s.stat, scale: at.size / 24 * (s.pop > 1 ? 0.85 + (s.pop - 1) * 1.15 : 1), full: s.full)
+            paint.icon(g, s.stat, scale: at.size / 24 * (s.landedAt.map { SRHealBeat.pop(game.time - $0) } ?? 1), full: s.full)
         }
         for (i, m) in game.marks.enumerated() where !m.landed {
             let t = w.targets[i], e = 1 - pow(1 - min(1, max(0, (game.time - 0.26 - Double(i) * 0.16) / 0.42)), 3)
@@ -283,7 +287,7 @@ struct SRHealView<Pet: View>: View {
 extension SRPetController {
     /// 站到右下角球会滚过去的地方。
     func stand(in world: SRHealWorld) {
-        let y = world.config.height - 28, d = camera.distance(atScreenY: y) + camera.push, k = camera.scale(at: d)
+        let y = world.config.height - 30.7, d = camera.distance(atScreenY: y) + camera.push, k = camera.scale(at: d)
         tall = 110 / k
         put(at: DGGround(distance: d, x: (world.pet.x - camera.width / 2) / k + camera.pan))
     }

@@ -46,8 +46,12 @@ public struct QZSession: Equatable, Sendable {
 
     /// 重进、换手机：照服务器已经判到的样子接着做。全对了但整份还没交的，`final` 会带着要补交的那份。
     public mutating func restore(_ judge: QZJudge, id: String = UUID().uuidString) {
-        guard phase == .entering, let v = judge.verdict(for: question.body) else { return }
-        seq = judge.seq; question.confirmed = v.confirmed; question.rounds = v.rounds ?? 0
+        guard phase == .entering, judge.kind == question.body.kind else { return }
+        // 「重新来过」以后还没判过：判对的都拿掉了，次数和错过没有照样接着
+        seq = judge.seq
+        if judge.slips(for: question.body) > 0 { missedBefore = true }
+        guard let v = judge.verdict(for: question.body) else { return }
+        question.confirmed = v.confirmed; question.rounds = v.rounds ?? 0
         keep(v)
         if v.outcome == .wrong { missedBefore = true }
         if v.outcome == .right { finish(v, id: id) }
@@ -91,17 +95,22 @@ public struct QZSession: Equatable, Sendable {
         pending = nil
         if let n = verdict.seq { seq = n }
         if let all = verdict.confirmed { question.confirmed = all }
-        if let n = verdict.rounds { question.rounds = n } else if case .round = sent, verdict.outcome != .wrong { question.rounds += 1 }
+        if case .round = sent, verdict.outcome != .wrong { question.rounds = max(question.rounds + 1, verdict.rounds ?? 0) } else if let n = verdict.rounds { question.rounds = max(question.rounds, n) }
         keep(verdict)
         switch verdict.outcome {
         case .right:
             if verdict.confirmed == nil { confirm(sent) }
             if request.seq == nil { phase = .right(verdict) } else { finish(verdict, id: id + "-all") }
         case .step: if verdict.confirmed == nil { confirm(sent) }; phase = .playing
-        case .ended: phase = .ended(verdict)
+        case .ended:
+            // 没做对就结束（次数用完、过时）也是错过一次；剧情选择没有对错
+            if question.body.kind != .story { misses += 1 }
+            phase = .ended(verdict)
         case .wrong:
             misses += 1; readyAt = now + max(0, verdict.cooldown); phase = .wrong(verdict)
         case let .next(step):
+            // 只有剧情选择有下一段。别的题收到了，题面不动，放开让玩家再交
+            guard question.body.kind == .story else { phase = .playing; break }
             question.body = .story(step); phase = step.terminal ? .ended(verdict) : .playing
         }
         return true
@@ -115,6 +124,14 @@ public struct QZSession: Equatable, Sendable {
         if !reply.isEmpty { v.reply = reply }
         if let word { v.word = word }
         keep(v); phase = .right(v)
+    }
+
+    /// 逐项全对了，整份交上去却判错（理论上不会）：照答错算，回到可以再答，认下的都不算。次数用完就是结束。
+    public mutating func finalRejected(_ id: String, _ verdict: QZVerdict, now: Double) {
+        guard final?.id == id, verdict.outcome == .wrong || verdict.outcome == .ended else { return }
+        final = nil; question.confirmed = nil; question.rounds = 0
+        misses += 1; readyAt = now + max(0, verdict.cooldown)
+        phase = verdict.outcome == .ended ? .ended(verdict) : .wrong(verdict)
     }
 
     /// 排序：露的字和大词记在题面上，重进、画成品都用得到。

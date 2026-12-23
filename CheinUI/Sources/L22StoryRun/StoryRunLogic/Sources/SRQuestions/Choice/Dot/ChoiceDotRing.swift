@@ -4,7 +4,10 @@ import SRCore
 /// 把一个圆拨到最底下、松手，就是选它。它转回去，开始胀；胀到撑满就等回执。
 /// 对了胀破屏幕，整屏翻成它的颜色；错了瘪下去，缩成回应末尾的那个句号，剩下的圆让开、变大。
 public struct QZChoiceDotRing: Equatable, Sendable {
-    public enum Stage: Equatable, Sendable { case enter, play, swell, bad, hit, seal, settled }
+    public enum Stage: Equatable, Sendable { case enter, play, swell, bad, hit, seal, settled
+        /// 没做对就结束了：瘪下去的那个当了句号，停住。
+        case over
+    }
     public enum Cue: Equatable, Sendable { case press, tick, bottom, submit(Int), burst, refused, right, settled }
     public struct Circle: Equatable, Sendable {
         public let index: Int
@@ -21,17 +24,26 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public private(set) var headScale = 1.0, headTilt = 0.0, headAt = -9.0
     public private(set) var isUnsent = false
     private struct Hold: Equatable, Sendable { var index: Int, angle: Double, wound: Double, goal: Double }
-    private var hold: Hold?, turnV = 0.0, scaleV = 0.0, tiltV = 0.0, since = 0.0, idle = 0.0, tick = 0, from = 0.0, turning = 0.0, verdict: QZVerdict?, regroup = -9.0, sag = 0.0, sagV = 0.0, burst: QZChoiceDotLayout.Disc?, note = ""
+    private var hold: Hold?, turnV = 0.0, scaleV = 0.0, tiltV = 0.0, since = 0.0, idle = 0.0, tick = 0, from = 0.0, turning = 0.0, verdict: QZVerdict?, regroup = -9.0, sag = 0.0, sagV = 0.0, burst: QZChoiceDotLayout.Disc?, note = "", isLast = false
+    /// 停住了，不用再画。
+    public private(set) var isStopped = false
     let layout: QZChoiceDotLayout, look: Look, reduced: Bool
 
     public static let enterTime = 2.05
+    /// 示范（kit/play.js:67）：每 5.2 秒一轮，前 3.4 秒停着不动，后 1.8 秒往下带一带。
+    public static let demoEvery = 5.2, demoAfter = 3.4
+    /// 停着多久以后，示范走到哪；还没到就是 nil。
+    public static func demo(idle: Double) -> Double? {
+        let u = idle.truncatingRemainder(dividingBy: demoEvery)
+        return u > demoAfter ? (u - demoAfter) / (demoEvery - demoAfter) : nil
+    }
     /// 弹簧快慢：星尘松一点，末世硬一点。
     private var feel: (k: Double, c: Double) { switch look { case .stardust: (1, 0.72); case .survival: (1.5, 1.15); case .paper: (1.1, 1.25); case .cyber: (2, 0.9) } }
 
     public init(options: Int, confirmed: Int? = nil, layout: QZChoiceDotLayout, look: Look, reduced: Bool) {
         self.layout = layout; self.look = look; self.reduced = reduced
         circles = (0..<options).map { Circle(index: $0) }; ring = layout.ring(Array(0..<options)); head = layout.head(ring)
-        picked = confirmed; stage = confirmed != nil ? .settled : reduced ? .play : .enter
+        picked = confirmed; stage = confirmed != nil ? .settled : reduced ? .play : .enter; isStopped = confirmed != nil
     }
     public static func == (a: Self, b: Self) -> Bool { a.stage == b.stage && a.circles == b.circles && a.turn == b.turn && a.time == b.time && a.head == b.head && a.headScale == b.headScale && a.demo == b.demo }
     public mutating func takeCues() -> [Cue] { defer { cues = [] }; return cues }
@@ -117,20 +129,21 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     // MARK: 每一帧
 
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
-        guard stage != .settled else { return false }
+        guard !isStopped else { return false }
         time += dt; let t = stageTime, f = feel
         for i in circles.indices { var q = circles[i]; Self.spring(&q.squash, &q.v, hold?.index == i ? (isAtBottom ? 1.1 : 1.05) : 1, 300 * f.k, 15 * f.c, dt); circles[i] = q }
         Self.spring(&headScale, &scaleV, 1, 210, 11, dt); Self.spring(&headTilt, &tiltV, 0, 170, 9, dt)
         if reduced { headScale = 1; headTilt = 0 }
         switch stage {
-        case .enter: if t >= Self.enterTime { stage = .play; since = time; demo = 0 }
+        case .enter: if t >= Self.enterTime { stage = .play; since = time; idle = 0 }
         case .play: play(dt, f)
         case .swell: swell(t)
         case .bad:
             Self.spring(&sag, &sagV, 0, 230, 8, dt); if let i = picked { circles[i].swell = reduced ? 0 : sag * (1 - seg(t, 0.4, 0.6)) }
-            if t > (reduced ? 0.6 : 1.2) { if let i = picked { circles[i].swell = 0 }; picked = nil; stage = .play; since = time; idle = 0 }
+            if t > (reduced ? 0.6 : 1.2) { if let i = picked { circles[i].swell = 0 }; picked = nil; stage = isLast ? .over : .play; since = time; idle = 0 }
         case .hit: if t > (reduced ? 0.1 : 1.75) { stage = .seal; since = time; cues.append(.right) }
-        case .seal: if t > (reduced ? 0.05 : 1.4) { stage = .settled; cues.append(.settled) }
+        case .seal: if t > (reduced ? 0.05 : 1.4) { stage = .settled; isStopped = true; cues.append(.settled) }
+        case .over: if t > (reduced ? 0 : 0.5) { headScale = 1; headTilt = 0; isStopped = true; cues.append(.settled) }
         case .settled: break
         }
         return true
@@ -138,10 +151,10 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     private mutating func play(_ dt: Double, _ f: (k: Double, c: Double)) {
         if let h = hold { turn += (h.goal - turn) * (reduced ? 1 : 1 - exp(-dt * 26)); turnV = 0; return }
         idle += dt
-        // 示范：整圈往下带一带再弹回来，五秒没动再来一次。
-        if let d = demo { let n = d + dt / 1.6; demo = n >= 1 ? nil : n; if n >= 1 { idle = 0 } } else if idle > 5, !reduced, alive.count > 0 { demo = 0 }
+        // 示范：先整整齐齐停着，过一会儿整圈往下带一带再弹回来，没动手就一直隔一阵来一次。
+        demo = reduced || alive.isEmpty ? nil : Self.demo(idle: idle)
         let z = demo.map { sin(min(1, $0 * 1.1) * .pi) * 0.42 } ?? 0, side = alive.first.map { need($0) < 0 ? -1.0 : 1.0 } ?? 1
-        if reduced { turn = 0; demo = nil } else { Self.spring(&turn, &turnV, z * side, 70 * f.k, 13 * f.c, dt) }
+        if reduced { turn = 0 } else { Self.spring(&turn, &turnV, z * side, 70 * f.k, 13 * f.c, dt) }
     }
     private mutating func swell(_ t: Double) {
         guard let i = picked else { return }
@@ -152,10 +165,10 @@ public struct QZChoiceDotRing: Equatable, Sendable {
         circles[i].swell = w <= 0 ? 0 : reduced ? 0.6 : o * (0.8 + 0.2 * w) + sin(time * 70) * 0.012 * w
         guard w >= 1, let v = verdict else { return }
         turn = 0; since = time
-        if v.outcome != .wrong { burst = place(i); stage = .hit; cues.append(.burst); return }
+        if v.outcome != .wrong, v.outcome != .ended { burst = place(i); stage = .hit; cues.append(.burst); return }
         let full = circles[i].swell; circles[i].swell = 0
         for j in circles.indices where !circles[j].isDead { let p = place(j); circles[j].fromSize = ring.labels[j]?.size ?? 0; circles[j].from = p }
-        circles[i].swell = full; circles[i].isDead = true; sag = full; sagV = -7; scaleV = -5; tiltV = 2.2
+        isLast = v.outcome == .ended; circles[i].swell = full; circles[i].isDead = true; sag = full; sagV = -7; scaleV = -5; tiltV = 2.2
         regroup = time + (reduced ? -1 : 0.46); ring = layout.ring(alive); swap(v.reply, stop: true, at: regroup); stage = .bad; cues.append(.refused)
     }
     private static func spring(_ x: inout Double, _ v: inout Double, _ to: Double, _ k: Double, _ c: Double, _ dt: Double) { let n = max(1, Int((dt / 0.009).rounded(.up))), h = dt / Double(n); for _ in 0..<n { v += ((to - x) * k - v * c) * h; x += v * h } }

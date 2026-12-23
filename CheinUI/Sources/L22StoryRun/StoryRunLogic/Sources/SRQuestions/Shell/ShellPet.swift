@@ -32,34 +32,12 @@ public enum QZShellPet {
     public static let hintLine = "我闻到一条线索"
     public static let lastHeartLine = "只剩一颗心了，慢慢来。"
 
-    /// 各题的台词和等待，照 proto/kinds/*/pet.js。各题自己的 petCue 到位后由组长在 QZQuestionBody 里接上，这份就是同一份数。
-    public static func cue(_ kind: QZKind) -> QZPetCue {
-        switch kind {
-        case .choice: QZPetCue(right: ["我也想选它！", "嘿，跟我想的一样。", "就是它，我刚要说。"], rightAfterMiss: ["这回选稳了。", "绕了一圈，找着了。"],
-                               wrong: ["它装得真像。", "我差点也信了。", "少一个，更好挑了。"], waitRight: 1.3, waitWrong: 1.8)
-        case .image: QZPetCue(right: ["你眼睛真尖。", "我也是看的这张！", "圈得真圆。"], rightAfterMiss: ["嗯，就是它。", "我就说再看看嘛。"],
-                              wrong: ["我也看花眼了。", "凑近点，再瞧瞧。", "我刚也盯着它看。"], waitRight: 0.64, waitWrong: 1.7)
-        case .spell: QZPetCue(right: ["一笔都没差。", "接上了！", "这几个字我会念。"], rightAfterMiss: ["这下顺眼了。", "早该是它。"],
-                              wrong: ["好像差了一笔。", "看着有点别扭。", "我认字也不多。"], waitRight: 0.64, waitWrong: 0.52)
-        case .order: QZPetCue(right: ["一条缝都没有！", "顺了顺了！", "我早就看出来了。"], rightAfterMiss: ["这回接上了。", "排着排着就顺了。"],
-                              wrong: ["有谁站错队了。", "好像漏风了。", "别急，再捋捋。"], waitRight: 1.8, waitWrong: 1.75)
-        case .match: QZPetCue(right: ["一次就全认对了！", "我连缝都找不着了。", "我在边上使劲来着。"], rightAfterMiss: ["这回咬紧了。", "我就说它们认识。"],
-                              wrong: ["它俩好像不熟。", "没咬住，再来。", "我还以为要成了。"], waitRight: 1.5, waitWrong: 1.7)
-        case .sorting: QZPetCue(right: ["我就说能分开。", "一拉就开，痛快！", "哇，好利索。"], rightAfterMiss: ["这回松手了。", "你看，拉开了吧。"],
-                                wrong: ["我也拽不动……", "嘿哟！还粘着呢。", "咦，拉不开。"], waitRight: 1.5, waitWrong: 1.75)
-        case .story: QZPetCue(right: [], rightAfterMiss: [], wrong: [], waitRight: 1.05, waitWrong: 0)
-        }
-    }
-
-    /// 答错时站哪的底数。要看题的排版才知道的（选图、选字、连线、分类），由那种题的 petSpot 覆盖。
-    public static func wrongSpot(_ kind: QZKind, _ style: ChoiceStyle) -> QZPetSpot {
-        switch kind {
-        case .choice: QZPetSpot(right: style == .dot ? -22 : 4, bottom: -6)
-        case .image: QZPetSpot(right: 8, bottom: 0, scale: 0.72, sink: 50)
-        case .spell: QZPetSpot(right: 8, bottom: 0, scale: 0.44, sink: 0)
-        case .order: QZPetSpot(right: 272)
-        default: QZPetSpot()
-        }
+    /// 句号最底下那个圆跟着题的下沿走，宠物跟着屏幕底走。原型里两者差 44 点；没有底部横条的小屏只差 20，宠物也要跟着低 24，不然压住圆。
+    /// `bottom` 是题的下沿（`QZContext.bottom`）。
+    public static func lowered(_ spot: QZPetSpot, screen: Double, bottom: Double) -> QZPetSpot {
+        var s = spot
+        s.bottom += min(0, screen - bottom - 44)
+        return s
     }
 
     /// 答错。`hearts` 是扣完还剩几颗：0 不来（恢复球那一场里见），nil 是没有生命这回事。
@@ -86,9 +64,41 @@ public enum QZShellPet {
         let line = lines.isEmpty ? "" : lines[turn % lines.count]
         // 排序：试过才对的，不用等星星落下，早一点说。
         let wait = kind == .order && !first ? 0.8 : cue.waitRight
-        return QZPetVisit(entrance: .fromRight, spot: spot, act: kind == .story ? .sniff : first ? .cheer : .talk,
-                          cue: kind == .story ? nil : .right(first: first), line: pet.fill(line),
+        return QZPetVisit(entrance: .fromRight, spot: spot, act: first ? .cheer : .talk,
+                          cue: .right(first: first), line: pet.fill(line),
                           sayAt: wait, saySeconds: first ? 2.6 : 2.2, leaveAt: nil, offersHint: false, asideButton: !room)
+    }
+
+    /// 剧情选择写完：不说话、不欢呼，找一块头顶空着的地方走过去，低头闻闻刚写的字。没地方站就不来。
+    /// `lines` 是屏幕上要读的每一行字：写过的几句（`written`）和回应（`replies`）。
+    public static func story(_ cue: QZPetCue, lines: [QZRect], layout: QZShellLayout) -> QZPetVisit? {
+        guard let spot = QZStoryPet.floor(lines: lines, width: layout.width, height: layout.height, button: layout.buttonTop) else { return nil }
+        return QZPetVisit(entrance: .fromRight, spot: spot, act: .sniff, cue: nil, line: "", sayAt: cue.waitRight, saySeconds: 0, leaveAt: nil, offersHint: false, asideButton: false)
+    }
+
+    /// 写过的几句停好以后每一行在哪，四周多留 6 点（原型 floor()）。`place` 是成品停的地方，成品的上沿对着 `keep.top`。
+    public static func written(_ keep: QZStoryKeep, place: QZShellLayout.Reading) -> [QZRect] {
+        let k = place.scale
+        return keep.scene.runs.flatMap { run in
+            run.lines.map { line in
+                QZRect(x: place.x + run.x * k - 6, y: place.y + (line.y - keep.top) * k - 6, width: line.width * k + 12, height: run.lineHeight * k + 12)
+            }
+        }
+    }
+
+    /// 回应每一行字在哪。原型量的是字，不是行，所以上下各收掉补出来的那一点。`room` 是回应能露出来多高。
+    public static func replies(_ lines: [String], top: Double, room: Double, layout: QZShellLayout, scale: Double = 1) -> [QZRect] {
+        let type = QZShellType.reply, size = type.size * scale, line = type.line(scale), tall = size * 1.2
+        func measure(_ text: String) -> Double { text.reduce(0.0) { $0 + ($1.isASCII ? 0.55 : 1.0) * size } }
+        var y = top, out: [QZRect] = []
+        for text in lines {
+            for row in QZText.wrap(text, layout.width - QZShellLayout.side * 2, measure) {
+                if y + line <= top + room + 1 { out.append(QZRect(x: QZShellLayout.side, y: y + (line - tall) / 2, width: measure(row), height: tall)) }
+                y += line
+            }
+            y += QZShellType.replyGap
+        }
+        return out
     }
 
     /// 答对以后几秒进来。剧情选择等字都显出来再慢慢走进来，其他题马上来。

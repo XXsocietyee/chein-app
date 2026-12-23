@@ -21,6 +21,8 @@ public struct QZImageBoard: Equatable, Sendable {
     /// 笔尖在哪，圈从哪合上。
     public private(set) var tip = QZPoint(0, 0), join = QZPoint(0, 0)
     public private(set) var isUnsent = false
+    /// 没做对就结束了：坏完停住，不再让圈。
+    public private(set) var isEnded = false
     private enum Mode: Equatable, Sendable { case undecided, look, pen }
     private struct Hand: Equatable, Sendable { var mode: Mode, start: QZPoint, at: Double, length = 0.0, spoiled = false, points: [QZLoop.Dot] }
     private enum Demo: Equatable, Sendable { case none, lens(Double), pen(Double) }
@@ -45,7 +47,7 @@ public struct QZImageBoard: Equatable, Sendable {
 
     public mutating func down(x: Double, y: Double) {
         // 错的那一下还没演完，手已经画下一笔：让手先走。
-        if stage == .wrong, time - since > 0.8 { rest() }
+        if stage == .wrong, !isEnded, time - since > 0.8 { rest() }
         guard stage == .play, hand == nil else { return }
         stopDemo(); idle = 0; let p = QZPoint(x, y), i = layout.hit(p); tip = p
         hand = Hand(mode: i.map { layout.photos[$0].reach(p) < 0.8 } == true ? .look : .undecided, start: p, at: time, points: [.init(x, y, QZLoop.width(look, speed: 0, at: 0))])
@@ -79,7 +81,7 @@ public struct QZImageBoard: Equatable, Sendable {
     }
     /// 旁白：圈第几张。
     public mutating func choose(_ i: Int) {
-        if stage == .wrong { rest() }
+        if stage == .wrong, !isEnded { rest() }
         guard stage == .play, layout.photos.indices.contains(i) else { return }
         stopDemo(); hand = nil; shut(i, QZLoop.around(layout.photos[i], i, look: look), 0)
     }
@@ -96,14 +98,16 @@ public struct QZImageBoard: Equatable, Sendable {
         let Q = QZLoop.close(points, from: from, around: layout.photos[i]); hand = nil; lens.to = 0; lens.hold = 0; wipe()
         stroke = Q; isClosed = true; picked = i; join = QZPoint(points[from].x, points[from].y); stage = .asking; since = time; cues.append(.submit(i))
     }
-    private mutating func stopDemo() { if demo != .none { demo = .none; lens.to = 0; if !stroke.isEmpty { fading = true } } }
+    private mutating func stopDemo() { if demo != .none { demo = .none; lens.to = 0; if !stroke.isEmpty { fading = true }; if reduced { turn += 1 } } }
 
     // MARK: 问服务器
 
     public mutating func receive(_ v: QZVerdict) {
         guard isWaiting, let i = picked else { return }
         isUnsent = false; since = time
-        if v.outcome == .wrong { stage = .wrong; cues.append(.refused) } else { frame(i); stage = .right; cues.append(.right) }
+        // 没做对就结束（次数用完、过时）也是错
+        isEnded = v.outcome == .ended
+        if v.outcome == .wrong || isEnded { stage = .wrong; cues.append(.refused) } else { frame(i); stage = .right; cues.append(.right) }
     }
     public mutating func setUnsent(_ on: Bool) { isUnsent = on }
     /// 没收：圈自己退掉，不算错。
@@ -133,7 +137,7 @@ public struct QZImageBoard: Equatable, Sendable {
         if fading { ink -= dt * (look == .cyber ? 4 : 2.1); if ink <= 0 { wipe() } }
         touch = hand != nil ? 1 : max(0, touch - dt * 1.6)
         switch stage {
-        case .wrong: broken = reduced ? 0.9 : max(0.001, t); if t > (reduced ? 0.9 : 1.65) { rest() }
+        case .wrong: broken = reduced ? 0.9 : max(0.001, t); if t > (reduced ? 0.9 : 1.65) { rest(); if isEnded { stage = .settled; cues.append(.settled) } }
         case .right:
             won = reduced ? 3 : max(0.001, t); others = 1 - smooth(0.5, 1.25, won)
             let u = min(1, max(0, (won - 0.95) / 1.25)), e = ((1 - pow(1 - u, 3)) + u * u * (3 - 2 * u)) / 2, z = pow(end.zoom, e), f = abs(end.zoom - 1) < 1e-6 ? e : (z - 1) / (end.zoom - 1)
@@ -148,11 +152,11 @@ public struct QZImageBoard: Equatable, Sendable {
         if var h = hand { if h.mode == .undecided, time - h.at > 0.17, layout.hit(h.start) != nil { h.mode = .look; hand = h; open(tip) }; return }
         switch demo {
         case .none:
-            idle += dt; if idle > 5, !fading, !reduced, lens.to == 0, !layout.photos.isEmpty { demo = .pen(0) }
+            idle += dt; if idle > 5, !fading, lens.to == 0, !layout.photos.isEmpty { demo = reduced ? .lens(0) : .pen(0) }
         case let .lens(t0):
             let t = t0 + dt; demo = .lens(t)
-            // 减弱动态：大半圈直接摆着，过一会儿退掉。
-            if reduced { if stroke.isEmpty { stroke = Array(QZLoop.around(layout.photos[0], 0, look: look).prefix(66)) }; if t > 1.6 { stopDemo() }; return }
+            // 减弱动态：大半圈直接摆着，手碰上才退掉；手放开五秒没动，再摆下一张。
+            if reduced { if stroke.isEmpty { let i = turn % layout.photos.count; stroke = Array(QZLoop.around(layout.photos[i], i, look: look).prefix(66)) }; return }
             guard t > 0.55 else { return }
             if t < 2.05 { let a = layout.photos[0], b = layout.photos[1], u = smooth(0.25, 1.3, t - 0.55); open(QZPoint(a.x - a.halfWidth * 0.3 + (b.x + b.halfWidth * 0.2 - a.x + a.halfWidth * 0.3) * u, a.y + (b.y - a.y) * u)) } else { lens.to = 0; demo = .pen(0) }
         case let .pen(t0):

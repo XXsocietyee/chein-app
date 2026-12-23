@@ -68,7 +68,11 @@ private struct QZSortingBench: View {
                 .onEnded { _ in model.release() }
         )
         // 被系统打断时没有 onEnded，靠它松手；晚一拍，正常抬手让 onEnded 先到
-        .onChange(of: isTouching) { _, on in if !on { Task { @MainActor in model.release(cancelled: true) } } }
+        .onChange(of: isTouching) { _, on in
+            guard !on else { return }
+            let stroke = model.stroke
+            Task { @MainActor in model.release(cancelled: true, stroke: stroke) }
+        }
         .allowsHitTesting(!isUnsent)
     }
 }
@@ -164,7 +168,7 @@ private struct QZSortingScene: View {
                     .accessibilityAction { model.toggle(i) }
                     .accessibilityActions {
                         if row.side <= 0 { Button("归到 \(bins[min(k, bins.count - 1)].text)") { model.put(i, side: 1) } }
-                        if row.side >= 0 { Button("归到 \(QZSortingVoice.others(bins, k))") { model.put(i, side: -1) } }
+                        if row.side >= 0, k + 1 < bins.count { Button("归到 \(QZSortingVoice.others(bins, k))") { model.put(i, side: -1) } }
                     }
                     .offset(x: layout.left, y: (row.top + row.bottom - tall) / 2)
             }

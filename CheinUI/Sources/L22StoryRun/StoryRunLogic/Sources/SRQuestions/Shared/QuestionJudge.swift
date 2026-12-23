@@ -27,44 +27,76 @@ public extension QZPayload {
     }
 }
 
-/// 服务器的 `run.judge`。
+/// 服务器的 `run.judge`（掷骰的局），或者 `judges[nodeId]`（别的局，没有站号）。
 public struct QZJudge: Codable, Equatable, Sendable {
-    public var stop: Int, kind: QZKind, seq: Int, result: String, bad: [JSONValue], done: JSONValue
+    /// 没有掷骰的局不带站号。
+    public var stop: Int?
+    public var kind: QZKind, seq: Int, result: String, bad: [JSONValue], done: JSONValue
     /// 排序答错过以后的 `{text, at:{条目id: 第几条}}`。原样收着，写坏了也不影响别的字段。
     public var peek: JSONValue?
-    public init(stop: Int, kind: QZKind, seq: Int, result: String, bad: [JSONValue] = [], done: JSONValue = .null, peek: JSONValue? = nil) {
+    /// 这道题还能错几次；nil 是不限次数，或者掷骰的局。
+    public var left: Int?
+    /// 判错时作者写的那一句，没写就没有。
+    public var text: String?
+    public init(stop: Int? = nil, kind: QZKind, seq: Int, result: String, bad: [JSONValue] = [], done: JSONValue = .null, peek: JSONValue? = nil,
+                left: Int? = nil, text: String? = nil) {
         self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done; self.peek = peek
+        self.left = left; self.text = text
     }
 
     /// 换成画面认得的样子。选字回的是第几个字，换成格号。
     /// `word`：排序排对以后的大词，局里是 `run.words` 里这一站的 `text`。没判对时给了也不带出去。
-    public func verdict(for body: QZBody, word: String? = nil) -> QZVerdict? {
+    /// `tried`：刚交的那一份排序。`peek.at` 只写每一截头一条在第几，后面几条要照它往下数；重进以后没有这一份，数不出来就不露字。
+    public func verdict(for body: QZBody, word: String? = nil, tried: [String]? = nil) -> QZVerdict? {
         guard kind == body.kind else { return nil }
         let ids: [String]
         if case let .spell(slots, _) = body {
             ids = bad.compactMap { if let n = $0.whole, slots.indices.contains(n) { String(slots[n].index) } else { nil } }
         } else { ids = bad.compactMap(\.string) }
         switch result {
-        case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
-        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body), rounds: rounds, word: word)
-        case "wrong": return QZVerdict(.wrong, wrongIDs: ids, seq: seq, confirmed: confirmed(for: body), rounds: rounds, peek: shown(for: body))
+        case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body), rounds: rounds(for: body))
+        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body), rounds: rounds(for: body), word: word)
+        case "wrong":
+            return QZVerdict(.wrong, reply: QZKit.said(text), wrongIDs: ids, seq: seq, confirmed: confirmed(for: body), rounds: rounds(for: body), peek: shown(for: body, tried))
         default: return nil
         }
     }
 
-    /// 没有、字段不全、下标越界，都当没有。
-    private func shown(for body: QZBody) -> QZPeek? {
+    /// 错过几次（小程序 machine.js 的 `slips()`）：一路没错的话该判几次，多出来的就是错过的。「重新来过」以后也还算。
+    /// 分类中间空着的那一类，老服务器不给 `rounds`，从 `placement` 里看不出来，那时宁可算错过。
+    public func slips(for body: QZBody) -> Int {
+        guard kind == body.kind else { return 0 }
+        let clean: Int
+        switch body {
+        case .match: clean = done["pairs"].list.count
+        // 最后两类一次分完，所以全做完是类数减一次
+        case let .sorting(bins, _): clean = result == "solved" ? bins.count - 1 : rounds(for: body) ?? 0
+        default: clean = result == "solved" ? 1 : 0
+        }
+        return max(0, seq - clean)
+    }
+
+    /// 没有、数不全、下标越界、两条挤在一处，都当没有。
+    private func shown(for body: QZBody, _ tried: [String]?) -> QZPeek? {
         guard case let .order(items, _) = body, let peek, let text = peek["text"].text else { return nil }
         let ids = items.map(\.id)
         var at: [String: Int] = [:]
         for id in ids { at[id] = peek["at"][id].whole }
+        if let tried, tried.count == ids.count, Set(tried) == Set(ids) {
+            var place: Int?
+            for id in tried { place = at[id] ?? place.map { $0 + 1 }; at[id] = place }
+        }
         let value = QZPeek(text: text, at: at)
-        return value.fits(ids) ? value : nil
+        return value.fits(ids) && Set(at.values).count == ids.count ? value : nil
     }
 
-    private var rounds: Int? {
-        guard case let .object(o) = done, case let .object(cats)? = o["cats"] else { return nil }
-        return cats.count
+    /// 分类做完了几类，空的也算。服务器给了 `done.rounds` 就用它。
+    /// 老服务器只给 `placement`，一类一类按次序判：认下的条目里排得最后的那一类，就是做到了第几轮。
+    private func rounds(for body: QZBody) -> Int? {
+        guard case let .sorting(bins, _) = body else { return nil }
+        if let n = done["rounds"].whole { return max(0, min(bins.count, n)) }
+        guard case let .placement(map)? = confirmed(for: body) else { return nil }
+        return bins.lastIndex { map.values.contains($0.id) }.map { $0 + 1 }
     }
 
     /// 已经判对的；`solved` 以后就是要照现有接口交的整份。

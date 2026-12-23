@@ -12,6 +12,9 @@ public final class RunStore {
     /// 换账号、换局就加一；带着旧数字回来的回应都不要。
     @ObservationIgnored private var epoch = 0
 
+    /// 没有掷骰的局逐项判题走这里；这个服务不会，就整份交。
+    public var nodes: (any NodeCheckService)? { service as? any NodeCheckService }
+
     public init(service: any RunService) { self.service = service }
 
     public func reset(service: any RunService) {

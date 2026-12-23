@@ -5,7 +5,13 @@ import SRSkins
 import SwiftUI
 
 private struct QZStoryHintKey: EnvironmentKey { static let defaultValue = "" }
+private struct QZStoryScopeKey: EnvironmentKey { static let defaultValue = "" }
 public extension EnvironmentValues {
+    /// 字迹存在本机时归到哪个范围（哪一局）。调用方在外面放进来；空的就只按题的编号存。
+    var qzStoryScope: String {
+        get { self[QZStoryScopeKey.self] }
+        set { self[QZStoryScopeKey.self] = newValue }
+    }
     /// 剧情选择的提示要插在正文和选项之间，不能盖在字上。外壳拿到提示就放进来；空的就没有。
     var qzStoryHint: String {
         get { self[QZStoryHintKey.self] }
@@ -22,6 +28,8 @@ public struct QZStoryView: View {
     @State private var model = QZStoryModel()
     @GestureState private var pressing = false
     @Environment(\.qzStoryHint) private var hint
+    @Environment(\.qzStoryScope) private var scope
+    @Environment(\.qzQuestionReady) private var ready
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
@@ -31,8 +39,8 @@ public struct QZStoryView: View {
     public nonisolated static func petSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> QZPetSpot { QZPetSpot() }
 
     /// 写完以后那几句的上沿：外壳从这里接过成品，不跳。
-    @MainActor static func keepsakeTop(question: QZQuestion, context: QZContext) -> Double? {
-        guard case .story = question.body, let r = QZStoryMemory.record(question.id), r.isDone, let top = r.top else { return nil }
+    @MainActor static func keepsakeTop(question: QZQuestion, context: QZContext, scope: String) -> Double? {
+        guard case .story = question.body, let r = QZStoryMemory.record(question.id, scope: scope), r.isDone, let top = r.top else { return nil }
         return top - QZStoryKeep.margin
     }
 
@@ -49,8 +57,8 @@ public struct QZStoryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task(id: QZStoryModel.Key(context)) { await model.prepare(question, context) }
-        .onChange(of: model.isReady) { sync(); model.say(hint) }
+        .task(id: QZStoryModel.Key(context, scope)) { await model.prepare(question, context, scope) }
+        .onChange(of: model.isReady) { sync(); model.say(hint); if model.isReady { ready?() } }
         .onChange(of: phase) { sync() }
         .onChange(of: question.body) { sync() }
         .onChange(of: context.refusals) { sync() }
@@ -65,7 +73,7 @@ public struct QZStoryView: View {
         .onDisappear { if model.isTouching { send(model.up()) } }
     }
 
-    private func sync() { send(model.sync(phase: phase, question: question, refusals: context.refusals)) }
+    private func sync() { send(model.sync(phase: phase, question: question, refusals: context.refusals, hint: hint)) }
     private func send(_ events: [QZEvent]) { for event in events { onEvent(event) } }
 
     // MARK: 手
@@ -144,21 +152,26 @@ enum QZStoryMemory {
     /// 刚写完的那一页，成品直接拿来用。
     private static var fresh: (id: String, keep: QZStoryKeep, art: QZStoryArt)?
 
-    static func record(_ id: String) -> QZStoryRecord? { entries.last { $0.id == id }?.record }
-    static func save(_ record: QZStoryRecord, _ id: String) {
-        guard self.record(id) != record else { return }
+    static func record(_ id: String, scope: String) -> QZStoryRecord? {
+        let name = QZStoryRecord.key(id, scope: scope)
+        return entries.last { $0.id == name }?.record
+    }
+    static func save(_ record: QZStoryRecord, _ question: String) {
+        let id = QZStoryRecord.key(question, scope: record.scope)
+        guard entries.last(where: { $0.id == id })?.record != record else { return }
         entries.removeAll { $0.id == id }
         entries.append(Entry(id: id, record: record))
         if entries.count > limit { entries.removeFirst(entries.count - limit) }
         if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: key) }
     }
-    static func finish(_ desk: QZStoryDesk, _ id: String, width: Double) {
+    static func finish(_ desk: QZStoryDesk, _ question: String, width: Double) {
+        let id = QZStoryRecord.key(question, scope: desk.record.scope)
         let keep = QZStoryKeep(final: desk)
         guard let art = QZStoryArt.make(keep.scene.runs, look: desk.look, width: width) else { return }
         fresh = (id: id, keep: keep, art: art)
     }
-    static func finished(_ id: String, _ look: Look, width: Double) -> (keep: QZStoryKeep, art: QZStoryArt)? {
-        guard let fresh, fresh.id == id, fresh.art.page.look == look, fresh.art.page.width == width else { return nil }
+    static func finished(_ id: String, _ look: Look, width: Double, scope: String) -> (keep: QZStoryKeep, art: QZStoryArt)? {
+        guard let fresh, fresh.id == QZStoryRecord.key(id, scope: scope), fresh.art.page.look == look, fresh.art.page.width == width else { return nil }
         return (keep: fresh.keep, art: fresh.art)
     }
 }
@@ -167,8 +180,8 @@ enum QZStoryMemory {
 final class QZStoryModel {
     /// 换了这些才要重新排版。没收的次数、配色不算。
     struct Key: Equatable {
-        let look: Look, reduced: Bool, width: Double, top: Double, bottom: Double
-        init(_ c: QZContext) { look = c.look; reduced = c.reduced; width = c.width; top = c.top; bottom = c.bottom }
+        let look: Look, reduced: Bool, width: Double, top: Double, bottom: Double, scope: String
+        init(_ c: QZContext, _ scope: String) { self.scope = scope; look = c.look; reduced = c.reduced; width = c.width; top = c.top; bottom = c.bottom }
     }
 
     private(set) var desk: QZStoryDesk?
@@ -184,31 +197,31 @@ final class QZStoryModel {
     @ObservationIgnored private var hint = ""
     @ObservationIgnored private var last: Date?
     /// 版面变了，但手还按着、写到一半或正在等回执：等静下来再换。
-    @ObservationIgnored private var waiting: (question: QZQuestion, context: QZContext)?
+    @ObservationIgnored private var waiting: (question: QZQuestion, context: QZContext, scope: String)?
 
-    func prepare(_ question: QZQuestion, _ context: QZContext) async {
-        guard ready(question, context) else { return }
-        guard let first = make(question, context) else { return }
+    func prepare(_ question: QZQuestion, _ context: QZContext, _ scope: String) async {
+        guard ready(question, context, scope) else { return }
+        guard let first = make(question, context, scope) else { return }
         let runs = first.scene.runs, look = context.look, wide = context.width
         let made = await Task.detached(priority: .userInitiated) { QZStoryArt.make(runs, look: look, width: wide) }.value
         // 后台画的那一会儿里可能又写了字、翻了页：照现在的来
-        guard !Task.isCancelled, let made, ready(question, context), let next = make(question, context) else { return }
+        guard !Task.isCancelled, let made, ready(question, context, scope), let next = make(question, context, scope) else { return }
         id = question.id; width = wide; art = made; desk = next; last = nil
         repaint(next)
         if !hint.isEmpty { say(hint) }
         refresh()
         isReady = true
     }
-    private func ready(_ question: QZQuestion, _ context: QZContext) -> Bool {
+    private func ready(_ question: QZQuestion, _ context: QZContext, _ scope: String) -> Bool {
         if let desk, desk.isSettled { return false }
-        if isTouching || !(desk?.isCalm ?? true) { waiting = (question, context); return false }
+        if isTouching || !(desk?.isCalm ?? true) { waiting = (question, context, scope); return false }
         waiting = nil
         return true
     }
-    private func make(_ question: QZQuestion, _ context: QZContext) -> QZStoryDesk? {
+    private func make(_ question: QZQuestion, _ context: QZContext, _ scope: String) -> QZStoryDesk? {
         var q = question
         if let desk { q.body = .story(desk.board.scene) }
-        return QZStoryDesk(question: q, record: desk?.record ?? QZStoryMemory.record(question.id), context: context, measure: QZStoryFace.measure(context.look))
+        return QZStoryDesk(question: q, record: desk?.record ?? QZStoryMemory.record(question.id, scope: scope), scope: scope, context: context, measure: QZStoryFace.measure(context.look))
     }
 
     // MARK: 动静
@@ -230,10 +243,10 @@ final class QZStoryModel {
         hint = text
         _ = change { $0.say(text); return [] }
     }
-    func sync(phase: QZSession.Phase, question: QZQuestion, refusals: Int) -> [QZEvent] {
+    func sync(phase: QZSession.Phase, question: QZQuestion, refusals: Int, hint now: String) -> [QZEvent] {
         let before = desk?.isWaiting ?? false
         let events = change { $0.sync(phase: phase, question: question, refusals: refusals) }
-        if before, let desk, !desk.isWaiting { hint = "" } // 上一段的提示不带到下一段
+        if before, let desk, !desk.isWaiting { hint = now } // 上一段的提示不带到下一段；上一句换来的回应要带过去
         if before, let desk, !desk.isWaiting, let text = desk.record.said.last?.text { warm(question, desk, text) }
         return events
     }
@@ -245,7 +258,9 @@ final class QZStoryModel {
 
     private func change(_ work: (inout QZStoryDesk) -> [QZEvent]) -> [QZEvent] {
         guard var next = desk else { return [] }
-        let events = work(&next)
+        let page = next.board.scene.id, events = work(&next)
+        // 翻页那一会儿纸面不收提示，新的一段摆好了再放上去
+        if next.board.scene.id != page, !hint.isEmpty { next.say(hint) }
         repaint(next)
         desk = next
         // 先存，再交：交到一半被杀掉，字迹也找得回来
@@ -254,7 +269,7 @@ final class QZStoryModel {
         refresh()
         if let waiting, !isTouching, next.isCalm {
             self.waiting = nil
-            Task { await prepare(waiting.question, waiting.context) }
+            Task { await prepare(waiting.question, waiting.context, waiting.scope) }
         }
         return events
     }
@@ -281,15 +296,16 @@ final class QZStoryModel {
 public struct QZStoryKeepsake: View {
     private let question: QZQuestion, answer: QZPayload, context: QZContext
     @State private var made: (keep: QZStoryKeep, art: QZStoryArt)?
+    @Environment(\.qzStoryScope) private var scope
 
     public init(question: QZQuestion, answer: QZPayload, context: QZContext) {
         self.question = question; self.answer = answer; self.context = context
     }
 
-    private struct Key: Equatable { var id: String, look: Look, width: Double, top: Double, bottom: Double }
+    private struct Key: Equatable { var id: String, scope: String, look: Look, width: Double, top: Double, bottom: Double }
 
     public var body: some View {
-        let done = QZStoryMemory.record(question.id)?.isDone == true ? QZStoryMemory.finished(question.id, context.look, width: context.width) : nil
+        let done = QZStoryMemory.record(question.id, scope: scope)?.isDone == true ? QZStoryMemory.finished(question.id, context.look, width: context.width, scope: scope) : nil
         let now = done ?? made
         if let keep = now?.keep ?? plain {
             ZStack(alignment: .topLeading) {
@@ -297,7 +313,7 @@ public struct QZStoryKeepsake: View {
             }
             .frame(width: context.width, height: keep.height, alignment: .topLeading)
             .clipped()
-            .task(id: Key(id: question.id, look: context.look, width: context.width, top: context.top, bottom: context.bottom)) {
+            .task(id: Key(id: question.id, scope: scope, look: context.look, width: context.width, top: context.top, bottom: context.bottom)) {
                 guard done == nil, let keep = plain else { return }
                 let runs = keep.scene.runs, look = context.look, wide = context.width
                 let art = await Task.detached(priority: .userInitiated) { QZStoryArt.make(runs, look: look, width: wide) }.value
@@ -310,6 +326,6 @@ public struct QZStoryKeepsake: View {
     }
 
     private var plain: QZStoryKeep? {
-        QZStoryKeep(question: question, answer: answer, record: QZStoryMemory.record(question.id), context: context, measure: QZStoryFace.measure(context.look))
+        QZStoryKeep(question: question, answer: answer, record: QZStoryMemory.record(question.id, scope: scope), context: context, measure: QZStoryFace.measure(context.look))
     }
 }

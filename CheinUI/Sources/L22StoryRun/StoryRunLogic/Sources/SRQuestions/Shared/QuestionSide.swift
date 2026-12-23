@@ -49,8 +49,15 @@ public extension QZVerdict {
     }
 }
 
+public extension RunState {
+    /// 掷骰的局：这一站判到哪了 → 画面认得的样子，排对以后的大词（`words`）一起带上。支线是 0。
+    func verdict(stop: Int, for body: QZBody, tried: [String]? = nil) -> QZVerdict? {
+        judges["\(stop)"].flatMap { QZJudge($0).verdict(for: body, word: words.first { $0.stop == stop }?.text, tried: tried) }
+    }
+}
+
 public extension QZJudge {
     init(_ j: RunJudge) {
-        self.init(stop: j.stop, kind: QZKind(rawValue: j.kind.rawValue)!, seq: j.seq, result: j.result.rawValue, bad: j.bad, done: j.done)
+        self.init(stop: j.stop, kind: QZKind(rawValue: j.kind.rawValue)!, seq: j.seq, result: j.result.rawValue, bad: j.bad, done: j.done, peek: j.peek)
     }
 }

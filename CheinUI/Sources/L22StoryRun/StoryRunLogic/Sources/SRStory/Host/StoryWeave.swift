@@ -2,18 +2,27 @@ import SRCore
 
 /// 主机给的章节只有正文、图、站。路上那颗骰子、支线、没掷到时的那句话，按服务器说的位置插进去。
 public enum StoryWeave {
-    public static let rollID = "story.roll.mid", sideID = "story.side", missID = "story.miss"
+    public static let rollID = "story.roll.mid", startID = "story.roll.start", sideID = "story.side", missID = "story.miss"
     /// 正文块的 id 这样起，`place.afterKey` 才找得到：段落 key 只在一章里不重复。
     public static func blockID(chapter: String, key: String) -> String { "\(chapter)/\(key)" }
 
     /// `sideAnswer`：支线里写过的话，本机记着的更全；没有就用服务器的 `echo`。
     public static func chapters(_ base: [StoryChapter], run: RunState?, sideAnswer: StoryAnswer = .none) -> [StoryChapter] {
-        guard let run, let at = spot(base, run.place) else { return base }
+        guard let run else { return base }
+        if run.phase == .start || run.phase == .points { return opening(base, run) }
+        guard let at = spot(base, run.place) else { return base }
         let added = blocks(run, sideAnswer)
         guard !added.isEmpty else { return base }
         var out = base
         out[at.chapter].blocks.insert(contentsOf: added, at: at.block + 1)
         return out
+    }
+
+    /// 开局没掷完：只有第一站前面那几行，后面摆着那颗骰子。
+    private static func opening(_ base: [StoryChapter], _ run: RunState) -> [StoryChapter] {
+        guard var first = base.first else { return base }
+        first.blocks = Array(first.blocks.prefix { $0.stop == nil }) + [StoryBlock(id: startID, kind: .rollEntry(label: run.say.lead.isEmpty ? "跟我摇骰子" : (run.pet ?? .peng).fill(run.say.lead)))]
+        return [first]
     }
 
     /// 骰子长在哪一章；还没长出来是 nil。
@@ -61,7 +70,9 @@ public enum StoryWeave {
         var out = base
         out.perfect = switch end.version { case .whole: true; case .regret: false; case .plain: nil }
         let extra = end.lines.enumerated().map { StoryBlock(id: "story.ending.\($0.offset)", kind: .text((run.pet ?? .peng).fill($0.element))) }
-        if !extra.isEmpty { out.blocks = end.replace ? extra : out.blocks + extra }
+        // 整段换掉的，图留着，只换字
+        let kept = end.replace ? out.blocks.filter { if case .text = $0.kind { false } else { true } } : out.blocks
+        if !extra.isEmpty { out.blocks = kept + extra }
         return out
     }
 }

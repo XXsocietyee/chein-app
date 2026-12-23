@@ -37,6 +37,8 @@ public enum RunFailure: Error, Equatable, Sendable {
     case refused(code: String, message: String)
     /// 回应看不懂：不是合同里的样子。
     case unreadable
+
+    public var code: String? { if case .refused(let code, _) = self { code } else { nil } }
 }
 
 /// 每一块界面的一生：演完了叫 done；要问服务器叫 act；要震动叫 feel。

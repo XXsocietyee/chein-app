@@ -105,6 +105,13 @@ public struct QZOrderInk: Equatable, Sendable {
             sheet = paper; text = RGBA(0x141414)
         }
     }
+    /// 星尘整张显完影以后句子的颜色。kind.js 的 whole()：字盖住的地方 v = .9，红绿是 v，蓝是 v × .985，也就是 #e6e6e2。
+    public static var developed: RGBA {
+        let v = 0.9
+        var c = RGBA(0xffffff)
+        c.r = v; c.g = v; c.b = v * 0.985
+        return c
+    }
     /// 相纸有多白。
     public static func photo(_ skin: Skin) -> Double { skin.isLight ? 0.97 : 0.88 }
 }
@@ -183,7 +190,13 @@ public enum QZOrderVoice {
         guard let word, !word.trimmingCharacters(in: .whitespaces).isEmpty else { return "排对了，全接上了" }
         return "排对了，全接上了，捋出来的词是：\(word)"
     }
+    /// 外壳念完「对了。」以后补一句捋出来的词。没有词就不念。
+    public static func spelled(_ word: String?) -> String {
+        guard let word, !word.allSatisfy(\.isWhitespace) else { return "" }
+        return "捋出来的词是：\(word)"
+    }
+    /// 外壳念完「不对。」以后补一句断在哪。服务器没说就不念。
     public static func wrong(_ slots: [Int]) -> String {
-        slots.isEmpty ? "没排对，再换换" : "没排对，第 " + slots.sorted().map { String($0 + 1) }.joined(separator: "、") + " 条和上面一条接不上"
+        slots.isEmpty ? "" : "第 " + slots.sorted().map { String($0 + 1) }.joined(separator: "、") + " 条和上面一条接不上"
     }
 }

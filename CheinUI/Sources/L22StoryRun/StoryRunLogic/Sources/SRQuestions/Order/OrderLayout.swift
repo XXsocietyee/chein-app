@@ -43,6 +43,17 @@ public struct QZOrderLayout: Equatable, Sendable {
         top = (start + max(0, room - row * n) * 0.3).rounded()
     }
 
+    /// 一行字拆成一块一块，各自从哪起（点）。画的时候照着摆，画出来多宽就和量的一样：
+    /// 网页里一个字占一个字号，标点也占满（十个字 21 号就是 210 点）；整行交给系统画，标点会被挤窄。
+    public static func pieces(_ line: String, _ measure: (String) -> Double) -> [Piece] {
+        var x = 0.0
+        return QZText.tokens(line).map { token -> Piece in
+            defer { x += measure(token) }
+            return Piece(text: token, x: x)
+        }
+    }
+    public struct Piece: Equatable, Sendable { public var text: String, x: Double }
+
     private static func wrap(_ t: String, _ w: Double, _ measure: (String) -> Double) -> [String] { QZText.wrap(t, w, measure).map { $0.trimmingCharacters(in: .whitespaces) } }
 
     /// 大词每个字占哪一段（从整张上沿算）。骑在缝上：每条缝尽量落在字的中间，不落在两个字之间。

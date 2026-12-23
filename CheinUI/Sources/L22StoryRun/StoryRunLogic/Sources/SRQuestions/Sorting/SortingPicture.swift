@@ -42,7 +42,7 @@ public struct QZSortingPicture: Sendable {
     }
 
     static func labels(_ l: QZSortingLayout) -> [Label] {
-        let size = QZSortingLayout.headSize
+        let size = l.headFont
         var out: [Label] = []
         for (k, lines) in l.headLines.enumerated() {
             for (i, t) in lines.enumerated() {

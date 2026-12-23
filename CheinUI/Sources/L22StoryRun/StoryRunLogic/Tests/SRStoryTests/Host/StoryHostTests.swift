@@ -21,6 +21,41 @@ final class StoryHostTests: XCTestCase {
         return local
     }
 
+    /// 开局、分点按返回：回到故事开头那几行，骰子摆在第一站前面，第一站以后先不出；点了接着掷。
+    func testBackFromOpeningReadsTheFirstLines() throws {
+        var local = LocalRun(), host = StoryHost()
+        begin(&host, local); XCTAssertEqual(host.stage, .opening)
+        for step in 0...1 {
+            host.back(local.run); XCTAssertEqual(host.stage, .story); XCTAssertNil(host.cover)
+            let all = chapters(local.run)
+            XCTAssertEqual(all.count, 1); XCTAssertEqual(all[0].blocks.last?.id, StoryWeave.startID); XCTAssertFalse(all[0].blocks.contains { $0.stop != nil })
+            host.changed(local.run); XCTAssertEqual(host.stage, .story, "回来以后不自己再开")
+            if step == 0 { host.openRoll(local.run) } else { XCTAssertTrue(host.next(local.run, chapters: all, finished: false)) }
+            XCTAssertEqual(host.stage, .opening)
+            if step == 0 { try local.step(.start(pet: .peng)) { 14 } }
+        }
+        host.back(local.run); host.openRoll(local.run)
+        try local.step(.points(local.run.suggest!)) { 0 }
+        host.opened(local.run); XCTAssertEqual(host.stage, .story, "那几行读过了，直接接着读")
+        XCTAssertTrue(chapters(local.run)[0].blocks.contains { $0.stop?.id == 1 })
+    }
+
+    /// 恢复球按返回：回到故事，不自己再出来；点那一站才接着补。补满以后点站就开题。
+    func testBackFromHealWaitsForATap() throws {
+        var local = try opened(14, RunStats(hp: 1, sta: 10, luck: 3)), host = StoryHost()
+        begin(&host, local); XCTAssertEqual(host.stage, .story)
+        try local.wrong(stop: 1, kind: "choice")
+        guard !local.run.zero.isEmpty else { return XCTFail("这一步该归零") }
+        host.changed(local.run); XCTAssertEqual(host.cover, .heal)
+        host.back(local.run); XCTAssertNil(host.cover); XCTAssertEqual(host.stage, .story)
+        host.changed(local.run); XCTAssertNil(host.cover)
+        host.openStop(local.run.road.now, local.run); XCTAssertEqual(host.cover, .heal)
+        try local.step(.heal(what: "all", seq: local.run.heals.hp)) { 0 }
+        host.closed(local.run); XCTAssertNil(host.cover)
+        host.openStop(local.run.road.now, local.run); XCTAssertEqual(host.cover, .stop(local.run.road.now))
+        host.back(local.run); XCTAssertNil(host.cover); XCTAssertEqual(host.stage, .story)
+    }
+
     /// 从出发一直走到纪念卡，每一步都只靠服务器的状态。
     func testWalksFromFrontToCard() throws {
         for won in [true, false] {
@@ -156,6 +191,9 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(StoryWeave.ending(base, run: run).perfect, true)
         XCTAssertEqual(StoryWeave.ending(base, run: run).blocks.count, base.blocks.count + run.ending!.lines.count)
         run.ending!.replace = true; XCTAssertEqual(StoryWeave.ending(base, run: run).blocks.count, run.ending!.lines.count)
+        var pictured = base; pictured.blocks.insert(StoryBlock(id: "图", kind: .image(nil, alt: "", aspect: 1)), at: 0)
+        XCTAssertEqual(StoryWeave.ending(pictured, run: run).blocks.map(\.id).first, "图", "字换掉，图留着")
+        XCTAssertEqual(StoryWeave.ending(pictured, run: run).blocks.count, run.ending!.lines.count + 1)
         run.ending!.version = .plain; XCTAssertNil(StoryWeave.ending(base, run: run).perfect)
         XCTAssertEqual(StoryWeave.ending(base, run: nil), base)
     }
