@@ -92,7 +92,7 @@ struct StoryCardFront: View {
                     .offset(x: 23, y: extras.cover == nil ? 110 : 142)
             }
             ForEach(Array(dice.enumerated()), id: \.offset) { _, die in
-                StoryCardDieView(die: die)
+                StoryDieFace(roll: die.roll, size: die.size, turn: die.turn)
                     .offset(x: 10 + die.x - die.size / 2, y: 272 + die.y - die.size / 2)
                     .zIndex(die.top ? 1 : 0)
             }
@@ -317,9 +317,10 @@ private struct StoryCardPet: View {
     }
 }
 
-/// 一颗二十面骰，画法和路径照原型 `D20`（40 × 40）。
-struct StoryCardDieView: View {
-    let die: StoryCardDie
+/// 一颗掷过的二十面骰，画法和路径照原型 `D20`（40 × 40）。正文句尾、结局、纪念卡都用它。
+struct StoryDieFace: View {
+    let roll: DieResult, size: Double
+    var turn = 0.0
     @Environment(\.storySkin) private var skin
     @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
 
@@ -331,7 +332,7 @@ struct StoryCardDieView: View {
     ]
 
     var body: some View {
-        let tint = StoryCardTint(look: skin.look, pal: skin.pal, ok: die.roll.ok, lucky: die.roll.lucky), unit = die.size / 40
+        let tint = StoryCardTint(look: skin.look, pal: skin.pal, ok: roll.ok, lucky: roll.lucky), unit = size / 40
         ZStack {
             outline(Self.hex, unit, closed: true).fill(tint.outer.color)
             outline(Self.face, unit, closed: true).fill(tint.inner.color)
@@ -339,16 +340,16 @@ struct StoryCardDieView: View {
                 outline(Self.ridges[i], unit, closed: false).stroke(tint.edge.color, style: StrokeStyle(lineWidth: 1.1 * unit, lineJoin: .round))
             }
             outline(Self.hex, unit, closed: true)
-                .stroke(tint.edge.color, style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round, dash: withoutColor && !die.roll.ok ? [CGFloat(3 * unit), CGFloat(2 * unit)] : []))
-            Text(verbatim: "\(die.roll.shown)")
-                .font(.system(size: die.numberSize, weight: .bold))
+                .stroke(tint.edge.color, style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round, dash: withoutColor && !roll.ok ? [CGFloat(3 * unit), CGFloat(2 * unit)] : []))
+            Text(verbatim: "\(roll.shown)")
+                .font(.system(size: size * 0.37, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.4)
-                .frame(width: die.size * 0.6)
+                .frame(width: size * 0.6)
                 .foregroundStyle(tint.number.color)
-                .shadow(color: die.roll.lucky ? .clear : tint.number.color.opacity(0.75), radius: 4.5)
+                .shadow(color: roll.lucky ? .clear : tint.number.color.opacity(0.75), radius: 4.5)
         }
-        .frame(width: die.size, height: die.size)
-        .rotationEffect(.degrees(die.turn))
+        .frame(width: size, height: size)
+        .rotationEffect(.degrees(turn))
     }
 
     private func outline(_ points: [(Double, Double)], _ unit: Double, closed: Bool) -> Path {

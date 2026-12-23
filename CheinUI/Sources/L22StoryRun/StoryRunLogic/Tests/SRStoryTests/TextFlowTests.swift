@@ -34,6 +34,7 @@ final class TextFlowTests: XCTestCase {
     func testOnlyTheDieLineLosesItsStop() {
         XCTAssertEqual(StoryTextFlow.beforeDie("他把手伸进箱子里。"), "他把手伸进箱子里")
         XCTAssertEqual(StoryTextFlow.beforeDie("他把手伸进箱子里。 \n"), "他把手伸进箱子里")
+        XCTAssertFalse(StoryTextFlow.mayBreak(before: 3, in: Array("箱子里") + [StoryTextFlow.slot]), "骰子不会单独掉到下一行")
         for s in ["还在吗？", "“走吧。”", "", "等等……"] { XCTAssertEqual(StoryTextFlow.beforeDie(s), s) }
     }
 

@@ -15,6 +15,11 @@ public struct StoryPageRow: Identifiable, Equatable, Sendable {
     public var tails: [StoryPageTail]
 }
 
+public enum StoryHold: Equatable, Sendable {
+    case stop(StoryStop), die
+    public var id: Int { if case .stop(let stop) = self { stop.id } else { -1 } }
+}
+
 public enum StoryPageFlow {
     /// 按 `blocks` 的顺序排，一块不丢。骰子并到前一句正文的句尾；前面不是正文时自成一行。
     public static func rows(_ blocks: [StoryBlock]) -> [StoryPageRow] {
@@ -39,19 +44,16 @@ public enum StoryPageFlow {
         rows.first { $0.id == blockID || $0.tails.contains { $0.id == blockID } }?.id
     }
 
-    /// 句尾还没掷的骰子顶替句号，所以那一句最后的「。」不写；其他正文一字不改。
-    public static func sentence(_ text: String, tails: [StoryPageTail]) -> String {
-        guard tails.contains(where: { if case .entry = $0.kind { true } else { false } }) else { return text }
-        var cut = text[...]
-        while let c = cut.last, c.isWhitespace { cut.removeLast() }
-        guard cut.last == "。" else { return text }
-        return String(cut.dropLast())
-    }
-
     /// 挡着下一章的那一站。支线不算，它不挡主线。
     public static func pendingStop(_ blocks: [StoryBlock], in run: StoryRunSnapshot) -> StoryStop? {
         for case .stop(let stop) in blocks.map(\.kind) where run.holds(stop) { return stop }
         return nil
+    }
+
+    /// 挡在前面的：一站，或者路上那颗还没掷的骰子。骰子只挡结尾，不挡下一章。
+    public static func hold(_ blocks: [StoryBlock], in run: StoryRunSnapshot, last: Bool) -> StoryHold? {
+        if let stop = pendingStop(blocks, in: run) { return .stop(stop) }
+        return last && run.rollable == .mid ? .die : nil
     }
 
     /// 掷完或做完之后新长出来的几行：先等 0.25 秒，之后每行隔 0.26 秒。

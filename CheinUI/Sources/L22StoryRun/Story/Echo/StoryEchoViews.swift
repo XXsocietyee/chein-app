@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SRCore
 import SRStory
@@ -45,7 +46,9 @@ struct StoryEchoBody: View {
             .accessibilityElement(children: .combine)
         case .image(let url):
             VStack(alignment: .leading, spacing: 8) {
-                AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { skin.inkSoft.opacity(0.2) }
+                CheinAsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { skin.inkSoft.opacity(0.2) }
+                }
                     .frame(width: 132, height: 88)
                     .clipShape(RoundedRectangle(cornerRadius: skin.look == .survival ? 8 : skin.look == .cyber ? 0 : 3))
                     .accessibilityElement(children: .ignore)
@@ -65,16 +68,11 @@ struct StoryEchoBody: View {
     }
 }
 
-/// 正文段落的占位，集成时换成 A2-c 的 `StoryTextView`。
+/// 回声、支线、结局里的正文，和故事页的正文同一种字。
 struct StoryEchoParagraph: View {
     let text: String
     @Environment(\.storySkin) private var skin
-    var body: some View {
-        Text(text).font(skin.body()).lineSpacing(8).foregroundStyle(skin.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, 22)
-    }
+    var body: some View { StoryTextView(text: text, revealed: false).padding(.bottom, StoryTextMetrics(look: skin.look, pal: skin.pal).gap) }
 }
 
 /// 行首外面那颗小记号，四种材料各一个。照原型 dot.js 的 `face(4.5)`。

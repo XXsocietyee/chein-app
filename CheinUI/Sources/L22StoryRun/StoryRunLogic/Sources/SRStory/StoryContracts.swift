@@ -14,12 +14,6 @@ public extension DieResult {
     }
 }
 
-/// 走到哪了，服务器给的。`now` 是该去第几站（全部站里的固定序号），走到终点站以后 `over`。
-public struct StoryRoad: Equatable, Sendable {
-    public var now: Int, over: Bool
-    public init(now: Int, over: Bool) { self.now = now; self.over = over }
-}
-
 /// 故事页要看的那几样，从 `RunSnapshot` 取出来。`phase == nil` 表示这个主题没有掷骰配置：右上角空着，什么都不画。
 /// 分点以前 `vitals` 也是 nil。
 public struct StoryRunSnapshot: Equatable, Sendable {
@@ -29,21 +23,21 @@ public struct StoryRunSnapshot: Equatable, Sendable {
     /// 此刻能掷哪一颗。只听服务器的 canRoll，不自己数站数。
     public var rollable: RollSpot?
     /// nil：服务器没给（没有掷骰的主题）。
-    public var road: StoryRoad?
+    public var road: RunState.Road?
     public var finished: Bool
     public var pet: Pet
 
     public init(vitals: RunStats?, start: DieResult? = nil, mid: DieResult? = nil, end: DieResult? = nil, finished: Bool = false, pet: Pet = .peng,
-                phase: RunPhase? = nil, rollable: RollSpot? = nil, road: StoryRoad? = nil) {
+                phase: RunPhase? = nil, rollable: RollSpot? = nil, road: RunState.Road? = nil) {
         self.vitals = vitals; self.start = start; self.mid = mid; self.end = end; self.finished = finished; self.pet = pet
         self.phase = phase ?? (finished && vitals != nil ? .done : vitals == nil ? nil : .play); self.rollable = rollable; self.road = road
     }
 
     /// `finished` 只在没有掷骰时听主机的；有掷骰时看服务器的 phase。
-    public init(_ snapshot: RunSnapshot, picked: String?, road: StoryRoad? = nil, finished: Bool) {
+    public init(_ snapshot: RunSnapshot, picked: String?, finished: Bool) {
         let run = snapshot.run
         self.init(vitals: run?.stat, start: run?.start, mid: run?.mid, end: run?.end, finished: run.map { $0.phase == .done } ?? finished,
-                  pet: .current(run: run, picked: picked), phase: run?.phase, rollable: run?.rollable, road: road)
+                  pet: .current(run: run, picked: picked), phase: run?.phase, rollable: run?.rollable, road: run?.road)
     }
 
     /// 这一站挡不挡着往下走。服务器说了该去第几站就听它的；没说就是没做完的都挡。
@@ -120,7 +114,8 @@ public struct StoryEnding: Equatable, Sendable {
 public enum StoryEvent: Equatable, Sendable {
     case leave                 // 已经问过，或不需要问
     case openMenu              // 打开现有的游玩菜单
-    case openStop(Int)
+    case openStop(Int)         // 还没到：去核对到没到。已经到了：打开题。到了以后这一站自己的话由页面先说，说完页面再发一次
+    case findRoll              // 路上那颗还没掷、又不在这一章里：带玩家回到它那里
     case openSide(String)
     case roll(blockID: String) // 点了句尾那颗骰子
     case nextChapter           // 一章到底；最后一章之后由主机决定掷结尾还是进结局

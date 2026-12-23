@@ -8,7 +8,6 @@ public struct StoryCardDie: Equatable, Sendable {
     public var top: Bool
     /// 外框边长：突出的 88，其余 60。
     public var size: Double { top ? 88 : 60 }
-    public var numberSize: Double { top ? 33 : 21 }
 }
 
 public enum StoryCardDice {

@@ -176,7 +176,7 @@ public struct StoryStopCard: View {
                 .padding(.vertical, 9)
                 .frame(minHeight: 38)
                 .background(tooFar(face) ? skin.ink.opacity(0.18) : skin.ink, in: pill)
-                .modifier(StoryStopNudge(active: face.demonstrates(cued: cued) && !asking, reduced: reduceMotion, ink: skin.ink, shape: pill))
+                .storyCue(active: face.demonstrates(cued: cued) && !asking, kind: .tap)
                 .frame(minHeight: StoryStopLayout.minimumHit)
         } else {
             note(face).frame(minHeight: StoryStopLayout.minimumHit)
@@ -284,42 +284,5 @@ private struct StoryStopEntrance: ViewModifier {
             .scaleEffect(landed || reduced ? 1 : 0.96)
             .offset(y: landed || reduced ? 0 : 46)
             .opacity(landed ? 1 : 0)
-    }
-}
-
-/// 按钮自己先动一下，五秒没动再来一次。只在本文件里用；A2-e 的 `storyCue` 到了之后可以换掉。
-private struct StoryStopNudge: ViewModifier {
-    let active: Bool, reduced: Bool, ink: Color, shape: RoundedRectangle
-    @State private var pressed = false
-    @State private var ring = false
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(pressed ? 0.94 : 1)
-            .overlay {
-                if active && reduced {
-                    shape.strokeBorder(ink, lineWidth: 2).padding(-5)
-                } else if active {
-                    shape.strokeBorder(ink.opacity(ring ? 0 : 0.7), lineWidth: 2)
-                        .padding(ring ? -12 : 0)
-                        .opacity(pressed || ring ? 1 : 0)
-                }
-            }
-            .task(id: active && !reduced) {
-                pressed = false; ring = false
-                guard active && !reduced else { return }
-                do {
-                    try await Task.sleep(for: .seconds(StoryStopNudgeRhythm.lead))
-                    while true {
-                        withAnimation(.easeOut(duration: 0.18)) { pressed = true }
-                        try await Task.sleep(for: .seconds(0.18))
-                        withAnimation(.spring(response: 0.36, dampingFraction: 0.6)) { pressed = false }
-                        withAnimation(.easeOut(duration: StoryStopNudgeRhythm.beat - 0.18)) { ring = true }
-                        try await Task.sleep(for: .seconds(StoryStopNudgeRhythm.beat - 0.18))
-                        ring = false
-                        try await Task.sleep(for: .seconds(StoryStopNudgeRhythm.idle))
-                    }
-                } catch { pressed = false; ring = false }
-            }
     }
 }

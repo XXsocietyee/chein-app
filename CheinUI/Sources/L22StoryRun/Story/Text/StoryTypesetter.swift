@@ -5,15 +5,19 @@ import SwiftUI
 import UIKit
 typealias StoryFont = UIFont
 typealias StoryInk = UIColor
+typealias StoryPicture = UIImage
 #elseif canImport(AppKit)
 import AppKit
 typealias StoryFont = NSFont
 typealias StoryInk = NSColor
+typealias StoryPicture = NSImage
 #endif
 
 /// 排一段字要的全部条件；有一样变了就重排。
 struct StoryTypeStyle: Hashable {
     var text: String, fontName: String?, size: CGFloat, bold: Bool, tracking: CGFloat, lineHeight: CGFloat, ink: Color
+    /// 句尾留几个空位、每个多宽。
+    var slots = 0, slotWidth: CGFloat = 0
 
     var font: StoryFont {
         if let fontName, let font = StoryFont(name: fontName, size: size) { return font }
@@ -31,7 +35,7 @@ final class StoryTypeset {
     private let breaker: StoryLineBreaker
 
     init(_ style: StoryTypeStyle, width: CGFloat) {
-        let chars = Array(style.text)
+        let chars = Array(style.text) + Array(repeating: StoryTextFlow.slot, count: style.slots)
         let storage = NSTextContentStorage(), manager = NSTextLayoutManager(), breaker = StoryLineBreaker(chars)
         let container = NSTextContainer(size: CGSize(width: max(1, width), height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
@@ -39,9 +43,16 @@ final class StoryTypeset {
         manager.delegate = breaker
         storage.addTextLayoutManager(manager)
         let font = style.font
-        storage.attributedString = NSAttributedString(string: style.text, attributes: [
+        let written = NSMutableAttributedString(string: style.text, attributes: [
             .font: font, .kern: style.tracking, .foregroundColor: StoryInk(style.ink),
         ])
+        for _ in 0..<style.slots {
+            let gap = NSTextAttachment()
+            gap.image = StoryPicture()
+            gap.bounds = CGRect(x: 0, y: 0, width: style.slotWidth, height: 1)
+            written.append(NSAttributedString(attachment: gap))
+        }
+        storage.attributedString = written
         manager.ensureLayout(for: manager.documentRange)
 
         // UTF-16 位置换成第几个字。

@@ -2,12 +2,19 @@ import SRCore
 import SRStory
 import SwiftUI
 
+/// 跟在最后一个字后面的东西（骰子）。空位写进句子里一起断行，所以压不到字；字写完它才出来。
+struct StoryTextTail {
+    var count: Int, width: CGFloat
+    var view: (Int) -> AnyView
+}
+
 /// 一段正文。第一次读到时按主题自己的办法出来，之后就是一段普通的字。
 /// `revealed`：外面说它已经演过了，直接完整出现；中途变成 true 就马上全部出来。
 /// 段落后面的空由页面排：`StoryTextMetrics.gap`。
 public struct StoryTextView: View {
     private let text: String
     private let revealed: Bool
+    private let tail: StoryTextTail?
 
     @Environment(\.storySkin) private var skin
     @Environment(\.storyTextPace) private var pace
@@ -33,8 +40,12 @@ public struct StoryTextView: View {
     }
 
     public init(text: String, revealed: Bool) {
+        self.init(text: text, revealed: revealed, tail: nil)
+    }
+    init(text: String, revealed: Bool, tail: StoryTextTail?) {
         self.text = text
         self.revealed = revealed
+        self.tail = tail
     }
 
     private var key: String { scope + "\u{1F}" + text }
@@ -45,7 +56,8 @@ public struct StoryTextView: View {
     private var style: StoryTypeStyle {
         let m = metrics, size = m.size * scale
         return StoryTypeStyle(text: text, fontName: skin.bodyFont, size: size, bold: weight == .bold, tracking: m.tracking * size,
-                              lineHeight: m.lineHeight(scale: scale), ink: contrast == .increased ? skin.ink : skin.ink.opacity(m.inkOpacity))
+                              lineHeight: m.lineHeight(scale: scale), ink: contrast == .increased ? skin.ink : skin.ink.opacity(m.inkOpacity),
+                              slots: tail?.count ?? 0, slotWidth: tail?.width ?? 0)
     }
 
     /// 现在画哪一种。算出来的，所以演过的字第一帧就是完整的，不闪。
@@ -127,6 +139,26 @@ public struct StoryTextView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: text))
         .accessibilityAddTraits(.isStaticText)
+        .accessibilityHidden(text.isEmpty)
+        .overlay { if let tail { slots(tail) } }
+    }
+
+    private func slots(_ tail: StoryTextTail) -> some View {
+        let style = self.style, cache = self.cache, ready = shownPhase == .done
+        return GeometryReader { geo in
+            let plan = cache.typeset(style, width: geo.size.width).plan
+            ForEach(0..<tail.count, id: \.self) { i in
+                if let box = plan.box(at: plan.chars.count - tail.count + i) {
+                    let hit = StoryTailPlace.hit(slotX: box.x, slotWidth: box.width, lineMidY: box.y + box.height / 2)
+                    tail.view(i)
+                        .frame(width: hit.w, height: hit.h)
+                        .position(x: hit.x + hit.w / 2, y: hit.y + hit.h / 2)
+                }
+            }
+        }
+        .opacity(ready ? 1 : 0)
+        .animation(still ? nil : .easeOut(duration: 0.4), value: ready)
+        .allowsHitTesting(ready)
     }
 
     private func begin() {
@@ -163,7 +195,7 @@ public struct StoryTextView: View {
 /// 把排好的字画上去。四套主题四种画法。
 private struct StoryTextPen {
     let set: StoryTypeset, skin: StorySkin, rows: Range<Int>
-    private var plan: StoryTextPlan { set.plan }
+    private var plan: StoryTextPlan { self.set.plan }
     /// 透明度和湿度分几档，同一档的字一起画，长段也不卡。
     private static let grades = 8
 

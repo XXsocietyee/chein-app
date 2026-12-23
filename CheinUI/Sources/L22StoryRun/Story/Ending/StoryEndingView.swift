@@ -142,7 +142,8 @@ public struct StoryEndingView: View {
                     ForEach(Array((isLast ? Array(all.dropLast()) : all).enumerated()), id: \.offset) { StoryEchoParagraph(text: $0.element) }
                     if isLast, let final = all.last { tail(StoryEndingText.tail(final), page) }
                 case .image(let url, let alt, let aspect):
-                    StoryEndingImage(url: url, alt: alt, aspect: aspect).padding(.bottom, 26)
+                    StoryImageView(url: url, alt: alt, aspect: aspect, revealKey: "\(ending.id)|\(block.id)")
+                        .padding(.horizontal, -30).padding(.top, StoryImageView.above).padding(.bottom, StoryImageView.below)
                 case .stop(let stop): StoryStopMark(stop: stop).padding(.bottom, 24)
                 case .side(let side): StorySideRow(side: side) { onEvent(.openSide(side.id)) }
                 case .roll, .rollEntry: EmptyView() // 结尾那颗由 `roll` 给，跟在最后一句后面
@@ -161,7 +162,7 @@ public struct StoryEndingView: View {
                 StoryLines(text: row, size: size, trailing: die == nil ? 0 : dieSize + 8, alignment: shape.centered ? .center : .leading, spacing: size * (isLast ? 0.4 : 0.5)) { line, isEnd in
                     HStack(spacing: 8) {
                         Text(line).font(skin.fixedBody(size)).foregroundStyle(skin.ink).fixedSize()
-                        if isEnd, let die { StoryEndingDie(roll: die).frame(width: dieSize, height: dieSize).padding(.vertical, -8) }
+                        if isEnd, let die { StoryDieFace(roll: die, size: dieSize).padding(.vertical, -8) }
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -222,48 +223,6 @@ private struct StoryEndingNudge<Content: View>: View {
     private func shift(at date: Date) -> CGFloat {
         guard !reduceMotion, let since else { return 0 }
         return StorySideDemo.frame(at: date.timeIntervalSince(since)).arrow * (up ? -1.4 : 1.4)
-    }
-}
-
-/// 图的占位，集成时换成 A2-c 的 `StoryImageView`。
-private struct StoryEndingImage: View {
-    let url: URL?, alt: String, aspect: Double
-    @Environment(\.storySkin) private var skin
-    var body: some View {
-        skin.inkSoft.opacity(0.18)
-            .aspectRatio(aspect > 0 ? aspect : 1.5, contentMode: .fit)
-            .overlay { AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { skin.ground.opacity(0) } }
-            .clipped()
-            .accessibilityElement(children: .ignore).accessibilityLabel(alt).accessibilityAddTraits(.isImage)
-    }
-}
-
-/// 骰子的占位，集成时换成骰子组的。过了是实心，没过只有边，幸运多一圈。数字只照服务器给的写。
-private struct StoryEndingDie: View {
-    let roll: DieResult
-    @Environment(\.storySkin) private var skin
-    var body: some View {
-        GeometryReader { box in
-            let side = min(box.size.width, box.size.height)
-            ZStack {
-                if roll.ok { StoryEndingHex().fill(skin.accent) }
-                StoryEndingHex().stroke(roll.ok ? skin.accent : skin.ink.opacity(0.6), lineWidth: 1.5)
-                if roll.lucky { StoryEndingHex().stroke(skin.ground, lineWidth: 1.5).scaleEffect(0.82) }
-                Text("\(roll.shown)").font(.system(size: side * 0.4, weight: .bold)).foregroundStyle(roll.ok ? skin.ground : skin.ink)
-            }
-        }
-    }
-}
-
-private struct StoryEndingHex: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for (index, at) in [(0.5, 0.04), (0.91, 0.27), (0.91, 0.73), (0.5, 0.96), (0.09, 0.73), (0.09, 0.27)].enumerated() {
-            let point = CGPoint(x: rect.minX + rect.width * at.0, y: rect.minY + rect.height * at.1)
-            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        path.closeSubpath()
-        return path
     }
 }
 

@@ -29,12 +29,12 @@ public extension StorySample {
 
         for n in 1...stops.count {
             let chapter = n <= 3 ? 1 : n <= 6 ? 2 : 3
-            if dice { snapshot.road = StoryRoad(now: n, over: false) }
+            if dice { snapshot.road = RunState.Road(now: n, over: false) }
             states[n - 1] = .open; keep("stop\(n)-open", chapter: chapter)
             states[n - 1] = .arrived; keep("stop\(n)-arrived", chapter: chapter)
             states[n - 1] = .checking; keep("stop\(n)-checking", chapter: chapter)
             states[n - 1] = .done(stops[n - 1].answer)
-            if dice { snapshot.road = n == stops.count ? StoryRoad(now: 0, over: true) : StoryRoad(now: n + 1, over: false) }
+            if dice { snapshot.road = n == stops.count ? RunState.Road(now: 0, over: true) : RunState.Road(now: n + 1, over: false) }
             if n == stops.count, dice { snapshot.rollable = .end }
             if var v = snapshot.vitals {
                 // 每站扣一点体力；见底后恢复球补到 3。

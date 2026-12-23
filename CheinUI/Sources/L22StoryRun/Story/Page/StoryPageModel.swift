@@ -17,6 +17,10 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     private(set) var revealed: Set<String> = []
     /// 阅读位置变过几次；停下来 0.4 秒后存一次。
     private(set) var moves = 0
+    /// 看得清的那几块（骰子算在它跟着的那句里）。进出屏幕才变。
+    private(set) var visible: Set<String> = []
+    /// 这一章已经往下读过了。
+    private(set) var begun = false
 
     @ObservationIgnored private(set) var chapterID: String?
     @ObservationIgnored private(set) var scope: StoryPlaceScope?
@@ -33,14 +37,14 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
     /// 换章，或者换了账号、换了一局。`saved` 只在第一次进来和换人换局时读；接着滑进来的新一章从头开始。
-    func open(_ chapter: StoryChapter, scope next: StoryPlaceScope?, layout: String, saved: (StoryPlaceScope) -> StoryReadingPlace?) {
+    func open(_ chapter: StoryChapter, hold: Int?, scope next: StoryPlaceScope?, layout: String, saved: (StoryPlaceScope) -> StoryReadingPlace?) {
         guard chapter.id != chapterID || next != scope else { return }
         let place = chapterID == nil || next != scope ? next.flatMap(saved) : nil
         chapterID = chapter.id; scope = next; carryFrom = nil
         frames = frames.filter { $0.key == chapter.id }
         keeper = StoryPlaceKeeper(chapterID: chapter.id, saved: place, layout: layout)
-        way.open(at: now, pending: StoryPageFlow.pendingStop(chapter.blocks)?.id)
-        offset = 0; progress = 0; waiting = false; revealed = []; seen = []
+        way.open(at: now, pending: hold)
+        offset = 0; progress = 0; waiting = false; revealed = []; seen = []; visible = []; begun = false
     }
 
     func setPending(_ id: Int?) { way.setPending(id) }
@@ -63,6 +67,9 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
             publish()
         }
         reveal(layout)
+        if !begun, offset > 8 { begun = true }
+        let now = Set(rows.filter { row in frame(row.id).map { layout.visible(top: $0.top, height: $0.height, offset: offset) } ?? false }.flatMap { [$0.id] + $0.tails.map(\.id) })
+        if now != visible { visible = now }
         if keeper.scrolled(frames: ordered(rows), offset: offset, line: layout.line, layout: signature) { moves += 1 }
     }
 

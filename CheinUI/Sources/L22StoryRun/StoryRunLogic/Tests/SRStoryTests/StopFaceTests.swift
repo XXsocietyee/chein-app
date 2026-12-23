@@ -47,10 +47,6 @@ final class StopFaceTests: XCTestCase {
         XCTAssertEqual([0, 0.05, 0.2, 0.79].filter { gate.pass(at: 100 + $0) }.count, 1)
         XCTAssertTrue(gate.pass(at: 100.81))
     }
-    func testNudgeComesBackFiveSecondsAfterItEnds() {
-        let a = StoryStopNudgeRhythm.start(of: 0), b = StoryStopNudgeRhythm.start(of: 1)
-        XCTAssertEqual(b - (a + StoryStopNudgeRhythm.beat), 5, accuracy: 1e-9)
-    }
 }
 
 final class StopLayoutTests: XCTestCase {

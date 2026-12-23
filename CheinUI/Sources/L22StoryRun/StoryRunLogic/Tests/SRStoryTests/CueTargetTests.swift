@@ -92,8 +92,8 @@ final class CueTargetTests: XCTestCase {
     func testUnreachableStopStillLeavesSomethingToDo() {
         let c = chapter(stop(1, .done(.none)), stop(2, .locked("先去柜台")), stop(3, .done(.none)))
         var s = run
-        s.road = StoryRoad(now: 0, over: true); XCTAssertEqual(StoryCue.current(chapter: c, snapshot: s, busy: false), .nextChapter)
-        s.road = StoryRoad(now: 2, over: false); XCTAssertEqual(StoryCue.current(chapter: c, snapshot: s, busy: false), .readOn)
+        s.road = RunState.Road(now: 0, over: true); XCTAssertEqual(StoryCue.current(chapter: c, snapshot: s, busy: false), .nextChapter)
+        s.road = RunState.Road(now: 2, over: false); XCTAssertEqual(StoryCue.current(chapter: c, snapshot: s, busy: false), .readOn)
     }
 
     func testRollOnlyWhenTheServerSaysSo() {

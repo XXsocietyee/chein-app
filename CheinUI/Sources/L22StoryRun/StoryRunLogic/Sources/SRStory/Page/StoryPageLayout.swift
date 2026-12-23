@@ -30,11 +30,6 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 阅读线：顶上第一行完全看得清的地方。
     public var line: Double { fadeTop }
 
-    public var bodySize: Double { 17 }
-    /// 原型行高 1.95 倍；字很大时收一点，一屏能多留几行。
-    public var lineSpacing: Double { bodySize * type * (type > 1.6 ? 0.35 : 0.75) }
-    public var paragraph: Double { 26 }
-
     /// 句尾那颗：看得见的大小，和它在句子里占的宽。占位不小于 44，点击区就压不到字。
     public var die: Double { min(34 * max(1, type), 60) }
     public var dieSlot: Double { max(Self.tapMin, die + 10) }
@@ -45,6 +40,8 @@ public struct StoryPageLayout: Equatable, Sendable {
 
     /// 这一行滑进来了没有（字开始显现）。
     public func revealed(top: Double, offset: Double) -> Bool { top - offset < height - fadeBottom }
+    /// 在看得清的那一段里露出来了。
+    public func visible(top: Double, height h: Double, offset: Double) -> Bool { top + h - offset > fadeTop && top - offset < height - fadeBottom }
     /// 整行都在屏幕当中：上面让出 130，下面让出 220。句尾的骰子到这里，宠物才开口。
     public func inFocus(top: Double, height h: Double, offset: Double) -> Bool { top - offset >= 130 && top + h - offset <= height - 220 }
 

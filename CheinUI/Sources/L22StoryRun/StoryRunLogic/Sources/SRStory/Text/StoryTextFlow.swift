@@ -29,7 +29,9 @@ public struct StoryTextMetrics: Equatable, Sendable {
 
 /// 断行和标点。
 public enum StoryTextFlow {
-    static let notFirst = Set("，。、；：！？…”’」』）》】〉〕］｝·～,.;:!?)]}%‰℃")
+    /// 句尾给骰子留的空位，跟着前一个字走，不会单独掉到下一行。
+    public static let slot: Character = "\u{FFFC}"
+    static let notFirst = Set("\u{FFFC}，。、；：！？…”’」』）》】〉〕］｝·～,.;:!?)]}%‰℃")
     static let notLast = Set("“‘「『（《【〈〔［｛([{")
     static let pairs = Set("—…")
 
@@ -44,7 +46,7 @@ public enum StoryTextFlow {
         return index >= 8 && (index - 7...index).allSatisfy(bad)
     }
 
-    /// 掷骰那一句：骰子接在字后面，句号让位给它。只有这一句这样，其他正文一字不改。
+    /// 带骰子的那一句：骰子接在字后面，句号让位给它；掷过以后也一样，字不会动。其他正文一字不改。
     public static func beforeDie(_ text: String) -> String {
         var s = Substring(text)
         while let last = s.last, last.isWhitespace { s.removeLast() }

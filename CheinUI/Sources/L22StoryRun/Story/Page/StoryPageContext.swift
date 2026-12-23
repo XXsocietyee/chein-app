@@ -3,6 +3,17 @@ import SRCore
 import SRStory
 import SwiftUI
 
+/// 一站的卡片要的、主机才知道的几样。没有就不显示，不编。
+public struct StoryStopExtra {
+    /// 已经按语言写好的距离。
+    public var distance: String?, map: AnyView?, detail: StoryStopDetail
+    /// 到了以后这一站自己的话。做完以后正文里由服务器给，不再从这里拿。
+    public var lines: [String]
+    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = []) {
+        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines
+    }
+}
+
 /// 故事页要的、但 `StoryPageView` 签名里没有的东西，由主机用 `.storyPage(…)` 从外面给。
 public struct StoryPageContext {
     public enum Next: Equatable { case chapter(number: Int, name: String), ending }
@@ -16,8 +27,11 @@ public struct StoryPageContext {
     /// 谁的哪一局。没有就不记位置。
     public var scope: StoryPlaceScope?
     public var store: any StoryPlaceStore
-    /// 现在该做的那一块的 id，由 `StoryCue` 算好传进来；同一时间最多一个。
-    public var cue: String?
+    /// 有一件事发出去还没回来：不催玩家做别的。
+    public var busy: Bool
+    public var stop: (StoryStop) -> StoryStopExtra
+    /// 点了站卡上的地图或「怎么走」。
+    public var onMap: (Int) -> Void
     /// 拎着骰子、拖着东西：这时不滚、不进下一章。
     public var dragging: Bool
     /// 题目或弹层盖在上面：不会自己进下一章。
@@ -30,9 +44,10 @@ public struct StoryPageContext {
     public var onNotice: (CheinCopy) -> Void
 
     public init(next: Next = .ending, theme: String = "", scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
-                cue: String? = nil, dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
+                busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
+                dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
-        self.next = next; self.theme = theme; self.scope = scope; self.store = store; self.cue = cue
+        self.next = next; self.theme = theme; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
         self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.onSeen = onSeen; self.onNotice = onNotice
     }
 }
@@ -59,6 +74,8 @@ enum StoryPageCopy {
     static let enterEnding = CheinCopy(zh: "进入结局", en: "Go to the ending")
     static let ending = CheinCopy(zh: "结局", en: "The ending")
     static func pending(_ stop: String) -> CheinCopy { CheinCopy(zh: "还有一站没到：\(stop)", en: "One stop left: \(stop)") }
+    static let die = CheinCopy(zh: "路上那颗骰子还没掷", en: "One die is still waiting to be rolled")
+    static func held(_ hold: StoryHold) -> CheinCopy { if case .stop(let stop) = hold { pending(stop.name) } else { die } }
     static func rolled(_ roll: DieResult) -> CheinCopy {
         CheinCopy(zh: "掷出 \(roll.shown)，\(roll.ok ? "过了" : "没过")", en: "Rolled \(roll.shown), \(roll.ok ? "passed" : "missed")")
     }

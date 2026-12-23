@@ -74,7 +74,8 @@ public struct StoryStopTelling: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
+    /// 轮到第几句了。
+    @State private var turn = 0
     @AccessibilityFocusState private var focused: Bool
 
     public init(stopID: Int, lines: [String], pacer: StoryArrivalPacer) {
@@ -90,14 +91,8 @@ public struct StoryStopTelling: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                // 占位：A2-c 的 `StoryTextView` 到了之后换成它。
-                Text(line)
-                    .font(skin.body())
-                    .lineSpacing(9)
-                    .foregroundStyle(skin.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .opacity(shown ? 1 : 0)
-                    .animation(reduceMotion ? nil : .easeOut(duration: StoryArrival.lineFade).delay(Double(i) * StoryArrival.lineGap), value: shown)
+                StoryTextView(text: line, revealed: false)
+                    .environment(\.storyTextPace, i < turn ? .reading : .hold)
                     .id(i == lines.count - 1 ? Self.lastLine(stopID) : "story-stop-\(stopID)-\(i)")
             }
         }
@@ -108,8 +103,14 @@ public struct StoryStopTelling: View {
         .accessibilityAction { pacer.skip() }
         .accessibilityAction(named: Text(StoryStopCopy.goOn.text(lang))) { pacer.skip() }
         .onAppear {
-            shown = true
             if live { focused = true }
+        }
+        .task {
+            guard !reduceMotion else { turn = lines.count; return }
+            for i in lines.indices {
+                turn = i + 1
+                guard (try? await Task.sleep(for: .seconds(StoryArrival.lineGap))) != nil else { return }
+            }
         }
     }
 }

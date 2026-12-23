@@ -65,7 +65,8 @@ public struct StoryTextTimeline: Equatable, Sendable {
     private let pen: [[Step]]
     private let clearing: Double
 
-    static let focusTime = 0.9, focusBlur = 10.0, dryTime = 0.7, beadTime = 0.7, mistBlur = 5.0
+    public static let focusBlur = 10.0, dryTime = 0.7
+    static let focusTime = 0.9, beadTime = 0.7, mistBlur = 5.0
 
     /// `wait`：前一段还没写完，这一段等多久（只有纸本用）。`still`：减弱动态。
     public init(look: Look, plan: StoryTextPlan, speed: Double, still: Bool = false, wait: Double = 0) {

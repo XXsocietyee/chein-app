@@ -13,7 +13,16 @@ public struct StoryPageView: View {
     @State private var known: Set<String>
     @State private var placed = false
     @State private var marker = 0.0
+    @StateObject private var edge = StoryEdgeGuard()
+    @StateObject private var pacer = StoryArrivalPacer()
+    /// 点过「到了」的那一站；服务器说到了，才接着说它自己的话。
+    @State private var asked: Int?
+    @State private var told: Set<Int> = []
+    @State private var photo: Photo?
+    @State private var isPhotoOpen = false
     @ScaledMetric(relativeTo: .body) private var em = 17.0
+
+    private struct Photo { var url: URL, alt: String, frame: CGRect }
 
     @Environment(\.storyPage) private var page
     @Environment(\.storySkin) private var skin
@@ -30,8 +39,20 @@ public struct StoryPageView: View {
         _known = State(initialValue: Set(chapter.blocks.map(\.id)))
     }
 
-    private var pending: StoryStop? { StoryPageFlow.pendingStop(chapter.blocks, in: snapshot) }
-    private var auto: Bool { !voiceOver && !switchControl && !page.dragging && !page.paused && page.overlay == nil && scene == .active }
+    private var hold: StoryHold? { StoryPageFlow.hold(chapter.blocks, in: snapshot, last: page.next == .ending) }
+    private var dragging: Bool { page.dragging || edge.isLocked }
+    private var covered: Bool { page.paused || page.overlay != nil || isPhotoOpen }
+    private var auto: Bool { !voiceOver && !switchControl && !dragging && !covered && pacer.telling == nil && scene == .active }
+    /// 此刻唯一一件该做的事。
+    private var target: StoryCue.Target? {
+        let now = StoryCue.current(chapter: chapter, snapshot: snapshot, busy: page.busy || pacer.telling != nil, visible: model.visible)
+        return StoryCue.demonstrates(now, snapshot: snapshot) ? now : nil
+    }
+    private var arrived: Int? {
+        for case .stop(let stop) in chapter.blocks.map(\.kind) where stop.state == .arrived { return stop.id }
+        return nil
+    }
+    private var revealScope: String { "\(page.scope?.key ?? "")|\(chapter.id)" }
 
     public var body: some View {
         GeometryReader { geo in
@@ -42,19 +63,31 @@ public struct StoryPageView: View {
                 skin.ground.ignoresSafeArea()
                 scroll(layout)
                     .ignoresSafeArea(edges: .vertical)
+                    .storyTapFinishesText()
+                    .storyArrivalSkips(pacer)
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.body.priority)
                     .accessibilityHidden(page.overlay != nil)
-                StoryPageBarStub(snapshot: snapshot) { onEvent(.leave) }
+                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onEvent: onEvent)
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.bar.priority)
                     .accessibilityHidden(page.overlay != nil)
                 if let overlay = page.overlay {
                     overlay.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
                 }
+                if let photo {
+                    StoryLightbox(url: photo.url, alt: photo.alt, isPresented: $isPhotoOpen).storyPhotoOrigin(photo.frame)
+                }
             }
         }
-        .onDisappear(perform: save)
+        .environment(\.storyEdgeGuard, edge)
+        .environment(\.storyRevealScope, revealScope)
+        .environment(\.storyImageOpen) { url, alt, frame in
+            photo = Photo(url: url, alt: alt, frame: frame)
+            isPhotoOpen = true
+        }
+        .onDisappear { save(); edge.releaseAll(); pacer.reset() }
+        .onChange(of: page.paused) { _, now in if !now { pacer.reset() } }
         .onChange(of: scene) { _, now in if now != .active { save() } }
     }
 
@@ -85,21 +118,23 @@ public struct StoryPageView: View {
             }
             .coordinateSpace(.named(Self.space))
             .scrollIndicators(.hidden)
-            .scrollDisabled(page.dragging || page.overlay != nil)
+            .scrollDisabled(dragging || page.overlay != nil)
             .mask { fade(layout) }
+            .storyCueHost(covered: covered) { seek(proxy, layout) }
             .opacity(placed ? 1 : 0)
             .id(opened)
             .transition(.identity)
             .background {
-                StoryPageTicker(model: model, fresh: "\(auto)|\(pending?.id ?? -1)", ask: { settle(proxy, layout) }, save: save)
+                StoryPageTicker(model: model, fresh: "\(auto)|\(hold?.id ?? 0)", ask: { settle(proxy, layout) }, save: save)
             }
             .onChange(of: opened, initial: true) { old, now in
                 if old != now { save() } // 先把老位置存给原来那个人、那一局
-                model.open(chapter, scope: scope, layout: sign, saved: page.store.load)
+                model.open(chapter, hold: hold?.id, scope: scope, layout: sign, saved: page.store.load)
                 known = Set(chapter.blocks.map(\.id))
             }
             .onChange(of: chapter.blocks.map(\.id)) { _, ids in known = Set(ids) }
-            .onChange(of: pending?.id) { _, id in model.setPending(id) }
+            .onChange(of: hold?.id) { _, id in model.setPending(id) }
+            .onChange(of: arrived) { _, id in if let id, id == asked { tell(id, proxy) } }
             .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }
         }
     }
@@ -151,18 +186,56 @@ public struct StoryPageView: View {
             onEvent(.feel("chapter"))
             onEvent(.nextChapter)
         case .blocked:
-            guard let stop = pending else { return }
-            let words = StoryPageCopy.pending(stop.name)
+            guard let hold else { return }
+            let words = StoryPageCopy.held(hold)
             page.onNotice(words)
             AccessibilityNotification.Announcement(words.text(lang)).post()
-            // 点了才带回那一站；只是滑到底，不抢读者的滚动。
-            guard tapped, let block = chapter.blocks.first(where: { $0.kind == .stop(stop) }), let f = model.frame(block.id) else { return }
-            marker = max(0, f.top - layout.line)
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(20))
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.5)) { proxy.scrollTo(Self.markerID, anchor: .top) }
+            // 点了才带回去；只是滑到底，不抢读者的滚动。
+            guard tapped else { return }
+            let block = chapter.blocks.first { block in
+                switch (hold, block.kind) {
+                case (.stop(let held), .stop(let stop)): held.id == stop.id
+                case (.die, .rollEntry): true
+                default: false
+                }
             }
+            if let block { go(to: block.id, proxy, layout) } else { onEvent(.findRoll) }
         case nil: break
+        }
+    }
+
+    private func go(to blockID: String, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
+        guard let row = StoryPageFlow.rowID(of: blockID, in: StoryPageFlow.rows(chapter.blocks)), let f = model.frame(row) else { return }
+        marker = max(0, f.top - layout.line)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(reduced ? nil : .easeInOut(duration: 0.5)) { proxy.scrollTo(Self.markerID, anchor: .top) }
+        }
+    }
+
+    /// 旁白的「现在要做的」：先滚到它那里。
+    private func seek(_ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
+        guard let target = StoryCue.current(chapter: chapter, snapshot: snapshot, busy: page.busy) else { return }
+        if let block = chapter.blocks.first(where: target.points(at:)) { go(to: block.id, proxy, layout) }
+    }
+
+    // MARK: 到站
+
+    private func openStop(_ stop: StoryStop) {
+        asked = stop.id
+        onEvent(.openStop(stop.id))
+    }
+
+    private func tell(_ id: Int, _ proxy: ScrollViewProxy) {
+        asked = nil
+        guard case .stop(let stop)? = chapter.blocks.map(\.kind).first(where: { if case .stop(let s) = $0 { s.id == id } else { false } }) else { return }
+        let lines = page.stop(stop).lines
+        if !StoryArrival.spoken(lines).isEmpty { told.insert(id) }
+        pacer.begin(stop: id, lines: lines, waitsForTap: voiceOver) { onEvent(.openStop($0)) }
+        guard told.contains(id) else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(40))
+            withAnimation(reduced ? nil : .easeInOut(duration: 0.6)) { proxy.scrollTo(StoryStopTelling.lastLine(id), anchor: StoryStopTelling.rest) }
         }
     }
 
@@ -174,7 +247,7 @@ public struct StoryPageView: View {
         let grow = reduced ? [:] : StoryPageFlow.growth(old: known, new: rows.map(\.id))
         // 刚换章时 `known` 还是上一章的，不算新长出来的。
         let fresh = model.chapterID == chapter.id ? grow : [:]
-        let chapterID = chapter.id
+        let chapterID = chapter.id, target = self.target, opening = rows.first { if case .text = $0.kind { true } else { false } }?.id
         return VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: layout.lead)
             StoryChapterName(kicker: StoryPageCopy.kicker(number: chapter.number, theme: page.theme).text(lang), name: chapter.name)
@@ -183,10 +256,12 @@ public struct StoryPageView: View {
                 .accessibilitySortPriority(StoryPageOrder.title.priority)
                 .modifier(StoryArrive(y: carry, opacity: 1, motion: .storyCarry))
                 .padding(.bottom, 34)
-            VStack(alignment: .leading, spacing: layout.paragraph) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows) { row in
                     let delay = fresh[row.id]
-                    view(row, layout)
+                    view(row, layout, target)
+                        .environment(\.storyTextPace, row.id == opening ? .opening : .reading)
+                        .storyCue(active: target == .readOn && !model.begun && row.id == rows.first?.id, kind: .scroll)
                         .modifier(StoryArrive(y: delay == nil ? 0 : 14, opacity: delay == nil ? 1 : 0, motion: .easeOut(duration: 0.52).delay(delay ?? 0)))
                         .modifier(StoryRowProbe(id: row.id, length: length(row), space: Self.inside) { model.measured($0, chapterID: chapterID, layout: layout) })
                 }
@@ -196,8 +271,8 @@ public struct StoryPageView: View {
             .accessibilitySortPriority(StoryPageOrder.body.priority)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                StoryNextRow(model: model, next: page.next, theme: page.theme, pending: pending, hasDice: snapshot.phase != nil,
-                             layout: layout, cued: page.cue == StoryPageContext.nextCue) { act(model.tap(), tapped: true, proxy, layout) }
+                StoryNextRow(model: model, next: page.next, theme: page.theme, hold: hold, hasDice: snapshot.phase != nil && snapshot.end == nil,
+                             layout: layout, cued: target == .nextChapter) { act(model.tap(), tapped: true, proxy, layout) }
                     .modifier(StoryRowProbe(id: StoryPageModel.nextID, length: nil, space: Self.inside) { model.measured($0, chapterID: chapterID, layout: layout) })
                 Color.clear.frame(height: layout.nextBottom)
             }
@@ -213,30 +288,55 @@ public struct StoryPageView: View {
         if case .text(let text) = row.kind { text.count } else { nil }
     }
 
-    /// 别的代理的视图到了以后，只改这一处：左边是约定的名字，右边是现在的占位。
-    /// StoryTextView → StoryPageTextStub，StoryImageView → StoryPageImageStub，StoryStopMark → StoryPageStopMarkStub，
-    /// 没做完的站（A2-g）→ StoryPageStopStub，StorySideRow → StoryPageSideStub，StoryBarView → StoryPageBarStub（在上面）。
-    @ViewBuilder private func view(_ row: StoryPageRow, _ layout: StoryPageLayout) -> some View {
-        let shown = model.revealed.contains(row.id), cued = page.cue == row.id
+    @ViewBuilder private func view(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> some View {
         switch row.kind {
         case .text(let text):
-            if row.tails.isEmpty {
-                StoryPageTextStub(text: text, revealed: shown, spacing: layout.lineSpacing)
+            StoryTextView(text: row.tails.isEmpty ? text : StoryTextFlow.beforeDie(text), revealed: false, tail: tail(row, layout, target))
+                .padding(.bottom, gap)
+        case .image(let url, let alt, let aspect):
+            StoryImageView(url: url, alt: alt, aspect: aspect, revealKey: row.id)
+                .padding(.horizontal, -layout.margin)
+                .padding(.top, StoryImageView.above)
+                .padding(.bottom, StoryImageView.below)
+        case .stop(let stop):
+            if case .done = stop.state {
+                StoryStopMark(stop: stop).padding(.bottom, 24)
             } else {
-                StoryTailText(row: row, layout: layout, cue: page.cue) { id in
-                    onEvent(.feel("tap"))
-                    onEvent(.roll(blockID: id))
+                let extra = page.stop(stop)
+                StoryStopCard(stop: stop, distance: extra.distance, map: extra.map, cued: target == .goToStop(stop.id) || target == .answerStop(stop.id),
+                              onOpen: { openStop(stop) }, onMap: { page.onMap(stop.id) })
+                    .storyStopDetail(extra.detail)
+                    .padding(.top, 8)
+                    .padding(.bottom, 30)
+                if told.contains(stop.id) {
+                    StoryStopTelling(stopID: stop.id, lines: extra.lines, pacer: pacer).padding(.bottom, gap)
                 }
             }
-        case .image(let url, let alt, let aspect):
-            StoryPageImageStub(url: url, alt: alt, aspect: aspect)
-        case .stop(let stop):
-            if case .done(let answer) = stop.state { StoryPageStopMarkStub(stop: stop, answer: answer) }
-            else { StoryPageStopStub(stop: stop, cued: cued) { onEvent(.openStop(stop.id)) } }
         case .side(let side):
-            StoryPageSideStub(side: side, cued: cued) { onEvent(.openSide(side.id)) }
+            StorySideRow(side: side, cued: target == .side(side.id)) { onEvent(.openSide(side.id)) }
         case .roll, .rollEntry:
             EmptyView() // `StoryPageFlow.rows` 已经把骰子并到句尾
+        }
+    }
+
+    private var gap: Double { StoryTextMetrics(look: skin.look, pal: skin.pal).gap }
+
+    private func tail(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> StoryTextTail? {
+        guard !row.tails.isEmpty else { return nil }
+        let can = snapshot.rollable == .mid && !page.busy
+        return StoryTextTail(count: row.tails.count, width: layout.dieSlot) { i in
+            let tail = row.tails[i]
+            switch tail.kind {
+            case .entry(let label):
+                return AnyView(StoryPageDieButton(label: label, size: layout.die, cued: target == .roll(blockID: tail.id)) {
+                    onEvent(.feel("tap"))
+                    onEvent(.roll(blockID: tail.id))
+                }.disabled(!can))
+            case .rolled(let roll):
+                return AnyView(StoryDieFace(roll: roll, size: layout.die)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(StoryPageCopy.rolled(roll).text(lang))))
+            }
         }
     }
 }
@@ -272,134 +372,6 @@ private struct StoryPageTicker: View {
     }
 }
 
-// MARK: 占位（别的代理的视图到了就删）
-
-private struct StoryPageBarStub: View {
-    let snapshot: StoryRunSnapshot
-    let onBack: () -> Void
-    @Environment(\.storySkin) private var skin
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        HStack {
-            Button(action: onBack) {
-                Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
-            Spacer(minLength: 0)
-            if let v = snapshot.vitals {
-                HStack(spacing: 12) {
-                    Label("\(v.hp)", systemImage: "heart.fill")
-                    Label("\(v.sta)", systemImage: "bolt.fill")
-                    Label("\(v.luck)", systemImage: "leaf.fill")
-                }
-                .font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(CheinCopy(zh: "生命 \(v.hp)，体力 \(v.sta)，幸运 \(v.luck)",
-                                                   en: "Health \(v.hp), stamina \(v.sta), luck \(v.luck)").text(lang)))
-            }
-        }
-        .foregroundStyle(skin.ink)
-        .padding(.horizontal, 16)
-        .frame(height: 52)
-    }
-}
-
-private struct StoryPageTextStub: View {
-    let text: String, revealed: Bool, spacing: Double
-    @Environment(\.storySkin) private var skin
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    var body: some View {
-        Text(text).font(skin.body()).lineSpacing(spacing).foregroundStyle(skin.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(revealed || reduced ? 1 : 0)
-            .animation(reduced ? nil : .easeOut(duration: 0.4), value: revealed)
-    }
-}
-
-private struct StoryPageImageStub: View {
-    let url: URL?, alt: String, aspect: Double
-    @Environment(\.storySkin) private var skin
-
-    var body: some View {
-        skin.ink.opacity(0.08)
-            .aspectRatio(aspect > 0 ? aspect : 4 / 3, contentMode: .fit)
-            .overlay { AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }
-            .clipped()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(alt))
-            .accessibilityAddTraits(.isImage)
-    }
-}
-
-private struct StoryPageStopMarkStub: View {
-    let stop: StoryStop, answer: StoryAnswer
-    @Environment(\.storySkin) private var skin
-
-    private var words: String {
-        switch answer {
-        case .text(let text): text
-        case .said(let said): said.map(\.text).joined(separator: "\n")
-        case .none, .image: stop.name
-        }
-    }
-    var body: some View {
-        Label(words, systemImage: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(skin.ink)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct StoryPageStopStub: View {
-    let stop: StoryStop, cued: Bool
-    let onOpen: () -> Void
-    @Environment(\.storySkin) private var skin
-
-    private var reason: String? { if case .locked(let why) = stop.state { why } else { nil } }
-    private var closed: Bool { reason != nil || stop.state == .checking }
-
-    var body: some View {
-        Button(action: onOpen) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: reason == nil ? "mappin" : "lock.fill")
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(stop.name).font(cued ? .title3.weight(.bold) : .title3)
-                    if let reason { Text(reason).font(.footnote).foregroundStyle(skin.inkSoft) }
-                }
-                Spacer(minLength: 0)
-                if stop.state == .checking { ProgressView() }
-            }
-            .foregroundStyle(cued ? skin.accent : skin.ink)
-            .frame(minHeight: StoryPageLayout.tapMin)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.cheinRow)
-        .disabled(closed)
-    }
-}
-
-private struct StoryPageSideStub: View {
-    let side: StorySide, cued: Bool
-    let onOpen: () -> Void
-    @Environment(\.storySkin) private var skin
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(side.lines.enumerated()), id: \.offset) { _, line in Text(line).font(skin.body()) }
-            Button(action: onOpen) {
-                Text(side.name).font(.body.weight(cued ? .bold : .semibold)).underline(!side.done)
-                    .frame(minHeight: StoryPageLayout.tapMin).contentShape(Rectangle())
-            }
-            .buttonStyle(.cheinRow)
-            .disabled(side.done)
-            if side.done, !side.gift.isEmpty { Text(side.gift).font(skin.body()) }
-        }
-        .foregroundStyle(skin.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 // MARK: 预览
 
 private struct StoryPagePreview: View {
@@ -426,11 +398,10 @@ private struct StoryPagePreview: View {
     }
 
     var body: some View {
-        StoryPageView(chapter: number == 1 ? first : second, snapshot: StoryRunSnapshot(vitals: dice ? RunStats(hp: 3, sta: 8, luck: 2) : nil)) { event in
+        StoryPageView(chapter: number == 1 ? first : second, snapshot: StoryRunSnapshot(vitals: dice ? RunStats(hp: 3, sta: 8, luck: 2) : nil, rollable: dice && stopDone && number == 1 ? .mid : nil)) { event in
             if event == .nextChapter { number = 2 }
         }
-        .storyPage(StoryPageContext(next: number == 1 ? .chapter(number: 2, name: "没寄出的明信片") : .ending, theme: "最后一件失物",
-                                    cue: stopDone ? "1d" : "1s"))
+        .storyPage(StoryPageContext(next: number == 1 ? .chapter(number: 2, name: "没寄出的明信片") : .ending, theme: "最后一件失物"))
     }
 }
 

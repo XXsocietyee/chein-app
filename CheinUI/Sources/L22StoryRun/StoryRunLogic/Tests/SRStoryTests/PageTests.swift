@@ -21,14 +21,6 @@ final class PageFlowTests: XCTestCase {
         let rows = StoryPageFlow.rows([StoryBlock(id: "d", kind: .rollEntry(label: "掷"))])
         XCTAssertEqual(rows.map(\.id), ["d"]); XCTAssertEqual(rows[0].tails.count, 1)
     }
-    func testOnlyTheUnrolledDieReplacesTheFullStop() {
-        let entry = [StoryPageTail(id: "d", kind: .entry(label: "掷"))]
-        let rolled = [StoryPageTail(id: "d", kind: .rolled(DieResult(shown: 18, need: 16, ok: true, lucky: false)))]
-        XCTAssertEqual(StoryPageFlow.sentence("它还响着。 ", tails: entry), "它还响着")
-        XCTAssertEqual(StoryPageFlow.sentence("它还响着？", tails: entry), "它还响着？")
-        XCTAssertEqual(StoryPageFlow.sentence("它还响着。", tails: rolled), "它还响着。")
-        XCTAssertEqual(StoryPageFlow.sentence("它还响着。 ", tails: []), "它还响着。 ")
-    }
     func testPendingStop() {
         XCTAssertNil(StoryPageFlow.pendingStop([text("a", "一"), stop(1, .done(.none))], in: none))
         for state in [StoryStop.State.locked("先去柜台"), .open, .arrived, .checking] {
@@ -40,9 +32,24 @@ final class PageFlowTests: XCTestCase {
     func testUnreachableStopNeverBlocks() {
         let blocks = [stop(1, .done(.none)), stop(2, .locked("先去柜台")), stop(3, .done(.none))]
         var run = StorySample.snapshot()
-        run.road = StoryRoad(now: 4, over: false); XCTAssertNil(StoryPageFlow.pendingStop(blocks, in: run))
-        run.road = StoryRoad(now: 0, over: true); XCTAssertNil(StoryPageFlow.pendingStop(blocks, in: run))
-        run.road = StoryRoad(now: 2, over: false); XCTAssertEqual(StoryPageFlow.pendingStop(blocks, in: run)?.id, 2)
+        run.road = RunState.Road(now: 4, over: false); XCTAssertNil(StoryPageFlow.pendingStop(blocks, in: run))
+        run.road = RunState.Road(now: 0, over: true); XCTAssertNil(StoryPageFlow.pendingStop(blocks, in: run))
+        run.road = RunState.Road(now: 2, over: false); XCTAssertEqual(StoryPageFlow.pendingStop(blocks, in: run)?.id, 2)
+    }
+    /// 路上那颗没掷：下一章照进，结尾要先回去掷。
+    func testUnrolledDieHoldsOnlyTheEnding() {
+        let done = [stop(1, .done(.none))]
+        var run = StorySample.snapshot(); run.rollable = .mid
+        XCTAssertNil(StoryPageFlow.hold(done, in: run, last: false)); XCTAssertEqual(StoryPageFlow.hold(done, in: run, last: true), .die)
+        run.rollable = .end; XCTAssertNil(StoryPageFlow.hold(done, in: run, last: true), "骰子那站被分支绕过，直接掷结尾")
+        XCTAssertNil(StoryPageFlow.hold(done, in: none, last: true), "没有掷骰")
+        XCTAssertEqual(StoryPageFlow.hold([stop(2, .open)], in: run, last: true)?.id, 2)
+    }
+    func testVisibleOnlyInTheClearPart() {
+        let l = StoryPageLayout(width: 393, height: 852, safeTop: 59, safeBottom: 34)
+        XCTAssertTrue(l.visible(top: 400, height: 40, offset: 0))
+        XCTAssertFalse(l.visible(top: 100, height: l.fadeTop - 100, offset: 0), "还压在顶栏下面"); XCTAssertFalse(l.visible(top: 852 - l.fadeBottom, height: 40, offset: 0))
+        XCTAssertTrue(l.visible(top: -500, height: 3000, offset: 0), "比一屏还高")
     }
     func testGrowth() {
         let g = StoryPageFlow.growth(old: ["a"], new: ["a", "b", "c"])
@@ -187,6 +194,8 @@ final class PageLayoutTests: XCTestCase {
     private let phones = [(375.0, 667.0, 20.0, 0.0), (375, 812, 50, 34), (393, 852, 59, 34), (402, 874, 62, 34), (440, 956, 62, 34)]
     private let sizes = [1.0, 1.35, 1.6, 2.1, 3.12]
 
+    /// 最大的一套正文字：纸本 18 号。
+    private let words = StoryTextMetrics(look: .paper, pal: .standard)
     func testNumbersAtFourWidths() {
         XCTAssertEqual([375.0, 393, 402, 440].map { StoryPageLayout(width: $0, height: 852, safeTop: 59, safeBottom: 34).column }, [315, 333, 342, 380])
         XCTAssertEqual([375.0, 393, 402, 440].map { StoryPageLayout(width: $0, height: 852, safeTop: 59, safeBottom: 34, type: 3.12).column }, [335, 353, 362, 400])
@@ -196,7 +205,7 @@ final class PageLayoutTests: XCTestCase {
             XCTAssertGreaterThan(l.lead, l.fadeTop, "标题不压顶栏")
             XCTAssertGreaterThan(l.height - l.fadeBottom, l.line)
             XCTAssertGreaterThanOrEqual(l.dieSlot, 44); XCTAssertGreaterThan(l.dieSlot, l.die)
-            XCTAssertGreaterThan(l.column, l.dieSlot + l.bodySize * s, "最后一个字和骰子放得进一行")
+            XCTAssertGreaterThan(l.column, l.dieSlot + words.size * s, "最后一个字和骰子放得进一行")
             XCTAssertGreaterThan(l.nextBottom, l.safeBottom + 44); XCTAssertLessThan(l.nextBottom, l.tail)
         } }
     }
@@ -212,12 +221,12 @@ final class PageLayoutTests: XCTestCase {
     func testAWholeChapterCanBeReadAtEverySize() {
         for p in phones { for s in sizes {
             let l = StoryPageLayout(width: p.0, height: p.1, safeTop: p.2, safeBottom: p.3, type: s)
-            let em = l.bodySize * s, lineH = em * 1.2 + l.lineSpacing, perLine = Int(l.column / em)
+            let em = words.size * s, lineH = words.lineHeight(scale: s), perLine = Int(l.column / em)
             XCTAssertGreaterThanOrEqual(perLine, 5)
             let clear = l.height - l.fadeBottom - l.fadeTop
             XCTAssertGreaterThan(clear, lineH * 2, "一屏至少看得清两行")
             let lines = 12 * ((60 + perLine - 1) / perLine)
-            let textEnd = l.lead + 120 * s + Double(lines) * lineH + 12 * l.paragraph
+            let textEnd = l.lead + 120 * s + Double(lines) * lineH + 12 * words.gap
             let maxOffset = textEnd + l.tail - l.height
             XCTAssertGreaterThan(maxOffset, 0)
             XCTAssertLessThanOrEqual(textEnd - maxOffset, l.height - l.fadeBottom, "最后一行能滑到看得清的地方")

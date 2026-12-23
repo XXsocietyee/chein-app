@@ -73,12 +73,3 @@ public struct StoryTapGate: Equatable, Sendable {
         return true
     }
 }
-
-/// 示范的节奏：出现后先动一下，五秒没动再来一次。
-public enum StoryStopNudgeRhythm {
-    public static let lead: TimeInterval = 0.6
-    public static let beat: TimeInterval = 0.7
-    public static let idle: TimeInterval = 5
-    /// 第 n 次示范（从 0 起）开始的时刻。
-    public static func start(of n: Int) -> TimeInterval { lead + Double(max(0, n)) * (beat + idle) }
-}
