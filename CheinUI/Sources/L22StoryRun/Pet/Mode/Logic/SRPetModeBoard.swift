@@ -100,8 +100,7 @@ public protocol SRPetModeRound: Sendable {
     var cue: SRPetModeCue? { get }
     /// 宠物由这一局直接摆，不自己走：站哪、离地多高。
     var ride: (spot: DGGround, height: Double)? { get }
-    /// 宠物藏在东西后面、镜头一直往前走了多远、要不要取景框。
-    var hidesPet: Bool { get }
+    /// 镜头一直往前走了多远、要不要取景框。
     var advanced: Double { get }
     var hasFinder: Bool { get }
 
@@ -121,7 +120,6 @@ public extension SRPetModeRound {
     var button: SRPetModeButton? { nil }
     var cue: SRPetModeCue? { nil }
     var ride: (spot: DGGround, height: Double)? { nil }
-    var hidesPet: Bool { false }
     var advanced: Double { 0 }
     var hasFinder: Bool { false }
     mutating func down(_ x: Double, _ y: Double) {}

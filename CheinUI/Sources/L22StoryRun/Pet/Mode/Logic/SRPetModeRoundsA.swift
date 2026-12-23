@@ -224,7 +224,6 @@ struct SRPetModeHide: SRPetModeRound {
     private var far: Double { base.board.far(0.6) }
     private var gap: Double { base.board.half(far) * 0.63 }
     var tall: Double { min(3.4, gap * 0.62) }
-    var hidesPet: Bool { true }
     private func spot(_ i: Int) -> DGGround { DGGround(distance: far + 2.6, x: Double(i - 1) * gap) }
     var start: DGGround { spot(1) }
     var meter: SRPetModeMeter { .pips(found, of: 3, rival: nil) }

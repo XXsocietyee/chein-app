@@ -122,7 +122,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
 @MainActor final class SRPetModeScene: ObservableObject {
     struct Outcome: Equatable { var win: Bool, first: Bool }
     /// 台子由 stage 拿着，这里不再反过来抓住它。
-    unowned let stage: SRPetModeStage
+    private weak var stage: SRPetModeStage?
+    private let look: DGLook, level: Int
     let pet: SRPetController, world: SRPetModeWorld
     weak var feel: DGFeelSink? { didSet { pet.feel = feel } }
     @Published private(set) var round: (any SRPetModeRound)?
@@ -131,7 +132,6 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     @Published private(set) var meter = SRPetModeMeter.none
     @Published private(set) var button: SRPetModeButton?
     @Published private(set) var hasFinder = false
-    @Published private(set) var hidesPet = false
     @Published private(set) var isBallOut = false
     @Published private(set) var holdsPart = false
     @Published private(set) var flashes = 0
@@ -152,7 +152,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     static let road = 130.0, end = 27.0
 
     init(stage: SRPetModeStage) {
-        self.stage = stage; machine = stage.machine; stop = stage.stop
+        self.stage = stage; look = stage.look; level = stage.level; machine = stage.machine; stop = stage.stop
         let start = UInt64.random(in: 1...UInt64.max), body = SRPetController(pet: stage.pet, camera: DGCamera(width: 393, height: 852))
         seed = start; random = DGRandom(seed: start); pet = body
         world = SRPetModeWorld(light: SRGroundLight(die: nil, pet: body.spot, air: true))
@@ -171,7 +171,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     }
     private var tall: Double { (isHere ? 186 : 232) * shrink * camera.distance(atScreenY: camera.line(0.99)) / camera.focal }
     var isPlaying: Bool { round != nil || kit != nil || outcome != nil }
-    private var floats: Bool { stage.look == .stardust }
+    private var floats: Bool { look == .stardust }
 
     func resize(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size.width != camera.width || size.height != camera.height || !isReady else { return }
@@ -182,7 +182,11 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         } else if round != nil { startRound() } else { pet.tall = tall; pet.put(at: home) }   // 转了屏，小游戏的台子得重摆
     }
 
-    func sync(_ next: SRPetModeMachine) { machine = next }
+    func sync(_ next: SRPetModeMachine) {
+        machine = next
+        // 赢是从外面说的（不是这里玩出来的），画面也要跟上。
+        if next.phase == .solved, outcome == nil { present(win: true, first: true) }
+    }
     func changeLeg(_ next: SRPetModeStop, machine: SRPetModeMachine) {
         stopGame(); stop = next; self.machine = machine; shown = Self.road * machine.walked; holdsPart = false; owesPart = false; partFly = nil; job = .none; nudge.reset()
     }
@@ -201,7 +205,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
 
     // MARK: 说话和动作
 
-    func say(_ topic: SRPetModeTopic) { if topic == .lift || time - saidAt > 0.7 || saidAt < 0 { say(line: stage.line(topic)) } }
+    func say(_ topic: SRPetModeTopic) { if topic == .lift || time - saidAt > 0.7 || saidAt < 0, let line = stage?.line(topic) { say(line: line) } }
     func say(line: String) { saidAt = time; pet.say(line, duration: SRPetModeTalk.seconds(line)) }
     func act(_ clip: DGPetClip, _ seconds: Double) { job = .none; pet.play(clip, duration: seconds); waitUntil = time + seconds; idleSince = time }
 
@@ -220,7 +224,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     /// 手指甩得多快，松手那一刻先记下来，点每毫秒。
     var aim: (side: Double, up: Double)?
     func throwBall() {
-        let (side, up) = aim ?? (0, 1.1)
+        let (side, up) = aim ?? (side: 0, up: 1.1)
         aim = nil
         guard ball == nil, !isPlaying, flight == nil, !hand.isLifted else { return }
         ball = SRPetModeBall(side: side, up: up, floats: floats); isBallOut = true; job = .fetch; walkTold = nil; feel?.feel(.dieThrow, strength: 0.6)
@@ -244,7 +248,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     }
     private func startRound() {
         seed &+= 1
-        guard var r = SRPetModeRounds.make(stop, camera: camera, level: stage.level, seed: seed) else { return }
+        guard var r = SRPetModeRounds.make(stop, camera: camera, level: level, seed: seed) else { return }
         if stop.leg.playable == .fit { ghost = picture() }
         r.base.pet = r.start; pet.tall = r.tall; pet.put(at: r.start); r.begin()
         advancedBefore = 0; lastCue = nil; nudge.reset(); outcome = nil; idleSince = time
@@ -252,9 +256,9 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         if outcome == nil { round = r }
     }
     /// 没赢，再来一局；赢过了再玩也走这里。
-    func again() { if machine.phase == .solved { stage.send(.pick) } else if let game = stop.leg.playable { start(game) } }
+    func again() { if machine.phase == .solved { stage?.send(.pick) } else if let game = stop.leg.playable { start(game) } }
     func stopGame() {
-        round = nil; kit = nil; outcome = nil; meter = .none; button = nil; hasFinder = false; hidesPet = false; world.petLift = 0; photos = []; ghost = nil; lastCue = nil
+        round = nil; kit = nil; outcome = nil; meter = .none; button = nil; hasFinder = false; world.petLift = 0; photos = []; ghost = nil; lastCue = nil
         pet.play(.idle, duration: nil); job = .home; idleSince = time; nudge.reset()
     }
     func press() { edit { $0.press() } }
@@ -271,14 +275,13 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         if meter != r.meter { meter = r.meter }
         if button != r.button { button = r.button }
         if hasFinder != r.hasFinder { hasFinder = r.hasFinder }
-        if hidesPet != r.hidesPet { hidesPet = r.hidesPet }
     }
     private func handle(_ r: inout any SRPetModeRound) {
         for s in r.base.drain() {
             switch s {
             case .clip(let c, let d): pet.play(c, duration: d)
             case .hold(let c, let f): pet.hold(c, frame: f)
-            case .hop(let h): if r.ride == nil { pet.hop(h) }
+            case .hop(let h): if (r.ride?.height ?? 0) == 0 { pet.hop(h) }
             case .squash(let a): pet.squash(a)
             case .lean(let a): pet.lean(a)
             case .walk(let to, let speed): pet.walk(to: to, speed: speed)
@@ -292,13 +295,19 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         }
     }
     private func finish(_ win: Bool) {
-        let first = win && !machine.isDone
-        round = nil; button = nil; hasFinder = false; hidesPet = false; world.petLift = 0; lastCue = nil
+        present(win: win, first: win && !machine.isDone)
+        if win { stage?.send(.gameSolved) }
+    }
+    private func present(win: Bool, first: Bool) {
+        round = nil; kit = nil; meter = .none; button = nil; hasFinder = false; world.petLift = 0; lastCue = nil
         pet.tall = 4.1 * shrink; pet.put(at: DGGround(distance: camera.distance(atScreenY: camera.line(0.9)), x: 0))
         outcome = Outcome(win: win, first: first)
-        if win { pet.play(.cheer, duration: 3.6); pet.hop(3); feel?.feel(.answerRight, strength: 1); saidAt = -9; stage.send(.gameSolved) } else { pet.play(.sad, duration: 2.6); feel?.feel(.lose, strength: 1) }
+        if win { pet.play(.cheer, duration: 3.6); pet.hop(3); feel?.feel(.answerRight, strength: 1); saidAt = -9 } else { pet.play(.sad, duration: 2.6); feel?.feel(.lose, strength: 1) }
         UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
+    #if DEBUG
+    func previewLoss() { finish(false) }
+    #endif
     /// 宠物现在这一格，剪下来当照片和影子。
     private func picture() -> Image? {
         guard let l = pet.player.layers.last else { return nil }
@@ -344,7 +353,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
             case .tap(let zone, let times, let right):
                 // 正跑过去刨的时候只是戳它，刨到了再点才是收下。
                 let had = machine.hasPart
-                if !owesPart { stage.send(.tapPet) }
+                if !owesPart { stage?.send(.tapPet) }
                 if machine.hasPart != had { continue }
                 poke(zone, times, right)
             case .rubBegan: job = .none; pet.play(.sleep, duration: nil)
@@ -352,7 +361,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
             case .rubPurr: say(.rub)
             case .rubEnded: pet.play(.cheer, duration: 1.1); pet.hop(1); waitUntil = time + 1.2
             case .lifted:
-                if holdsPart { stage.send(.pick); _ = hand.cancel(); continue }
+                if holdsPart { stage?.send(.pick); _ = hand.cancel(); continue }
                 job = .none; pet.hold(.cheer, frame: 5); pet.squash(4); feel?.feel(.dieGrab, strength: 1); say(.lift)
             case .dropped(let side, let away, let up):
                 if reduced { lifted = 0; world.petLift = 0; pet.play(.idle, duration: nil); job = .home; say(.land) } else { flight = SRPetModeFlight(from: pet.spot, height: lifted, side: side, away: away, up: up, floats: floats) }
@@ -369,7 +378,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         job = .none; waitUntil = time + 1.3; idleSince = time; feel?.feel(.tap, strength: 1); say(SRPetModeHand.topic(zone, times: times))
     }
     /// 旁白里戳一下、摸一摸。
-    func pokeForVoice() { let had = machine.hasPart; if !owesPart { stage.send(.tapPet) }; if machine.hasPart == had { poke(.belly, 1, true) } }
+    func pokeForVoice() { let had = machine.hasPart; if !owesPart { stage?.send(.tapPet) }; if machine.hasPart == had { poke(.belly, 1, true) } }
     func rubForVoice() { say(.rub); pet.play(.cheer, duration: 1.1) }
 
     private func tap(_ point: CGPoint) {
@@ -377,7 +386,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         if let prop = standing {
             let size = SRPetModeProp(stop).size, p = camera.project(prop.spot), h = size.height * prop.scale * p.scale, w = max(30, size.width * prop.scale * p.scale / 2)
             if abs(at.x - p.x) < w, at.y > p.y - h - 12, at.y < p.y + 14 {
-                if isHere { stage.send(.pick) } else if !machine.hasLocation { stage.send(.arrive) } else { say(.far) }
+                if isHere { stage?.send(.pick) } else if !machine.hasLocation { stage?.send(.arrive) } else { say(.far) }
                 return
             }
         }
@@ -406,7 +415,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     private func stepRound(_ dt: Double) {
         guard var r = round else { return }
         r.base.pet = pet.spot; r.step(dt)
-        if let c = r.cue { lastCue = c }
+        // 跳的那种，过一会儿再指同一块就指错了，所以只示范当下的。
+        if let c = r.cue, !(r is SRPetModeHop) { lastCue = c }
         round = r; handle(&r)
         guard outcome == nil else { return }
         round = r; publish(r)
