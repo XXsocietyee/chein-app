@@ -3690,7 +3690,7 @@ struct ClubEditPage: View {
             } else if blockersFailed {
                 Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(CheinPaper.ink2)
-                L08Text(copy: CheinCopy(zh: "没能读取待处理的资金", en: "Couldn't read pending funds"), style: .subhead, color: CheinPaper.ink2)
+                L08Text(copy: CheinCopy(zh: "加载失败", en: "Couldn't load"), style: .subhead, color: CheinPaper.ink2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let live {
                     Button {
