@@ -102,6 +102,7 @@ public struct Studio2InviteRenewal: Equatable, Sendable {
 public struct Studio2InviteLobby: Equatable, Sendable {
     public var storyTitle: String
     public var version: Int
+    /// A web address; in samples the name of a picture bundled in CheinAssets.
     public var coverURL: URL?
     public var author: Studio2InviteFriend
     public private(set) var code: String
@@ -175,6 +176,7 @@ public struct Studio2InviteInvitation: Equatable, Sendable {
     public var chapters: Int
     /// Walking distance in kilometres, when the story has places.
     public var walkKilometres: Double?
+    /// A web address; in samples the name of a picture bundled in CheinAssets.
     public var coverURL: URL?
     /// Already in, the author first. Does not include this person.
     public var inside: [Studio2InviteFriend]
@@ -318,6 +320,8 @@ final class Studio2InviteSample: Studio2InviteSource {
     }()
 
     private func crowd(_ n: Int) -> [Studio2InviteFriend] { Array(Self.crowd.prefix(n)) }
+    /// The sample story's cover, bundled in CheinAssets (the same picture studio2-versions shows).
+    private static let cover = URL(string: "fe-night.jpg")
 
     func lobby(draftID: String) async -> Studio2InviteLoad<Studio2InviteLobby> {
         switch state {
@@ -331,7 +335,7 @@ final class Studio2InviteSample: Studio2InviteSource {
         }
         let now = Date()
         let ends = state == "iv-soon" ? now.addingTimeInterval(3600) : state == "iv-expired" ? now.addingTimeInterval(-3600) : Calendar.current.date(byAdding: .day, value: Studio2InviteRules.expiresInDays, to: now) ?? now
-        var lobby = Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, author: Self.author, code: code, expiresAt: ends)
+        var lobby = Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, coverURL: Self.cover, author: Self.author, code: code, expiresAt: ends)
         switch state {
         case "iv-one", "iv-qr", "iv-new", "iv-soon", "iv-expired", "iv-withdrawn": lobby.friends = crowd(1)
         case "iv-two": lobby.friends = crowd(2)
@@ -393,7 +397,7 @@ final class Studio2InviteSample: Studio2InviteSource {
         default: break
         }
         var invitation = Studio2InviteInvitation(code: "7K2M9Q", author: Self.author, storyTitle: "雨夜的来信", chapters: 4,
-                                                 walkKilometres: 1.5, inside: [Self.author] + crowd(1))
+                                                 walkKilometres: 1.5, coverURL: Self.cover, inside: [Self.author] + crowd(1))
         switch state {
         case "iv-joined": invitation.joined = true
         case "iv-many": invitation.inside = [Self.author] + crowd(12)

@@ -125,7 +125,7 @@ private struct Studio2InviteCard: View {
         .background {
             ZStack {
                 Color.black
-                AsyncImage(url: invitation.coverURL) { $0.resizable().scaledToFill() } placeholder: { Color.black }
+                Studio2InviteCoverPicture(url: invitation.coverURL)
                 LinearGradient(stops: [
                     .init(color: .black.opacity(0.45), location: 0),
                     .init(color: .black.opacity(0), location: 0.22),
@@ -311,5 +311,19 @@ private struct Studio2InviteJoinSkeleton: View {
         .background(Color.black)
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: "…"))
+    }
+}
+
+/// The story's cover on the invite card and behind the join page: a web address through `CheinRemotePicture`, a
+/// bundled picture by name (samples), as `L18LivePicture` draws them; nothing without a cover.
+struct Studio2InviteCoverPicture: View {
+    var url: URL?
+
+    var body: some View {
+        if let url {
+            L18LivePicture(path: url.absoluteString)
+        } else {
+            Color.clear
+        }
     }
 }
