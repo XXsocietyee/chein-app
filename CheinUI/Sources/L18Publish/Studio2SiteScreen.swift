@@ -56,11 +56,6 @@ struct Studio2SiteScreen: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif
-            // Author look: light ground, white cards, black primary (AGENT-RULES · Look).
-            .environment(\.colorScheme, .light)
-            .cheinPageColorScheme(.light)
-            .cheinRoleBoundary(fixed: .light)
-            .preferredColorScheme(.light)
             .task {
                 // First time: load with the skeleton. Coming back: refresh quietly after pending writes.
                 await model.appear(state: state)
@@ -71,6 +66,8 @@ struct Studio2SiteScreen: View {
             }
             .navigationDestination(item: $hoursRoute) { item in
                 Studio2SiteHoursPage(model: model, chapterID: item.chapterID)
+                    // Set at the call site so the hours page's own `palette` reads the light side.
+                    .environment(\.cheinPalette, .merchant)
             }
             #if os(iOS)
             .fullScreenCover(item: $visit, onDismiss: visitClosed, content: visitCover)
@@ -84,6 +81,8 @@ struct Studio2SiteScreen: View {
                 }
             }
             .l18Push($route)
+            // Author look: light ground, white cards, black primary (AGENT-RULES · Look; Studio2Look).
+            .studio2AuthorSide()
             .accessibilityIdentifier("studio2-site")
     }
 
@@ -103,8 +102,8 @@ struct Studio2SiteScreen: View {
         case .loading:
             Studio2SiteLoading()
         case .ready where model.doors.isEmpty:
-            unavailable(title: t("暂无地点", "No places"), symbol: "mappin.slash",
-                        detail: nil, action: t("选择地点", "Choose place")) {
+            unavailable(title: CheinCopy(zh: "暂无地点", en: "No places"), symbol: "mappin.slash",
+                        action: CheinCopy(zh: "选择地点", en: "Choose place")) {
                 if let first = model.draft.chapters.first {
                     route = L18Route("studio2-place", params: ["draftID": model.draftID, "chapterID": first.id])
                 }
@@ -112,12 +111,14 @@ struct Studio2SiteScreen: View {
         case .ready:
             doors
         case .signedOut:
-            unavailable(title: t("未登录", "Not signed in"), symbol: "person.crop.circle", detail: nil, action: t("返回", "Back")) { leave() }
+            unavailable(title: CheinCopy(zh: "未登录", en: "Not signed in"), symbol: "person.crop.circle",
+                        action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .missing:
-            unavailable(title: t("草稿不存在", "Draft not found"), symbol: "doc.questionmark", detail: nil, action: t("返回", "Back")) { leave() }
+            unavailable(title: CheinCopy(zh: "草稿不存在", en: "Draft not found"), symbol: "doc.questionmark",
+                        action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .unreadable:
-            unavailable(title: t("读取失败", "Couldn't load"), symbol: "exclamationmark.triangle",
-                        detail: nil, action: t("重试", "Try again")) {
+            unavailable(title: CheinCopy(zh: "读取失败", en: "Couldn't load"), symbol: "exclamationmark.triangle",
+                        action: CheinCopy(zh: "重试", en: "Try again")) {
                 Task { await model.load() }
             }
         }
@@ -125,13 +126,10 @@ struct Studio2SiteScreen: View {
 
     private var doors: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
-                Text(t("\(model.draft.title) · \(model.doors.count) 个地点", "\(model.draft.title) · \(model.doors.count) places"))
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
-                    .padding(.bottom, 8)
+            // Proto `.dr` doors 8 pt apart; `.S` line 13.5 px grey above them.
+            LazyVStack(alignment: .leading, spacing: CheinRadius.xs) {
+                Studio2SiteSubtitle(text: t("\(model.draft.title) · \(model.doors.count) 个地点", "\(model.draft.title) · \(model.doors.count) places"))
+                    .padding(.bottom, CheinRadius.xs)
                 ForEach(model.doors) { door in
                     let status = model.status(door.chapter)
                     Button {
@@ -154,10 +152,9 @@ struct Studio2SiteScreen: View {
                     }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 24)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.titleToContent)
         }
-        .background(.background.secondary)
         .onAppear { listVisible = true }
         .onDisappear { listVisible = false }
     }
@@ -210,16 +207,12 @@ struct Studio2SiteScreen: View {
         #endif
     }
 
-    private func unavailable(title: String, symbol: String, detail: String?, action: String, run: @escaping () -> Void) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } description: {
-            if let detail { Text(detail) }
-        } actions: {
-            Button(action, action: run)
-                .buttonStyle(.cheinPrimary)
+    /// The one studio2 state view (`L18Cuv`): icon, short title, one action; the page ground comes from the root.
+    private func unavailable(title: CheinCopy, symbol: String, action: CheinCopy, run: @escaping () -> Void) -> some View {
+        ScrollView {
+            L18Cuv(icon: symbol, title: title, button: action, action: run)
         }
-        .background(.background.secondary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func leave() { l18Leave(popAction, dismiss) }
@@ -245,6 +238,7 @@ struct Studio2SiteDoorCard: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
     @ScaledMetric(relativeTo: .title3) private var minHeight: CGFloat = 98
     @ScaledMetric(relativeTo: .title3) private var mark: CGFloat = 40
     @State private var ran = false
@@ -270,44 +264,48 @@ struct Studio2SiteDoorCard: View {
                     .saturation(grey ? 0 : 1)
                     .contrast(grey ? 0.86 : 1)
                     .accessibilityHidden(true)
-                LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0.12)], startPoint: .leading, endPoint: .trailing)
+                // Scrim over the photo: the black primary fill; the ink on it is the primary text (white).
+                LinearGradient(colors: [palette.primaryFill.opacity(0.62), palette.primaryFill.opacity(0.12)],
+                               startPoint: .leading, endPoint: .trailing)
                     .accessibilityHidden(true)
             }
-            HStack(alignment: .center, spacing: 12) {
+            // Proto `.dr .tx`: 19 px bold name, 13 px line; `.cam` 40 pt circle 14 pt from the edge.
+            HStack(alignment: .center, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(chapter.title.isEmpty ? (chapter.place?.name ?? "") : chapter.title)
-                        .font(.title3.bold())
+                        .font(.chein(.title3, weight: .bold))
                     Text(t("第 \(number) 章 · ", "Chapter \(number) · ") + line)
-                        .font(.footnote)
+                        .font(.chein(.footnote))
                         .opacity(hasPicture ? 0.92 : 1)
-                        .foregroundStyle(hasPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(hasPicture ? palette.primaryText : palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !status.counts {
                     Image(systemName: "camera")
-                        .font(.body.weight(.semibold))
+                        .font(.chein(.body, weight: .semibold))
                         .frame(width: mark, height: mark)
-                        .foregroundStyle(hasPicture ? Color.black : Color.white)
-                        .background(hasPicture ? Color.white : Color.black, in: Circle())
+                        .foregroundStyle(hasPicture ? palette.textPrimary : palette.primaryText)
+                        .background(hasPicture ? palette.surface : palette.primaryFill, in: Circle())
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottomLeading)
         }
-        .foregroundStyle(hasPicture ? Color.white : Color.primary)
+        .foregroundStyle(hasPicture ? palette.primaryText : palette.textPrimary)
         .frame(maxWidth: .infinity, minHeight: minHeight)
         .background {
             if hasPicture {
                 Color.clear
             } else {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1.5)
+                // Proto `.dr.no`: empty frame, 1.5 pt inset grey line.
+                CheinRadius.continuous(CheinRadius.fieldArea)
+                    .strokeBorder(palette.textTertiary.opacity(0.45), lineWidth: 1.5)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(CheinRadius.continuous(CheinRadius.fieldArea))
+        .contentShape(CheinRadius.continuous(CheinRadius.fieldArea))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(t("第 \(number) 章 \(chapter.title)，\(chapter.place?.name ?? "")，\(line)", "Chapter \(number) \(chapter.title), \(chapter.place?.name ?? ""), \(line)"))
         .accessibilityHint(status.counts ? t("打开营业时间", "Opens the opening hours") : status == .expired ? t("重新拍摄门口照片", "Retakes the door photo") : t("拍摄门口照片", "Takes the door photo"))
@@ -334,6 +332,7 @@ struct Studio2SiteDoorCard: View {
 struct Studio2SitePicture: View {
     let data: Data?
     let sample: String?
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         if let image = Self.image(data) {
@@ -341,7 +340,7 @@ struct Studio2SitePicture: View {
         } else if let sample {
             CheinPicture(sample)
         } else {
-            Color.secondary.opacity(0.2)
+            palette.systemFill
         }
     }
 
@@ -359,27 +358,43 @@ struct Studio2SitePicture: View {
     }
 }
 
+/// The grey line under the large title (proto `.S`, 13.5 px). Its own view so it reads the palette the page root
+/// sets (`.studio2AuthorSide()` sits below the screen's own environment).
+private struct Studio2SiteSubtitle: View {
+    let text: String
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.footnote))
+            .monospacedDigit()
+            .foregroundStyle(palette.textSecondary)
+    }
+}
+
 /// The layout of the list with placeholder doors while the draft loads.
 private struct Studio2SiteLoading: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
+    @ScaledMetric(relativeTo: .title3) private var doorHeight: CGFloat = 98
 
     var body: some View {
+        // Proto `.skd`: 98 pt doors at 24 pt corners, 8 pt apart, in the ground's grey.
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(verbatim: "··········· · ·······")
-                    .font(.subheadline)
-                    .padding(.horizontal, 4)
-                    .padding(.bottom, 8)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.bottom, CheinRadius.xs)
                 ForEach(0..<4, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(Color.secondary.opacity(0.14))
-                        .frame(height: 98)
+                    CheinRadius.continuous(CheinRadius.fieldArea)
+                        .fill(palette.systemFill)
+                        .frame(height: doorHeight)
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, CheinSpace.side)
         }
         .redacted(reason: .placeholder)
         .accessibilityLabel(Text(lang == .en ? "Loading" : "加载中"))
-        .background(.background.secondary)
     }
 }

@@ -43,6 +43,9 @@ struct Studio2InviteJoinScreen: View {
                 }
             }
             .environment(\.colorScheme, .dark)
+            // The invitee's page is on the player side (proto `.studio2-invite-join` #000): the dark palette, whatever
+            // side the presenter is on.
+            .environment(\.cheinPalette, .player)
             .l18Push($pushed)
             .task { await model.load() }
             .accessibilityIdentifier("studio2-invite-join")
@@ -60,33 +63,31 @@ struct Studio2InviteJoinScreen: View {
         case .notOpen:
             CheinUnavailable(.notOpen, actionTitle: CheinCopy(zh: "返回", en: "Back")) { leave() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(Color.black)
+                .background(Studio2InviteJoinGround())
         case .unusable:
-            stop(t("这个码不能用了", "This code no longer works"), symbol: "xmark.circle", detail: nil)
+            stop(CheinCopy(zh: "这个码不能用了", en: "This code no longer works"), symbol: "xmark.circle", detail: nil)
         case .blocked:
-            stop(t("尝试次数过多", "Too many attempts"), symbol: "hourglass",
-                 detail: t("\(Studio2InviteRules.blockMinutes) 分钟后重试", "Try again in \(Studio2InviteRules.blockMinutes) minutes"))
+            stop(CheinCopy(zh: "尝试次数过多", en: "Too many attempts"), symbol: "hourglass",
+                 detail: CheinCopy(zh: "\(Studio2InviteRules.blockMinutes) 分钟后重试",
+                                   en: "Try again in \(Studio2InviteRules.blockMinutes) minutes"))
         case .failed:
-            ContentUnavailableView {
-                Label(t("无法载入邀请", "Unable to load invitation"), systemImage: "exclamationmark.triangle")
-            } actions: {
-                Button(t("重试", "Try again")) { Task { await model.load() } }
-                    .buttonStyle(.cheinPrimary)
+            L18Cuv.error(
+                CheinCopy(zh: "无法载入邀请", en: "Unable to load invitation"),
+                icon: "exclamationmark.triangle",
+                detail: nil,
+                button: CheinCopy(zh: "重试", en: "Try again")
+            ) {
+                Task { await model.load() }
             }
-            .background(Color.black)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Studio2InviteJoinGround())
         }
     }
 
-    private func stop(_ title: String, symbol: String, detail: String?) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } description: {
-            if let detail { Text(detail) }
-        } actions: {
-            Button(t("好", "OK")) { leave() }
-                .buttonStyle(.cheinPrimary)
-        }
-        .background(Color.black)
+    private func stop(_ title: CheinCopy, symbol: String, detail: CheinCopy?) -> some View {
+        L18Cuv(icon: symbol, title: title, detail: detail, button: CheinCopy(zh: "好", en: "OK")) { leave() }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Studio2InviteJoinGround())
     }
 
     private func leave() { l18Leave(popAction, dismiss) }
@@ -100,6 +101,7 @@ private struct Studio2InviteCard: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
     @ScaledMetric(relativeTo: .title3) private var seat: CGFloat = 48
     @State private var confirmLeave = false
     @State private var notice: CheinCopy?
@@ -121,17 +123,18 @@ private struct Studio2InviteCard: View {
             sheetContent.frame(maxHeight: .infinity, alignment: .bottom)
             ScrollView { sheetContent }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(palette.textPrimary)
         .background {
+            // `.bg:after`: the cover fades into the page ground under the text.
             ZStack {
-                Color.black
-                AsyncImage(url: invitation.coverURL) { $0.resizable().scaledToFill() } placeholder: { Color.black }
+                palette.ground
+                AsyncImage(url: invitation.coverURL) { $0.resizable().scaledToFill() } placeholder: { palette.ground }
                 LinearGradient(stops: [
-                    .init(color: .black.opacity(0.45), location: 0),
-                    .init(color: .black.opacity(0), location: 0.22),
-                    .init(color: .black.opacity(0.1), location: 0.4),
-                    .init(color: .black.opacity(0.92), location: 0.74),
-                    .init(color: .black, location: 1),
+                    .init(color: palette.ground.opacity(0.45), location: 0),
+                    .init(color: palette.ground.opacity(0), location: 0.22),
+                    .init(color: palette.ground.opacity(0.1), location: 0.4),
+                    .init(color: palette.ground.opacity(0.92), location: 0.74),
+                    .init(color: palette.ground, location: 1),
                 ], startPoint: .top, endPoint: .bottom)
             }
             .ignoresSafeArea()
@@ -163,7 +166,7 @@ private struct Studio2InviteCard: View {
 
     private var sheetContent: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) {
+            HStack(spacing: CheinRadius.xs) {
                 Studio2InviteAvatar(person: invitation.author, size: 30)
                     .accessibilityHidden(true)
                 Text(t("\(invitation.author.name) 邀请你试玩", "\(invitation.author.name) invites you to test"))
@@ -177,7 +180,7 @@ private struct Studio2InviteCard: View {
                 .accessibilityAddTraits(.isHeader)
             Text(facts)
                 .font(.chein(.subhead))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, CheinRadius.xs)
             lower
@@ -215,17 +218,17 @@ private struct Studio2InviteCard: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                         .padding(.horizontal, CheinRadius.s - 2)
                         .frame(minWidth: seat, minHeight: seat)
-                        .background(Color.gray.opacity(0.3), in: Capsule())
-                        .overlay(Capsule().stroke(Color.black, lineWidth: 3))
+                        .background(palette.raised, in: Capsule())
+                        .overlay(Capsule().stroke(palette.ground, lineWidth: 3))
                 }
             }
             .accessibilityHidden(true)
             Text(line)
                 .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.55, dampingFraction: 0.65), value: invitation.joined)
@@ -250,10 +253,10 @@ private struct Studio2InviteCard: View {
         switch face {
         case .person(let person):
             Studio2InviteAvatar(person: person, size: seat)
-                .overlay(Circle().stroke(Color.black, lineWidth: 3))
+                .overlay(Circle().stroke(palette.ground, lineWidth: 3))
         case .me:
             Studio2InviteAvatar(person: Studio2InviteFriend(id: "me", name: t("我", "Me")), size: seat, me: true)
-                .overlay(Circle().stroke(Color.black, lineWidth: 3))
+                .overlay(Circle().stroke(palette.ground, lineWidth: 3))
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.2).combined(with: .opacity))
         }
     }
@@ -297,19 +300,31 @@ private struct Studio2InviteCard: View {
 }
 
 private struct Studio2InviteJoinSkeleton: View {
+    @Environment(\.cheinPalette) private var palette
+
     var body: some View {
+        // `.jn .skl i`: #1c1c1e bars at 14 pt corners on the black ground, bottom-anchored like the page.
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             Spacer(minLength: 0)
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.quaternary).frame(width: 150, height: 30)
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.quaternary).frame(width: 260, height: 50)
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.quaternary).frame(height: 84)
-            Capsule().fill(.quaternary).frame(height: CheinSpace.cta)
+            CheinRadius.continuous(CheinRadius.s).fill(palette.surface).frame(width: 150, height: 30)
+            CheinRadius.continuous(CheinRadius.s).fill(palette.surface).frame(width: 260, height: 50)
+            CheinRadius.continuous(CheinRadius.s).fill(palette.surface).frame(height: 84)
+            Capsule().fill(palette.surface).frame(height: CheinFormMetrics.buttonHeight)
         }
         .padding(.horizontal, CheinSpace.side + 4)
         .padding(.bottom, CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .background(Color.black)
+        .background(Studio2InviteJoinGround())
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: "…"))
+    }
+}
+
+/// The player ground behind the join page's states, edge to edge.
+private struct Studio2InviteJoinGround: View {
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        palette.ground.ignoresSafeArea()
     }
 }

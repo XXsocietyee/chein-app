@@ -57,32 +57,41 @@ private func studio2Line(_ get: @escaping () -> String, _ set: @escaping (String
     })
 }
 
+extension View {
+    /// proto `.bk` / `.chat` / `.imb` margin: 4 pt above, 14 pt below every block.
+    fileprivate func studio2BlockMargin() -> some View {
+        padding(.top, 4).padding(.bottom, CheinSpace.bannerInset)
+    }
+}
+
+/// proto `.bk`: the grey block on the white paper, 12 / 14 pt inside.
 private struct Studio2EditorBlockCard<Content: View>: View {
     var icon: String
     var title: CheinCopy
     var detail: String?
     @ViewBuilder var content: Content
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+            HStack(spacing: CheinFormMetrics.helperGap) {
                 Label(title.text(lang), systemImage: icon)
                     .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
                     .labelStyle(.titleAndIcon)
-                Spacer(minLength: 8)
+                Spacer(minLength: CheinRadius.xs)
                 if let detail {
-                    Text(detail).font(.chein(.caption)).foregroundStyle(.secondary)
+                    Text(detail).font(.chein(.caption)).foregroundStyle(palette.textSecondary)
                 }
             }
             content
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, CheinSpace.bannerInset)
+        .padding(.vertical, CheinFormMetrics.fieldGap)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(.top, 4)
-        .padding(.bottom, 14)
+        .background(palette.ground, in: CheinRadius.continuous(CheinRadius.m))
+        .studio2BlockMargin()
     }
 }
 
@@ -90,6 +99,7 @@ private struct Studio2EditorBlockCard<Content: View>: View {
 struct Studio2EditorBlockView: View {
     @EnvironmentObject private var store: Studio2EditorStore
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     var index: Int
     var block: Studio2Block
     var focus: FocusState<Studio2EditorFocus?>.Binding
@@ -131,12 +141,13 @@ struct Studio2EditorBlockView: View {
             Button(action: onPlace) {
                 Label(arrivalText, systemImage: "mappin.and.ellipse")
                     .font(.chein(.subhead, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.bannerInset)
+                    .background(palette.ground, in: CheinRadius.continuous(CheinRadius.m))
             }
             .buttonStyle(.plain)
-            .padding(.bottom, 14)
+            .padding(.bottom, CheinSpace.bannerInset)
         case .text:
             EmptyView()
         }
@@ -157,11 +168,12 @@ private struct Studio2EditorForkBlock: View {
     var focus: FocusState<Studio2EditorFocus?>.Binding
     var update: ([Studio2Choice]) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Studio2EditorBlockCard(icon: "arrow.triangle.branch", title: s2c("选择分支", "Choice")) {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CheinRadius.xs)) : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs))
             layout {
                 ForEach(choices.indices, id: \.self) { n in
                     cell(n)
@@ -194,15 +206,16 @@ private struct Studio2EditorForkBlock: View {
             } label: {
                 Text(Studio2EditorFlow.targetLabel(targetNumber(choices[n].chapterID), en: lang == .en))
                     .font(.chein(.caption))
-                    .foregroundStyle(.secondary)
-                    .frame(minHeight: 44, alignment: .leading)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
             }
             .accessibilityLabel(s2c("去向", "Goes to").text(lang) + "，" + Studio2EditorFlow.targetLabel(targetNumber(choices[n].chapterID), en: lang == .en))
         }
-        .padding(.horizontal, 11)
-        .padding(.top, 9)
+        // proto `.br > div`: 9 / 11 pt inside, white on the grey block.
+        .padding(.horizontal, CheinFormMetrics.fieldGap)
+        .padding(.top, CheinFormMetrics.labelTop)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(palette.surface, in: CheinRadius.continuous(CheinRadius.s))
     }
 
     private func targetNumber(_ id: String?) -> Int? {
@@ -225,22 +238,23 @@ private struct Studio2EditorDialogueBlock: View {
     var focus: FocusState<Studio2EditorFocus?>.Binding
     var update: (String, String) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @State private var naming = false
     @State private var name = ""
     @ScaledMetric(relativeTo: .body) private var avatar: CGFloat = 30
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 9) {
+        HStack(alignment: .bottom, spacing: CheinRadius.xs) {
             Button {
                 name = speaker
                 naming = true
             } label: {
                 Text(speaker.isEmpty ? "?" : String(speaker.prefix(1)))
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .foregroundStyle(palette.primaryText)
                     .frame(width: avatar, height: avatar)
-                    .background(Circle().fill(.primary))
-                    .frame(minWidth: 44, minHeight: 44)
+                    .background(Circle().fill(palette.primaryFill))
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -250,12 +264,15 @@ private struct Studio2EditorDialogueBlock: View {
                       axis: .vertical)
                 .font(.chein(.body))
                 .focused(focus, equals: .field(block: index, field: 0))
-                .padding(.horizontal, 13)
-                .padding(.vertical, 8)
-                .background(.background.secondary, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 5, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .continuous))
+                .padding(.horizontal, CheinFormMetrics.fieldGap)
+                .padding(.vertical, CheinRadius.xs)
+                // proto `.chat > span`: 18 pt bubble with the 5 pt tail corner.
+                .background(palette.ground, in: UnevenRoundedRectangle(
+                    topLeadingRadius: CheinRadius.m, bottomLeadingRadius: CheinRadius.xs / 2,
+                    bottomTrailingRadius: CheinRadius.m, topTrailingRadius: CheinRadius.m, style: .continuous
+                ))
         }
-        .padding(.top, 4)
-        .padding(.bottom, 14)
+        .studio2BlockMargin()
         .alert(s2c("说话人", "Speaker").text(lang), isPresented: $naming) {
             TextField(s2c("名字", "Name").text(lang), text: $name)
             Button(s2c("确定", "OK").text(lang)) { update(name.trimmingCharacters(in: .whitespaces), line) }
@@ -273,6 +290,7 @@ private struct Studio2EditorClueBlock: View {
     var focus: FocusState<Studio2EditorFocus?>.Binding
     var update: (String, String) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         Studio2EditorBlockCard(icon: "doc.text", title: s2c("线索卡", "Clue card")) {
@@ -283,7 +301,7 @@ private struct Studio2EditorClueBlock: View {
                 .focused(focus, equals: .field(block: index, field: 0))
             TextField(s2c("线索内容", "Clue text").text(lang), text: Binding(get: { text }, set: { update(title, $0) }), axis: .vertical)
                 .font(.chein(.subhead))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary)
                 .focused(focus, equals: .field(block: index, field: 1))
         }
     }
@@ -299,6 +317,7 @@ private struct Studio2EditorImageBlock: View {
     var media: Studio2EditorMedia?
     var update: (String, String) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @State private var photo: PhotosPickerItem?
     @State private var failed = false
     /// Decoded once per file, not on every keystroke in the caption.
@@ -306,19 +325,19 @@ private struct Studio2EditorImageBlock: View {
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 150
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: CheinFormMetrics.helperGap) {
             PhotosPicker(selection: $photo, matching: .images) {
                 Group {
                     if let picture {
                         Image(uiImage: picture).resizable().scaledToFill()
                     } else {
-                        Image(systemName: "photo").font(.chein(.title2)).foregroundStyle(.secondary)
+                        Image(systemName: "photo").font(.chein(.title2)).foregroundStyle(palette.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
-                .background(.background.secondary)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(palette.ground)
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(caption.isEmpty ? s2c("图片", "Image").text(lang) : caption)
@@ -327,17 +346,16 @@ private struct Studio2EditorImageBlock: View {
                       text: studio2Line({ caption }, { update(file, $0) }, onReturn: { focus.wrappedValue = nil }),
                       axis: .vertical)
                 .font(.chein(.footnote))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
                 .focused(focus, equals: .field(block: index, field: 0))
             if failed {
                 Label(s2c("图片保存失败", "Couldn’t save the picture").text(lang), systemImage: "exclamationmark.triangle")
                     .font(.chein(.footnote))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary)
             }
         }
-        .padding(.top, 4)
-        .padding(.bottom, 14)
+        .studio2BlockMargin()
         .task(id: file) {
             guard let media else { return }
             let path = media.url(file).path

@@ -11,7 +11,9 @@ struct Studio2PlaceSlider: View {
     var unit: String
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 44
+    @Environment(\.cheinPalette) private var palette
+    /// `.es`: a 50 pt bar; the nearest token is the 52 pt call-to-action height, scaled with Dynamic Type.
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = CheinSpace.cta
     @State private var width: CGFloat = 0
     @State private var stretch: CGFloat = 1
     @State private var shift: CGFloat = 0
@@ -21,28 +23,26 @@ struct Studio2PlaceSlider: View {
     private var valueText: String { "\(value) \(unit)" }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: CheinRadius.xs) {
             Text(label)
-                .fontWeight(.semibold)
-            Spacer(minLength: 8)
+            Spacer(minLength: CheinRadius.xs)
             Text(valueText)
-                .fontWeight(.semibold)
                 .monospacedDigit()
                 .contentTransition(.numericText())
         }
-        .font(.subheadline)
-        .foregroundStyle(Color.primary)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
+        .font(.chein(.subhead, weight: .semibold))
+        .foregroundStyle(palette.textPrimary)
+        .padding(.horizontal, CheinFormMetrics.fieldInset)
+        .padding(.vertical, CheinRadius.xs)
         .frame(minHeight: minHeight)
         .background(alignment: .leading) {
             RoundedRectangle(cornerRadius: minHeight / 2, style: .continuous)
-                .fill(.background)
-                .shadow(color: Color.primary.opacity(0.08), radius: 4, y: 2)
-                .overlay(RoundedRectangle(cornerRadius: minHeight / 2, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 1))
+                .fill(palette.surface)
+                .shadow(color: palette.textPrimary.opacity(0.08), radius: 4, y: 2)
+                .overlay(RoundedRectangle(cornerRadius: minHeight / 2, style: .continuous).strokeBorder(palette.separator, lineWidth: 1))
                 .frame(width: max(0, width * CGFloat(Studio2PlaceRadius.fill(value))))
         }
-        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: minHeight / 2, style: .continuous))
+        .background(palette.secondaryButton, in: RoundedRectangle(cornerRadius: minHeight / 2, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: minHeight / 2, style: .continuous))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .scaleEffect(x: stretch, y: 1)
