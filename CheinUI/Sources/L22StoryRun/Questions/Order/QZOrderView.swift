@@ -21,6 +21,12 @@ public struct QZOrderView: View {
         return QZOrderPet.spot(layout: layout, sag: sag ?? 7 * Double(items.count - 1), screen: screen, reduced: context.reduced)
     }
 
+    /// 长合以后那一整张的上沿：外壳从这里接过成品，不跳。
+    static func keepsakeTop(question: QZQuestion, context: QZContext) -> Double? {
+        guard case let .order(items, word) = question.body else { return nil }
+        return QZOrderFace.layout(items.map(\.text), QZOrderWord(word), context).top - QZOrderLayout.pad
+    }
+
     public var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear

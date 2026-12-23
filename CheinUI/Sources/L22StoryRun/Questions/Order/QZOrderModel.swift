@@ -89,6 +89,9 @@ final class QZOrderModel {
     /// 题面量好高度、换了屏幕宽、换了主题：重新排一遍，玩家摆好的次序不丢。
     func fit(_ context: QZContext) {
         guard context != self.context else { return }
+        // 交上来没收：只放开，不重排
+        if context.refusals != self.context.refusals { self.context.refusals = context.refusals; isUnsent = false; letGo() }
+        guard context != self.context else { return }
         pendingFit = context
         refit()
     }
