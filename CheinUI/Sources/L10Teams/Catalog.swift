@@ -72,10 +72,14 @@ enum L10Entry: Equatable {
     case liveTeam(Int)
     /// Hosted live page pushed another lane's page: `CheinRoutedPage` asks the owning lane.
     case external
+    /// Hosted live 项目 console for a topic id another lane passed: the console has no live page, so the live theme page
+    /// opens instead (as L08 `projectRoute` does, QA-372). The theme page reads the topic itself.
+    case liveTopic(Int)
 
-    static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil,
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil, topicID: Int? = nil,
                         registered: (String) -> Bool) -> Self {
         guard hosted else { return .preview }
+        if live, id == "club-topic-detail", let topicID, topicID > 0 { return .liveTopic(topicID) }
         // 找队友 has no old screen: the app always gets the native page (live, or its honest unavailable state).
         if id == "pickup-teams" { return .live("pickup-teams") }
         if live {
@@ -109,19 +113,22 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
+    /// Only `topicId` of club-topic-detail crosses lanes (`CheinLane.screen`); every other root param is dropped.
+    private let rootParams: [String: String]
     /// Pages pushed above the root. Each is a real `NavigationStack` page (`CheinLaneStack`): system push, system
     /// back and the interactive edge swipe, never a hand-driven offset.
     @State private var path: [L10StackEntry] = []
     @StateObject private var session = L10Session()
 
-    public init(pageID: String, state: String = "normal") {
+    public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
+        self.rootParams = pageID == "club-topic-detail" ? params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "topicId" } : [:]
     }
 
     public var body: some View {
         CheinLaneStack(path: $path) {
-            L10PageHost(path: $path) { page(pageID, state: state, params: [:]) }
+            L10PageHost(path: $path) { page(pageID, state: state, params: rootParams) }
         } destination: { entry in
             L10PageHost(path: $path) { page(entry.pageID, state: entry.state, params: entry.params) }
         } chrome: { content in
@@ -146,6 +153,7 @@ public struct L10TeamsRoot: View {
         let liveData: L10TeamsData? = CheinData.resolve(L10TeamsData.self)
         switch L10Entry.resolve(id, hosted: sessionPage != nil, live: liveData != nil,
                                 teamID: params["teamId"].flatMap(Int.init),
+                                topicID: params["topicId"].flatMap(Int.init),
                                 registered: { CheinSessionPage.path(for: $0) != nil }) {
         case .live(let destination):
             if destination == "pickup-teams" {
@@ -173,6 +181,8 @@ public struct L10TeamsRoot: View {
             L10ExternalPage(pageID: id, state: state, params: L10TeamChat.forwarded(pageID: id, params: params))
         case .routed(let destination):
             CheinRoutedPage(id: destination)
+        case .liveTopic(let topicID):
+            CheinRoutedPage(id: "topic-detail", params: ["id": String(topicID), "via": "session"])
         case .missingTeam:
             TeamDetailView(state: "missing-param")
         case .missingTopic, .missingStory:

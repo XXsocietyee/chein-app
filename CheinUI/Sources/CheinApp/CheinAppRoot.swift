@@ -82,7 +82,9 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
             AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
-        case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
+        case .teams:
+            // 项目 console links from the club office carry the topic id; the lane keeps only that one.
+            AnyView(L10TeamsRoot(pageID: id, state: state, params: id == "club-topic-detail" ? params.filter { $0.key == "topicId" } : [:]))
         case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
         case .orders:

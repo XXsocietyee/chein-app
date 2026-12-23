@@ -43,6 +43,12 @@ enum L10TeamsContract {
 @Test func hostedTeamsNeverAdmitUnverifiedTopicsOrFixtureIDs() {
     #expect(L10Entry.resolve("club-topic-detail", hosted: true, registered: { _ in true }) == .missingTopic)
     #expect(L10Entry.resolve("club-topic-story", hosted: true, registered: { _ in true }) == .missingStory)
+    // A live 项目 console link with a topic id opens the live theme page; without live data or an id it stays 链接已失效.
+    #expect(L10Entry.resolve("club-topic-detail", hosted: true, live: true, topicID: 12, registered: { _ in true }) == .liveTopic(12))
+    #expect(L10Entry.resolve("club-topic-detail", hosted: true, live: true, topicID: 0, registered: { _ in true }) == .missingTopic)
+    #expect(L10Entry.resolve("club-topic-detail", hosted: true, live: true, registered: { _ in true }) == .missingTopic)
+    #expect(L10Entry.resolve("club-topic-detail", hosted: true, live: false, topicID: 12, registered: { _ in true }) == .missingTopic)
+    #expect(L10Entry.resolve("club-topic-story", hosted: true, live: true, topicID: 12, registered: { _ in true }) == .missingStory)
     #expect(L10Entry.resolve("team-detail?teamId=31", hosted: true, registered: { _ in true }) == .missingTeam)
 }
 
