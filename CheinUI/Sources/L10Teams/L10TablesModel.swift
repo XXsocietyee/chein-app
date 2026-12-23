@@ -157,6 +157,11 @@ enum L10TablesWords {
     static let ticketValid = CheinCopy(zh: "票仍有效", en: "Your ticket stays valid")
     static let leave = CheinCopy(zh: "退出队伍", en: "Leave team")
     static let disband = CheinCopy(zh: "解散队伍", en: "Disband team")
+    static let chat = CheinCopy(zh: "群聊", en: "Group chat")
+    static let chatOpening = CheinCopy(zh: "正在打开群聊", en: "Opening group chat")
+    static let chatFailed = CheinCopy(zh: "群聊暂时无法打开", en: "Can't open the group chat")
+    static let offline = CheinCopy(zh: "网络未连接", en: "No connection")
+    static let signIn = CheinCopy(zh: "请先登录", en: "Sign in first")
     static func applicant(_ name: String) -> CheinCopy { CheinCopy(zh: "申请人 \(name)", en: "Applicant \(name)") }
 
     /// What VoiceOver reads for a table (the picture itself is hidden). VoiceOver labels stay complete.
@@ -327,6 +332,50 @@ enum L10TablesCode {
         let ours = (path == "/pages/team/join/index" && (host == nil || ourHost)) || (path == "/team/join" && ourHost)
         guard ours, let raw = parts.queryItems?.first(where: { $0.name == "code" })?.value else { return nil }
         return exact(raw)
+    }
+}
+
+// MARK: - 群聊: the team's real conversation
+
+enum L10TeamChatAnswer: Equatable {
+    /// `channel-chat` with `conversation`, `team` and `name`.
+    case open([String: String])
+    /// The viewer is not in this team any more: the page reads the team again.
+    case notMember
+    case failed(CheinCopy)
+}
+
+/// One ask for the team's conversation at a time: while it runs, another tap asks nothing.
+@MainActor
+final class L10TeamChatOpener: ObservableObject {
+    @Published private(set) var asking: Int?
+
+    /// Whether 群聊 is offered: always on the sample pages, live only where the chat can open as a real conversation.
+    static func offered(sample: Bool, live: L10TeamsData?) -> Bool {
+        sample || live?.opensTeamChat == true
+    }
+
+    /// Nil when an ask is already running (nothing is asked again).
+    func open(live: L10TeamsData, teamID: Int, name: String) async -> L10TeamChatAnswer? {
+        guard asking == nil else { return nil }
+        asking = teamID
+        defer { asking = nil }
+        return Self.answer(await live.teamConversationID(teamID: teamID), teamID: teamID, name: name)
+    }
+
+    static func answer(_ load: CheinLoad<Int>, teamID: Int, name: String) -> L10TeamChatAnswer {
+        switch load {
+        case .loaded(let id) where id > 0 && teamID > 0:
+            return .open(L10TeamChat.params(conversationID: id, teamID: teamID, name: name))
+        case .failed(let message) where message == L10TeamsDataMessage.offline:
+            return .failed(L10TablesWords.offline)
+        case .failed(let message) where message == L10TeamsDataMessage.notMember:
+            return .notMember
+        case .failed(let message) where message == L10TeamsDataMessage.signedOut:
+            return .failed(L10TablesWords.signIn)
+        default:
+            return .failed(L10TablesWords.chatFailed)
+        }
     }
 }
 

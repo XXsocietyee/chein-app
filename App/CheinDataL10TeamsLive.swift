@@ -1,5 +1,6 @@
 import Foundation
 import CheinRoute
+import L06Messages
 import L10Teams
 
 /// Live 我的队伍 / 加入队伍 for the native L10Teams pages, from the same Core readers the old screens used:
@@ -409,6 +410,43 @@ final class L10TeamsLive: L10TeamsData {
             if coordinator.messageKey == "team.signIn" { return .signedOut }
             return .rejected(message: nil)
         }
+    }
+
+    // MARK: 群聊
+    // The team's group conversation is made by the server when the team is created or joined
+    // (`ImServiceImpl.getOrCreateTeamGroup`); POST /api/im/conversations lists it with the counterparty key `team_<id>`.
+
+    /// The chat page reads a real conversation only through these two sources (L06Messages `liveWired`).
+    var opensTeamChat: Bool {
+        CheinData.resolve((any L06MessagesData).self) != nil && CheinData.resolve((any U3ChatLiveData).self) != nil
+    }
+
+    func teamConversationID(teamID: Int) async -> CheinLoad<Int> {
+        guard let session, teamID > 0 else { return .failed(message: "") }
+        guard session.account != nil else { return .failed(message: L10TeamsDataMessage.signedOut) }
+        let reader: MessagingSessionReader = session.messagingReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let rows: [MessagingConversation]
+        do {
+            rows = try await reader.messagingConversations()
+        } catch APIError.unauthorized {
+            return .failed(message: L10TeamsDataMessage.signedOut)
+        } catch {
+            return .failed(message: U3ChannelLiveAdapter.isOffline(error) ? L10TeamsDataMessage.offline : "")
+        }
+        // The list can still hold a team the viewer left (the server answers 已退出 there): membership is read too.
+        let team: TeamCoordinator = session.makeTeamCoordinator()
+        guard team.configured else { return .failed(message: "") }
+        await team.loadDetail(.id(teamID), requireMembership: true)
+        if team.messageKey == "team.signIn" { return .failed(message: L10TeamsDataMessage.signedOut) }
+        guard let detail = team.detail, detail.team.id == teamID, detail.joined == true else {
+            return .failed(message: team.readFailure == .network ? "" : L10TeamsDataMessage.notMember)
+        }
+        let candidates: [L10TeamChat.Row] = rows.map {
+            L10TeamChat.Row(id: $0.id, isGroup: $0.kind == .group, key: $0.counterparty?.bizKey)
+        }
+        guard let id = L10TeamChat.conversationID(teamID: teamID, rows: candidates) else { return .failed(message: "") }
+        return .loaded(id)
     }
 }
 
