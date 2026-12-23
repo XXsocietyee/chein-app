@@ -75,6 +75,7 @@ public struct StoryPageView: View {
                     cover.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, onEvent: onEvent)
+                    .environment(\.storySkin, page.barSkin ?? skin)
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.bar.priority)
                     .accessibilityHidden(page.overlay != nil)

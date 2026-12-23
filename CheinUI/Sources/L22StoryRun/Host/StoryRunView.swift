@@ -26,6 +26,10 @@ public struct StoryRunView: View {
     /// 打开过的题。返回时只藏起来，摆好的东西还在。
     @State private var opened: Opened?
     @State private var isTextHidden = false
+    /// 题把整屏换了底色，顶栏和状态栏跟着换。
+    @State private var bar: QZBarColors?
+    /// 新题面没起来的那几站，这一次进来都用现有的画面。
+    @State private var given: Set<Int> = []
     @State private var isDragging = false
     @State private var isWorking = false
     /// 掷完了，倒下去的那一页正在立起来。
@@ -72,6 +76,7 @@ public struct StoryRunView: View {
         }
         .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
         .environment(\.storySkin, StorySkin(look, palette))
+        .preferredColorScheme(isPale ? .light : .dark)
         .task { await reload(); host.loaded(store.snapshot) }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .loading { Task { await reload(); host.changed(run) } } }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
@@ -124,7 +129,7 @@ public struct StoryRunView: View {
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
                     stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
-                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered,
+                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, barSkin: barSkin,
                     isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, onNotice: actions.notice))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
@@ -163,6 +168,9 @@ public struct StoryRunView: View {
         let isShown = host.cover == .stop(opened.stop) || opened.stop == 0 && host.cover == .side
         return AnyView(question(opened, isShown).allowsHitTesting(isShown))
     }
+    private var barSkin: StorySkin? { bar.map { StorySkin(look, palette).on(ground: $0.ground, ink: $0.ink, isLight: isPale) } }
+    /// 状态栏要深字还是浅字。
+    private var isPale: Bool { bar?.flipsStatusBar(skin) == true ? !skin.isLight : skin.isLight }
     private var isCovered: Bool { switch host.cover { case .stop, .side, .heal: true; default: false } }
 
     // MARK: 题
@@ -183,7 +191,8 @@ public struct StoryRunView: View {
                          shown: isShown, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
                          judge: run?.judges["\(one.stop)"].map(QZJudge.init), glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
                          host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play, slot: { mark },
-                                              lockBack: { isDragging = $0 }, hideStory: { isTextHidden = $0 }, finished: { done(one, $0) }),
+                                              lockBack: { isDragging = $0 }, hideStory: { isTextHidden = $0 }, finished: { done(one, $0) },
+                                              barColors: { bar = $0 }, failed: { giveUp(one.stop) }),
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
                          feel: { _ in EmptyView() })
@@ -210,7 +219,7 @@ public struct StoryRunView: View {
         source.finished(one.stop, result)
         if let answer = result.answer { kept[one.stop] = Kept(question: one.ask.question, answer: answer) }
         mark = nil
-        isTextHidden = false; isDragging = false; opened = nil
+        isTextHidden = false; isDragging = false; bar = nil; opened = nil
         host.closed(run)
         Task { await reload(); host.changed(run) }
     }
@@ -285,16 +294,25 @@ public struct StoryRunView: View {
             return
         }
         if opened?.stop != id {
-            guard let ask = source.question(id) else { source.openOther(id); return }
+            guard !given.contains(id), let ask = source.question(id), QZQuestionScreen.canStart(ask.question, look: look) else { source.openOther(id); return }
             opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
         }
         host.openStop(id)
     }
 
+    /// 新题面没起来：收掉它，换现有的画面。没送到的那份还在本机。
+    private func giveUp(_ stop: Int) {
+        given.insert(stop)
+        isTextHidden = false; isDragging = false; bar = nil; opened = nil
+        host.closed(run)
+        source.openOther(stop)
+    }
+
     private func openSide() {
         guard let side = run?.side, !side.done, let config = side.question else { return }
         if opened?.stop != 0 {
-            guard var question = QZQuestion(side: config, id: "side") ?? QZKit(config.kit, config: config.config, id: "side")?.question ?? source.sideQuestion(config) else { return }
+            guard var question = QZQuestion(side: config, id: "side") ?? QZKit(config.kit, config: config.config, id: "side")?.question ?? source.sideQuestion(config),
+                  !given.contains(0), QZQuestionScreen.canStart(question, look: look) else { source.openOther(0); return }
             question.canHint = side.hintLeft > 0 || !side.hints.isEmpty
             opened = Opened(stop: 0, ask: StoryRunQuestion(question, missedBefore: side.tries > 0 && config.kind != .story), glyphs: readingGlyphs())
         }

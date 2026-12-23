@@ -13,6 +13,7 @@ import SRStory
     func arrive(_ stop: Int) async
     /// 到站以后打开的题。这一站不是七种题（拍照、罗盘、留言…）回 nil，总入口改叫 `openOther`。
     func question(_ stop: Int) -> StoryRunQuestion?
+    /// 新题面收不下、或者 3 秒没起来，也叫它：用现有的画面把这一站做完。支线是 0。
     func openOther(_ stop: Int)
     /// 走现有的答题接口。逐项判的题全对以后，整份也从这里交。同一个 `request.id` 会再来一次。
     func submit(_ stop: Int, _ request: QZSession.Request) async -> QZSubmitResult
