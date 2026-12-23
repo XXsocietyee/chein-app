@@ -1,5 +1,6 @@
 import CheinDesign
 import CheinRoute
+import Combine
 import Foundation
 
 // MARK: - pickup-teams · round tables (spec handoff/ui2-1222/r5-phones.html #tm) — the rules, free of SwiftUI
@@ -363,7 +364,7 @@ final class L10TeamChatOpener: ObservableObject {
         return Self.answer(await live.teamConversationID(teamID: teamID), teamID: teamID, name: name)
     }
 
-    static func answer(_ load: CheinLoad<Int>, teamID: Int, name: String) -> L10TeamChatAnswer {
+    nonisolated static func answer(_ load: CheinLoad<Int>, teamID: Int, name: String) -> L10TeamChatAnswer {
         switch load {
         case .loaded(let id) where id > 0 && teamID > 0:
             return .open(L10TeamChat.params(conversationID: id, teamID: teamID, name: name))
