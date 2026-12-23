@@ -1,5 +1,5 @@
 // 接头：把每种题的排版翻成同一种样子（能点的、看得见的字、一整块），再逐条查规矩。
-import * as L from './layouts.mjs';
+import * as L from './layouts.mjs'; import { Roll } from '../Sorting/board.mjs';
 const { rect } = L, max = Math.max, min = Math.min, bad = (s, n) => s.slice(0, n);
 
 // ---- 样例，和 Shared/QuestionSamples.swift 一字不差（check.mjs 会核对）
@@ -58,12 +58,14 @@ export function page(kind, size, look, width, height) {
     P.own = n => L.matchYield(l, Math.round(min(44, n)), height); P.box = n => { const g = P.own(n), rows = max(q.l.length, q.r.length), last = max(l.rightCells.at(-1).lines.length, l.leftCells.length === rows ? l.leftCells.at(-1).lines.length : 0), top = l.top + g.y; return { top, bottom: top + rows * l.row * g.scale, lowest: top + ((rows - .5) * l.row + last * l.lineHeight / 2) * g.scale, gap: 20 }; }; P.base = l.top;
     P.key = [l.fontSize, l.row, l.top, l.seam]; P.keep = l.row * q.l.length + 24;
   } else if (kind === 'sorting') {
-    const l = L.sorting(heads(q.b), q.o, { ...c, top: c.top + 43.5 }); P.font = l.fontSize; P.limit = c.bottom;
+    const all = L.sorting(heads(q.b), q.o, { ...c, top: c.top + 43.5 }), l = L.seated(all), roll = new Roll(all); P.font = l.fontSize; P.limit = c.bottom;
+    // 长纸：每一句走到它自己露出来的那个位置查一遍；叠不叠在纸上查；让位、宠物照纸走到底时露着的那几句查
+    if (all.over > 0) all.rows.forEach((r, i) => { const s = roll.showing(r), y = r.top - s, h = r.bottom - r.top; if (y < all.top - .5 || y + h > all.view + .5) P.cut.push(`第 ${i + 1} 句：走到了也露不全`); if (i && r.top < all.rows[i - 1].bottom) P.cut.push(`第 ${i + 1} 句：和上一句叠了`); });
     // 点一句翻面：上下各收 8，矮的收到 44，两句都够得着时归近的（SortingBoard.up）
-    l.rows.forEach((r, i) => { const reach = max(8, (44 - (r.bottom - r.top)) / 2), a = i ? min(reach, l.space / 2) : reach, b = i < l.rows.length - 1 ? min(reach, l.space / 2) : reach; P.taps.push({ name: `第 ${i + 1} 句`, ...rect(l.left, r.top - a, l.right - l.left, r.bottom - r.top + a + b) }); text(`第 ${i + 1} 句`, l.middle - r.width / 2, r.top, r.width, r.bottom - r.top); same(`第 ${i + 1} 句`, r.lines, q.o[i]); });
-    if (l.bottom > c.bottom + .5) P.cut.push('纸的下沿超出'); P.box = () => ({ top: l.top, bottom: l.bottom, lowest: l.rows.at(-1).bottom, gap: 8, two: true }); P.pet = L.pets.sorting(l, sh); P.key = [l.fontSize, l.top, l.rows[0].top, l.rows.at(-1).bottom]; P.keep = l.bottom - l.top + 40;
+    l.rows.forEach((r, i) => { const on = !all.over || r.top >= l.top, lift = all.over ? l.over - roll.showing(all.rows[i]) : 0; const reach = max(8, (44 - (r.bottom - r.top)) / 2), a = i ? min(reach, l.space / 2) : reach, b = i < l.rows.length - 1 ? min(reach, l.space / 2) : reach; P.taps.push({ name: `第 ${i + 1} 句`, group: all.over ? i : undefined, ...rect(l.left, r.top - a + lift, l.right - l.left, r.bottom - r.top + a + b) }); if (on) text(`第 ${i + 1} 句`, l.middle - r.width / 2, r.top, r.width, r.bottom - r.top); same(`第 ${i + 1} 句`, r.lines, q.o[i]); });
+    if (l.bottom > c.bottom + .5) P.cut.push('纸的下沿超出'); P.box = () => ({ top: l.top, bottom: l.bottom, lowest: l.rows.at(-1).bottom, gap: 8, two: true }); P.pet = L.pets.sorting(l, sh); P.key = [l.fontSize, l.top, all.rows[0].top, all.rows.at(-1).bottom]; P.keep = (all.over ? max(200, min(560, c.bottom - l.top)) : l.bottom - l.top) + 40;
     // 类名在最上面，左右各一块
-    P.texts.push({ name: '类名', ...rect(l.left, l.top + 19, l.right - l.left, l.headHeight - 28) });
+    if (!all.over) P.texts.push({ name: '类名', ...rect(l.left, l.top + 19, l.right - l.left, l.headHeight - 28) });
   } else {
     const l = L.story(q.text, q.o, c); P.font = min(l.sizes.option, l.sizes.body);
     text('正文', 28, l.body.y, max(...l.body.widths), l.body.height); l.options.forEach((o, i) => { const h = max(44, o.height + 8); P.taps.push({ name: `第 ${i + 1} 句`, ...rect(18, o.y + o.height / 2 - h / 2, l.inner + 20, h) }); text(`第 ${i + 1} 句`, 28, o.y, max(...o.widths), o.height); if (max(...o.widths) > l.inner + 1) P.cut.push(`第 ${i + 1} 句：字出右边`); });

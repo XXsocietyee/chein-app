@@ -20,6 +20,8 @@ public struct QZSortingPicture: Sendable {
     public var tip: (x: Double, y: Double), dot = 0.0
     /// 分条图：两半之间再让开多少；线是不是横着走。
     public var gap = 0.0, isAcross = false
+    /// 一屏放不下时：纸往上走了多少（画的时候整张往上挪这么多）；是不是这种长纸。
+    public var rolled = 0.0, isLong = false
     public var bands: [Band] = [], lines: [[QZSortingBoard.Point]] = [], labels: [Label] = []
 
     /// 画布从纸上面 16 点起，底下留给影子。
@@ -32,8 +34,9 @@ public struct QZSortingPicture: Sendable {
     public var keepsakeHeight: Double { bottom - top + Self.margin * 2 + 4 }
 
     public init(_ b: QZSortingBoard, dot: Double, wait: Double = 0) {
-        let l = b.layout, long = max(1, b.path.last?.along ?? 1), look = b.context.look
+        let l = b.sheet, long = max(1, b.path.last?.along ?? 1), look = b.context.look
         self.look = look; width = b.context.width; left = l.left; right = l.right; top = l.top; bottom = l.bottom
+        rolled = b.roll.y; isLong = b.roll.isOn
         time = b.time; intro = b.intro; frontY = b.frontY + wait; lit = b.front <= 0 ? 0 : max(0, b.front + wait) / long
         win = b.finish; gold = b.gold; half = b.half; tip = (b.tip.x, min(b.tip.y, l.bottom)); self.dot = dot
         bands = b.rows.map { Band(top: $0.top, bottom: $0.bottom, shift: $0.shift, heat: $0.heat) }
@@ -180,7 +183,7 @@ public enum QZSortingStrips {
             if !inside.contains(board.rows[i].id) { board.flip(i) }
         }
         for _ in 0..<4 { board.step(1) }
-        return (QZSortingPicture(board, dot: 0), trace(board.path, top: board.layout.top, bottom: board.layout.bottom))
+        return (QZSortingPicture(board, dot: 0), trace(board.path, top: board.sheet.top, bottom: board.sheet.bottom))
     }
 
     /// 没有玩家的线可用时（重进、换手机）：照服务器认下的归类，重画每一轮。

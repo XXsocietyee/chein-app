@@ -9,10 +9,7 @@ const SRC = { text: 'Shared/QuestionText.swift', shell: 'Shell/ShellLayout.swift
 const src = k => path.join(logic, SRC[k]), print = k => { const s = read(src(k)); return s && crypto.createHash('sha256').update(s).digest('hex').slice(0, 12); };
 
 // ---- 每种毛病改哪、怎么改
-const FIX = {
-  'sorting 字小': ['sorting', 'size <= 8 { break }', '只在 SE 上，四类八句三十八字。类名已经缩到 12 了，再大就要允许这一题上下推着看'],
-  'sorting 点按': [path.join(logic, 'Sorting/SortingBoard.swift'), 'let reach = max(8', '句子挨得近，两句之间对半分，实得就是一句加一个空。划线不受影响，只是点一句翻面难点。要够就得允许上下推着看'],
-};
+const FIX = {};
 
 // ---- 源码在不在、镜像过没过期
 const saved = JSON.parse(read(path.join(here, 'cases.json')) || '{}'), prints = Object.fromEntries(Object.keys(SRC).map(k => [k, print(k)]));

@@ -11,6 +11,8 @@ final class AcceptLayoutTests: XCTestCase {
     /// 一种题翻成同一种样子：能点的、看得见的字、和 node 对的几个数、答错时宠物站哪。
     private struct Page {
         var key: [Double] = [], taps: [Box] = [], texts: [Box] = [], cut: [String] = [], font: Double?, pet: QZPetSpot?, isRound = false
+        /// 点按区是各自露出来时的位置，互相不比叠不叠。
+        var isLoose = false
         /// 要让位的那几种题：这一块在哪；连线自己先让了多少、绕哪条线缩。都看那句话多高。
         var box: ((Double) -> QZShellYield.Box)?, own: ((Double) -> QZMatchYield)?, base = 0.0
     }
@@ -142,18 +144,23 @@ final class AcceptLayoutTests: XCTestCase {
     }
     private func sorting(_ bins: [QZItem], _ items: [QZItem], _ context: QZContext, _ height: Double) -> Page {
         let heads = [bins[0].text, bins.dropFirst().map(\.text).joined(separator: "\n")]
-        let l = QZSortingLayout(heads: heads, items: items, context: context.sortingDesk, measure: { text, size, _ in Self.wide(text, size) })
+        // 长纸：每一句走到它自己露出来的那个位置查一遍；让位、宠物照纸走到底时露着的那几句查
+        let all = QZSortingLayout(heads: heads, items: items, context: context.sortingDesk, measure: { text, size, _ in Self.wide(text, size) }), l = all.seated, roll = QZSortingRoll(all), isLong = all.over > 0
         var p = Page()
+        p.isLoose = isLong
         for (i, row) in l.rows.enumerated() {
             // 上下各收 8，矮的收到 44，两句都够得着时归近的（QZSortingBoard.row(at:)）
             let reach = max(8, (44 - (row.bottom - row.top)) / 2)
             let above = i > 0 ? min(reach, (row.top - l.rows[i - 1].bottom) / 2) : reach, below = i + 1 < l.rows.count ? min(reach, (l.rows[i + 1].top - row.bottom) / 2) : reach
-            p.taps.append(Box(name: "第 \(i + 1) 句", x: l.left, y: row.top - above, width: l.right - l.left, height: row.bottom - row.top + above + below))
-            p.texts.append(Box(name: "第 \(i + 1) 句", x: l.middle - row.width / 2, y: row.top, width: row.width, height: row.bottom - row.top))
+            let lift = isLong ? all.over - roll.showing(all.rows[i]) : 0
+            if isLong, row.top + lift < all.top - 0.5 || row.bottom + lift > all.view + 0.5 { p.cut.append("第 \(i + 1) 句走到了也露不全") }
+            if i > 0, row.top < l.rows[i - 1].bottom { p.cut.append("第 \(i + 1) 句和上一句叠了") }
+            p.taps.append(Box(name: "第 \(i + 1) 句", x: l.left, y: row.top - above + lift, width: l.right - l.left, height: row.bottom - row.top + above + below))
+            if !isLong || row.top >= l.top { p.texts.append(Box(name: "第 \(i + 1) 句", x: l.middle - row.width / 2, y: row.top, width: row.width, height: row.bottom - row.top)) }
             if row.lines.joined() != items[i].text { p.cut.append("第 \(i + 1) 句") }
         }
         if l.bottom > context.bottom + 0.5 { p.cut.append("纸的下沿") }
-        p.key = [l.fontSize, l.top, l.rows[0].top, l.rows[l.rows.count - 1].bottom]
+        p.key = [l.fontSize, l.top, all.rows[0].top, all.rows[all.rows.count - 1].bottom]
         p.font = l.fontSize
         p.pet = QZSortingPet.spot(bottom: l.bottom, screen: height)
         p.box = { _ in QZShellYield.Box(l) }
@@ -179,7 +186,7 @@ final class AcceptLayoutTests: XCTestCase {
             if t.y < top - 0.5 || t.y + t.height > limit + 0.5 { out["出界"] = t.name }
         }
         for t in p.taps where min(t.width, t.height) < 43.95 { out["点按"] = "\(t.name) \(min(t.width, t.height))" }
-        for list in [p.taps, p.texts] {
+        for list in p.isLoose ? [p.texts] : [p.taps, p.texts] {
             for i in list.indices {
                 for j in list.indices where j > i {
                     let a = list[i], b = list[j]
