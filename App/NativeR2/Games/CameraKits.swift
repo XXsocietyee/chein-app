@@ -33,6 +33,8 @@ import VisionKit
     var recordOnly = false
     /// QA-412: at a checked stop the photo agreement is asked before the photo leaves the phone. Nil elsewhere.
     var beforeUpload: PlayPhotoUploadGate? = nil
+    /// The agreement is being read or saved: 提交这张 is disabled and the progress row shows.
+    var consentWorking = false
     let onDirty: () -> Void
     let onURL: (String) -> Void
     @State private var capturedIdentity: String?
@@ -150,7 +152,7 @@ import VisionKit
                     .padding(.vertical, CYDS.Space.x2)
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
-                if model.busy { ProgressView("playkit.photo.working") }
+                if model.busy || consentWorking { ProgressView("playkit.photo.working") }
                 if judging { ProgressView(LocalizedStringKey(recordOnly ? "playkit.photo.saving" : "playkit.photo.judging")) }
                 if let bytes = capturedBytes {
                     if let url = uploadedURL {
@@ -171,7 +173,7 @@ import VisionKit
                             Label("nativeR2.gamesB.camera.uploadSubmit", systemImage: "icloud.and.arrow.up")
                         }
                         .buttonStyle(.cy())
-                        .disabled(!enabled || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
+                        .disabled(!enabled || consentWorking || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
                         .accessibilityIdentifier("playkit.photo.upload")
                     }
                     Button {
@@ -1110,6 +1112,7 @@ extension PlayKitScreen {
                 locked: kind == .photoCheck && raw["passed"].bool == true,
                 recordOnly: kind == .photoCheck && (raw["mode"].text ?? "").uppercased() == "RECORD",
                 beforeUpload: photoUploadGate,
+                consentWorking: photoConsent.working,
                 onDirty: { dirty = true },
                 onURL: onURL
             )

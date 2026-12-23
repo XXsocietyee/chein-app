@@ -43,65 +43,8 @@ typealias PlayPhotoUploadGate = (@escaping @MainActor () -> Void) -> Void
     }
 }
 
-/// The question's state for one kit page. Asked only from a send tap (`PlayKitScreen.prepare`).
-@MainActor @Observable final class PlayPhotoConsentPrompt {
-    enum Notice: Equatable { case declined, changed, notCompleted, signIn }
-    private(set) var ticket: PhotoModelConsentGate.Ticket?
-    private(set) var notice: Notice?
-    private(set) var working = false
-    @ObservationIgnored private var gate: PhotoModelConsentGate?
-    @ObservationIgnored private var proceed: (@MainActor () -> Void)?
-    @ObservationIgnored private var onDecline: (@MainActor () -> Void)?
-    @ObservationIgnored private var stillCurrent: @MainActor () -> Bool = { false }
-
-    var asking: Bool { ticket != nil }
-
-    /// Proceeds at once when the agreement is known; otherwise opens the question. Never proceeds without a gate.
-    func request(gate: PhotoModelConsentGate?, agreementRequired: Bool? = nil, askAgain: Bool = false,
-                 stillCurrent: @escaping @MainActor () -> Bool, proceed: @escaping @MainActor () -> Void,
-                 declined: (@MainActor () -> Void)? = nil) {
-        guard !working, ticket == nil, let gate else { return }
-        working = true; notice = nil
-        Task { [weak self] in
-            let start = await gate.begin(agreementRequired: agreementRequired, askAgain: askAgain)
-            guard let self else { if case .ask(let open) = start { gate.abandon(open) }; return }
-            self.working = false
-            guard stillCurrent() else { if case .ask(let open) = start { gate.abandon(open) }; return }
-            switch start {
-            case .proceed: proceed()
-            case .ask(let open):
-                self.gate = gate; self.stillCurrent = stillCurrent; self.proceed = proceed; self.onDecline = declined
-                self.ticket = open
-            case .signedOut: self.notice = .signIn
-            case .noModelCheck: break
-            }
-        }
-    }
-
-    /// 单独同意 saves AGREE first; the photo goes on only after the server confirmed it. 拒绝 sends nothing.
-    func answer(_ answer: SeparateConsentFeature.Answer) {
-        guard let open = ticket, let gate else { return }
-        let proceed = self.proceed, stillCurrent = self.stillCurrent, onDecline = self.onDecline
-        ticket = nil; self.proceed = nil; self.onDecline = nil; working = true
-        Task { [weak self] in
-            let result = await gate.finish(open, answer: answer, pageStillCurrent: stillCurrent)
-            guard let self else { return }
-            self.working = false
-            switch result {
-            case .proceed: proceed?()
-            case .declined: self.notice = .declined; onDecline?()
-            case .reconfirm: self.notice = .changed
-            case .failed: self.notice = .notCompleted
-            }
-        }
-    }
-
-    /// Page or stop state changed: an open question is dropped and records nothing.
-    func reset() {
-        if let open = ticket { gate?.abandon(open) }
-        ticket = nil; proceed = nil; onDecline = nil; notice = nil
-    }
-}
+/// The question's state for one kit page lives in Core (`PhotoConsentPrompt`, unit-tested there).
+typealias PlayPhotoConsentPrompt = PhotoConsentPrompt
 
 /// The native system alert with the mini-program's words (`separate-consent.js` photo).
 @MainActor struct PlayPhotoConsentAlert: ViewModifier {

@@ -232,6 +232,7 @@ extension PlayKitScreen {
                     submitFailed: kind == .photoCheck && model.phase != "submitting" && model.issue != nil,
                     judging: kind == .photoCheck && model.phase == "submitting",
                     beforeUpload: photoUploadGate,
+                    consentWorking: photoConsent.working,
                     onDirty: { dirty = true },
                     onURL: onURL
                 )
@@ -251,6 +252,8 @@ extension PlayKitScreen {
     var judging: Bool = false
     /// QA-412: at a checked stop the photo agreement is asked before the photo leaves the phone. Nil elsewhere.
     var beforeUpload: PlayPhotoUploadGate? = nil
+    /// The agreement is being read or saved: 提交这张 is disabled and the progress row shows.
+    var consentWorking = false
     let onDirty: () -> Void; let onURL: (String) -> Void
     @State private var capturedIdentity: String?
     @Environment(\.locale) private var locale
@@ -286,7 +289,7 @@ extension PlayKitScreen {
             .buttonStyle(.cy(.secondary))
             .disabled(!enabled || model.busy || !model.supportsLibraryPhotos)
             if !model.supports(.photo) { Text("playkit.camera.gated").cyText(.bodyCompact) }
-            if model.busy { ProgressView("playkit.photo.working") }
+            if model.busy || consentWorking { ProgressView("playkit.photo.working") }
             if judging { ProgressView("playkit.photo.judging") }
             if capturedIdentity == identity, let output = model.output, case .photo(let bytes, _) = output {
                 if let image = UIImage(data: bytes) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).accessibilityLabel(Text("playkit.photo.preview")) }
@@ -294,7 +297,7 @@ extension PlayKitScreen {
                 // MP qa photo CTA (670ab662): 上传中… while the picture goes up, 重试 after an upload that failed.
                 Button { openUploadReview() } label: { Label(uploadTitle, systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity) }
                     .modifier(PlayKitStepButtonStyle(prominent: photoStep == 1))
-                    .disabled(!enabled || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
+                    .disabled(!enabled || consentWorking || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
                 if !model.canUpload && model.uploadedPhoto == nil && !model.busy { Text("playkit.photo.uploadGate").cyText(.bodyCompact) }
                 if model.uploadedPhoto == nil, model.issue != nil {
                     Label("playkit.photo.uploadFailedRetake", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.warningText)
