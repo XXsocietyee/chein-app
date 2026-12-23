@@ -287,6 +287,11 @@ struct L11LiveDetailPage: View {
         }
     }
 
+    private var signUpTitle: String {
+        guard case .read(.loaded(let value)) = activity else { return t("报名", "Sign up") }
+        return L11LiveSignUpTitle.text(value.tickets).text(lang)
+    }
+
     @ViewBuilder
     private var actionDock: some View {
         switch action {
@@ -297,7 +302,7 @@ struct L11LiveDetailPage: View {
             }
         case .signUp?:
             L11Dock {
-                L11DockButton(title: t("立即报名", "Sign up")) {
+                L11DockButton(title: signUpTitle) {
                     guard let id else { return }
                     go(L11Dest(L11LiveDetailRoot.registrationPage, params: ["id": id]))
                 }
@@ -536,4 +541,19 @@ struct L11LiveOfficialBody: View {
     }
 
     private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}
+
+/// The sign-up button, as HTML zzz-r2-1219f.js :127 words it for the chosen ticket: 报名 · ¥68 for a priced ticket,
+/// 免费报名 when it is free. The live page has no ticket choice, so a price shows only when one ticket is open; a
+/// price the server did not send is never shown.
+enum L11LiveSignUpTitle {
+    static func text(_ tickets: [L11LiveTicket]) -> CheinCopy {
+        let open = tickets.filter { !$0.closed && !$0.soldOut }
+        let prices = open.map(\.price)
+        if !prices.isEmpty, prices.allSatisfy({ $0 == 0 }) { return CheinCopy(zh: "免费报名", en: "Sign up free") }
+        if open.count == 1, let price = prices[0], price > 0 {
+            return CheinCopy(zh: "报名 · \(L11Money.plain(price))", en: "Sign up · \(L11Money.plain(price))")
+        }
+        return CheinCopy(zh: "报名", en: "Sign up")
+    }
 }

@@ -37,5 +37,15 @@ class L11LiveEmptyStatesTests(unittest.TestCase):
         self.assertIn('isOfficial ? t("官方活动", "Official event")', self.src)
 
 
+class L11LiveCtaWordsTests(unittest.TestCase):
+    def test_cta_words(self):
+        src = LIVE.read_text(encoding='utf-8')
+        self.assertNotIn('立即报名', src)
+        self.assertIn('L11DockButton(title: signUpTitle)', src)
+        self.assertIn('CheinCopy(zh: "免费报名", en: "Sign up free")', src)
+        app = (ROOT / 'App/CheinDataL11CheckoutLive.swift').read_text(encoding='utf-8')
+        self.assertIn('case .ready: return words("报名", "Sign up")', app)
+
+
 if __name__ == '__main__':
     unittest.main()

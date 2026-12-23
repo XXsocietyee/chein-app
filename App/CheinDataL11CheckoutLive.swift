@@ -754,7 +754,7 @@ private struct L11OfficialSignupButton: View {
     private func title(_ step: L11OfficialSignup.Step) -> String {
         switch step {
         case .signIn: return words("登录后报名", "Sign in to sign up")
-        case .ready: return words("立即报名", "Sign up")
+        case .ready: return words("报名", "Sign up")
         case .busy: return Self.busyText(model, locale: locale)
         case .recovery: return appLocalized("playerGap.signup.queryOriginal", locale: locale)
         case .result: return appLocalized("playerGap.signup.acknowledge", locale: locale)
