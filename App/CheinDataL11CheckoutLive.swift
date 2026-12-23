@@ -136,7 +136,7 @@ final class L11CheckoutLive: L11CheckoutData {
             coverURL: nonempty(summary.imageURL),
             stage: stage,
             statusText: nil,
-            dateText: dateRange(summary.startDate, summary.endDate, locale: locale),
+            dateText: dateRange(summary.startDate, summary.endDate, .event, locale: locale),
             category: categories.isEmpty ? nil : categories.joined(separator: " · "),
             place: nonempty(summary.addressName) ?? nonempty(summary.address),
             joined: detail.people.registrationCount,
@@ -151,7 +151,7 @@ final class L11CheckoutLive: L11CheckoutData {
                     name: nonempty(ticket.name) ?? "—",
                     price: ticket.price.map { NSDecimalNumber(decimal: $0).doubleValue },
                     left: ticket.remainingInventory,
-                    when: dateRange(ticket.startTime, ticket.endTime, locale: locale),
+                    when: dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
                     closed: ticket.registrationClosed(at: now))
             },
             action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
@@ -240,7 +240,7 @@ final class L11CheckoutLive: L11CheckoutData {
             coverURL: nonempty(event.coverImage),
             stage: stage,
             city: nonempty(event.city),
-            dateText: officialDates(event.activityStart, event.activityEnd, locale: locale),
+            dateText: officialDates(event.activityStart, event.activityEnd, .event, locale: locale),
             participants: event.participants.flatMap { $0 >= 0 ? $0 : nil },
             story: nonempty(event.story),
             missions: event.missions.enumerated().compactMap { index, mission -> L11LiveMission? in
@@ -267,30 +267,58 @@ final class L11CheckoutLive: L11CheckoutData {
         return raw.count <= 10 ? date.addingTimeInterval(24 * 3600 - 1) : date
     }
 
-    /// Beijing wall-clock text from the server, shown in the viewer's locale; a value that does not parse is hidden.
-    static func dateRange(_ start: String?, _ end: String?, locale: Locale) -> String? {
-        let china = TimeZone(identifier: "Asia/Shanghai")
-        let from = HomeFeedDate.parse(start, sourceTimeZone: china)
-        let to = HomeFeedDate.parse(end, sourceTimeZone: china)
-        var style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute().locale(locale)
-        if let china { style.timeZone = china }
+    /// What a server date stands for; the caller says which.
+    enum DateKind {
+        /// An event's or a session's start or end: shown in the phone's zone (`CheinZone.place`; these events carry
+        /// no zone of their own).
+        case event
+        /// A sale window or a ticket's validity: a China date, shown in Beijing time.
+        case china
+    }
+
+    /// The zone a value of `kind` is shown in. A day without a time of day always keeps the China day.
+    static func shownZone(_ kind: DateKind, raw: String?, phone: TimeZone) -> TimeZone {
+        if kind == .china || isDay(raw) { return CheinZone.beijing }
+        return CheinZone.fixed(CheinZone.place(nil, phone: phone))
+    }
+
+    /// `2026-12-27` or `2026/12/27`: a server day without a time of day.
+    static func isDay(_ raw: String?) -> Bool {
+        guard let text = nonempty(raw) else { return false }
+        return text.range(of: #"^\d{4}[-/]\d{1,2}[-/]\d{1,2}$"#, options: .regularExpression) != nil
+    }
+
+    /// Server text, read as Beijing wall-clock time and shown in the viewer's locale in the zone of `kind`; a value
+    /// that does not parse is hidden. `phone`: the phone's zone (tests pass one).
+    static func dateRange(_ start: String?, _ end: String?, _ kind: DateKind, locale: Locale,
+                          phone: TimeZone = CheinZone.player) -> String? {
+        let from = HomeFeedDate.parse(start, sourceTimeZone: CheinZone.beijing)
+        let to = HomeFeedDate.parse(end, sourceTimeZone: CheinZone.beijing)
+        func text(_ date: Date, _ raw: String?) -> String {
+            var style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute().locale(locale)
+            style.timeZone = shownZone(kind, raw: raw, phone: phone)
+            return date.formatted(style)
+        }
         switch (from, to) {
-        case let (from?, to?) where to > from: return from.formatted(style) + " – " + to.formatted(style)
-        case let (from?, _): return from.formatted(style)
-        case let (nil, to?): return to.formatted(style)
+        case let (from?, to?) where to > from: return text(from, start) + " – " + text(to, end)
+        case let (from?, _): return text(from, start)
+        case let (nil, to?): return text(to, end)
         default: return nil
         }
     }
 
-    static func officialDates(_ start: OfficialEventTime?, _ end: OfficialEventTime?, locale: Locale) -> String? {
+    /// An official event's dates: a moment (milliseconds) shows its day in the zone of `kind`; a text is read as in
+    /// `dateRange`.
+    static func officialDates(_ start: OfficialEventTime?, _ end: OfficialEventTime?, _ kind: DateKind, locale: Locale,
+                              phone: TimeZone = CheinZone.player) -> String? {
         func text(_ value: OfficialEventTime?) -> String? {
             guard let value else { return nil }
             if let date = value.displayDate {
                 var style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(locale)
-                if let china = TimeZone(identifier: "Asia/Shanghai") { style.timeZone = china }
+                style.timeZone = shownZone(kind, raw: nil, phone: phone)
                 return date.formatted(style)
             }
-            if case .text(let raw) = value { return dateRange(raw, nil, locale: locale) }
+            if case .text(let raw) = value { return dateRange(raw, nil, kind, locale: locale, phone: phone) }
             return nil
         }
         switch (text(start), text(end)) {
