@@ -20,6 +20,9 @@ public struct StoryRunView: View {
     @State private var isTextHidden = false
     @State private var isDragging = false
     @State private var isWorking = false
+    /// 掷完了，倒下去的那一页正在立起来。
+    @State private var isStanding = false
+    @State private var camera = DGCamera(width: 402, height: 874)
     @State private var sideTries: [String: Int] = [:]
     @State private var pets = PetSheetStore()
     @StateObject private var feel: StoryHostFeel
@@ -71,10 +74,10 @@ public struct StoryRunView: View {
                            firstStop: page.firstStop, pet: pet, onGreet: actions.greet, onStart: begin, onResume: begin)
                 .background { backdrop(BackdropPlace()) }
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
-        case .opening: duel(.start)
+        case .opening: duel(.start).background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
         case .gate:
             if let first = chapters.first {
-                StoryChapterGate(chapter: first, stopCount: first.blocks.filter { if case .stop = $0.kind { true } else { false } }.count, images: page.chapterImages,
+                StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
                                  topicTitle: page.title, summary: page.summary, onEvent: handle) { host.gateOpened(); host.changed(run) }
             }
         case .story: story
@@ -100,10 +103,13 @@ public struct StoryRunView: View {
             StoryPageView(chapter: all[at], snapshot: snapshot, onEvent: handle)
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
+                    firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
                     scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), busy: store.busy != nil || isWorking,
-                    stop: source.stopExtra, onMap: actions.map, dragging: isDragging, overlay: rollLayer, cover: coverLayer, isCovered: isCovered,
-                    isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack,
-                    backdrop: AnyView(StoryHostBackdrop(skin: skin, reduced: reduced, chapter: at, scroll: scroll)), scroll: scroll, onNotice: actions.notice))
+                    stop: source.stopExtra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered,
+                    isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, scroll: scroll, onNotice: actions.notice))
+                // 掷骰时这一页往后倒，成了场地
+                .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: camera)
+            if case .roll(let spot) = host.cover { duel(spot).id(spot) }
         }
     }
 
@@ -115,12 +121,9 @@ public struct StoryRunView: View {
         }
     }
 
-    private var rollLayer: AnyView? { if case .roll(let spot) = host.cover { AnyView(duel(spot)) } else { nil } }
-
     private func duel(_ spot: RollSpot) -> some View {
-        StoryHostDuel(spot: spot, run: run, look: look, palette: palette, pet: pet, busy: store.busy != nil, failed: store.failure != nil,
-                      send: { act in await store.send(act); return store.run }, reload: { await store.reload() }) { spot == .start ? host.opened(run) : host.closed(run) }
-            .background { backdrop(BackdropPlace(chapter: host.chapter, credited: false)) }
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, feel: feel.haptics, isHolding: $isDragging, onCamera: { camera = $0 },
+                      onFinish: { isStanding = true }) { isStanding = false; if spot == .start { host.opened(run) } else { host.closed(run) } }
     }
 
     private var coverLayer: AnyView? {
@@ -256,18 +259,13 @@ public struct StoryRunView: View {
     }
 }
 
+private extension StoryChapter { var stops: [StoryStop] { blocks.compactMap { if case .stop(let s) = $0.kind { s } else { nil } } } }
+private extension StoryStop { var isDone: Bool { if case .done = state { true } else { false } } }
+
 private extension StoryRunSnapshot {
     /// 没有掷骰的主题：做完过一站就算走过。
     func hasBegun(_ chapters: [StoryChapter]) -> Bool {
-        !finished && chapters.contains { $0.blocks.contains { if case .stop(let s) = $0.kind, case .done = s.state { true } else { false } } }
-    }
-}
-
-/// 只有它看着滚动，正文不跟着重算。
-private struct StoryHostBackdrop: View {
-    let skin: Skin, reduced: Bool, chapter: Int, scroll: StoryPageScroll
-    var body: some View {
-        SkinBackdrop(skin: skin, reducedMotion: reduced, place: BackdropPlace(chapter: chapter, scrolled: scroll.offset, read: scroll.read, credited: false))
+        !finished && chapters.contains { $0.stops.contains(where: \.isDone) }
     }
 }
 #endif

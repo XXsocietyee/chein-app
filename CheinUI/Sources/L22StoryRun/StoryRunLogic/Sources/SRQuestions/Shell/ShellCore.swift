@@ -18,6 +18,9 @@ public struct QZFinished: Equatable, Sendable {
     public var firstTry: Bool, hints: Int
     /// 剧情选择一段一段选了什么。
     public var path: [QZStoryChoice]
+    public init(questionID: String, verdict: QZVerdict, answer: QZPayload?, firstTry: Bool, hints: Int, path: [QZStoryChoice] = []) {
+        self.questionID = questionID; self.verdict = verdict; self.answer = answer; self.firstTry = firstTry; self.hints = hints; self.path = path
+    }
 }
 
 public struct QZStoryChoice: Equatable, Sendable {

@@ -162,7 +162,7 @@ public struct StoryEndingView: View {
                 StoryLines(text: row, size: size, trailing: die == nil ? 0 : dieSize + 8, alignment: shape.centered ? .center : .leading, spacing: size * (isLast ? 0.4 : 0.5)) { line, isEnd in
                     HStack(spacing: 8) {
                         Text(line).font(skin.fixedBody(size)).foregroundStyle(skin.ink).fixedSize()
-                        if isEnd, let die { StoryDieFace(roll: die, size: dieSize).padding(.vertical, -8) }
+                        if isEnd, let die { StoryDie(roll: die, size: dieSize).padding(.vertical, -8) }
                     }
                 }
                 .accessibilityElement(children: .ignore)

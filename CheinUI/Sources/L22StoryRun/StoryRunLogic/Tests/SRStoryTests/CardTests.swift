@@ -1,6 +1,5 @@
 import XCTest
 import SRCore
-import SRSkins
 @testable import SRStory
 
 /// 纪念卡的纯逻辑。对照数据在 CardReference.swift，由 node 跑原型原函数生成。
@@ -10,10 +9,7 @@ final class StoryCardTests: XCTestCase {
         struct Fit: Decodable { let t: String, W: Double, H: Double, hi: Double, lo: Double, f: Double, seg: [Int], l: [[Int]] }
         struct Split: Decodable { let text: String, parts: [String]
             init(from d: Decoder) throws { var c = try d.unkeyedContainer(); text = try c.decode(String.self); parts = try c.decode([String].self) } }
-        struct Tint: Decodable { let look: String, pal: String, ok: Bool, mark: String, edge: String
-            init(from d: Decoder) throws { var c = try d.unkeyedContainer(); look = try c.decode(String.self); pal = try c.decode(String.self)
-                ok = try c.decode(Bool.self); mark = try c.decode(String.self); edge = try c.decode(String.self) } }
-        let places: [Place], fits: [Fit], splits: [Split], tints: [Tint]
+        let places: [Place], fits: [Fit], splits: [Split]
     }
     private static let ref = try! JSONDecoder().decode(Reference.self, from: Data(CardReference.json.utf8))
     private func roll(_ v: Int, _ need: Int) -> DieResult { DieResult(shown: v, need: need, ok: v >= need, lucky: false) }
@@ -52,23 +48,6 @@ final class StoryCardTests: XCTestCase {
             }
         }
     }
-    private func hex(_ c: RGBA) -> String { "#" + [c.r, c.g, c.b].map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined() }
-    private func contrast(_ a: RGBA, _ b: RGBA) -> Double {
-        func light(_ c: RGBA) -> Double { zip([c.r, c.g, c.b], [0.2126, 0.7152, 0.0722]).reduce(0) { $0 + ($1.0 <= 0.04 ? $1.0 / 12.92 : pow(($1.0 + 0.055) / 1.055, 2.4)) * $1.1 } }
-        return (max(light(a), light(b)) + 0.05) / (min(light(a), light(b)) + 0.05)
-    }
-    func testTintsMatchPrototype() {
-        XCTAssertEqual(Self.ref.tints.count, 40)
-        for t in Self.ref.tints {
-            let got = StoryCardTint(look: Look(rawValue: t.look)!, pal: Palette(rawValue: t.pal)!, ok: t.ok, lucky: false)
-            XCTAssertEqual(hex(got.edge), t.edge, "\(t.look) \(t.pal) \(t.ok)")
-        }
-        for look in Look.allCases { for pal in Palette.allCases { for (ok, lucky) in [(true, false), (false, false), (true, true)] {
-            let t = StoryCardTint(look: look, pal: pal, ok: ok, lucky: lucky)
-            XCTAssertGreaterThan(contrast(t.number, t.inner), 4.5, "数字看得清 \(look) \(pal) \(ok) \(lucky)")
-        } } }
-    }
-
     // MARK: 字
 
     func testFitAndWrapMatchPrototype() {

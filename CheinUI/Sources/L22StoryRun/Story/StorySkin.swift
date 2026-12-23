@@ -34,6 +34,8 @@ enum StoryPaint {
     static let dark = Color.black, light = Color.white
     static let caption = Color(RGBA(0xF4F3EE)), lampButton = Color(RGBA(0x333333))
     static let stampPaper = Color(RGBA(0xFAF6EC)), stampBlank = Color(RGBA(0xD9D2C2)), stampInk = Color(RGBA(0x8A2B1C))
+    /// 红印的印泥。
+    static let seal = Color(RGBA(0xBA261E))
     /// 得分条从左到右。
     static let score = [RGBA(0x34C759), RGBA(0x32ADE6), RGBA(0xAF52DE), RGBA(0xFF7A18)].map { Color($0) }
 }

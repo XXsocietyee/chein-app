@@ -29,6 +29,13 @@ public enum StoryPageFlow {
             switch block.kind {
             case .roll(let roll): tail = StoryPageTail(id: block.id, kind: .rolled(roll))
             case .rollEntry(let label): tail = StoryPageTail(id: block.id, kind: .entry(label: label))
+            case .text(let text):
+                // 一个换行就是一段，段和段之间空得一样；最后一段用块自己的 id，骰子跟着它。
+                let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                for (i, line) in lines.enumerated() {
+                    out.append(StoryPageRow(id: i == lines.count - 1 ? block.id : "\(block.id)/\(i)", kind: .text(line), tails: []))
+                }
+                continue
             default:
                 out.append(StoryPageRow(id: block.id, kind: block.kind, tails: []))
                 continue

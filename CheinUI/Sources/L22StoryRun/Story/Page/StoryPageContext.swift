@@ -25,6 +25,11 @@ public struct StoryPageContext {
     public var next: Next
     /// 主题名，写在「第几章」后面；空着就只写第几章。
     public var theme: String
+    /// 这一章第一站是全程的第几站；这一章约几分钟（不知道就不写）。
+    public var firstStop: Int
+    public var minutes: Int?
+    /// 全程走完了几站，服务器说的。纸本的红印照它数；不知道就不画。
+    public var stopsDone: Int?
     /// 谁的哪一局。没有就不记位置。
     public var scope: StoryPlaceScope?
     public var store: any StoryPlaceStore
@@ -47,8 +52,6 @@ public struct StoryPageContext {
     public var isTextHidden: Bool
     /// 有一层可以收起来时，返回先收它，不问要不要离开。
     public var onBack: (() -> Void)?
-    /// 整屏的底，不给就是纯色。它自己看 `scroll` 跟着字走。
-    public var backdrop: AnyView?
     /// 读到哪了，每滚一下写一次。放在单独一个对象里，只有看它的那层重画。
     public var scroll: StoryPageScroll?
     /// 句尾那颗没掷的骰子整个进到屏幕当中，每章每颗只报一次。宠物这时开口。
@@ -56,13 +59,13 @@ public struct StoryPageContext {
     /// 还有站没到就想进下一章：主机用现有的提示条说这一句。
     public var onNotice: (CheinCopy) -> Void
 
-    public init(next: Next = .ending, theme: String = "", scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
+    public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
                 busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
                 dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
-                cover: AnyView? = nil, isCovered: Bool = false, isTextHidden: Bool = false, onBack: (() -> Void)? = nil, backdrop: AnyView? = nil, scroll: StoryPageScroll? = nil,
+                cover: AnyView? = nil, isCovered: Bool = false, isTextHidden: Bool = false, onBack: (() -> Void)? = nil, scroll: StoryPageScroll? = nil,
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
-        self.next = next; self.theme = theme; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
-        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.isTextHidden = isTextHidden; self.onBack = onBack; self.backdrop = backdrop; self.scroll = scroll; self.onSeen = onSeen; self.onNotice = onNotice
+        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
+        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.isTextHidden = isTextHidden; self.onBack = onBack; self.scroll = scroll; self.onSeen = onSeen; self.onNotice = onNotice
     }
 }
 
