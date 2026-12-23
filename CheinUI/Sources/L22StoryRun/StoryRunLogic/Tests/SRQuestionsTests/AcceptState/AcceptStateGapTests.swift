@@ -18,9 +18,10 @@ final class AcceptStateGapTests: XCTestCase {
             }
         }
     }
-    /// 毛病二：次数用完、没做对（服务器 finished 而没 passed，`QZKit.verdict` 给 `.ended`）。外壳给了星，选图演成圈对了，竹简一直绷着。
+    /// 毛病二：这题结束了、没做对（次数用完：finished 而没 passed，`QZKit.verdict` 给 `.ended`；普通主题的 DR_ENDED 也打算给 `.ended`）。
+    /// 外壳给了星，选图、句号演成对了，别的五种一直绷着。
     func testRunningOutOfTriesIsNotAWin() {
-        for (name, kind, look, make) in AcceptStateDeskTests.all where kind == .choice || kind == .image {
+        for (name, kind, look, make) in AcceptStateDeskTests.all where kind != .story {
             var h = AcceptHost(name, QZSamples.short(kind), QZContext(look: look, top: look == .stardust ? 122 : 150), make)
             h.act(right: false); h.answer(.verdict(QZVerdict(.ended, reply: "他早走了。"))); h.wait(7)
             XCTAssertEqual(h.times(.feel(.right)), 0, name + "：没做对却演成对了"); XCTAssertFalse(h.effects.contains(.star), name + "：没做对却得了星")

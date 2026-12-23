@@ -3,7 +3,7 @@ import SRCore
 @testable import SRQuestions
 
 /// 一种题的画面，去掉画的部分：动手、等回执、放开。界面里的 Model 在 SwiftUI 模块里，这里测不到，
-/// 所以没有 Desk 的四种（竹简、排序、分类、剧情）照 Model 的 update / drain 抄了接线；有 Desk 的直接用 Desk。
+/// 所以没有 Desk 的三种（竹简、排序、分类）照 Model 的 update / drain 抄了接线；有 Desk 的五种直接用 Desk。
 protocol AcceptRig {
     /// 现在能重新作答。
     var canAct: Bool { get }
@@ -288,50 +288,21 @@ struct AcceptSortingRig: AcceptRig {
     mutating func undo(_ phase: QZSession.Phase) -> [QZEvent] { board.flip(0); board.flip(0); return drain() }
 }
 
-/// 剧情的画面还没合进来，这份接线照 `QZStoryBoard` 的注释写：下一段从题面来，走到头从 `.ended` 来。
 struct AcceptStoryRig: AcceptRig {
-    var board: QZStoryBoard, phase = QZSession.Phase.playing, step: String, refusals = 0
-    init(_ q: QZQuestion, _ c: QZContext) {
-        guard case let .story(s) = q.body else { fatalError("不是剧情题") }
-        step = s.id
-        board = QZStoryBoard(step: s, layout: QZStoryLayout(context: c, measure: { AcceptText.width($0, $1) }), look: c.look, reduced: c.reduced)
-    }
-    var canAct: Bool { board.stage == .write }
-    var isWaiting: Bool { board.isWaiting }
-    mutating func drain() -> [QZEvent] {
-        var out: [QZEvent] = []
-        for cue in board.takeCues() {
-            switch cue {
-            case let .submit(i): out.append(.submit(board.payload(i)))
-            case .settled: out.append(.settled)
-            case .press, .character, .next: break
-            }
-        }
-        return out
-    }
-    mutating func tick(_ dt: Double) -> [QZEvent] { board.step(dt); return drain() }
-    mutating func sync(_ next: QZSession.Phase, _ q: QZQuestion, _ count: Int) -> [QZEvent] {
-        let was = phase; phase = next
-        switch next {
-        case let .ended(v), let .right(v): board.receive(v)
-        case .unsent: board.setUnsent(true)
-        case .sending: board.setUnsent(false)
-        case .playing:
-            if AcceptText.wasSent(was) {
-                if case let .story(s) = q.body, s.id != step { step = s.id; board.receive(QZVerdict(.next(s))) } else { board.release() }
-            }
-        case .entering, .wrong: break
-        }
-        if count != refusals { refusals = count; board.release() }
-        return drain()
-    }
-    mutating func act(right: Bool, _ phase: QZSession.Phase) -> [QZEvent] { guard phase.canTouch else { return [] }; board.write(right ? 1 : 0); return drain() }
+    var desk: QZStoryDesk
+    init(_ q: QZQuestion, _ c: QZContext) { desk = QZStoryDesk(question: q, record: nil, context: c, measure: { AcceptText.width($0, $1) })! }
+    var canAct: Bool { !desk.isWaiting && desk.board.stage == .write }
+    var isWaiting: Bool { desk.isWaiting }
+    mutating func tick(_ dt: Double) -> [QZEvent] { desk.tick(dt) }
+    mutating func sync(_ phase: QZSession.Phase, _ question: QZQuestion, _ refusals: Int) -> [QZEvent] { desk.sync(phase: phase, question: question, refusals: refusals) }
+    mutating func act(right: Bool, _ phase: QZSession.Phase) -> [QZEvent] { desk.write(right ? 1 : 0, phase: phase) }
     /// 写了一点就松手。
     mutating func undo(_ phase: QZSession.Phase) -> [QZEvent] {
-        guard let r = board.option(0) else { return [] }
+        guard let r = desk.board.option(0) else { return [] }
         let x = r.x + r.written, y = r.lines[0].y + r.lineHeight / 2
-        board.down(x: x, y: y); for i in 1...6 { board.move(x: x + Double(i) * 4, y: y); board.step(1.0 / 60) }; board.up()
-        return drain()
+        var out = desk.down(x: x, y: y, phase: phase)
+        for i in 1...6 { out += desk.move(x: x + Double(i) * 4, y: y); out += desk.tick(1.0 / 60) }
+        return out + desk.up()
     }
 }
 
