@@ -176,7 +176,7 @@ private struct SRDuelBench: View {
     }
 
     private func duel(_ kit: Kit) -> some View {
-        SRDuelStage(director: kit.director, isHolding: $isHolding, shake: shake) { scene in
+        SRDuelStage(director: kit.director, isHolding: $isHolding, shake: shake, picture: { _ in nil }) { scene in
             SRGroundView(look: look, palette: palette, camera: scene.camera, scroll: SRGroundScroll(), light: scene.light)
         } win: { _ in
             SRDuelVerdictCells(verdict: kit.verdict)

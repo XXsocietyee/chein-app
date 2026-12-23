@@ -50,12 +50,12 @@ struct SRDuelChip: Equatable, Sendable {
     static func plain(_ skin: SRDieSkin) -> SRDuelChip {
         SRDuelChip(body: skin.base, facet: facet(skin.base), edge: skin.edge, number: skin.ink)
     }
-    /// 掷完以后：过了绿字，没过红字，落在幸运面是金的。
+    /// 掷完以后：过了绿字，没过红字，落在幸运面是金的。深底的红比网页亮一点点：网页那个在牛皮纸配色上只有 2.98:1。
     func result(_ outcome: DGDieLight) -> SRDuelChip {
         if outcome == .lucky { return SRDuelChip(body: "#7a5410", facet: "#ffd766", edge: "#ffe9a8", number: "#2e1d00") }
         guard outcome != .none else { return self }
-        let bright = SRDieSkin.luminance(body), base = bright > 0.7 || bright < 0.07 ? body : "#f3f1ed", dark = SRDieSkin.luminance(base) < 0.2
-        let number = outcome == .failed ? (dark ? "#ff3b30" : "#e0251b") : dark ? "#22b455" : "#12883b"
+        let bright = SRDieSkin.luminance(body), base = bright > 0.7 || bright < 0.055 ? body : "#f3f1ed", dark = SRDieSkin.luminance(base) < 0.2
+        let number = outcome == .failed ? (dark ? "#ff453a" : "#e0251b") : dark ? "#22b455" : "#12883b"
         return SRDuelChip(body: base, facet: Self.facet(base), edge: SRDieSkin.mix(base, number, 0.52), number: number)
     }
     private static func facet(_ base: String) -> String {

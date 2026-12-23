@@ -614,7 +614,7 @@ import SwiftUI
         moveCamera(dt)
         glow(dt)
         if !clock.reduced, !isHandedOver { posture(dt, now) }
-        if isWatching, now >= petBusyUntil { look(at: die.onScreen.x) }
+        if isWatching, now >= petBusyUntil { gaze(die.onScreen.x) }
         if phase == .waiting, !isHeld, !clock.reduced, now > tauntAt { tauntAt = now + Double.random(in: 2.3...3.6); teaseOnce() }
         everyFrame?()
         lightGround()
@@ -776,7 +776,7 @@ import SwiftUI
     private func unwatch() { isWatching = false; seen = "" }
 
     /// 眼睛跟着骰子：在它左边、右边、正前面。
-    private func look(at x: Double) {
+    private func gaze(_ x: Double) {
         let away = x - camera.project(pet.spot).x, clip: DGPetClip = away < -34 ? .walk : away > 46 ? .walkr : .walkf
         guard seen != clip.rawValue else { return }
         seen = clip.rawValue

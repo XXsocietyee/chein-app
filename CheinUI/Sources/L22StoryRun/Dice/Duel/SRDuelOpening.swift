@@ -19,7 +19,9 @@ extension SRDuelDirector {
 
     private func pushPaper() {
         guard phase == .clue, paper != nil else { return }
-        let size = (width: Double(paperSize.width > 0 ? paperSize.width : min(334, camera.width - 48)), height: Double(paperSize.height > 0 ? paperSize.height : 112))
+        let measured = paperSize.width > 0 && paperSize.height > 0
+        let wide: Double = measured ? Double(paperSize.width) : min(334, camera.width - 48), tall: Double = measured ? Double(paperSize.height) : 112
+        let size = (width: wide, height: tall)
         let endY = camera.height - footPadding - 72 - size.height / 2
         let start = pet.spot
         let path = SRDuelCluePath(camera: camera, home: home, from: start, die: dieSpot ?? DGGround(distance: 14.1, x: 0), dieRadius: SRDieGeometry.radius, paper: size, endY: endY)
