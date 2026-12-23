@@ -62,8 +62,8 @@ const walk = d => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true })
 function briefs() {
   const dir = path.join(ui, 'Checks/questions/briefs');
   return Object.fromEntries(fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => {
-    const s = fs.readFileSync(path.join(dir, f), 'utf8'), branch = s.match(/从它拉分支 `([^`]+)`/)?.[1], own = s.slice(s.indexOf('二、只能写'), s.indexOf('三、写法')).split('其他文件一律不动')[0], more = s.split('\n').filter(l => l.startsWith('可以改')).join('\n'), ticks = t => [...t.matchAll(/`([^`]+)`/g)].map(m => m[1]).filter(x => x.includes('/'));
-    return [branch, { brief: f, own: ticks(own).filter(x => x !== 'briefs/'), more: ticks(more), all: s }];
+    const s = fs.readFileSync(path.join(dir, f), 'utf8'), branch = s.match(/从它拉分支 `([^`]+)`/)?.[1], own = s.slice(s.indexOf('二、只能写'), s.indexOf('三、写法')).split('其他文件一律不动')[0], more = s.split('\n').filter(l => l.startsWith('可以改')).join('\n'), ticks = (t, bare) => [...t.matchAll(/`([^`]+)`/g)].map(m => m[1]).filter(x => x.includes('/') || (bare && /\.swift$/.test(x)));
+    return [branch, { brief: f, own: ticks(own).filter(x => x !== 'briefs/'), more: ticks(more, true) }];
   }).filter(([b]) => b));
 }
 const COMMON = [/\/Package\.swift$/, /\.xcodeproj\//, /project\.yml$/, /^CheinUI\/Sources\/(CheinDesign|CheinRoute|L19Games|L20Play)\//, /^App\//, /\/SRQuestions\/Shared\//, /\/StoryRunLogic\/Sources\/(SRCore|SRSkins|SRSamples)\//, /^CheinUI\/Checks\/questions\/briefs\//];
@@ -84,8 +84,8 @@ function changedBy(ref) {
 // ---------- 自测：每行末尾写着「抓：规则」的都要抓到，没写的一条都不许报 ----------
 function selfTest() {
   const root = path.join(here, 'bad'), files = walk(root).filter(f => f.endsWith('.txt')).map(f => ({ file: path.relative(root, f).replace(/\.txt$/, ''), text: fs.readFileSync(f, 'utf8') })), got = scan(files).map(h => `${h.rule} ${h.file}:${h.line}`), want = files.flatMap(({ file, text }) => text.split('\n').flatMap((l, i) => [...l.matchAll(/抓：([^；]+)/g)].map(m => `${m[1].trim()} ${file}:${i + 1}`)));
-  const fake = { 'dice/x': { own: ['CheinUI/Sources/L22StoryRun/Questions/Order/', 'CheinUI/Checks/questions/'], more: ['Shared/QuestionJudge.swift'] } }, S = 'CheinUI/Sources/L22StoryRun/';
-  const moved = strangers('origin/dice/x', [S + 'Questions/Order/A.swift', S + 'StoryRunLogic/Sources/SRQuestions/Shared/QuestionJudge.swift', S + 'StoryRunLogic/Sources/SRQuestions/Shared/QuestionKit.swift', S + 'StoryRunLogic/Package.swift', S + 'Questions/Match/B.swift', 'CheinUI/Checks/questions/briefs/a5-1.md', 'App/Main.swift'], fake).map(h => h.rule + ' ' + path.basename(h.file)), wantMoved = ['共用文件被改 QuestionKit.swift', '共用文件被改 Package.swift', '别人目录被改 B.swift', '共用文件被改 a5-1.md', '共用文件被改 Main.swift'];
+  const fake = { 'dice/x': { own: ['CheinUI/Sources/L22StoryRun/Questions/Order/', 'CheinUI/Checks/questions/'], more: ['Shared/QuestionJudge.swift', 'QuestionText.swift'] } }, S = 'CheinUI/Sources/L22StoryRun/';
+  const moved = strangers('origin/dice/x', [S + 'Questions/Order/A.swift', S + 'StoryRunLogic/Sources/SRQuestions/Shared/QuestionJudge.swift', S + 'StoryRunLogic/Sources/SRQuestions/Shared/QuestionText.swift', S + 'StoryRunLogic/Sources/SRQuestions/Shared/QuestionKit.swift', S + 'StoryRunLogic/Package.swift', S + 'Questions/Match/B.swift', 'CheinUI/Checks/questions/briefs/a5-1.md', 'App/Main.swift'], fake).map(h => h.rule + ' ' + path.basename(h.file)), wantMoved = ['共用文件被改 QuestionKit.swift', '共用文件被改 Package.swift', '别人目录被改 B.swift', '共用文件被改 a5-1.md', '共用文件被改 Main.swift'];
   let bad = 0; const line = (ok, t) => { if (!ok) bad++; console.log((ok ? '过' : '不过') + '\t' + t); };
   for (const r of RULES) { const w = want.filter(x => x.startsWith(r.name + ' ')), miss = w.filter(x => !got.includes(x)); line(w.length > 0 && !miss.length, `坏样本「${r.name}」${w.length} 处\t[${r.from}]\t${miss.length ? '漏了 ' + miss.join('、') : '都抓到'}`); }
   const extra = got.filter(x => !want.includes(x)); line(!extra.length, `没犯错的行一条不报\t[第六节第 3 条]\t${extra.join('、')}`); line(JSON.stringify(moved) === JSON.stringify(wantMoved), `坏样本「共用文件被改、别人目录被改」\t[第二节「其他文件一律不动」]\t${moved.join('、')}`);
