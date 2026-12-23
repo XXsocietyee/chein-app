@@ -61,6 +61,8 @@ struct MeetupAlbumAdd: View {
     @State private var pickingMore = false
     @State private var resultTick = 0
     @State private var leaveTick = 0
+    /// `.ma-up > i`: the 56 px photo of an upload row.
+    @ScaledMetric(relativeTo: .subheadline) private var rowThumb: CGFloat = 56
     #if canImport(PhotosUI)
     @State private var moreItems: [PhotosPickerItem] = []
     #endif
@@ -113,7 +115,7 @@ struct MeetupAlbumAdd: View {
                 .contentTransition(.numericText())
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, CheinSpace.side + 2)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinSpace.side)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)], spacing: 4) {
                 ForEach(chosen) { item in
@@ -121,7 +123,7 @@ struct MeetupAlbumAdd: View {
                         thumb(item, points: 200)
                             .frame(height: 150)
                             .frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .clipShape(CheinRadius.continuous(CheinRadius.card))
                             .scaleEffect(0.86)
                             .frame(height: 150)
                             .overlay(alignment: .topTrailing) {
@@ -175,9 +177,9 @@ struct MeetupAlbumAdd: View {
 
     private func uploading(_ queue: MeetupAlbumUploadQueue) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
                 let failed = queue.failedIDs.count
-                Text(failed > 0 ? CheinCopy(zh: "上传失败\n\(failed) 张", en: "Upload failed\n\(failed)").text(lang)
+                Text(failed > 0 ? CheinCopy(zh: "有 \(failed) 张\n没传上", en: "\(failed) didn't\nupload").text(lang)
                                 : CheinCopy(zh: "正在加\n\(queue.items.count) 张", en: "Adding\n\(queue.items.count)").text(lang))
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
@@ -202,11 +204,11 @@ struct MeetupAlbumAdd: View {
 
     private func row(_ upload: MeetupAlbumUpload, index: Int) -> some View {
         let item = chosen.first { $0.id == upload.id }
-        return HStack(spacing: 12) {
+        return HStack(spacing: CheinFormMetrics.fieldGap) {
             Group {
-                if let item { thumb(item, points: 56) } else { CheinPaper.card }
+                if let item { thumb(item, points: 56) } else { CheinPaper.raised }
             }
-            .frame(width: 56, height: 56)
+            .frame(width: rowThumb, height: rowThumb)
             .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: 6) {
                 Text(rowLabel(index))
@@ -259,8 +261,8 @@ struct MeetupAlbumAdd: View {
         case .waiting: CheinCopy(zh: "等待中", en: "Waiting")
         case .sending(let p): CheinCopy(zh: "上传中 \(Int((p * 100).rounded()))%", en: "Uploading \(Int((p * 100).rounded()))%")
         case .done: CheinCopy(zh: "已加好", en: "Added")
-        case .failed: CheinCopy(zh: "上传失败", en: "Upload failed")
-        case .tooLarge: CheinCopy(zh: "文件过大", en: "File too large")
+        case .failed: CheinCopy(zh: "没传上", en: "Didn't upload")
+        case .tooLarge: CheinCopy(zh: "图片过大", en: "Image too large")
         }
     }
 
