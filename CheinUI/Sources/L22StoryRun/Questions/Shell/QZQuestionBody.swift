@@ -2,11 +2,34 @@ import SRCore
 import SRQuestions
 import SwiftUI
 
+private struct QZQuestionReadyKey: EnvironmentKey { static let defaultValue: (@MainActor @Sendable () -> Void)? = nil }
+extension EnvironmentValues {
+    /// 题的画面摆好了、能动了，就叫一次。外壳等 `QZShell.readyLimit` 秒，没等到就告诉主机换画面。
+    var qzQuestionReady: (@MainActor @Sendable () -> Void)? {
+        get { self[QZQuestionReadyKey.self] }
+        set { self[QZQuestionReadyKey.self] = newValue }
+    }
+}
+
 // 题型 → 画面。只有这个文件认得八个题的类型：它们分别由 A5-1～A5-8 写，全部合进来之前这里编译不过。
 // 选择题两种样子由主题定（look.choiceStyle），不问发布者。
 
 struct QZQuestionBody: View {
     let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+
+    /// 到点了，这种题准备好没有。`told` 是它自己报过；nil 是从外面看不出来，不能当作坏了。
+    @MainActor static func isReady(_ question: QZQuestion, _ context: QZContext, told: Bool) -> Bool? {
+        if told { return true }
+        guard QZShell.canStart(question, look: context.look) else { return false }
+        switch question.body.kind {
+        case .choice: return false
+        // 这两种一出现就摆好了，没有要等的
+        case .order, .sorting: return true
+        case .match: return QZMatchModel.layout(question, context).flatMap { QZMatchArt.cached($0, context.look, screen: context.width) } != nil
+        // 这三种摆好以后还没有报 `qzQuestionReady`；加上那一行，就改成和选择题一样
+        case .image, .spell, .story: return nil
+        }
+    }
 
     var body: some View {
         switch question.body.kind {
@@ -68,7 +91,10 @@ public struct QZKeepsake: View {
 
 /// 各题自己的宠物台词和站位。还没合进来的题用外壳按 pet.js 抄的那份。
 enum QZQuestionPet {
-    static func cue(_ question: QZQuestion) -> QZPetCue { QZShellPet.cue(question.body.kind) }
+    @MainActor static func cue(_ question: QZQuestion, _ context: QZContext) -> QZPetCue {
+        guard question.body.kind == .choice else { return QZShellPet.cue(question.body.kind) }
+        return context.look.choiceStyle == .dot ? QZChoiceDotView.petCue : QZChoiceBambooView.petCue
+    }
     /// `isTight` 是底下没地方：只探头，不说话。
     @MainActor static func wrongSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> (spot: QZPetSpot, isTight: Bool) {
         switch question.body.kind {
@@ -79,7 +105,10 @@ enum QZQuestionPet {
         case .image: return (QZImageView.petSpot(question, context), false)
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
         case .sorting: return (QZSortingView.petSpot(question: question, context: context, screen: height), false)
-        default: return (QZShellPet.wrongSpot(question.body.kind, context.look.choiceStyle), false)
+        case .choice:
+            return (context.look.choiceStyle == .dot ? QZChoiceDotView.petSpot(question: question, context: context)
+                : QZChoiceBambooView.petSpot(question: question, context: context), false)
+        case .story: return (QZShellPet.wrongSpot(question.body.kind, context.look.choiceStyle), false)
         }
     }
 }

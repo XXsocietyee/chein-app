@@ -5,7 +5,7 @@ import SwiftUI
 #if DEBUG
 /// 预览用的假主机：不联网，照设定回话。
 private struct QZShellDemo: View {
-    enum Way { case right, wrong, waiting, offline, restored, passed }
+    enum Way { case right, wrong, waiting, offline, restored, restoredWrong, passed, silent }
     var kind: QZKind = .order, look: Look = .stardust, palette: Palette = .standard, way: Way = .right, long = false, letters = true, reduced = false
 
     private var question: QZQuestion { long ? QZSamples.longest(kind) : QZSamples.short(kind) }
@@ -19,7 +19,7 @@ private struct QZShellDemo: View {
 
     private func outbox() -> QZMemoryOutbox {
         let box = QZMemoryOutbox()
-        if way == .restored {
+        if way == .restored || way == .restoredWrong {
             var session = QZSession(question: question)
             session.entered()
             if let request = session.submit(QZSamples.answer(question.body), now: 0, id: "预览") {
@@ -34,8 +34,9 @@ private struct QZShellDemo: View {
     private func answer(_ request: QZSession.Request) async -> QZSubmitResult {
         try? await Task.sleep(for: .seconds(way == .waiting ? 600 : 0.8))
         switch way {
-        case .wrong: return .verdict(QZVerdict(.wrong, reply: "再看看哪一句在前", cooldown: 3))
+        case .wrong, .restoredWrong: return .verdict(QZVerdict(.wrong, reply: "再看看哪一句在前", cooldown: 3))
         case .offline: return .offline
+        case .silent: return .verdict(QZVerdict(.ended))
         default: return .verdict(QZVerdict(kind == .story ? .ended : .right, reply: reply))
         }
     }
@@ -58,6 +59,22 @@ private struct QZShellDemo: View {
 #Preview("城市 打开") { QZShellDemo(look: .cyber) }
 #Preview("没有字的位置") { QZShellDemo(look: .paper, letters: false) }
 #Preview("等回执") { QZShellDemo(kind: .match, look: .paper, way: .waiting) }
+// 圆形句号：打开后把一个圆拨到最底下、松手
+#Preview("句号 星尘 对") { QZShellDemo(kind: .choice, look: .stardust) }
+#Preview("句号 末世 对") { QZShellDemo(kind: .choice, look: .survival) }
+#Preview("句号 星尘 错和冷却") { QZShellDemo(kind: .choice, look: .stardust, way: .wrong) }
+#Preview("句号 末世 错和冷却") { QZShellDemo(kind: .choice, look: .survival, palette: .blue, way: .wrong) }
+#Preview("句号 等回执") { QZShellDemo(kind: .choice, look: .survival, way: .waiting) }
+#Preview("句号 没送到") { QZShellDemo(kind: .choice, look: .stardust, way: .offline) }
+#Preview("句号 杀掉重进") { QZShellDemo(kind: .choice, look: .survival, way: .restored) }
+#Preview("句号 重交才判错") { QZShellDemo(kind: .choice, look: .stardust, way: .restoredWrong) }
+#Preview("句号 看回应") { QZShellDemo(kind: .choice, look: .stardust, way: .passed) }
+#Preview("句号 最长题") { QZShellDemo(kind: .choice, look: .survival, long: true) }
+#Preview("句号 减弱动态") { QZShellDemo(kind: .choice, look: .stardust, reduced: true) }
+#Preview("句号 没有字的位置") { QZShellDemo(kind: .choice, look: .stardust, letters: false) }
+#Preview("竹简 重交才判错") { QZShellDemo(kind: .choice, look: .paper, way: .restoredWrong) }
+#Preview("竹简 城市 对") { QZShellDemo(kind: .choice, look: .cyber) }
+#Preview("剧情选择 没有回应") { QZShellDemo(kind: .story, look: .paper, way: .silent) }
 #Preview("答错和冷却") { QZShellDemo(kind: .choice, look: .cyber, way: .wrong) }
 #Preview("没送到") { QZShellDemo(kind: .spell, look: .survival, way: .offline) }
 #Preview("杀掉重进") { QZShellDemo(kind: .order, look: .paper, way: .restored) }

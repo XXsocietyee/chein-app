@@ -62,6 +62,11 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
     }
 }
 
+public extension QZQuestionScreen where PetSlot == EmptyView, FeelSlot == EmptyView {
+    /// 打开之前先问：这份题面，这个画面收不收得下。收不下就用现有的画面。
+    nonisolated static func canStart(_ question: QZQuestion, look: Look) -> Bool { QZShell.canStart(question, look: look) }
+}
+
 private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     let model: QZQuestionModel, layout: QZShellLayout, look: Look, palette: Palette, pet: Pet, shown: Bool, hearts: Int?
     let glyphs: [QZGlyph], sentenceEnd: CGPoint?, reducedMotion: Bool?, host: QZQuestionHost
@@ -84,11 +89,32 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var reduced: Bool { reducedMotion ?? systemReduced }
     private var context: QZContext {
         var c = QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
-                          top: layout.questionTop + titleHeight, bottom: layout.bodyBottom)
-        c.refusals = shell.refusals
+                          top: layout.questionTop + (isCovered ? 0 : titleHeight), bottom: layout.bodyBottom)
+        c.refusals = shell.refusals; c.lastPick = shell.lastPick
         return c
     }
     private var ink: Color { Color(context.skin.ink) }
+    /// 圆形句号：整屏归它画，题面、回应、提示的字都不在外壳这里。
+    private var isCovered: Bool { QZShell.isCovered(shell.question, look) }
+    /// 句号那一屏现在的底色和字色；别的题、做完以后都是 nil。
+    private var page: QZBarColors? {
+        guard isCovered, shell.stage == .live, let k = model.tint.page else { return nil }
+        return QZBarColors(k == 0 ? QZChoiceDotView.page(context) : .of(context.skin, k))
+    }
+    private var bar: QZBarColors? { shown ? page : nil }
+    /// 盖在题上面的几样用的字色、底色。
+    private var topInk: Color { page.map { Color($0.ink) } ?? ink }
+    private var topGround: Color { Color(page?.ground ?? context.skin.ground) }
+    /// 题的画面自己摆不回去的，才用成品顶着。
+    private var showsRestored: Bool { shell.isRestored && isWaiting && !QZShell.putsBack(shell.question.body.kind) }
+    private var readied: (@MainActor @Sendable () -> Void)? {
+        let model = self.model
+        return { [weak model] in model?.ready() }
+    }
+    /// 提示那句：句号自己写在题面下面。
+    private var dotStory: QZChoiceDotStory {
+        QZChoiceDotStory(glyphs: glyphs, end: sentenceEnd, hint: shell.message?.tone == .hint ? shell.messageText(model.now) : "")
+    }
     private var isReading: Bool { shell.stage == .reading || shell.stage == .landing || shell.stage == .closed }
     private var isWaiting: Bool { shell.phase == .unsent || shell.phase == .sending }
 
@@ -118,7 +144,11 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .onChange(of: hearts) { _, value in model.hearts = value }
         .onChange(of: context) { _, value in model.context = value }
         .onChange(of: layout) { _, value in model.layout = value }
-        .onDisappear { model.leave(); host.hideStory(false) }
+        .onChange(of: bar) { _, value in host.barColors(value) }
+        .onDisappear {
+            model.leave(); host.hideStory(false)
+            if bar != nil { host.barColors(nil) }
+        }
     }
 
     // MARK: 打开
@@ -137,7 +167,9 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         let plays = QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced) && shell.stage == .entering
         let far = QZEnter.unfold(QZEnter.unfoldTime, from: QZPoint(unfoldFrom.x, unfoldFrom.y), width: layout.width, height: layout.height) + 40
         model.begin(plays: plays)
-        if plays || reduced {
+        if isCovered { model.cover(skips: reduced || shell.isRestored) }
+        // 句号自己从句尾胀开，外壳不再套一层展开
+        if plays || reduced || isCovered {
             unfold = far
         } else {
             // 和 QZEase.out 同一条曲线
@@ -148,7 +180,9 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private func stageChanged(_ stage: QZShell.Stage) {
         switch stage {
-        case .live: ease(.easeOut(duration: QZShellTime.fade).delay(QZShellTime.fadeDelay)) { titleShown = true }
+        case .live:
+            model.watchReady()
+            ease(.easeOut(duration: QZShellTime.fade).delay(QZShellTime.fadeDelay)) { titleShown = true }
         case .reading: replyShown = true
         case .landing: land()
         case .entering, .closed: break
@@ -174,9 +208,11 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var live: some View {
         let cooling = shell.cooling(model.now) > 0
         return ZStack(alignment: .topLeading) {
+            // 冷却时题会变淡，底下垫着它自己的底色，不透出后面的故事
+            if let page { Color(page.ground).allowsHitTesting(false).accessibilityHidden(true) }
             if shell.stage != .entering {
                 Group {
-                    if shell.isRestored, isWaiting, let answer = shell.answer {
+                    if showsRestored, let answer = shell.answer {
                         // 杀掉重进：题的画面不知道玩家摆过什么，先把交过的那份淡淡摆着
                         QZKeepsake(question: shell.answered, answer: answer, context: context)
                             .frame(width: layout.width)
@@ -187,6 +223,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                             .offset(y: context.top)
                     } else {
                         QZQuestionBody(question: shell.question, phase: shell.phase, context: context) { model.handle($0) }
+                            .environment(\.qzChoiceDotStory, dotStory)
+                            .environment(\.qzQuestionReady, readied)
                             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
                     }
                 }
@@ -200,7 +238,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     .offset(y: layout.questionTop)
                     .accessibilityHidden(true)
             }
-            title
+            if !isCovered { title }
             feedback
             if shell.question.canHint { hintButton }
         }
@@ -234,23 +272,26 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     }
     /// 题面底下那一两行：回应、提示；没送到时是重交；冷却时上面一条线越来越短。
     private var feedback: some View {
-        let y = context.top + QZShellLayout.messageGap, wide = layout.width - QZShellLayout.side * 2
+        let y = isCovered ? layout.coverRetryY : context.top + QZShellLayout.messageGap, wide = layout.width - QZShellLayout.side * 2
+        let lineY = isCovered ? layout.coverLineY - y : -6
         let text = shell.messageText(model.now), tone = shell.message?.tone ?? .plain, wrong = tone == .wrong
         return ZStack(alignment: .topLeading) {
             if shell.phase == .unsent {
                 Button { model.resend() } label: {
                     Label("再交一次", systemImage: "arrow.clockwise")
                         .font(font(16, .semibold))
-                        .foregroundStyle(ink)
+                        .foregroundStyle(topInk)
                         .padding(.horizontal, 16)
                         .frame(height: QZShellLayout.messageHeight)
-                        .background(Color(context.skin.ground).opacity(0.7), in: Capsule())
-                        .overlay(Capsule().strokeBorder(ink, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                        .background(topGround.opacity(0.7), in: Capsule())
+                        .overlay(Capsule().strokeBorder(topInk, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                 }
                 .buttonStyle(.plain)
                 .modifier(QZBreathing(on: !reduced))
                 .accessibilityLabel("没送到，再交一次")
-            } else if !text.isEmpty {
+                // 句号的题面占满了，这个放到「提示」那一行的右边
+                .frame(width: wide, alignment: isCovered ? .trailing : .leading)
+            } else if !text.isEmpty, !isCovered {
                 Text(text)
                     .font(font(14.5, wrong ? .medium : .regular))
                     .minimumScaleFactor(0.7)
@@ -261,11 +302,11 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             }
             if shell.cooling(model.now) > 0 {
                 TimelineView(.animation) { _ in
-                    Capsule().fill(ink)
+                    Capsule().fill(topInk)
                         .frame(width: wide * shell.coolingShare(QZQuestionModel.clock()), height: 2)
                 }
                 .frame(width: wide, height: 2, alignment: .leading)
-                .offset(y: -6)
+                .offset(y: lineY)
                 .allowsHitTesting(false)
                 .accessibilityElement()
                 .accessibilityLabel("还要等 \(Int(shell.cooling(model.now).rounded(.up))) 秒")
@@ -276,7 +317,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private var hintButton: some View {
         Button { model.handle(.hint) } label: {
-            Text("提示").font(font(14, .medium)).foregroundStyle(ink).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
+            Text("提示").font(font(14, .medium)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
         .disabled(!shell.canHint)
@@ -286,7 +327,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     // MARK: 看回应
 
-    private var replies: [String] { QZShellTime.replyLines(shell.verdict?.reply ?? "") }
+    private var replies: [String] { QZShellTime.replyLines(shell.closing) }
     private var item: QZRect {
         QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, answer: shell.answer, context: context) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
     }

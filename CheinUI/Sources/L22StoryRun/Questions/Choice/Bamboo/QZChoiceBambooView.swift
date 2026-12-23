@@ -8,6 +8,7 @@ import SwiftUI
 public struct QZChoiceBambooView: View {
     private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
     @State private var model: QZChoiceBambooModel?
+    @Environment(\.qzQuestionReady) private var ready
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
@@ -28,7 +29,10 @@ public struct QZChoiceBambooView: View {
             if let model { QZChoiceBambooBench(model: model, context: context) }
         }
         .onAppear(perform: open)
-        .task(id: QZChoiceBambooModel.Key(context)) { open(); await model?.prepare(context) }
+        .task(id: QZChoiceBambooModel.Key(context)) {
+            open(); await model?.prepare(context)
+            if model?.map != nil { ready?() }
+        }
         .onChange(of: phase) { _, value in model?.update(value) }
         .onChange(of: context.refusals) { _, value in model?.refused(value) }
         .onDisappear { model?.letAllGo() }

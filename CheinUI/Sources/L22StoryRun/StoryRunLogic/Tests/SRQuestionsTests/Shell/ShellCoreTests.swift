@@ -104,7 +104,11 @@ final class QuestionShellCoreTests: XCTestCase {
 
             let end: QZVerdict = .init(kind == .story ? .ended : .right)
             let got = again.receive(.verdict(end), for: "a-\(kind)", now: 9)
-            XCTAssertTrue(got.contains(.erase(requestID: "a-\(kind)"))); XCTAssertEqual(again.stage, .reading, "没有东西可演，直接看回应")
+            XCTAssertTrue(got.contains(.erase(requestID: "a-\(kind)"))); if QZShell.putsBack(kind) {
+                XCTAssertTrue(got.contains(.watchSettle), "选择题自己摆回去了，照样演完"); XCTAssertEqual(again.stage, .live)
+                _ = again.handle(.settled, now: 10, id: "")
+            }
+            XCTAssertEqual(again.stage, .reading, "没有东西可演，直接看回应")
             box.remove(scope: "局1", questionID: question.id, requestID: "别的"); XCTAssertNotNil(box.load(scope: "局1", questionID: question.id), "只删这一次的")
             box.remove(scope: "局1", questionID: question.id, requestID: "a-\(kind)"); XCTAssertNil(box.load(scope: "局1", questionID: question.id))
         }
