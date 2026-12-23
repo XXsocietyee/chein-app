@@ -1,0 +1,197 @@
+import Foundation
+
+/// 骰子身上的灯。每一盏有目标值和快慢，改目标，它自己走过去。时间从外面传进来。
+struct SRDieBody: Sendable {
+    /// 肚子里、朝人那面、棱缝、那面的底、别的面暗下去、发白的金、金面、灰掉、翻盘的金。
+    enum Lamp: Int, CaseIterable, Sendable { case heat, lit, seam, fill, dim, gold, gild, ash, lucky }
+    private struct Step: Sendable { var wait: Double, wants: [(Lamp, Double, Double)], tint: String?, kick: Double }
+
+    let skin: SRDieSkin
+    private var value = [Double](repeating: 0, count: 9), goal = [Double](repeating: 0, count: 9)
+    private var rate: [Double] = [6, 9, 9, 4, 5, 5, 5, 16, 9]
+    private var steps: [Step] = [], kicked = 0.0
+    private(set) var clock: Double
+    /// 朝人的那一面是几号。
+    private(set) var face = 20
+
+    // 输赢的颜色从数字往外漫。
+    private var glow: SIMD3<Double>, result: SIMD3<Double>, front = -0.4, frontSpeed = 0.0
+
+    // 幸运
+    private(set) var luck = 0
+    private var warmth = 0.0, burn = 0.0, luckFrom = 0.0, luckAge = 0.0, luckTime = 0.0, burning = false
+
+    // 面上换字
+    private(set) var text: String?
+    private(set) var oldText: String?
+    private var morph = 1.0, morphTime = 0.0
+
+    // 颜色先换成数，每一帧不再拆字符串。
+    private let base: SIMD3<Double>, ink: SIMD3<Double>, edge: SIMD3<Double>, gold: SIMD3<Double>, shade: SIMD3<Double>, warms: [SIMD3<Double>], cool: Double
+
+    init(skin: SRDieSkin, clock: Double = 0) {
+        self.skin = skin
+        self.clock = clock
+        base = SRDieSkin.rgb(skin.base); ink = SRDieSkin.rgb(skin.ink); edge = SRDieSkin.rgb(skin.edge)
+        gold = SRDieSkin.rgb(skin.gold); shade = SRDieSkin.rgb(skin.shade); warms = skin.luck.map(SRDieSkin.rgb)
+        glow = SRDieSkin.rgb(skin.glow); result = glow
+        // 原来就偏黄的数字让一让，把暖色留给幸运。
+        cool = SRDieMath.clamp((ink.x - ink.z) * 1.6, 0, 1) * 0.85
+        value[Lamp.gild.rawValue] = 1; goal[Lamp.gild.rawValue] = 1
+    }
+
+    subscript(_ l: Lamp) -> Double { value[l.rawValue] }
+
+    mutating func want(_ l: Lamp, _ v: Double, _ r: Double? = nil) { goal[l.rawValue] = v; if let r { rate[l.rawValue] = r } }
+    private mutating func want(_ all: [(Lamp, Double, Double)]) { for (l, v, r) in all { want(l, v, r) } }
+    mutating func kick(_ v: Double) { kicked = min(1, max(kicked, v)) }
+
+    mutating func turn(to number: Int) { face = min(20, max(1, number)) }
+
+    /// 停稳以后亮起来：先棱缝，再数字，再整面。
+    mutating func settle(quick: Bool) {
+        steps = []
+        want(.ash, 0, 16)
+        if quick { want([(.seam, 0.55, 30), (.lit, 1, 30), (.fill, 0.7, 30), (.dim, 0.8, 30), (.heat, 0.3, 30)]); return }
+        want([(.heat, 0.22, 5), (.seam, 1, 8), (.dim, 0.85, 5)])
+        steps = [Step(wait: 0.15, wants: [(.lit, 1, 7)], tint: nil, kick: 0), Step(wait: 0.43, wants: [(.fill, 0.8, 5)], tint: nil, kick: 0),
+                 Step(wait: 0.62, wants: [(.seam, 0.55, 3), (.heat, 0.34, 3)], tint: nil, kick: 0)]
+    }
+
+    mutating func darken() {
+        steps = []
+        want([(.ash, 0, 16), (.lucky, 0, 7), (.gild, 1, 5), (.gold, 0, 5), (.seam, 0, 7), (.lit, 0, 7), (.fill, 0, 6), (.dim, 0, 5), (.heat, 0, 4)])
+        tint(nil, 0)
+        text = nil; oldText = nil; morph = 1
+    }
+
+    mutating func light(_ outcome: DGDieLight, quick: Bool) {
+        steps = []
+        switch outcome {
+        case .none:
+            want([(.ash, 0, 16), (.lucky, 0, 8), (.gild, 1, 7), (.gold, 0, 5)])
+            tint(nil, 0)
+        case .lucky:
+            // 翻盘那一刻：先灰一下（不超过 150 毫秒），金和地上的光一起亮。
+            let up: [(Lamp, Double, Double)] = [(.ash, 0, 18), (.gold, 1, 14), (.lucky, 1, 12), (.gild, 1, 12), (.lit, 1, 14), (.fill, 1, 12), (.heat, 0.5, 12), (.seam, 0.85, 12)]
+            let calm = Step(wait: quick ? 0.9 : 1.02, wants: [(.heat, 0.32, 2), (.seam, 0.6, 2)], tint: nil, kick: 0)
+            if quick { want(up); tint(skin.luckGlow, 0.34); kick(1); steps = [calm]; return }
+            want([(.ash, 0.9, 26), (.lit, 0.5, 20), (.fill, 0, 24), (.heat, 0, 24), (.seam, 0, 24)])
+            steps = [Step(wait: 0.12, wants: up, tint: skin.luckGlow, kick: 1), calm]
+        case .passed, .failed, .critical:
+            let good = outcome != .failed, crit = outcome == .critical
+            want([(.ash, 0, 16), (.lucky, 0, 8), (.gild, crit ? 1 : 0.1, 7), (.lit, 1, 9), (.gold, crit ? 1 : 0, 5),
+                  (.fill, good ? 0.9 : 0.45, 5), (.heat, good ? 0.34 : 0.12, 4), (.seam, good ? 0.7 : 0.28, 4)])
+            tint(crit ? skin.critical : good ? skin.passed : skin.failed, good ? 0.56 : 0.9)
+            kick(good ? 1 : 0.35)
+        }
+    }
+
+    private mutating func tint(_ hex: String?, _ time: Double) {
+        guard let hex else { glow = SRDieSkin.rgb(skin.glow); result = glow; front = -0.4; frontSpeed = 0; return }
+        if front > 1.9 { glow = result }
+        result = SRDieSkin.rgb(hex)
+        front = -0.1
+        frontSpeed = 2.6 / max(0.05, time)
+    }
+
+    /// 幸运变成 n 颗，一颗一颗亮；burn 是一次烧光。
+    mutating func setLuck(_ n: Int, duration: Double, burn fire: Bool) {
+        let to = min(5, max(0, n))
+        if luckTime > 0 { warmth = Double(luck); luckTime = 0; burn = 0 }
+        luckFrom = warmth
+        luck = to
+        if duration <= 0 || warmth == Double(to) { warmth = Double(to); return }
+        luckAge = 0
+        luckTime = max(0.08, duration)
+        burning = fire && Double(to) < warmth
+        if burning { kicked = 1 }
+    }
+
+    /// 旧的字边沿先烧化，再长成新的。
+    mutating func setText(_ new: String?, duration: Double) {
+        if new == text { return }
+        oldText = text ?? String(face)
+        text = new
+        morph = duration <= 0 ? 1 : 0
+        morphTime = max(0.05, duration)
+        if new == nil && duration <= 0 { oldText = nil }
+        kick(0.7)
+    }
+
+    /// 减弱动态、快进：所有灯直接到位。
+    mutating func finish() {
+        for s in steps { want(s.wants); if let c = s.tint { tint(c, 0.05) } }
+        steps = []; kicked = 0
+        for i in value.indices { value[i] = goal[i] }
+        if frontSpeed > 0 { front = 2.6; frontSpeed = 0 }
+        warmth = Double(luck); luckTime = 0; burn = 0; morph = 1
+    }
+
+    /// 还有哪盏灯没走到。
+    var moving: Bool {
+        if !steps.isEmpty || kicked > 0.01 || luckTime > 0 || morph < 1 || frontSpeed > 0 { return true }
+        for i in value.indices where abs(value[i] - goal[i]) > 0.004 { return true }
+        return false
+    }
+
+    mutating func tick(_ dt: Double) {
+        clock += dt
+        var i = 0
+        while i < steps.count {
+            steps[i].wait -= dt
+            if steps[i].wait <= 0 {
+                let s = steps.remove(at: i)
+                want(s.wants)
+                if let c = s.tint { tint(c, 0.34) }
+                if s.kick > 0 { kick(s.kick) }
+            } else { i += 1 }
+        }
+        kicked *= exp(-dt * 5.5)
+        for i in value.indices {
+            let extra = i == Lamp.heat.rawValue ? kicked * 0.55 : i == Lamp.seam.rawValue ? kicked * 0.35 : i == Lamp.fill.rawValue ? kicked * 0.5 : 0
+            value[i] += (goal[i] + extra - value[i]) * (1 - exp(-dt * rate[i]))
+        }
+        if luckTime > 0 {
+            luckAge += dt
+            let u = min(1, luckAge / luckTime)
+            if burning { burn = u } else { warmth = luckFrom + (Double(luck) - luckFrom) * u }
+            if u >= 1 { luckTime = 0; burn = 0; warmth = Double(luck) }
+        }
+        if morph < 1 { morph = min(1, morph + dt / morphTime); if morph >= 1 && text == nil { oldText = nil } }
+        if frontSpeed > 0 { front += dt * frontSpeed; if front > 2.5 { frontSpeed = 0 } }
+    }
+
+    /// 交给着色器的那一包。slot：把一个字换成贴图里第几格，负数是没有。
+    func uniform(position p: DGVec3, rotation q: SRQuat, scale s: Double, camera: DGCamera, slot: (String) -> Int) -> SRDieUniform {
+        typealias M = SRDieMath
+        func f4(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> SIMD4<Float> { SIMD4(Float(a), Float(b), Float(c), Float(d)) }
+        func f4(_ v: SIMD3<Double>, _ d: Double) -> SIMD4<Float> { f4(v.x, v.y, v.z, d) }
+        let eye = DGVec3(camera.pan, DGCamera.eye, -camera.push), k = max(0.01, s)
+        let look = M.scale(q.inverse.rotate(M.sub(eye, p)), 1 / k), n = SRDieGeometry.byNumber[face].normal
+        // 颜色一颗比一颗暖，刻线一颗比一颗长，第五颗才变金。
+        let i = min(5, Int(warmth)), u = warmth - Double(i), a = warms[min(4, max(0, i - 1))], b = warms[min(4, i)]
+        let warm = a + (b - a) * (i > 0 ? u : 0), carve = Self.carve[i] + (Self.carve[min(5, i + 1)] - Self.carve[i]) * u, au = M.ease((warmth - 4.25) / 0.75)
+        var floor = glow + (gold - glow) * (au * self[.gild] * (1 - burn) * 0.8)
+        floor += (result - floor) * M.clamp(front - 0.5, 0, 1)
+        let shine = M.clamp(self[.heat] * 0.35 + self[.lit] * 0.32 + self[.seam] * 0.2 + self[.fill] * 0.25, 0, 1.3)
+        let new = text ?? String(face), swapping = oldText != nil && morph < 1
+        let slotB = text == nil && !swapping ? -1 : slot(new), slotA = swapping ? slot(oldText ?? new) : slotB
+        return SRDieUniform(place: f4(p.x, p.y, p.z, s), turn: f4(q.x, q.y, q.z, q.w), lens: f4(camera.focal, camera.width, camera.height, camera.horizon),
+                            eye: f4(eye.x, eye.y, eye.z, clock), look: f4(look.x, look.y, look.z, Double(face)), front: f4(n.x, n.y, n.z, Double(skin.kind)),
+                            base: f4(base, skin.dim), ink: f4(ink, self[.heat]), edge: f4(edge, self[.lit]), glow: f4(glow, self[.seam]), result: f4(result, self[.fill]),
+                            warm: f4(warm, front), gold: f4(gold, self[.dim]), lamps: f4(self[.gold], self[.gild], self[.ash], self[.lucky]),
+                            luck: f4(warmth, carve, au, burn), text: f4(M.clamp(warmth, 0, 1) * cool, M.ease(morph), Double(slotA), Double(slotB)),
+                            shade: f4(shade, skin.shadeStrength), floor: f4(floor, shine),
+                            ground: f4(max(0, p.y - SRDieGeometry.inner * k) / k, skin.floorLift, 0, 0))
+    }
+
+    private static let carve = [0, 0.22, 0.42, 0.62, 0.82, 1.1]
+}
+
+/// 和着色器里的 U 一格对一格。全用四个一组，两边的对齐才不会错。
+struct SRDieUniform: Sendable {
+    var place: SIMD4<Float>, turn: SIMD4<Float>, lens: SIMD4<Float>, eye: SIMD4<Float>, look: SIMD4<Float>, front: SIMD4<Float>
+    var base: SIMD4<Float>, ink: SIMD4<Float>, edge: SIMD4<Float>, glow: SIMD4<Float>, result: SIMD4<Float>, warm: SIMD4<Float>, gold: SIMD4<Float>
+    var lamps: SIMD4<Float>, luck: SIMD4<Float>, text: SIMD4<Float>, shade: SIMD4<Float>, floor: SIMD4<Float>, ground: SIMD4<Float>
+}
