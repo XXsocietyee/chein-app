@@ -26,6 +26,7 @@ public struct StoryBarView: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
+    @Environment(\.storyBagLanded) private var landed
     @State private var asking = false
     @State private var left = false
 
@@ -80,12 +81,11 @@ public struct StoryBarView: View {
     private var menu: some View {
         ViewThatFits(in: .horizontal) {
             if !title.isEmpty {
-                menuButton {
+                menuButton(plain: true) {
                     HStack(spacing: 4) {
-                        Text(title).font(.system(size: layout.titleSize, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                        Text(title).font(.system(size: layout.titleSize, weight: .bold)).lineLimit(1).truncationMode(.tail)
                         Image(systemName: "chevron.down").font(.system(size: layout.titleSize * 0.7, weight: .bold)).foregroundStyle(skin.inkSoft)
                     }
-                    .padding(.horizontal, 14)
                 }
                 .frame(minWidth: StoryBarLayout.titleLeast, idealWidth: StoryBarLayout.titleLeast, maxWidth: .infinity, alignment: .leading)
             }
@@ -93,7 +93,8 @@ public struct StoryBarView: View {
         }
     }
 
-    private func menuButton<Label: View>(@ViewBuilder _ label: () -> Label) -> some View {
+    /// `plain`：网页的标题就是一行字，后面不垫东西。
+    private func menuButton<Label: View>(plain: Bool = false, @ViewBuilder _ label: () -> Label) -> some View {
         let face = label()
         return Button {
             onEvent(.feel(Self.tap))
@@ -102,7 +103,7 @@ public struct StoryBarView: View {
             face
                 .foregroundStyle(skin.ink)
                 .frame(minWidth: StoryBarLayout.hit, minHeight: StoryBarLayout.hit)
-                .modifier(StoryBarGlass(shape: Capsule(), touch: true))
+                .background { if !plain { Color.clear.modifier(StoryBarGlass(shape: Capsule(), touch: true)) } }
                 .contentShape(Capsule())
         }
         .buttonStyle(StoryBarPress())
@@ -111,6 +112,8 @@ public struct StoryBarView: View {
         .accessibilityShowsLargeContentViewer { SwiftUI.Label(title.isEmpty ? menuName : title, systemImage: "ellipsis") }
         #endif
         .accessibilityIdentifier("story.bar.menu")
+        .background { GeometryReader { Color.clear.preference(key: StoryBagSpotKey.self, value: $0.frame(in: .global)) } }
+        .storyBagBump(landed)
     }
 
     private var menuName: String { CheinCopy(zh: "菜单", en: "Menu").text(lang) }

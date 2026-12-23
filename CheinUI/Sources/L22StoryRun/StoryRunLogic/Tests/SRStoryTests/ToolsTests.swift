@@ -128,4 +128,17 @@ final class ToolsTests: XCTestCase {
         k.finish(late, one); XCTAssertEqual(k.phase, .loading); XCTAssertNil(k.read)
         k.finish(next, one); XCTAssertEqual(k.phase, .failed, "回来的是别人的那份"); XCTAssertNil(k.read)
     }
+
+    /// 同一站两件都有：点哪件就是哪件，编号不重，提示也各提示一次。
+    func testAskedItemIsToldApart() {
+        var gift = item(1), asked = item(1); asked.from = "ask"; asked.name = "半张船票"; asked.stat = nil; gift.name = "桂花糕"
+        let view = StoryBagView(read([], run: dice(items: [gift, asked])))
+        let things = view.slots.compactMap { if case .thing(let t) = $0 { t } else { nil } }
+        XCTAssertEqual(things.map(\.source), [.run(stop: 1), .run(stop: 1, asked: true)])
+        XCTAssertEqual(Set(things.map(\.id)).count, 2)
+        XCTAssertEqual(StoryToolsAct.drop(things[1].source).run, .item(stop: 1, .drop, asked: true))
+        XCTAssertEqual(StoryToolsAct.drop(things[0].source).run, .item(stop: 1, .drop))
+        var gains = StoryItemGains(); gains.take(read([], run: dice(items: [gift]))); gains.take(read([], run: dice(items: [gift, asked])))
+        XCTAssertEqual(gains.queue.map(\.name), ["半张船票"])
+    }
 }

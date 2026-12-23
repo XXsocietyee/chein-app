@@ -43,8 +43,8 @@ function handoff(r, bonuses, need, kind, reduced) {
   const order = bonuses.map((b, i) => [b, i]).sort((a, b) => RANK[a[0].k] - RANK[b[0].k] || a[1] - b[1]).map(a => a[0]), pause = s => reduced ? min(s, .12) : s, flying = s => reduced ? 0 : s;
   if (r.lucky) return (reduced ? pause(.13) : 0) + pause(.75) + pause(.28);
   const sure = r.natural >= need, gap = r.total - need, near = !sure && abs(gap) < 3, hold = pause(.18 + .12 * (kind === 'first' ? 0 : sure ? .2 : tense(r, need)));
-  if (r.critical) return hold + pause(.08);
   const pour = sure ? .15 : near || gap >= 0 ? .32 : .22, wing = flying(sure ? .22 : near || gap >= 0 ? .25 : .23), ending = pause(!sure && gap < 0 && near && kind !== 'first' ? .16 : kind === 'first' ? 0 : .06);
+  if (r.critical) return hold + (order.length ? pause(.08) : ending);
   if (!order.length) return hold + ending;
   let sum = r.natural, li = -1, end = hold; order.forEach((b, i) => { sum += b.n; if (li < 0 && !sure && sum >= need) li = i; });
   const fly = (n, from, span, w) => { for (let k = 0; k < n; k++) end = max(end, from + pause(span * (n < 2 ? 0 : 1 - pow(1 - k / (n - 1), 1.9))) + w); }, first = li < 0 ? order.length : li;

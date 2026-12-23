@@ -7,7 +7,7 @@ import UIKit
 final class SRWinKit: @unchecked Sendable {
     let device: MTLDevice, queue: MTLCommandQueue
     let scene: MTLRenderPipelineState, fan: MTLRenderPipelineState, air: MTLRenderPipelineState
-    let steps: MTLRenderPipelineState, dust: MTLRenderPipelineState, puff: MTLRenderPipelineState
+    let steps: MTLRenderPipelineState, dust: MTLRenderPipelineState, puff: MTLRenderPipelineState, pet: MTLRenderPipelineState
     static let format = MTLPixelFormat.bgra8Unorm
     static let shared: SRWinKit? = SRWinKit()
 
@@ -26,9 +26,9 @@ final class SRWinKit: @unchecked Sendable {
             return try? device.makeRenderPipelineState(descriptor: d)
         }
         guard let scene = pipeline("srWinFull", "srWinScene"), let fan = pipeline("srWinFull", "srWinFan"), let air = pipeline("srWinFull", "srWinAir"),
-              let steps = pipeline("srWinStep", "srWinStepLight"), let dust = pipeline("srWinDust", "srWinDustLight"), let puff = pipeline("srWinPuff", "srWinPuffLight") else { return nil }
+              let steps = pipeline("srWinStep", "srWinStepLight"), let dust = pipeline("srWinDust", "srWinDustLight"), let puff = pipeline("srWinPuff", "srWinPuffLight"), let pet = pipeline("srWinPet", "srWinPetLight") else { return nil }
         self.device = device; self.queue = queue
-        self.scene = scene; self.fan = fan; self.air = air; self.steps = steps; self.dust = dust; self.puff = puff
+        self.scene = scene; self.fan = fan; self.air = air; self.steps = steps; self.dust = dust; self.puff = puff; self.pet = pet
     }
 
     /// 尘 900 粒往四面八方，雪 620 粒贴着地往外掀；纸和城市没有。
@@ -91,15 +91,18 @@ final class SRWinSurface: MTKView {
         // 显卡还没腾出手就跳过这一帧，不在主线程等。
         guard bounds.width > 1, bounds.height > 1, gate.wait(timeout: .now()) == .success else { return }
         guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
-              let buffer = kit.queue.makeCommandBuffer(), let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { gate.signal(); return }
-        if let stage, let light = stage.light {
+              let buffer = kit.queue.makeCommandBuffer() else { gate.signal(); return }
+        let picture = stage?.light == nil ? nil : stage?.petTexture(kit.device, buffer)
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { gate.signal(); return }
+        if let stage, let light = stage.light, let picture {
+            encoder.setFragmentTexture(picture, index: 0)
             stage.fill(pixelsPerPoint: Double(drawableSize.width / bounds.width))
             stage.slots.withUnsafeBytes { bytes in
                 guard let base = bytes.baseAddress else { return }
                 encoder.setVertexBytes(base, length: bytes.count, index: 0)
                 encoder.setFragmentBytes(base, length: bytes.count, index: 0)
             }
-            if part == .back { back(encoder, stage, light) } else { front(encoder, light) }
+            if part == .back { back(encoder, stage, light) } else { front(encoder, stage, light) }
         }
         encoder.endEncoding()
         buffer.present(drawable)
@@ -122,7 +125,11 @@ final class SRWinSurface: MTKView {
         }
     }
 
-    private func front(_ encoder: MTLRenderCommandEncoder, _ light: SRWinLight) {
+    private func front(_ encoder: MTLRenderCommandEncoder, _ stage: SRWinStage, _ light: SRWinLight) {
+        if stage.paintsPet(light) {
+            encoder.setRenderPipelineState(kit.pet)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
         if (0...0.6).contains(light.rivalPuff) || (0...0.6).contains(light.petPuff) {
             encoder.setRenderPipelineState(kit.puff)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 4)

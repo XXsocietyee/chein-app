@@ -26,10 +26,19 @@ public struct StoryCardView: View {
         self.extras = extras; self.onAgain = onAgain; self.onRecord = onRecord; self.titleSpace = titleSpace; self.onEvent = onEvent
     }
 
+    /// 主机没给宠物的图，就用公用的那张静止图；没下来之前卡上写它的名字。
+    @State private var stills = PetStills.shared
+    private var dressed: StoryCardExtras {
+        var all = extras
+        if all.petPicture == nil { all.petPicture = stills.images[PetSheet.still(pet, .stage)].map { Image(decorative: $0, scale: 1) } }
+        return all
+    }
+
     public var body: some View {
         StoryCardPage(title: title, endingName: StoryCardWords.endingName(ending.name), hero: StoryCardWords.hero(said: said, ending: ending),
                       side: sideSaid.flatMap { StoryCardWords.clean($0.text).isEmpty ? nil : $0 }, rolls: Array(rolls.prefix(3)),
-                      pet: pet, extras: extras, onAgain: onAgain, onRecord: onRecord, titleSpace: titleSpace, onEvent: onEvent)
+                      pet: pet, extras: dressed, onAgain: onAgain, onRecord: onRecord, titleSpace: titleSpace, onEvent: onEvent)
+            .task(id: pet) { if extras.petPicture == nil { await stills.load(PetSheet.still(pet, .stage)) } }
             // 一屏放下又不滚动，页面上的字最大到辅助功能第一档；卡上的字由旁白念。
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)  // 验收放行 S10：一屏放下又不滚动，卡上的字由旁白念
     }
@@ -206,7 +215,6 @@ enum StoryCardPicture {
 
     @MainActor
     static func make(_ card: StoryCardFront, title: String, skin: StorySkin, lang: CheinLang) -> State {
-        #if os(iOS)
         // ImageRenderer 不继承环境：皮肤、语言、字号都在这里给定。
         let renderer = ImageRenderer(content: card
             .background(skin.ground)
@@ -216,10 +224,11 @@ enum StoryCardPicture {
             .environment(\.colorScheme, skin.isLight ? .light : .dark))
         renderer.scale = pixelWidth / StoryCardLayout.cardWidth
         renderer.isOpaque = true
+        #if os(iOS)
         guard let png = renderer.uiImage?.pngData(), let clean = UIImage(data: png) else { return .failed }
         return .ready(Image(uiImage: clean))
         #else
-        return .failed
+        return renderer.cgImage.map { .ready(Image(decorative: $0, scale: 1)) } ?? .failed
         #endif
     }
 }

@@ -92,6 +92,8 @@ public struct RunJudge: Codable, Equatable, Sendable {
     public var bad: [JSONValue]
     /// 连线 `{pairs}`，分类 `{placement}`，排序 `{order}`，选字 `{text}`。
     public var done: JSONValue
+    /// 排序填了大词、这一次又排错了才有：`{text, at}`，`at` 只写每一截头一条该在第几（从 0 数），后面的顺着往下数。
+    public var peek: JSONValue?
     public init(stop: Int, kind: QuestionKind, seq: Int, result: Result, bad: [JSONValue], done: JSONValue) { self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done }
 
     public var badIds: [String] { bad.compactMap { if case .string(let v) = $0 { v } else { nil } } }
@@ -112,8 +114,8 @@ public struct RunLeg: Codable, Equatable, Sendable {
     public var part: String?, play: String?, count: Int?, item: String?, cover: String?, dc: Int?
     public var ask: Ask?
     public var paper: String?
-    /// 这一站的小游戏赢了有没有奖励。掷骰子的那两种没有。
-    public var rewards: Bool { play != nil && play != "dice" && play != "d20" }
+    /// 这一站的小游戏赢了有没有奖励：有得玩就有，每站一次。
+    public var rewards: Bool { play != nil }
 }
 
 /// 没配过宠物模式的主题没有 `leg` 这个字段，配过但这一站没有是 null，意思不一样，要分开。

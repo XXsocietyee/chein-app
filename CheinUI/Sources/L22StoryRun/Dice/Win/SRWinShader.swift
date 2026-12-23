@@ -9,8 +9,11 @@ import Foundation
 ///  7 亮处的颜色、spread ｜ 8 本色、_ ｜ 9 宠物那颗的光、core ｜ 10 你那颗在屏幕上 x y、veil、rim
 /// 11 fanTime fanSpin push pan ｜ 12 horizon 一点几个像素 focal bleed ｜ 13 head back missingFrom ember ｜ 14 steps bright 一共几格 一格多大
 /// 15 few dust 眼高 melt ｜ 16 对面那一撮、宠物脚下那一撮过了几秒、_ _ ｜ 17 扬起来的颜色 ｜ 18 雪粒的颜色
+/// 19 宠物一格图多宽、多高，身高，离地 ｜ 20 横竖压扁多少、歪多少、翻没翻（±1）｜ 21 脚在屏幕上 x y、一个单位几个点、身上整体暗了多少
+/// 22 往你那颗去的方向 x y、照到多少、自己那颗映着多少 ｜ 23 宠物那颗此刻在屏幕上 x y 半径、脚在一格图的几成高
+/// 贴图 0 是宠物此刻的那一格图。
 enum SRWinShader {
-    static let slots = 19
+    static let slots = 24
     static let source = """
     #include <metal_stdlib>
     using namespace metal;
@@ -65,22 +68,27 @@ enum SRWinShader {
     }
     static float2 spotOf(float4 at, constant float4 *v) { return at.xy / v[12].y - v[12].w; }
 
-    // 宠物挡光：一个椭圆身子加一个圆头。离光越远影子越糊
-    static float shade(float2 p, constant float4 *v) {
-        float2 A = v[4].xy, B = v[5].xy, P = v[6].xy, w = p - A; float hL = 3.0, rb = 1.4, o = 0.0, tall = max(v[6].z, 0.1);
+    // 离脚横着 dx、离地 up 的那一点在一格图的哪里，v 从下往上。和 SRWinPetPose.at 同一条算式
+    static float2 petAt(float dx, float up, constant float4 *v) {
+        float rest = (up - v[19].w) / max(0.01, v[20].y), high = clamp(rest / max(0.01, v[19].z) + 0.02, 0.0, 1.1);
+        return float2((dx - v[20].z * high * high * v[19].z) / max(0.01, v[19].x * v[20].x) * v[20].w + 0.5, rest / max(0.01, v[19].y) + v[23].w);
+    }
+    constexpr sampler petSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
+
+    // 宠物挡光：影子就是它这一格的轮廓，动作、压扁、跳起来都跟着。离它越远越糊
+    static float shade(float2 p, constant float4 *v, texture2d<float> pet) {
+        float2 A = v[4].xy, B = v[5].xy, P = v[6].xy, w = p - A; float hL = 3.0, rb = 1.4, o = 0.0;
         float s = abs(w.y) < 0.001 ? 0.0 : (P.y - A.y) / w.y;
-        if (v[6].w > 0.5 && s > 0.0 && s < 1.0) {
-            float2 q = float2(A.x + w.x * s - P.x, hL * (1.0 - s)) / tall; float soft = 0.06 + 0.4 * (1.0 - s);
-            float body = length((q - float2(0.0, 0.33)) / float2(0.25, 0.36)), head = length((q - float2(0.0, 0.72)) / 0.27);
-            o = (1.0 - S(1.0 - soft, 1.0 + soft, min(body, head))) * S(1.0, 0.96, s) * exp(-(1.0 - s) * max(length(w), 1.0) * 0.022);
-        }
+        float2 u = petAt(A.x + w.x * s - P.x, hL * (1.0 - s), v); float seen = pet.sample(petSampler, float2(u.x, 1.0 - u.y), level(1.0 + 4.0 * (1.0 - s))).a;
+        if (v[6].w > 0.5 && s > 0.0 && s < 1.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0)
+            o = seen * S(0.0, 0.1, u.x) * S(1.0, 0.9, u.x) * S(1.0, 0.96, s) * exp(-(1.0 - s) * max(length(w), 1.0) * 0.022);
         float l = dot(w, w), z = clamp(dot(B - A, w) / max(l, 0.01), 0.0, 1.0);
         if (z > 0.0 && z < 0.995 && hL * (1.0 - z) < rb * 2.0) o = max(o, 1.0 - S(rb * 0.6, rb * 1.1, length(A + w * z - B)));
         return o;
     }
 
     // 地：暗下去、亮起来、宠物被照出来的影子、缝里的金
-    static float4 ground(float2 px, constant float4 *v) {
+    static float4 ground(float2 px, constant float4 *v, texture2d<float> pet) {
         float below = px.y - v[12].x;
         if (below <= 0.5) return float4(0.0);
         int look = int(v[3].x + 0.5); float t = v[0].w, lit = v[1].y, gain = v[1].w, dim = v[0].x, au = v[2].x, aR = v[2].y, aP = v[2].z;
@@ -90,7 +98,7 @@ enum SRWinShader {
         float r = floor(p.y / 3.0); float2 br = float2(p.x / 4.5 + M(r, 2.0) * 0.5, p.y / 3.0), ce = float2(floor(br.x), r), cc = float2((ce.x + 0.5 - M(r, 2.0) * 0.5) * 4.5, (r + 0.5) * 3.0);
         float2 f = frontAt(q, d, ce, distance(cc, v[4].xy), v);
         float cd = length(float3(x, v[15].z, z)), near = 1.0 - S(26.0, 72.0, cd), on = f.x * lit;
-        float fall = 1.0 / (1.0 + d * d * (look == 0 ? 0.011 : look == 2 ? 0.003 : 0.0016)), sh = shade(p, v) * 0.8 * near, gr = 1.0;
+        float fall = 1.0 / (1.0 + d * d * (look == 0 ? 0.011 : look == 2 ? 0.003 : 0.0016)), sh = shade(p, v, pet) * 0.8 * near, gr = 1.0;
         if (look == 2) gr = 0.8 + 0.45 * N(p * 1.7);
         if (look == 3) { float2 e = abs(fract(br) - 0.5); gr = (0.7 + 0.5 * H(ce)) * (1.0 - 0.75 * S(0.455, 0.49, max(e.x * 0.985, e.y))) * (0.75 + 0.5 * N(float2(p.x * 3.0, p.y * 0.35))); }
         float a0 = v[0].y * exp(-d * d / 26.0), db = distance(p, v[5].xy), b0 = v[0].z * exp(-db * db / 30.0);
@@ -140,9 +148,9 @@ enum SRWinShader {
     }
     static float4 above(float4 top, float4 under) { return float4(top.rgb + under.rgb * (1.0 - top.a), top.a + under.a * (1.0 - top.a)); }
 
-    fragment float4 srWinScene(WinOut in [[stage_in]], constant float4 *v [[buffer(0)]]) {
+    fragment float4 srWinScene(WinOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> pet [[texture(0)]]) {
         float2 px = spotOf(in.position, v);
-        return above(ground(px, v), sky(px, v));
+        return above(ground(px, v, pet), sky(px, v));
     }
 
     // 掷出 20：二十个面，一面一片光，从骰子里推出去。不做放射线
@@ -177,6 +185,25 @@ enum SRWinShader {
     static float2 seen(float x, float y, float depth, constant float4 *v) {
         float k = v[12].z / max(depth, 0.5); return float2(v[3].z * 0.5 + (x - v[11].w) * k, v[12].x + (v[15].z - y) * k);
     }
+
+    // 宠物身上：朝着你那颗的一边亮、有一道边光，脚边映着自己那颗。它那一层已经整个暗过一遍，这里只补上每一点差多少；骰子挡着的地方不画
+    struct PetOut { float4 position [[position]]; };
+    vertex PetOut srWinPet(uint id [[vertex_id]], constant float4 *v [[buffer(0)]]) {
+        float k = v[21].z, wide = (v[19].x * 0.5 * max(v[20].x, 1.0) + abs(v[20].z) * v[19].z * 1.3) * k, up = (v[19].w + v[19].y * v[20].y) * k;
+        PetOut o; o.position = toClip(float2(v[21].x + ((id & 1) == 0 ? -wide : wide), v[21].y + (id < 2 ? -up : 0.14 * v[19].y * k)), v); return o;
+    }
+    static float4 petLight(float2 px, constant float4 *v, texture2d<float> pet) {
+        float2 u = petAt((px.x - v[21].x) / v[21].z, (v[21].y - px.y) / v[21].z, v), dir = float2(v[22].x * v[20].w, v[22].y);
+        float4 c = pet.sample(petSampler, float2(u.x, 1.0 - u.y), level(0.0)); float2 e2 = u + dir * 0.022; float next = pet.sample(petSampler, float2(e2.x, 1.0 - e2.y), level(0.0)).a;
+        if (c.a < 0.12 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return float4(0.0);
+        float3 own = c.rgb / c.a, cA = v[7].rgb, cB = v[9].rgb; float on = v[22].z, hers = v[22].w;
+        float g = clamp(0.55 + dot(u - 0.5, dir) * 0.9, 0.0, 1.25), h = clamp(1.1 - length(u - float2(0.5 + dir.x * 0.42, 0.08)) * 1.5, 0.0, 1.0), k = clamp(on * g + hers * h, 0.0, 1.0);
+        float want = 1.0 - v[0].x * (1.0 - k), now = max(0.02, 1.0 - v[21].w);
+        float3 add = own * (cA * on * g * 0.5 + cB * hers * h * 0.5 + max(0.0, want - now)) + mix(cA, v[8].rgb, 0.4) * max(c.a - next, 0.0) * on * 0.75;
+        float open = S(v[4].w * 0.92, v[4].w, distance(px, v[10].xy)) * S(v[23].z * 0.92, v[23].z, distance(px, v[23].xy));
+        return float4(add, max(0.0, 1.0 - want / now)) * c.a * open;
+    }
+    fragment float4 srWinPetLight(PetOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> pet [[texture(0)]]) { return petLight(spotOf(in.position, v), v, pet); }
 
     // 一格一格，平躺在地上。cells：x、多远、第几格
     struct StepOut { float4 position [[position]]; float2 u; float n [[flat]]; };

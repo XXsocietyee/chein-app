@@ -30,6 +30,10 @@ let package = Package(
         .library(name: "L19Games", targets: ["L19Games"]),
         .library(name: "L20Play", targets: ["L20Play"]),
         .library(name: "L21Collect", targets: ["L21Collect"]),
+        .library(name: "L22StoryRun", targets: ["L22StoryRun"]),
+    ],
+    dependencies: [
+        .package(path: "Sources/L22StoryRun/StoryRunLogic"),
     ],
     targets: [
         .target(name: "CheinAssets", path: "Sources/CheinAssets", resources: [.copy("assets")], swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -74,11 +78,22 @@ let package = Package(
         .testTarget(name: "L17TopicsTests", dependencies: ["L17Topics"], path: "Tests/L17TopicsTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L18Publish", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L18Publish", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L18PublishTests", dependencies: ["L18Publish"], path: "Tests/L18PublishTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L19Games", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L19Games", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
-        .testTarget(name: "L19GamesTests", dependencies: ["L19Games"], path: "Tests/L19GamesTests", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L19Games", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets", "L22StoryRun", .product(name: "StoryRunLogic", package: "StoryRunLogic")], path: "Sources/L19Games", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "L19GamesTests", dependencies: ["L19Games", .product(name: "StoryRunLogic", package: "StoryRunLogic")], path: "Tests/L19GamesTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L20Play", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets", "L19Games"], path: "Sources/L20Play", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L20PlayTests", dependencies: ["L20Play"], path: "Tests/L20PlayTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L21Collect", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L21Collect", exclude: ["pages.txt"], resources: [.copy("Stickers")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L21CollectTests", dependencies: ["L21Collect"], path: "Tests/L21CollectTests", swiftSettings: [.swiftLanguageMode(.v5)]),
+        // 掷骰一局和七种题的画面。它不许反过来依赖 L19、L20、CheinApp。着色器一个个列：整个目录列进来会把 .swift 也当成资源。
+        .target(name: "L22StoryRun", dependencies: ["CheinDesign", "CheinAssets", .product(name: "StoryRunLogic", package: "StoryRunLogic")], path: "Sources/L22StoryRun", exclude: ["README.md", "checks", "StoryRunLogic"], resources: [
+            .process("Questions/Choice/Bamboo/QZChoiceBamboo.metal"),
+            .process("Questions/Image/QZImage.metal"),
+            .process("Questions/Match/QZMatch.metal"),
+            .process("Questions/Order/QZOrder.metal"),
+            .process("Questions/Sorting/QZSorting.metal"),
+            .process("Questions/Spell/QZSpell.metal"),
+            .process("Questions/Story/QZStory.metal"),
+            .process("Story/Echo/StoryInk.metal"),
+        ], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

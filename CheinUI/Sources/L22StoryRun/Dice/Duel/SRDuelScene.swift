@@ -9,8 +9,16 @@ import SwiftUI
     var onBeat: ((SRDieBeat) -> Void)? { get set }
     func appear(falling: Bool)
     func hide()
+    /// 拎着摇得多用力，0…1.1。
+    var charge: Double { get }
+    /// 换字，指定用几秒。
+    func setFace(_ text: String?, duration: Double)
 }
 extension SRDieController: SRDuelDie {}
+
+/// 能说好几秒走到的宠物。不会的就按差不多的速度走。
+@MainActor protocol SRDuelPetWalker: DGPetHandle { func walk(to spot: DGGround, seconds: Double) }
+extension SRPetController: SRDuelPetWalker {}
 
 /// 宠物脚边那颗。
 @MainActor protocol SRDuelRival: AnyObject {

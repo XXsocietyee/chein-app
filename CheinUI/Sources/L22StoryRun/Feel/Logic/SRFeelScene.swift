@@ -2,10 +2,22 @@ import Foundation
 
 /// 画上去的一笔。坐标按 390 宽的画面算，外面按屏宽放大。
 struct SRFeelMark: Equatable, Sendable {
-    enum Shape: Equatable, Sendable { case dot(SRFeelPoint, radius: Double), fill([SRFeelPoint]), stroke([SRFeelPoint], width: Double) }
-    /// tint 是心或星自己的颜色，ink 是正文色，back 是纸的背面，tube 是没亮的灯管。
+    enum Shape: Equatable, Sendable { case dot(SRFeelPoint, radius: Double), square(SRFeelPoint, side: Double), fill([SRFeelPoint]), stroke([SRFeelPoint], width: Double) }
+    /// tint 是心或星自己的颜色，ink 是正文色，back 是纸的背面（心和星的背面都是同一种暗红），tube 是没亮的灯管。
     enum Paint: String, Sendable { case tint, ink, back, tube, white, spark }
     var shape: Shape, paint: Paint, alpha: Double, glow = 0.0
+}
+
+/// 网页的 ease-out，cubic-bezier(0, 0, .58, 1)。
+enum SRFeelEase {
+    static func out(_ t: Double) -> Double {
+        if !(t > 0) { return 0 }
+        if t >= 1 { return 1 }
+        var a = 0.0, b = 1.0
+        for _ in 0..<30 { let s = (a + b) / 2; if 1.74 * s * s * (1 - s) + s * s * s < t { a = s } else { b = s } }
+        let s = (a + b) / 2
+        return 3 * s * s * (1 - s) + s * s * s
+    }
 }
 
 /// 掉一颗、只剩一颗、得到一颗、掷出 20。四套主题是四种材料，得到就是失去倒着放。
@@ -36,6 +48,8 @@ struct SRFeelScene: Equatable, Sendable {
         case .critical: return Self.nova
         }
     }
+    /// 什么时候开始碎：先等那一排站好，再飞到中间。没有这一段的是 nil。
+    var breaksAt: Double? { if case .lose = kind, !reduced { return Self.wait + Self.fly }; return nil }
     /// 那一排里的那颗什么时候变：掉是飞起来那一刻空掉，得是落进去那一刻填上。
     var slotChangesAt: Double { if case .lose = kind, !reduced { return Self.wait }; return duration }
 
@@ -108,7 +122,7 @@ struct SRFeelScene: Equatable, Sendable {
             }
             if u > 0, u < 0.5 { for i in 0..<16 {
                 let a = Double(i) * 2.4, v = 60 + Double(i * 11 % 90)
-                out.append(SRFeelMark(shape: .dot(SRFeelPoint(x: o.x + cos(a) * v * u * 2, y: o.y + sin(a) * v * u * 2 + 260 * u * u), radius: 1.2), paint: i % 3 == 0 ? .white : .spark, alpha: 1 - u * 2))
+                out.append(SRFeelMark(shape: .square(SRFeelPoint(x: o.x + cos(a) * v * u * 2 + 1.2, y: o.y + sin(a) * v * u * 2 + 260 * u * u + 1.2), side: 2.4), paint: i % 3 == 0 ? .white : .spark, alpha: 1 - u * 2))
             } }
             return out
         }
@@ -138,8 +152,8 @@ struct SRFeelStrip: Equatable, Sendable {
     private(set) var isLast = false
     /// 变的是第几颗。
     private(set) var slot = 0
-    private var after = 0, changesAt = 0.0, leavesAt: Double?, isOn = false
-    static let fade = 0.32
+    private var after = 0, changesAt = 0.0, leavesAt: Double?, isOn = false, shownAt = 0.0, poppedAt: Double?
+    static let fade = 0.32, enter = 0.2, pop = 0.34
 
     var spoken: String { (stat == .hp ? isGain ? "生命 " : "生命还剩 " : stat == .luck ? "幸运 " : "体力 ") + String(after) }
     private var isGain = false
@@ -152,12 +166,23 @@ struct SRFeelStrip: Equatable, Sendable {
         case .critical: return
         }
         isOn = true; isLast = false
+        shownAt = scene.reduced ? -.infinity : now
+        poppedAt = isGain && !scene.reduced ? now + scene.slotChangesAt : nil
         changesAt = now + scene.slotChangesAt
         leavesAt = stat == .hp && after == 1 ? nil : now + scene.duration + hold
     }
     /// 这道题做完了。
     mutating func finished(now: Double) { if isOn, leavesAt == nil { leavesAt = now + 0.2; isLast = false } }
     mutating func close() { self = SRFeelStrip() }
+
+    /// 刚出来的 0.2 秒：从上面 10 个点落下来，一边变浓。1 是站好了。
+    func entrance(now: Double) -> Double { SRFeelEase.out((now - shownAt) / Self.enter) }
+    /// 落进那一格的时候蹦一下：1.7 倍，缩到 0.9，再回来。
+    func popScale(now: Double) -> Double {
+        guard let poppedAt, now >= poppedAt, now < poppedAt + Self.pop else { return 1 }
+        let t = SRFeelEase.out((now - poppedAt) / Self.pop)
+        return t < 0.6 ? 1.7 - 0.8 * t / 0.6 : 0.9 + 0.1 * (t - 0.6) / 0.4
+    }
 
     /// 现在多浓；0 就不用画。
     mutating func opacity(now: Double) -> Double {

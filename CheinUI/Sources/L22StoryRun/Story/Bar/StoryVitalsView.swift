@@ -3,13 +3,14 @@ import SRCore
 import SRStory
 import SwiftUI
 
-/// 右上角的生命、体力、幸运。变的那一个自己动一下，下面冒出变了多少；只剩一颗心时心一直跳、外框一直是红的。
+/// 右上角的生命、体力、幸运。变的那一个自己动一下，下面冒出变了多少；只剩一颗心时心一直跳；减弱动态时不跳，外框是红的。
 struct StoryVitalsView: View {
     let vitals: RunStats
     let layout: StoryBarLayout
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var flash = StoryVitalsFlash()
 
     private var last: Bool { StoryVitalsTint.lastHeart(vitals) }
@@ -20,8 +21,10 @@ struct StoryVitalsView: View {
         }
         .padding(.horizontal, layout.padding)
         .fixedSize()
-        .frame(minWidth: StoryBarLayout.hit, minHeight: StoryBarLayout.hit)
-        .modifier(StoryBarGlass(shape: Capsule(), edge: last ? Color(StoryVitalsTint.life) : nil))
+        .frame(minHeight: StoryBarLayout.vitalsHeight)
+        .background(skin.ground.opacity(solid ? 1 : 0.62), in: Capsule())
+        .overlay { if last, still { Capsule().strokeBorder(Color(StoryVitalsTint.life), lineWidth: 1.5) } }
+        .frame(minHeight: StoryBarLayout.hit)
         .onChange(of: vitals) { old, new in changed(StoryVitalChange.between(old, new)) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(StoryVitalsSpeech.whole(vitals, english: lang == .en)))
@@ -45,43 +48,47 @@ struct StoryVitalsView: View {
             glyph(vital)
             number(vital, heavy: shown != nil)
         }
-        .padding(.bottom, 4)
-        .overlay(alignment: .bottom) { gauge(vital) }
+        .padding(.leading, StoryBarLayout.cellLead)
+        .padding(.trailing, StoryBarLayout.cellTrail)
+        .frame(minHeight: StoryBarLayout.cellHeight)
+        .background(skin.mute.opacity(0.18), in: Capsule())
+        .overlay(alignment: .bottom) { gauge(vital).padding(.horizontal, 8).padding(.bottom, 3) }
         .fixedSize()
         .animation(still ? nil : CheinMotion.pop, value: vitals)
         .modifier(StoryVitalBump(serial: shown?.serial ?? 0, up: (shown?.change.delta ?? 0) > 0, still: still))
         .opacity(quiet ? 0.4 : 1)
         .overlay(alignment: .bottom) {
-            if let shown { chip(shown.change).offset(y: chipDrop) }
+            if let shown { StoryVitalFloat(change: shown.change, size: layout.fontSize, still: still).id(shown.serial).offset(y: chipDrop) }
         }
         .task(id: shown?.serial) {
             guard let serial = shown?.serial else { return }
             try? await Task.sleep(for: .seconds(StoryVitalsFlash.hold(still: still)))
             guard !Task.isCancelled else { return }
-            withAnimation(still ? nil : .easeOut(duration: 0.3)) { flash.expire(vital, serial: serial) }
+            flash.expire(vital, serial: serial)
         }
     }
 
     /// 数字下面一道细线：还剩几成。
     private func gauge(_ vital: StatKind) -> some View {
         Capsule()
-            .fill(skin.ink.opacity(0.2))
+            .fill(skin.mute.opacity(0.35))
             .overlay(alignment: .leading) {
                 GeometryReader { box in
-                    Capsule().fill(tint(vital) ?? .clear)
+                    Capsule().fill(skin.mute)
                         .frame(width: box.size.width * StoryVitalsTint.share(vital, vitals))
+                        .animation(still ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5), value: vitals)
                 }
             }
             .frame(height: 2)
     }
 
     /// 落在顶栏下沿外面，不盖住数字，也不往灵动岛那边去。
-    private var chipDrop: CGFloat { layout.fontSize + 22 }
+    private var chipDrop: CGFloat { layout.fontSize + 18 }
 
     private func number(_ vital: StatKind, heavy: Bool) -> some View {
         let value = vitals[vital], low = StoryVitalsTint.low(vital, vitals)
         return Text("\(value)")
-            .font(.system(size: layout.fontSize, weight: heavy || low ? .heavy : .semibold, design: .rounded).monospacedDigit())
+            .font(.system(size: layout.fontSize, weight: still && heavy ? .black : .heavy).monospacedDigit())
             .foregroundStyle(low ? Color(StoryVitalsTint.life) : skin.ink)
             .contentTransition(still ? .identity : .numericText(value: Double(value)))
     }
@@ -118,26 +125,30 @@ struct StoryVitalsView: View {
             mark
         }
     }
+}
 
-    /// 「−1」从数字里掉下去，「+1」从下面升上来。
-    private func chip(_ change: StoryVitalChange) -> some View {
-        let up = change.delta > 0
-        return HStack(spacing: 2) {
-            StoryVitalGlyph(vital: change.vital).fill(StoryPaint.dark).frame(width: layout.glyphSize * 0.7, height: layout.glyphSize * 0.7)
-            Text(change.label).font(.system(size: layout.fontSize * 0.9, weight: .heavy, design: .rounded).monospacedDigit()).foregroundStyle(StoryPaint.dark)
+/// 变了多少：绿的「+1」、红的「−1」，往上飘着淡掉。减弱动态时停在那里。
+private struct StoryVitalFloat: View {
+    let change: StoryVitalChange, size: CGFloat, still: Bool
+    @Environment(\.storySkin) private var skin
+    @State private var start = Date.now
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: still)) { frame in
+            let move = StoryVitalMove.float(still ? 0.2 : frame.date.timeIntervalSince(start) / StoryVitalsFlash.hold(still: false))
+            Text(change.label)
+                .font(.system(size: size * 0.87, weight: .heavy).monospacedDigit())  // 验收放行 S10：size 是顶栏按系统字号放大过的
+                .foregroundStyle(Color(change.delta > 0 ? StoryVitalsTint.up : StoryVitalsTint.down))
+                .shadow(color: skin.ground.opacity(0.8), radius: 3)
+                .fixedSize()
+                .offset(y: size * 0.87 * CGFloat(1.5 - move.rise))
+                .opacity(move.opacity)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(Color(up ? StoryVitalsTint.up : StoryVitalsTint.down), in: Capsule())
-        .fixedSize()
-        .transition(still ? .identity : .asymmetric(
-            insertion: .offset(y: up ? 16 : -16).combined(with: .opacity),
-            removal: .offset(y: up ? -14 : 18).combined(with: .opacity)))
         .allowsHitTesting(false)
     }
 }
 
-/// 网页的弹一下：多了先胀到 1.18，少了先缩到 0.86，再弹回来。
+/// 网页的弹一下：多了一下子胀到 1.18，少了缩到 0.86，再晃几下回来。
 private struct StoryVitalBump: ViewModifier {
     let serial: Int, up: Bool, still: Bool
 
@@ -145,12 +156,14 @@ private struct StoryVitalBump: ViewModifier {
         if still {
             content
         } else {
-            content.keyframeAnimator(initialValue: 1.0, trigger: serial) { view, size in
+            // 收起时序号回到 0，也会触发一次：那一次不动。
+            let kick = StoryVitalMove.kick(up: up), from = serial == 0 ? CGSize(width: 1, height: 1) : CGSize(width: kick.x, height: kick.y)
+            content.keyframeAnimator(initialValue: CGSize(width: 1, height: 1), trigger: serial) { view, size in
                 view.scaleEffect(size)
             } keyframes: { _ in
-                // 收起时序号回到 0，也会触发一次：那一次不动。
-                CubicKeyframe(serial == 0 ? 1.0 : (up ? 1.18 : 0.86), duration: 0.1)
-                SpringKeyframe(1.0, duration: 0.5, spring: .bouncy)
+                MoveKeyframe(from)
+                SpringKeyframe(CGSize(width: 1, height: 1), duration: StoryVitalMove.settle,
+                               spring: Spring(mass: 1, stiffness: StoryVitalMove.stiffness, damping: StoryVitalMove.damping))
             }
         }
     }

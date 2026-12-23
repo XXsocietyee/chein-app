@@ -12,7 +12,8 @@ public struct StoryFrontView: View {
     private let canResume: Bool
     private let firstStop: StoryFirstStop?
     private let pet: Pet
-    private let topInset: CGFloat
+    private let topInset: CGFloat?
+    private let greeting: CheinCopy?
     private let onStart: () -> Void, onResume: () -> Void
     private let onGreet: (() -> Void)?
 
@@ -20,22 +21,53 @@ public struct StoryFrontView: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var typeScale: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .subheadline) private var textScale: CGFloat = 1
     @State private var touched = 0
+    @State private var entered = false
+    @State private var greeted = false
 
-    /// `firstStop`、`onGreet` 不给就不画那一行、那个按钮。`topInset` 是安全区以下留给返回按钮的高。
+    /// `firstStop` 不给就不画那一行；`onGreet`、`greeting` 都不给就没有「先听宠物说两句」。
+    /// 给了 `greeting`（宠物要说的话，`{pet}` 换成它的名字），那张卡由这里自己弹；没给就只回调 `onGreet`。
+    /// `topInset` 是安全区以下留给返回按钮的高，不给就照网页。
     public init(title: String, subtitle: String, kicker: String, cover: URL?, facts: [StoryFact], canResume: Bool,
-                firstStop: StoryFirstStop? = nil, pet: Pet = .peng, topInset: CGFloat = 56,
+                firstStop: StoryFirstStop? = nil, pet: Pet = .peng, topInset: CGFloat? = nil, greeting: CheinCopy? = nil,
                 onGreet: (() -> Void)? = nil, onStart: @escaping () -> Void, onResume: @escaping () -> Void) {
         self.title = title; self.subtitle = subtitle; self.kicker = kicker; self.cover = cover
         self.facts = StoryFact.shown(facts); self.canResume = canResume
-        self.firstStop = firstStop; self.pet = pet; self.topInset = topInset
+        self.firstStop = firstStop; self.pet = pet; self.topInset = topInset; self.greeting = greeting
         self.onGreet = onGreet; self.onStart = onStart; self.onResume = onResume
     }
 
-    private var actions: [StoryFrontAction] { StoryFrontAction.list(canResume: canResume, canGreet: onGreet != nil) }
+    private var actions: [StoryFrontAction] { StoryFrontAction.list(canResume: canResume, canGreet: onGreet != nil || greeting != nil) }
     private var pinned: [StoryFrontAction] { StoryFrontAction.pinned(actions, largeType: typeSize.isAccessibilitySize) }
 
     public var body: some View {
+        VStack(spacing: 0) {
+            page
+            buttons(pinned)
+                .padding(.top, 8)
+                .padding(.bottom, 6)
+                .frame(maxWidth: StoryFrontLayout.maxWidth)
+                .frame(maxWidth: .infinity)
+        }
+        .background { SkinBackdrop(skin: skin.base, reducedMotion: reduceMotion || greeted) }
+        .accessibilityHidden(greeted)
+        .simultaneousGesture(TapGesture().onEnded { touched += 1 })
+        .overlay {
+            if greeted, let greeting {
+                StoryGreetCard(pet: pet, words: greeting, onStart: { greeted = false; onStart() }, onClose: { greeted = false })
+            }
+        }
+        .opacity(entered || reduceMotion ? 1 : 0)
+        .onAppear {
+            withAnimation(StoryGateTimeline.ease.animation(StoryFrontLayout.enter)) { entered = true }
+        }
+        .accessibilityIdentifier("story.front")
+    }
+
+    /// 放不下就滚；底边化开，不和按钮叠。
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 words.padding(.horizontal, StoryFrontLayout.side)
@@ -43,27 +75,18 @@ public struct StoryFrontView: View {
                 let rest = Array(actions.dropFirst(pinned.count))
                 if !rest.isEmpty { buttons(rest).padding(.top, 20) }
             }
-            .padding(.top, topInset)
+            .padding(.top, topInset ?? CGFloat(StoryFrontLayout.top(largeType: typeSize.isAccessibilitySize)))
             .padding(.bottom, 20)
             .frame(maxWidth: StoryFrontLayout.maxWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            buttons(pinned)
-                .padding(.top, 20)
-                .padding(.bottom, 8)
-                .frame(maxWidth: StoryFrontLayout.maxWidth)
-                .frame(maxWidth: .infinity)
-                .background {
-                    LinearGradient(stops: [.init(color: skin.ground.opacity(0), location: 0), .init(color: skin.ground, location: 0.2)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea()
-                }
+        .mask {
+            VStack(spacing: 0) {
+                StoryPaint.dark.ignoresSafeArea(edges: .top)
+                LinearGradient(colors: [StoryPaint.dark, StoryPaint.dark.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16)
+            }
         }
-        .background { StoryFrontBackdrop().ignoresSafeArea() }
-        .simultaneousGesture(TapGesture().onEnded { touched += 1 })
-        .accessibilityIdentifier("story.front")
     }
 
     @ViewBuilder private var words: some View {
@@ -71,64 +94,65 @@ public struct StoryFrontView: View {
             if !kicker.isEmpty {
                 Text(kicker)
                     .font(.chein(.caption, weight: .semibold))
-                    .tracking(2.6)
-                    .foregroundStyle(skin.inkSoft)
-                    .padding(.bottom, 14)
+                    .tracking(2.64)
+                    .foregroundStyle(skin.mute)
+                    .padding(.bottom, 11)
             }
             Text(title)
                 .font(skin.title(StoryFrontLayout.titleSize(skin.look) * typeScale, weight: .regular))
+                .tracking(StoryFrontLayout.titleSize(skin.look) * 0.01)
                 .foregroundStyle(skin.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(skin.look == .paper ? skin.body(15) : .chein(.subhead))
-                    .lineSpacing(6)
-                    .foregroundStyle(skin.inkSoft)
+                    .font(skin.title(15 * textScale, weight: .regular))
+                    .lineSpacing(8)
+                    .foregroundStyle(skin.mute)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 14)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? nil : 300, alignment: .leading)
+                    .padding(.top, 16)
             }
             if !facts.isEmpty {
                 // 一行放得下就并排，放不下就一行一个。
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 20) { ForEach(facts) { fact($0) } }
+                    HStack(alignment: .top, spacing: 16) { ForEach(facts) { fact($0) } }
                     VStack(alignment: .leading, spacing: 12) { ForEach(facts) { fact($0) } }
                 }
-                .padding(.top, 22)
+                .padding(.top, 24)
             }
-            if let firstStop, !StoryFrontText.clean(firstStop.name).isEmpty { first(firstStop).padding(.top, 24) }
+            if let firstStop, !StoryFrontText.clean(firstStop.name).isEmpty { first(firstStop).padding(.top, 26) }
         }
-        .shadow(color: skin.look == .survival || skin.look == .cyber ? skin.ground.opacity(0.7) : .clear, radius: 7)
     }
 
     private func fact(_ fact: StoryFact) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(fact.number ?? "")
                 .font(.chein(.title2, weight: .bold))
                 .monospacedDigit()
+                .tracking(0.72)
                 .foregroundStyle(skin.ink)
             Text(fact.unit.text(lang))
                 .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(skin.inkSoft)
+                .tracking(0.72)
+                .foregroundStyle(skin.mute)
         }
         .fixedSize()
         .accessibilityElement(children: .combine)
     }
 
     private func first(_ stop: StoryFirstStop) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "mappin.and.ellipse")
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(skin.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .top, spacing: 10) {
+            StoryPinIcon(color: skin.accent)
+                .frame(width: 22 * textScale, height: 22 * textScale)
+            VStack(alignment: .leading, spacing: 9) {
                 Text(CheinCopy(zh: "第一站 · \(stop.name)", en: "First stop · \(stop.name)").text(lang))
                     .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(skin.ink)
                 if !stop.address.isEmpty {
                     Text(stop.address)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(skin.inkSoft)
+                        .font(.system(size: textScale * 12.5))
+                        .foregroundStyle(skin.mute)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -161,7 +185,9 @@ public struct StoryFrontView: View {
                     switch action {
                     case .start: onStart()
                     case .resume: onResume()
-                    case .greet: onGreet?()
+                    case .greet:
+                        if greeting != nil { greeted = true }
+                        onGreet?()
                     }
                 }
                 .accessibilityIdentifier("story.front.\(String(describing: action))")

@@ -58,6 +58,6 @@ public extension RunState {
 
 public extension QZJudge {
     init(_ j: RunJudge) {
-        self.init(stop: j.stop, kind: QZKind(rawValue: j.kind.rawValue)!, seq: j.seq, result: j.result.rawValue, bad: j.bad, done: j.done)
+        self.init(stop: j.stop, kind: QZKind(rawValue: j.kind.rawValue)!, seq: j.seq, result: j.result.rawValue, bad: j.bad, done: j.done, peek: j.peek)
     }
 }

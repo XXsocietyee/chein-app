@@ -22,6 +22,12 @@ struct SkinBackdrop: View {
     var place = BackdropPlace()
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var plates: SkinPlates?
+    #if os(iOS)
+    @StateObject private var lean = StoryCardTilt()
+    private var tilt: CGSize { reducedMotion ? place.tilt : CGSize(width: lean.x, height: lean.y) }
+    #else
+    private var tilt: CGSize { place.tilt }
+    #endif
 
     var body: some View {
         GeometryReader { box in
@@ -30,7 +36,7 @@ struct SkinBackdrop: View {
                 if !solid {
                     switch skin.look {
                     case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion)
-                    case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled)
+                    case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled, tilt: tilt, isLight: skin.isLight)
                     case .stardust, .survival: sky
                     }
                 }
@@ -44,6 +50,11 @@ struct SkinBackdrop: View {
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+        #if os(iOS)
+        // 手机歪一点，星星、云、纸跟着挪一点；城市是一段片子，不挪
+        .onChange(of: reducedMotion || skin.look == .cyber, initial: true) { _, still in still ? lean.stop() : lean.start() }
+        .onDisappear { lean.stop() }
+        #endif
         .overlay(alignment: .bottomTrailing) {
             if skin.look == .cyber, place.credited, !solid {
                 Text(verbatim: SkinScene.Street.credit)
@@ -56,12 +67,14 @@ struct SkinBackdrop: View {
         }
     }
 
+    private var leaned: BackdropPlace { var p = place; p.tilt = tilt; return p }
+
     private struct Plate: Hashable { var look: Look, palette: Palette, size: CGSize }
 
     private var sky: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion)) { timeline in
             // 取余：时间戳太大，直接乘会丢小数
-            let time = reducedMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 7200)
+            let place = leaned, time = reducedMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 7200)
             Canvas(opaque: true) { context, size in
                 let paint = SkyPaint(skin: skin, place: place, plates: plates?.images ?? [], w: size.width, h: size.height, time: time, still: reducedMotion)
                 if let weather = SkinScene.weather(skin) { paint.weather(&context, weather) } else { paint.stars(&context) }
@@ -73,20 +86,27 @@ struct SkinBackdrop: View {
 /// 纸跟着字走：一张正、一张翻过来接着铺，接缝看不出来。
 private struct PaperSheet: View {
     var image: CGImage?
-    var scrolled: Double
+    var scrolled: Double, tilt: CGSize, isLight: Bool
 
     var body: some View {
         Canvas { context, size in
-            guard let image else { return }
-            let h = size.height, sheet = context.resolve(Image(decorative: image, scale: 1))
-            let from = (scrolled / h).rounded(.down)
-            for k in [from, from + 1] {
-                let y = k * h - scrolled
-                context.drawLayer { layer in
-                    if k.truncatingRemainder(dividingBy: 2) != 0 { layer.translateBy(x: 0, y: y + h); layer.scaleBy(x: 1, y: -1) } else { layer.translateBy(x: 0, y: y) }
-                    layer.draw(sheet, in: CGRect(x: 0, y: 0, width: size.width, height: h))
+            let edge = SkinPlates.margin
+            if let image {
+                let w = size.width + edge * 2, h = size.height + edge * 2, sheet = context.resolve(Image(decorative: image, scale: 1))
+                let x = -edge - tilt.width * 4, from = (scrolled / h).rounded(.down)
+                for k in [from - 1, from, from + 1] {
+                    let y = k * h - scrolled - edge - tilt.height * 4
+                    guard y < size.height, y + h > 0 else { continue }
+                    context.drawLayer { layer in
+                        if k.truncatingRemainder(dividingBy: 2) != 0 { layer.translateBy(x: x, y: y + h); layer.scaleBy(x: 1, y: -1) } else { layer.translateBy(x: x, y: y) }
+                        layer.draw(sheet, in: CGRect(x: 0, y: 0, width: w, height: h))
+                    }
                 }
             }
+            // 斜着打过来的一道光，跟着手机倾斜走
+            let light = isLight ? Color.white.opacity(0.05) : Color(RGBA(0xFFF0C8)).opacity(0.03)
+            let shine = Gradient(stops: [.init(color: light.opacity(0), location: 0), .init(color: light, location: min(0.95, max(0.05, 0.5 + tilt.width * 0.25))), .init(color: .black.opacity(0.04), location: 1)])
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(shine, startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
         }
     }
 }

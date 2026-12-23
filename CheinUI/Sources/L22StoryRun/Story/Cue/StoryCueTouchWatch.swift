@@ -7,7 +7,8 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// 只看手有没有碰到屏幕，从不认领手势：滚动、点按、边缘返回、拖题目都照常。
 struct StoryCueTouchWatch: UIViewRepresentable {
-    let onDown: () -> Void
+    /// 真：手落在这件东西上。
+    let onDown: (Bool) -> Void
     let onUp: () -> Void
 
     func makeUIView(context: Context) -> Probe { Probe() }
@@ -18,7 +19,7 @@ struct StoryCueTouchWatch: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: Probe, coordinator: ()) {
-        view.watcher.onDown = {}
+        view.watcher.onDown = { _ in }
         view.watcher.onUp = {}
         view.watcher.view?.removeGestureRecognizer(view.watcher)
     }
@@ -30,6 +31,7 @@ struct StoryCueTouchWatch: UIViewRepresentable {
             super.init(frame: .zero)
             isUserInteractionEnabled = false
             isAccessibilityElement = false
+            watcher.target = self
         }
 
         @available(*, unavailable)
@@ -43,7 +45,8 @@ struct StoryCueTouchWatch: UIViewRepresentable {
     }
 
     final class Watcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
-        var onDown: () -> Void = {}
+        var onDown: (Bool) -> Void = { _ in }
+        weak var target: UIView?
         var onUp: () -> Void = {}
         private var down = false
 
@@ -58,7 +61,7 @@ struct StoryCueTouchWatch: UIViewRepresentable {
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             guard !down else { return }
             down = true
-            onDown()
+            onDown(target.map { box in touches.contains { box.bounds.contains($0.location(in: box)) } } ?? false)
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(event) }
@@ -91,7 +94,7 @@ struct StoryCueTouchWatch: UIViewRepresentable {
 }
 #else
 struct StoryCueTouchWatch: View {
-    let onDown: () -> Void
+    let onDown: (Bool) -> Void
     let onUp: () -> Void
     var body: some View { Color.clear }
 }

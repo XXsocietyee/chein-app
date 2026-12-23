@@ -156,6 +156,9 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(StoryWeave.ending(base, run: run).perfect, true)
         XCTAssertEqual(StoryWeave.ending(base, run: run).blocks.count, base.blocks.count + run.ending!.lines.count)
         run.ending!.replace = true; XCTAssertEqual(StoryWeave.ending(base, run: run).blocks.count, run.ending!.lines.count)
+        var pictured = base; pictured.blocks.insert(StoryBlock(id: "图", kind: .image(nil, alt: "", aspect: 1)), at: 0)
+        XCTAssertEqual(StoryWeave.ending(pictured, run: run).blocks.map(\.id).first, "图", "字换掉，图留着")
+        XCTAssertEqual(StoryWeave.ending(pictured, run: run).blocks.count, run.ending!.lines.count + 1)
         run.ending!.version = .plain; XCTAssertNil(StoryWeave.ending(base, run: run).perfect)
         XCTAssertEqual(StoryWeave.ending(base, run: nil), base)
     }

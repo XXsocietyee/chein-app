@@ -61,9 +61,9 @@ public struct StoryBagView: Equatable, Sendable {
         case .take(.run) where (read.run?.items.filter { $0.in == .bag }.count ?? 0) >= RunRules.bag: .bagFull
         case .take(.theme(let id)):
             read.bag.flatMap { bag in bag.used + (bag.pending.first { $0.source == .theme(id) }?.slots ?? 1) > bag.capacity ? .bagFull : nil }
-        case .use(.run(let stop)):
+        case .use(.run(let stop, let asked)):
             read.run.flatMap { run in
-                guard let stat = run.items.first(where: { $0.stop == stop })?.stat, let now = run.stat, now[stat] >= run.caps[stat] else { return nil }
+                guard let stat = run.items.first(where: { $0.stop == stop && ($0.from != nil) == asked })?.stat, let now = run.stat, now[stat] >= run.caps[stat] else { return nil }
                 return .statFull(stat)
             }
         default: nil
@@ -73,8 +73,8 @@ public struct StoryBagView: Equatable, Sendable {
 
 extension StoryThing {
     init(_ item: RunItem, in run: RunState, _ read: StoryToolsRead) {
-        self.init(source: .run(stop: item.stop), name: item.name, effect: item.stat.map { .stat($0, item.d) } ?? .keepsake,
-                  from: read.stops.first { $0.id == item.stop }?.name, picture: read.pictures[item.id],
+        self.init(source: .run(stop: item.stop, asked: item.from != nil), name: item.name, effect: item.stat.map { .stat($0, item.d) } ?? .keepsake,
+                  from: read.stops.first { $0.id == item.stop }?.name, picture: read.pictures[item.id] ?? item.img.flatMap(URL.init(string:)),
                   waiting: item.in == .wait, canUse: item.stat != nil && item.in == .bag, canDrop: true)
     }
 }

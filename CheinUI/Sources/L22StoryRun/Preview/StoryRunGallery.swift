@@ -86,6 +86,7 @@ public struct StoryRunGallery: View {
     static func part(_ shot: StoryRunShot, _ context: PartContext) -> AnyView? {
         switch shot.owner {
         case .story: story(shot, context)
+        case .dice where shot.id.hasPrefix("pet-"): pets(shot, context)
         case .dice: dice(shot, context)
         case .questions: questions(shot, context)
         case .base: base(shot, context)

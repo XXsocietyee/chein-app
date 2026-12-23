@@ -730,6 +730,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/city-game/merchant/operations/availability", "/api/city-game/merchant/operations/request/{}",
         "/api/game/session/view", "/api/game/session/command", "/api/game/session/receipt",
         "/api/play/check/roll", "/api/play/check/reroll", "/api/play/check/settle",
+        "/api/play/check/run/check", "/api/play/check/run/state", // step-by-step answer check and its progress read; a 404 falls back to the whole-answer submit
         "/api/play/theme/history", "/api/play/theme/card",
         "/api/play/city-orientation/answer", "/api/play/city-orientation/receipt",
         "/api/free-explore/bundle/catalog", "/api/free-explore/bundle/shelf",

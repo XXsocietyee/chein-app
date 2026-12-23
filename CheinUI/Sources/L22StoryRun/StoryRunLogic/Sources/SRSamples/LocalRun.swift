@@ -12,6 +12,8 @@ public struct LocalRun: Sendable {
         public var safeStops: [Int] = []
         /// 逐项判题用的答案：站号 → 题型和答案（格式见 contract 的考题）。没填的站不能逐项判。
         public var answers: [Int: (kind: QuestionKind, answer: JSONValue)] = [:]
+        /// 排序那几站填的大词。
+        public var words: [Int: String] = [:]
         public var sideHints = ["墨点是什么形状？", "柜子底下是谁钻得进去。"]
         public var quietStops: [Int] = []
         /// 每一站的宠物模式，站号 → 合同第 6 节 petStops 里的一项。nil = 主题没配过。
@@ -65,7 +67,7 @@ public struct LocalRun: Sendable {
         case .side(let seq, _): try side(seq: seq, right: true, kind: "story")
         case .check(let stop, let seq, let payload):
             guard let a = config.answers[stop] else { throw refuse("DR_BAD_REQUEST") }
-            try check(stop: stop, seq: seq, kind: a.kind.rawValue, answer: a.answer, payload: payload)
+            try check(stop: stop, seq: seq, kind: a.kind.rawValue, answer: a.answer, payload: payload, word: config.words[stop] ?? "")
         case .hint(let stop, let seq): try hint(stop: stop, seq: seq, left: true)
         case .item(let stop, let what, let asked): try item(stop: stop, what, asked: asked)
         case .ask(let stop, let i): try ask(stop: stop, i: i)
@@ -91,7 +93,7 @@ public struct LocalRun: Sendable {
             $0.run.answers.append(.init(stop: stop, nodeId: Self.node(stop), kind: kind, payload: .null))
             if $0.run.road.over, var echo = $0.sample("圆满").echo.last { echo.stop = stop; $0.run.echo.append(echo) }
             guard !skip else { return }
-            if kind == "order" { $0.run.words.append(.init(stop: stop, text: "灯")) }
+            if kind == "order" { $0.run.words.append(.init(stop: stop, text: $0.config.words[stop] ?? "灯")) }
             let won = clean && !$0.missed.contains(stop) && Self.graded.contains(kind), c = $0.config
             if !$0.run.road.over, c.staStops?.contains(stop) ?? true { $0.run.stat!.sta = max(0, $0.run.stat!.sta - 1) }
             if won, c.luckStops?.contains(stop) ?? true { $0.addLuck() }
@@ -156,7 +158,8 @@ public struct LocalRun: Sendable {
     }
 
     /// 逐项判题。
-    public mutating func check(stop: Int, seq: Int, kind: String, answer: JSONValue, payload: JSONValue) throws {
+    /// - word: 排序填的大词，没填给空字。
+    public mutating func check(stop: Int, seq: Int, kind: String, answer: JSONValue, payload: JSONValue, word: String = "") throws {
         try walk("check", stop) {
             guard $0.points != nil else { throw refuse("DR_ORDER") }
             guard let kind = QuestionKind(rawValue: kind), let empty = LocalJudge.empty[kind] else { throw refuse("DR_BAD_REQUEST") }
@@ -173,6 +176,7 @@ public struct LocalRun: Sendable {
             guard let v = LocalJudge.judge(kind, answer: answer, done: j.done, payload: payload, round: $0.rounds[stop, default: 0]) else { throw refuse("DR_BAD_REQUEST") }
             j.seq += 1; j.bad = v.bad; j.done = v.done
             j.result = !v.bad.isEmpty ? .wrong : v.solved ? .solved : .step
+            j.peek = v.bad.isEmpty || kind != .order ? nil : LocalJudge.peek(word: word, answer: answer, order: payload, bad: v.bad)
             $0.run.judge = j; $0.run.judges["\(stop)"] = j
             if v.bad.isEmpty { $0.rounds[stop, default: 0] += 1; return }
             $0.miss(stop)
@@ -261,7 +265,7 @@ public struct LocalRun: Sendable {
         guard points != nil else { throw refuse("DR_ORDER") }
         guard 1...config.stops ~= stop else { throw refuse("DR_BAD_REQUEST") }
         if config.petStops != nil {
-            guard let play = petStop(stop)?.play, play != "dice", play != "d20" else { throw refuse("DR_BAD_REQUEST") }
+            guard petStop(stop)?.play != nil else { throw refuse("DR_BAD_REQUEST") }
         }
         guard stop == run.road.now || done.contains(stop) else { throw refuse("DR_ORDER") }
         guard !run.deeds.contains(stop) else { return }

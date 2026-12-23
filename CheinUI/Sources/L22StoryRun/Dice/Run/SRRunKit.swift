@@ -16,7 +16,7 @@ import SwiftUI
         let dice = SRDieStage(look: look, palette: palette, camera: camera, luck: SRRunSetup.luck(kind: scene.kind, stats: scene.stats), rival: scene.need)
         // 宠物自己不报震动：等你扔的时候它隔两三秒蹦一下，网页那一下是不震的；该震的由导演和输赢报。
         let pet = SRPetController(pet: scene.pet, camera: camera, spot: SRDuelLayout.home(camera))
-        pet.wet = SRGroundTone.make(look: look, palette: palette).wet
+        pet.wet = SRGroundTone.make(look: look, palette: palette).wet; pet.shade = SRPetPlace.shade(look)
         pet.tall = SRRunSetup.petTall(kind: scene.kind, camera: camera)
         pet.player.warm([.talk, .poke, .sniff, .walkf, .walk, .walkr, .cheer, .sad, .walkb, .walkq])
         let win = SRWinStage(look: look, palette: palette, camera: camera)
@@ -47,17 +47,6 @@ import SwiftUI
         }
         feel.prepare()
         if scene.kind == .end, scene.known == nil, !reduced { sitDown() }
-        if scene.kind != .first, scene.known == nil {
-            let luck = input.stats.luck
-            if luck > 0 { director.clock.after(SRRunLedger.untilReady(scene.kind, fromStory: origin != nil) + SRRunLedger.luckShown, exact: true) { [weak self] in self?.showLuck(luck, tries: 10) } }
-        }
-    }
-
-    /// 幸运是哪几面，先转过来给你看。导演在「能扔」那一刻就转过一次，可骰子还在弹，那一次没转成，这里等它停稳再转。
-    private func showLuck(_ luck: Int, tries: Int) {
-        guard tries > 0, director.phase == .waiting, !director.isHeld else { return }
-        guard dice.player.motion.canGrab else { return director.clock.after(0.05, exact: true) { [weak self] in self?.showLuck(luck, tries: tries - 1) } }
-        Task { [dice] in await dice.player.turn(toLuck: luck, duration: 0.46) }
     }
 
     /// 结尾它从高处落下来坐好；着地那一下的震动、扬灰、压扁由导演在同一刻做。

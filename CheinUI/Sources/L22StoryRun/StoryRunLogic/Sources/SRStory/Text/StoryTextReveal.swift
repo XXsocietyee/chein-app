@@ -53,31 +53,34 @@ struct StoryUneven: Sendable {
 
 /// 一段字怎么出来，时间都是秒。四套主题各有各的办法：
 /// 星尘一行一行对上焦；纸本一支笔一行一行写，标点处停一停，墨先湿后干；
-/// 末世的字散着凝出来，整段从糊到清；城市一个字一个字敲出来。
+/// 末世的字散着凝出来；城市一个字一个字敲出来。
 public struct StoryTextTimeline: Equatable, Sendable {
     struct Step: Equatable, Sendable { var at: Double, reach: Double }
 
     public let look: Look
     /// 从头到尾要多久。0 就是直接完整出现。
     public let total: Double
+    /// 纸本：笔空出来的时刻，下一段从这里接着写。墨还要再干一会儿。
+    public let penUp: Double
     private let lineStart: [Double]
     private let charStart: [Double]
     private let pen: [[Step]]
-    private let clearing: Double
 
     public static let focusBlur = 10.0, dryTime = 0.7
-    static let focusTime = 0.9, beadTime = 0.7, mistBlur = 5.0
+    /// 笔抬起来以后，这一段还算在写多久（网页在写完后 0.76 秒收尾）。
+    public static let penRest = 0.76
+    static let focusTime = 0.9, beadTime = 0.7
 
     /// `wait`：前一段还没写完，这一段等多久（只有纸本用）。`still`：减弱动态。
     public init(look: Look, plan: StoryTextPlan, speed: Double, still: Bool = false, wait: Double = 0) {
         self.look = look
         let n = plan.chars.count, v = max(0.1, speed)
         guard !still, n > 0, !plan.lines.isEmpty else {
-            total = 0; lineStart = []; charStart = []; pen = []; clearing = 0
+            total = 0; penUp = 0; lineStart = []; charStart = []; pen = []
             return
         }
         var uneven = StoryUneven(plan.chars), lines: [Double] = [], chars = [Double](repeating: 0, count: n), strokes: [[Step]] = []
-        var end = 0.0, mist = 0.0
+        var end = 0.0, up = 0.0
         switch look {
         case .stardust:
             var t = 0.0
@@ -108,11 +111,11 @@ public struct StoryTextTimeline: Equatable, Sendable {
                 end = t + at + Self.dryTime
                 t += at + 0.06 + uneven.next() * 0.05
             }
+            up = t
         case .survival:
             let span = min(1.4, 0.5 + Double(n) * 0.009) / v
-            mist = span + 0.5
             for i in 0..<n { chars[i] = Double(i) / Double(n) * span * 0.45 + uneven.next() * span * 0.55 }
-            end = max(mist, span + Self.beadTime)
+            end = span + Self.beadTime
         case .cyber:
             var t = 0.0
             for i in 0..<n {
@@ -121,7 +124,7 @@ public struct StoryTextTimeline: Equatable, Sendable {
             }
             end = t
         }
-        total = end; lineStart = lines; charStart = chars; pen = strokes; clearing = mist
+        total = end; penUp = up; lineStart = lines; charStart = chars; pen = strokes
     }
 
     static let marks = Set("，、；：。！？…,.;:!?”」』）"), stops = Set("。！？…!?")
@@ -160,17 +163,14 @@ public struct StoryTextTimeline: Equatable, Sendable {
         }
     }
 
-    /// 末世：整段还有多糊。
-    public func mist(at t: Double) -> Double {
-        guard total > 0, look == .survival, clearing > 0 else { return 0 }
-        return Self.mistBlur * (1 - StoryBezier.easeOut(t / clearing))
-    }
+    /// 末世整段还有多糊：一直是 0。网页写了从糊 5 到清，但被 `.ln` 的 `filter:none!important` 盖掉，逐帧量到的都是不糊。
+    public func mist(at t: Double) -> Double { 0 }
 }
 
 /// 哪几段演过了；纸本只有一支笔，后一段等前一段写完。
 public struct StoryTextMemory: Equatable, Sendable {
     private var played: Set<String> = []
-    private var penFree: Double = 0
+    private var penFree: Double = 0, dryAt: Double = 0
     public init() {}
 
     public func hasPlayed(_ key: String) -> Bool { played.contains(key) }
@@ -178,7 +178,9 @@ public struct StoryTextMemory: Equatable, Sendable {
     /// 演一次并记下。已经演过返回 false。
     public mutating func play(_ key: String) -> Bool { played.insert(key).inserted }
 
-    public func wait(now: Double) -> Double { penFree > now ? min(2.5, penFree - now + 0.12) : 0 }
-    public mutating func write(until end: Double) { penFree = max(penFree, end) }
-    public mutating func liftPen() { penFree = 0 }
+    /// 前一段还没写完或墨没干，就排在它后面，隔 0.12 秒，最多等 2.5 秒。
+    public func wait(now: Double) -> Double { max(penFree, dryAt) > now ? min(2.5, max(0, penFree - now) + 0.12) : 0 }
+    /// `drying`：笔抬起来以后墨还要干多久。
+    public mutating func write(until end: Double, drying: Double = 0) { penFree = max(penFree, end); dryAt = max(dryAt, end + drying) }
+    public mutating func liftPen() { penFree = 0; dryAt = 0 }
 }

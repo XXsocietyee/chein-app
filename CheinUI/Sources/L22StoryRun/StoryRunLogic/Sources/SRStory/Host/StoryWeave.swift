@@ -61,7 +61,9 @@ public enum StoryWeave {
         var out = base
         out.perfect = switch end.version { case .whole: true; case .regret: false; case .plain: nil }
         let extra = end.lines.enumerated().map { StoryBlock(id: "story.ending.\($0.offset)", kind: .text((run.pet ?? .peng).fill($0.element))) }
-        if !extra.isEmpty { out.blocks = end.replace ? extra : out.blocks + extra }
+        // 整段换掉的，图留着，只换字
+        let kept = end.replace ? out.blocks.filter { if case .text = $0.kind { false } else { true } } : out.blocks
+        if !extra.isEmpty { out.blocks = kept + extra }
         return out
     }
 }

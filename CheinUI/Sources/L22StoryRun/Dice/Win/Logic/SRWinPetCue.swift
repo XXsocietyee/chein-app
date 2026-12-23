@@ -7,11 +7,13 @@ struct SRWinPetCue: Equatable, Sendable {
     var squash = 0.0, lean = 0.0, hop = 0.0, dieHop = 0.0
     /// 从这一刻起一直垂着多少、是不是憋着抖、是不是朝玩家走过来。
     var sag = 0.0, shivers = false, walksOver = false
+    /// 网页在这一刻震哪一下。
+    var buzz: SRFeelBuzz?
 
     /// 光从骰子走到宠物要多久。distance 是两者在地上隔多远。
     static func travel(_ distance: Double) -> Double { 0.62 * pow(max(0, distance) / 150, 0.4545) }
 
-    static func make(plan: SRWinPlan, kind: DGRollKind, distance: Double) -> [SRWinPetCue] {
+    static func make(plan: SRWinPlan, kind: DGRollKind, distance: Double, full: Bool = false) -> [SRWinPetCue] {
         let passed = plan.tier.passed, end = plan.duration
         if plan.reduced { return [SRWinPetCue(at: 0, clip: passed ? .sad : .cheer, frame: 0)] }
         var cues: [SRWinPetCue] = []
@@ -25,13 +27,14 @@ struct SRWinPetCue: Equatable, Sendable {
 
         if passed {   // 愣住 → 看自己的骰子 → 不服 → 垂下去 → 偷看你一眼
             let start = plan.release + plan.stop + min(travel(distance), plan.tail * 0.35), room = end - start
-            let brief = room < 1.5, z = brief ? min(0.85, room / 1.35) : min(1, max(0.58, room / 2.6))
-            add(start, .idle, 0) { $0.squash = -7; $0.lean = -1.3; $0.dieHop = 9 }
+            let brief = room < 1.5, z = brief ? min(0.85, room / 1.35) : min(1, room / 2.45), loud = SRWinLight.loudness(plan, kind: kind, full: full)
+            add(start, .idle, 0) { $0.squash = -5 - 2 * loud; $0.lean = -1.3; $0.dieHop = 6 + 3 * loud; $0.buzz = .startle }
             add(start + min(0.13, room * 0.12), .idle, 10) { $0.squash = 3 }
             add(start + 0.56 * z, .sniff, 5) { $0.towardDie = true; $0.lean = 0.7 }
             if !brief {
                 add(start + 0.9 * z, .sniff, 10) { $0.towardDie = true; $0.squash = -2.4; $0.lean = 1; $0.dieHop = 3 }
-                add(start + 1.13 * z, .poke, 4) { $0.towardDie = true; $0.squash = -4.5; $0.dieHop = 6 }
+                add(start + 1.13 * z, .poke, 4) { $0.towardDie = true; $0.squash = -4.5; $0.dieHop = 6; $0.buzz = .petPoke }
+                add(start + 1.24 * z, .poke, 4) { $0.towardDie = true; $0.squash = 3.4 }
             }
             add(start + (brief ? 1 : 1.5) * z, .sad) { $0.squash = 2.6; $0.sag = -0.075 }
             if !brief {
@@ -51,11 +54,12 @@ struct SRWinPetCue: Equatable, Sendable {
                 add(start + 0.64 * z, .cheer) { $0.squash = -4; $0.hop = 1.4; $0.dieHop = 8 }
                 add(start + 1.13 * z, .idle, 7) { $0.squash = -1.4 }
                 add(start + 1.29 * z, .walkf) { $0.walksOver = true }
-                add(start + 1.72 * z, .sniff, 5) { $0.towardDie = true; $0.squash = -1.6 }
+                add(start + 1.72 * z, .sniff, 5) { $0.towardDie = true; $0.squash = -1.6; $0.buzz = .giveWarm }
             } else {
-                let z = min(0.62, room / 2.2)
+                let z = min(kind == .first ? 0.6 : 0.62, room / 2.2)
                 add(start + 0.52 * z, .sniff, 18) { $0.shivers = true }
-                add(start + 1.09 * z, .cheer) { $0.squash = -4; $0.hop = 2.4; $0.dieHop = 8 }
+                add(start + 0.98 * z, .sniff, 18) { $0.squash = -4 }   // 不抖了，往下一蹲
+                add(start + 1.09 * z, .cheer) { $0.hop = 2.4; $0.dieHop = 8 }
                 add(start + 1.9 * z, .idle, 7) { $0.squash = -1.2 }
             }
         }

@@ -36,6 +36,9 @@ public struct StoryRunView: View {
     @State private var isStanding = false
     @State private var screen = CGSize(width: 402, height: 874)
     @State private var sideTries: [String: Int] = [:]
+    /// 没有掷骰的局：每一次交用的序号，重发还是那一个；`nodeSeq` 是下一次用的。
+    @State private var nodeTries: [String: Int] = [:]
+    @State private var nodeSeq: [String: Int] = [:]
     @State private var pets = PetSheetStore()
     @StateObject private var feel: StoryHostFeel
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -45,6 +48,8 @@ public struct StoryRunView: View {
         var stop: Int, ask: StoryRunQuestion
         /// 打开那一刻正在读的字，题从它们里面长出来。
         var glyphs: [QZGlyph] = []
+        /// 没有掷骰的局，打开时判到哪了。
+        var judge: QZJudge?
         var end: CGPoint? { glyphs.last.map { CGPoint(x: $0.x + $0.width, y: $0.top + $0.height / 2) } }
     }
     private struct Kept { var question: QZQuestion, answer: QZPayload }
@@ -92,13 +97,13 @@ public struct StoryRunView: View {
         switch host.stage {
         case .loading:
             StoryHostLoading(failed: store.failure != nil, pets: pets, pet: pet, skin: skin, reduced: reduced) { Task { await reload(); host.loaded(store.snapshot) } }
+                .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
                 .background { backdrop(BackdropPlace()) }
         case .front:
-            StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: page.cover, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
-                           firstStop: page.firstStop, pet: pet, onGreet: actions.greet, onStart: begin, onResume: begin)
-                .background { backdrop(BackdropPlace()) }
+            StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: nil, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
+                           firstStop: page.firstStop, pet: pet, greeting: page.greeting, onStart: begin, onResume: begin)
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
-        case .opening: duel(.start).background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
+        case .opening: duel(.start).overlay(alignment: .topLeading) { StoryHostBack(skin: skin, title: page.title, act: actions.leave) }.background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
         case .gate:
             if let first = chapters.first {
                 StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
@@ -189,7 +194,7 @@ public struct StoryRunView: View {
     private func question(_ one: Opened, _ isShown: Bool) -> some View {
         QZQuestionScreen(question: one.ask.question, scope: "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")", look: look, palette: palette, pet: pet,
                          shown: isShown, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
-                         judge: run?.judges["\(one.stop)"].map(QZJudge.init), glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
+                         judge: run?.judges["\(one.stop)"].map(QZJudge.init) ?? one.judge, glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
                          host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,
                                               lockBack: { isDragging = $0 }, hideStory: { isTextHidden = $0 }, slot: { mark }, finished: { done(one, $0) },
                                               barColors: { bar = $0 }, failed: { giveUp(one.stop) }),
@@ -238,12 +243,52 @@ public struct StoryRunView: View {
         guard let payload = request.payload.check(for: one.ask.question.body) else { return .refused(retryAt: 0) }
         func judged() -> QZSubmitResult? {
             guard let j = run?.judges["\(one.stop)"], j.seq > seq else { return nil }
-            return QZJudge(j).verdict(for: one.ask.question.body).map(QZSubmitResult.verdict)
+            let word = run?.words.first { $0.stop == one.stop }?.text
+            return QZJudge(j).verdict(for: one.ask.question.body, word: word).map(QZSubmitResult.verdict)
         }
         // 上一次的回应丢在路上：已经判过了，不再交
         if let result = judged() { return result }
+        guard run != nil else { return await checkNode(one, request, payload) }
         await store.send(.check(stop: one.stop, seq: seq, payload: payload))
-        return judged() ?? unsent
+        if let result = judged() { return result }
+        // 做到一半急停了：换成没有掷骰的那一种，接着做
+        if run == nil || store.failure?.code == "DR_OFF" { return await checkNode(one, request, payload) }
+        return unsent
+    }
+
+    /// 没有掷骰的局。序号由服务器数，和画面自己数的可能差几个，这里换。
+    private func checkNode(_ one: Opened, _ request: QZSession.Request, _ payload: JSONValue) async -> QZSubmitResult {
+        guard let node = one.ask.node, let service = store.nodes else { return await whole(one, request) }
+        if nodeTries[request.id] == nil {
+            if nodeSeq[node] == nil {
+                switch await service.judged(node: node) {
+                case .judged(let old): nodeSeq[node] = old.judge.seq
+                case .offline: return .offline
+                default: nodeSeq[node] = 0
+                }
+            }
+            nodeTries[request.id] = nodeSeq[node]
+        }
+        switch await service.check(node: node, seq: nodeTries[request.id] ?? 0, payload: payload) {
+        case .judged(let now):
+            nodeSeq[node] = now.judge.seq
+            guard var verdict = QZJudge(now.judge).verdict(for: one.ask.question.body, word: now.word) else { return .offline }
+            verdict.seq = max(now.judge.seq, (request.seq ?? 0) + 1)
+            return .verdict(verdict)
+        case .whole: return await whole(one, request)
+        case .wait(let seconds): return .refused(retryAt: Date().timeIntervalSince1970 + seconds)
+        case .over(let message): return .verdict(QZVerdict(.ended, reply: message))
+        case .refused, .fresh: return .refused(retryAt: 0)
+        case .offline: return .offline
+        }
+    }
+
+    /// 不能逐项判：排序、选字本来就是整份，照现有接口交；连线、分类一次只有一件，交给原来的画面。
+    private func whole(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {
+        switch one.ask.question.body {
+        case .order, .spell: return await source.submit(one.stop, request)
+        default: giveUp(one.stop); return .refused(retryAt: 0)
+        }
     }
 
     private func side(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {
@@ -295,7 +340,18 @@ public struct StoryRunView: View {
         }
         if opened?.stop != id {
             guard !given.contains(id), let ask = source.question(id), QZQuestionScreen.canStart(ask.question, look: look) else { source.openOther(id); return }
-            opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
+            guard run == nil, ask.question.body.kind.isStepwise, let node = ask.node, let service = store.nodes else {
+                opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
+                host.openStop(id); return
+            }
+            // 没有掷骰的局不带判题的进度，打开前问一次
+            isWorking = true
+            Task {
+                var one = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
+                if case .judged(let old) = await service.judged(node: node) { one.judge = QZJudge(old.judge); nodeSeq[node] = old.judge.seq }
+                isWorking = false; opened = one; host.openStop(id)
+            }
+            return
         }
         host.openStop(id)
     }

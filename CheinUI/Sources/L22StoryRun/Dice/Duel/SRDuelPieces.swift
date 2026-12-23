@@ -5,6 +5,11 @@ extension Color {
     init(duel hex: String) { self = SRGroundRGB(hex: hex).color }
 }
 
+extension Animation {
+    /// 网页没写快慢时用的那条：cubic-bezier(.25, .1, .25, 1)。
+    static func duelEase(_ seconds: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: seconds) }
+}
+
 // MARK: 三个图标，照网页的路径，24 格见方
 
 struct SRDuelHeart: Shape {
@@ -79,7 +84,7 @@ struct SRDuelRow: View {
         .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
         .opacity(director.row == .shown ? 1 : director.row == .hushed ? 0.32 : 0)
         .offset(y: director.row == .shown ? 0 : director.row == .hushed ? 5 : 14)
-        .animation(.easeOut(duration: reduceMotion ? 0 : 0.22), value: director.row)
+        .animation(reduceMotion ? nil : .duelEase(0.22), value: director.row)
         .allowsHitTesting(false)
         .accessibilityHidden(true)   // 骰子那一格会念
     }

@@ -8,8 +8,12 @@ public struct StoryBarLayout: Equatable, Sendable {
     /// 中间放得下这么宽才写标题，放不下只留菜单图标。
     public static let titleLeast = 96.0
     public static let mostScale = 1.4
-    static let pad = 12.0, between = 10.0, glyphGap = 3.0
-    static let font = 15.0, glyph = 15.0, menuFont = 15.0
+    /// 三个数照网页 .stats：外面一颗 40 高、里面三小颗 30 高，外边距 5、相隔 6；小颗左 7 右 9，图形和数字隔 4。
+    public static let vitalsHeight = 40.0, cellHeight = 30.0, cellLead = 7.0, cellTrail = 9.0
+    static let pad = 5.0, between = 6.0, glyphGap = 4.0
+    static let font = 15.0, glyph = 15.0, menuFont = 14.5
+    /// 图形最多放大到这么多，省下的宽让给标题。
+    static let mostGlyph = 1.1
     /// 等宽数字一位约占字号的多少，取宽的一头。
     static let digit = 0.66
 
@@ -17,14 +21,14 @@ public struct StoryBarLayout: Equatable, Sendable {
     public init(scale: Double) { self.scale = min(Self.mostScale, max(0.8, scale)) }
 
     public var fontSize: Double { Self.font * scale }
-    public var glyphSize: Double { Self.glyph * scale }
+    public var glyphSize: Double { Self.glyph * min(Self.mostGlyph, scale) }
     public var padding: Double { Self.pad }
     public var spacing: Double { Self.between }
     public var glyphSpacing: Double { Self.glyphGap }
     public var titleSize: Double { Self.menuFont * scale }
 
     public func vitalsWidth(_ vitals: RunStats) -> Double {
-        let each = StatKind.allCases.map { glyphSize + Self.glyphGap + Double(String(vitals[$0]).count) * fontSize * Self.digit }
+        let each = StatKind.allCases.map { Self.cellLead + Self.cellTrail + glyphSize + Self.glyphGap + Double(String(vitals[$0]).count) * fontSize * Self.digit }
         return max(Self.hit, Self.pad * 2 + each.reduce(0, +) + Self.between * Double(each.count - 1))
     }
 
