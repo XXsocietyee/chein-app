@@ -24,6 +24,10 @@ public struct StoryPageView: View {
     @State private var doing: Int?
     /// 刚做完、页面正要停到它那里的那一站。
     @State private var landed: Int?
+    /// 已经定了要开题、题还没盖上来：这一小会儿不许滚。
+    @State private var isEntering = false
+    /// 收起来又点开的那一站：话早说过了，对准就进，不再等。
+    @State private var reopened: Int?
     @State private var knownDone: Set<Int>
     @State private var returning: Task<Void, Never>?
     /// 已经走上去的那一章；不是现在这一章，就还停在屏幕正中。
@@ -66,6 +70,9 @@ public struct StoryPageView: View {
         return nil
     }
     private var revealScope: String { "\(page.scope?.key ?? "")|\(chapter.id)" }
+    private var doneKey: String {
+        chapter.blocks.map { if case .side(let side) = $0.kind, side.done { "s" } else if case .stop(let stop) = $0.kind, case .done = stop.state { "\(stop.id)" } else { "" } }.joined(separator: "|")
+    }
     private var openKey: String { "\(chapter.id)|\(page.scope?.key ?? "")" }
     private var still: Bool { reduced || storyStill }
     /// 章名和第一句还停在屏幕正中，别的都没出来。
@@ -91,7 +98,8 @@ public struct StoryPageView: View {
                     .accessibilitySortPriority(StoryPageOrder.body.priority)
                     .accessibilityHidden(page.overlay != nil || page.isCovered)
                     .opacity(page.isTextHidden ? 0 : 1)
-                    .animation(reduced ? nil : .easeOut(duration: 0.25), value: page.isTextHidden)
+                    // 网页的 ease。做完回来那一下故事直接就在，成品从它上面飞过去；收起来的时候慢慢回来
+                    .animation(reduced || !page.isTextHidden && doing == nil ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.3), value: page.isTextHidden)
                 if skin.look == .paper, !still { StoryPaperCurlView(model: model) }
                 if let cover = page.cover {
                     cover.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -119,6 +127,11 @@ public struct StoryPageView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(edges: .bottom)
                     .modifier(StoryPageAround(raised: raised))
+                    // 题开着时宠物和「边走边听」让开，也不接手指
+                    .opacity(page.isCovered ? 0 : 1)
+                    .allowsHitTesting(!page.isCovered)
+                    .accessibilityHidden(page.isCovered)
+                    .animation(reduced ? nil : .easeOut(duration: 0.22), value: page.isCovered)
                 }
                 if let overlay = page.overlay {
                     overlay.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
@@ -140,6 +153,7 @@ public struct StoryPageView: View {
             model.isCovered = now
             // 题关上了：没做完，卡回来，还能再点开；下一站的话重新算。话还没说完时（看大图）不动它。
             if !now, pacer.telling == nil { away = nil; pacer.reset() }
+            isEntering = false
         }
         .onChange(of: page.paused) { _, now in if !now { pacer.reset() } }
         .onChange(of: scene) { _, now in if now != .active { save() } }
@@ -172,7 +186,7 @@ public struct StoryPageView: View {
             }
             .coordinateSpace(.named(Self.space))
             .scrollIndicators(.hidden)
-            .scrollDisabled(dragging || page.overlay != nil || page.isCovered)
+            .scrollDisabled(dragging || isEntering || page.overlay != nil || page.isCovered)
             .mask { fade(layout) }
             .storyCueHost(covered: covered) { seek(proxy, layout) }
             .opacity(placed ? 1 : 0)
@@ -181,8 +195,8 @@ public struct StoryPageView: View {
             .background {
                 StoryPageTicker(model: model, fresh: "\(auto)|\(hold?.id ?? 0)", ask: { settle(proxy, layout) }, save: save)
             }
-            .onAppear { connect(rows, proxy, layout) }
-            .onChange(of: "\(opened)|\(sign)|\(rows.map(\.id))") { connect(rows, proxy, layout) }
+            .onAppear { connect(proxy, layout) }
+            .onChange(of: "\(opened)|\(sign)|\(rows.map(\.id))") { connect(proxy, layout) }
             .onChange(of: opened, initial: true) { old, now in
                 if old != now { save() } // 先把老位置存给原来那个人、那一局
                 model.open(chapter, hold: hold?.id, scope: scope, layout: sign, saved: page.store.load)
@@ -201,8 +215,20 @@ public struct StoryPageView: View {
                 if let id = doing, now.contains(id), !old.contains(id) { comeBack(to: id, proxy, layout) }
             }
             .onChange(of: rows.map(\.id)) { _, ids in known = Set(ids) }
+            // 做没做完变了，行还是那几行：记号在哪要照新的答
+            .onChange(of: doneKey) { connect(proxy, layout) }
             .onChange(of: hold?.id) { _, id in model.setPending(id) }
             .onChange(of: arrived) { _, id in if let id, id == asked { tell(id, proxy, layout) } }
+            .onChange(of: reopened) { _, id in
+                guard let id else { return }
+                reopened = nil
+                tell(id, proxy, layout)
+            }
+            .onChange(of: pacer.telling) { was, now in
+                // 话说完了，或者点了一下不等：先停住、再对准一次，60 毫秒后开题
+                guard now == nil, let was, was == doing, away == was else { return }
+                steady(was, proxy, layout)
+            }
             .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }
         }
     }
@@ -297,45 +323,77 @@ public struct StoryPageView: View {
         }
     }
 
-    /// 从题里回来：这一站的记号停在离顶 276 的地方。上面补了字、图才下来，也一直对着它，手一碰就不管了，最多 2.6 秒。
+    /// 从题里回来：这一站的记号停在离顶 276 的地方。上面补了字、图才下来，也一直对着它，手一碰就不管了。
     private func comeBack(to id: Int, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
         doing = nil; away = nil; landed = id
         guard let block = chapter.blocks.first(where: { if case .stop(let stop) = $0.kind { stop.id == id } else { false } }) else { return }
         let model = model
         returning?.cancel()
+        let turns = voiceOver || switchControl ? 43 : 500
         returning = Task { @MainActor in
-            for _ in 0..<43 {
+            var aligned: Double?
+            for _ in 0..<turns {
                 guard (try? await Task.sleep(for: .milliseconds(60))) != nil, model.hand.touch == .none else { return }
                 guard let f = model.frame(block.id) else { continue }
                 let y = model.reachable(f.top - StoryPageLayout.backTop, height: layout.height)
-                if abs(y - model.offset) > 1 { slide(to: y, proxy, nil) }
+                if abs(y - model.offset) <= 1 { aligned = y; continue }
+                // 该停的地方没变，页面却走了：是别的办法滚的（点状态栏、旁白），不跟它抢
+                if let aligned, abs(aligned - y) <= 1 { return }
+                aligned = nil
+                slide(to: y, proxy, nil)
             }
         }
     }
 
     /// 主机要问的三样位置。
-    private func connect(_ rows: [StoryPageRow], _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
+    private func connect(_ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
         guard let reach = page.reach else { return }
         let model = model
-        reach.paragraphs = { rows.compactMap(Self.words) }
+        reach.telling = {
+            guard let id = doing, told.contains(id), let stop = Self.stop(id, in: chapter) else { return [] }
+            return StoryArrival.spoken(page.stop(stop).lines)
+        }
         reach.die = { model.dieSpot == .zero ? nil : model.dieSpot }
         reach.mark = { id in
-            guard let block = chapter.blocks.first(where: { if case .stop(let stop) = $0.kind { stop.id == id } else { false } }) else { return nil }
-            @MainActor func here() -> CGRect? {
-                model.frame(block.id).map { CGRect(x: layout.margin, y: $0.top - model.offset, width: layout.column, height: $0.height) }
+            // 写过的那句整宽留着，没有小记号
+            if let stop = Self.stop(id, in: chapter), page.stop(stop).keepsake != nil { return nil }
+            guard let block = Self.marked(id, in: chapter) else { return nil }
+            let size = StoryEchoMetrics.markSize, unit = layout.type
+            func target() -> Double? { model.frame(block).map { model.reachable($0.top - StoryPageLayout.backTop, height: layout.height) } }
+            // 多半早就停好了，那就不等；没停好的，先停好再答，东西才飞得准。
+            for _ in 0..<8 {
+                guard let y = target() else { break }
+                if abs(y - model.offset) <= 1 { break }
+                slide(to: y, proxy, nil)
+                try? await Task.sleep(for: .milliseconds(40))
             }
-            guard let now = here() else { return nil }
-            // 刚做完：先停到该停的地方再答，东西才飞得准。
-            if landed == id, let f = model.frame(block.id) {
-                slide(to: model.reachable(f.top - StoryPageLayout.backTop, height: layout.height), proxy, nil)
-                try? await Task.sleep(for: .milliseconds(80))
-                return here()
+            if id > 0 { comeBack(to: id, proxy, layout) }
+            return model.frame(block).map {
+                CGRect(x: layout.margin + StoryEchoMetrics.markX, y: $0.top - model.offset + StoryEchoMetrics.markY(scale: unit), width: size, height: size)
             }
-            if now.minY > layout.line, now.maxY < layout.height - layout.fadeBottom { return now }
-            go(to: block.id, proxy, layout)
-            try? await Task.sleep(for: .milliseconds(reduced ? 60 : 560))
-            return here()
         }
+    }
+
+    private static func stop(_ id: Int, in chapter: StoryChapter) -> StoryStop? {
+        for case .stop(let stop) in chapter.blocks.map(\.kind) where stop.id == id { return stop }
+        return nil
+    }
+
+    /// 做完了、行首有记号的那一块。写过的话留下的是字，不往记号里缩。
+    private static func marked(_ id: Int, in chapter: StoryChapter) -> String? {
+        chapter.blocks.first { block in
+            switch block.kind {
+            case .stop(let stop):
+                guard stop.id == id, case .done(let answer) = stop.state else { return false }
+                if case .said = answer { return false }
+                return true
+            case .side(let side):
+                guard id == 0, side.done else { return false }
+                if case .said = side.answer { return false }
+                return true
+            default: return false
+            }
+        }?.id
     }
 
     /// 这一行真正排出来的字；不是正文就没有。
@@ -353,15 +411,18 @@ public struct StoryPageView: View {
     // MARK: 到站
 
     private func openStop(_ stop: StoryStop) {
-        asked = stop.id; doing = stop.id; landed = nil
+        doing = stop.id; landed = nil
         returning?.cancel()
+        // 已经到了的（收起来过、杀掉重进）：不用再问到没到，直接接着说
+        if stop.state == .arrived { reopened = stop.id; return }
+        asked = stop.id
         onEvent(.openStop(stop.id))
     }
 
     private func tell(_ id: Int, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
         asked = nil
         guard let block = chapter.blocks.first(where: { if case .stop(let s) = $0.kind { s.id == id } else { false } }), case .stop(let stop) = block.kind else { return }
-        let lines = page.stop(stop).lines, model = model
+        let lines = page.stop(stop).lines, model = model, again = told.contains(id)
         // 卡当场收走，话在它原来的地方直接出来，都不淡。
         if !StoryArrival.spoken(lines).isEmpty { told.insert(id); away = id }
         pacer.begin(stop: id, lines: lines, waitsForTap: voiceOver) { stop in
@@ -369,15 +430,30 @@ public struct StoryPageView: View {
             // 题没开成，卡要回来，不能让人没处点。
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1.5))
-                if !model.isCovered, away == stop { away = nil }
+                if !model.isCovered, away == stop { away = nil; isEntering = false }
             }
         }
-        guard told.contains(id) else { return }
+        // 听过了，马上走，不再等
+        if again { steady(id, proxy, layout, after: 30); pacer.enter() }
+        guard told.contains(id), !again else { return }
         Task { @MainActor in
             // 等卡收走、话排好再量。
             try? await Task.sleep(for: .milliseconds(40))
             guard let f = model.frame(block.id) else { return }
             slide(to: f.top + f.height - gap - layout.toldBottom, proxy, reduced ? nil : .easeInOut(duration: 0.6))
+        }
+    }
+
+    /// 开题前的那一下：滑着的停住，最后一句的底边对到该在的高度，题没盖上来以前不许再滚。
+    private func steady(_ id: Int, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout, after wait: Int = 10) {
+        isEntering = true
+        model.hand.stop()
+        guard let block = chapter.blocks.first(where: { if case .stop(let s) = $0.kind { s.id == id } else { false } }) else { return }
+        let model = model
+        Task { @MainActor in
+            // 卡刚收走时先等它排好
+            try? await Task.sleep(for: .milliseconds(wait))
+            if let f = model.frame(block.id) { slide(to: f.top + f.height - gap - layout.toldBottom, proxy, nil) }
         }
     }
 
@@ -475,15 +551,23 @@ public struct StoryPageView: View {
                 .padding(.bottom, StoryImageView.below)
         case .stop(let stop):
             if case .done = stop.state {
-                if let kept = page.stop(stop).keepsake { kept.padding(.bottom, 24) } else { StoryStopMark(stop: stop).padding(.bottom, 24) }
+                if let kept = page.stop(stop).keepsake { kept.padding(.bottom, 24) } else { StoryStopMark(stop: answered(stop)).padding(.bottom, 24) }
             } else {
                 stopRow(stop, target)
             }
         case .side(let side):
-            StorySideRow(side: side, cued: target == .side(side.id)) { onEvent(.openSide(side.id)) }
+            StorySideRow(side: side, cued: target == .side(side.id)) { doing = nil; onEvent(.openSide(side.id)) }
         case .roll, .rollEntry:
             EmptyView() // `StoryPageFlow.rows` 已经把骰子并到句尾
         }
+    }
+
+    /// 服务器没说答了什么，就写主机记着的那份。
+    private func answered(_ stop: StoryStop) -> StoryStop {
+        guard case .done(.none) = stop.state, let answer = page.stop(stop).answer else { return stop }
+        var stop = stop
+        stop.state = .done(answer)
+        return stop
     }
 
     /// 还没做完的一站：先是它自己的话（说过才有），再是卡。说话和做题的时候卡收着。
@@ -494,6 +578,8 @@ public struct StoryPageView: View {
                 // 网页里这几句一收卡就完整在那儿，不一个字一个字写，也不跟着远近淡。
                 StoryStopTelling(stopID: stop.id, lines: extra.lines, pacer: pacer)
                     .environment(\.storyStill, true)
+                    .opacity(page.isToldHidden && doing == stop.id ? 0 : 1)
+                    .animation(nil, value: page.isToldHidden)
                     .padding(.bottom, gap)
             }
             if away != stop.id {

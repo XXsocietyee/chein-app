@@ -43,6 +43,8 @@ import CheinDesign
     }
 
     public func skip() { take(machine.tap(at: now)) }
+    /// 这几句早听过了，不用等。
+    public func enter() { take(machine.enter()) }
 
     /// 题收起来了，或者离开了这一页（离开时还没进题，就不再进了）。
     public func reset() {

@@ -1,5 +1,6 @@
 // 各题排版函数的 node 镜像：逐行照 StoryRunLogic/Sources/SRQuestions/*/…Layout.swift 抄，云端没有 Swift 时靠它算数字。
 // 不是原型，也不是产品代码。Swift 那边一改，check.mjs 会按源码指纹报「镜像过期」，要跟着改这里再 --write。
+import { Layout as Dot } from '../ChoiceDot/layout.mjs';
 export const LOOKS = ['stardust', 'paper', 'survival', 'cyber'];
 export const measure = (t, s) => [...t].reduce((n, c) => n + (c.charCodeAt(0) < 128 ? .55 : 1) * s, 0);   // 和 XCTest 用同一把尺
 const max = Math.max, min = Math.min, up = x => Math.sign(x) * Math.round(Math.abs(x)), sum = a => a.reduce((x, y) => x + y, 0), chars = t => [...t], blank = s => /^\s*$/.test(s);
@@ -35,13 +36,24 @@ export function shell(width, height, safeTop, safeBottom) {
       return { scale: k, y: has ? this.readTop : max(this.readTop, (height - (safeBottom + 82) - item.height * k) / 2), replyTop: this.readTop + item.height * k + 24 };
     } };
 }
-/// 题面多高：20 号字，行距 8.4，超过屏高两成就缩（最小六成）。行高按中文 1.4 倍估，真机要再看。
-export function titleHeight(text, sh) {
-  if (!text) return { height: 0, size: 20, fits: true };
-  let size = 20, h;
-  for (; size >= 12; size -= .5) { const n = wrap(text, sh.width - 56, t => measure(t, size)).length; h = n * size * 1.4 + (n - 1) * 8.4; if (h <= sh.questionMax) return { height: h, size, fits: true }; }
-  return { height: sh.questionMax, size: 12, fits: false };
+// ---- Shell/ShellType.swift。`type` 是 [字号, 行高]
+export const TITLE = [20, 1.62], TIGHT = [16.5, 1.45], WORDS = 14.5 * 1.5;
+/// 题面多高、底边在哪。超过屏高两成就缩（minimumScaleFactor 0.6）：字缩了，补在行间的那一点不缩。系统字一行按 1.2 倍算。
+export function title(text, sh, type = TITLE) {
+  if (!text) return { bottom: sh.questionTop, size: type[0], fits: true };
+  const line = type[0] * type[1], gap = line - type[0] * 1.2; let h = 0, size = type[0], fits = false;
+  for (let k = 1; k >= .6 && !fits; k -= .02) { size = type[0] * k; const n = wrap(text, sh.width - 56, t => measure(t, size)).length; h = n * (size * 1.2 + gap); fits = h <= sh.questionMax + .01; }
+  return { bottom: Math.ceil(sh.questionTop + min(sh.questionMax, h) - .05), size, fits };
 }
+
+// ---- Shell/ShellYield.swift。box：{ top, bottom, lowest, gap, two }
+export const still = { y: 0, scale: 1 };
+export function yields(b, asked, message, screen) {
+  if (!(message > 0) || (b.two && message <= 44.5)) return still;
+  const y = max(0, asked + 10 + message + b.gap - b.top); if (y <= .5) return still;
+  const tall = b.bottom - b.top, room = screen - 18 - b.top - y; return { y, scale: tall > room ? max(.7, room / max(1, tall)) : 1 };
+}
+export const moved = (g, y, b) => b.top + g.y + (y - b.top) * g.scale;
 
 // ---- Choice/Bamboo/ChoiceBambooLayout.swift
 const STOPS = new Set('，。；：→！？'), ENDS = new Set('→，；。：'), SIZES = [[50, 1, 0], [46, 1, 0], [42, 1, 0], [38, 1, 0], [34, 1, 0], [31, 1, 0], [28, 1, 0], [25, 1, 0], [20, 0, 0], [18.5, 0, 0], [17, 0, 0], [16, 0, 0], [15, 0, 0], [14, 0, 0], [14, 0, 1], [13, 0, 1]];
@@ -61,8 +73,8 @@ function split(t) {
   for (let i = 1; i <= min(14, c.length - 1); i++) { const r = c.slice(i); if ((r[0] === '（' && r[r.length - 1] === '）' && r.length > 2) || (r.length > 2 && r[0] === '—' && r[1] === '—')) return [c.slice(0, i).join(''), r.join('')]; }
   return [t, ''];
 }
-export function bamboo(texts, c) {
-  const CAP = 16, column = c.width - 92, room = c.bottom - c.top - CAP * 2; let chosen, tight;
+export function bamboo(texts, c, hints = 0) {
+  const CAP = 16, start = c.top + (hints > 0 ? 22 + 22 * hints : 28), end = c.bottom + 8, column = c.width - 92, room = max(1, end - start - CAP * 2); let chosen, tight;
   const line = (text, size, big) => ({ text, size, big, width: measure(text, size), height: size * (big ? 1.16 : 1.38) });
   for (let step = 0; step < SIZES.length; step++) {
     const [size, big, t] = SIZES[step], pad = t ? 16 : 40, reply = t ? 46 : 65, floor = t ? 44 : 52; let fits = true, total = 0; chosen = []; tight = !!t;
@@ -77,29 +89,16 @@ export function bamboo(texts, c) {
     }
     if (fits && total <= room) break;
   }
-  const all = sum(chosen.map(x => x.need)), squeeze = min(1, room / max(1, all)), extra = max(0, min(room - all, all * .42)), height = all * squeeze + extra; let y = c.top + CAP + (room - height) * .55;
+  const all = sum(chosen.map(x => x.need)), squeeze = min(1, room / max(1, all)), extra = max(0, min(room - all, all * .42)), height = all * squeeze + extra; let y = start + CAP + (room - height) * .55;
   const centered = chosen.every(x => x.lines.length < 3 && x.w < 220 && x.lines[0]?.big);
   return { tight, centered, slats: chosen.map(x => { const extent = x.need * squeeze + extra * x.need / max(1, all), top = y; y += extent; return { lines: x.lines, width: x.w, height: x.h, top, extent }; }) };
 }
 
 // ---- Choice/Dot/ChoiceDotLayout.swift
-const TABLE = [[96, 128, 54], [96, 128, 54], [104, 100, 48], [118, 97, 44], [132, 88, 40], [138, 77, 34], [134, 63, 28]];
+// 句号的镜像只有一份，在 node/ChoiceDot/layout.mjs，那边的 check.mjs 拿它和原型比
 export function dot(title, options, c) {
-  const width = c.width, top = c.top - 10, bottom = c.bottom, inner = width - 48;
-  const set = (t, w, z) => { const lines = wrap(t, w, s => measure(s, z)).map(s => s.trim()), widths = lines.map(s => measure(s, z)); return { lines, widths, size: z, x: 24, y: 0, height: z * 1.26 * lines.length, width: max(0, ...widths) }; };
-  const fit = (t, w, h, most, least) => { for (let z = most; ;) { const b = set(t, w, z), tail = b.lines.length > 1 && chars(b.lines[b.lines.length - 1]).filter(q => !'）」』。，？！'.includes(q)).length < 2 && z > max(least, most * .72); if (b.height <= h && b.width <= w + z * .35 && !tail) return b; if ((z <= least && b.height <= h && b.width <= w + z) || z <= 7) return b; z -= z <= least ? .5 : 1; } };
-  const option = (t, w, h, most, least) => {
-    const f = fit(t, w, h, most, least), i = t.indexOf('（'); if (f.lines.length < 2 || !t.endsWith('）') || i < 1) return f;
-    for (let z = f.size; z >= max(least, f.size * .8); z--) { const a = set(t.slice(0, i), w, z), b = set(t.slice(i), w, z), all = { lines: [...a.lines, ...b.lines], widths: [...a.widths, ...b.widths], size: z, x: 24, y: 0, height: a.height + b.height, width: max(a.width, b.width) }; if (all.height <= h && all.width <= w + z * .35 && chars(b.lines[b.lines.length - 1]).length > 2) return all; }
-    return f;
-  };
-  const ring = alive => {
-    const n = max(1, alive.length), [R0, r0, z0] = TABLE[min(6, n)], u = n % 2 ? 1 : Math.cos(Math.PI / n), all = R0 * (1 + u) + r0 * 2, low = bottom + 30, k = max(.4, min(width / 390, (low - 14 - top - 120) / all)), reach = R0 * k, r = r0 * k, cy = low - reach - r, labels = {};
-    let least = 99; for (const i of alive) { labels[i] = option(options[i], r * 1.46, r * 1.2, z0 * k, 9.5); least = min(least, labels[i].size); }
-    const most = up(least * 1.35); for (const i of alive) if (labels[i].size > most) labels[i] = option(options[i], r * 1.46, r * 1.2, most, 9.5);
-    return { centerY: cy, reach, r, labels, headBottom: cy - reach * u - r - 14, spots: alive.map((_, j) => { const a = Math.PI / 2 + Math.PI * 2 / n * (j + .5); return { x: width / 2 + Math.cos(a) * reach, y: cy + Math.sin(a) * reach }; }) };
-  };
-  return { top, ring, head: g => ({ ...fit(title, inner, g.headBottom - top, 84, 13), y: top }) };
+  const d = Dot(title, options, c.width, c.top, c.bottom);
+  return { top: d.top, ring: alive => { const g = d.ring(alive); return { centerY: g.c, reach: g.reach, r: g.r, headBottom: g.head, labels: g.L.map(b => ({ lines: b.L.map(s => s.trim()), size: b.z, width: b.w, height: b.h })), spots: g.at.map(([x, y]) => ({ x, y })) }; }, head: g => { const q = d.head({ head: g.headBottom }).q; return { size: q.z, width: q.w, height: q.h, y: q.y }; } };
 }
 
 // ---- Image/ImageLayout.swift
@@ -119,14 +118,16 @@ export function image(ratios, c) {
 }
 
 // ---- Spell/SpellLayout.swift
-export function spell(slots, pool, c) {
-  const n = max(1, slots.length), W = c.width, p = max(1, pool.length), across = p <= 4 ? p : p <= 8 ? 4 : p <= 10 ? 5 : 6, down = Math.floor((p + across - 1) / across), tile = min(across >= 6 ? 48 : across === 5 ? 58 : 66, (W - 24 - (across - 1) * 10) / across);
+export function spell(all, pool, c) {
+  const slots = all.filter(s => !s.sep), n = max(1, slots.length), W = c.width, p = max(1, pool.length), across = p <= 4 ? p : p <= 8 ? 4 : p <= 10 ? 5 : 6, down = Math.floor((p + across - 1) / across), tile = min(across >= 6 ? 48 : across === 5 ? 58 : 66, (W - 24 - (across - 1) * 10) / across);
   const trayW = across * tile + (across - 1) * 10, trayH = down * tile + (down - 1) * 10, trayX = (W - trayW) / 2, trayY = c.bottom - trayH, tiles = pool.map((_, i) => rect(trayX + i % across * (tile + 10), trayY + Math.floor(i / across) * (tile + 10), tile, tile));
-  const top = c.top + 46, H = max(80, trayY - 12 - top), co = n <= 5 ? n : Math.floor((n + 1) / 2), ro = Math.floor((n + co - 1) / co), framed = c.look === 'paper' || c.look === 'stardust', wide = Math.floor(min(168, (W - 28 - (framed ? 58 : 36)) / co)), cell = max(20, min(wide, Math.floor(min(190, (H - 84) / ro))));
-  const bw = co * cell + 36, bh = ro * cell + 26, bx = up((W - bw) / 2), by = up(top + (H - bh) / 2), roomY = by - top; let sheet = rect(bx, by, bw, bh);
+  const top = c.top + 46, H = max(80, trayY - 12 - top), co = n <= 5 ? n : Math.floor((n + 1) / 2), ro = Math.floor((n + co - 1) / co), framed = c.look === 'paper' || c.look === 'stardust', wide = Math.floor(min(168, (W - 28 - (framed ? 58 : 36)) / co)), room = (H - 84) / ro;
+  // 整块匾都是英文数字：格子高 1.75 倍
+  const said = slots.map(s => s.char ?? '').join('') + pool.join(''), latin = !!said && /^[\x21-\x7e]+$/.test(said), high = max(20, Math.floor(min(190, latin ? wide * 1.75 : 190, room))), cell = max(20, latin ? wide : min(wide, high)), line = latin ? high : cell;
+  const bw = co * cell + 36, bh = ro * line + 26, bx = up((W - bw) / 2), by = up(top + (H - bh) / 2), roomY = by - top; let sheet = rect(bx, by, bw, bh);
   if (c.look === 'paper') { const e = max(0, min(64, roomY - 8)); sheet = rect(15, by - e, W - 30, bh + e * 2); }
   if (c.look === 'stardust') { const e = max(0, min(40, roomY - 10)), s = max(0, min(24, bx - 6)); sheet = rect(bx - s, by - e, bw + s * 2, bh + e * 2); }
-  return { canvas: rect(0, top, W, H), board: rect(bx, by, bw, bh), sheet, tiles, cells: slots.map((s, i) => ({ isGap: s.gap, frame: rect(bx + 18 + i % co * cell, by + 13 + Math.floor(i / co) * cell, cell, cell) })) };
+  return { canvas: rect(0, top, W, H), board: rect(bx, by, bw, bh), sheet, tiles, cells: slots.map((s, i) => ({ isGap: s.gap, frame: rect(bx + 18 + i % co * cell, by + 13 + Math.floor(i / co) * line, cell, line) })) };
 }
 
 // ---- Order/OrderLayout.swift
@@ -141,14 +142,17 @@ export function order(texts, word, c) {
 
 // ---- Match/MatchLayout.swift
 export function match(left, right, c) {
-  const start = c.top + 46, room = max(1, c.bottom - start), n = max(1, right.length), row = Math.floor(min(126, room / n)), top = up(start + max(0, room - n * row) * .36), sheet = c.width - 34, seam = 8 + up(sheet / 2), pad = c.look === 'paper' ? 25 : c.look === 'cyber' ? 20 : 16, width = seam - 8 - pad - 17, height = row - (c.look === 'cyber' || c.look === 'stardust' ? 26 : 14), all = [...left, ...right];
+  const start = c.top + 46, room = max(1, c.bottom - start), n = max(1, right.length), row = Math.floor(min(126, room / n)), top = up(start + max(0, room - n * row) * .36), sheet = c.width - 34, seam = 8 + up(sheet / 2), pad = c.look === 'paper' ? 25 : c.look === 'cyber' ? 20 : 16, web = 178 - pad - 17, width = min(seam - 8 - pad - 17, web), shrink = width / web, height = row - (c.look === 'cyber' || c.look === 'stardust' ? 26 : 14), all = [...left, ...right];
   const even = (t, z) => { const m = s => measure(s, z); let best = wrap(t, width, m); const k = best.length; for (let w = width; k > 1 && w > width * .66 && chars(best[k - 1]).length < 4; w -= 4) { const next = wrap(t, w, m); if (next.length > k) break; best = next; } return best; };
   let best, last = [11.5, []], first = 0;
-  for (let s = 0; s <= 15; s++) { const z = 19 - s * .5; if (best && z < max(15.5, first - 3)) break; const lines = all.map(t => even(t, z)); last = [z, lines]; const most = max(0, ...lines.map(l => l.length)), total = sum(lines.map(l => l.length)); if (!(most * z * 1.4 <= height && (most < 4 || z < 15.5) && lines.every(l => l.every(q => measure(q, z) <= width + z * .8)))) continue; if (!best) first = z; if (!best || total < best.total) best = { z, lines, total }; }
+  for (let s = 0; s <= 15; s++) { const step = 19 - s * .5, z = max(11.5, step * shrink); if (best && step < max(15.5, first - 3)) break; const lines = all.map(t => even(t, z)); last = [z, lines]; const most = max(0, ...lines.map(l => l.length)), total = sum(lines.map(l => l.length)); if (!(most * z * 1.4 <= height && (most < 4 || step < 15.5) && lines.every(l => l.every(q => measure(q, z) <= width + z * .8)))) continue; if (!best) first = step; if (!best || total < best.total) best = { z, lines, total }; }
   let pick = best ? [best.z, best.lines] : last; while (!best && pick[0] > 8 && max(0, ...pick[1].map(l => l.length)) * pick[0] * 1.4 > row - 4) { const z = pick[0] - .5; pick = [z, all.map(t => even(t, z))]; }
   const cells = pick[1].map(lines => ({ lines, width: max(0, ...lines.map(q => measure(q, pick[0]))) }));
-  return { top, row, left: 8, seam, sheet, pad, columnWidth: width, fontSize: pick[0], lineHeight: pick[0] * 1.4, leftCells: cells.slice(0, left.length), rightCells: cells.slice(left.length) };
+  return { asked: c.top, top, row, left: 8, seam, sheet, pad, columnWidth: width, fontSize: pick[0], lineHeight: pick[0] * 1.4, leftCells: cells.slice(0, left.length), rightCells: cells.slice(left.length) };
 }
+
+/// 连线自己为答错的话让多少（QZMatchYield）
+export function matchYield(l, message, screen) { const need = message > 0 ? l.asked + 10 + message + 20 : 0, y = max(0, need - l.top), tall = max(l.leftCells.length, l.rightCells.length) * l.row, room = screen - 18; return tall > 0 && l.top + y + tall > room ? { y, scale: max(.7, (room - l.top - y) / tall) } : { y, scale: 1 }; }
 
 // ---- Sorting/SortingLayout.swift（`c.top` 是 sortingDesk，比外壳给的低 43.5）
 export function sorting(heads, items, c) {
@@ -158,12 +162,14 @@ export function sorting(heads, items, c) {
     for (let w = width - 8; n > 1 && w > width * .5; w -= 8) { const next = wrap(text, w, m); if (next.length > n) break; lines = next; }
     return { lines, width: min(width + 20, max(0, ...lines.map(s => m(s.trim())))) };
   };
-  const headLines = heads.map(h => one(h.replace(/\s*·\s*/g, '\n'), W / 2 - 63, s => measure(s, 15)).lines), headHeight = max(1, ...headLines.map(l => l.length)) * 15 * 1.4 + 28, n = max(1, items.length), room = c.bottom - top - headHeight; let size = items.length < 4 ? 20 : 18, set, total;
-  for (; ;) { total = Infinity; for (const w of [W - 158, W - 149]) { const next = items.map(t => one(t, w, s => measure(s, size))), s = sum(next.map(x => x.lines.length * size * 1.4)); if (s < total) { set = next; total = s; } } if (total + (size > 12 ? 21 : 12) * (n + 1) <= room || size <= 8) break; size -= .5; }
-  const space = max(6, min(items.length < 4 ? 44 : 32, (room - total) / (n + .8))); let y = top + headHeight + space * .35;
+  const names = heads.map(h => h.replace(/\s*·\s*/g, '\n')), fold = z => names.map(h => one(h, W / 2 - 63, s => measure(s, z)).lines), tallOf = (l, z) => max(1, ...l.map(x => x.length)) * z * 1.4 + 28, n = max(1, items.length), all = c.bottom - top; let size = items.length < 4 ? 20 : 18, set, total, head = 15, headLines = fold(15), headHeight = tallOf(headLines, 15);
+  for (; ;) { total = Infinity; for (const w of [W - 158, W - 149]) { const next = items.map(t => one(t, w, s => measure(s, size))), s = sum(next.map(x => x.lines.length * size * 1.4)); if (s < total) { set = next; total = s; } } if (headHeight + total + (size > 12 ? 21 : 12) * (n + 1) <= all) break; if (size <= 12 && head > 12) { head -= .5; headLines = fold(head); headHeight = tallOf(headLines, head); } else if (size <= 8) break; else size -= .5; }
+  const space = max(6, min(items.length < 4 ? 44 : 32, (all - headHeight - total) / (n + .8))); let y = top + headHeight + space * .35;
   const rows = set.map(x => { const h = x.lines.length * size * 1.4, r = { lines: x.lines, width: x.width, top: y, bottom: y + h }; y += h + space; return r; });
-  return { left: 24, right: W - 24, middle: W / 2, top, headHeight, headLines, fontSize: size, rows, space, bottom: y - space + max(12, min(20, space * .7)) };
+  return { left: 24, right: W - 24, middle: W / 2, top, headHeight, headLines, headFont: head, fontSize: size, rows, space, bottom: min(y - space + max(12, min(20, space * .7)), max(y - space + 6, c.bottom)) };
 }
+/// 题面要不要缩成 16.5（QZShellType.isTooFull）
+export const tooFull = l => (l.rows[0].top - l.top - l.headHeight) / .35 < 16 - 1e-6;
 
 // ---- Story/StoryChoiceLayout.swift（断词靠系统的分词，node 用 ICU 代替，数字和 Swift 会差一点，只查规矩、不对数）
 const SF = new Set('，。、；：！？）」』》】…—·,.;:!?)%”’'), SL = new Set('（「『《【(“‘'), SEG = new Intl.Segmenter('zh', { granularity: 'word' });
@@ -172,28 +178,38 @@ export function story(text, options, c) {
   const breaks = (t, even, z) => {
     const q = chars(t), w = q.map(ch => ch.codePointAt(0) > 0x2e7f ? z : measure(ch, z) + (ch === ' ' ? 0 : .4)), n = q.length, S = [0]; w.forEach(v => S.push(S[S.length - 1] + v)); const word = ch => /[A-Za-z0-9_]/.test(ch), ok = i => i >= n || (!SF.has(q[i]) && !SL.has(q[i - 1]) && !(word(q[i]) && word(q[i - 1]))), out = [];
     if (!even) { let a = 0; while (a < n) { let b = a + 1; while (b < n && S[b + 1] - S[a] <= inner) b++; if (b < n) { let k = b; while (k > a + 1 && !ok(k)) k--; if (k > a + 1) b = k; } out.push(S[b] - S[a]); a = b; } return out; }
-    const starts = new Set([...SEG.segment(t)].filter(s => s.isWordLike).map(s => chars(t.slice(0, s.index)).length)), best = [0], from = [0];
-    for (let i = 1; i <= max(1, n); i++) { let low = 1e9, at = i - 1; for (let j = i - 1; j >= 0; j--) { const wide = S[i] - S[j]; if (wide > inner + .5 && i - j > 1) break; const r = (inner - wide) / inner; let cost = best[j] + 1.1 + r * r * (i === n ? .35 : .9); if (i < n) { const p = '，。：；！？—、'.includes(q[i - 1]); if (starts.size && !starts.has(i) && !p) cost += .55; if (p) cost -= .95; } if (!ok(i)) cost += 6; if (cost < low) { low = cost; at = j; } } best.push(low); from.push(at); }
+    const starts = new Set([...SEG.segment(t)].filter(s => s.isWordLike).map(s => chars(t.slice(0, s.index)).length)), best = [0], from = [0], isWord = ch => /[\p{L}\p{N}_]/u.test(ch);
+    if (starts.size) for (let i = 0; i < n; i++) if (!isWord(q[i]) || (i > 0 && !isWord(q[i - 1]))) starts.add(i);
+    for (let i = 1; i <= max(1, n); i++) { let low = 1e9, at = i - 1; for (let j = i - 1; j >= 0; j--) { const wide = S[i] - S[j]; if (wide > inner + .5 && i - j > 1) break; const r = (inner - wide) / inner; let cost = best[j] + 1.1 + r * r * (i === n ? .35 : .9); if (i < n) { const p = '，。：；！？—、'.includes(q[i - 1]); if (starts.size && !starts.has(i)) cost += .55; if (p) cost -= .95; } if (!ok(i)) cost += 6; if (cost < low) { low = cost; at = j; } } best.push(low); from.push(at); }
     for (let i = n; i > 0; i = from[i]) out.unshift(S[i] - S[from[i]]); return out;
   };
   const run = (t, z, lead, even) => { const widths = t.split('\n').filter(Boolean).flatMap(p => breaks(p, even, z)); return { widths, height: widths.length * z * lead, size: z }; };
   const sizes = k => { const q = min(1, k); return { option: up(20.5 * k * 2) / 2, body: max(k < .74 ? 11 : 13.5, up(16 * q * 2) / 2), gap: 24 * q }; };
-  let k = 1.36, z; for (; k > .5; k -= .04) { z = sizes(k); if (run(text, z.body, 1.68, false).height + sum(options.map(o => run(o, z.option, 1.42, true).height + max(12, z.gap - 6))) <= c.bottom - c.top) break; } if (k <= .5) z = sizes(k);
+  let k = 1.36, z; for (; k > .5; k -= .04) { z = sizes(k); if (run(text, z.body, 1.68, false).height + sum(options.map(o => run(o, z.option, 1.42, true).height + max(k < .74 ? 12 : 18, z.gap - 6))) <= c.bottom - c.top) break; } if (k <= .5) z = sizes(k);
   const body = run(text, z.body, 1.68, false), os = options.map(o => run(o, z.option, 1.42, true)), room = c.bottom - c.top - body.height - sum(os.map(o => o.height)), g = max(11, min(40, room / max(1, os.length + .8))); let y = c.top + body.height; y += max(0, min(120, (c.bottom - y - sum(os.map(o => o.height + g))) * .5));
   return { inner, sizes: z, body: { y: c.top, ...body }, options: os.map(o => { y += g; const r = { ...o, y }; y += o.height; return r; }) };
 }
 
 // ---- 各题的 petSpot 和 Shell/ShellPet.swift 的底数
 export const pets = {
-  bamboo: () => ({ right: 4, bottom: -6 }), dot: () => ({ right: -22, bottom: -6 }),
-  image: l => ({ right: 8, bottom: 0, scale: .72, sink: 50 - min(50, max(0, (l.bottom - max(...l.photos.map(p => p.y + p.halfHeight))) / .72)) }),
+  bamboo: () => ({ right: 4, bottom: -6 }), dot: (c, sh) => ({ right: -22, bottom: -6 + min(0, sh.height - c.bottom - 44) }),
+  image: (l, sh) => ({ right: 8, bottom: 0, scale: .72, sink: 50 - min(50, max(0, (l.bottom - max(...l.photos.map(p => p.y + p.halfHeight))) / .72)) + max(0, (44 - (sh.height - l.bottom)) / .72) }),
   spell: (l, sh) => ({ right: up(sh.width - max(...l.tiles.map(t => t.x + t.width)) - 8), bottom: up(sh.height - l.tiles[0].y - 1), scale: .44, sink: 0 }),
-  match: (l, sh) => { const rows = max(l.leftCells.length, l.rightCells.length), last = max(l.rightCells.at(-1)?.lines.length || 0, l.leftCells.length === rows ? l.leftCells.at(-1)?.lines.length || 0 : 0), b = l.top + (rows - .5) * l.row + last * l.lineHeight / 2; return { right: 4, bottom: 0, scale: sh.height - b < 46 ? .54 : .9 }; },
+  match: () => ({ right: 4, bottom: 0 }),   // 大小由外壳按最后一行字定，见 placed
   sorting: (l, sh) => ({ right: 4, bottom: up(min(40, max(0, sh.height - 50 - l.bottom))) }),
   order: (l, sh) => { const foot = l.top + l.height, n = l.lines.length - 1, tight = sh.height - (foot + 7 * n) < 70; return { right: l.width + 32 - 118, bottom: tight ? min(0, sh.height - (foot + 7 * n) - 46) : 0 }; },
 };
-/// 宠物看得见的那一块。原型 pet/sad.webp 十六帧叠起来量的（缩到 150 宽）：横 22.2–128.1，竖 62.8–157.8；画布往左挪 26，绕 88% 处缩放（site/pet.css:1、:5）。
+const full = s => ({ right: s.right, bottom: s.bottom, scale: s.scale ?? .9, sink: s.sink ?? 46 });
+export const headTop = (s, screen) => screen - s.bottom - (96 - s.sink) * s.scale;
+/// 题让过位、或者连线：不盖住最后一行字（QZShellPet.clear、placed）
+export function placed(spot, kind, b, g, screen) {
+  const s = full(spot); if (!b || (g.y === 0 && g.scale === 1 && kind !== 'match' && kind !== 'sorting')) return s;
+  if (kind === 'spell') return { ...s, bottom: up(screen - moved(g, screen - s.bottom, b)), scale: s.scale * g.scale };
+  const lowest = moved(g, b.lowest, b); if (screen - lowest < 46) { s.scale = min(s.scale, .54); s.bottom = min(s.bottom, 0); }
+  const over = lowest - headTop(s, screen); if (over > 0) s.sink += over / s.scale; return s;
+}
+/// 宠物看得见的那一块。原型 pet/sad.webp 十六帧叠起来量的（缩到 150 宽）：横 22.2–128.1，竖 62.8–157.8；画布往左挪 26，绕 88% 处缩放（site/pet.css:1、:5），App 的 QZPetSpot.edge 算的是同一处。
 export function petBox(spot, sh) {
-  const s = spot.scale ?? .9, sink = spot.sink ?? 46, axis = sh.width - spot.right - 18, base = sh.height - spot.bottom + sink * s;
-  return rect(axis - 135.8 * s, base - 96 * s, 105.9 * s, 95 * s);
+  const s = full(spot), axis = sh.width - s.right - 18;
+  return rect(axis - 135.8 * s.scale, headTop(s, sh.height), 105.9 * s.scale, 95 * s.scale);
 }

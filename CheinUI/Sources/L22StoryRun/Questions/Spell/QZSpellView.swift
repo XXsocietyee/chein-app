@@ -70,14 +70,14 @@ public struct QZSpellView: View {
                     .updating($pressing) { _, state, _ in state = true }
                     .onChanged { value in
                         if model.isTouching {
-                            send(model.move(x: value.location.x, y: value.location.y + top))
+                            send(model.move(x: value.steady.x, y: value.steady.y + top))
                         } else {
                             send(model.down(x: value.startLocation.x, y: value.startLocation.y + top, phase: phase))
                         }
                     }
                     .onEnded { value in
                         guard model.isTouching else { return }
-                        send(model.move(x: value.location.x, y: value.location.y + top))
+                        send(model.move(x: value.steady.x, y: value.steady.y + top))
                         send(model.up(cancelled: false))
                     }
             )

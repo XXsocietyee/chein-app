@@ -144,8 +144,11 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
         guard let scroll else { return .none }
         return scroll.isTracking ? .finger : scroll.isDecelerating ? .coast : .none
     }
+    /// 正滑着的马上停下。
+    func stop() { if let scroll, scroll.isDecelerating || scroll.isDragging { scroll.setContentOffset(scroll.contentOffset, animated: false) } }
     #else
     var touch: StoryPageWay.Touch { .none }
+    func stop() {}
     #endif
 }
 

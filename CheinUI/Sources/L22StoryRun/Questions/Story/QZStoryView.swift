@@ -88,7 +88,7 @@ public struct QZStoryView: View {
                     .updating($pressing) { _, state, _ in state = true }
                     .onChanged { value in
                         if !model.isTouching { send(model.down(x: value.startLocation.x, y: value.startLocation.y + top, phase: phase)) }
-                        send(model.move(x: value.location.x, y: value.location.y + top))
+                        send(model.move(x: value.steady.x, y: value.steady.y + top))
                     }
                     .onEnded { _ in if model.isTouching { send(model.up()) } }
             )

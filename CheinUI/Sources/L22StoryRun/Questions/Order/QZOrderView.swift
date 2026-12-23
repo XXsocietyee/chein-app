@@ -64,7 +64,7 @@ private struct QZOrderBench: View {
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .local)
                 .updating($isTouching) { _, state, _ in state = true }
-                .onChanged { model.touch($0.startLocation, $0.location) }
+                .onChanged { model.touch($0.startLocation, $0.steady) }
                 .onEnded { _ in model.release() }
         )
         // 被系统打断时没有 onEnded，靠它松手
