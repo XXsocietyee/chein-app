@@ -1,4 +1,5 @@
 #if DEBUG && canImport(UIKit)
+import CheinDesign
 import SRCore
 import SRQuestions
 import SRSamples
