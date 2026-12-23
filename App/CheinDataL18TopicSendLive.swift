@@ -586,8 +586,21 @@ extension L18PublishLive {
 
     /// Loads a retained editor for the current account (a changed account resets it first).
     func l18Loaded(_ editor: ProjectEditCoordinator) async -> ProjectEditCoordinator {
+        await Self.l18Ready(editor)
+    }
+
+    /// A blocked editor (failed check while offline, revision conflict) is left and read again, so one failed tap
+    /// doesn't block 保存草稿 for the rest of the app run. An unread editor is read.
+    @discardableResult
+    static func l18Ready(_ editor: ProjectEditCoordinator) async -> ProjectEditCoordinator {
         editor.synchronizeSession()
-        if editor.snapshot == nil, !editor.isBusy { await editor.load() }
+        guard !editor.isBusy else { return editor }
+        if editor.state == .blocked {
+            editor.leaveScreen()
+            await editor.load()
+        } else if editor.snapshot == nil {
+            await editor.load()
+        }
         return editor
     }
 

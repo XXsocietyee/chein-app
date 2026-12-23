@@ -15,9 +15,12 @@ import L18Publish
     var updates = 0
     var nextTopicID = 501
     var server: ProjectEditSnapshot?
+    /// Preflight reads that fail (offline) before one goes through.
+    var offlineReads = 0
 
     func preflight(topicID: Int?, session: ProjectEditSession) async throws -> ProjectEditPreflight {
-        .init(capability: .init(canProPublish: true, remaining: nil), snapshot: topicID == nil ? nil : server)
+        if offlineReads > 0 { offlineReads -= 1; throw URLError(.notConnectedToInternet) }
+        return .init(capability: .init(canProPublish: true, remaining: nil), snapshot: topicID == nil ? nil : server)
     }
 
     func submit(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
@@ -729,4 +732,27 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     // A topic that already existed (also a new route sent before): CN goes out and replaces US.
     #expect(L18PublishLive.l18SendsCountry("CN", justCreated: false))
     #expect(L18PublishLive.l18SendsCountry("US", justCreated: false))
+}
+
+// MARK: a blocked editor is read again
+
+@MainActor @Test func aBlockedEditorIsReadAgainAndTheDraftSavesOnceOnline() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let stored = topicSendDraft()
+    service.server = ProjectEditSnapshot(topicID: 501, scope: .full, draft: stored, isServerDraft: true)
+    service.offlineReads = 1
+    let editor = ProjectEditCoordinator(initial: .init(topicID: 501, draft: stored), service: service,
+                                        store: .init(storage: storage), currentSession: { owner.session })
+    await editor.load()
+    #expect(editor.state == .blocked)
+    var changed = stored
+    changed.name = "城市线索路线 · 本机"
+    let refusedOffline = editor.saveLocal(changed)
+    #expect(refusedOffline == false)
+    // Back online: the page's next step leaves the blocked state and reads again.
+    await L18PublishLive.l18Ready(editor)
+    #expect(editor.state != .blocked)
+    #expect(editor.snapshot?.topicID == 501)
+    let saved = editor.saveLocal(changed)
+    #expect(saved)
 }
