@@ -25,8 +25,56 @@ final class SRFeelTests: XCTestCase {
         XCTAssertLessThan(w(.dieShake), w(.dieBounce)); XCTAssertLessThan(w(.dieBounce), w(.dieSettle)); XCTAssertLessThan(w(.dieSettle), w(.crit))
         XCTAssertLessThan(w(.dieBounce, 0.1), w(.dieBounce, 0.9))
         XCTAssertEqual(DGFeel.allCases.max { SRFeelTable.pattern($0).length < SRFeelTable.pattern($1).length }, .crit, "二十最长")
-        let burn = SRFeelTable.pattern(.luckBurn).beats.map(\.intensity); XCTAssertEqual(burn, burn.sorted(by: >)); XCTAssertEqual(Set(burn).count, burn.count)
+        let burn = SRFeelTable.pattern(.luckBurn).beats; XCTAssertEqual(burn.count, 2); XCTAssertEqual(burn[1].time, 0.042, accuracy: 1e-9); XCTAssertLessThan(burn[0].intensity, burn[1].intensity, "先轻后重，照网页 12-30-24")
         XCTAssertLessThan(SRFeelTable.pattern(.heartLost).beats[0].sharpness, 0.3); XCTAssertGreaterThan(SRFeelTable.pattern(.gain).beats[0].sharpness, 0.7)
+    }
+
+    /// 毫秒照网页抄；node/Feel.mjs 拿网页源码逐处核对过同一张表。
+    func testWebMilliseconds() {
+        let want: [SRFeelBuzz: [Int]] = [.winPlain: [45], .winEdge: [70, 40, 40], .winTwenty: [50, 40, 40, 40, 110], .winLucky: [30, 30, 60, 30, 90], .settle: [26], .settleTwenty: [40, 40, 40, 40, 90],
+                                         .lose: [16], .luckBurn: [12, 30, 24], .bonusLeap: [46], .heartHit: [30, 30, 60], .heartBreak: [40], .gain: [16], .healKick: [14], .healHit: [16], .healFull: [20, 30, 40], .secondTwenty: [30], .secondLucky: [26]]
+        for (buzz, ms) in want { XCTAssertEqual(buzz.milliseconds, ms, "\(buzz)") }
+        for buzz in SRFeelBuzz.allCases {
+            let ms = buzz.milliseconds, p = buzz.pattern
+            XCTAssertEqual(ms.count % 2, 1, "最后一个数是震，不是停 \(buzz)"); XCTAssertEqual(p.beats.count, (ms.count + 1) / 2, "\(buzz)")
+            XCTAssertLessThanOrEqual(p.length, 0.3)
+            for b in p.beats { XCTAssertTrue((0...1).contains(b.intensity) && (0...1).contains(b.sharpness)) }
+        }
+        let edge = SRFeelBuzz.winEdge.pattern.beats   // 震 70、停 40、震 40
+        XCTAssertEqual(edge.map(\.time), [0, 0.11]); XCTAssertEqual(edge.map(\.duration), [0.07, 0.04])
+        let twenty = SRFeelBuzz.settleTwenty.pattern.beats
+        XCTAssertEqual(twenty.map(\.time), [0, 0.08, 0.16]); XCTAssertEqual(twenty.map(\.duration), [0.04, 0.04, 0.09])
+        XCTAssertGreaterThan(SRFeelBuzz.winEdge.pattern.weight, SRFeelBuzz.winPlain.pattern.weight, "险胜比平常赢重")
+        var g = SRFeelGate()
+        XCTAssertTrue(g.allow(.settleTwenty, at: 1, enabled: true)); XCTAssertFalse(g.allow(.step, at: 1.1, enabled: true), "二十那三下没震完，格子不插进来"); XCTAssertTrue(g.allow(.step, at: 1.3, enabled: true))
+        XCTAssertFalse(g.allow(.winTwenty, at: 9, enabled: false))
+    }
+
+    /// 和 vectors/Feel.json 同一批数：浏览器里跑 feel.js 记下来的。
+    func testMaterialsMatchTheWeb() {
+        func strokes(_ look: DGLook, _ t: Double) -> [(points: [SRFeelPoint], width: Double, paint: SRFeelMark.Paint)] {
+            SRFeelScene.material(look, .hp, t: t, at: SRFeelScene.center).compactMap { m in if case .stroke(let l, let w) = m.shape { (l, w, m.paint) } else { nil } }
+        }
+        func near(_ p: SRFeelPoint, _ x: Double, _ y: Double, _ off: Double, _ name: String) { XCTAssertEqual(p.x, x, accuracy: off, name); XCTAssertEqual(p.y, y, accuracy: off, name) }
+        let line = strokes(.survival, 0.45)[0]
+        XCTAssertEqual(line.width, 2.432, accuracy: 0.001); near(line.points[0], 4.6, 142.71, 0.05, "心跳线左头"); near(line.points[60], 195.7, 115.7244, 1, "心跳线正中"); near(line.points[120], 386.8, 142.71, 0.05, "心跳线右头")
+        let tube = strokes(.cyber, 0.55)
+        XCTAssertEqual(tube.count, 3, "灭了以后只剩三截空管"); XCTAssertTrue(tube.allSatisfy { $0.paint == .tube })
+        near(tube[0].points[0], 229.3231, 193.9506, 0.5, "第一截"); near(tube[1].points[0], 197.5457, 133.0574, 0.5, "第二截")
+        XCTAssertEqual(SRFeelScene.material(.paper, .hp, t: 0.45, at: SRFeelScene.center).map(\.paint), [.back, .back], "这一刻两半都翻到背面")
+        XCTAssertEqual(DGLook.allCases.map(SRFeelScene.breaking), [1.15, 1.5, 1.5, 1.4])
+        XCTAssertEqual(SRFeelEase.out(0.5), 0.6839, accuracy: 0.002); XCTAssertEqual(SRFeelEase.out(-1), 0); XCTAssertEqual(SRFeelEase.out(2), 1); XCTAssertEqual(SRFeelEase.out(.nan), 0)
+    }
+
+    func testStripComesInAndPops() {
+        var s = SRFeelStrip()
+        let gain = SRFeelScene(kind: .gain(.luck, from: 2, to: 3), look: .paper, slot: SRFeelPoint(x: 0, y: 0)), at = gain.duration
+        s.show(gain, now: 0)
+        XCTAssertEqual(s.entrance(now: 0), 0); XCTAssertEqual(s.entrance(now: 0.2), 1); XCTAssertEqual(s.popScale(now: at - 0.01), 1)
+        XCTAssertEqual(s.popScale(now: at), 1.7, accuracy: 0.001); XCTAssertLessThan(s.popScale(now: at + 0.17), 1); XCTAssertEqual(s.popScale(now: at + 0.34), 1)
+        s.show(SRFeelScene(kind: .gain(.luck, from: 2, to: 3), look: .paper, slot: SRFeelPoint(x: 0, y: 0), reduced: true), now: 5)
+        XCTAssertEqual(s.entrance(now: 5), 1, "减弱动态直接站好"); XCTAssertEqual(s.popScale(now: 5), 1)
+        XCTAssertEqual(SRFeelScene(kind: .lose(from: 3, to: 2), look: .paper, slot: SRFeelPoint(x: 0, y: 0)).breaksAt!, 0.59, accuracy: 1e-9)
     }
 
     func testGate() {
@@ -51,7 +99,7 @@ final class SRFeelTests: XCTestCase {
         XCTAssertEqual(heart.map(\.x).min()!, -heart.map(\.x).max()!, accuracy: 0.2); XCTAssertEqual(heart.map(\.y).max()!, 20.5 - 13.4, accuracy: 0.05)
     }
 
-    private func points(_ m: [SRFeelMark]) -> [SRFeelPoint] { m.filter { $0.alpha > 0.01 }.flatMap { m -> [SRFeelPoint] in switch m.shape { case .dot(let p, _): [p]; case .fill(let l), .stroke(let l, _): l } } }
+    private func points(_ m: [SRFeelMark]) -> [SRFeelPoint] { m.filter { $0.alpha > 0.01 }.flatMap { m -> [SRFeelPoint] in switch m.shape { case .dot(let p, _), .square(let p, _): [p]; case .fill(let l), .stroke(let l, _): l } } }
 
     func testScenes() {
         let slot = SRFeelPoint(x: 180, y: 70)
@@ -88,4 +136,4 @@ final class SRFeelTests: XCTestCase {
         s.show(SRFeelScene(kind: .gain(.luck, from: 2, to: 3), look: .cyber, slot: slot), now: 200); XCTAssertEqual(s.spoken, "幸运 3"); XCTAssertEqual(s.slot, 2); XCTAssertEqual(s.opacity(now: 204), 0)
     }
 }
-private extension SRFeelMark.Shape { var isFinite: Bool { let l: [SRFeelPoint] = switch self { case .dot(let p, let r): r > 0 ? [p] : []; case .fill(let l), .stroke(let l, _): l }; return !l.isEmpty && l.allSatisfy { $0.x.isFinite && $0.y.isFinite } } }
+private extension SRFeelMark.Shape { var isFinite: Bool { let l: [SRFeelPoint] = switch self { case .dot(let p, let r), .square(let p, let r): r > 0 ? [p] : []; case .fill(let l), .stroke(let l, _): l }; return !l.isEmpty && l.allSatisfy { $0.x.isFinite && $0.y.isFinite } } }
