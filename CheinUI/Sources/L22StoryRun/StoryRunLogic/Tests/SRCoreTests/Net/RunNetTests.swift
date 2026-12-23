@@ -11,6 +11,8 @@ final class RunRequestTests: XCTestCase {
             (.roll(.mid), "roll", ["at": "mid"]), (.reroll(.end), "reroll", ["at": "end"]), (.accept(.mid), "accept", ["at": "mid"]),
             (.heal(what: "all", seq: 2), "heal", ["what": "all", "seq": "2"]), (.deed(stop: 5), "deed", ["stop": "5"]),
             (.side(seq: 1, payload: .object(["path": .array([.string("a/b"), .number(2)])])), "side", ["seq": "1", "payload": #"{"path":["a/b",2]}"#]),
+            (.check(stop: 5, seq: 1, payload: .object(["pair": .array([.string("a"), .string("1")])])), "check", ["stop": "5", "seq": "1", "payload": #"{"pair":["a","1"]}"#]),
+            (.hint(stop: 2, seq: 0), "hint", ["stop": "2", "seq": "0"]), (.item(stop: 3, .take), "item", ["stop": "3", "do": "take"]),
         ]
         for (act, name, extra) in want {
             XCTAssertEqual(RunRequest.send(act, scope), RunRequest(method: .post, path: "/api/play/check/run/" + name, form: common.merging(extra) { $1 }))
@@ -52,7 +54,7 @@ final class RunRequestTests: XCTestCase {
 final class SampleRoundTripTests: XCTestCase {
     func testNothingIsLostOrInvented() throws {
         let raw = try JSONDecoder().decode([String: JSONValue].self, from: Samples.raw)
-        XCTAssertEqual(raw.count, 21)
+        XCTAssertEqual(raw.count, Samples.all.count)
         for (name, value) in raw where name != "没开掷骰" {
             var want = value.object; want["enabled"] = nil
             XCTAssertEqual(Samples.run(name).json.droppingNulls, JSONValue.object(want).droppingNulls, name)
@@ -169,5 +171,19 @@ private extension JSONValue {
         let a = Task { await store.reload() }; await until(1, gate); await gate.answer(0, .off); await a.value
         let sent = await store.send(.start(pet: .peng)), n = await gate.sent
         XCTAssertFalse(sent); XCTAssertEqual(n, 0); XCTAssertEqual(store.snapshot, .off)
+    }
+
+    /// 站号看 road.now，不自己数：分支路线上第 5 站可能是走到的第 4 个。
+    func testOnlyTheCurrentStopCanBeCheckedOrHinted() throws {
+        var run = Samples.run("走故事")
+        run.road = .init(now: 5, over: false); run.stat = .init(hp: 5, sta: 8, luck: 1); run.passes = [:]; run.judge = nil
+        XCTAssertTrue(RunRules.allows(.hint(stop: 5, seq: 0), in: run)); XCTAssertFalse(RunRules.allows(.hint(stop: 4, seq: 0), in: run))
+        XCTAssertTrue(RunRules.allows(.check(stop: 5, seq: 0, payload: .null), in: run)); XCTAssertFalse(RunRules.allows(.check(stop: 4, seq: 0, payload: .null), in: run))
+    }
+
+    func testUnfinishedMeansStartedAndNotSettled() {
+        XCTAssertFalse(Samples.run("还没掷开局").unfinished)
+        XCTAssertTrue(Samples.run("走故事").unfinished)
+        XCTAssertFalse(Samples.run("圆满").unfinished)
     }
 }

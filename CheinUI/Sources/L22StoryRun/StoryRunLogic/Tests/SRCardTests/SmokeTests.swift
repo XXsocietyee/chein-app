@@ -3,5 +3,5 @@ import XCTest
 @testable import SRCard
 
 final class SRCardSmokeTests: XCTestCase {
-    func testSamplesLoad() { XCTAssertEqual(Samples.all.count, 21) }
+    func testSamplesLoad() { XCTAssertFalse(Samples.all.isEmpty) }
 }

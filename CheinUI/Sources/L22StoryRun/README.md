@@ -24,7 +24,10 @@
 - `RunStore`：一局的状态，界面只读它。`await store.send(act)` 发一件事：连点只发一次，还没轮到的不发；断网后先 `reload()` 再决定。答完题、到站以后也 `reload()`。
 - `RunRules`：分点上下限、建议分法、加成清单、幸运面，只拿来显示；输赢看服务器的 `DieResult`。
 - `LocalRunServer(dice: [14, 12, 16])`（`SRSamples`）：假服务器，指定点数，从开局走到结局；`fail(.dropped/.lost/.conflict)` 模拟断网、回应丢了、同时改。
-- `Samples.run("路上险胜")`（`SRSamples`）：合同里 21 个状态的完整回应，预览和测试都用它。
+- `run.road.now` 是该去第几站，`run.road.over` 是走到终点了，`run.unfinished` 是有没有一局没走完。站号是固定序号，别自己数；能不能掷只看 `run.rollable`。
+- `run.judge`、`.check`、`.hint`、`.item`：逐项判题、幸运换提示、道具，见合同第 2、9 节。
+- `PetAct.frame(at:)`、`PetSheet`、`Pet.current(run:picked:)`：该画第几格、图在哪、这一局是谁。界面用 `Core/PetSheets/` 的 `PetSheetStore`（下载、解码、限内存）和 `PetFrame`（画一格）。
+- `Samples.run("路上险胜")`（`SRSamples`）：合同里每个状态的完整回应，预览和测试都用它。
 
 ## 怎么测
 ```sh
@@ -39,3 +42,7 @@ swift test                          # 全部
 - 宠物的图和名字都跟 `pet` 走，台词写 `{pet}`，不写死阿蓬。
 - 右上角没有微信胶囊，也不留空。
 - `StoryRunLogic/Tests/SRCoreTests/Resources/dice-run-cases.json` 和 `SRSamples/Resources/samples.json` 是合同里那两份的原样拷贝，不手改。
+
+## 界面的类型检查
+
+组长在本机用 iOS SDK 过一遍类型，不打包、不开模拟器。过了写「类型检查过，未编译运行」，不能写成编译过。

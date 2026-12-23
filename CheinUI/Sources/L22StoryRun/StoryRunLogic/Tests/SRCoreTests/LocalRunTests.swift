@@ -2,7 +2,7 @@ import XCTest
 @testable import SRCore
 @testable import SRSamples
 
-/// 考题管不到的：假服务器的壳，断网、重复、换宠物、分支。
+/// 考题管不到的：假服务器的壳，断网、重复、换宠物、主线支线来回。
 final class LocalRunTests: XCTestCase {
     private func opened(_ dice: [Int], pet: Pet = .peng, config: LocalRun.Config = .init()) async throws -> LocalRunServer {
         let server = LocalRunServer(config, dice: dice)
@@ -20,8 +20,9 @@ final class LocalRunTests: XCTestCase {
         try await server.stop(clean: true)
         let run = try await server.state().run!
         XCTAssertEqual(run.stat, RunStats(hp: 3, sta: 5, luck: 4), "答错过就不算一次答对")
-        XCTAssertEqual(run.road.now, 2)
-        XCTAssertEqual(run.log.map(\.text), ["走到第 1 站 -1", "答错 -1"])
+        XCTAssertEqual(run.road, .init(now: 2, over: false, nodeId: "9002", chapterId: "701"))
+        XCTAssertEqual(run.log.map(\.text), ["走到第1站 -1", "答错 -1"])
+        XCTAssertEqual(run.answers.map(\.nodeId), ["9001"])
         let bad = await code { try await server.stop(9) }
         XCTAssertEqual(bad, "DR_BAD_REQUEST")
     }
@@ -39,7 +40,7 @@ final class LocalRunTests: XCTestCase {
             }
             let run = try await server.send(.roll(.end)).run!
             XCTAssertEqual(run.phase, .done); XCTAssertEqual(run.ending?.version, .whole); XCTAssertNotNil(run.card)
-            XCTAssertEqual(run.echo.map(\.stop), [0, 8])
+            XCTAssertEqual(run.echo.map(\.stop), [0, 8]); XCTAssertFalse(run.unfinished)
         }
     }
 
@@ -56,31 +57,31 @@ final class LocalRunTests: XCTestCase {
         let server = try await opened([14, 5])
         for _ in 1...3 { try await server.stop(kind: "image") }
         await server.fail(.dropped, .conflict, .lost)
-        let codes = [await code { _ = try await server.send(.roll(.mid)) }, await code { _ = try await server.send(.roll(.mid)) }]
-        XCTAssertEqual(codes, ["offline", "DR_CONFLICT"])
-        var run = try await server.state().run!
-        XCTAssertNil(run.mid)
+        let dropped = await code { _ = try await server.send(.roll(.mid)) }
+        let conflict = await code { _ = try await server.send(.roll(.mid)) }
         let lost = await code { _ = try await server.send(.roll(.mid)) }
-        XCTAssertEqual(lost, "offline")
-        run = try await server.state().run!
-        XCTAssertEqual(run.mid?.n, 5)
+        XCTAssertEqual([dropped, conflict, lost], ["offline", "DR_CONFLICT", "offline"])
+        let run = try await server.state().run!
+        XCTAssertEqual(run.mid?.n, 5, "前两次没掷，第三次掷了、回应丢了")
     }
 
     func testHintsDecideTheGift() async throws {
         let server = try await opened([14])
         await server.change { $0.hints = [1] }
         let run = try await server.send(.deed(stop: 1)).run!
-        XCTAssertEqual(run.gifts, [RunGift(stop: 1, k: .hint, n: 1)]); XCTAssertEqual(run.passes, [1: 1])
+        XCTAssertEqual(run.gifts, [RunGift(stop: 1, k: .hint, n: 1)]); XCTAssertEqual(run.passes, ["1": 1])
     }
 
-    func testCheckWithTheBuiltInAnswers() throws {
-        var local = LocalRun()
-        try local.step(.start(pet: .mian)) { 14 }
-        try local.step(.points(RunStats(hp: 5, sta: 8, luck: 1))) { 0 }
-        try local.check(stop: 1, seq: 0, payload: .object(["text": .string("等他来")]))
-        XCTAssertEqual(local.run.judge?.bad, [.number(1)]); XCTAssertEqual(local.run.stat?.hp, 4)
-        try local.check(stop: 1, seq: 1, payload: .object(["text": .string("等她来")]))
-        XCTAssertEqual(local.run.judge?.result, .solved)
-        XCTAssertThrowsError(try local.check(stop: 2, seq: 0, payload: .null))
+    /// 支线判到一半回主线：主线判完了不许再交，支线还能接着交。
+    func testEachStopKeepsItsOwnProgress() async throws {
+        var config = LocalRun.Config(); config.afterStop = 1
+        config.answers = [0: (.spell, .string("等她来")), 2: (.spell, .string("灯"))]
+        let server = try await opened([14, 20], config: config)
+        try await server.stop(kind: "image"); _ = try await server.send(.roll(.mid))
+        _ = try await server.send(.check(stop: 2, seq: 0, payload: .object(["text": .string("灯")])))
+        let run = try await server.send(.check(stop: 0, seq: 0, payload: .object(["text": .string("等他来")]))).run!
+        XCTAssertEqual(run.judges["2"]?.result, .solved); XCTAssertEqual(run.judge?.badIndexes, [1])
+        XCTAssertFalse(RunRules.allows(.check(stop: 2, seq: 1, payload: .null), in: run))
+        XCTAssertTrue(RunRules.allows(.check(stop: 0, seq: 1, payload: .null), in: run))
     }
 }

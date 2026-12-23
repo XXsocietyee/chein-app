@@ -53,8 +53,6 @@ final class SharedCasesTests: XCTestCase {
                 XCTAssertEqual(code, s["error"]?.string, tag)
                 if s["same"] == .bool(true) || code != nil { XCTAssertEqual(local.run, before, tag) }
                 var got = local.run.json.object
-                // text 是给玩家看的字，考题只管数
-                got["log"] = .array(got["log"]!.array.map { .object($0.object.filter { $0.key != "text" }) })
                 got["good"] = local.run.end.flatMap { $0.final ? .bool($0.ok) : nil }
                 for (key, want) in s["want"]?.object ?? [:] { XCTAssertTrue((got[key] ?? .null).covers(want), "\(tag)：\(key) 应是 \(want)，得到 \(got[key] ?? .null)") }
             }
@@ -76,27 +74,14 @@ final class SharedCasesTests: XCTestCase {
         case "deed": try local.deed(stop: stop, hint: s["hint"] == .bool(true))
         case "side": try local.side(seq: s["seq"]!.int, right: s["right"] == .bool(true), kind: kind)
         case "wrong": try local.wrong(stop: stop, kind: kind)
-        case "stop":
-            let clean = s["clean"] == .bool(true), skip = s["skip"] == .bool(true), over = s["over"] == .bool(true)
-            if over || s["next"] != nil { try local.arrive(stop: stop, kind: kind, clean: clean, skip: skip, road: .init(now: over ? 0 : s["next"]!.int, over: over)) }
-            else { try local.arrive(stop: stop, kind: kind, clean: clean, skip: skip) }
-        case "check": try local.check(stop: stop, seq: s["seq"]!.int, payload: .object(s), key: key(kind, s["answer"]!))
-        case "hint":
-            local.hints = s["hint"] == .bool(true) ? [stop] : []
-            try local.hint(stop: stop, seq: s["seq"]!.int)
-        case "look": local.look(stop: stop)
-        case "item": try local.item(s["do"]!.string, stop: stop)
+        case "stop": try local.arrive(stop: stop, kind: kind, clean: s["clean"] == .bool(true), skip: s["skip"] == .bool(true), next: s["next"]?.int, over: s["over"] == .bool(true))
+        case "check": try local.check(stop: stop, seq: s["seq"]!.int, kind: kind, answer: s["answer"]!, payload: .object(s))
+        case "hint": try local.hint(stop: stop, seq: s["seq"]!.int, left: s["hint"] == .bool(true))
+        case "look": try local.look(stop: stop)
+        case "item":
+            guard let what = RunAct.ItemDo(rawValue: s["do"]!.string) else { throw RunFailure.refused(code: "DR_BAD_REQUEST", message: "") }
+            try local.step(.item(stop: stop, what), dice: dice)
         default: XCTFail("不认识的一步 \(s)")
-        }
-    }
-
-    private func key(_ kind: String, _ a: JSONValue) -> LocalRun.Key? {
-        switch kind {
-        case "match": .match(a.array.map { $0.array.map(\.string) })
-        case "sorting": .sorting(cats: a.object["cats"]!.array.map(\.string), placement: a.object["placement"]!.object.mapValues(\.string))
-        case "order": .order(a.array.map(\.string))
-        case "spell": .spell(a.string)
-        default: nil
         }
     }
 
@@ -132,6 +117,7 @@ extension JSONValue {
     var stats: RunStats { RunStats(hp: object["hp"]!.int, sta: object["sta"]!.int, luck: object["luck"]!.int) }
     /// want 只写要核对的字段；null 和没有这个字段是一回事。
     func covers(_ want: JSONValue) -> Bool {
+        if case .array(let w) = want, case .array(let mine) = self { return w.count == mine.count && zip(mine, w).allSatisfy { $0.covers($1) } }
         guard case .object(let w) = want, case .object(let mine) = self else { return self == want }
         return w.allSatisfy { (mine[$0.key] ?? .null).covers($0.value) }
     }
