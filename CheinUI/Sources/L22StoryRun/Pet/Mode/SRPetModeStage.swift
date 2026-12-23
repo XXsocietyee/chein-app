@@ -35,6 +35,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         machine = SRPetModeMachine(leg: stop.leg, hasPart: done, isDone: done, isStowed: isStowed)
         session = SRPetModeDeed(stop: stop.number, isRecorded: done)
         corner = SRPetModeCornerStage(pet: pet)
+        corner.isTucked = isStowed
     }
 
     /// 故事页读到哪了，进去以前告诉它。
@@ -216,7 +217,11 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         holdsPart = false; owesPart = false; if case .dig = job { job = .none }
         pet.play(.poke, duration: 0.7); feel?.feel(.gain, strength: 1); idleSince = time
     }
-    func throwBall(side: Double = 0, up: Double = 1.1) {
+    /// 手指甩得多快，松手那一刻先记下来，点每毫秒。
+    var aim: (side: Double, up: Double)?
+    func throwBall() {
+        let (side, up) = aim ?? (0, 1.1)
+        aim = nil
         guard ball == nil, !isPlaying, flight == nil, !hand.isLifted else { return }
         ball = SRPetModeBall(side: side, up: up, floats: floats); isBallOut = true; job = .fetch; walkTold = nil; feel?.feel(.dieThrow, strength: 0.6)
         if reduced { ball = nil; isBallOut = false; job = .none; act(.cheer, 1.5); say(.fetch) }

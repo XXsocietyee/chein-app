@@ -57,6 +57,8 @@ struct SRPetModeCornerView: View {
     var walksIn = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hasEntered = false
+    /// 刚横着划过：同一下松手别又当成点它。
+    @State private var isSwiping = false
 
     init(stage: SRPetModeStage, walksIn: Bool = false) { self.stage = stage; corner = stage.corner; self.walksIn = walksIn }
 
@@ -86,7 +88,7 @@ struct SRPetModeCornerView: View {
             SRPetPicture(player: corner.player, reduced: reduced).frame(width: w, height: h)
             Canvas { c, size in c.translateBy(x: size.width / 2, y: size.height / 2); c.rotate(by: .degrees(-5)); SRPetModePaint.paper(stage.stop.carry, mark: stage.machine.isDone ? stage.stop.number : 0, c, unit: 21) }
                 .frame(width: 52, height: 44).offset(x: w / 2 - 26, y: -6)
-            Button { corner.isTucked ? stage.send(.unstow) : stage.send(.open) } label: { Color.clear.contentShape(Rectangle()) }
+            Button { if !isSwiping { stage.send(corner.isTucked ? .unstow : .open) } } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .frame(width: w - 46, height: h - 38).offset(x: 26, y: 38)
                 .accessibilityLabel(corner.isTucked ? "叫出\(stage.pet.name)" : "和\(stage.pet.name)玩")
@@ -95,14 +97,15 @@ struct SRPetModeCornerView: View {
                 Button { stage.send(.stow) } label: {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(white: 0.07))
                         .frame(width: 26, height: 26).background(.white.opacity(0.92), in: Circle()).shadow(color: .black.opacity(0.2), radius: 4, y: 2)
-                        .frame(width: 48, height: 48).contentShape(Rectangle())
+                        .frame(width: 50, height: 50).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).offset(x: w - 50, y: 4)
+                .buttonStyle(.plain).offset(x: w - 52, y: 2)
                 .accessibilityLabel("收起\(stage.pet.name)")
             }
         }
         .frame(width: w, height: h, alignment: .topLeading)
-        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { g in
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in isSwiping = true }.onEnded { g in
+            Task { try? await Task.sleep(for: .milliseconds(400)); isSwiping = false }
             if let tuck = SRPetModeCorner.swiped(g.translation.width) { if tuck != corner.isTucked { stage.send(tuck ? .stow : .unstow) } }
         })
         .scaleEffect(SRPetModeCorner.scale, anchor: .bottomTrailing)
