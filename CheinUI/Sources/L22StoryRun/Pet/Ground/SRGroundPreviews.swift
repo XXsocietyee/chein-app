@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 预览里垫在后面的底：真正用的时候是故事那张图。
 private struct SRGroundStage: View {
-    var tone: SRGroundTone, air = false, walks = false, ripples = false, fold: Double?
+    var tone: SRGroundTone, air = false, walks = false, ripples = false, fold: Double? = nil
     @State private var scroll = SRGroundScroll()
     @State private var light = SRGroundLight()
 

@@ -101,6 +101,17 @@ struct SRHealWorld: Sendable {
         return events
     }
 
+    /// 还差几下。
+    var hitsLeft: Int { targets.reduce(0) { $0 + config.hits - $1.hits } }
+    /// 「帮我」：让宠物现在就踢一脚。
+    mutating func help() -> [SRHealEvent] {
+        guard !finished, time - kickedAt > 0.42 else { return [] }
+        var events: [SRHealEvent] = []
+        lastInput = -100
+        kick(pullX: 0, pullY: Self.gravity, &events)
+        return events
+    }
+
     private mutating func push(_ x: Double, _ y: Double) {
         ball.velocityX += x; ball.velocityY += y
         let speed = hypot(ball.velocityX, ball.velocityY)

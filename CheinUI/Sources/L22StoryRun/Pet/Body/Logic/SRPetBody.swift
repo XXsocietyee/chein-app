@@ -52,8 +52,8 @@ struct SRPetWalk: Equatable, Sendable {
 
     init(at spot: DGGround) { self.spot = spot }
     var isWalking: Bool { target != nil }
-    /// 走得快，腿也快一点；慢下来跟着慢，脚不打滑。
-    var rate: Double { min(1.5, max(0.7, speed / 9)) }
+    /// 脚迈多快只看走多快，和地面用同一个步子，每秒 8 个单位以内脚不打滑；再快就是跑，腿最多放到 2.4 倍。
+    var rate: Double { min(2.4, max(0.5, SRGroundScroll.rate(forSpeed: speed))) }
 
     mutating func go(to spot: DGGround, speed: Double) {
         guard spot.x.isFinite, spot.distance.isFinite, speed > 0 else { return }

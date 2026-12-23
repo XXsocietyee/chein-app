@@ -75,6 +75,14 @@ struct SRPetVisit: Equatable, Sendable {
             return p
         }
     }
+    /// 不用再看表了：没人来，已经缩回去，或者站在「继续」上面话也说完了。
+    func isSettled(now: Double) -> Bool {
+        switch scene {
+        case .none: return true
+        case .good: return now - startedAt > words.waitOK + 0.62 + 2.7
+        case .bad: return now - startedAt > words.waitBad + 0.1 && !pose(now: now).isIn
+        }
+    }
     /// 0.52 秒跳一下。
     private static func hop(_ t: Double, _ height: Double) -> Double { t > 0 && t < 0.52 ? sin(t / 0.52 * .pi) * height : 0 }
 }
