@@ -12,7 +12,9 @@
 
 **界面**
 - `final class SRPetController: DGPetHandle`、`SRPetView`（读 `DGCamera` 摆位置和远近，脚底有影子，气泡跟着头）、`SRPetVisitView`。
-- 图从 `CheinAssets` 的 `assets/story-run/pet/<动作>.webp` 或 `.heic` 取（素材另一个组在切，可能是半尺寸；尺寸从图片本身读，不写死）；用 ImageIO 在后台降采样解码（`kCGImageSourceThumbnailMaxPixelSize`、`ShouldCacheImmediately`），裁格子用 `cropping` 或图层 `contentsRect`，**不为每一帧新建 UIImage**。图没到时画一个占位影子，不空白、不崩。查清楚 `CheinAssets` 现有的取资源写法再用。
+- 图从 `CheinAssets` 的 `assets/story-run/pet/<pet>/<动作>.webp` 或 `.heic` 取（素材另一个组在切，可能是半尺寸；尺寸从图片本身读，不写死）；用 ImageIO 在后台降采样解码（`kCGImageSourceThumbnailMaxPixelSize`、`ShouldCacheImmediately`），裁格子用 `cropping` 或图层 `contentsRect`，**不为每一帧新建 UIImage**。图没到时画一个占位影子，不空白、不崩。查清楚 `CheinAssets` 现有的取资源写法再用。
 - 动的时候才走 `CADisplayLink` / `TimelineView`，看不见就停。
 
-**测试至少有**：13 个动作的帧序列（含往返的）与 `CLIP` 一致；格子不越界；切换 30 次内存预算；换动作不闪（叠化两边都有图才开始）；弹簧和帧率无关；走路方向；`SRPetVisit` 五种情况；减弱动态下停在固定一帧。
+`SRPetController(pet:)`、`SRPetVisitView(pet:)`。图的键是「宠物 + 动作」，换宠物时旧的全部放掉。只有阿蓬的图现在有，别的四个缺图时退到占位影子，不退成阿蓬。
+
+**测试至少有**：五个宠物走同一张动作表；换宠物后内存归零重算；13 个动作的帧序列（含往返的）与 `CLIP` 一致；格子不越界；切换 30 次内存预算；换动作不闪（叠化两边都有图才开始）；弹簧和帧率无关；走路方向；`SRPetVisit` 五种情况；减弱动态下停在固定一帧。

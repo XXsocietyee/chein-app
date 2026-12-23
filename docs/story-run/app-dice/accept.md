@@ -6,7 +6,8 @@
 1. **标准答案从原型里取，不从 Swift 里取。** `ref/make.mjs`：用 node（和一个最小 DOM 替身，或无头浏览器）跑 `proto/run/src` 的 `die.js skin.js open.js win.js pet.js ball.js`，导出 `ref/*.json`：二十个面的编号、法线、平放朝向；四主题 × 五配色的骰子颜色；`deal(1…20)` 和把手移动；七档的 `TIME TAIL LIMIT`；13 个动作的帧数帧率往返；恢复球的位置和常量。JSON 提交进来，检查时不需要 node。
 2. **`Accept/*.swift`** 按任务书写死的函数名写检查。写代码的人还没交，所以一组一个文件（`AcceptDie.swift` …），`accept.sh` 发现对方的 `Logic/` 目录还没有就跳过那个文件并标「未交」，不让一个没交的卡住全部。
 3. 至少有：1000 次落点一致；1～5 颗幸运哪几面暖、什么颜色；重掷烧光、没幸运不能重掷；同一请求不重复提交；断网可再扔；三场 × 每种输赢，加成加输赢合起来 `continueAt ≤ 3.85`（把 `SRDuelTimeline.handoffAt` 接到 `SRWinPlan.elapsed` 上算，这一条只有你能查）；阿蓬动作表与内存预算；恢复球倾斜、手指、不动三种都能通关；震动表齐全、关掉不震；四主题 × 五配色对比度；减弱动态步骤一步不少；宠物的话里没有剧情和地点。
-4. **源码检查**（grep 级，进 `accept.sh`）：`Logic/` 只 import Foundation；没有 `SceneKit RealityKit`；没有新的 `.metal`；没有「示例文字」；没有 `print(`、写死的网址；界面文件里的动画都读了减弱动态；`CMMotionManager`、`CADisplayLink`、`CHHapticEngine` 都有停的地方；没人改了 `L19* L20* CheinRoute CheinDesign Package.swift`（和 `origin/ui/batch-1222-b27` 比）。
+   另加：五个宠物每个都走一遍，默认是阿蓬；`DGNudge` 每个等玩家动手的画面都用到了；写一份 `ref/web-elements.json`：从原型源码里数出本组负责的每个元素（动效、状态、台词、手势、进出场，带 `文件:行` 和负责的编号），检查时逐条对各人交的网页对照表，没认领的标红。
+4. **源码检查**（grep 级，进 `accept.sh`）：`Logic/` 只 import Foundation；没有 `SceneKit RealityKit`；没有新的 `.metal`；没有「示例文字」；代码里没有写死的「阿蓬」（`DGPet.name` 除外）；没有 `print(`、写死的网址；界面文件里的动画都读了减弱动态；`CMMotionManager`、`CADisplayLink`、`CHHapticEngine` 都有停的地方；没人改了 `L19* L20* CheinRoute CheinDesign Package.swift`（和 `origin/ui/batch-1222-b27` 比）。
 5. `accept.sh` 最后打印一张表：条目 | 过 / 没过 / 未交 / 未验，返回码跟着走。真机、旁白、帧率、Mac 编译、画面并排：写「未验」，不装作验过。
 6. `ACCEPTANCE.md`：条目表，加一份截图清单（主题 × 配色 × 状态，每格写明原型怎么跳到这一步 `RP.set / RP.go / DICE.force`，App 里是哪个预览名）。
 
