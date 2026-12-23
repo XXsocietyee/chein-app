@@ -13,7 +13,8 @@ struct TeamCreateLiveView: View {
         case loading, signedOut, empty, failed, ineligible
         case ready(sizes: [Int])
         case submitting(sizes: [Int])
-        case created(teamID: Int, inviteCode: String?)
+        /// `size` and `inviteOnly` as sent and accepted; `title` from the follow-up read ("" when none).
+        case created(teamID: Int, inviteCode: String?, title: String, size: Int, inviteOnly: Bool)
     }
 
     let live: L10TeamsData
@@ -31,11 +32,12 @@ struct TeamCreateLiveView: View {
             title: CheinCopy(zh: "发起组队", en: "Start a team"),
             collapsesTitle: true,
             teamPage: true,
-            trailing: showsForm ? AnyView(helpButton) : nil
+            teamFooter: createdFooter,
+            trailing: trailing
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                if phase == .signedOut {
-                    // Same as the `team-create` signed-out preview: the large title alone above the state box.
+                if phase == .signedOut || isCreated {
+                    // Same as the `team-create` signed-out and success previews: the large title alone above the content.
                     L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .largeTitle, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinSpace.side + CheinRadius.xs)
@@ -70,7 +72,31 @@ struct TeamCreateLiveView: View {
                 Task { @MainActor in await pick(row) }
             }
         }
-        .task { await load() }
+        // The task runs again when a pushed page (进入队伍) is popped: a created team keeps its page, never a new form.
+        .task {
+            if isCreated { return }
+            await load()
+        }
+    }
+
+    private var isCreated: Bool {
+        if case .created = phase { return true }
+        return false
+    }
+
+    private var trailing: AnyView? {
+        if showsForm { return AnyView(helpButton) }
+        if case .created(_, let code, let title, _, _) = phase, let code = L10TeamCreated.shownCode(code) {
+            return AnyView(L10TeamShareButton(title: title, code: code))
+        }
+        return nil
+    }
+
+    private var createdFooter: AnyView? {
+        guard case .created(let teamID, _, _, _, _) = phase else { return nil }
+        return AnyView(L10TeamCreatedFooter {
+            router.to(CheinLink.to("team-detail"), params: ["teamId": String(teamID)])
+        })
     }
 
     /// The form (and its docked primary) shows once the server has sizes for the picked registration.
@@ -141,8 +167,8 @@ struct TeamCreateLiveView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.cardGap)
             }
-        case .created(let teamID, let code):
-            created(teamID: teamID, code: code)
+        case .created(_, let code, _, let size, let inviteOnly):
+            L10TeamCreated(size: size, inviteOnly: inviteOnly, code: code)
         }
     }
 
@@ -155,40 +181,6 @@ struct TeamCreateLiveView: View {
         }
         .disabled(picked == nil)
         .accessibilityIdentifier("l10.team-create.submit")
-    }
-
-    private func created(teamID: Int, code: String?) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L10Status(
-                title: CheinCopy(zh: "队伍已创建", en: "Team created"),
-                detail: code == nil
-                    ? CheinCopy(zh: "邀请码稍后可在队伍详情里查看", en: "The invite code will show in the team details")
-                    : CheinCopy(zh: "把邀请码发给队友，就能一起出发", en: "Send the invite code to your teammates"),
-                systemImage: "checkmark.circle.fill",
-                primary: CheinCopy(zh: "查看队伍", en: "View team"),
-                secondary: L10Word.back,
-                onPrimary: { router.to(CheinLink.to("team-detail"), params: ["teamId": String(teamID)]) },
-                onSecondary: { router.back() }
-            )
-            if let code {
-                L10Card {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinPaper.ink2)
-                            L10Text(copy: CheinCopy(zh: code, en: code), style: .title2, weight: .bold)
-                                .textSelection(.enabled)
-                        }
-                        Spacer(minLength: 0)
-                        L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
-                            L10Pasteboard.copy(code)
-                            session.say(L10Word.codeCopied, lang)
-                        }
-                    }
-                    .padding(CheinSpace.side)
-                }
-                .padding(.horizontal, CheinSpace.side)
-            }
-        }
     }
 
     private var isSubmitting: Bool {
@@ -237,8 +229,11 @@ struct TeamCreateLiveView: View {
         message = nil
         let result: L10TeamCreateResult = await live.createTeam(picked, size: size, inviteOnly: inviteOnly)
         switch result {
-        case .created(let teamID, let code):
-            withAnimation(CheinMotion.pop) { phase = .created(teamID: teamID, inviteCode: code) }
+        case .created(let teamID, let code, let title):
+            let sentInviteOnly: Bool = inviteOnly || picked.started
+            withAnimation(CheinMotion.pop) {
+                phase = .created(teamID: teamID, inviteCode: code, title: title, size: size, inviteOnly: sentInviteOnly)
+            }
             session.feel(.success)
         case .rejected(let text):
             phase = .ready(sizes: sizes)
@@ -355,11 +350,7 @@ struct TeamDetailLiveView: View {
     /// ＋ shares the team's join code through the system share sheet (R13); nothing when the read has no code.
     @ViewBuilder private var toolbarCircles: some View {
         if let team = loadedTeam, let code = team.inviteCode {
-            ShareLink(item: CheinCopy(zh: "加入我的队伍「\(team.title)」，加入码 \(code)", en: "Join my team \(team.title) — code \(code)").text(lang)) {
-                Image(systemName: "plus")
-            }
-            .buttonStyle(CheinPaperCircleStyle())
-            .accessibilityLabel(Text(L10Word.invite.text(lang)))
+            L10TeamShareButton(title: team.title, code: code)
         } else {
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }

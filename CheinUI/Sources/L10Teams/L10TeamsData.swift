@@ -196,8 +196,8 @@ public enum L10TeamCreationLoad: Sendable, Equatable {
 }
 
 public enum L10TeamCreateResult: Sendable, Equatable {
-    /// `inviteCode` is nil when the follow-up team read did not return one.
-    case created(teamID: Int, inviteCode: String?)
+    /// `inviteCode` is nil and `title` empty when the follow-up team read did not return them.
+    case created(teamID: Int, inviteCode: String?, title: String = "")
     case rejected(message: String?)
     case notSent
     case unknown
