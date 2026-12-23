@@ -183,7 +183,7 @@ public enum L06LivePostRead: Sendable {
     case failed(L06LivePostFailure)
 }
 
-/// The compose sheet's visibility picker (公开 / 仅关注的人 / 仅俱乐部成员 / 仅自己可见).
+/// The compose sheet's visibility picker (公开 / 仅关注者 / 仅俱乐部成员 / 仅自己可见). `followers` = FOLLOWERS, the people who follow me.
 public enum L06PostComposeVisibility: Sendable {
     case everyone
     case followers

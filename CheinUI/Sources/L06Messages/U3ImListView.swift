@@ -230,7 +230,7 @@ struct U3ImListView: View {
         case "refresh-error":
             U3ImListBanner(text: CheinCopy(zh: "没刷新成功", en: "Couldn’t refresh")) { Task { await reload() } }
         case "invite-error":
-            U3ImListBanner(text: CheinCopy(zh: "邀请没读到", en: "Couldn’t load invitations")) { session.go("im-list", state: "merchant") }
+            U3ImListBanner(text: CheinCopy(zh: "邀请暂时没读到", en: "Couldn’t load invitations")) { session.go("im-list", state: "merchant") }
         default:
             EmptyView()
         }
@@ -483,7 +483,7 @@ struct U3ImListView: View {
                 session.toast(done, haptic: haptic)
             } else {
                 withAnimation(reduceMotion ? .easeOut(duration: 0.2) : CheinMotion.push) { undo() }
-                session.toast(CheinCopy(zh: "没有成功，请再试一次", en: "That didn’t work. Try again"), haptic: .warning)
+                session.toast(CheinCopy(zh: "操作失败，请重试", en: "Something went wrong. Try again"), haptic: .warning)
             }
         }
     }

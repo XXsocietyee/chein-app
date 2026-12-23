@@ -1306,7 +1306,7 @@ struct ReportPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
         .padding(.bottom, CheinSpace.sectionTop)
-        .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
+        .cheinBottomFade(overlapping: CheinSpace.side + CheinRadius.xs / 4, overlaysContent: true)
     }
 }
 

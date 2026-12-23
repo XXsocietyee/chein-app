@@ -405,9 +405,16 @@ public struct L08LiveEvent: Sendable, Equatable, Identifiable {
     public let signups: Int?
     public let stations: Int?
     public let kilometres: Double?
+    /// The event's own zone (IANA), when the server sends one: the event is shown in it. Nil: the phone's zone.
+    public let timeZone: String?
+    /// The UTC start ("2026-12-20T11:30:00Z"), when sent; it wins over `start` (China time).
+    public let startAt: String?
 
     public init(id: String, name: String, address: String, coverURL: String, start: String, status: String,
-                orienteering: Bool, signups: Int?, stations: Int?, kilometres: Double?) {
+                orienteering: Bool, signups: Int?, stations: Int?, kilometres: Double?,
+                timeZone: String? = nil, startAt: String? = nil) {
+        self.timeZone = timeZone
+        self.startAt = startAt
         self.id = id
         self.name = name
         self.address = address

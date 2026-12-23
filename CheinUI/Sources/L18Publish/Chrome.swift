@@ -67,19 +67,73 @@ struct L18Label: View {
     }
 }
 
-/// The label of a `.confirmationAction` toolbar button. iOS 26 fills that button with the inherited tint (white on the
-/// player side, black on the merchant side), so the label takes the side's `primaryText` there; below iOS 26 the
-/// button is plain text and keeps `textPrimary`, as `L18Label` does.
+/// The label of the bar's confirm button. On iOS 26 `L18ConfirmItem` draws the button as its own filled capsule in
+/// the side's `primaryFill` (white on the player side, black on the merchant side), so the label takes the matching
+/// `primaryText` (`disabledText` while disabled); below iOS 26 the button is plain text and keeps `textPrimary`.
 struct L18ConfirmLabel: View {
     var copy: CheinCopy
     @Environment(\.cheinPalette) private var palette
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            L18Label(copy: copy, style: .body, weight: .semibold, color: palette.primaryText)
+            L18Label(copy: copy, style: .body, weight: .semibold, color: enabled ? palette.primaryText : palette.disabledText)
         } else {
             L18Label(copy: copy, style: .body, weight: .semibold)
         }
+    }
+}
+
+/// 完成 / 发布 in the top bar. 12-22: next to the bar's own icons (地图 · 预览 · 更多) iOS 26 put the confirm item into
+/// the same shared glass group, and because its content is a switch (spinner or button) the system did not draw it as
+/// the prominent button either, so the label meant for a white fill sat dark on dark. Here the item is cut off from
+/// the icons by a fixed spacer, hides the shared glass and fills its own capsule from the side's palette, enabled and
+/// disabled alike.
+struct L18ConfirmItem: ToolbarContent {
+    var copy: CheinCopy
+    var busy: Bool = false
+    var disabled: Bool = false
+    var action: () -> Void
+
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .confirmationAction)
+            ToolbarItem(placement: .confirmationAction) { button }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .confirmationAction) { button }
+        }
+    }
+
+    @ViewBuilder
+    private var button: some View {
+        if busy {
+            ProgressView()
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        } else if #available(iOS 26.0, macOS 26.0, *) {
+            Button(action: action) {
+                L18ConfirmLabel(copy: copy)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(L18ConfirmFill())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(L18PressStyle())
+            .disabled(disabled)
+        } else {
+            Button(action: action) { L18ConfirmLabel(copy: copy) }
+                .disabled(disabled)
+        }
+    }
+}
+
+/// The confirm capsule: the side's primary fill, its disabled fill while the button is off.
+private struct L18ConfirmFill: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Capsule().fill(enabled ? palette.primaryFill : palette.disabledFill)
     }
 }
 

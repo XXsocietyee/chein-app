@@ -788,7 +788,7 @@ struct L13OrderDetailView: View {
     private func bar<V: View>(@ViewBuilder _ content: () -> V) -> some View {
         content()
             .padding(CheinSpace.side)
-            .background(CheinColor.ground)
+            .cheinBottomFade(overlapping: CheinSpace.side)
     }
 
     /// Live: only the moments the order read carries (created, paid / signed up, first scan); the read has no

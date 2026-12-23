@@ -1436,7 +1436,6 @@ private struct CheinFormDockCapModifier: ViewModifier {
 }
 
 private struct CheinFormDockModifier<Dock: View>: ViewModifier {
-    @Environment(\.cheinPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     let dock: Dock
     @State private var hasSlot = false
@@ -1514,15 +1513,57 @@ private struct CheinFormDockModifier<Dock: View>: ViewModifier {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinFormMetrics.dockTop)
         .padding(.bottom, CheinFormMetrics.dockBottom)
-        .background {
-            LinearGradient(
-                stops: [.init(color: palette.ground.opacity(0), location: 0), .init(color: palette.ground, location: 0.35)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-        }
+        .cheinBottomFade(overlapping: CheinFormMetrics.dockTop)
+    }
+}
+
+// MARK: - Bottom bar fade
+
+/// The soft edge above a bottom button bar (`.cta`: transparent into the page ground over the bar's top 36 pt, solid
+/// below). Put it on the bar itself, after the bar's own padding, and place the bar with
+/// `.safeAreaInset(edge: .bottom, spacing: 0)`: the fade band is part of the bar's layout, so the last content can
+/// scroll fully above it and a focused field is kept above it too. The ground follows `cheinPalette` (merchant pages
+/// fade into the light ground). Not hit-testable and not a VoiceOver element: taps on the band reach the content.
+public enum CheinBottomFade {
+    /// `.cta` gradient: `linear-gradient(transparent, var(--bg) 36%)` over a 100 pt bar.
+    public static let height: CGFloat = 36
+
+    /// The band the fade adds above a bar whose own top padding is `barTop`: the fade covers that padding first.
+    public static func band(overlapping barTop: CGFloat) -> CGFloat {
+        max(0, height - max(0, barTop))
+    }
+}
+
+public extension View {
+    /// The kit fade behind a bottom bar. `barTop` is the bar's own top padding (empty space the fade may cover).
+    /// `overlaysContent`: for a bar that is a `VStack` sibling after its scroll view (not a safe-area inset), the band
+    /// is drawn over the scroll view's last `band` points instead of taking room; that scroll content must end in at
+    /// least `CheinBottomFade.band(overlapping:)` of padding so its last line can scroll clear of the fade.
+    func cheinBottomFade(overlapping barTop: CGFloat = 0, overlaysContent: Bool = false) -> some View {
+        modifier(CheinBottomFadeModifier(barTop: barTop, overlaysContent: overlaysContent))
+    }
+}
+
+private struct CheinBottomFadeModifier: ViewModifier {
+    @Environment(\.cheinPalette) private var palette
+    let barTop: CGFloat
+    let overlaysContent: Bool
+
+    func body(content: Content) -> some View {
+        let band = CheinBottomFade.band(overlapping: barTop)
+        content
+            .padding(.top, band)
+            .background {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [palette.ground.opacity(0), palette.ground], startPoint: .top, endPoint: .bottom)
+                        .frame(height: CheinBottomFade.height)
+                    palette.ground
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .padding(.top, overlaysContent ? -band : 0)
     }
 }
 

@@ -22,3 +22,15 @@ import Testing
     #expect(L15SettingsHostSheet.howtoWait(state: "normal") == nil)
     #expect(L15SettingsHostSheet.howtoWait(state: "widget-howto") == nil)
 }
+
+@Test func passwordStatesScrollToTheRowAfterTheEntrance() throws {
+    #if DEBUG
+    let set = try #require(L15SettingsHostSheet.passwordRowWait(state: "password-set"))
+    let unset = try #require(L15SettingsHostSheet.passwordRowWait(state: "password-unset"))
+    #expect(set == L15SettingsHostSheet.howtoWait(state: "howto"))
+    #expect(unset == set)
+    #endif
+    #expect(L15SettingsHostSheet.passwordRowWait(state: "normal") == nil)
+    #expect(L15SettingsHostSheet.passwordRowWait(state: "howto") == nil)
+    #expect(L15SettingsHostSheet.passwordRow == "settings.loginPassword")
+}

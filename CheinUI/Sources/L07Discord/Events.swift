@@ -419,12 +419,12 @@ struct DiscordInviteCard: View {
                 open.toggle()
             } label: {
                 HStack(spacing: CheinRadius.s) {
-                    // Reference: a white calendar glyph on an accent rounded tile.
+                    // A white calendar glyph on a grey rounded tile (owner 12-22: no red seals).
                     Image(systemName: "calendar")
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                        .background(CheinColor.sealInk.opacity(0.85), in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(CheinColor.strong, in: CheinRadius.continuous(CheinRadius.xs))
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         DiscordText(copy: CheinCopy(zh: "活动邀请", en: "Event invite"), style: .footnote, weight: .semibold)
                         DiscordText(
@@ -479,7 +479,7 @@ struct DiscordInviteCard: View {
                     symbol: event.voice ? "speaker.wave.2" : "mappin",
                     color: CheinColor.accent
                 )
-                tag(DiscordData.clubMark, symbol: "sparkles", color: CheinColor.sealInk)
+                tag(DiscordData.clubMark, symbol: "sparkles", color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinRadius.s)
 
