@@ -59,6 +59,9 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @Environment(\.playGameStage) var stage
     @Environment(\.nativeGameHelp) var nativeHelp
     @Environment(\.questifyCast) var castContext
+    /// QA-412: the photo agreement gate (nil = no AI photo check) and this page's question.
+    @Environment(\.playPhotoModelConsent) var photoModelConsent
+    @State var photoConsent = PlayPhotoConsentPrompt()
     @QuestifyReduceMotion private var reduceMotion
     private var segment: PlayWireValue {
         guard let state = model.state else { return .null }
@@ -85,6 +88,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         // G11: discarding an unsaved answer is confirmed in a `CYSheet` with 放弃 / 继续编辑 pinned at the bottom.
         // The exit runs after the sheet is gone, so a pushed kit never pops under a closing sheet.
         .cySheet(isPresented: $leaveReview, onDismiss: { finishDiscard() }) { discardSheet }
+        .modifier(PlayPhotoConsentHost(prompt: photoConsent, refusal: model.photoModelConsentRefusal,
+                                       identity: runtimeIdentity, onRefusal: handlePhotoConsentRefusal))
         .onAppear {
             loadInitial()
             PlayStageAnalytics.track(analytics, .stageEnter, nodeID: model.state?.nodeID, kit: kind.rawValue)
@@ -335,6 +340,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 Label("playkit.story.recorded", systemImage: "bookmark.circle")
             } else if kind == .photoCheck, segment["degraded"].bool == true {
                 Label("playkit.photo.noVerdict", systemImage: "exclamationmark.bubble")
+            } else if kind == .photoCheck, PhotoCheckPolicy.recordedWithoutCheck(segment: segment) {
+                Label("playkit.result.recorded", systemImage: "checkmark.circle")   // QA-412: recorded, not checked
             } else if let passed = projection.reportedPass {
                 Label(passed ? "playkit.result.passed" : "playkit.result.notPassed", systemImage: passed ? "checkmark.circle" : "info.circle")
             } else if projection.complete { Label("playkit.result.recorded", systemImage: "checkmark.circle") }
@@ -362,6 +369,13 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     func prepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
         // MP: submit is blocked while the wrong-answer cooldown runs.
         guard !cooldownBlocksSubmit else { return }
+        // QA-412: a checked stop photo asks for the photo agreement first (never a record-only stop).
+        if kind == .photoCheck, PhotoCheckPolicy.sendsPhotoToModel(action: action, mode: raw["mode"].text) {
+            preparePhotoCheck(action, payload, completion); return
+        }
+        makeReview(action, payload, completion)
+    }
+    func makeReview(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
         do { review = try model.review(kind: kind.rawValue, action: action, detail: payload); reviewedCompletion = completion; issue = nil; model.openPlayKitSheet() }
         catch { issue = error as? PlayExperienceError ?? .invalidAction }
     }

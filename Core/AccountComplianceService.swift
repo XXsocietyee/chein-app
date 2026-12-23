@@ -215,7 +215,7 @@ import FoundationNetworking
         if event == .agree, !legalApproved(subject, session) { throw ComplianceFailure.unavailable }
         var sentRequestID = requestID
         var fields = try subject.fields(); fields["eventType"] = event.rawValue
-        if subject.isLocationScene, event == .agree, let pending = try unresolved(subject.operation, session: session) {
+        if subject.retriesUnresolvedAgree, event == .agree, let pending = try unresolved(subject.operation, session: session) {
             sentRequestID = pending.requestID
         }
         fields["requestId"] = sentRequestID
@@ -227,7 +227,7 @@ import FoundationNetworking
         }
         let request = try request("/api/compliance/consents", body: fields, session: session)
         var retryHomeCity = false
-        if subject.isLocationScene, event == .agree { retryHomeCity = try unresolved(subject.operation, session: session) != nil }
+        if subject.retriesUnresolvedAgree, event == .agree { retryHomeCity = try unresolved(subject.operation, session: session) != nil }
         if retryHomeCity {
             guard readsEnabled, writesEnabled else { throw ComplianceFailure.unavailable }
             guard !busy else { throw ComplianceFailure.busy }
