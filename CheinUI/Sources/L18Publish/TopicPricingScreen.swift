@@ -389,7 +389,7 @@ struct TopicPricingScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
         .padding(.bottom, CheinRadius.xs)
-        .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
+        .cheinBottomFade(overlapping: CheinRadius.s)
     }
 
     // MARK: helpers

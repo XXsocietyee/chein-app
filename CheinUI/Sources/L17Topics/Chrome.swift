@@ -811,12 +811,7 @@ extension View {
         } else {
             safeAreaInset(edge: .bottom, spacing: 0) {
                 bar()
-                    .background {
-                        LinearGradient(stops: [.init(color: CheinPaper.ground.opacity(0), location: 0), .init(color: CheinPaper.ground, location: 0.36)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .ignoresSafeArea(edges: .bottom)
-                            .allowsHitTesting(false)
-                    }
+                    .cheinBottomFade()
             }
         }
     }

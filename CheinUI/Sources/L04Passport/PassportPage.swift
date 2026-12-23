@@ -339,9 +339,11 @@ struct PassportPage: View {
     private var streakBar: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(CheinColor.secondaryFill)
+                // Neutral palette: discBlue / discGreen became the track's grey, so the bar looked empty.
+                // White fill on a dark grey track (#FFFFFF on #3A3A3C, about 11:1).
+                Capsule().fill(CheinColor.strong)
                 Capsule()
-                    .fill(LinearGradient(colors: [CheinPaper.discBlue, CheinPaper.discGreen], startPoint: .leading, endPoint: .trailing))
+                    .fill(CheinColor.textPrimary)
                     .frame(width: geo.size.width * streakFraction)
             }
         }

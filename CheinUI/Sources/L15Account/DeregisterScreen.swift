@@ -81,6 +81,9 @@ struct DeregisterScreen: View {
                     content
                 }
             }
+            // The bar is the scroll view's bottom inset with the kit fade: the content (and a focused code field) ends
+            // above it instead of being cut by a straight edge.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsConfirm {
                 // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
                 VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
@@ -129,6 +132,8 @@ struct DeregisterScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinFormMetrics.buttonGap)
                 .padding(.bottom, CheinFormMetrics.dockBottom)
+                .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
+            }
             }
         }
         .modifier(LaneChrome())

@@ -29,6 +29,8 @@ struct DiscordSetupForm<Content: View, Footer: View>: View {
                         } action: { compact = $0 }
                     content()
                 }
+                // Room for the kit fade the footer lays over the last points (measured, so the footer stays put).
+                .padding(.bottom, CheinBottomFade.band(overlapping: 18))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .coordinateSpace(name: "discord-setup")
@@ -38,6 +40,7 @@ struct DiscordSetupForm<Content: View, Footer: View>: View {
             footer()
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 18)
+                .cheinBottomFade(overlapping: 18, overlaysContent: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .discordChrome(title: compact ? title : "", large: false, showsBack: showsBack)
