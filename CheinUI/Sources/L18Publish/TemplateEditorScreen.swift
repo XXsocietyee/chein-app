@@ -752,7 +752,8 @@ struct TemplateEditorScreen: View {
                         }
                         .l18Card()
                     }
-                    if draft.modules.contains("finish"), !draft.game.isEmpty {
+                    // From a story with live data hints are kept only on a location node (定位到达).
+                    if draft.modules.contains("finish"), !draft.game.isEmpty, !storyLive || draft.join == "gps" {
                         sectionHead(CheinCopy(zh: "提示", en: "Hint"))
                         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                             L18ToggleRow(title: CheinCopy(zh: "提示", en: "Hint"), subtitle: CheinCopy(zh: "玩家卡住时可以看", en: "Players can look here when stuck"), isOn: flag(\.hint))
@@ -2060,7 +2061,10 @@ struct TemplateEditorScreen: View {
     private func applyChoice(_ kind: String, _ key: String) {
         switch kind {
         case "present": draft.present = key
-        case "join": draft.join = key
+        case "join":
+            draft.join = key
+            // Hints are kept only on a location node; from a story with live data their section goes with it.
+            if storyLive, key != "gps" { draft.hint = false }
         case "roll": draft.roll = key
         case "tries": draft.tries = Int(key) ?? 0
         case "reveal": draft.reveal = key
