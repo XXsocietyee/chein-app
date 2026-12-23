@@ -65,12 +65,13 @@ public struct QZKeepsake: View {
 enum QZQuestionPet {
     static func cue(_ question: QZQuestion) -> QZPetCue { QZShellPet.cue(question.body.kind) }
     /// `isTight` 是底下没地方：只探头，不说话。
-    static func wrongSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> (spot: QZPetSpot, isTight: Bool) {
+    @MainActor static func wrongSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> (spot: QZPetSpot, isTight: Bool) {
         switch question.body.kind {
         case .order:
             let o = QZOrderView.petSpot(question: question, context: context, screen: height)
             return (QZPetSpot(right: o.right, bottom: o.bottom), o.isTight)
         case .match: return (QZMatchView.petSpot(question, context, height: height), false)
+        case .image: return (QZImageView.petSpot(question, context), false)
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
         default: return (QZShellPet.wrongSpot(question.body.kind, context.look.choiceStyle), false)
         }
