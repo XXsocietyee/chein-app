@@ -46,7 +46,7 @@ extension L09ClubOfficeLive: L09GovernanceData {
                 let roster: ClubOpsGovernanceMembers = try ClubOpsGovernanceMembers(snapshot: snapshot)
                 isOwner = roster.viewerIsOwner
                 members = roster.members.map { (member: ClubOpsGovernanceMember) -> L09GovMember in
-                    L09GovMember(id: member.id, name: member.nickname ?? "#\(member.id)")
+                    L09GovMember(id: member.id, name: member.nickname ?? "")
                 }
             } catch {
                 return Self.l09GovernanceFailure(error)
@@ -164,7 +164,7 @@ extension L09ClubOfficeLive: L09GovernanceData {
         return L09GovBan(
             id: row.id,
             memberID: row.targetMemberID,
-            name: row.nickname ?? "#\(row.targetMemberID)",
+            name: row.nickname ?? "",
             platform: row.source == .platform,
             status: status,
             bannedAt: row.bannedAt ?? "—",
