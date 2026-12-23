@@ -303,29 +303,72 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
     /// The photo input's order: the agreement first, the upload only in `go`, then the submit (`prepare`), which the
     /// gate lets through because it remembers the agreement.
     @MainActor private final class EventLog { var items: [String] = [] }
+    private enum Ending { case answer(SeparateConsentFeature.Answer), closed, accountChanged(FakePhotoConsent), pageChanged }
     private func tapSubmitThisPhoto(_ gate: PhotoModelConsentGate, answer: SeparateConsentFeature.Answer, log: EventLog) async {
-        let start = await gate.begin()
+        await tapSubmitThisPhoto(gate, ending: .answer(answer), log: log)
+    }
+    private func tapSubmitThisPhoto(_ gate: PhotoModelConsentGate, ending: Ending, agreementRequired: Bool? = nil, log: EventLog) async {
+        let start = await gate.begin(agreementRequired: agreementRequired)
         if case .ask(let open) = start {
-            let result = await gate.finish(open, answer: answer, pageStillCurrent: { true })
+            log.items.append("ask")
+            let result: PhotoModelConsentGate.Finish
+            switch ending {
+            case .answer(let answer): result = await gate.finish(open, answer: answer, pageStillCurrent: { true })
+            case .closed: gate.abandon(open); result = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+            case .accountChanged(let recorder): recorder.accountID = 8; result = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+            case .pageChanged: result = await gate.finish(open, answer: .agree, pageStillCurrent: { false })
+            }
             guard result == .proceed else { return }
         } else if start != .proceed { return }
         log.items.append("upload")
-        let atSubmit = await gate.begin()
-        XCTAssertEqual(atSubmit, .proceed, "the submit is not asked a second time")
+        // The later `prepare` passes the same gate.
+        let atSubmit = await gate.begin(agreementRequired: agreementRequired)
+        if case .ask = atSubmit { log.items.append("ask") }
+        guard atSubmit == .proceed else { return }
         log.items.append("submit")
+    }
+
+    func testClosingTheQuestionOrAChangeWhileItIsOpenUploadsAndSubmitsNothing() async {
+        for make in [{ (r: FakePhotoConsent) in Ending.closed }, { r in Ending.accountChanged(r) }, { _ in Ending.pageChanged }] {
+            let recorder = FakePhotoConsent(); let log = EventLog()
+            await tapSubmitThisPhoto(makeGate(.china, recorder), ending: make(recorder), log: log)
+            XCTAssertEqual(log.items, ["ask"], "no upload, no submission")
+            XCTAssertFalse(recorder.log.contains("save"), "nothing recorded")
+        }
+    }
+
+    func testAgreeGivesExactlyOneUploadOneSubmissionAndNoSecondQuestion() async {
+        let recorder = FakePhotoConsent(); let log = EventLog()
+        await tapSubmitThisPhoto(makeGate(.china, recorder), answer: .agree, log: log)
+        XCTAssertEqual(log.items, ["ask", "upload", "submit"])
+        XCTAssertEqual(recorder.log.filter { $0 == "save" }.count, 1)
+    }
+
+    func testAgreementRequiredFalseUploadsWithoutAQuestion() async {
+        let recorder = FakePhotoConsent(); let log = EventLog()
+        await tapSubmitThisPhoto(makeGate(.china, recorder), ending: .answer(.agree), agreementRequired: false, log: log)
+        XCTAssertEqual(log.items, ["upload", "submit"]); XCTAssertEqual(recorder.log, [])
+    }
+
+    func testUSAndUnknownMarketUploadNothingAtACheckedStop() async {
+        for market in [RegionalMarket.unitedStates, nil] {
+            let recorder = FakePhotoConsent(); let log = EventLog()
+            await tapSubmitThisPhoto(makeGate(market, recorder), ending: .answer(.agree), agreementRequired: true, log: log)
+            XCTAssertEqual(log.items, []); XCTAssertEqual(recorder.log, [])
+        }
     }
 
     func testAfterDeclineThereIsNoUploadAndNoSubmission() async {
         let recorder = FakePhotoConsent(); let log = EventLog()
         await tapSubmitThisPhoto(makeGate(.china, recorder), answer: .decline, log: log)
-        XCTAssertEqual(log.items, []); XCTAssertFalse(recorder.log.contains("save"))
+        XCTAssertEqual(log.items, ["ask"], "asked, then no upload and no submission"); XCTAssertFalse(recorder.log.contains("save"))
     }
 
     func testAgreeSavesBeforeTheUploadAndTheSubmit() async {
         let recorder = FakePhotoConsent(); let log = EventLog()
         recorder.onSave = { log.items.append("save") }
         await tapSubmitThisPhoto(makeGate(.china, recorder), answer: .agree, log: log)
-        XCTAssertEqual(log.items, ["save", "upload", "submit"])
+        XCTAssertEqual(log.items, ["ask", "save", "upload", "submit"])
     }
 
     @available(macOS 14.0, *)

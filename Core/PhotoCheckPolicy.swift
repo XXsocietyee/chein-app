@@ -2,8 +2,9 @@ import Foundation
 
 /// QA-412. The server refuses a photo at a checked photo stop until the member has a current separate agreement
 /// `photo_model_processing` / `object_photo` (ConsentGuard.requireCurrentAgreement, called by PhotoCheckIntentService
-/// and PhotoCheckVisionService; refusal code 400 with `data.reason` PHOTO_MODEL_CONSENT_REQUIRED). It is needed
-/// before the photo is submitted for checking (SUBMIT_PHOTO_CHECK), not for the upload itself.
+/// and PhotoCheckVisionService; refusal code 400 with `data.reason` PHOTO_MODEL_CONSENT_REQUIRED). The server checks
+/// it at the submit (SUBMIT_PHOTO_CHECK), but the app asks before the upload (mini-program
+/// `_ensurePhotoConsent(...).then(upload)`): a player who refuses has not sent us the photo.
 public enum PhotoCheckPolicy {
     public static let checkAction = "SUBMIT_PHOTO_CHECK"
     public static let consentRequiredReason = "PHOTO_MODEL_CONSENT_REQUIRED"
