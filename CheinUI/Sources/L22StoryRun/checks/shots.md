@@ -3,7 +3,7 @@
 和 `shots.json` 是同一张表。网页怎么走到那一步（控制台脚本）在 json 的 `web` 里：先贴一次 `prelude`，再把 `L`、`P` 换成主题和配色跑那一条。App 用 `--page storyrun --state <编号> --look <主题>.<配色>` 直达；换宠物接 `+gudu`，减弱动态接 `+still`（只管收这个参数的视图，其余跟系统开关，所以减弱动态那一遍连系统开关一起开），最大字号接 `+ax3`。
 
 - 截图 144 格：故事 51、掷骰 59、题 31、底座 3。标「只看 App」的网页没有这一步。
-- 网页元素 188 条，每条都有主人和截图编号，见最后一张表。
+- 网页元素 189 条，每条都有主人和截图编号，见最后一张表。
 - 没写宽度的看 393；写「四种宽」的是 375、393、402、440。「大字」加看 AX3，「减弱」加看减弱动态。
 - 选择题的样子由主题定：星尘、末世是圆形句号，纸本、城市是竹简。
 
@@ -220,182 +220,183 @@
 | W007 | 故事 story | 弹层外壳：标题、正文、两个按钮、关闭 | base.html pop | story-leave、story-front-greet |  |
 | W008 | 故事 story | 章节封面：四主题四种开场 | base.html chapterGate | story-gate |  |
 | W009 | 故事 story | 整屏背景：星、纸、天气、夜光 | base.html World | story-open、base-skins |  |
-| W010 | 故事 story | 章号和章名 | base.html openChapter | story-open |  |
-| W011 | 故事 story | 本章要走几站的清单 | base.html chapterRoute | story-open |  |
-| W012 | 故事 story | 正文一行一行出来（四种显字） | base.html .ln；四主题 @keyframes | story-open |  |
-| W013 | 故事 story | 图片随手指揭开（四种边） | scroll.js | story-image |  |
-| W014 | 故事 story | 图片在框里走得慢一点 | scroll.js tick | story-image |  |
-| W015 | 故事 story | 看大图 | base.html lightbox | story-lightbox |  |
-| W016 | 故事 story | 纸本折痕 | base.html .fold | story-image |  |
-| W017 | 故事 story | 纸本：页角翘起、翻页 | base.html pcurl | story-open |  |
-| W018 | 故事 story | 末世：隔着一层起雾的玻璃 | base.html showBrief | story-front |  |
-| W019 | 故事 story | 站卡：站名、地址、步行几分钟 | base.html paintCard | story-stop-next |  |
-| W020 | 故事 story | 站卡：还有几米／我已到达 | base.html near() | story-stop-next |  |
-| W021 | 故事 story | 站卡：怎么走、地图、手记按钮 | base.html openStop | story-stop-next | App 用系统地图 |
-| W022 | 故事 story | 站卡：这一站要一起玩的东西 | pet.js same | story-stop-next |  |
-| W023 | 故事 story | 到了以后，这一站自己的话 | run.js playStop；core.js tell | story-stop-arrive |  |
-| W024 | 故事 story | 做完的站：小圆记号（四种材料） | echo.js settle；dot.js face | story-stop-done | 「已完成」三个小字留不留由故事组长定 |
-| W025 | 故事 story | 做完的站：你的答案 | echo.js answer | story-stop-done |  |
-| W026 | 故事 story | 选图题留下那张图 | echo.js answer | story-stop-done |  |
-| W027 | 故事 story | 写过的话回来：手写、断行、停顿 | echo.js INK | story-said |  |
-| W028 | 故事 story | 句尾那颗骰子 | run.js mid | story-die-idle |  |
-| W029 | 故事 story | 掷过的点数：绿、红、金 | run.js die；skin.js vars | story-die-won、story-mid-miss、story-card-regret |  |
-| W030 | 故事 story | 没掷过的那一句 | run.js mid（miss） | story-mid-miss |  |
-| W031 | 故事 story | 支线：一行字和箭头（四种线） | run.js side；echo.css | story-side |  |
-| W032 | 故事 story | 支线做完：写的话和多出来的一段 | run.js gift | story-side-done |  |
-| W033 | 故事 story | 一章尽头：下一章名字升上来 | echo.js endCard way | story-next |  |
-| W034 | 故事 story | 名字自己走到下一页标题的位置 | echo.js carry | story-next |  |
-| W035 | 故事 story | 还有一站没到 | run.js leaveChapter | story-next-blocked |  |
-| W036 | 故事 story | 结局前那颗骰子 | echo.js endCard | story-end-die | 路上那一掷没掷就掷不了结尾，先带回去 |
-| W037 | 故事 story | 结局：那句话占一屏，当面再写一遍 | echo.js epilogue | story-whole-line |  |
-| W038 | 故事 story | 结局：没写成的最后几个字 | echo.js cutAt | story-regret-line |  |
-| W039 | 故事 story | 结局最后几行：收在中间／越散越远 | echo.js epilogue | story-whole-end、story-regret-end |  |
-| W040 | 故事 story | 收下纪念 | echo.js endCard | story-finish |  |
-| W041 | 故事 story | 纪念卡：正面、图、主题名、结局名、编号日期 | base.html finale；echo.js card | story-card-front | 「示例文字」不进产品；没有胶囊；加这一局的宠物 |
-| W042 | 故事 story | 纪念卡：写过的那句话最大 | echo.js card | story-card-front |  |
-| W043 | 故事 story | 纪念卡：三颗骰子，位置和角度由点数定 | echo.js trio place | story-card-front、story-card-regret | 三颗都带 lucky |
-| W044 | 故事 story | 纪念卡：跟手转、反光、箔 | base.html .sc | story-card-front |  |
-| W045 | 故事 story | 纪念卡：背面的地图和章名 | base.html .sc__back | story-card-back |  |
-| W046 | 故事 story | 纪念卡：背面支线写的话 | echo.js card | story-card-back |  |
-| W047 | 故事 story | 分享出去的那张 | echo.js shareCard | story-card-share | App 走系统分享，不要二维码 |
-| W048 | 故事 story | 三个按钮：分享、再走一条线、看记录 | base.html finale | story-card-front |  |
-| W049 | 故事 story | 这一趟：分数、四格 | base.html recapSheet | story-recap |  |
-| W050 | 故事 story | 这一趟：三颗骰子 | run.js recapSheet | story-recap | 网页这里漏了幸运金色，App 要带 |
-| W051 | 故事 story | 这一趟：结局、宠物评语、成就 | base.html recapSheet | story-recap |  |
-| W052 | 故事 story | 顶栏：返回、标题 | base.html storyHud | story-bar |  |
-| W053 | 故事 story | 微信胶囊和系统状态栏 | base.html .cap | story-bar | App 没有胶囊，也不留空；那里放三个数 |
-| W054 | 故事 story | 罗盘／雷达、还有几米 | base.html drawNav | story-map | 不进顶栏；几米写在站卡上 |
-| W055 | 故事 story | 走了几站（3/8） | base.html storyHud | story-tools | 右上角让给三个数，进度收进菜单 |
-| W056 | 故事 story | 背包按钮和件数 | base.html storyHud | story-item-got | 收进游玩菜单 |
-| W057 | 故事 story | 角色按钮 | base.html storyHud；pet.js | pet-corner | 角上的宠物就是入口，不另放按钮 |
-| W058 | 故事 story | 生命、体力、幸运三个数 | base.html statsStrip | story-bag-items、story-bar、story-bar-low、story-bar-gold | 网页放在背包里，App 放在右上角 |
-| W059 | 故事 story | 离开前问一句 | base.html leaveConfirm | story-leave |  |
-| W060 | 故事 story | 半屏弹层：把手、标题、关闭、往下拖 | base.html sheet | story-tools | App 用系统弹层 |
-| W061 | 故事 story | 游玩工具每一行 | base.html openTools | story-tools |  |
-| W062 | 故事 story | 旁白、音乐开关 | base.html audioSwitch | story-settings | 声音这一版不做，开关也不放 |
-| W063 | 故事 story | 设置：动态效果、大字号 | base.html settings | story-settings | 跟系统设置走 |
-| W064 | 故事 story | 背包：三格读数和收藏一行 | base.html openBag | story-bag-items |  |
-| W065 | 故事 story | 背包：三个标签 | base.html openBag | story-bag-items |  |
-| W066 | 故事 story | 背包：六格、已用几格 | base.html openBag | story-bag-items |  |
-| W067 | 故事 story | 背包：五件东西的立体图 | base.html item3dModel | story-bag-items |  |
-| W068 | 故事 story | 背包：待领取 | base.html openBag | story-bag-wait |  |
-| W069 | 故事 story | 背包：空的 | base.html openBag | story-bag-empty |  |
-| W070 | 故事 story | 背包：一件东西，丢弃／使用 | base.html detail | story-bag-detail |  |
-| W071 | 故事 story | 背包：线索 | base.html openBag | story-bag-clues |  |
-| W072 | 故事 story | 背包：任务 | base.html openBag | story-bag-tasks |  |
-| W073 | 故事 story | 我的状态：雷达、三条、三格、最近变化 | base.html charCard | story-status |  |
-| W074 | 故事 story | 获得道具小卡 | base.html rewardCard | story-item-got |  |
-| W075 | 故事 story | 盖印／徽章／车票，飞进背包 | base.html stampIssue | story-stamp |  |
-| W076 | 故事 story | 纸本顶上的印、末世的灯：走一站多一个 | base.html openChapter | story-die-won |  |
-| W077 | 故事 story | 得到一个念头、伏笔揭晓 | base.html eggCard | story-item-got |  |
-| W078 | 故事 story | 途中同伴说一句 | base.html near() | pet-corner-say | 由角上的宠物说，不另出气泡 |
-| W079 | 故事 story | 延伸阅读 | base.html openChapter | story-open | 样例主题没有这种段落，截图里看不到 |
-| W080 | 故事 story | 提示弹窗：一条条解锁、三种付法 | base.html hintPop | story-hint |  |
-| W081 | 故事 story | 提示：点六下充能 | base.html hintPop | story-hint |  |
-| W082 | 故事 story | 提示：这一站现在能拿几分 | base.html stopScore | story-hint |  |
-| W083 | 故事 story | 线索、证据卡、奖励、记录、人物表清单 | base.html cluesList 等 | story-hints-list |  |
-| W084 | 故事 story | 导航：转弯、地图、跟随／全段 | base.html mapPopup | story-map | App 用系统地图 |
-| W085 | 故事 story | 边走边听的小圆钮 | base.html；stage.js | story-stop-done |  |
-| W086 | 故事 story | 边走边听：箭头、几米、字幕、重听／下一段 | pet.js openWalk | story-walk | 声音这一版不做 |
-| W087 | 故事 story | 听故事／宠物模式两个标签 | pet.js openWalk | story-walk、pet-mode |  |
-| W088 | 掷骰 dice | 开局第一句，一个字一个字落下来 | dice.js open | dice-lead |  |
-| W089 | 掷骰 dice | 故事页倒下去成了地面（四种倒法） | stage.js tip FALL | dice-mid-fly |  |
-| W090 | 掷骰 dice | 地面：尘、纸、湿地和雪、石板 | stage.js FSH | dice-ready、dice-mid-ready |  |
-| W091 | 掷骰 dice | 湿地上宠物的倒影 | stage.js floor | dice-ready |  |
-| W092 | 掷骰 dice | 自己那颗二十面骰（四种材料） | die.js | dice-ready |  |
-| W093 | 掷骰 dice | 宠物那颗：亮着要够到的数 | die.js rest | dice-ready |  |
-| W094 | 掷骰 dice | 上箭头示范怎么扔 | dice.js arrow | dice-ready |  |
-| W095 | 掷骰 dice | 宠物等你的时候：碰骰子、探头、摊手 | dice.js taunts | dice-ready |  |
-| W096 | 掷骰 dice | 宠物的话（气泡） | dice.js say | dice-ready |  |
-| W097 | 掷骰 dice | 拎起来、晃、甩出去 | dice.js grab | dice-held |  |
-| W098 | 掷骰 dice | 滚、弹、停；宠物越来越坐不住 | die.js；dice.js cast | dice-rolling |  |
-| W099 | 掷骰 dice | 骰子从故事那个字飞过来 | dice.js arrive | dice-mid-fly、dice-back |  |
-| W100 | 掷骰 dice | 幸运面 1～N 变暖，满五颗才金 | die.js luck；skin.js | dice-points-gold、dice-mid-ready |  |
-| W101 | 掷骰 dice | 加成一排：心、做成的事、线索、支线 | dice.js bon | dice-mid-ready、dice-end-ready、dice-end-direct |  |
-| W102 | 掷骰 dice | 线索纸条和 +2 | dice.js bon | dice-mid-ready |  |
-| W103 | 掷骰 dice | 加成飞进骰子（四种走法）和尾巴 | dice.js lob PATH | dice-mid-bonus |  |
-| W104 | 掷骰 dice | 越过门槛的那一颗：先停一口气 | dice.js jump | dice-mid-leap |  |
-| W105 | 掷骰 dice | 光从你那颗走到它那颗，几点几格 | win.js | dice-start-big、dice-mid-edge |  |
-| W106 | 掷骰 dice | 输赢五档：20、大胜、赢、险胜、没过（差一点／差很多） | win.js TIME | dice-start-crit、dice-mid-crit、dice-start-big、dice-start-edge、dice-start-lost、dice-mid-edge |  |
-| W107 | 掷骰 dice | 落在幸运面：先得意，再翻成金的 | dice.js land；win.js lucky | dice-mid-lucky |  |
-| W108 | 掷骰 dice | 差几格留在地上 | win.js far near | dice-start-lost、dice-mid-ask |  |
-| W109 | 掷骰 dice | 宠物：玩家赢它难过，玩家输它高兴 | win.js | dice-start-big、dice-start-lost |  |
-| W110 | 掷骰 dice | 赢来的线索纸条，推过来 | open.js clue | dice-clue |  |
-| W111 | 掷骰 dice | 输了：线索塞回去 | open.js tuck | dice-tuck |  |
-| W112 | 掷骰 dice | 宠物分你几点 | open.js share | dice-share |  |
-| W113 | 掷骰 dice | 分点数：横杠、三个数、两个把手 | open.js points | dice-points | 生命、体力最少各 1（网页可以拖到 0） |
-| W114 | 掷骰 dice | 分点数：光一点点落成横杠 | open.js points | dice-points |  |
-| W115 | 掷骰 dice | 按钮：掷、收进背包、出发 | dice.js btn | dice-points、dice-clue |  |
-| W116 | 掷骰 dice | 重掷：带着几颗星；认了 | dice.js choose | dice-mid-ask、dice-no-luck |  |
-| W117 | 掷骰 dice | 宠物一步步过来收骰子 | dice.js choose | dice-mid-ask |  |
-| W118 | 掷骰 dice | 幸运一次烧光 | dice.js again | dice-burn、dice-reroll-won、dice-reroll-lost |  |
-| W119 | 掷骰 dice | 骰子飞回那个字后面 | dice.js out | dice-back |  |
-| W120 | 掷骰 dice | 结尾：宠物坐下来，把自己那颗震亮 | dice.js end | dice-end-ready |  |
-| W121 | 掷骰 dice | 三场的轻重：开局轻、结尾重 | win.js LOUD | dice-start-big、dice-mid-edge、dice-end-whole、dice-end-regret |  |
-| W122 | 掷骰 dice | 题里头顶那一排心 | feel.js strip | feel-lose |  |
-| W123 | 掷骰 dice | 掉一颗心：四种碎法 | feel.js MAT | feel-lose |  |
-| W124 | 掷骰 dice | 只剩一颗 | feel.js lose | feel-last |  |
-| W125 | 掷骰 dice | 一次答对得一颗幸运 | feel.js gain | feel-luck |  |
-| W126 | 掷骰 dice | 掷出 20：二十道光 | feel.js nova | dice-start-crit |  |
-| W127 | 掷骰 dice | 震动：每件事怎么震 | feel.js；sfxmap.js | dice-start-big、feel-lose | 截图看不出，真机按 FeelCue 逐个摸 |
-| W128 | 掷骰 dice | 恢复球：字退下去，句号变成球 | ball.js open | heal-hp |  |
-| W129 | 掷骰 dice | 空着的心／闪电 | ball.js | heal-hp、heal-sta |  |
-| W130 | 掷骰 dice | 撞满：四种填法、涟漪、拖尾 | ball.js FILL TRAIL | heal-fill |  |
-| W131 | 掷骰 dice | 宠物在底下踢回来 | ball.js kick | heal-hand |  |
-| W132 | 掷骰 dice | 按住屏幕来回晃 | ball.js hand | heal-hand |  |
-| W133 | 掷骰 dice | 活过来了 | ball.js land | heal-done |  |
-| W134 | 掷骰 dice | 角上的宠物：走、站、睡、闻、欢呼 | pet.js mount tick | pet-corner |  |
-| W135 | 掷骰 dice | 头上顶着这一路的东西 | pet.js same | pet-corner |  |
-| W136 | 掷骰 dice | 角上的宠物说一句 | pet.js say | pet-corner-say | 不说剧情、不说地点 |
-| W137 | 掷骰 dice | 收起来／叫出来 | pet.js tuck | pet-tuck |  |
-| W138 | 掷骰 dice | 做题时：答对跑进来、答错探出来、只剩一颗换一句 | buddy.js | q-image-right、q-spell-right、q-spell-wrong、feel-last、q-again |  |
-| W139 | 掷骰 dice | 宠物模式：大宠物、戳一下 | pet.js openWalk | pet-mode |  |
-| W140 | 掷骰 dice | 宠物模式：球、饼干 | pet.js thrower | pet-mode |  |
-| W141 | 掷骰 dice | 宠物模式：能问的话 | pet.js chips | pet-mode |  |
-| W142 | 掷骰 dice | 宠物模式：打字、按住说话 | pet.js mode | pet-mode | AI 自由聊天关闭，只用写好的句子 |
-| W143 | 掷骰 dice | 宠物模式：对话记录 | pet.js put | pet-talk |  |
-| W144 | 掷骰 dice | 到站：这一站的东西和缺的那块 | pet.js arrive；legs.js | pet-arrive | 不写站名 |
-| W145 | 掷骰 dice | 小游戏：小点、长条、按住、按钮、再来 | pet.js start | pet-game-turn |  |
-| W146 | 掷骰 dice | 小游戏：摇 | play3d.js GAMES turn | pet-game-turn |  |
-| W147 | 掷骰 dice | 小游戏：敲 | play3d.js GAMES code | pet-game-code |  |
-| W148 | 掷骰 dice | 小游戏：正点 | play3d.js GAMES strike | pet-game-strike |  |
-| W149 | 掷骰 dice | 小游戏：投 | play3d.js GAMES toss | pet-game-toss |  |
-| W150 | 掷骰 dice | 小游戏：跳 | play3d.js GAMES hop | pet-game-hop |  |
-| W151 | 掷骰 dice | 小游戏：接 | play3d.js GAMES catch | pet-game-catch | 样例主题没用到，引擎里有 |
-| W152 | 掷骰 dice | 小游戏：藏 | play3d.js GAMES hide | pet-game-hide | 样例主题没用到，引擎里有 |
-| W153 | 掷骰 dice | 小游戏：拍 | play3d.js GAMES pose | pet-game-pose | 样例主题没用到，引擎里有 |
-| W154 | 掷骰 dice | 小游戏：对 | play3d.js GAMES fit | pet-game-fit | 样例主题没用到，引擎里有 |
-| W155 | 掷骰 dice | 小游戏：木头人 | play3d.js GAMES light | pet-game-light | 样例主题没用到，引擎里有 |
-| W156 | 掷骰 dice | 小游戏：数秒 | play3d.js GAMES watch | pet-game-watch | 样例主题没用到，引擎里有 |
-| W157 | 掷骰 dice | 小游戏：比大小 | play3d.js GAMES dice | pet-game-dice | 样例主题没用到，引擎里有 |
-| W158 | 掷骰 dice | 小游戏：问 | play3d.js GAMES ask | pet-game-ask | 样例主题没用到，引擎里有 |
-| W159 | 题 questions | 外壳：题面、返回、舞台 | core.js start | q-spell |  |
-| W160 | 题 questions | 字从故事里飞出来 | entry.js；core.js enter | q-enter |  |
-| W161 | 题 questions | 题里的提示 | core.js | q-hint |  |
-| W162 | 题 questions | 回复和「继续」 | core.js read | q-spell-right |  |
-| W163 | 题 questions | 做完的东西一起留在回应页 | core.js read | q-image-right |  |
-| W164 | 题 questions | 回到故事：答案缩回那一行 | core.js done | q-back |  |
-| W165 | 题 questions | 每种题开场自己示范一下 | kinds/*/kind.js demo | q-image、q-spell、q-order、q-match、q-sorting、q-story、q-choice、q-choice-dot |  |
-| W166 | 题 questions | 提示完同一题再错：点宠物给提示 | buddy.js bad | q-again | 宠物本体归 dice，题这边给位置 |
-| W167 | 题 questions | 试过才对 | buddy.js good | q-late |  |
-| W168 | 题 questions | 选图：图、放大镜 | kinds/image | q-image |  |
-| W169 | 题 questions | 选图：手画的圈，合上就是回答 | kinds/image | q-image-right、q-image-wrong |  |
-| W170 | 题 questions | 选字：匾、缺口、摸出来的笔画 | kinds/spell | q-spell |  |
-| W171 | 题 questions | 选字：字块盘 | kinds/spell | q-spell、q-spell-wrong |  |
-| W172 | 题 questions | 排序：几条、撕口、拖动换位 | kinds/order | q-order |  |
-| W173 | 题 questions | 排序：工具从头捋到尾，大词出来 | kinds/order | q-order-right、q-order-wrong |  |
-| W174 | 题 questions | 连线：左边整张、右边几条、咬合 | kinds/match | q-match |  |
-| W175 | 题 questions | 连线：对上长合，错的弹开 | kinds/match | q-match-right、q-match-wrong |  |
-| W176 | 题 questions | 分类：一笔划开、往两边拉 | kinds/sorting | q-sorting |  |
-| W177 | 题 questions | 分类：错的那句拽住 | kinds/sorting | q-sorting-right、q-sorting-wrong |  |
-| W178 | 题 questions | 剧情选择：顺着写、停顿的墨点、没写的退掉 | kinds/story | q-story |  |
-| W179 | 题 questions | 剧情选择：下一段从句尾长出来 | kinds/story | q-story-right |  |
-| W180 | 题 questions | 选择 · 竹简：压扁、撑住、压坏 | kinds/choice/kind.js | q-choice、q-choice-right、q-choice-wrong | 纸本、城市用；样子由主题定 |
-| W181 | 题 questions | 选择 · 圆形句号：拨、胀破、瘪下去 | kinds/choice/play/7-dot.js | q-choice-dot、q-choice-dot-right、q-choice-dot-wrong | 星尘、末世用；样子由主题定 |
-| W182 | 底座 base | 四主题 × 五配色的底、字、点缀色 | base.html [data-look]；skin.js T | base-skins |  |
-| W183 | 底座 base | 骰子三色跟着配色，过了绿、没过红 | skin.js T res | base-skins |  |
-| W184 | 底座 base | 正文字体、手写体 | site/assets/fonts | story-open、story-said |  |
-| W185 | 底座 base | 宠物的图：13 个动作 | site/pet/*.webp | base-pets |  |
-| W186 | 底座 base | 五只宠物和「我的伙伴」 | RULES 第 8 节第 4 条，网页只有阿蓬 | base-petpick |  |
-| W187 | 底座 base | 减弱动态：直接出结果，一步不少 | 各文件 still() | dice-still |  |
-| W188 | 底座 base | 四套声音 | sfx.js；sfxmap.js | story-settings | 这一版不做 |
+| W010 | 故事 story | 城市：底下那条街和图的署名 | base.html World（城市） | story-front、base-skins | 用了谁的街景就照样写署名 |
+| W011 | 故事 story | 章号和章名 | base.html openChapter | story-open |  |
+| W012 | 故事 story | 本章要走几站的清单 | base.html chapterRoute | story-open |  |
+| W013 | 故事 story | 正文一行一行出来（四种显字） | base.html .ln；四主题 @keyframes | story-open |  |
+| W014 | 故事 story | 图片随手指揭开（四种边） | scroll.js | story-image |  |
+| W015 | 故事 story | 图片在框里走得慢一点 | scroll.js tick | story-image |  |
+| W016 | 故事 story | 看大图 | base.html lightbox | story-lightbox |  |
+| W017 | 故事 story | 纸本折痕 | base.html .fold | story-image |  |
+| W018 | 故事 story | 纸本：页角翘起、翻页 | base.html pcurl | story-open |  |
+| W019 | 故事 story | 末世：隔着一层起雾的玻璃 | base.html showBrief | story-front |  |
+| W020 | 故事 story | 站卡：站名、地址、步行几分钟 | base.html paintCard | story-stop-next |  |
+| W021 | 故事 story | 站卡：还有几米／我已到达 | base.html near() | story-stop-next |  |
+| W022 | 故事 story | 站卡：怎么走、地图、手记按钮 | base.html openStop | story-stop-next | App 用系统地图 |
+| W023 | 故事 story | 站卡：这一站要一起玩的东西 | pet.js same | story-stop-next |  |
+| W024 | 故事 story | 到了以后，这一站自己的话 | run.js playStop；core.js tell | story-stop-arrive |  |
+| W025 | 故事 story | 做完的站：小圆记号（四种材料） | echo.js settle；dot.js face | story-stop-done | 「已完成」三个小字留不留由故事组长定 |
+| W026 | 故事 story | 做完的站：你的答案 | echo.js answer | story-stop-done |  |
+| W027 | 故事 story | 选图题留下那张图 | echo.js answer | story-stop-done |  |
+| W028 | 故事 story | 写过的话回来：手写、断行、停顿 | echo.js INK | story-said |  |
+| W029 | 故事 story | 句尾那颗骰子 | run.js mid | story-die-idle |  |
+| W030 | 故事 story | 掷过的点数：绿、红、金 | run.js die；skin.js vars | story-die-won、story-mid-miss、story-card-regret |  |
+| W031 | 故事 story | 没掷过的那一句 | run.js mid（miss） | story-mid-miss |  |
+| W032 | 故事 story | 支线：一行字和箭头（四种线） | run.js side；echo.css | story-side |  |
+| W033 | 故事 story | 支线做完：写的话和多出来的一段 | run.js gift | story-side-done |  |
+| W034 | 故事 story | 一章尽头：下一章名字升上来 | echo.js endCard way | story-next |  |
+| W035 | 故事 story | 名字自己走到下一页标题的位置 | echo.js carry | story-next |  |
+| W036 | 故事 story | 还有一站没到 | run.js leaveChapter | story-next-blocked |  |
+| W037 | 故事 story | 结局前那颗骰子 | echo.js endCard | story-end-die | 路上那一掷没掷就掷不了结尾，先带回去 |
+| W038 | 故事 story | 结局：那句话占一屏，当面再写一遍 | echo.js epilogue | story-whole-line |  |
+| W039 | 故事 story | 结局：没写成的最后几个字 | echo.js cutAt | story-regret-line |  |
+| W040 | 故事 story | 结局最后几行：收在中间／越散越远 | echo.js epilogue | story-whole-end、story-regret-end |  |
+| W041 | 故事 story | 收下纪念 | echo.js endCard | story-finish |  |
+| W042 | 故事 story | 纪念卡：正面、图、主题名、结局名、编号日期 | base.html finale；echo.js card | story-card-front | 「示例文字」不进产品；没有胶囊；加这一局的宠物 |
+| W043 | 故事 story | 纪念卡：写过的那句话最大 | echo.js card | story-card-front |  |
+| W044 | 故事 story | 纪念卡：三颗骰子，位置和角度由点数定 | echo.js trio place | story-card-front、story-card-regret | 三颗都带 lucky |
+| W045 | 故事 story | 纪念卡：跟手转、反光、箔 | base.html .sc | story-card-front |  |
+| W046 | 故事 story | 纪念卡：背面的地图和章名 | base.html .sc__back | story-card-back |  |
+| W047 | 故事 story | 纪念卡：背面支线写的话 | echo.js card | story-card-back |  |
+| W048 | 故事 story | 分享出去的那张 | echo.js shareCard | story-card-share | App 走系统分享，不要二维码 |
+| W049 | 故事 story | 三个按钮：分享、再走一条线、看记录 | base.html finale | story-card-front |  |
+| W050 | 故事 story | 这一趟：分数、四格 | base.html recapSheet | story-recap |  |
+| W051 | 故事 story | 这一趟：三颗骰子 | run.js recapSheet | story-recap | 网页这里漏了幸运金色，App 要带 |
+| W052 | 故事 story | 这一趟：结局、宠物评语、成就 | base.html recapSheet | story-recap |  |
+| W053 | 故事 story | 顶栏：返回、标题 | base.html storyHud | story-bar |  |
+| W054 | 故事 story | 微信胶囊和系统状态栏 | base.html .cap | story-bar | App 没有胶囊，也不留空；那里放三个数 |
+| W055 | 故事 story | 罗盘／雷达、还有几米 | base.html drawNav | story-map | 不进顶栏；几米写在站卡上 |
+| W056 | 故事 story | 走了几站（3/8） | base.html storyHud | story-tools | 右上角让给三个数，进度收进菜单 |
+| W057 | 故事 story | 背包按钮和件数 | base.html storyHud | story-item-got | 收进游玩菜单 |
+| W058 | 故事 story | 角色按钮 | base.html storyHud；pet.js | pet-corner | 角上的宠物就是入口，不另放按钮 |
+| W059 | 故事 story | 生命、体力、幸运三个数 | base.html statsStrip | story-bag-items、story-bar、story-bar-low、story-bar-gold | 网页放在背包里，App 放在右上角 |
+| W060 | 故事 story | 离开前问一句 | base.html leaveConfirm | story-leave |  |
+| W061 | 故事 story | 半屏弹层：把手、标题、关闭、往下拖 | base.html sheet | story-tools | App 用系统弹层 |
+| W062 | 故事 story | 游玩工具每一行 | base.html openTools | story-tools |  |
+| W063 | 故事 story | 旁白、音乐开关 | base.html audioSwitch | story-settings | 声音这一版不做，开关也不放 |
+| W064 | 故事 story | 设置：动态效果、大字号 | base.html settings | story-settings | 跟系统设置走 |
+| W065 | 故事 story | 背包：三格读数和收藏一行 | base.html openBag | story-bag-items |  |
+| W066 | 故事 story | 背包：三个标签 | base.html openBag | story-bag-items |  |
+| W067 | 故事 story | 背包：六格、已用几格 | base.html openBag | story-bag-items |  |
+| W068 | 故事 story | 背包：五件东西的立体图 | base.html item3dModel | story-bag-items |  |
+| W069 | 故事 story | 背包：待领取 | base.html openBag | story-bag-wait |  |
+| W070 | 故事 story | 背包：空的 | base.html openBag | story-bag-empty |  |
+| W071 | 故事 story | 背包：一件东西，丢弃／使用 | base.html detail | story-bag-detail |  |
+| W072 | 故事 story | 背包：线索 | base.html openBag | story-bag-clues |  |
+| W073 | 故事 story | 背包：任务 | base.html openBag | story-bag-tasks |  |
+| W074 | 故事 story | 我的状态：雷达、三条、三格、最近变化 | base.html charCard | story-status |  |
+| W075 | 故事 story | 获得道具小卡 | base.html rewardCard | story-item-got |  |
+| W076 | 故事 story | 盖印／徽章／车票，飞进背包 | base.html stampIssue | story-stamp |  |
+| W077 | 故事 story | 纸本顶上的印、末世的灯：走一站多一个 | base.html openChapter | story-die-won |  |
+| W078 | 故事 story | 得到一个念头、伏笔揭晓 | base.html eggCard | story-item-got |  |
+| W079 | 故事 story | 途中同伴说一句 | base.html near() | pet-corner-say | 由角上的宠物说，不另出气泡 |
+| W080 | 故事 story | 延伸阅读 | base.html openChapter | story-open | 样例主题没有这种段落，截图里看不到 |
+| W081 | 故事 story | 提示弹窗：一条条解锁、三种付法 | base.html hintPop | story-hint |  |
+| W082 | 故事 story | 提示：点六下充能 | base.html hintPop | story-hint |  |
+| W083 | 故事 story | 提示：这一站现在能拿几分 | base.html stopScore | story-hint |  |
+| W084 | 故事 story | 线索、证据卡、奖励、记录、人物表清单 | base.html cluesList 等 | story-hints-list |  |
+| W085 | 故事 story | 导航：转弯、地图、跟随／全段 | base.html mapPopup | story-map | App 用系统地图 |
+| W086 | 故事 story | 边走边听的小圆钮 | base.html；stage.js | story-stop-done |  |
+| W087 | 故事 story | 边走边听：箭头、几米、字幕、重听／下一段 | pet.js openWalk | story-walk | 声音这一版不做 |
+| W088 | 故事 story | 听故事／宠物模式两个标签 | pet.js openWalk | story-walk、pet-mode |  |
+| W089 | 掷骰 dice | 开局第一句，一个字一个字落下来 | dice.js open | dice-lead |  |
+| W090 | 掷骰 dice | 故事页倒下去成了地面（四种倒法） | stage.js tip FALL | dice-mid-fly |  |
+| W091 | 掷骰 dice | 地面：尘、纸、湿地和雪、石板 | stage.js FSH | dice-ready、dice-mid-ready |  |
+| W092 | 掷骰 dice | 湿地上宠物的倒影 | stage.js floor | dice-ready |  |
+| W093 | 掷骰 dice | 自己那颗二十面骰（四种材料） | die.js | dice-ready |  |
+| W094 | 掷骰 dice | 宠物那颗：亮着要够到的数 | die.js rest | dice-ready |  |
+| W095 | 掷骰 dice | 上箭头示范怎么扔 | dice.js arrow | dice-ready |  |
+| W096 | 掷骰 dice | 宠物等你的时候：碰骰子、探头、摊手 | dice.js taunts | dice-ready |  |
+| W097 | 掷骰 dice | 宠物的话（气泡） | dice.js say | dice-ready |  |
+| W098 | 掷骰 dice | 拎起来、晃、甩出去 | dice.js grab | dice-held |  |
+| W099 | 掷骰 dice | 滚、弹、停；宠物越来越坐不住 | die.js；dice.js cast | dice-rolling |  |
+| W100 | 掷骰 dice | 骰子从故事那个字飞过来 | dice.js arrive | dice-mid-fly、dice-back |  |
+| W101 | 掷骰 dice | 幸运面 1～N 变暖，满五颗才金 | die.js luck；skin.js | dice-points-gold、dice-mid-ready |  |
+| W102 | 掷骰 dice | 加成一排：心、做成的事、线索、支线 | dice.js bon | dice-mid-ready、dice-end-ready、dice-end-direct |  |
+| W103 | 掷骰 dice | 线索纸条和 +2 | dice.js bon | dice-mid-ready |  |
+| W104 | 掷骰 dice | 加成飞进骰子（四种走法）和尾巴 | dice.js lob PATH | dice-mid-bonus |  |
+| W105 | 掷骰 dice | 越过门槛的那一颗：先停一口气 | dice.js jump | dice-mid-leap |  |
+| W106 | 掷骰 dice | 光从你那颗走到它那颗，几点几格 | win.js | dice-start-big、dice-mid-edge |  |
+| W107 | 掷骰 dice | 输赢五档：20、大胜、赢、险胜、没过（差一点／差很多） | win.js TIME | dice-start-crit、dice-mid-crit、dice-start-big、dice-start-edge、dice-start-lost、dice-mid-edge |  |
+| W108 | 掷骰 dice | 落在幸运面：先得意，再翻成金的 | dice.js land；win.js lucky | dice-mid-lucky |  |
+| W109 | 掷骰 dice | 差几格留在地上 | win.js far near | dice-start-lost、dice-mid-ask |  |
+| W110 | 掷骰 dice | 宠物：玩家赢它难过，玩家输它高兴 | win.js | dice-start-big、dice-start-lost |  |
+| W111 | 掷骰 dice | 赢来的线索纸条，推过来 | open.js clue | dice-clue |  |
+| W112 | 掷骰 dice | 输了：线索塞回去 | open.js tuck | dice-tuck |  |
+| W113 | 掷骰 dice | 宠物分你几点 | open.js share | dice-share |  |
+| W114 | 掷骰 dice | 分点数：横杠、三个数、两个把手 | open.js points | dice-points | 生命、体力最少各 1（网页可以拖到 0） |
+| W115 | 掷骰 dice | 分点数：光一点点落成横杠 | open.js points | dice-points |  |
+| W116 | 掷骰 dice | 按钮：掷、收进背包、出发 | dice.js btn | dice-points、dice-clue |  |
+| W117 | 掷骰 dice | 重掷：带着几颗星；认了 | dice.js choose | dice-mid-ask、dice-no-luck |  |
+| W118 | 掷骰 dice | 宠物一步步过来收骰子 | dice.js choose | dice-mid-ask |  |
+| W119 | 掷骰 dice | 幸运一次烧光 | dice.js again | dice-burn、dice-reroll-won、dice-reroll-lost |  |
+| W120 | 掷骰 dice | 骰子飞回那个字后面 | dice.js out | dice-back |  |
+| W121 | 掷骰 dice | 结尾：宠物坐下来，把自己那颗震亮 | dice.js end | dice-end-ready |  |
+| W122 | 掷骰 dice | 三场的轻重：开局轻、结尾重 | win.js LOUD | dice-start-big、dice-mid-edge、dice-end-whole、dice-end-regret |  |
+| W123 | 掷骰 dice | 题里头顶那一排心 | feel.js strip | feel-lose |  |
+| W124 | 掷骰 dice | 掉一颗心：四种碎法 | feel.js MAT | feel-lose |  |
+| W125 | 掷骰 dice | 只剩一颗 | feel.js lose | feel-last |  |
+| W126 | 掷骰 dice | 一次答对得一颗幸运 | feel.js gain | feel-luck |  |
+| W127 | 掷骰 dice | 掷出 20：二十道光 | feel.js nova | dice-start-crit |  |
+| W128 | 掷骰 dice | 震动：每件事怎么震 | feel.js；sfxmap.js | dice-start-big、feel-lose | 截图看不出，真机按 FeelCue 逐个摸 |
+| W129 | 掷骰 dice | 恢复球：字退下去，句号变成球 | ball.js open | heal-hp |  |
+| W130 | 掷骰 dice | 空着的心／闪电 | ball.js | heal-hp、heal-sta |  |
+| W131 | 掷骰 dice | 撞满：四种填法、涟漪、拖尾 | ball.js FILL TRAIL | heal-fill |  |
+| W132 | 掷骰 dice | 宠物在底下踢回来 | ball.js kick | heal-hand |  |
+| W133 | 掷骰 dice | 按住屏幕来回晃 | ball.js hand | heal-hand |  |
+| W134 | 掷骰 dice | 活过来了 | ball.js land | heal-done |  |
+| W135 | 掷骰 dice | 角上的宠物：走、站、睡、闻、欢呼 | pet.js mount tick | pet-corner |  |
+| W136 | 掷骰 dice | 头上顶着这一路的东西 | pet.js same | pet-corner |  |
+| W137 | 掷骰 dice | 角上的宠物说一句 | pet.js say | pet-corner-say | 不说剧情、不说地点 |
+| W138 | 掷骰 dice | 收起来／叫出来 | pet.js tuck | pet-tuck |  |
+| W139 | 掷骰 dice | 做题时：答对跑进来、答错探出来、只剩一颗换一句 | buddy.js | q-image-right、q-spell-right、q-spell-wrong、feel-last、q-again |  |
+| W140 | 掷骰 dice | 宠物模式：大宠物、戳一下 | pet.js openWalk | pet-mode |  |
+| W141 | 掷骰 dice | 宠物模式：球、饼干 | pet.js thrower | pet-mode |  |
+| W142 | 掷骰 dice | 宠物模式：能问的话 | pet.js chips | pet-mode |  |
+| W143 | 掷骰 dice | 宠物模式：打字、按住说话 | pet.js mode | pet-mode | AI 自由聊天关闭，只用写好的句子 |
+| W144 | 掷骰 dice | 宠物模式：对话记录 | pet.js put | pet-talk |  |
+| W145 | 掷骰 dice | 到站：这一站的东西和缺的那块 | pet.js arrive；legs.js | pet-arrive | 不写站名 |
+| W146 | 掷骰 dice | 小游戏：小点、长条、按住、按钮、再来 | pet.js start | pet-game-turn |  |
+| W147 | 掷骰 dice | 小游戏：摇 | play3d.js GAMES turn | pet-game-turn |  |
+| W148 | 掷骰 dice | 小游戏：敲 | play3d.js GAMES code | pet-game-code |  |
+| W149 | 掷骰 dice | 小游戏：正点 | play3d.js GAMES strike | pet-game-strike |  |
+| W150 | 掷骰 dice | 小游戏：投 | play3d.js GAMES toss | pet-game-toss |  |
+| W151 | 掷骰 dice | 小游戏：跳 | play3d.js GAMES hop | pet-game-hop |  |
+| W152 | 掷骰 dice | 小游戏：接 | play3d.js GAMES catch | pet-game-catch | 样例主题没用到，引擎里有 |
+| W153 | 掷骰 dice | 小游戏：藏 | play3d.js GAMES hide | pet-game-hide | 样例主题没用到，引擎里有 |
+| W154 | 掷骰 dice | 小游戏：拍 | play3d.js GAMES pose | pet-game-pose | 样例主题没用到，引擎里有 |
+| W155 | 掷骰 dice | 小游戏：对 | play3d.js GAMES fit | pet-game-fit | 样例主题没用到，引擎里有 |
+| W156 | 掷骰 dice | 小游戏：木头人 | play3d.js GAMES light | pet-game-light | 样例主题没用到，引擎里有 |
+| W157 | 掷骰 dice | 小游戏：数秒 | play3d.js GAMES watch | pet-game-watch | 样例主题没用到，引擎里有 |
+| W158 | 掷骰 dice | 小游戏：比大小 | play3d.js GAMES dice | pet-game-dice | 样例主题没用到，引擎里有 |
+| W159 | 掷骰 dice | 小游戏：问 | play3d.js GAMES ask | pet-game-ask | 样例主题没用到，引擎里有 |
+| W160 | 题 questions | 外壳：题面、返回、舞台 | core.js start | q-spell |  |
+| W161 | 题 questions | 字从故事里飞出来 | entry.js；core.js enter | q-enter |  |
+| W162 | 题 questions | 题里的提示 | core.js | q-hint |  |
+| W163 | 题 questions | 回复和「继续」 | core.js read | q-spell-right |  |
+| W164 | 题 questions | 做完的东西一起留在回应页 | core.js read | q-image-right |  |
+| W165 | 题 questions | 回到故事：答案缩回那一行 | core.js done | q-back |  |
+| W166 | 题 questions | 每种题开场自己示范一下 | kinds/*/kind.js demo | q-image、q-spell、q-order、q-match、q-sorting、q-story、q-choice、q-choice-dot |  |
+| W167 | 题 questions | 提示完同一题再错：点宠物给提示 | buddy.js bad | q-again | 宠物本体归 dice，题这边给位置 |
+| W168 | 题 questions | 试过才对 | buddy.js good | q-late |  |
+| W169 | 题 questions | 选图：图、放大镜 | kinds/image | q-image |  |
+| W170 | 题 questions | 选图：手画的圈，合上就是回答 | kinds/image | q-image-right、q-image-wrong |  |
+| W171 | 题 questions | 选字：匾、缺口、摸出来的笔画 | kinds/spell | q-spell |  |
+| W172 | 题 questions | 选字：字块盘 | kinds/spell | q-spell、q-spell-wrong |  |
+| W173 | 题 questions | 排序：几条、撕口、拖动换位 | kinds/order | q-order |  |
+| W174 | 题 questions | 排序：工具从头捋到尾，大词出来 | kinds/order | q-order-right、q-order-wrong |  |
+| W175 | 题 questions | 连线：左边整张、右边几条、咬合 | kinds/match | q-match |  |
+| W176 | 题 questions | 连线：对上长合，错的弹开 | kinds/match | q-match-right、q-match-wrong |  |
+| W177 | 题 questions | 分类：一笔划开、往两边拉 | kinds/sorting | q-sorting |  |
+| W178 | 题 questions | 分类：错的那句拽住 | kinds/sorting | q-sorting-right、q-sorting-wrong |  |
+| W179 | 题 questions | 剧情选择：顺着写、停顿的墨点、没写的退掉 | kinds/story | q-story |  |
+| W180 | 题 questions | 剧情选择：下一段从句尾长出来 | kinds/story | q-story-right |  |
+| W181 | 题 questions | 选择 · 竹简：压扁、撑住、压坏 | kinds/choice/kind.js | q-choice、q-choice-right、q-choice-wrong | 纸本、城市用；样子由主题定 |
+| W182 | 题 questions | 选择 · 圆形句号：拨、胀破、瘪下去 | kinds/choice/play/7-dot.js | q-choice-dot、q-choice-dot-right、q-choice-dot-wrong | 星尘、末世用；样子由主题定 |
+| W183 | 底座 base | 四主题 × 五配色的底、字、点缀色 | base.html [data-look]；skin.js T | base-skins |  |
+| W184 | 底座 base | 骰子三色跟着配色，过了绿、没过红 | skin.js T res | base-skins |  |
+| W185 | 底座 base | 正文字体、手写体 | site/assets/fonts | story-open、story-said |  |
+| W186 | 底座 base | 宠物的图：13 个动作 | site/pet/*.webp | base-pets |  |
+| W187 | 底座 base | 五只宠物和「我的伙伴」 | RULES 第 8 节第 4 条，网页只有阿蓬 | base-petpick |  |
+| W188 | 底座 base | 减弱动态：直接出结果，一步不少 | 各文件 still() | dice-still |  |
+| W189 | 底座 base | 四套声音 | sfx.js；sfxmap.js | story-settings | 这一版不做 |
