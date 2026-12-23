@@ -3,6 +3,8 @@ import Foundation
 /// 支线那一行轮到时自己示范：线从左到右亮一遍，箭头往前一探。五秒没动再来一次，之后不催。
 public enum StorySideDemo {
     public static let length = 1.2, idle = 5.0
+    /// 两次示范都做完要多久。
+    public static let total = length * 2 + idle
 
     public struct Frame: Equatable, Sendable {
         public var arrow: Double        // 箭头往前几点
@@ -20,5 +22,5 @@ public enum StorySideDemo {
         return .rest
     }
 
-    public static func isOver(at t: Double) -> Bool { t >= length * 2 + idle }
+    public static func isOver(at t: Double) -> Bool { t >= total }
 }

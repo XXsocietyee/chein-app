@@ -139,6 +139,13 @@ final class StoryInkTests: XCTestCase {
         XCTAssertEqual(StoryInkLayout.fit(longest, width: 60, height: 20, from: 50, to: 24), 24)
         XCTAssertEqual(StoryInkLayout.fit("好", width: 316, height: 330, from: 16, to: 24), 16, "不会比上限还大")
     }
+    func testRowsLeaveRoomForWhatFollows() {
+        let text = "她每天都把它擦一遍。" // 10 个字
+        XCTAssertEqual(StoryInkLayout.rows(text, fontSize: 20, width: 210), [text])
+        let rows = StoryInkLayout.rows(text, fontSize: 20, width: 210, trailing: 40)
+        XCTAssertEqual(rows.joined(), text); XCTAssertEqual(rows.count, 2)
+        XCTAssertLessThanOrEqual(Double(rows.last!.count) * 20 + 40, 210)
+    }
     func testEdgeInputs() {
         XCTAssertTrue(StoryInkLayout(text: "", fontSize: 26, width: 300).lines.isEmpty)
         XCTAssertEqual(StoryInkLayout(text: "好的", fontSize: 26, width: 10).lines.count, 2)

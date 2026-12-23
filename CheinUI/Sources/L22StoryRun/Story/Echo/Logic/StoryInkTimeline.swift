@@ -20,7 +20,7 @@ public struct StoryInkTimeline: Equatable, Sendable {
             return max(0.03, Double(min(9, max(0, d))) / 9)
         }
         self.pauses = pauses
-        duration = min(Self.longest, max(Self.shortest, Double(count) * 0.19))
+        duration = Self.duration(count: count)
         let used = max(1, Int((end / Self.bin).rounded(.up)))
         var sum = 0.0, marks = [0.0]
         for i in 0..<used {
@@ -32,6 +32,9 @@ public struct StoryInkTimeline: Equatable, Sendable {
         let total = max(sum, .ulpOfOne), span = duration
         self.marks = marks.map { $0 / total * span }
     }
+
+    /// 一句话写多久只看字数。
+    public static func duration(count: Int) -> Double { min(longest, max(shortest, Double(count) * 0.19)) }
 
     /// 开写后第 t 秒写到哪里。
     public func front(at t: Double) -> Double {

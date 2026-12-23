@@ -61,6 +61,14 @@ public struct StoryInkLayout: Equatable, Sendable {
         return min(high, low)
     }
 
+    /// 正文里要自己断行的一句（支线那一行、结局最后几行）：末尾给箭头或骰子留出 `trailing`，它不会单独掉到下一行。
+    public static func rows(_ text: String, fontSize: Double, width: Double, trailing: Double = 0,
+                            measure: Measure = StoryInkLayout.plainMeasure) -> [String] {
+        let made = StoryInkLayout(text: text, fontSize: fontSize, width: width, measure: measure)
+        guard trailing > 0, let last = made.lines.last, last.width + trailing > width else { return made.lines.map(\.text) }
+        return StoryInkLayout(text: text, fontSize: fontSize, width: max(fontSize, width - trailing), measure: measure).lines.map(\.text)
+    }
+
     /// 墨不够了：写到大约四分之三就停，停在两个字中间，不停在标点上。
     public var cutAt: Double {
         let count = lines.reduce(0) { $0 + $1.glyphs.count }
