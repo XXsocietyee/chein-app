@@ -44,6 +44,23 @@ private enum CheinLanePopKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable () -> Void)? = nil
 }
 
+/// QA-349: a page that a lane shows in place (swapped, not pushed: `L20Router`, the wallet's own host) and the lane's
+/// one-step back to the page under it. A frame page uses it only when `id` is its own page, so a page that a lane inside
+/// it pushes later never takes it by mistake.
+public struct CheinInPlacePage {
+    public let id: String
+    public let back: @MainActor @Sendable () -> Void
+
+    public init(id: String, back: @escaping @MainActor @Sendable () -> Void) {
+        self.id = id
+        self.back = back
+    }
+}
+
+private enum CheinInPlacePageKey: EnvironmentKey {
+    static let defaultValue: CheinInPlacePage? = nil
+}
+
 extension EnvironmentValues {
     /// Set inside a `CheinLaneStack` / `CheinNavigationRoot`: content is already in a navigation stack.
     public var cheinStackHost: CheinStackHost? {
@@ -55,6 +72,12 @@ extension EnvironmentValues {
     public var cheinLanePop: (@MainActor @Sendable () -> Void)? {
         get { self[CheinLanePopKey.self] }
         set { self[CheinLanePopKey.self] = newValue }
+    }
+
+    /// Set by a lane on a page it shows in place (`CheinInPlacePage`). Nil elsewhere; a new presentation resets it.
+    public var cheinInPlacePage: CheinInPlacePage? {
+        get { self[CheinInPlacePageKey.self] }
+        set { self[CheinInPlacePageKey.self] = newValue }
     }
 }
 
@@ -85,6 +108,7 @@ private struct CheinOwnsNavigation: ViewModifier {
         .cheinRolePresentation()
         .environment(\.cheinStackHost, nil)
         .environment(\.cheinPushedPage, false)
+        .environment(\.cheinInPlacePage, nil)
     }
 }
 

@@ -183,7 +183,7 @@ public enum L06LivePostRead: Sendable {
     case failed(L06LivePostFailure)
 }
 
-/// The compose sheet's visibility picker (公开 / 仅关注的人 / 仅俱乐部成员 / 仅自己可见).
+/// The compose sheet's visibility picker (公开 / 仅关注者 / 仅俱乐部成员 / 仅自己可见). `followers` = FOLLOWERS, the people who follow me.
 public enum L06PostComposeVisibility: Sendable {
     case everyone
     case followers
@@ -245,9 +245,6 @@ public protocol L06MessagesData: AnyObject {
 
     /// im-list: the player's conversations, newest first is not required (the page sorts).
     func conversations() async -> CheinLoad<[L06LiveConversation]>
-
-    /// im-list → im-chat: the session's own chat screen for one conversation, or nil when unavailable.
-    func chatDestination(conversationID: Int) -> AnyView?
 
     /// post-detail: one Square post and its first page of comments.
     func postDetail(id: Int, community: Bool) async -> L06LivePostRead

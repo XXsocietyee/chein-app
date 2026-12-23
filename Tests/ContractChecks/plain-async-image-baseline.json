@@ -1,7 +1,6 @@
 {
   "CheinUI/Sources/L01Frame/U3InviteResumePage.swift": 1,
   "CheinUI/Sources/L03RoamLive/PlaceCardSheet.swift": 1,
-  "CheinUI/Sources/L03RoamLive/PlaceCardVisitors.swift": 1,
   "CheinUI/Sources/L05Journey/JourneyReport.swift": 1,
   "CheinUI/Sources/L05Journey/JourneyReportExtras.swift": 1,
   "CheinUI/Sources/L05Journey/JourneyReportScrubber.swift": 1,
@@ -9,8 +8,7 @@
   "CheinUI/Sources/L06Messages/U3ChatPhotosView.swift": 1,
   "CheinUI/Sources/L06Messages/U3SendToChatSheet.swift": 1,
   "CheinUI/Sources/L11Checkout/L11LiveDetail.swift": 1,
-  "CheinUI/Sources/L18Publish/Studio2InviteJoinScreen.swift": 1,
-  "CheinUI/Sources/L18Publish/Studio2InviteScreen.swift": 2,
+  "CheinUI/Sources/L18Publish/Studio2InviteScreen.swift": 1,
   "CheinUI/Sources/L18Publish/U3GameImportParts.swift": 1,
   "CheinUI/Sources/L19Games/L19ChapterPage.swift": 2,
   "CheinUI/Sources/L19Games/L19CityChannelFaces.swift": 1,

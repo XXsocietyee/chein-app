@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import L04Passport
 
@@ -80,15 +81,16 @@ private func o3Run(_ id: String, _ ms: Int64, km: Double? = 1, syncing: Bool = f
     #expect(unique.map(\.id) == ["a", "b", "c"])
 }
 
-@Test func historyMonthBoundaryIsShanghaiWallClock() {
+@Test func historyMonthBoundaryInShanghaiIsUnchanged() {
     // 2026-11-30 15:59 UTC = 23:59 on Nov 30 in Shanghai; 2026-11-30 16:10 UTC = 00:10 on Dec 1 in Shanghai.
+    let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     let lastMinuteOfNovember: Int64 = 1_796_054_340_000
     let firstMinutesOfDecember: Int64 = 1_796_055_000_000
-    #expect(L04HistoryLive.monthKey(atMilliseconds: lastMinuteOfNovember) == "2026-11")
-    #expect(L04HistoryLive.monthKey(atMilliseconds: firstMinutesOfDecember) == "2026-12")
+    #expect(L04HistoryLive.monthKey(atMilliseconds: lastMinuteOfNovember, zone: shanghai) == "2026-11")
+    #expect(L04HistoryLive.monthKey(atMilliseconds: firstMinutesOfDecember, zone: shanghai) == "2026-12")
     // Two walks either side of midnight get two month headers, and an out-of-order read does not split a month.
     let runs = L04HistoryLive.runs([o3Run("nov", lastMinuteOfNovember), o3Run("dec", firstMinutesOfDecember),
-                                    o3Run("dec2", firstMinutesOfDecember + 60_000)])
+                                    o3Run("dec2", firstMinutesOfDecember + 60_000)], zone: shanghai)
     #expect(runs.map(\.id) == ["dec2", "dec", "nov"])
     #expect(runs.map { $0.month != nil } == [true, false, true])
 }

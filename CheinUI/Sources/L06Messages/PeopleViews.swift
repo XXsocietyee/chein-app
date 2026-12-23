@@ -538,16 +538,8 @@ struct FriendProfileView: View {
             } else {
             L06PeopleEmpty(
                 icon: "exclamationmark.triangle",
-                title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"),
-                detail: CheinCopy(zh: "没有找到这位玩家", en: "Couldn't find this player"),
-                actionTitle: CheinCopy(zh: "返回", en: "Back")
-            ) {
-                if session.canGoBack {
-                    session.back()
-                } else {
-                    session.toast("已经是第一页", "You're already on the first page", haptic: .selection)
-                }
-            }
+                title: CheinCopy(zh: "没有找到这位玩家", en: "Can't find this player")
+            )
             }
             Spacer(minLength: 0)
         }
@@ -646,10 +638,11 @@ struct FriendProfileView: View {
 
     private var badgesSheet: some View {
         let badges: [(CheinCopy, Color)] = [
-            (CheinCopy(zh: "夜行者", en: "Night walker"), CheinColor.success),
-            (CheinCopy(zh: "胶片人", en: "Film photographer"), CheinColor.accent),
-            (CheinCopy(zh: "寻味家", en: "Taste Seeker"), CheinColor.warning),
-            (CheinCopy(zh: "初次漫游", en: "First Roam"), CheinColor.sealInk)
+            // Icon tiles keep a colour (owner 12-22), taken from the fixed letter colours so the white medal reads.
+            (CheinCopy(zh: "夜行者", en: "Night walker"), L06Lists.groupColors[0]),
+            (CheinCopy(zh: "胶片人", en: "Film photographer"), L06Lists.groupColors[1]),
+            (CheinCopy(zh: "寻味家", en: "Taste Seeker"), L06Lists.groupColors[4]),
+            (CheinCopy(zh: "初次漫游", en: "First Roam"), L06Lists.groupColors[5])
         ]
         return VStack(spacing: CheinSpace.cardGap) {
             sheetHeader(CheinCopy(zh: "TA 的徽章", en: "Their badges"))
@@ -854,7 +847,7 @@ struct BlockedUsersView: View {
                     if liveFailed == "signed-out" {
                         L06PeopleEmpty(icon: "person.crop.circle", title: CheinCopy(zh: "登录后查看黑名单", en: "Sign in to see who you blocked"))
                     } else if liveFailed != nil {
-                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单没能加载", en: "Couldn't load your blocked list"),
+                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单加载失败", en: "Couldn't load blocked list"),
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                             Task { await loadLive() }
                         }

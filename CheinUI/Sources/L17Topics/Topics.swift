@@ -1245,8 +1245,11 @@ struct L17TopicDetail: View {
                 }
             }
             .buttonStyle(CheinDockButtonStyle(.primary))
-            .disabled(ctaOff || startFace?.working == true)
-            .opacity(ctaOff ? 0.4 : 1)
+            // Kit pattern for a working button: only a real "off" dims it (the style dims a disabled button itself);
+            // while a game starts the spinner stays at full strength and takes no taps. `startRoute` returns early
+            // while it runs, so a VoiceOver activation cannot start it twice.
+            .disabled(ctaOff)
+            .allowsHitTesting(startFace?.working != true)
             .accessibilityIdentifier("topic.cta.primary")
         }
     }
@@ -3099,8 +3102,10 @@ struct L17PrepSheet: View {
                 .accessibilityAddTraits(checks[index] ? .isSelected : [])
                 .accessibilityIdentifier("topic.prep.item.\(index)")
             }
+            // `isLoading` already shows the spinner, takes no taps and ignores a second activation (kit); only a
+            // checklist that isn't ready dims the button.
             CheinCapsuleButton(L17Copy("开始游玩", "Start playing").text(lang), isLoading: checking, action: start)
-                .disabled(!ready || checking)
+                .disabled(!ready)
                 .accessibilityIdentifier("topic.prep.start")
                 .padding(.top, CheinRadius.s)
             if store.refused {
@@ -3116,6 +3121,7 @@ struct L17PrepSheet: View {
     }
 
     private func start() {
+        guard !checking else { return }
         guard ready else {
             session.report(missing)
             return

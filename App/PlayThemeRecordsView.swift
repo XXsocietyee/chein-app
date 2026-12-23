@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// 我的游玩记录 and 本局结果 (mini-program `cy-theme-records`). 再玩一次 is on the result sheet when replay is allowed.
@@ -109,11 +110,11 @@ import SwiftUI
         }
     }
 
-    /// MP `endedText`: Beijing calendar, `M月D日`, and the year only when it is not this year.
+    /// MP `endedText`: `M月D日`, and the year only when it is not this year. The run is the player's, so the day is the
+    /// phone's (`CheinZone` rule 1; a phone in China shows the Beijing day as before).
     private func endedText(_ date: Date) -> String {
-        let zone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .current
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
+        let zone = CheinZone.fixed(CheinZone.player)
+        let calendar = CheinZone.calendar(zone)
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         let now = calendar.dateComponents([.year], from: Date())
         guard let year = parts.year, parts.month != nil, parts.day != nil else {

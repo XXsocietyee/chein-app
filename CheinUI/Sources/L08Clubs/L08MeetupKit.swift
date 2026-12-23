@@ -44,7 +44,13 @@ struct L08MeetClub: Equatable {
 struct L08MeetEvent: Identifiable, Equatable {
     enum Reply: Equatable { case going, interested }
 
+    /// The row's own id (a calendar session's activity id, a club-events row's topic id). Never read as either kind:
+    /// use `activityID` / `topicID`.
     var id: String
+    /// The session (cms_activity) id, when known: check-in, the album and the activity page read it.
+    var activityID: String? = nil
+    /// The topic id, when known: `topic-detail` reads it.
+    var topicID: String? = nil
     var title: CheinCopy
     var cover: String
     var month: String
@@ -62,6 +68,8 @@ struct L08MeetEvent: Identifiable, Equatable {
     var end: Date?
     /// The prototype's topic-detail state for the row (`club-session` / `club-ended`).
     var topicState: String
+    /// The zone the event is shown in: the server's zone for the event when it sends one. Nil: the phone's zone.
+    var zone: TimeZone? = nil
 }
 
 // MARK: Fixtures (review host and #Preview only)
@@ -77,7 +85,7 @@ enum L08MeetFixture {
     )
 
     static let invite = L08MeetEvent(
-        id: "e1",
+        id: "e1", activityID: "e1", topicID: "t1",
         title: CheinCopy(zh: "外滩夜行 · 周五夜游", en: "Bund Night Walk · Friday"),
         cover: "fe-night.jpg",
         month: "12", day: "20",
@@ -180,33 +188,38 @@ enum L08MeetLive {
             members: live.members,
             cadence: nil
         )
-        let events = rows.map(event)
+        let events = rows.map { event($0) }
         return .ready(Board(club: club, upcoming: events.filter { !$0.ended }, past: events.filter { $0.ended }))
     }
 
-    static func event(_ row: L08LiveEvent) -> L08MeetEvent {
-        let start = L08MeetDate.parse(row.start)
+    /// `phone`: the phone's zone (tests pass one).
+    static func event(_ row: L08LiveEvent, phone: TimeZone = CheinZone.player) -> L08MeetEvent {
+        // The UTC moment when sent, else the text read as China time; shown in the event's zone, else the phone's.
+        let start = ClubDatesSessions.moment(utc: row.startAt, china: nil) ?? L08MeetDate.parse(row.start)
+        let zone = L08MeetDate.shownZone(named: row.timeZone, phone: phone)
         let place = L08LiveMap.copy(row.address)
         let month: String
         let day: String
         if let start {
-            month = L08MeetDate.string(start, "MM", .zh)
-            day = L08MeetDate.string(start, "dd", .zh)
+            month = L08MeetDate.string(start, "MM", .zh, zone: zone)
+            day = L08MeetDate.string(start, "dd", .zh, zone: zone)
         } else {
             month = ""
             day = ""
         }
-        let dateLine = start.map { L08MeetDate.copy($0, zh: "M月d日 EEE", en: "EEE, MMM d") } ?? CheinCopy(zh: "", en: "")
-        let timeLine = start.map { L08MeetDate.copy($0, zh: "HH:mm", en: "HH:mm") } ?? CheinCopy(zh: "", en: "")
-        let when = start.map { L08MeetDate.copy($0, zh: "EEE HH:mm", en: "EEE HH:mm") }
+        let dateLine = start.map { L08MeetDate.copy($0, zh: "M月d日 EEE", en: "EEE, MMM d", zone: zone) } ?? CheinCopy(zh: "", en: "")
+        let timeLine = start.map { L08MeetDate.copy($0, zh: "HH:mm", en: "HH:mm", zone: zone) } ?? CheinCopy(zh: "", en: "")
+        let when = start.map { L08MeetDate.copy($0, zh: "EEE HH:mm", en: "EEE HH:mm", zone: zone) }
         let rowLine: CheinCopy
         if let when, !row.address.isEmpty {
             rowLine = CheinCopy(zh: "\(when.zh) · \(row.address)", en: "\(when.en) · \(row.address)")
         } else {
             rowLine = when ?? place
         }
+        // The club-events feed lists topics: its id is a topic id, never an activity id.
         return L08MeetEvent(
             id: row.id,
+            topicID: row.id,
             title: L08LiveMap.copy(row.name),
             cover: row.coverURL,
             month: month,
@@ -222,13 +235,21 @@ enum L08MeetLive {
             reply: nil,
             start: start,
             end: start.map { $0.addingTimeInterval(2 * 3600) },
-            topicState: row.status == "ended" ? "club-ended" : "club-session"
+            topicState: row.status == "ended" ? "club-ended" : "club-session",
+            zone: zone
         )
     }
 }
 
 enum L08MeetDate {
+    /// The server's date text is China time (GMT+8): it is only read in this zone. It is shown in the event's own zone
+    /// when the server sends one, else in the phone's (club-calendar rule 4: one event, one time on every page).
     private static let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+
+    /// The event's zone from a valid IANA name, else the phone's (`CheinZone.place`, rule 2).
+    static func shownZone(named name: String?, phone: TimeZone = CheinZone.player) -> TimeZone {
+        CheinZone.place(name, phone: phone)
+    }
 
     static func parse(_ raw: String) -> Date? {
         let text = raw.trimmingCharacters(in: .whitespaces)
@@ -245,16 +266,16 @@ enum L08MeetDate {
         return nil
     }
 
-    static func string(_ date: Date, _ format: String, _ lang: CheinLang) -> String {
+    static func string(_ date: Date, _ format: String, _ lang: CheinLang, zone shown: TimeZone? = nil) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
-        formatter.timeZone = zone
+        formatter.timeZone = shown ?? .current
         formatter.dateFormat = format
         return formatter.string(from: date)
     }
 
-    static func copy(_ date: Date, zh: String, en: String) -> CheinCopy {
-        CheinCopy(zh: string(date, zh, .zh), en: string(date, en, .en))
+    static func copy(_ date: Date, zh: String, en: String, zone shown: TimeZone? = nil) -> CheinCopy {
+        CheinCopy(zh: string(date, zh, .zh, zone: shown), en: string(date, en, .en, zone: shown))
     }
 
     /// One .ics file for the events that have a readable start (RFC 5545, floating times pinned to UTC).

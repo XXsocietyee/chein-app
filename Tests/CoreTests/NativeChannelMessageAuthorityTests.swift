@@ -33,7 +33,7 @@ import FoundationNetworking
         let authority = try MessageTestAuthority(), transport = MessageFinalForward()
         let client = NativeChannelMessageService(credentials: authority.value, authority: authority, transport: transport, onUnauthorized: { _ in })
         let read = Task { try await client.pins() }
-        for _ in 0..<100 where transport.waiting == nil { await Task.yield() }
+        await waitUntil("transport.waiting is set") { transport.waiting != nil }
         guard let pending = transport.waiting else { XCTFail("Missing final-forward suspension"); read.cancel(); return }
         authority.permitted = false; pending.resume()
         do { _ = try await read.value; XCTFail("Revoked operation returned payload") } catch { }
@@ -43,7 +43,7 @@ import FoundationNetworking
         let authority = try MessageTestAuthority(), transport = MessageFinalForward()
         let client = NativeChannelMessageService(credentials: authority.value, authority: authority, transport: transport, onUnauthorized: { _ in })
         let read = Task { try await client.pins() }
-        for _ in 0..<100 where transport.waiting == nil { await Task.yield() }
+        await waitUntil("transport.waiting is set") { transport.waiting != nil }
         guard let pending = transport.waiting else { XCTFail("Missing suspension"); read.cancel(); return }
         client.retireOperations(); pending.resume()
         do { _ = try await read.value; XCTFail("Retired lifecycle returned payload") } catch { }

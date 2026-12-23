@@ -50,8 +50,6 @@ enum L01Sheet: Identifiable, Equatable {
     case account(String)
     case playerCode
     case shareProfile
-    case widgetEdit
-    case standby
     case server
     case invite
     case userBg
@@ -65,8 +63,6 @@ enum L01Sheet: Identifiable, Equatable {
         case .account(let key): "account-\(key)"
         case .playerCode: "player-code"
         case .shareProfile: "share-profile"
-        case .widgetEdit: "wg-edit"
-        case .standby: "standby"
         case .server: "dc-server"
         case .invite: "dc-invite"
         case .userBg: "user-bg"
@@ -117,7 +113,46 @@ final class L01Session: ObservableObject {
     private var feedOffset: CGFloat = 0
     @Published var posts = CheinPostSession()
     @Published var stack: [String] = [] {
-        didSet { CheinRoute.exit = stack.isEmpty ? nil : { [weak self] in self?.back() } }
+        didSet { syncExit() }
+    }
+
+    /// QA-349: a frame page a lane opened (`L01FrameShell(page:hosted:)`, the route resolver's `.frame` case) is a page
+    /// of that lane's stack, not a second app: leaving its first page pops the page around it (`hostedLeave`) and it
+    /// never falls through to its own root tabs.
+    var hosted = false
+    /// A hosted frame that a lane opened on a root page on purpose (`me`, `channel`, `roam`, ...) shows that root.
+    var hostsRoot = false
+    /// Pops the page around a hosted frame (set by `L01FrameShell` from its environment).
+    var hostedLeave: (() -> Void)?
+    /// The app's tab switch (`cheinRootTab` of the frame below, set by `L01FrameShell`): a hosted frame's jump to a
+    /// root tab switches the app's tab instead of leaving.
+    var hostedRootTab: ((String) -> Void)?
+
+    /// The frame's exit is registered while it has pushed pages (`CheinRoute.setExit(_:for:)`), so a lane page at
+    /// its own root pops this frame's top page. A frame that is gone never counts (owners are weak, reads prune).
+    func syncExit() {
+        if stack.isEmpty {
+            CheinRoute.removeExit(for: self)
+        } else {
+            CheinRoute.setExit({ [weak self] in self?.back() }, for: self)
+        }
+    }
+
+    /// A hosted frame's first page leaves by popping the page around it.
+    private var leavesHostedPage: Bool {
+        hosted && (stack.isEmpty || (stack.count == 1 && !hostsRoot))
+    }
+
+    /// A popped page can live on for a moment (`NavigationStack` may keep the view): a hosted frame drops its exit
+    /// before it leaves, and while it is off screen (`L01FrameShell` onDisappear / onAppear), so the frame below is in force.
+    func leaveHosted() {
+        dropHostedExit()
+        hostedLeave?()
+    }
+
+    func dropHostedExit() {
+        guard hosted else { return }
+        CheinRoute.removeExit(for: self)
     }
     /// `data-params` of the last push of each page (e.g. `topic-detail` → `["id": "t1"]`), handed to the owning lane.
     @Published var params: [String: [String: String]] = [:]
@@ -201,16 +236,6 @@ final class L01Session: ObservableObject {
     @Published var memoryID: String?
     @Published var creditAnonymous = false
     @Published var withdrawn = false
-    @Published var widgetSky = "day"
-    @Published var widgetLook = "default"
-    @Published var widgetNotes = false
-    @Published var interested = false
-    @Published var widgetRoaming = false
-    @Published var removedWidgets: Set<String> = []
-    @Published var jiggling = false
-    @Published var widgetEditKey = "city"
-    @Published var lockRect = 0
-    @Published var standbyNight = true
     private var preview = false
     @Published var booted = false
     private var undoToken = UUID()
@@ -239,7 +264,7 @@ final class L01Session: ObservableObject {
     static let pagesKeepingDock: Set<String> = [
         "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
         "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
-        "club-calendar", "my-teams", "participation-list", "order-list", "ticket-wallet", "coupon-wallet",
+        "club-calendar", "my-teams", "participation-list", "order-list", "coupon-wallet",
         "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
     ]
 
@@ -295,17 +320,6 @@ final class L01Session: ObservableObject {
             #else
             break
             #endif
-        case "widgets-gallery":
-            switch state {
-            case "dawn", "dusk", "night": widgetSky = state
-            case "clear", "tinted": widgetLook = state
-            case "annotated": widgetNotes = true
-            case "normal":
-                widgetSky = "day"
-                widgetLook = "default"
-                widgetNotes = false
-            default: break
-            }
         case "onb-account" where preview:
             let key = state == "normal" ? "save" : String(state.dropFirst(5))
             sheet = .account(key)
@@ -319,6 +333,8 @@ final class L01Session: ObservableObject {
             case "muted":
                 channelServer = "c1"
                 mutedServers.insert("c1")
+            case "live": channelServer = "101"
+            case "live-dm": channelServer = "dm"
             case "empty", "offline", "normal", "loading", "signed-out":
                 channelServer = "c1"
                 mutedServers.remove("c1")
@@ -332,6 +348,14 @@ final class L01Session: ObservableObject {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
+        // QA-349: a hosted frame never shows a root tab the person did not open; it leaves the page around it.
+        // With the app's tab switch below, the jump switches the app's tab; without one, it leaves the page around it.
+        if hosted, (L01Frame.rootIDs.contains(dest) || dest == "im-list" || (preview && dest == "notifications")),
+           !(hostsRoot && dest == rootID) {
+            let tab = L01Frame.rootIDs.contains(dest) ? dest : "channel"
+            if let hostedRootTab { hostedRootTab(tab) } else { leaveHosted() }
+            return
+        }
         if (preview && dest == "notifications") || dest == "im-list" {
             cardOrigin = false
             channelFromClub = false
@@ -382,6 +406,10 @@ final class L01Session: ObservableObject {
     }
 
     func back() {
+        if leavesHostedPage {
+            leaveHosted()
+            return
+        }
         guard !stack.isEmpty else { return }
         stack.removeLast()
         cardOrigin = false
@@ -569,6 +597,11 @@ final class L01Session: ObservableObject {
             }
             return
         }
+        // QA-349: signed in from a page a lane opened (♡ on a post): back to that page, never a second 我的.
+        if hosted {
+            back()
+            return
+        }
         open("me")
     }
 
@@ -694,23 +727,13 @@ final class L01Session: ObservableObject {
         sheet = nil
     }
 
-    func removeWidget(_ key: String) {
-        removedWidgets.insert(key)
-        removedWidgets = removedWidgets
-        jiggling = false
-        offerUndo(CheinCopy(zh: "已移除 · 轻点空位可重新添加", en: "Removed. Tap the empty slot to add it back")) { [weak self] in
-            self?.removedWidgets.remove(key)
-            self?.removedWidgets = self?.removedWidgets ?? []
-        }
-    }
-
     func postMoreMenu() -> L01Menu {
         L01Menu(items: [
             L01MenuItem(title: CheinCopy(zh: "保存", en: "Save")) { [weak self] in
                 self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存", en: "Saved") : CheinCopy(zh: "这条内容暂时不能保存", en: "This post can't be saved right now"))
             },
             L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in
-                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "这条内容暂时没有链接", en: "This post has no link right now"))
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "该内容暂无链接", en: "No link for this post yet"))
             },
             L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
             // QA-166: a card with no server id cannot be blocked or reported; outside previews say so instead of a fake success.
@@ -1402,6 +1425,7 @@ struct L01OffsetKey: PreferenceKey {
 /// id-less 暂时无法查看此活动 page. An `official-detail` that carries its own id keeps the lane route.
 enum L01HostedPage {
     static func sessionPath(for id: String, params: [String: String]) -> String? {
+        if id == "club-chat", let club = params["id"], CheinSendToChatRequest.isServerID(club) { return CheinSessionPage.clubChat(id: club) }
         guard id == "official-detail", (params["id"] ?? "").isEmpty else { return nil }
         return CheinSessionPage.roamOfficialEvent
     }
@@ -1423,7 +1447,7 @@ struct L01LinkedPage: View {
     @ViewBuilder private var laneFallback: some View {
         VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
             L01PushedHeader(title: L01Copy.title(id))
-            L01Text(CheinCopy(zh: "这个页面暂时打不开，请稍后再试", en: "This page can't be opened right now. Try again later."))
+            L01Text(CheinCopy(zh: "页面暂时无法打开，请稍后重试", en: "This page can't be opened right now. Try again later."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)

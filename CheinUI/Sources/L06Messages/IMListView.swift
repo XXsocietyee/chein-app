@@ -154,10 +154,12 @@ struct IMListView: View {
         if conversation.kind == .system {
             face = .symbol("bell", CheinColor.secondaryFill)
         } else {
-            face = .letter(String(title.zh.prefix(1)), CheinColor.accent)
+            face = .letter(String(title.zh.prefix(1)), L06Lists.groupColors[Int(conversation.id.magnitude % UInt(L06Lists.groupColors.count))])
         }
         let peer: String = conversation.peerID.map { "u\($0)" } ?? ""
         var context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]
+        // The chat opens in its own look at once: rows for a group, bubbles for one person.
+        if let kind = U3ChatLiveKind(conversation.kind) { context["kind"] = kind.rawValue }
         if conversation.isRequest {
             context["request"] = "1"
             context["name"] = title.zh
@@ -428,7 +430,7 @@ struct IMListView: View {
 
     private func swipes(_ item: L06IMListItem) -> [L06IMListSwipe] {
         let key = item.id
-        let read = L06IMListSwipe(id: "read", title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", tint: CheinColor.accent) {
+        let read = L06IMListSwipe(id: "read", title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", tint: CheinColor.swipePin) {
             markRead(key)
         }
         let delete = L06IMListSwipe(id: "delete", title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash", tint: CheinColor.destructive) {
@@ -448,7 +450,7 @@ struct IMListView: View {
                 let decline = L06IMListSwipe(id: "decline", title: CheinCopy(zh: "拒绝", en: "Decline"), symbol: "xmark", tint: CheinColor.secondaryFill) {
                     answer(key, ok: false)
                 }
-                let accept = L06IMListSwipe(id: "accept", title: CheinCopy(zh: "接受", en: "Accept"), symbol: "checkmark", tint: CheinColor.accent) {
+                let accept = L06IMListSwipe(id: "accept", title: CheinCopy(zh: "接受", en: "Accept"), symbol: "checkmark", tint: CheinColor.swipePin) {
                     answer(key, ok: true)
                 }
                 return [decline, accept]
@@ -464,7 +466,7 @@ struct IMListView: View {
                 })
             }
             if item.delivery == .failed {
-                list.append(L06IMListSwipe(id: "resend", title: CheinCopy(zh: "重发", en: "Resend"), symbol: "arrow.clockwise", tint: CheinColor.accent) {
+                list.append(L06IMListSwipe(id: "resend", title: CheinCopy(zh: "重发", en: "Resend"), symbol: "arrow.clockwise", tint: CheinColor.swipePin) {
                     resend(key)
                 })
             }

@@ -26,12 +26,12 @@ enum L03WalkText {
     static let keepLocal = CheinCopy(zh: "保留并继续", en: "Keep and continue")
     static let unavailableTitle = CheinCopy(zh: "漫游暂不可用", en: "Roaming isn't available")
     static let unavailableMsg = CheinCopy(zh: "当前账号或地区暂不支持。", en: "Not available for this account or region.")
-    static let locationTitle = CheinCopy(zh: "没拿到准确位置", en: "Couldn't get a precise location")
+    static let locationTitle = CheinCopy(zh: "无法获取准确位置", en: "Couldn't get a precise location")
     static let locationMsg = CheinCopy(zh: "请在设置中允许精确位置，到开阔处再试。", en: "Allow precise location in Settings, then try in the open.")
     static let tryAgain = CheinCopy(zh: "再试一次", en: "Try again")
     static let places = CheinCopy(zh: "附近据点", en: "Places nearby")
     static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No places nearby yet")
-    static let placesFailed = CheinCopy(zh: "附近据点没读到", en: "Couldn't load places nearby")
+    static let placesFailed = CheinCopy(zh: "附近据点加载失败", en: "Couldn't load places nearby")
     static let checkIn = CheinCopy(zh: "打卡", en: "Check in")
     static let checked = CheinCopy(zh: "已打卡", en: "Checked in")
     static let pending = CheinCopy(zh: "待确认", en: "Pending")
@@ -40,8 +40,8 @@ enum L03WalkText {
     static let stampDone = CheinCopy(zh: "打卡成功", en: "Checked in")
     static let unresolvedMsg = CheinCopy(zh: "打卡待确认，结算时核对", en: "Check-in pending. Verified at settlement")
     static let failedMsg = CheinCopy(zh: "打卡失败，请稍后重试", en: "Check-in failed. Try again later")
-    static let presenceFailed = CheinCopy(zh: "附近的人位置暂时没同步", en: "Your spot for people nearby isn't syncing right now")
-    static let presenceSaveFailed = CheinCopy(zh: "设置没保存，稍后再试", en: "Not saved. Try again shortly")
+    static let presenceFailed = CheinCopy(zh: "附近的人位置未同步", en: "Your location for people nearby isn't syncing")
+    static let presenceSaveFailed = CheinCopy(zh: "设置未保存，请稍后重试", en: "Not saved. Try again later")
     static let foreground = CheinCopy(zh: "回到城瘾才能继续记录", en: "Come back to Chein to keep recording")
     static let consentFailed = CheinCopy(zh: "位置授权未保存，请重新开始", en: "Location consent not saved. Tap start again")
     static let endMsg = CheinCopy(
@@ -274,7 +274,7 @@ struct L03WalkLivePage: View {
                 }
                 .buttonStyle(L03PressStyle())
             }
-            if L03WalkWire.map != nil { L03FogLayersButton() } // ui-1 fog-memory: 地图显示 (L03FogMemory.swift)
+            if L03WalkWire.map != nil { L03FogLayersButton() } // ui-1 fog-memory: 地图图层 (L03FogMemory.swift)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -472,7 +472,7 @@ struct L03WalkLivePage: View {
     // MARK: places sheet
 
     /// 附近据点: the approved prototype has no sheet of its own for this list, so it takes the walk's card rows
-    /// (`L03CardGroup` / `L03CardRow`, as 地图显示): one card, a hairline between places. Empty and failed are one
+    /// (`L03CardGroup` / `L03CardRow`): one card, a hairline between places. Empty and failed are one
     /// grey line in that card; the list follows `snap` (the walk model's refresh), as before.
     private var placesSheet: some View {
         L03SheetNav {
@@ -537,10 +537,11 @@ struct L03WalkLivePage: View {
                 Button { visit(place) } label: {
                     Text(L03WalkText.checkIn.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(blocked ? CheinPalette.player.disabledText : CheinColor.primaryText)
+                        .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: 32)
-                        .background(blocked ? CheinPalette.player.disabledFill : CheinColor.primaryFill, in: Capsule())
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .opacity(blocked ? CheinButton.disabledOpacity : 1)
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }

@@ -8,12 +8,16 @@ import SwiftUI
 struct L19LivePlay: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinSystemBack) private var systemBack
 
     var body: some View {
         if let read = model.livePlay {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
+                    // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
                     L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
+                        .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
                             .accessibilityIdentifier("play.live.progress")
@@ -48,10 +52,9 @@ struct L19LivePlay: View {
             .refreshable { await model.loadLivePlay() }
             .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
                 if let station = model.liveStation(ref.id), station.fork, !station.done {
+                    // The fork sheet owns its height (as tall as its content) and grabber (`cheinPresentation`).
                     L19StoryForkSheet(stationID: ref.id)
                         .environmentObject(model)
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
                 } else if let page = model.liveStationPage(ref.id),
                           model.liveStation(ref.id)?.kit == true || model.liveStation(ref.id)?.task == .other {
                     L19LiveKitSheet(page: page)
@@ -67,6 +70,8 @@ struct L19LivePlay: View {
             }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())
+            // QA-097: a started, unfinished run hides the host's back and asks 离开这一局？ from the bar's Close.
+            .modifier(L19RunClose(running: read.asksBeforeLeaving, message: L19Copy.leaveMessage))
         }
     }
 
@@ -343,5 +348,12 @@ struct L19LiveKitSheet: View {
         } else {
             Button(L19LiveCopy.close.text(lang)) { model.liveStop = nil }
         }
+    }
+}
+
+extension L19PlayRead {
+    /// QA-097: a live run that is started and not finished asks 离开这一局？ before the run page closes.
+    var asksBeforeLeaving: Bool {
+        availability == .active && doneCount < stations.count
     }
 }

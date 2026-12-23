@@ -359,7 +359,6 @@ struct L02ScanEntry: View {
             ) {
                 acceptCode(close)
             }
-            .opacity(codeReady ? 1 : 0.45)
             .animation(CheinMotion.glass, value: codeReady)
             .padding(.horizontal, CheinSpace.side + 2)
             .padding(.top, CheinSpace.side + CheinRadius.xs / 2)

@@ -47,7 +47,7 @@ class WorkshopOwnedPackageContracts(unittest.TestCase):
    if key.endswith('.'):continue
    entry=catalog['workshopOwned.package.'+key];self.assertEqual(set(entry['localizations']),{'en','zh-Hans'})
   notice=catalog['workshopOwned.package.limitNotice']['localizations']['en']['stringUnit']['value']
-  self.assertIn('frozen',notice.lower())
+  self.assertIn('stated in your license record',notice)
  def test_suspended_transport_regressions_authored(self):
   s=self.source('Tests/CoreTests/WorkshopOwnedPackageTests.swift')
   for value in ['WorkshopOwnedPackageService(', 'withCheckedThrowingContinuation','testNewSelectionRetiresOld401','testInvalidSelectionRetiresOldRead','testCloseAndCancelledReadSuppressLate401','testCurrent401StillNotifies','testSeparateApprovalDefaultsOff','testMissingOrPrivateFieldsFailClosed']:

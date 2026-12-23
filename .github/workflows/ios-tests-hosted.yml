@@ -85,7 +85,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.cheinui == 'true'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 175 || 90 }}
     env:
       SCHEME: CheinUI-Package
     steps:
@@ -109,14 +109,14 @@ jobs:
         run: |
           set +e
           mkdir -p ../results ../logs
-          xcodebuild test \
+          xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES test \
             -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,id=${{ steps.env.outputs.udid }}" \
             -derivedDataPath ../DerivedData-CheinUI \
             -resultBundlePath "../results/$SCHEME.xcresult" \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
             2>&1 | tee "../logs/$SCHEME.log" | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|\*\* TEST)'
           status=${PIPESTATUS[0]}
           tail -n 40 "../logs/$SCHEME.log"
@@ -139,7 +139,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.core == 'true'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 175 || 120 }}
     env:
       SCHEME: QuestifyCoreTests
     steps:
@@ -285,7 +285,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.appunit == 'true'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 175 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -332,7 +332,7 @@ jobs:
           # Vendor/GLTFKit2 subproject (see docs/release/xcode-cloud-setup.md).
           # A hung test (e.g. an AttributeGraph cycle) is killed after 5 minutes instead of
           # eating the job timeout; the cycle warning is logged 20 times, then only counted.
-          xcodebuild test \
+          xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES test \
             -project Questify.xcodeproj \
             -scheme "$SCHEME" \
             -configuration Debug \
@@ -343,7 +343,7 @@ jobs:
             -default-test-execution-time-allowance 120 \
             -maximum-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES \
             COMPILER_INDEX_STORE_ENABLE=NO \
             2>&1 | awk '/AttributeGraph: cycle detected/ { if (++ag > 20) next } { print; fflush() } END { if (ag > 20) print "[ci] AttributeGraph cycle warnings: " ag }' \
             | tee "logs/$SCHEME.log" | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|\*\* TEST|\[ci\])'

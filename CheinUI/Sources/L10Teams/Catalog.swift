@@ -169,7 +169,8 @@ public struct L10TeamsRoot: View {
             }
         case .external:
             // Prototype params are demo values; a live page never forwards them as record selections.
-            L10ExternalPage(pageID: id, state: state, params: [:])
+            // Only 群聊 passes on the conversation id the server gave for the viewer's own team.
+            L10ExternalPage(pageID: id, state: state, params: L10TeamChat.forwarded(pageID: id, params: params))
         case .routed(let destination):
             CheinRoutedPage(id: destination)
         case .missingTeam:

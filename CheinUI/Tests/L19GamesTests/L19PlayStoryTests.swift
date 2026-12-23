@@ -11,6 +11,32 @@ import Testing
         #expect(L19ChapterNarration(id: 1, title: "", rawURL: nil) == nil)
     }
 
+    /// The length, when known before playing, lets the bar show 2:40 and the position line at once (phone A2 `.nar`).
+    @Test @MainActor func narrationKeepsAUsableLength() throws {
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a")?.seconds == nil)
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: 160)?.seconds == 160)
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: 0)?.seconds == nil)
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: .nan)?.seconds == nil)
+        let narration = try #require(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: 160))
+        #expect(L19NarrationPlayer(narration: narration).duration == 160)
+    }
+
+    // Second round, point 7: a length the file told stays after the player is dropped (a failed start, stop), instead
+    // of falling back to the server's nil; an unusable length is ignored.
+    @Test @MainActor func narrationKeepsTheFoundLengthAfterTheDroppedPlayer() throws {
+        let narration = try #require(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.invalid/a.m4a"))
+        let player = L19NarrationPlayer(narration: narration)
+        #expect(player.duration == nil)
+        player.recordLength(.nan)
+        player.recordLength(0)
+        #expect(player.duration == nil)
+        player.recordLength(95)
+        #expect(player.duration == 95)
+        player.stop()
+        #expect(player.duration == 95)
+        #expect(player.position == 0)
+    }
+
     @Test func stationFindsItsChapterNarration() throws {
         let narration = try #require(L19ChapterNarration(id: 7, title: "第二章", rawURL: "https://example.com/7.m4a"))
         let inChapter = L19PlayStation(id: 1, name: "", address: "", story: "", passed: "", done: false, locked: false, lockReason: nil, chapterID: 7)
@@ -95,5 +121,20 @@ import Testing
     // Point 3: an empty refusal still is a refusal (the card shows its own words), never "unknown".
     @Test func emptyRefusalIsStillRefused() {
         #expect(L19StoryForkOutcome.settle(sent: false, refusal: "", stale: false, unavailable: false, unsettled: true) == .refused(""))
+    }
+
+    // Second round, point 6: an unsettled earlier choice opens with the option that command sent selected, when the
+    // read knows it and it is still offered; otherwise nothing is selected (not even a single option).
+    @Test func unsettledChoiceShowsTheSentOption() {
+        let options = [L19StoryForkOption(id: "a", text: "A"), L19StoryForkOption(id: "b", text: "B")]
+        let known = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true, sentOptionID: "b")
+        #expect(L19StoryForkPresentation.of(known) == .card(locked: true))
+        #expect(L19StoryForkSheet.preselected(known) == "b")
+        let unknown = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true)
+        #expect(L19StoryForkSheet.preselected(unknown) == nil)
+        let gone = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true, sentOptionID: "c")
+        #expect(L19StoryForkSheet.preselected(gone) == nil)
+        let single = L19StoryForkRead(stationID: 1, title: "", body: "", options: Array(options.prefix(1)), unsettled: true)
+        #expect(L19StoryForkSheet.preselected(single) == nil)
     }
 }

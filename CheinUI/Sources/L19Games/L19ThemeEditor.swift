@@ -282,7 +282,7 @@ struct L19ThemeEditor: View {
                         .minimumScaleFactor(large ? 1 : 0.75)
                         .padding(.horizontal, 2)
                         .frame(maxWidth: .infinity, minHeight: L19EditorMetric.segThumb)
-                        // r4 `.seg .thumb`: #5A4E42, 8 pt radius, 2 pt inset; not a white capsule.
+                        // `.seg .thumb`: neutral grey #636366, 8 pt radius, 2 pt inset; not a white capsule.
                         .background(on ? L19EditorMetric.segThumbFill : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         // 34 pt visual, 44 pt hit target
                         .contentShape(Rectangle().inset(by: -7))
@@ -648,8 +648,8 @@ fileprivate enum L19EditorMetric {
     /// `.chein(.subhead)`: chip labels, drawn in each chip's own face.
     static let chipFont: CGFloat = 15
     static let segThumb: CGFloat = 30
-    /// r4 `--r4-thumb` (kit request K-G8-2: a segmented-thumb token).
-    static let segThumbFill = Color(red: 0x5A / 255, green: 0x4E / 255, blue: 0x42 / 255)
+    /// Neutral grey thumb (owner colour rule 12-22): the CheinDesign segmented thumb `#636366` on a dark ground.
+    static let segThumbFill = CheinPaper.segThumb
     static let stepper: CGFloat = 32
 }
 

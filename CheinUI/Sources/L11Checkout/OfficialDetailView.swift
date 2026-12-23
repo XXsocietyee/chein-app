@@ -513,7 +513,7 @@ struct OfficialDetailView: View {
         Text(done ? "✓" : "\(mission.id + 1)")
             .font(.chein(.subhead, weight: .bold))
             .monospacedDigit()
-            .foregroundStyle(done ? CheinPaper.onSeal : CheinPaper.ink)
+            .foregroundStyle(done ? CheinPaper.onAccent : CheinPaper.ink)
             .frame(minWidth: 40, minHeight: 40)
             .background(done ? CheinPaper.jade : CheinPaper.raised, in: Circle())
             .accessibilityHidden(true)

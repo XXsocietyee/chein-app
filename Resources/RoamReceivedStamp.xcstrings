@@ -86,7 +86,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端邮票总数"
+            "value": "收到的邮票总数"
           }
         },
         "en": {

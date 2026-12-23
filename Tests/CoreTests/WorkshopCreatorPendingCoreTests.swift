@@ -141,7 +141,7 @@ import XCTest
             do{try authorization.consume(r,context:context,revision:authorization.revision)}catch{duplicateDenied=true}
             writes += 1;return(try WorkshopCreatorPendingCoreTests.envelope(WorkshopCreatorPendingCoreTests.metadataJSON()),200)
         }
-        func wait()async{for _ in 0..<1000{if suspended != nil{return};await Task.yield()};XCTFail("No suspended transport")}
+        func wait()async{await waitUntil("the transport to suspend") { suspended != nil }}
         func resume401(){let old=suspended;suspended=nil;old?.resume(returning:(Data(),401))}
     }
     @MainActor final class Fixture {

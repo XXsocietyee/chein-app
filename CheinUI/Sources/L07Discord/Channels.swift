@@ -130,7 +130,7 @@ struct DiscordChannelCreatePage: View {
                 submitChannel()
             }
             .padding(CheinSpace.side)
-            .background(CheinColor.ground)
+            .cheinBottomFade(overlapping: CheinSpace.side)
         }
         .discordChrome(title: CheinCopy(zh: "创建频道", en: "Create channel").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }

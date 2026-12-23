@@ -75,7 +75,7 @@ import XCTest
         let old = host.coordinator.beginPresentation()
         host.service.holdPhone = true
         let task = Task { await host.coordinator.loginWithPhone(phone: "10000000000", code: "123456") }
-        for _ in 0..<1_000 { if host.service.phonePending != nil { break }; await Task.yield() }
+        await waitUntil("host.service.phonePending is set") { host.service.phonePending != nil }
         let pending = try XCTUnwrap(host.service.phonePending)
         let fresh = host.coordinator.beginPresentation()
         await host.coordinator.loginWithPhone(phone: "10000000000", code: "bad")

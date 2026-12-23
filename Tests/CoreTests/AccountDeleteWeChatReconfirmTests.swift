@@ -114,7 +114,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
         signedOut.start()
         let state = driver.requests[0].state
         driver.responses[0](.init(state: state, code: "synthetic", errorCode: 0))
-        await settle()
+        await waitUntil("the sign-in to finish") { signedOut.phase == .signedIn }
         XCTAssertEqual(service.codes, ["synthetic"]); XCTAssertEqual(commits, 1); XCTAssertEqual(signedOut.phase, .signedIn)
     }
 
@@ -139,7 +139,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
         let driver = ReconfirmDriverFixture(); let adapter = try adapter(driver)
         let value = reconfirm(adapter)
         let task = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         XCTAssertTrue(value.isRunning)
         // One request at a time, across both purposes.
         let second = await value.run(memberID: 7)
@@ -163,7 +163,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
         let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver))
         finished = []
         let task = Task { let outcome = await value.run(memberID: 7); self.finished.append(outcome); return outcome }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         driver.responses[0](.init(state: "unrelated", code: "wrong", errorCode: 0))
         driver.responses[0](.init(state: "unrelated", code: nil, errorCode: -2))
         await settle()
@@ -183,7 +183,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
             member = 7; epoch = 1
             let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver))
             let task = Task { await value.run(memberID: 7) }
-            await settle()
+            await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
             change(self)
             driver.responses[0](.init(state: driver.requests[0].state, code: "stale", errorCode: 0))
             let result = await task.value
@@ -212,7 +212,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
     func testLateReplyAfterTheTimeLimitIsDropped() async throws {
         let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver), timeout: 20_000_000)
         let task = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         let state = driver.requests[0].state
         let result = await task.value
         XCTAssertEqual(result, .failed); XCTAssertFalse(value.isRunning)
@@ -224,17 +224,17 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
     func testCancelInWeChatIsCancelledNotAnError() async throws {
         let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver))
         let task = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         driver.responses[0](.init(state: driver.requests[0].state, code: nil, errorCode: -2))
         let cancelled = await task.value
         XCTAssertEqual(cancelled, .cancelled)
         let denied = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 2 to reach WeChat") { driver.requests.count == 2 }
         driver.responses[1](.init(state: driver.requests[1].state, code: nil, errorCode: -4))
         let deniedResult = await denied.value
         XCTAssertEqual(deniedResult, .failed)
         let closed = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 3 to reach WeChat") { driver.requests.count == 3 }
         value.cancel()
         let closedResult = await closed.value
         XCTAssertEqual(closedResult, .cancelled)
@@ -342,7 +342,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
             if case .code = outcome { self.finished.append(outcome) }
             return outcome
         }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         let state = driver.requests[0].state
         value.cancel()
         driver.responses[0](.init(state: state, code: "after-close", errorCode: 0))
@@ -357,7 +357,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
     func testBackInTheAppWithoutAReplyEndsAsCancelledAndTheButtonWorksAgain() async throws {
         let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver), grace: 20_000_000)
         let first = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         value.noteAppActive(false)   // off to WeChat
         value.noteAppActive(true)    // back, and no reply comes
         let result = await first.value
@@ -365,7 +365,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
         // A late reply for the first request is dropped; a second try starts at once.
         driver.responses[0](.init(state: driver.requests[0].state, code: "late", errorCode: 0))
         let second = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 2 to reach WeChat") { driver.requests.count == 2 }
         XCTAssertEqual(driver.requests.count, 2)
         driver.responses[1](.init(state: driver.requests[1].state, code: "second", errorCode: 0))
         let secondResult = await second.value
@@ -375,7 +375,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
     func testReplyThatArrivesAsTheAppOpensIsNotCutOff() async throws {
         let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver), grace: 2_000_000_000)
         let task = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         value.noteAppActive(true)
         driver.responses[0](.init(state: driver.requests[0].state, code: "real", errorCode: 0))
         let result = await task.value
@@ -385,7 +385,7 @@ final class AccountDeleteWeChatReconfirmTests: XCTestCase {
     func testLeavingForWeChatAgainStopsTheGraceClock() async throws {
         let driver = ReconfirmDriverFixture(); let value = reconfirm(try adapter(driver), grace: 20_000_000)
         let task = Task { await value.run(memberID: 7) }
-        await settle()
+        await waitUntil("request 1 to reach WeChat") { driver.requests.count == 1 }
         value.noteAppActive(true)
         value.noteAppActive(false)
         try await Task.sleep(nanoseconds: 80_000_000)

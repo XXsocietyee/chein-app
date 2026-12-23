@@ -351,8 +351,7 @@ import FoundationNetworking
             return try await withCheckedThrowingContinuation { pending = $0 }
         }
         func waitUntilHeld() async -> Bool {
-            for _ in 0..<1000 { if pending != nil { return true }; await Task.yield() }
-            return false
+            await waitUntil("the request to be held") { pending != nil }
         }
         func finish(_ response: Result<(Data, Int), Error>) {
             let captured = pending; pending = nil

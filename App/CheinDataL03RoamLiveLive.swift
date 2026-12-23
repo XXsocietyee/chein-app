@@ -148,7 +148,7 @@ import QuestifyCore
         var when: String = record.date ?? record.dateLine ?? ""
         if when.isEmpty, let date = record.recordedAt {
             var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
-            style.timeZone = RoamShanghaiCalendar.timeZone
+            style.timeZone = CheinZone.player // a past walk of the player (CheinZone rule 1)
             when = date.formatted(style.locale(cheinLiveLocale))
         }
         let km: Double = (record.distance ?? 0).isFinite ? max(0, record.distance ?? 0) : 0
@@ -527,7 +527,7 @@ struct L03FogMemoryLayers {
 
 /// The walk map's fog with earlier walks: two `FogViewportLayer`s (`L03FogMemoryLayers`), each one Canvas over a merged
 /// mask of the visible window (`FogMaskCache`), however many tiles there are. 迷雾 off draws no fog at all (recording
-/// goes on); 以前走亮的地方 off, still loading, read failed or another account: today's fog exactly as before.
+/// goes on); 已点亮的区域 off, still loading, read failed or another account: today's fog exactly as before.
 struct L03FogMemoryOverlay: View {
     let today: FogPresentation?
     let proxy: MapProxy

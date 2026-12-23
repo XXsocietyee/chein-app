@@ -39,6 +39,8 @@ struct L10TablesLeader: View {
     @State private var failedRow = false
     @State private var sheet: L10TablesMineSheet?
     @State private var disbandAsked = false
+    /// Asks the server for the team's conversation before 群聊 opens it.
+    @StateObject private var chatOpener = L10TeamChatOpener()
 
     private var leaderData: L10TablesLeaderData? { live?.tablesLeader }
     /// The request row is shown only where yes and no can really be sent.
@@ -51,7 +53,10 @@ struct L10TablesLeader: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { sheet = .safety } label: { Label(CheinCopy(zh: "安全提示", en: "Safety").text(lang), systemImage: "lock") }
-                        Button { router.to("report", params: teamParams) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
+                        // Live: hidden until the report page takes a team (it reads only `memberID`).
+                        if sample {
+                            Button { router.to("report", params: teamParams) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
+                        }
                         if sample || leaderData != nil {
                             Button(role: .destructive) { disbandAsked = true } label: {
                                 Label(L10TablesWords.disband.text(lang), systemImage: "person.3.sequence")
@@ -208,11 +213,46 @@ struct L10TablesLeader: View {
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
     }
 
-    private var chat: some View {
-        Button { router.to("channel-chat", params: teamParams.merging(["name": title]) { first, _ in first }) } label: {
-            Label(CheinCopy(zh: "群聊", en: "Group chat").text(lang), systemImage: "bubble.left")
+    @ViewBuilder private var chat: some View {
+        if L10TeamChatOpener.offered(sample: sample, live: live) {
+            let busy = chatOpener.asking != nil
+            Button { openChat() } label: {
+                if busy {
+                    ProgressView()
+                        .accessibilityLabel(Text(L10TablesWords.chatOpening.text(lang)))
+                } else {
+                    Label(L10TablesWords.chat.text(lang), systemImage: "bubble.left")
+                }
+            }
+            .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+            .disabled(busy)
         }
-        .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+    }
+
+    /// 群聊, live: the server's conversation id first; the page moves on only once it is there.
+    private func openChat() {
+        guard !sample else {
+            router.to("channel-chat", params: teamParams.merging(["name": title]) { first, _ in first })
+            return
+        }
+        guard let live, live.opensTeamChat, let teamID, chatOpener.asking == nil else { return }
+        let name = title
+        Task { @MainActor in
+            guard let answer = await chatOpener.open(live: live, teamID: teamID, name: name) else { return }
+            switch answer {
+            case .open(let params):
+                guard phase == .ready else { return }
+                router.to("channel-chat", params: params)
+            case .notMember:
+                session.feel(.error)
+                session.say(L10TablesWords.chatFailed, lang)
+                // Not in this team any more: read it again; nothing of it stays on the page.
+                await load()
+            case .failed(let copy):
+                session.feel(.error)
+                session.say(copy, lang)
+            }
+        }
     }
 
     @ViewBuilder private var share: some View {
@@ -245,8 +285,10 @@ struct L10TablesLeader: View {
             return
         }
         if !keep { phase = .loading }
-        guard case .loaded(let detail) = await live.team(id: teamID) else {
-            if !keep { phase = .failed }
+        let read = await live.team(id: teamID)
+        guard case .loaded(let detail) = read else {
+            // Not a member any more (left, removed or disbanded elsewhere): the team and its 群聊 do not stay.
+            if case .empty = read { phase = .failed } else if !keep { phase = .failed }
             return
         }
         title = detail.title
@@ -377,7 +419,10 @@ struct L10TablesEnded: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button { safety = true } label: { Label(CheinCopy(zh: "安全提示", en: "Safety").text(lang), systemImage: "lock") }
-                    Button { router.to("report", params: teamID.map { ["teamId": String($0)] } ?? [:]) } label: { Label(CheinCopy(zh: "举报队友", en: "Report a teammate").text(lang), systemImage: "exclamationmark.bubble") }
+                    // Live: hidden until the report page takes a team (it reads only `memberID`).
+                    if sample {
+                        Button { router.to("report", params: teamID.map { ["teamId": String($0)] } ?? [:]) } label: { Label(CheinCopy(zh: "举报队友", en: "Report a teammate").text(lang), systemImage: "exclamationmark.bubble") }
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                 }

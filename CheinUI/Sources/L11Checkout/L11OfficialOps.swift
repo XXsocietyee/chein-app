@@ -47,13 +47,31 @@ extension View {
 
     /// System large title; the system back on a pushed page, the lane back only on a root that can leave.
     func l11OpsNav(_ title: CheinCopy, lang: CheinLang, isRoot: Bool, back: @escaping () -> Void) -> some View {
-        self
+        modifier(L11OpsNav(title: title, lang: lang, isRoot: isRoot, back: back))
+    }
+}
+
+enum L11OpsBack {
+    /// QA-416: the lane back only on a root that can leave and that no other lane pushed (`cheinPushedPage`: 我发布的 /
+    /// 邀约 pushed from the discover lane already have the system back in the bar).
+    static func draws(isRoot: Bool, pushed: Bool, hasExit: Bool) -> Bool { isRoot && !pushed && hasExit }
+}
+
+private struct L11OpsNav: ViewModifier {
+    let title: CheinCopy
+    let lang: CheinLang
+    let isRoot: Bool
+    let back: () -> Void
+    @Environment(\.cheinPushedPage) private var pushed
+
+    func body(content: Content) -> some View {
+        content
             .navigationTitle(title.text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif
             .toolbar {
-                if isRoot && CheinRoute.hasExit {
+                if L11OpsBack.draws(isRoot: isRoot, pushed: pushed, hasExit: CheinRoute.hasExit) {
                     ToolbarItem(placement: .topBarLeading) { CheinBackButton(action: back) }
                 }
             }
@@ -110,11 +128,12 @@ private struct L11OpsHeader: View {
 }
 
 /// A full-width text action at the bottom of a card (`退出本场职责`, `安全恢复原投递`, `发布活动`): hairline above.
+/// Ink by default; only an action that gives something up (退出本场职责) passes `CheinPaper.danger`.
 private struct L11OpsCardAction: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
     var symbol: String?
-    var tint: Color = CheinPaper.danger
+    var tint: Color = CheinPaper.ink
     var enabled = true
     var busy = false
     let run: () -> Void
@@ -372,7 +391,7 @@ struct OfficialInboxView: View {
             }
             .padding(CheinSpace.side)
             if duty.status != .invited && duty.role != .organizer {
-                L11OpsCardAction(title: CheinCopy(zh: "退出本场职责", en: "Leave this duty")) { ask(.withdraw, duty) }
+                L11OpsCardAction(title: CheinCopy(zh: "退出本场职责", en: "Leave this duty"), tint: CheinPaper.danger) { ask(.withdraw, duty) }
             }
         }
         .contextMenu {
@@ -784,7 +803,7 @@ struct OfficialOrganizerView: View {
                     title: CheinCopy(zh: "发布「外滩夜行档案」？", en: "Publish “Bund Night Files”?"),
                     message: CheinCopy(zh: "通过发布检查后对报名可见，按设定的报名与开始时间自动推进。任务、绑定点位与履约需求一并生效。排期后活动详情对玩家可见；之后需要停下只能用暂停。此操作不可撤销，发布后无法退回草稿。",
                                        en: "Once the check passes it opens for sign-up and advances on the set sign-up and start times. Tasks, bound spots and fulfilment needs take effect together. After scheduling players can see the event; to stop it later you can only pause. This can't be undone or returned to draft."),
-                    action: CheinCopy(zh: "发布活动", en: "Publish"), destructive: true
+                    action: CheinCopy(zh: "发布活动", en: "Publish")
                 ) { finish("success", CheinCopy(zh: "活动已发布", en: "Event published")) }
             }
             if let hint {

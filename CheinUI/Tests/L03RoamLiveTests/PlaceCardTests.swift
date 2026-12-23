@@ -63,6 +63,32 @@ import Testing
     #expect(PlaceCardText.meeting(date, .en, timeZone: shanghai) == "Dec 27, 14:00")
 }
 
+/// CheinZone rule 2: 集合 is an event time, shown in the zone the server sent for it, else the phone's, as in the
+/// club calendar and on the order page.
+@Test func placeCardMeetingFollowsTheEventZoneRule() throws {
+    let newYork = try #require(TimeZone(identifier: "America/New_York"))
+    let shanghai = try #require(TimeZone(identifier: "Asia/Shanghai"))
+    // 2026-12-21 08:30 China time: 19:30 on the 20th in New York.
+    let date = try #require(PlaceCardPlace.date("2026-12-21T00:30:00Z"))
+    let bare = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "meet": "2026-12-21T00:30:00Z"]))
+    #expect(bare.zoneID == nil)
+    // No zone, phone in New York: the phone's time.
+    #expect(bare.meetingZone(phone: newYork).identifier == "America/New_York")
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: bare.meetingZone(phone: newYork)) == "12 月 20 日 19:30")
+    // No zone, phone in Shanghai: as before.
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: bare.meetingZone(phone: shanghai)) == "12 月 21 日 08:30")
+    // Zone Asia/Shanghai, phone in New York: China time.
+    let china = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "tz": "Asia/Shanghai"]))
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: china.meetingZone(phone: newYork)) == "12 月 21 日 08:30")
+    // An unknown zone counts as none.
+    let unknown = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "tz": "Nowhere/City"]))
+    #expect(unknown.meetingZone(phone: newYork).identifier == "America/New_York")
+    // A place the server puts in New York shows New York time on any phone.
+    let away = try #require(PlaceCardPlace(params: ["name": "A", "lat": "40.7", "lng": "-74", "tz": "America/New_York"]))
+    #expect(PlaceCardText.meeting(date, .en, timeZone: away.meetingZone(phone: shanghai)) == "Dec 20, 19:30")
+    #expect(away.params["tz"] == "America/New_York")
+}
+
 @Test func placeCardAmapIsWalkingToTheGivenCoordinate() throws {
     let place = PlaceCardPlace(name: "A", latitude: 31.2, longitude: 121.4)
     let url = try #require(place.amapURL)
@@ -71,4 +97,25 @@ import Testing
     #expect(items.first { $0.name == "t" }?.value == "2")
     #expect(items.first { $0.name == "dev" }?.value == "0")
     #expect(items.first { $0.name == "dlat" }?.value == "31.2")
+}
+
+/// The sample's marks over the map: the middle stands in for the pin only before the first camera tick; after that a
+/// missing position means no pin, and one missing point means no walking line (never a line through the rest).
+@Test func placeCardSampleMarksNeverGuessAPosition() {
+    let size = CGSize(width: 300, height: 160)
+    let a = CGPoint(x: 10, y: 20), b = CGPoint(x: 40, y: 60), c = CGPoint(x: 90, y: 30)
+
+    let first = PlaceCardMarks.layout(pin: nil, line: [a, b, c], cameraTick: 0, size: size)
+    #expect(first.pin == CGPoint(x: 150, y: 80))
+    #expect(first.line == [a, b, c])
+
+    let moved = PlaceCardMarks.layout(pin: nil, line: [a, b, c], cameraTick: 3, size: size)
+    #expect(moved.pin == nil)
+    #expect(moved.line == [a, b, c])
+
+    let projected = PlaceCardMarks.layout(pin: c, line: [a, nil, c], cameraTick: 3, size: size)
+    #expect(projected.pin == c)
+    #expect(projected.line.isEmpty)
+
+    #expect(PlaceCardMarks.layout(pin: c, line: [], cameraTick: 0, size: size).line.isEmpty)
 }

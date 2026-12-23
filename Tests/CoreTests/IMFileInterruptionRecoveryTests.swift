@@ -6,7 +6,7 @@ import FoundationNetworking
 
 @MainActor final class IMFileInterruptionRecoveryTests: XCTestCase {
     private func started(_ wire: FileInterruptionWire) async {
-        for _ in 0..<200 where wire.pending == nil { await Task.yield() }
+        await waitUntil("wire.pending is set") { wire.pending != nil }
         XCTAssertNotNil(wire.pending)
     }
     func testInvalidatedReceiptReadExposesRecoveryAndDiscardsLateResult() async throws {

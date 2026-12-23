@@ -198,13 +198,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen free-license deadline (UTC)"
+            "value": "Free license ends (UTC, set when claimed)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "领取时冻结的免费授权期限（UTC）"
+            "value": "免费授权期限（UTC，领取时确定）"
           }
         }
       }
@@ -278,13 +278,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Purchased-package records are not available here yet. Purchased versions retain durable use without subscription renewal; specific scope and lawful withdrawal still follow their frozen terms."
+            "value": "Purchased packages aren’t shown here yet. Purchased versions stay usable and don’t expire with a subscription; scope and lawful withdrawal still follow the terms at purchase."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此处暂不提供已购买玩法包的记录。所购版本可持久使用，不因订阅到期失效；具体范围及合法撤权仍按冻结条款处理。"
+            "value": "此处暂不显示已购买玩法包的记录。所购版本可长期使用，不因订阅到期失效；具体范围及依法撤销仍按购买时的条款处理。"
           }
         }
       }
@@ -518,13 +518,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View version and frozen terms"
+            "value": "View version and terms"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看版本与冻结条款"
+            "value": "查看版本与条款"
           }
         }
       }
@@ -566,13 +566,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading frozen metadata…"
+            "value": "Loading license details…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取冻结信息…"
+            "value": "正在加载授权信息…"
           }
         }
       }
@@ -646,13 +646,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen version label"
+            "value": "Version name"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结版本名称"
+            "value": "版本名称"
           }
         }
       }
@@ -694,13 +694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms version"
+            "value": "Terms version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款版本"
+            "value": "条款版本"
           }
         }
       }
@@ -710,13 +710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms SHA-256"
+            "value": "Terms checksum (SHA-256)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款 SHA-256"
+            "value": "条款校验码（SHA-256）"
           }
         }
       }
@@ -726,13 +726,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen free-license deadline (UTC)"
+            "value": "Free license ends (UTC, set when claimed)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "免费授权冻结期限（UTC）"
+            "value": "免费授权期限（UTC，领取时确定）"
           }
         }
       }
@@ -758,13 +758,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Immutable attribution"
+            "value": "Attribution"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不可变来源信息"
+            "value": "来源信息"
           }
         }
       }
@@ -774,13 +774,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen commercial-use term"
+            "value": "Commercial-use term"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结的商用条款"
+            "value": "商用条款"
           }
         }
       }
@@ -790,13 +790,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen adaptation term"
+            "value": "Adaptation term"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结的改编条款"
+            "value": "改编条款"
           }
         }
       }
@@ -806,13 +806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen translation term"
+            "value": "Translation term"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结的翻译条款"
+            "value": "翻译条款"
           }
         }
       }
@@ -838,13 +838,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen redistribution term: prohibited."
+            "value": "Redistribution term: prohibited."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结的再分发条款：禁止。"
+            "value": "再分发条款：禁止。"
           }
         }
       }
@@ -854,13 +854,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original frozen policy"
+            "value": "License policy when acquired"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原冻结许可政策"
+            "value": "取得时的许可政策"
           }
         }
       }
@@ -870,13 +870,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explicit regions in frozen terms"
+            "value": "Regions named in the terms"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款中的明确地域"
+            "value": "条款中明确的地域"
           }
         }
       }
@@ -934,13 +934,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These are the frozen authorization-record limits. They do not show remaining capacity or grant installation, commercial use or game admission."
+            "value": "These are the limits stated in your license record. They don’t show what’s left, and don’t grant installation, commercial use or game access."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里展示授权记录中冻结的明确限额，不代表剩余容量，也不直接授予安装、商用或游戏准入权限。"
+            "value": "这里显示授权记录中的明确限额，不代表剩余额度，也不直接授予安装、商用或参与游戏的权限。"
           }
         }
       }
@@ -950,13 +950,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen scope limits"
+            "value": "Scope limits"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结的使用范围限制"
+            "value": "使用范围限制"
           }
         }
       }
@@ -1046,13 +1046,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allowed by the frozen term"
+            "value": "Allowed by the terms"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原冻结条款允许"
+            "value": "条款允许"
           }
         }
       }
@@ -1062,13 +1062,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prohibited by the frozen term"
+            "value": "Prohibited by the terms"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原冻结条款禁止"
+            "value": "条款禁止"
           }
         }
       }

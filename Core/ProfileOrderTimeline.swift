@@ -47,17 +47,18 @@ public struct ProfileOrderTimelineStep: Equatable, Identifiable {
 
 public extension ProfileOrder {
     /// Source buildOrderTimeline (scene-member-order-detail/index.js), read-only.
-    /// Times use OrderLifecycleTime.display, the same China-time `yyyy-MM-dd HH:mm`
-    /// as the source formatRefundDeadline; an unparseable time is omitted.
-    func sourceTimeline(now: Date = Date()) -> [ProfileOrderTimelineStep] {
+    /// Times use OrderLifecycleTime.display (`yyyy-MM-dd HH:mm`), on the phone's clock (`zone`, by default the
+    /// phone's zone): created, paid, first scan, refunded and verified happened to the player (rule 1). Beijing time on
+    /// a phone in China gives the source text. An unparseable time is omitted.
+    func sourceTimeline(now: Date = Date(), zone: TimeZone = .autoupdatingCurrent) -> [ProfileOrderTimelineStep] {
         let state = historyState(now: now)
         func step(_ id: String, _ key: String, time: String? = nil, timeKey: String? = nil, _ status: ProfileOrderTimelineStep.State) -> ProfileOrderTimelineStep {
             ProfileOrderTimelineStep(id: id, labelKey: key, label: nil, time: time, timeKey: timeKey, state: status)
         }
-        var rows = [step("created", "orderLifecycle.timeline.created", time: OrderLifecycleTime.display(createTime), .done)]
+        var rows = [step("created", "orderLifecycle.timeline.created", time: OrderLifecycleTime.display(createTime, zone: zone), .done)]
         if paymentStatus == 2 {
             rows.append(step("paid", isSourceFreeOrder ? "profile.orderParity.timeline.free" : "orderLifecycle.timeline.paid",
-                             time: OrderLifecycleTime.display(paymentTime), .done))
+                             time: OrderLifecycleTime.display(paymentTime, zone: zone), .done))
         } else if state == .cancelled {
             rows.append(step("cancelled", "orderLifecycle.timeline.cancelled", .done))
             return rows
@@ -65,19 +66,19 @@ public extension ProfileOrder {
             rows.append(step("payment", "orderLifecycle.timeline.awaitingPayment", timeKey: "profile.orderParity.timeline.updatesLater", .current))
             return rows
         }
-        if let scan = OrderLifecycleTime.display(historyFacts.firstSuccessfulScanAt) {
+        if let scan = OrderLifecycleTime.display(historyFacts.firstSuccessfulScanAt, zone: zone) {
             rows.append(step("first_scan", "profile.orderParity.timeline.firstScan", time: scan, .done))
         }
         if state == .refunding || state == .refunded {
             let refunded = state == .refunded
             rows.append(step("refund", refunded ? "profile.orderParity.timeline.refunded" : "orderLifecycle.timeline.refunding",
-                             time: OrderLifecycleTime.display(detailFacts.refundTime), refunded ? .done : .current))
+                             time: OrderLifecycleTime.display(detailFacts.refundTime, zone: zone), refunded ? .done : .current))
             return rows
         }
         let verified = verificationStatus == 1
         let manual = state == .manualRefund
         if verified {
-            rows.append(step("verification", "orderLifecycle.timeline.verified", time: OrderLifecycleTime.display(verificationTime), .done))
+            rows.append(step("verification", "orderLifecycle.timeline.verified", time: OrderLifecycleTime.display(verificationTime, zone: zone), .done))
         } else if manual {
             rows.append(step("verification", "profile.orderParity.timeline.notVerified", .current))
         } else {
@@ -97,11 +98,17 @@ public extension ProfileOrder {
     /// Source showWechatPay / showPointPay: present and greater than zero.
     var showsSourceWechatPay: Bool { (wechatPaymentAmount ?? .zero) > .zero }
     var showsSourcePointPay: Bool { (pointPaymentAmount ?? .zero) > .zero }
-    /// Source paymentTimeText / verificationTimeText (verified orders only) / expiresAtText.
-    var sourcePaymentTimeText: String? { OrderLifecycleTime.display(paymentTime) }
-    var sourceVerificationTimeText: String? { verificationStatus == 1 ? OrderLifecycleTime.display(verificationTime) : nil }
+    /// Source paymentTimeText / verificationTimeText (verified orders only): on the phone's clock (rule 1).
+    var sourcePaymentTimeText: String? { sourcePaymentTimeText(zone: .autoupdatingCurrent) }
+    var sourceVerificationTimeText: String? { sourceVerificationTimeText(zone: .autoupdatingCurrent) }
+    func sourcePaymentTimeText(zone: TimeZone) -> String? { OrderLifecycleTime.display(paymentTime, zone: zone) }
+    func sourceVerificationTimeText(zone: TimeZone) -> String? {
+        verificationStatus == 1 ? OrderLifecycleTime.display(verificationTime, zone: zone) : nil
+    }
+    /// Source expiresAtText: the validity end, a server deadline in Beijing time (rule 3).
     var sourceExpiresAtText: String? { OrderLifecycleTime.display(expiresAt) }
-    /// Source participateDateText: formatted time, else the literal value.
+    /// Source participateDateText: the session's day, Beijing (rule 2: no zone is sent); formatted time, else the
+    /// literal value.
     var sourceParticipateDateText: String? {
         guard let raw = participateDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return OrderLifecycleTime.display(raw) ?? raw

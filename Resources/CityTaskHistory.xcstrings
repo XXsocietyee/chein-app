@@ -211,13 +211,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content ID"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结内容 hash"
+            "value": "内容校验码"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已用尝试 / 冻结上限"
+            "value": "已用次数 / 上限"
           }
         }
       }
@@ -812,7 +812,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结尝试次数已用尽"
+            "value": "尝试次数已用完"
           }
         }
       }

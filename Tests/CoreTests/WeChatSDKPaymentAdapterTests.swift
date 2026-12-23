@@ -47,7 +47,7 @@ import XCTest
         let driver = Driver(), scope = try context()
         let adapter = WeChatSDKPaymentAdapter(driver: driver, configuration: try configuration(), allowed: { true }, context: { scope })
         let task = Task { await adapter.pay(registrationID: 701, parameters: self.parameters) }
-        for _ in 0..<30 { await Task.yield() }
+        await waitUntil("the order to reach the driver") { driver.responses.count == 1 }
         XCTAssertEqual(adapter.pendingRegistrationID, 701)
         XCTAssertTrue(adapter.acceptsURL(URL(string: "wxSynthetic://pay/reply?opaque=synthetic")!))
         XCTAssertFalse(adapter.acceptsURL(URL(string: "wxSynthetic://auth/reply")!))
@@ -61,7 +61,7 @@ import XCTest
         let driver = Driver(); var scope = try context()
         let adapter = WeChatSDKPaymentAdapter(driver: driver, configuration: try configuration(), allowed: { true }, context: { scope })
         let task = Task { await adapter.pay(registrationID: 701, parameters: self.parameters) }
-        for _ in 0..<30 { await Task.yield() }
+        await waitUntil("the order to reach the driver") { driver.responses.count == 1 }
         scope = try context(epoch: 2); driver.responses.first?(0)
         let result = await task.value; XCTAssertEqual(result, .unknown); XCTAssertNil(adapter.pendingRegistrationID)
     }
@@ -71,7 +71,7 @@ import XCTest
         _ = await adapter.pay(registrationID: 701, parameters: parameters)
         driver.immediate = nil
         let task = Task { await adapter.pay(registrationID: 702, parameters: self.parameters) }
-        for _ in 0..<30 { await Task.yield() }
+        await waitUntil("the second order to reach the driver") { driver.responses.count == 2 }
         driver.responses[0](0); XCTAssertEqual(adapter.pendingRegistrationID, 702)
         adapter.cancelPending(); let result = await task.value; XCTAssertEqual(result, .unknown)
     }

@@ -149,7 +149,7 @@ import XCTest
         service.terminal = true; service.holdReceipt = true
         let home = flow(service, journal, storage); await home.load()
         let work = Task { await home.recover() }
-        for _ in 0..<200 where service.receiptGate == nil { await Task.yield() }
+        await waitUntil("service.receiptGate is set") { service.receiptGate != nil }
         let gate = try XCTUnwrap(service.receiptGate)
         service.isCurrent = false; XCTAssertFalse(home.validateAuthority()); gate.resume(); await work.value
         XCTAssertEqual(journal.rows.count, 1); XCTAssertNil(home.relationship); XCTAssertFalse(home.canRecover)

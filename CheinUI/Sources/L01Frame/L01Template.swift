@@ -117,14 +117,13 @@ struct TemplateRoot: View {
     }
 
     /// `pubSheet`: 发布主题 / 发布玩法模板 / 导入游戏 (sample-gated in Session) / 导入 AR 模型.
+    /// 导入 AR 模型 only where the ar-import page is open (samples), as on 我的模板: a real build would reach a closed page.
     private var publishMenu: L01Menu {
         let base = session.publishMenu()
-        return L01Menu(
-            title: CheinCopy(zh: "发布", en: "Publish"),
-            items: base.items + [
-                L01MenuItem(title: CheinCopy(zh: "导入 AR 模型", en: "Import AR model")) { session.open("station-reveal") }
-            ]
-        )
+        let ar: [L01MenuItem] = CheinData.showsSample("ar-import")
+            ? [L01MenuItem(title: CheinCopy(zh: "导入 AR 模型", en: "Import AR model")) { session.open("station-reveal") }]
+            : []
+        return L01Menu(title: CheinCopy(zh: "发布", en: "Publish"), items: base.items + ar)
     }
 
     /// One `.a1-list` row per merchant note (merchant-error / publish-error / merchant-locked).
@@ -478,10 +477,14 @@ struct L01TplCover: View {
 struct L01TplAmbient: View {
     let tint: Color
     var picture: String? = nil
+    /// A live cover; the plain ground shows while it loads and when it fails.
+    var remote: URL? = nil
 
     var body: some View {
         if let picture {
-            photo(picture)
+            photo { CheinPicture(picture) }
+        } else if let remote {
+            photo { CheinRemotePicture(url: remote) { _ in Color.clear } }
         } else {
             wash
         }
@@ -489,10 +492,10 @@ struct L01TplAmbient: View {
 
     /// proto `.amb > i.img > b`: the cover blurred 46 px, saturate 1.35, brightness 0.72 at 0.9, under a
     /// 15% → 45% → ground (78%) wash; the cross-fade is the caller's `.transition(.opacity)`.
-    private func photo(_ path: String) -> some View {
+    private func photo<Picture: View>(@ViewBuilder _ picture: () -> Picture) -> some View {
         ZStack {
             CheinColor.ground
-            CheinPicture(path)
+            picture()
                 .padding(-CheinSpace.rowHeight * 1.8)
                 .blur(radius: 46)
                 .saturation(1.35)

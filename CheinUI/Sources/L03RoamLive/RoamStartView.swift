@@ -351,11 +351,12 @@ enum L03StartLive {
         )
     }
 
-    /// QA-260: China roam content keeps the China calendar day (Asia/Shanghai), never the phone's zone.
-    static func today(_ lang: CheinLang, now: Date = Date()) -> String {
+    /// The walk starts today for the player, so 今天 is the phone's day (`CheinZone` rule 1; replaces QA-260's
+    /// Shanghai day). A phone in China is on Beijing time and shows the same day as before.
+    static func today(_ lang: CheinLang, now: Date = Date(), zone: TimeZone = CheinZone.player) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)
+        formatter.timeZone = zone
         formatter.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "MMMd")
         let date = formatter.string(from: now)
         return lang == .en ? "Today " + date : "今天 " + date

@@ -554,6 +554,8 @@ extension EnvironmentValues {
     /// it softens the cut (MP `.chfull__cap` does the same at the top edge with the flat ground colour).
     var ground: Color? = nil
     @Environment(\.playClueBackpack) private var backpack
+    /// QA-410: the chapter page's run values, handed to the backpack page the dock pushes.
+    @Environment(\.playPushedRuntime) private var pushedRuntime
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawer = false
     @State private var hintNode: Int?
@@ -588,7 +590,7 @@ extension EnvironmentValues {
             }
             .navigationDestination(item: $hintNode) { id in nodeDestination(id) }
             .navigationDestination(isPresented: $showBackpack) {
-                if let backpack { PlayThemeBackpackView(model: backpack) }
+                if let backpack { PlayThemeBackpackView(model: backpack).playPushedRuntime(pushedRuntime) }
             }
             .cyToast(message: $toast)
             .sensoryFeedback(.selection, trigger: drawer, condition: CYHapticTransition.turnedOn)
@@ -707,18 +709,9 @@ struct PlayFaceDownRitualTarget: Identifiable {
     let openBackpack: (() -> Void)?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// G11 §6.12: clue detail bodies sit under spoiler dust until tapped to blow away.
-    @State private var revealedClues: Set<PlayThemeBackpack.Clue.ID> = []
 
     private var clues: [PlayThemeBackpack.Clue] { backpack?.displayedBackpack?.clues ?? [] }
     private var evidence: [PlayEvidenceCard] { model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [] }
-
-    private func clueRevealed(_ id: PlayThemeBackpack.Clue.ID) -> Binding<Bool> {
-        Binding(
-            get: { revealedClues.contains(id) },
-            set: { if $0 { revealedClues.insert(id) } else { revealedClues.remove(id) } }
-        )
-    }
 
     var body: some View {
         NavigationStack {
@@ -742,7 +735,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                                             if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
                                         }
                                     }
-                                    .cySpoiler(revealed: clueRevealed(clue.id), hint: "playHelp.view")
+                                    // QA-382: owned clue text is shown as is (MP list-sheet / theme-backpack tb-clue-copy).
                                 }
                             }
                             .accessibilityIdentifier("play.clues.clue")

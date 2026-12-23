@@ -1,1 +1,2 @@
 journey-report@play-modules
+journey-landing@directions

@@ -226,6 +226,14 @@ public struct PlayKitSilentOrderGiveUp: Equatable {
         gaveUp = true
     }
 }
+/// QA-097: on return, the plain question after a special game opens only when the server recorded the game
+/// COMPLETED and the state read back says the base task is ready (the same `readyForBase` that 继续 needs today).
+public enum PlayAdvancedRecordedRestore {
+    public static func opensBaseTask(told: PlayAdvancedGameState?, restored: PlayAdvancedState?) -> Bool {
+        guard told == .completed, let restored else { return false }
+        return restored.readyForBase
+    }
+}
 public struct PlayAdvancedPending: Codable, Equatable {
     public let sessionID: Int; public let version: Int; public let key: String
     public let action: String; public let payload: [String: PlayWireValue]
@@ -413,6 +421,54 @@ extension PlayExperienceService {
             failure(error, session: session, generation: generation)
         }
     }
+    /// QA-097: a stop page opened again shows what the server recorded for this stop's special game.
+    /// Only the existing state read (GET /api/play/advanced/state) for the session play/nodes named; never start.
+    /// Any doubt leaves today's screen (尚未开始 and 开始本次玩法): no session named, a durable record of a start
+    /// or action whose outcome is unknown (that recovery keeps precedence), an unreadable store, a mod-installation
+    /// game, or a failed or mismatched read. Returns the state it shows, or nil when it shows nothing new.
+    @discardableResult
+    public func restoreRecorded(sessionID: Int?) async -> PlayAdvancedState? {
+        guard let sessionID, sessionID > 0 else { return nil }
+        guard canRestoreRecorded, service.enabled.contains(.reads), let session = currentSession() else { return nil }
+        if let recovery {
+            let stored: PlayAdvancedRecoverySnapshot?
+            do { stored = try await recovery.read() } catch { return nil }
+            if stored != nil { return nil }
+        }
+        if let modJournal {
+            let record: ModInstallationNativeRuntimeRecord?
+            do {
+                record = try modJournal.load(owner: session, realm: service.configuration.baseURL.absoluteString,
+                                             activity: activityID, topic: topicID, node: nodeID, gameplayMode: modGameplayMode)
+            } catch { return nil }
+            if record != nil { return nil }
+        }
+        // The awaits above may have let the player tap start, or the account change.
+        guard canRestoreRecorded, currentSession() == session, !Task.isCancelled else { return nil }
+        generation &+= 1
+        let generation = generation
+        let previousOwner = owner
+        owner = session
+        phase = "loading"
+        do {
+            let result = try await service.advancedState(sessionID: sessionID, token: session.token)
+            guard result.modInstallationRuntime == .null else { throw PlayExperienceError.unsupported }
+            try accept(result, session: session, generation: generation)
+            return result
+        } catch {
+            // Not an error page: back to today's start screen, unless something newer owns the coordinator.
+            if self.generation == generation, state == nil, pending == nil, !startOutcomeUnknown {
+                owner = previousOwner
+                issue = nil
+                phase = "idle"
+            }
+            return nil
+        }
+    }
+    private var canRestoreRecorded: Bool {
+        state == nil && phase == "idle" && pending == nil && !startOutcomeUnknown
+            && recoverySnapshot == nil && !modInstallationRecoveryRequired
+    }
     public var isCurrent: Bool { owner != nil && owner == currentSession() }
     /// MP `story-resume.js#draftKey` account part: drafts are kept per signed-in account and namespace.
     public var draftScope: String? {
@@ -479,6 +535,47 @@ extension PlayExperienceService {
     public func submit(kind: String, action: String, detail: [String: PlayWireValue] = [:]) async {
         do { _ = await submit(try review(kind: kind, action: action, detail: detail)) }
         catch { issue = error as? PlayExperienceError ?? .invalidAction }
+    }
+    /// QA-412: the server answered PHOTO_MODEL_CONSENT_REQUIRED for this photo. Nil until then; a resubmit clears it.
+    public private(set) var photoModelConsentRefusal: PlayPhotoModelConsentRefused?
+    /// After a new 单独同意 only: the same photo once more. The durable path still holds the refused request, so it is
+    /// settled and replayed exactly (same key); otherwise the same image address is sent as a new review.
+    /// Returns false when nothing was sent.
+    @discardableResult public func resubmitPhotoAfterConsent(_ refused: PlayPhotoModelConsentRefused) async -> Bool {
+        guard photoModelConsentRefusal == refused, let session = owner, currentSession() == session else { return false }
+        photoModelConsentRefusal = nil
+        if let held = pending {
+            guard held.key == refused.key, held.action == PhotoCheckPolicy.checkAction else { return false }
+            if phase == "unknown" { await recover() }
+            guard phase == "retryable", self.pending?.key == refused.key else { return false }
+            await retryExact()
+            return true
+        }
+        // A plain rejection leaves the kit read-only until the state is read again (no write, same version expected).
+        if phase == "rejected" { await refreshAuthoritative() }
+        guard let url = refused.imageURL, phase == "ready", let state, state.sessionID == refused.sessionID,
+              state.version == refused.version else { return false }
+        await submit(kind: "photoCheck", action: PhotoCheckPolicy.checkAction, detail: ["imageUrl": .string(url)])
+        return true
+    }
+    /// QA-412 C after a server refusal: the player answered 拒绝 to the new question. Only when the server proved the
+    /// refused photo intent never ran (`intentNotExecuted`) is that request retired (durable record included), so the
+    /// stop is not left read-only; then the state is read again, which lets 不拍照继续 be sent. Returns true when the
+    /// kit can be used again. Without that proof nothing is released and the existing reconcile path stays.
+    @discardableResult public func releaseRefusedPhoto(_ refused: PlayPhotoModelConsentRefused) async -> Bool {
+        guard refused.notExecuted, photoModelConsentRefusal == refused, let session = owner, currentSession() == session else { return false }
+        photoModelConsentRefusal = nil
+        if let held = pending {
+            guard held.key == refused.key, held.action == PhotoCheckPolicy.checkAction, phase != "submitting" else { return false }
+            if let recovery, let stored = recoverySnapshot {
+                do { try await retireDurably(stored, recovery: recovery, session: session, generation: generation) }
+                catch { return false }
+                recoverySnapshot = nil
+            }
+            pending = nil; pendingRequestedCard = false
+        }
+        await refreshAuthoritative()
+        return canInteract
     }
     /// MP terminal panel retry gate (`advanced-game` `retry()` + page `retry` case).
     public var canRetryTerminal: Bool {
@@ -906,9 +1003,16 @@ extension PlayExperienceService {
         // Step submission itself is separately unsupported until its proof contract is approved.
         phase = "ready"
     }
-    private func failure(_ error: Error, session: PlayExperienceSession, generation: UInt64, preservePending: Bool = false) {
+    private func failure(_ received: Error, session: PlayExperienceSession, generation: UInt64, preservePending: Bool = false) {
+        // QA-412: the photo-agreement refusal is the ordinary rejection; only the note below is extra.
+        let consentRefusal = received as? PlayPhotoModelConsentRefusal
+        let error: Error = consentRefusal.map { PlayExperienceError.rejected($0.code, $0.message) as Error } ?? received
         guard self.generation == generation else { return }
         guard currentSession() == session else { clearAdvancedLeaderboard(); self.state = nil; clearObjectCardReceipt(); phase = "stale"; return }
+        if consentRefusal != nil, let refused = pending, refused.action == PhotoCheckPolicy.checkAction {
+            photoModelConsentRefusal = PlayPhotoModelConsentRefused(sessionID: refused.sessionID, version: refused.version,
+                key: refused.key, imageURL: refused.payload["imageUrl"]?.text, notExecuted: consentRefusal?.notExecuted == true)
+        }
         // r17 #8: the server rolled the whole action back (4xx inside its transaction) and retrying cannot pass.
         if let refused = error as? PlayCommandRefusal,
            let shown = PlayBusinessRefusal.state(errorCode: refused.errorCode, message: refused.message, selfPlay: (state?.activityID ?? 0) == 0) {

@@ -148,8 +148,8 @@ final class GrowthCenterTests: XCTestCase {
         XCTAssertNil(board.me.rank)
         let zero = try decode(GrowthLeaderboard.self, GrowthCenterSyntheticFixtures.emptyBoardJSON.replacingOccurrences(of: #""rank":null"#, with: #""rank":0"#))
         XCTAssertEqual(zero.me.rank, 0)
-        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2026-09-01 00:15:00"), "2026-09-01 00:15")
-        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2024-02-29T23:59:59"), "2024-02-29 23:59")
+        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2026-09-01 00:15:00", zone: TimeZone(identifier: "Asia/Shanghai")!), "2026-09-01 00:15")
+        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2024-02-29T23:59:59", zone: TimeZone(identifier: "Asia/Shanghai")!), "2024-02-29 23:59")
         for value: String? in [nil, "", "2026-02-29 12:00:00", "2026-13-01 12:00:00", "2026-09-01 24:00:00", "2026-09-01 00:00:60", "2026-09-01T00:00:00Z"] { XCTAssertNil(GrowthCenterFormatting.badgeMoment(value)) }
         XCTAssertNil(GrowthCenterFormatting.nonnegative(-1)); XCTAssertEqual(GrowthCenterFormatting.nonnegative(0), 0)
         XCTAssertNil(GrowthCenterFormatting.mileage(.infinity)); XCTAssertNil(GrowthCenterFormatting.mileage(-1))

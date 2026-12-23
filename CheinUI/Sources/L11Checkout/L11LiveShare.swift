@@ -2,8 +2,10 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-// u3 · 12-22: the top right of a loaded live event, as approved. `official-detail` has the share button; `activity-detail`
-// has ⋯ with 举报活动, 分享活动 and 复制活动链接. The sheet is the shared `CheinShareSheet`.
+// u3 · 12-22: the top right of a loaded live event, as approved (proto ticketing-a/zzz-r2-1219f.js `ad.nav`).
+// `official-detail` has the share button; `activity-detail` has ⋯ with 举报活动 (destructive, on top as the system and
+// the approved picture show it), 分享活动, 复制活动链接 and 查看主题路线. The menu and the report reasons stand at ⋯;
+// the share sheet and the toasts stay on the page.
 
 enum L11SendToChat {
     /// The event's own public link, the form the app and the mini-program open; nil without a share base.
@@ -32,6 +34,60 @@ enum L11SendToChat {
 /// What is open over the event page.
 enum L11LiveTool: Equatable { case menu, share, report }
 
+/// One row of the ⋯ menu.
+enum L11LiveMenuRow: Equatable { case share, copyLink, topic, report }
+
+enum L11LiveMenu {
+    /// The rows as they stand on screen (`cheinActions` puts the destructive row on top, as the approved picture does);
+    /// a row without what it needs is left out.
+    static func rows(hasLink: Bool, hasTopic: Bool, canReport: Bool) -> [L11LiveMenuRow] {
+        var rows: [L11LiveMenuRow] = canReport ? [.report] : []
+        rows.append(.share)
+        if hasLink { rows.append(.copyLink) }
+        if hasTopic { rows.append(.topic) }
+        return rows
+    }
+
+    /// Closing one step never closes the step its own button just opened.
+    static func shown(_ step: L11LiveTool, in tool: Binding<L11LiveTool?>) -> Binding<Bool> {
+        Binding(get: { tool.wrappedValue == step }, set: { if !$0, tool.wrappedValue == step { tool.wrappedValue = nil } })
+    }
+}
+
+/// What ⋯ opens, handed from `L11LiveTools` down to the button, so the system menu stands at ⋯ and not mid-page.
+struct L11LiveMenuContext {
+    let tool: Binding<L11LiveTool?>
+    let menu: [CheinPopupAction]
+    let reportTitle: String
+    let reasons: [CheinPopupAction]
+}
+
+private enum L11LiveMenuKey: EnvironmentKey {
+    static let defaultValue: L11LiveMenuContext? = nil
+}
+
+extension EnvironmentValues {
+    var l11LiveMenu: L11LiveMenuContext? {
+        get { self[L11LiveMenuKey.self] }
+        set { self[L11LiveMenuKey.self] = newValue }
+    }
+}
+
+/// Put on the ⋯ button: the menu and the report reasons open from it.
+struct L11LiveMenuAnchor: ViewModifier {
+    @Environment(\.l11LiveMenu) private var context
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let context {
+            content
+                .cheinActions(isPresented: L11LiveMenu.shown(.menu, in: context.tool), actions: context.menu)
+                .cheinActions(context.reportTitle, isPresented: L11LiveMenu.shown(.report, in: context.tool), actions: context.reasons)
+        } else {
+            content
+        }
+    }
+}
+
 struct L11LiveToolButton: View {
     let official: Bool
     @Binding var tool: L11LiveTool?
@@ -42,6 +98,7 @@ struct L11LiveToolButton: View {
             L11GlassIcon(systemImage: "square.and.arrow.up", label: L11TextPair.text(lang, zh: "分享", en: "Share")) { tool = .share }
         } else {
             L11GlassIcon(systemImage: "ellipsis", label: L11TextPair.text(lang, zh: "更多", en: "More")) { tool = .menu }
+                .modifier(L11LiveMenuAnchor())
         }
     }
 }
@@ -50,20 +107,21 @@ struct L11LiveTools: ViewModifier {
     let request: CheinSendToChatRequest?
     @Binding var tool: L11LiveTool?
     var canReport = CheinSafety.data != nil
+    /// Opens the event's theme (`topic-detail`); nil when the event has none.
+    var topic: (() -> Void)?
     @Environment(\.cheinLang) private var lang
     @State private var toasts: [CheinToast] = []
 
     func body(content: Content) -> some View {
         content
-            .cheinActions(isPresented: shown(.menu), actions: menu)
-            .cheinActions(t("举报活动", "Report event"), isPresented: shown(.report), actions: reasons)
+            .environment(\.l11LiveMenu, L11LiveMenuContext(tool: $tool, menu: menu, reportTitle: t("举报活动", "Report event"), reasons: reasons))
             .cheinShareSheet(isPresented: shown(.share)) { sheet }
             .overlay(alignment: .top) { CheinToastStack(toasts: $toasts) }
     }
 
     /// Closing one step never closes the step its own button just opened.
     private func shown(_ step: L11LiveTool) -> Binding<Bool> {
-        Binding(get: { tool == step }, set: { if !$0, tool == step { tool = nil } })
+        L11LiveMenu.shown(step, in: $tool)
     }
 
     @ViewBuilder private var sheet: some View {
@@ -82,19 +140,29 @@ struct L11LiveTools: ViewModifier {
         return request.line.isEmpty ? name : "\(name)\n\(request.line)"
     }
 
+    /// In the order on screen (`L11LiveMenu.rows`): 举报活动, the destructive row, first.
     private var menu: [CheinPopupAction] {
-        var items: [CheinPopupAction] = []
-        if canReport {
-            items.append(CheinPopupAction(t("举报活动", "Report event"), role: .destructive) { tool = .report })
+        let link = request?.link
+        let rows = L11LiveMenu.rows(hasLink: link != nil, hasTopic: topic != nil, canReport: canReport)
+        return rows.map { row in
+            switch row {
+            case .share:
+                return CheinPopupAction(t("分享活动", "Share event")) { tool = .share }
+            case .copyLink:
+                return CheinPopupAction(t("复制活动链接", "Copy event link")) {
+                    tool = nil
+                    if let link { CheinShareTargets.copy(link) }
+                    say(CheinShareTargets.copied.text(lang), .info)
+                }
+            case .topic:
+                return CheinPopupAction(t("查看主题路线", "View theme route")) {
+                    tool = nil
+                    topic?()
+                }
+            case .report:
+                return CheinPopupAction(t("举报活动", "Report event"), role: .destructive) { tool = .report }
+            }
         }
-        items.append(CheinPopupAction(t("分享活动", "Share event")) { tool = .share })
-        if let link = request?.link {
-            items.append(CheinPopupAction(t("复制活动链接", "Copy event link")) {
-                CheinShareTargets.copy(link)
-                say(CheinShareTargets.copied.text(lang), .info)
-            })
-        }
-        return items
     }
 
     /// The approved reasons of a theme report.
@@ -106,7 +174,10 @@ struct L11LiveTools: ViewModifier {
 
     private var reasons: [CheinPopupAction] {
         Self.reportReasons.map { reason in
-            CheinPopupAction(reason.text(lang)) { report(reason.zh) }
+            CheinPopupAction(reason.text(lang)) {
+                tool = nil
+                report(reason.zh)
+            }
         }
     }
 
@@ -129,8 +200,9 @@ struct L11LiveTools: ViewModifier {
 
 #if DEBUG
 /// CheinHost pictures only: `share` and `menu` open over the approved event page, with what a live event would hand on.
+/// The menu stands at the sample page's own ⋯ (`ActivityDetailView.tools`), which reads `l11LiveMenu`.
 struct L11ShareSample: ViewModifier {
-    static let states = ["share", "menu"]
+    static let states = ["share", "menu", "report"]
 
     let official: Bool
     let state: String
@@ -138,8 +210,17 @@ struct L11ShareSample: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(L11LiveTools(request: request, tool: $tool, canReport: true))
-            .cheinOpensForPicture { tool = state == "menu" ? .menu : .share }
+            .modifier(L11LiveTools(request: request, tool: $tool, canReport: true, topic: {}))
+            .cheinOpensForPicture { tool = Self.tool(state) }
+    }
+
+    /// `menu` opens ⋯, `report` its report reasons (both at the sample page's ⋯), anything else the share sheet.
+    static func tool(_ state: String) -> L11LiveTool {
+        switch state {
+        case "menu": return .menu
+        case "report": return .report
+        default: return .share
+        }
     }
 
     private var request: CheinSendToChatRequest {

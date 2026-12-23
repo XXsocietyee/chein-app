@@ -237,11 +237,7 @@ private struct Studio2InviteAuthorPage: View {
 
     private var cover: some View {
         ZStack(alignment: .bottomLeading) {
-            AsyncImage(url: lobby.coverURL) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Color.gray.opacity(0.35)
-            }
+            Studio2InviteCoverPicture(url: lobby.coverURL)
             .frame(maxWidth: .infinity)
             .frame(height: 222)
             .clipped()

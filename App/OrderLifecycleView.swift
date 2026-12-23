@@ -423,7 +423,7 @@ import SwiftUI
                     .accessibilityIdentifier("orderLifecycle.payment.unknown")
             }
             Text("orderLifecycle.payment.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-            OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: civil(detail.payExpireTime) ?? present(detail.payExpireTime))
+            OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: civil(detail.payExpireTime, zone: .autoupdatingCurrent) ?? present(detail.payExpireTime))
         }
     }
     /// a11y-dt r3: the step icon is hidden from VoiceOver, so done / current is spoken as the row value.
@@ -573,7 +573,7 @@ import SwiftUI
     private func statusSub(_ detail: OrderLifecycleDetail) -> Text? {
         let summary = detail.summary()
         let state = summary.state
-        if state == .pendingPayment, let shown = civil(detail.payExpireTime) {
+        if state == .pendingPayment, let shown = civil(detail.payExpireTime, zone: .autoupdatingCurrent) {
             return Text(verbatim: locale.pick("请在 \(shown) 前完成支付", "Pay by \(shown)"))
         }
         if state == .refunding || state == .refunded {
@@ -646,15 +646,17 @@ import SwiftUI
         .accessibilityIdentifier("orderLifecycle.amount")
     }
 
-    private func civil(_ raw: String?) -> String? {
-        guard let shown = OrderLifecycleTime.display(raw, locale: locale), !shown.isEmpty else { return nil }
+    /// Beijing by default (event times, refund deadline); the progress steps and the pay deadline pass the phone's
+    /// zone (rule 1: when the order was placed or paid, and until when it must be paid).
+    private func civil(_ raw: String?, zone: TimeZone = OrderLifecycleTime.beijing) -> String? {
+        guard let shown = OrderLifecycleTime.display(raw, locale: locale, zone: zone), !shown.isEmpty else { return nil }
         return shown
     }
 
     private func progressSteps(_ detail: OrderLifecycleDetail) -> [OrderProgressStep] {
         let state = detail.summary().state
         func step(_ id: String, _ title: Text, _ raw: String?, _ done: Bool) -> OrderProgressStep {
-            OrderProgressStep(id: id, title: title, time: civil(raw), done: done)
+            OrderProgressStep(id: id, title: title, time: civil(raw, zone: .autoupdatingCurrent), done: done)
         }
         let created = step("created", Text("orderLifecycle.timeline.created"), detail.createTime, true)
         let paid = detail.paymentStatus == 2 || state == .refunding || state == .refunded

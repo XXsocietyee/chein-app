@@ -24,12 +24,15 @@ public struct ComplianceSession: Equatable {
 }
 public enum ComplianceSubject: Equatable {
     case signup, merchantOnsite(authoritativeMerchantID: Int), roamLocation, homeCityLocation, cancellation
+    /// QA-412: the separate agreement for a checked stop photo (mini-program `separate-consent.js` photo).
+    case photoModelProcessing
     public var docType: String {
         switch self {
         case .signup: return "activity_host_data_sharing"
         case .merchantOnsite: return "merchant_onsite_data_sharing"
         case .roamLocation, .homeCityLocation: return "privacy_policy"
         case .cancellation: return "account_cancellation_notice"
+        case .photoModelProcessing: return SeparateConsentFeature.photo.docType
         }
     }
     public var scene: String {
@@ -39,6 +42,7 @@ public enum ComplianceSubject: Equatable {
         case .roamLocation: return "roam_location"
         case .homeCityLocation: return "home_city_location"
         case .cancellation: return "account_cancel"
+        case .photoModelProcessing: return SeparateConsentFeature.photo.scene
         }
     }
     public var scopeID: Int? { if case .merchantOnsite(let id) = self { return id }; return nil }

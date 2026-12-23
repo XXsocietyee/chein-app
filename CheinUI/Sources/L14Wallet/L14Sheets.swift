@@ -88,9 +88,18 @@ struct L14SheetRouter: View {
             CheinButton(session.t(L14Copy.contactInvoiceSupport), kind: .secondary) { session.present(.support) }
             CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
         case .support:
-            supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
-            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: false) { session.callSupport() }
-            supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: false) { session.go(CheinLink.to("complaint")) }
+            ForEach(L14Support.rows) { item in
+                switch item {
+                case .chat:
+                    supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
+                case .phone:
+                    supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: false) { session.callSupport() }
+                case .email(let address):
+                    supportRow(system: "envelope", title: session.t(L14Copy.emailSupport), detail: address, chevron: false) { session.mailSupport(address) }
+                case .complaint:
+                    supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: false) { session.go(CheinLink.to("complaint")) }
+                }
+            }
         case .pickTitle:
             if session.titles.isEmpty {
                 L14StateBox(system: "doc.text.fill", title: session.t(L14Copy.noTitles))
@@ -574,7 +583,7 @@ struct L14Host: View {
     }
 
     private var page: some View {
-        L14PageSwitch(session: session)
+        L14PageSwitch(session: session, rowBack: !systemBack)
             .environment(\.cheinLocalBack, localBack.map { back in { @MainActor @Sendable in back() } })
     }
 }
@@ -665,6 +674,9 @@ struct L14SystemStack: View {
 
 struct L14PageSwitch: View {
     @ObservedObject var session: L14Session
+    /// The wallet's own nav row draws the back (`L14Host` without `systemBack`).
+    var rowBack = false
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
         switch session.route.pageID {
@@ -685,7 +697,21 @@ struct L14PageSwitch: View {
         case "withdraw-apply":
             L14WithdrawApply(session: session).id(session.route.token)
         default:
+            // QA-349: in the wallet's own host (nav row, no system bar) another lane's page is swapped in place (登录 from
+            // the wallet): it pops one wallet page, and the row's back is the only one (`cheinPushedPage` true). Under the
+            // system bar (`L14SystemStack`) every wallet page is a real push, so `dismiss` already pops one page there.
             CheinRoutedPage(id: session.route.pageID, state: session.route.state, params: session.route.params).id(session.route.token)
+                .environment(\.cheinInPlacePage, rowBack ? inPlaceBack.map { CheinInPlacePage(id: session.route.pageID, back: $0) } : nil)
+                .environment(\.cheinPushedPage, rowBack || pushed)
+        }
+    }
+
+    private var inPlaceBack: (@MainActor @Sendable () -> Void)? {
+        guard session.routes.count > 1 else { return nil }
+        let token = session.route.token
+        return { [weak session] in
+            guard session?.route.token == token, (session?.routes.count ?? 0) > 1 else { return }
+            session?.back()
         }
     }
 }
@@ -726,4 +752,9 @@ extension L14Route {
     }
 
     fileprivate var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }
+}
+
+/// 联系客服 on invoices: only the ways the player can use now (`CheinSupportLine.contact`).
+enum L14Support {
+    @MainActor static var rows: [CheinSupportContact.Row] { CheinSupportLine.contact.rows }
 }

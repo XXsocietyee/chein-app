@@ -20,7 +20,7 @@ public struct L13OrdersRoot: View {
     public var body: some View {
         CheinLaneStack(path: $session.path) {
             L13Page(id: pageID, state: state, params: params)
-                .modifier(L13RootBack())
+                .modifier(L13RootBack(page: pageID))
         } destination: { hop in
             L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
                 .id(hop)
@@ -54,11 +54,15 @@ public struct L13OrdersRoot: View {
 
 /// The root page's back: inside another lane's stack it pops this lane's page, not the outer frame.
 private struct L13RootBack: ViewModifier {
+    let page: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLocalBack) private var localBack
 
     func body(content: Content) -> some View {
-        content.onAppear { session.rootBack = localBack }
+        content.onAppear {
+            session.rootBack = localBack
+            session.rootPage = page
+        }
     }
 }
 
@@ -90,19 +94,21 @@ struct L13Page: View {
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state, focus: params["focusId"])
         case CheinLink.to("ticket-detail"):
-            if session.data != nil && session.liveTickets == nil {
+            if state == "focus-missing" {
+                L13TicketNoCode(reason: L13Copy.focusMissing)
+            } else if session.data != nil && session.liveTickets == nil {
                 // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).
                 L13TicketDetailLoading()
             } else if let ref = ref ?? (session.data == nil ? session.tickets.first?.id : nil),
                       let ticket = session.tickets.first(where: { $0.id == ref }) {
                 // Without a live provider (review host, previews) a bare link shows the first fixture ticket.
                 if let reason = session.codeBlockReason(for: ref) {
-                    L13StatusBlock(title: reason)
+                    L13TicketNoCode(reason: reason)
                 } else {
                     L13TicketDetailView(state: state, ticket: ticket)
                 }
             } else {
-                L13StatusBlock(title: L13Copy.focusMissing)
+                L13TicketNoCode(reason: L13Copy.focusMissing)
             }
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
@@ -115,6 +121,21 @@ struct L13Page: View {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
             }
         }
+    }
+}
+
+/// `ticket-detail` without a code to show: the ticket is not in the wallet, or it was refunded, cancelled or used.
+/// The page keeps its bar and leads to the wallet, where the approved prototype sends this page.
+struct L13TicketNoCode: View {
+    let reason: CheinCopy
+    @EnvironmentObject private var session: L13Session
+
+    var body: some View {
+        L13StatusBlock(title: reason, detail: reason == L13Copy.focusMissing ? L13Copy.focusMissingDetail : nil,
+                       actionTitle: L13Copy.goTickets) {
+            session.goTickets()
+        }
+        .modifier(L13Chrome(title: L13Copy.entryCode, inline: true))
     }
 }
 
@@ -355,10 +376,10 @@ struct L13SheetTitle: View {
         case .share: L13Copy.share
         case .refundRules: L13Copy.refundRules
         case .team: L13Copy.teamSize
-        case .seats: L13Copy.seatTitle(session.order().qty)
+        case .seats: session.order().map { L13Copy.seatTitle($0.qty) } ?? L13Copy.seats
         case .stamp: L13Copy.stamps
         case .couponRules: L13Copy.couponHelp
-        case .couponInfo: session.currentCoupon.name
+        case .couponInfo: session.currentCoupon?.name ?? L13Copy.coupons
         case .walletPass: L13Copy.addWalletTitle
         case .companionSeats: L13Copy.companionSeats
         case .squadInvite: L13Copy.inviteFriends
@@ -403,7 +424,9 @@ struct L13SheetHost: View {
         case .orderDetailMenu:
             [
                 row(L13Copy.copyOrder) {
-                    session.copyOutcome(session.order().number, L13Copy.orderCopied)
+                    // QA-384: only the order the page shows; nothing when it is not in the session.
+                    guard let order = session.order() else { return }
+                    session.copyOutcome(order.number, L13Copy.orderCopied)
                 },
                 row(L13Copy.viewTickets) { session.go("ticket-wallet") },
                 row(L13Copy.contact) { session.sheet = .customerService }
@@ -418,7 +441,7 @@ struct L13SheetHost: View {
         case .ticketDetailMenu:
             [
                 row(L13Copy.viewOrder) {
-                    let ticket = session.currentTicket
+                    guard let ticket = session.currentTicket else { return }
                     session.orderID = ticket.orderID
                     session.go("order-detail")
                 },
@@ -554,15 +577,27 @@ struct L13SheetHost: View {
 
     private var serviceRows: some View {
         VStack(spacing: 0) {
-            service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
-                session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
-            }
-            service(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
-                session.sheet = nil
-                CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
-            }
-            service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
-                session.go("complaint")
+            ForEach(L13Support.rows) { item in
+                switch item {
+                case .chat:
+                    service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
+                        session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
+                    }
+                case .phone:
+                    service(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
+                        session.sheet = nil
+                        CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
+                    }
+                case .email(let address):
+                    service(L13Copy.emailSupport, CheinCopy(zh: address, en: address), "envelope") {
+                        session.sheet = nil
+                        CheinSupportMail.open(address)
+                    }
+                case .complaint:
+                    service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
+                        session.go("complaint")
+                    }
+                }
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -673,15 +708,17 @@ struct L13SheetHost: View {
     }
 
     private var couponInfo: some View {
-        let coupon = session.currentCoupon
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L13Group {
-                L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
-                L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
-                L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
-            }
-            L13Pill(title: L13Copy.navigateStore.text(lang), role: .secondary) {
-                session.openMap(coupon.shop ?? coupon.merchant)
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            // QA-384: only the coupon the page shows; live without it the facts are left out.
+            if let coupon = session.currentCoupon {
+                L13Group {
+                    L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
+                    L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
+                    L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
+                }
+                L13Pill(title: L13Copy.navigateStore.text(lang), role: .secondary) {
+                    session.openMap(coupon.shop ?? coupon.merchant)
+                }
             }
             CheinButton(L13Copy.gotIt.text(lang)) { session.sheet = nil }
         }
@@ -773,20 +810,21 @@ struct L13SheetRow: Identifiable {
 struct L13WalletPass: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
-    private var ticket: L13Ticket { session.currentTicket }
 
     var body: some View {
         if let reason = session.codeBlockReason(for: session.ticketID) {
             L13StatusBlock(title: reason)
+        } else if let ticket = session.currentTicket {
+            pass(ticket)
         } else {
-            pass
+            L13StatusBlock(title: L13Copy.focusMissing)
         }
     }
 
-    private var pass: some View {
+    private func pass(_ ticket: L13Ticket) -> some View {
         VStack(spacing: CheinSpace.side) {
             ZStack {
-                passFace
+                passFace(ticket)
                     .opacity(session.passCheckedIn ? 0 : 1)
                 checkedFace
                     .opacity(session.passCheckedIn ? 1 : 0)
@@ -799,7 +837,7 @@ struct L13WalletPass: View {
         }
     }
 
-    private var passFace: some View {
+    private func passFace(_ ticket: L13Ticket) -> some View {
         Button {
             session.passCheckedIn.toggle()
             session.pulse(.rigid)
@@ -889,4 +927,9 @@ extension View {
             self
         }
     }
+}
+
+/// 联系客服 on the order and the ticket: only the ways the player can use now (`CheinSupportLine.contact`).
+enum L13Support {
+    @MainActor static var rows: [CheinSupportContact.Row] { CheinSupportLine.contact.rows }
 }

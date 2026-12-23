@@ -413,13 +413,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The request outcome is unknown. Do not repeat it; it may have used provider quota. Your draft was not changed."
+          "value": "The result isn't confirmed yet. Don't submit again; it may have used service quota. Your draft wasn't changed."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "请求结果未知，请勿重复提交，可能已消耗服务额度。草稿未被修改。"
+          "value": "结果待确认，请勿重复提交，可能已消耗服务额度。草稿未被修改。"
         }
       }
     }

@@ -276,8 +276,8 @@ final class ApplePassContractTests: XCTestCase {
         ApplePassTransaction(id: id, productID: product, accountCode: code, signed: "signed-\(id)")
     }
 
-    private func settled(_ check: @escaping @MainActor () -> Bool) async {
-        for _ in 0..<500 where !check() { await Task.yield() }
+    private func settled(_ check: @escaping @MainActor () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
+        await waitUntil("the purchase desk to settle", file: file, line: line) { check() }
         XCTAssertTrue(check())
     }
 

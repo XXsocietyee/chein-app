@@ -251,7 +251,7 @@ struct VideoBountyPage: View {
         }
         .padding(.top, -6)
         .l16Sheet(isPresented: $rules) {
-            L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules"), onConfirm: { rules = false }) {
+            L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules"), fits: true, onConfirm: { rules = false }) {
                 Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -397,7 +397,7 @@ struct VideoBountyPage: View {
                 liveTick += 1
             case .rejected(let message):
                 phase = "normal"
-                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "投稿没有提交成功", en: "The entry wasn't submitted")), lang: lang)
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "投稿提交失败", en: "The entry wasn't submitted")), lang: lang)
             case .pending(let message):
                 phase = "normal"
                 bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result pending; refresh later")), lang: lang)
@@ -434,7 +434,6 @@ struct VideoBountyPage: View {
                 phase = "submitting"
             }
             .accessibilityValue(Text(disabledReason ?? ""))
-            .opacity(check.ok ? 1 : 0.38)
             .animation(CheinMotion.glass, value: check.ok)
         }
     }
@@ -596,6 +595,7 @@ struct VideoBountyPage: View {
         let trimmed = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
         return L16Sheet(
             title: CheinCopy(zh: "申诉", en: "Appeal"),
+            fits: true,
             ready: !trimmed.isEmpty && !appealBusy,
             missing: CheinCopy(zh: "请写下申诉理由", en: "Write the reason for your appeal").text(lang),
             onConfirm: { sendAppeal() }

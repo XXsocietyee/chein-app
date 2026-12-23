@@ -106,7 +106,7 @@ fields = {
 'rejectReason': ('Rejection reason','驳回原因'), 'applicationType': ('Application type','申请类型'), 'startTime': ('Start time','开始时间'), 'clubName': ('Club','俱乐部'), 'teamStatus': ('Team state','成团状态'),
 'arrivalStart': ('Estimated arrival from','预计到店起始'), 'arrivalEnd': ('Estimated arrival until','预计到店截止'), 'source': ('Application source','申请来源'), 'auditRemark': ('Review remarks','审核备注'),
 'circleSupplyCheckedAt': ('Supply last confirmed','供给最近确认时间'), 'nodeAuditStatus': ('Node review state','节点审核状态'), 'nodeAuditReason': ('Node review reason','节点审核原因'), 'stateText': ('State','状态'),
-'startAt': ('Starts','开始'), 'endAt': ('Ends','结束'), 'stationCount': ('Station count','站点数量'), 'ticketName': ('Ticket','票种'), 'state': ('Source state','源状态'), 'phone': ('Phone supplied by server','服务端提供的电话'),
+'startAt': ('Starts','开始'), 'endAt': ('Ends','结束'), 'stationCount': ('Station count','站点数量'), 'ticketName': ('Ticket','票种'), 'state': ('Source state','源状态'), 'phone': ('Phone provided by the platform','平台提供的电话'),
 'category': ('Recruiting category','招募品类'), 'required': ('Required chapter flag','必选章节标记'), 'termsMode': ('Terms mode','承接档位'), 'perkMinValue': ('Minimum retail value (source amount)','最低零售价（源金额）'),
 'allowedValidationMethods': ('Allowed validation methods','允许的核验方式'), 'maxNodeXp': ('Published XP limit','公示探索值上限'), 'maxMerchant': ('Merchant limit','商家名额上限'), 'remainingMerchantCount': ('Remaining slots','剩余名额'),
 'city': ('City','城市'), 'title': ('Title','标题'), 'nodeFilled': ('Filled nodes','已承接节点'), 'nodeTotal': ('Total nodes','总节点数'), 'revision': ('Revision','版本'), 'stationCode': ('Station code','站点代码'),

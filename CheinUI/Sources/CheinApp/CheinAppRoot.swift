@@ -59,16 +59,13 @@ public enum CheinLane: String, CaseIterable, Sendable {
         for lane in CheinLane.allCases {
             for page in lane.pages where map[page.id] == nil { map[page.id] = lane }
         }
-        // N2 (12-20): the official ops pages are built in L11 (system navigation, system confirmations, no sample
-        // data in the app). L02's older copies stay registered until that lane retires them.
-        for id in ["official-inbox", "official-mine", "official-organizer"] { map[id] = .checkout }
         return map
     }()
 
     @MainActor
     func screen(_ id: String, state: String, params: [String: String], lang: CheinLang) -> AnyView {
         switch self {
-        case .frame: AnyView(L01FrameShell(page: id, state: state))
+        case .frame: AnyView(L01FrameShell(page: id, state: state, hosted: true))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
         case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
@@ -189,6 +186,7 @@ public enum CheinApp {
         CheinPhoneLinkSample.form = L01PhoneLinkSampleHost.form
         #endif
         CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
+        U3GameChannelEntry.install()
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.

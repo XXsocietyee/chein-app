@@ -208,7 +208,7 @@ struct L21ShopStand: View {
     }
 
     private var label: String {
-        let name = item.name ?? t("还没找到的东西", "Not found yet")
+        let name = item.name ?? t("未找到", "Not found")
         if outline { return t("\(name)，只看得到轮廓", "\(name), outline only") }
         return turnable ? t("\(name)，左右拖可以转", "\(name), drag to turn") : name
     }

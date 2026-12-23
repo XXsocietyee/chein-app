@@ -176,13 +176,16 @@ public struct L10TeamRegistrationData: Sendable, Equatable, Identifiable {
     public let subtitle: String
     /// The session has started: only an invite-only team can be created.
     public let started: Bool
+    /// Start time alone, shown at the trailing edge of 场次. Empty when the server sent none.
+    public let start: String
 
-    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool) {
+    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool, start: String = "") {
         self.id = id
         self.activityID = activityID
         self.title = title
         self.subtitle = subtitle
         self.started = started
+        self.start = start
     }
 }
 
@@ -196,8 +199,8 @@ public enum L10TeamCreationLoad: Sendable, Equatable {
 }
 
 public enum L10TeamCreateResult: Sendable, Equatable {
-    /// `inviteCode` is nil when the follow-up team read did not return one.
-    case created(teamID: Int, inviteCode: String?)
+    /// `inviteCode` is nil and `title` empty when the follow-up team read did not return them.
+    case created(teamID: Int, inviteCode: String?, title: String = "")
     case rejected(message: String?)
     case notSent
     case unknown
@@ -254,6 +257,53 @@ public enum L10TeamLimits {
 public enum L10TeamsDataMessage {
     /// `nearbyTeams()` fails with this message when there is no roam area to search around.
     public static let locationNeeded = "l10.location-needed"
+    /// `teamConversationID(teamID:)` fails with this message when the device has no connection.
+    public static let offline = "l10.offline"
+    /// `teamConversationID(teamID:)` fails with this message when the viewer is not a member of the team any more.
+    public static let notMember = "l10.not-member"
+    /// `teamConversationID(teamID:)` fails with this message when nobody is signed in.
+    public static let signedOut = "team.signIn"
+}
+
+/// A team's group chat on the server: the group conversation whose key is exactly `team_<team id>`.
+public enum L10TeamChat {
+    /// One row of the viewer's conversation list, as much as the match needs.
+    public struct Row: Sendable, Equatable {
+        public let id: Int
+        public let isGroup: Bool
+        public let key: String?
+
+        public init(id: Int, isGroup: Bool, key: String?) {
+            self.id = id
+            self.isGroup = isGroup
+            self.key = key
+        }
+    }
+
+    public static func key(teamID: Int) -> String { "team_\(teamID)" }
+
+    /// The id of the team's group conversation. Nil when there is none, or when two different rows claim the team.
+    public static func conversationID(teamID: Int, rows: [Row]) -> Int? {
+        guard teamID > 0 else { return nil }
+        let key = key(teamID: teamID)
+        let ids = Set(rows.filter { $0.isGroup && $0.id > 0 && $0.key == key }.map(\.id))
+        guard ids.count == 1 else { return nil }
+        return ids.first
+    }
+
+    /// What `channel-chat` reads to open the team's real conversation.
+    public static func params(conversationID: Int, teamID: Int, name: String) -> [String: String] {
+        ["conversation": String(conversationID), "team": String(teamID), "name": name]
+    }
+
+    /// What a live page passes on to another lane's page: the three keys of `params(conversationID:teamID:name:)`
+    /// for `channel-chat` with positive ids, and nothing for any other page.
+    public static func forwarded(pageID: String, params: [String: String]) -> [String: String] {
+        guard pageID == "channel-chat",
+              let conversation = params["conversation"].flatMap({ Int($0) }), conversation > 0,
+              let team = params["team"].flatMap({ Int($0) }), team > 0 else { return [:] }
+        return Self.params(conversationID: conversation, teamID: team, name: params["name"] ?? "")
+    }
 }
 
 @MainActor
@@ -275,4 +325,9 @@ public protocol L10TeamsData: AnyObject {
     func team(id: Int) async -> CheinLoad<L10TeamDetailData>
     /// /api/team/quit.
     func leaveTeam(id: Int) async -> L10TeamWriteResult
+    /// The app can show a team's group chat as a real conversation (the messages source is registered).
+    var opensTeamChat: Bool { get }
+    /// The server id of the team's group conversation, read fresh, for a team the viewer is still in.
+    /// Fails with `L10TeamsDataMessage.offline`, `.notMember`, `.signedOut` or another message; never another chat.
+    func teamConversationID(teamID: Int) async -> CheinLoad<Int>
 }

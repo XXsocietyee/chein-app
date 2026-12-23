@@ -62,26 +62,7 @@ final class L08ClubsLive: L08ClubsData {
     func applyHost(_ application: L08HostApplication) async -> L08HostApplyResult {
         guard let session else { return .notSent(message: nil) }
         guard session.account != nil else { return .signedOut }
-        var draft = ClubGovernanceFormDraft(operation: .hostApply, scope: ClubGovernanceScope())
-        draft.text["leaderName"] = application.leaderName
-        draft.text["phone"] = application.phone
-        draft.text["identity"] = application.identity
-        draft.text["coFounders"] = application.coFounders
-        draft.text["experience"] = application.experience
-        draft.text["maxEventSize"] = application.maxEventSize
-        draft.text["avgEventSize"] = application.avgEventSize
-        // The native page has no credential upload yet; the old screen also sends "" without photos.
-        draft.text["certImages"] = ""
-        for key in ClubHostApplyPort.capabilityKeys {
-            draft.flags[key] = application.capabilities.contains(key)
-        }
-        draft.flags["hasGuideCert"] = application.hasGuideCert
-        let command: ClubGovernanceCommand
-        do {
-            command = try draft.command()
-        } catch {
-            return .notSent(message: nil)
-        }
+        guard let command: ClubGovernanceCommand = Self.hostApplyCommand(application) else { return .notSent(message: nil) }
         let coordinator = session.clubGovernanceCoordinator
         guard coordinator.canDispatch(command) else { return .notSent(message: nil) }
         var dispatched = false
@@ -106,6 +87,31 @@ final class L08ClubsLive: L08ClubsData {
         } catch {
             return dispatched ? .unknown(message: nil) : .notSent(message: nil)
         }
+    }
+
+    func checkHostApply(_ application: L08HostApplication) async -> Bool {
+        guard let session, session.account != nil,
+              let command: ClubGovernanceCommand = Self.hostApplyCommand(application) else { return false }
+        let settlement: ClubGovernanceSettlement = await session.clubGovernanceCoordinator.settleUnconfirmed(command)
+        return settlement != .unknown
+    }
+
+    private static func hostApplyCommand(_ application: L08HostApplication) -> ClubGovernanceCommand? {
+        var draft = ClubGovernanceFormDraft(operation: .hostApply, scope: ClubGovernanceScope())
+        draft.text["leaderName"] = application.leaderName
+        draft.text["phone"] = application.phone
+        draft.text["identity"] = application.identity
+        draft.text["coFounders"] = application.coFounders
+        draft.text["experience"] = application.experience
+        draft.text["maxEventSize"] = application.maxEventSize
+        draft.text["avgEventSize"] = application.avgEventSize
+        // The native page has no credential upload yet; the old screen also sends "" without photos.
+        draft.text["certImages"] = ""
+        for key in ClubHostApplyPort.capabilityKeys {
+            draft.flags[key] = application.capabilities.contains(key)
+        }
+        draft.flags["hasGuideCert"] = application.hasGuideCert
+        return try? draft.command()
     }
 
     // MARK: club-create
@@ -374,7 +380,7 @@ final class L08ClubsLive: L08ClubsData {
                              orienteering: row.category == .orientation,
                              signups: row.signups.flatMap { (value: Double) -> Int? in value.isFinite ? Int(value) : nil },
                              stations: row.stations.flatMap { (value: Double) -> Int? in value.isFinite ? Int(value) : nil },
-                             kilometres: row.mileageKM)
+                             kilometres: row.mileageKM, timeZone: row.timeZone, startAt: row.startAt)
             }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {

@@ -219,7 +219,7 @@ final class WeChatSDKAuthAdapterTests: XCTestCase {
         let state = driver.requests[0].state
         driver.responses[0](.init(state: state, code: "synthetic", errorCode: 0))
         driver.responses[0](.init(state: state, code: "duplicate", errorCode: 0))
-        for _ in 0..<30 { await Task.yield() }
+        await waitUntil("the coordinator to be signed in") { coordinator.phase == .signedIn }
         XCTAssertEqual(service.codes, ["synthetic"]); XCTAssertEqual(service.accountReads, 1)
         XCTAssertEqual(commits, 1); XCTAssertEqual(coordinator.phase, .signedIn)
     }

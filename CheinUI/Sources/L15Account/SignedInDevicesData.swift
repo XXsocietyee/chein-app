@@ -163,7 +163,7 @@ public enum SignedInDevicesModel {
         return CheinCopy(zh: zh, en: en)
     }
 
-    /// This phone's lines for the header and its single VoiceOver label (name, system, signed-in date, 这台手机).
+    /// This phone's lines for the header and its single VoiceOver label (name, system, signed-in date, 本机).
     public static func currentLines(_ device: SignedInDevice, now: Date, calendar: Calendar) -> [CheinCopy] {
         var lines = [device.name.map { CheinCopy(zh: $0, en: $0) } ?? unknownName]
         if let system = device.system { lines.append(CheinCopy(zh: system, en: system)) }
@@ -175,7 +175,7 @@ public enum SignedInDevicesModel {
         return lines
     }
 
-    public static let thisPhone = CheinCopy(zh: "这台手机", en: "This phone")
+    public static let thisPhone = CheinCopy(zh: "本机", en: "This phone")
 
     /// The merged mini-program row's 退出: each session one after the other, stopping at the first failure.
     /// `notFound` counts as signed out (the session is already gone). Returns the ids that ended and, when it

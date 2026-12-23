@@ -97,6 +97,8 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.playToolsSessionStatsLoader) private var sessionStatsLoader
     @Environment(\.playScoreScreenLoader) private var scoreScreenLoader
     @Environment(\.playOrientBoardLoader) private var orientBoardLoader
+    /// QA-410: the run values this page has, handed to each page it pushes (a push does not inherit them).
+    @Environment(\.playPushedRuntime) private var pushedRuntime
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @StateObject private var musicLifetime = PlayBackgroundMusicLifetime()
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
@@ -274,7 +276,7 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .navigationDestination(isPresented: $showBackpack) {
-            backpackDestination.cyPushedChrome(domain: screenDomain)
+            backpackDestination.playPushedRuntime(pushedRuntime).cyPushedChrome(domain: screenDomain)
         }
         .navigationDestination(isPresented: $showRouteMap) {
             PlayRouteMapView(
@@ -804,6 +806,7 @@ struct PlayThemeMusicKey: Equatable {
                                         advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                                         makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
                                         castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
+                                        .playPushedRuntime(pushedRuntime)
                                 } label: {
                                     if let title = chapter.name { Label { Text(verbatim: title) } icon: { Image(systemName: "book") } }
                                     else { Label("chapterStory.title", systemImage: "book") }
@@ -881,17 +884,18 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityIdentifier("journeyReport.entry")
                     }
                     if let themeRecordsModel, themeRecordsModel.isAvailable {
-                        NavigationLink("playx.themeRecords.title") { PlayThemeRecordsView(model: themeRecordsModel, title: model.snapshot?.result.topicName) }
+                        NavigationLink("playx.themeRecords.title") { PlayThemeRecordsView(model: themeRecordsModel, title: model.snapshot?.result.topicName).playPushedRuntime(pushedRuntime) }
                             .accessibilityIdentifier("playx.themeRecords.open")
                     }
                     if let backpackModel {
                         NavigationLink("playx.backpack.title") {
                             PlayThemeBackpackView(model: backpackModel, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL))
+                                .playPushedRuntime(pushedRuntime)
                         }
                             .accessibilityIdentifier("playx.backpack.open")
                     }
                     if let teamBackpackModel {
-                        NavigationLink("play.teamBackpack.title") { PlayTeamBackpackView(model: teamBackpackModel) }
+                        NavigationLink("play.teamBackpack.title") { PlayTeamBackpackView(model: teamBackpackModel).playPushedRuntime(pushedRuntime) }
                             .accessibilityIdentifier("play.teamBackpack.open")
                     }
                 }
@@ -1457,7 +1461,7 @@ struct PlayThemeMusicKey: Equatable {
     private var readerHUDContext: PlayReaderHUDContext {
         var backpackPage: (() -> AnyView)?
         if backpackModel != nil || teamBackpackModel != nil {
-            backpackPage = { AnyView(backpackDestination.cyPushedChrome(domain: screenDomain)) }
+            backpackPage = { AnyView(backpackDestination.playPushedRuntime(pushedRuntime).cyPushedChrome(domain: screenDomain)) }
         }
         return PlayReaderHUDContext(
             backpack: backpackModel,
@@ -1661,6 +1665,7 @@ struct PlayThemeMusicKey: Equatable {
                     // Present the punch sheet after the pop settles; a sheet raised mid-pop is dropped.
                     Task { @MainActor in try? await Task.sleep(for: .milliseconds(450)); cityPunchNode = CityOrientationPunchTarget(id: id) }
                 })
+                .playPushedRuntime(pushedRuntime)
         } else {
             ContentUnavailableView("play.nr2.reader.locked", systemImage: "lock",
                                    description: Text("play.nr2.reader.locked.detail"))
@@ -1676,7 +1681,7 @@ struct PlayThemeMusicKey: Equatable {
                     return AnyView(ChapterStoryView(chapterID: chapterID, nodeID: node.id, model: model,
                         mediaScope: mediaScope, makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts,
                         castModel: castModel,
-                        nodeDestination: { AnyView(freeStoreDestination($0)) }))
+                        nodeDestination: { AnyView(freeStoreDestination($0)) }).playPushedRuntime(pushedRuntime))
                 }, storeDayModel: storeDayModel,
                 arrivalLocation: RuntimeNativeLocationProvider(enabled: true))
         } else { Text("playMode.unavailable") }
@@ -1706,6 +1711,7 @@ struct PlayThemeMusicKey: Equatable {
             preference: preferenceModel.flatMap { $0(id) }, journey: journeyModel.flatMap { $0(id) }, narrative: narrativeModel?(.questions(nodeID: id)), shopNPC: shopNPCModel?(id),
             mediaScope: mediaScope, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
             makeTeamPool: teamPoolModel, openNode: { selectedNode = $0 }, opensHelp: opensHelp, openClues: openClues)
+            .playPushedRuntime(pushedRuntime)
         } else { Text("playMode.unavailable") }
     }
     /// MP utils/chapter-flip-data.js:76-88 `buildFinale`: 全部完成, the topic (or 主题通关), and 站 / 用时 / 解谜分 that the run
@@ -1855,6 +1861,12 @@ struct PlayThemeMusicKey: Equatable {
     }
 }
 
+/// QA-097: restart key for the recorded special-game read: the session play/nodes named and the game object's lifetime.
+private struct RecordedAdvancedRestoreKey: Equatable {
+    let sessionID: Int?
+    let lifetimeID: String?
+}
+
 @MainActor private struct PlayExperienceNodeView: View {
     private var journeyNodeNames: [Int: String] {
         Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.playerName.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
@@ -1889,8 +1901,13 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     @State private var answer = ""
+    /// QA-381: the answer field's focus; the page scrolls 提交 above the keyboard and closes it for the confirmation.
+    @FocusState private var answerFocused: Bool
+    private static let answerSubmitRowID = "playx.answer.submitRow"
     /// cloud-1205 reward-moments: the app celebration queue (nil in fixtures); an arrive / scan check-in presses its stamp there.
     @Environment(\.cyCelebrationCenter) private var celebrations
+    /// QA-410: the run values of this stop page, handed to the 特殊玩法 page it pushes.
+    @Environment(\.playPushedRuntime) private var pushedRuntime
     @State private var review: PlayCompletionReview?
     @State private var showReview = false
     @State private var showHint = false
@@ -2011,14 +2028,64 @@ struct PlayThemeMusicKey: Equatable {
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
-            .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
+            // QA-097: on return, show what the server recorded for this stop's special game. A read only, never start.
+            // The id has both parts: a new route read makes a new game object for the same session, and that
+            // object must read again. `canRestoreRecorded` stops a second read on an object that already has a state.
+            .task(id: RecordedAdvancedRestoreKey(sessionID: node?.recordedAdvancedSessionID, lifetimeID: advanced?.readLifetimeID)) {
+                await restoreRecordedAdvanced()
+            }
+            .onDisappear { journey?.roleContent.close(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
+            // QA-093: this stop page hosts its own camera / library sheets (it is often pushed, so the play page's
+            // environment never reaches it). 特殊玩法 pushed from here shares `device`; leaving keeps its capture.
+            .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost, onLeave: { device?.cancel() }))
     }
 
 
+    /// QA-097: reads the session play/nodes named for this stop (no request when NOT_STARTED or not told).
+    /// COMPLETED with the base task ready opens the plain question, as 继续 does today. A failed read changes nothing.
+    private func restoreRecordedAdvanced() async {
+        guard let advanced, let node, node.hasAdvancedPrerequisite else { return }
+        guard let sessionID = node.recordedAdvancedSessionID else { return }
+        let told = node.advancedGameState
+        let restored = await advanced.restoreRecorded(sessionID: sessionID)
+        guard PlayAdvancedRecordedRestore.opensBaseTask(told: told, restored: restored) else { return }
+        guard let restored else { return }
+        // The context is read after the read, and used only while this game object's read lifetime is still the
+        // current one. A route read during the state read retires the lifetime: the coordinator then refuses the
+        // state itself, and the new object reruns this task. `acceptAdvanced` still checks run, activity and stop.
+        guard advanced.hasCurrentReadLifetime else { return }
+        let context = model.interactionContext
+        try? model.acceptAdvanced(restored, context: context)
+    }
+
     @ViewBuilder
     private func nodeList(context: PlayInteractionContext?) -> some View {
+        ScrollViewReader { proxy in
+            nodeListRows(context: context)
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: answerFocused) { _, focused in
+                    guard focused else { return }
+                    scrollToSubmit(proxy)
+                }
+        }
+    }
+
+    /// QA-381: keep 提交 visible while typing. The wait lets the keyboard's inset land first.
+    private func scrollToSubmit(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard answerFocused else { return }
+            withAnimation { proxy.scrollTo(Self.answerSubmitRowID, anchor: .bottom) }
+        }
+    }
+
+    @ViewBuilder
+    private func nodeListRows(context: PlayInteractionContext?) -> some View {
         List {
-            PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)
+            // QA-095: the result card only when there is something to report; an open stop starts with its story.
+            if showsOutcomeCard {
+                PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)
+            }
             // mp-journey r3 (MP p03 `gp2__right`, P-11): after this screen's own accepted answer, the author's
             // feedback (or 对了) and the stop's 碎片, read before moving on.
             if justSubmitted, nodeDone, let node {
@@ -2074,10 +2141,13 @@ struct PlayThemeMusicKey: Equatable {
             }
             if let node {
                 nodeSections(node: node, context: context)
-            } else {
+            } else if PlayTaskOutcomePresentation.showsNodeUnavailable(state: outcomeState, hasNode: false) {
+                // Only after a finished read; during a reload the result card above says 正在核对当前进度.
                 Text("playx.node.unavailable")
             }
         }
+        // QA-095: the open stop has no 刷新 card, so pull to refresh reads again (same condition as the other lists).
+        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
     }
 
     private func nodeWithConfirms(context: PlayInteractionContext?) -> some View {
@@ -2098,6 +2168,8 @@ struct PlayThemeMusicKey: Equatable {
                 }
             ))
             .onChange(of: showReview) { _, visible in
+                // QA-381: the keyboard closes when the confirmation opens.
+                if visible { answerFocused = false }
                 // A popover's outside-tap dismissal has no visible Cancel button.
                 if !visible, review != nil { model.cancelReview(); review = nil }
             }
@@ -2284,9 +2356,14 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityIdentifier("playx.answer.option." + key)
                     }
                 } else {
-                    // MP index.wxml:1290.
-                    TextField("playx.answer.placeholder.find", text: $answer, axis: .vertical)
+                    // MP index.wxml:1290. QA-381: one line; return sends through the same path as 提交.
+                    TextField("playx.answer.placeholder.find", text: $answer)
                         .foregroundStyle(palette.textPrimary)
+                        .focused($answerFocused)
+                        .submitLabel(.send)
+                        .autocorrectionDisabled(true)
+                        .textInputAutocapitalization(.never)
+                        .onSubmit { submitFromKeyboard(context: context) }
                         .accessibilityIdentifier("playx.answer.field")
                 }
                 // r17 #9: the cost is written before answering, exactly as the server sends it (「答对 +100 · 答错 −15」).
@@ -2309,9 +2386,8 @@ struct PlayThemeMusicKey: Equatable {
                 // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
                 if answerPhase == .idle, cooldown.active { PlayKitCooldownNotice(clock: cooldown.clock) }
                 // r17 #9: the server cooldown (2/5/10 s) and PICK tries also keep the submit disabled; both are server facts.
-                let exhausted = cost?.triesExhausted == true
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    let wait = model.answerCooldowns[nodeID].map { max(0, Int(ceil($0.timeIntervalSince(timeline.date)))) } ?? 0
+                    let wait = answerWait(at: timeline.date)
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
                         if wait > 0 {
                             Text("playx.answer.cooldown \(wait)").font(CYTypography.meta).foregroundStyle(palette.textSecondary)
@@ -2322,13 +2398,13 @@ struct PlayThemeMusicKey: Equatable {
                         let submitTitle: LocalizedStringKey = cooldown.active ? "playkit.cooldown.retryIn \(cooldown.left)" : "playx.submit"
                         CYResultButton(submitTitle, loading: "playx.phase.submitting", done: "playx.completed",
                                        systemImage: "checkmark.circle.fill", phase: answerPhase) {
-                            rejectionText = nil
-                            prepare(.answer(answer), context: context)
+                            submitAnswer(context: context)
                         }
                         .identifier("playx.answer.review")
-                        .disabled(answerPhase == .idle && (cooldown.active || wait > 0 || exhausted || !model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                        .disabled(answerSubmitDisabled(wait: wait))
                     }
                 }
+                .id(Self.answerSubmitRowID)
             }
         }
     }
@@ -2406,6 +2482,7 @@ struct PlayThemeMusicKey: Equatable {
                         try? model.acceptAdvanced(state, context: advancedContext)
                     }
                 }
+                .playPushedRuntime(pushedRuntime)
             }
         }
         let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
@@ -2550,6 +2627,8 @@ struct PlayThemeMusicKey: Equatable {
                 PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
             }
             if let snapshot = model.snapshot {
+                // QA-095: state text only. The stop's one submit button is 提交 in the answer section; the result
+                // card above carries refresh. Its callbacks are never shown here, so they do nothing.
                 CYTaskStatusCard(
                     title: node.playerName ?? "#\(node.id)",
                     state: PlayTaskStatusCardMapper.state(
@@ -2558,14 +2637,10 @@ struct PlayThemeMusicKey: Equatable {
                         model: model,
                         locale: locale,
                         ctaTitle: appLocalized("playx.review", locale: locale),
-                        onOpen: {
-                            // An empty or refused answer surfaces its reason through prepare.
-                            if PlayNodeTask.resolve(mode: snapshot.result.mode, node: node) == .answer {
-                                prepare(.answer(answer), context: context)
-                            }
-                        },
-                        onRefresh: { Task { await model.load() } }
-                    )
+                        onOpen: {},
+                        onRefresh: {}
+                    ),
+                    showsActions: false
                 )
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
@@ -2646,6 +2721,39 @@ struct PlayThemeMusicKey: Equatable {
     private var outcomeState: PlayTaskOutcomePresentation.State {
         PlayTaskOutcomePresentation(snapshot: model.snapshot, nodeID: nodeID, phase: model.phase.rawValue,
                                     isCurrentRead: model.hasCurrentMediaSnapshot, unresolved: model.unresolved).state
+    }
+    /// QA-095: see `PlayTaskOutcomePresentation.showsCard`.
+    private var showsOutcomeCard: Bool {
+        let recovery = model.submitRecovery.map { $0.nodeID == nodeID } ?? false
+        // An unsynced run keeps the card, whose refresh replaces the status card's 立即同步 here.
+        let unsynced = model.remoteRunSaveFailed || model.routeNotice == .unsynced
+        return PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,
+                                                     hasIssue: model.issue != nil || unsynced, hasRecovery: recovery,
+                                                     recordedDone: nodeDone, hasNode: node != nil)
+    }
+    /// Seconds left on the server's answer cooldown for this stop.
+    private func answerWait(at date: Date) -> Int {
+        guard let until = model.answerCooldowns[nodeID] else { return 0 }
+        return max(0, Int(ceil(until.timeIntervalSince(date))))
+    }
+    /// The answer's 提交 is disabled: cooldown, tries used up, no write, a blocker, or an empty answer.
+    private func answerSubmitDisabled(wait: Int) -> Bool {
+        guard answerPhase == .idle else { return false }
+        if cooldown.active || wait > 0 { return true }
+        if model.answerCost(nodeID: nodeID)?.triesExhausted == true { return true }
+        if !model.canWrite { return true }
+        if let blocker = model.reviewRefusal(nodeID: nodeID), blocker != .busy { return true }
+        return answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    /// 提交: the one way an answer goes to the confirmation (`prepare`), never straight to the server.
+    private func submitAnswer(context: PlayInteractionContext?) {
+        rejectionText = nil
+        prepare(.answer(answer), context: context)
+    }
+    /// QA-381: return on the keyboard does what 提交 does, only while 提交 itself is enabled.
+    private func submitFromKeyboard(context: PlayInteractionContext?) {
+        guard answerPhase == .idle, !answerSubmitDisabled(wait: answerWait(at: Date())) else { return }
+        submitAnswer(context: context)
     }
     private func stateRow(_ key: String, done: Bool) -> some View { Label(LocalizedStringKey(key), systemImage: done ? "checkmark.circle.fill" : "circle") }
     private func prepare(_ evidence: PlayCompletionEvidence, context: PlayInteractionContext?) {
@@ -3438,14 +3546,16 @@ struct PlayLeadGatherAvatars: View {
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                     spatialApproval: session.playKitSpatialApproval,
                     makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) })
+                // QA-410: the stop's 检定 reads the same play-scope binding as `SessionPlayRuntimeView` (nil until the topic is known).
+                .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
             }
         }
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
-        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))
-        .onDisappear { session.playNativeDeviceProvider.cancel() }
+        // QA-093: a page pushed over this station (特殊玩法) hosts its own sheets; covering this page must not cancel them.
+        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))
     }
 }
 

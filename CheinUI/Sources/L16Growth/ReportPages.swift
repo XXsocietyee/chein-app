@@ -39,7 +39,7 @@ struct L16HeadedSheet<Content: View>: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, CheinSpace.side)
-            ScrollView {
+            L16SheetScroll(fits: true) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
                 }
@@ -49,6 +49,7 @@ struct L16HeadedSheet<Content: View>: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .l16FitsContent(true)
     }
 }
 
@@ -801,14 +802,17 @@ fileprivate struct L16RepSheet<Content: View>: View {
     let close: () -> Void
     let ok: (() -> Void)?
     let okHaptic: CheinHaptic
+    /// A short step: as tall as its content (`l16FitsContent`).
+    let fits: Bool
     let content: () -> Content
     @State private var okTaps = 0
 
-    init(title: CheinCopy, close: @escaping () -> Void, ok: (() -> Void)? = nil, okHaptic: CheinHaptic = .medium, @ViewBuilder content: @escaping () -> Content) {
+    init(title: CheinCopy, close: @escaping () -> Void, ok: (() -> Void)? = nil, okHaptic: CheinHaptic = .medium, fits: Bool = false, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.close = close
         self.ok = ok
         self.okHaptic = okHaptic
+        self.fits = fits
         self.content = content
     }
 
@@ -842,7 +846,7 @@ fileprivate struct L16RepSheet<Content: View>: View {
                 }
             }
             .padding(.top, CheinSpace.side)
-            ScrollView {
+            L16SheetScroll(fits: fits) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
                 }
@@ -852,6 +856,7 @@ fileprivate struct L16RepSheet<Content: View>: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .l16FitsContent(fits)
     }
 }
 
@@ -1306,7 +1311,7 @@ struct ReportPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
         .padding(.bottom, CheinSpace.sectionTop)
-        .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
+        .cheinBottomFade(overlapping: CheinSpace.side + CheinRadius.xs / 4, overlaysContent: true)
     }
 }
 
@@ -1679,7 +1684,7 @@ struct ReportDetailPage: View {
                     .padding(.top, CheinRadius.xs / 2)
             }
         case .confirm:
-            L16RepSheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission"), close: closeTop, ok: submitAppeal) {
+            L16RepSheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission"), close: closeTop, ok: submitAppeal, fits: true) {
                 Text(CheinCopy(zh: "提交后举报会进入「申诉中」，申诉说明提交后不能修改。", en: "After submitting, the report moves to \"Appeal in progress.\" Appeal notes can't be edited once submitted.").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -1707,19 +1712,19 @@ struct ReportDetailPage: View {
                 }
             }
         case .busy:
-            L16RepSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), close: closeTop) {
+            L16RepSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), close: closeTop, fits: true) {
                 L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…")) {
                     L16RepPill(CheinCopy(zh: "提交中", en: "Submitting").text(lang), enabled: false) {}
                 }
             }
         case .ok:
-            L16RepSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), close: closeTop, ok: acknowledgeAppeal, okHaptic: .light) {
+            L16RepSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), close: closeTop, ok: acknowledgeAppeal, okHaptic: .light, fits: true) {
                 L16RepResult(kind: .ok, title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress.")) {
                     L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: acknowledgeAppeal)
                 }
             }
         case .fail:
-            L16RepSheet(title: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted"), close: closeTop) {
+            L16RepSheet(title: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted"), close: closeTop, fits: true) {
                 Text(CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later").text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -1727,8 +1732,8 @@ struct ReportDetailPage: View {
                 L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: closeTop)
             }
         case .unknown:
-            L16RepSheet(title: CheinCopy(zh: "还没确认申诉是否提交", en: "Not sure the appeal went through"), close: closeTop) {
-                Text(CheinCopy(zh: "网络异常，暂时没读到申诉记录。再试一次不会重复提交。", en: "Network error. The appeal record isn't available yet. Trying again won't submit a duplicate.").text(lang))
+            L16RepSheet(title: CheinCopy(zh: "还没确认申诉是否提交", en: "Not sure the appeal went through"), close: closeTop, fits: true) {
+                Text(CheinCopy(zh: "网络异常，申诉记录加载失败。重试不会重复提交。", en: "Network error. Couldn't load the appeal record. Retrying won't submit a duplicate.").text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)

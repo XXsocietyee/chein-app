@@ -33,22 +33,31 @@ public enum ProjectEditWriteOutcome: Equatable {
     var supportsRequestReadback: Bool { get }
     var supportsRequestRetry: Bool { get }
     var supportsPostProcessingResume: Bool { get }
+    /// The service can send an unknown original create again with the same `requestId` (the server answers it once).
+    var supportsOriginalRequestReplay: Bool { get }
     func preflight(topicID: Int?, session: ProjectEditSession) async throws -> ProjectEditPreflight
     func submit(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome
     func terminalReceipt(operation: ProjectEditPending, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome?
     func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome
     func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome
+    /// The exact stored original create again (only one with its own `requestId`).
+    func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome
+    /// The server's own text (`msg`) for a write it refused, when it sent one.
+    func rejectionMessage(operationID: UUID) -> String?
     func terminalReceipt(operationID: UUID, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome?
 }
 public extension ProjectEditServing {
     var supportsRequestReadback: Bool { false }
     var supportsRequestRetry: Bool { false }
     var supportsPostProcessingResume: Bool { false }
+    var supportsOriginalRequestReplay: Bool { false }
     func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { .unknown }
     func terminalReceipt(operation: ProjectEditPending, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome? {
         try await terminalReceipt(operationID: operation.operationID, session: session)
     }
     func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { .unknown }
+    func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { .unknown }
+    func rejectionMessage(operationID: UUID) -> String? { nil }
 }
 /// Default composition remains disabled. The separate HTTP adapter requires independently
 /// scoped approval and a durable local lock; it never invents a reconciliation endpoint.

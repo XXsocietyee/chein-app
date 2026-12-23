@@ -11,8 +11,18 @@ import Foundation
 // registered provider the page keeps `L08ClubsData.clubEvents`.
 //
 // Missing or null always means: do not show it. No cover → the plain grey digits, never a stock picture.
-// `attended == false` shows nothing (no reproach). The dates are the event's wall-clock text: they are read and shown
-// in one zone per event — `timeZone` when the server sends it, else Asia/Shanghai — never in the phone's zone.
+// `attended == false` shows nothing (no reproach).
+//
+// Times (server answer on #898, 12-23), the one rule for the calendar:
+// 1. The moment: `startAt` / `endAt` (UTC, ISO 8601) when they are sent, else `startDate` / `endDate` read as China
+//    time (GMT+8, `ClubDatesRules.legacyZone`), for clubs abroad too. The text is never read in the event's own zone.
+// 2. The zone it is shown in: the event's `timezone` (or the present `timeZone`) when it is a valid IANA name, else
+//    the phone's zone. No zone name is shown. A series the server set up has "Asia/Shanghai" stored: shown as sent.
+// 3. An event stands under the month and day of its start in that zone, never under the server's `month` / `date`
+//    (China days). The page reads one month more on each side and keeps each `activityID` once (`shown`).
+// 4. The event page, the check-in page and the .ics use the same moment and the same zone: `L08MeetLive.event` takes
+//    `startAt` and the event's `timezone` / `timeZone` the same way (`L08MeetEvent.zone`, nil: the phone's zone), and
+//    `L08MeetDate` formats in that zone. The text is read as China time everywhere; the .ics stays UTC.
 
 /// The calendar month read. The app registers it with `CheinData.register(ClubDatesSessionsData.self, …)`.
 @MainActor
@@ -54,22 +64,26 @@ struct ClubDatesSession: Equatable {
     /// "GOING" or nil.
     var myReply: String?
     var attended: Bool?
-    /// IANA name such as "Asia/Shanghai".
+    /// IANA name such as "Asia/Shanghai" (`timezone`, or the present `timeZone`). The zone the event is shown in.
     var timeZone: String?
+    /// The moment in UTC ("2026-12-20T11:30:00Z"), sent by a newer server. Wins over `startDate` / `endDate`.
+    var startAt: String? = nil
+    var endAt: String? = nil
+    /// The session's topic, when it has one (`topicId`, optional on the server's row). Never an activity id.
+    var topicID: Int? = nil
 }
 
 enum ClubDatesSessions {
-    /// The row as a calendar item, or nil when its start cannot be read.
-    static func item(_ row: ClubDatesSession, now: Date) -> ClubDatesItem? {
-        let named = clean(row.timeZone).flatMap(TimeZone.init(identifier:))
-        let zone = named ?? ClubDatesRules.legacyZone
-        guard let start = parse(row.startDate, zone: zone) else { return nil }
-        let end = row.endDate.flatMap { parse($0, zone: zone) }
+    /// The row as a calendar item, or nil when its start cannot be read. `phone`: the phone's zone (tests pass one).
+    static func item(_ row: ClubDatesSession, now: Date, phone: TimeZone = .current) -> ClubDatesItem? {
+        let zone = CheinZone.place(row.timeZone, phone: phone)
+        guard let start = moment(utc: row.startAt, china: row.startDate) else { return nil }
+        let end = moment(utc: row.endAt, china: row.endDate)
         let ended = (end ?? start.addingTimeInterval(2 * 3600)) < now
         let title = clean(row.name) ?? ""
         let place = clean(row.placeName) ?? ""
         let event = L08MeetEvent(
-            id: String(row.activityID), title: CheinCopy(zh: title, en: title), cover: clean(row.coverURL).flatMap(webURL) ?? "",
+            id: String(row.activityID), activityID: String(row.activityID), topicID: row.topicID.map(String.init), title: CheinCopy(zh: title, en: title), cover: clean(row.coverURL).flatMap(webURL) ?? "",
             month: ClubDatesRules.string(start, "MM", .zh, zone: zone), day: ClubDatesRules.string(start, "dd", .zh, zone: zone),
             dateLine: CheinCopy(zh: "", en: ""), timeLine: CheinCopy(zh: "", en: ""), rowLine: CheinCopy(zh: place, en: place),
             place: CheinCopy(zh: place, en: place), address: CheinCopy(zh: "", en: ""),
@@ -77,7 +91,37 @@ enum ClubDatesSessions {
             topicState: ended ? "club-ended" : "club-session"
         )
         return ClubDatesItem(event: event, cancelled: row.state == .cancelled, attended: ended ? row.attended : nil,
-                             timeZone: named, unpublished: row.state == .unpublished)
+                             timeZone: zone, unpublished: row.state == .unpublished)
+    }
+
+    /// Rule 1: the UTC moment when the server sends one, else the text read as China time. Never the event's zone.
+    static func moment(utc: String?, china: String?) -> Date? {
+        if let text = clean(utc) {
+            let iso = ISO8601DateFormatter()
+            if let date = iso.date(from: text) { return date }
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = iso.date(from: text) { return date }
+        }
+        return clean(china).flatMap { parse($0, zone: ClubDatesRules.legacyZone) }
+    }
+
+    /// Rule 3: the events to show. Every read month in order, each `activityID` once, and an event only when its start
+    /// falls in one of the shown months in the zone it is shown in. Events without a start stay (时间待定).
+    static func shown(_ months: [String: [ClubDatesItem]], order: [String], shownMonths: [String]) -> [ClubDatesItem] {
+        let shownSet = Set(shownMonths)
+        var seen = Set<String>()
+        var out: [ClubDatesItem] = []
+        for key in order {
+            for item in months[key] ?? [] {
+                guard seen.insert(item.id).inserted else { continue }
+                if let start = item.event.start {
+                    guard let month = monthKey(start, calendar: ClubDatesRules.calendar(item.zone)),
+                          shownSet.contains(month) else { continue }
+                }
+                out.append(item)
+            }
+        }
+        return out
     }
 
     /// The rows of one month's `data` object. Nil when the response is not for this club and month or a required
@@ -95,7 +139,10 @@ enum ClubDatesSessions {
             out.append(ClubDatesSession(
                 activityID: id, name: row["name"] as? String, startDate: start, endDate: row["endDate"] as? String,
                 state: state, coverURL: row["coverUrl"] as? String, placeName: row["placeName"] as? String,
-                myReply: row["myReply"] as? String, attended: row["attended"] as? Bool, timeZone: row["timeZone"] as? String
+                myReply: row["myReply"] as? String, attended: row["attended"] as? Bool,
+                timeZone: (row["timezone"] as? String) ?? (row["timeZone"] as? String),
+                startAt: row["startAt"] as? String, endAt: row["endAt"] as? String,
+                topicID: int(row["topicId"]).flatMap { $0 > 0 ? $0 : nil }
             ))
         }
         return out
@@ -124,6 +171,15 @@ enum ClubDatesSessions {
     /// The months the page asks for: two back, this one and three ahead ("yyyy-MM", Gregorian, in the phone's zone).
     static func months(around now: Date, calendar: Calendar = phoneCalendar) -> [String] {
         (-2...3).compactMap { offset in
+            guard let date = calendar.date(byAdding: .month, value: offset, to: now) else { return nil }
+            return monthKey(date, calendar: calendar)
+        }
+    }
+
+    /// The months the page reads: the shown range and one more on each side. The server's months are China months,
+    /// so an evening at the end of a month in the US arrives with the next month (rule 3).
+    static func readMonths(around now: Date, calendar: Calendar = phoneCalendar) -> [String] {
+        (-3...4).compactMap { offset in
             guard let date = calendar.date(byAdding: .month, value: offset, to: now) else { return nil }
             return monthKey(date, calendar: calendar)
         }

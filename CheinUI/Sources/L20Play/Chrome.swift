@@ -378,10 +378,6 @@ struct PButton: View {
         self.action = action
     }
 
-    /// QA-327: CheinButton draws a disabled button at full strength, so PButton and GateButton dim it here
-    /// (the same strength as FidEBusyButton). The reason below stays at full strength so it can be read.
-    static let disabledOpacity = 0.45
-
     @ViewBuilder var body: some View {
         VStack(spacing: CheinRadius.xs / 2) {
             CheinButton(
@@ -391,7 +387,6 @@ struct PButton: View {
                 haptic: haptic,
                 action: action
             )
-            .opacity(enabled ? 1 : PButton.disabledOpacity)
             if !enabled, let reason, !reason.isEmpty {
                 Txt(reason, style: .footnote, role: .secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -418,7 +413,6 @@ struct GateButton: View {
                     haptic: haptic,
                     action: action
                 )
-                .opacity(ready ? 1 : PButton.disabledOpacity)
                 .accessibilityHint(Text(ready ? "" : L20Copy.s(missing).text(lang)))
                 if !ready {
                     Color.clear
@@ -1506,6 +1500,20 @@ struct L20Router: View {
         default:
             CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
                 .environment(\.cheinLocalBack, codeBack.map { back in { @MainActor @Sendable in back() } })
+                // QA-349: another lane's page shown in place (登录 from a play page) pops one play page, not the whole lane;
+                // the system swipe is off here, so it draws its own back (`cheinPushedPage` false).
+                .environment(\.cheinInPlacePage, inPlaceBack.map { CheinInPlacePage(id: session.pageID, back: $0) })
+                .environment(\.cheinPushedPage, inPlaceBack == nil ? pushed : false)
+        }
+    }
+
+    @Environment(\.cheinPushedPage) private var pushed
+
+    private var inPlaceBack: (@MainActor @Sendable () -> Void)? {
+        guard session.canGoBack else { return nil }
+        return { [weak session] in
+            guard session?.canGoBack == true else { return }
+            session?.back()
         }
     }
 }

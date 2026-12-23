@@ -27,8 +27,9 @@ struct L13CouponWalletView: View {
     }
 
     /// Live: read the owner's coupons and show the page's loading / empty / error / signed-out state from them.
+    /// Live data reads them in every state (the picture states seed samples only).
     private func reloadLive() async {
-        guard state == "normal", let data = session.data else { return }
+        guard let data = session.data else { return }
         live = "loading"
         live = await session.l13LoadCoupons(data)
     }
@@ -173,17 +174,20 @@ struct L13CouponDetailView: View {
         _land = State(initialValue: state == "landscape")
     }
 
-    // Live coupons not read yet fall back to a sample only behind the loading state (never shown).
-    private var coupon: L13Coupon { session.coupon(ref ?? session.couponID) ?? L13Fixtures.coupon(ref ?? session.couponID) }
+    /// This coupon. QA-384: live only the pushed one once it is read, else nil (never a sample or another coupon);
+    /// samples keep their fallback for the review pictures.
+    private var coupon: L13Coupon? { session.coupon(ref ?? session.couponID) }
 
     /// Live: read this coupon of the owner and open in its state (used / expired / void / not started / not mine).
+    /// Live data reads it in every state the wallet opens it in; the server's state wins.
     private func reloadLive() async {
-        guard state == "normal", let data = session.data else { return }
+        guard let data = session.data else { return }
         guard let id = ref, !id.isEmpty else {
             live = "missing-param"
             return
         }
-        live = "loading"
+        // A coupon the wallet opened as used / expired / … keeps that page while the read runs, then the server's.
+        if state == "normal" || coupon == nil { live = "loading" }
         live = await session.l13LoadCoupon(data, id: id)
         // Only a usable coupon of the owner asks for a code (used / expired / void / not-mine stay results).
         guard live == "normal" else { return }
@@ -283,19 +287,8 @@ struct L13CouponDetailView: View {
                 }
             case "loading":
                 // `coupon-detail` loading: the coupon ticket with a pulsing code well and 生成中…. A live coupon not
-                // read yet has nothing honest to draw, so it keeps the plain card-shaped block.
-                if session.data == nil || session.coupon(ref ?? session.couponID) != nil {
-                    present
-                } else {
-                    L13Bone(radius: 22)
-                        .frame(maxWidth: L13PresentMetrics.cardWidth)
-                        .frame(height: L13PresentMetrics.couponLoadHeight)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .padding(.top, CheinSpace.side)
-                        .padding(.horizontal, CheinSpace.side)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(L13StateCopy.loading.text(lang)))
-                }
+                // read yet has nothing honest to draw, so it keeps the plain card-shaped block (`absent`).
+                present
             case "used":
                 ended(
                     ring: "checkmark",
@@ -355,13 +348,34 @@ struct L13CouponDetailView: View {
     private var notYetLine: CheinCopy {
         if session.data == nil { return L13Copy.notYetDetail }
         if let day = code.startsAt { return L13LiveCopy.couponFrom(day) }
-        return coupon.date
+        return coupon?.date ?? L13Copy.notYetDetail
     }
 
-    private var usedLine: CheinCopy {
+    /// 核销时间 · 商家. Live without a redeemed time only the shop (the sample time is the samples' only).
+    private var usedLine: CheinCopy? {
+        guard let coupon else { return nil }
         let liveUsed: CheinCopy? = code.usedAt.map { L13LiveCopy.couponUsedAt($0) }
-        let used = liveUsed ?? coupon.used ?? L13Copy.usedOnDec11
+        guard let used = liveUsed ?? coupon.used ?? (session.data == nil ? L13Copy.usedOnDec11 : nil) else { return coupon.merchant }
         return CheinCopy(zh: "\(used.zh) · \(coupon.merchant.zh)", en: "\(used.en) · \(coupon.merchant.en)")
+    }
+
+    /// Live, no coupon to draw: the card-shaped block while it is read, or the failed read with 重试.
+    @ViewBuilder
+    private var absent: some View {
+        if live == "error" {
+            L13BusyStatus(title: L13Copy.couponError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain, waits: false) {
+                retry()
+            }
+        } else {
+            L13Bone(radius: 22)
+                .frame(maxWidth: L13PresentMetrics.cardWidth)
+                .frame(height: L13PresentMetrics.couponLoadHeight)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L13StateCopy.loading.text(lang)))
+        }
     }
 
     private var endedTitle: Bool { live == "used" || live == "expired" || live == "unavailable" }
@@ -369,7 +383,16 @@ struct L13CouponDetailView: View {
     /// `.tb2-td` (zzz-r2-1219f.js coupon-detail): the `c7.ticket` — kicker merchant, title, terms, 有效期, dashed
     /// perforation with notches, the 208 pt code with 出示给店员扫码 — then the countdown with its bar and the tinted
     /// 刷新, then the shop row (opens the map menu).
+    @ViewBuilder
     private var present: some View {
+        if let coupon {
+            presentCard(coupon)
+        } else {
+            absent
+        }
+    }
+
+    private func presentCard(_ coupon: L13Coupon) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 if live == "poll-error" {
@@ -385,7 +408,7 @@ struct L13CouponDetailView: View {
                 }
                 // Large text stays upright so a rotated card cannot clip the controls.
                 let rotateCard = land && typeSize <= .large
-                couponTicket
+                couponTicket(coupon)
                     .rotationEffect(.degrees(rotateCard ? 90 : 0))
                     .scaleEffect(rotateCard ? 0.8 : 1)
                     .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
@@ -430,7 +453,7 @@ struct L13CouponDetailView: View {
     }
 
     /// `有效期至 12月31日` → `12月31日` for the 有效期 fact; nil when the date line is not a validity line.
-    private var validUntil: String? {
+    private func validUntil(_ coupon: L13Coupon) -> String? {
         let zh = coupon.date.zh
         guard let mark = zh.range(of: "有效期至") else { return nil }
         let zhValue = zh[mark.upperBound...].trimmingCharacters(in: .whitespaces)
@@ -441,8 +464,9 @@ struct L13CouponDetailView: View {
         return zhValue
     }
 
-    private var couponTicket: some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func couponTicket(_ coupon: L13Coupon) -> some View {
+        let until: String? = validUntil(coupon)
+        return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(coupon.merchant.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -457,10 +481,10 @@ struct L13CouponDetailView: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
-                if validUntil != nil || coupon.number != nil {
+                if until != nil || coupon.number != nil {
                     // 有效期 · 券号 side by side, as the ticket's 票种 · 有效期.
                     HStack(alignment: .top, spacing: 12) {
-                        if let validUntil { couponFact(L13ParityCopy.validUntil, validUntil) }
+                        if let until { couponFact(L13ParityCopy.validUntil, until) }
                         if let number = coupon.number { couponFact(L13ParityCopy.couponNumber, number) }
                     }
                     .padding(.top, CheinRadius.s)
@@ -560,7 +584,7 @@ struct L13CouponDetailView: View {
                 liveCode
             } else {
                 Button(action: refresh) {
-                    L13QRCode(seed: coupon.id + "\(seed)", couponMark: true)
+                    L13QRCode(seed: (coupon?.id ?? "") + "\(seed)", couponMark: true)
                         .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
                         .overlay { L13ScanBand() }
                         .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
@@ -681,7 +705,25 @@ struct L13CouponDetailView: View {
         return code.phase == .ready ? (code.seconds ?? left) : 0
     }
 
+    @ViewBuilder
     private func ended(
+        ring: String,
+        tint: Color,
+        fill: Color,
+        title: CheinCopy,
+        detail: CheinCopy?,
+        showDate: Bool,
+        contact: Bool
+    ) -> some View {
+        if let coupon {
+            endedCard(coupon, ring: ring, tint: tint, fill: fill, title: title, detail: detail, showDate: showDate, contact: contact)
+        } else {
+            absent
+        }
+    }
+
+    private func endedCard(
+        _ coupon: L13Coupon,
         ring: String,
         tint: Color,
         fill: Color,

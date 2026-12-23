@@ -49,7 +49,7 @@ import XCTest
         try decode(object(anchor: anchor, version: version), as: NativeChannelMessageContextPage.self)
     }
     private func waitForRequest(_ client: LaunchContextClient, count: Int = 1) async -> Bool {
-        for _ in 0..<1000 where client.pending.count < count { await Task.yield() }
+        await waitUntil("client.pending.count reaches \(count)") { client.pending.count >= count }
         guard client.pending.count == count else { XCTFail("Controlled context request did not arrive"); return false }
         return true
     }
@@ -244,8 +244,9 @@ import XCTest
         XCTAssertEqual(model.observation?.state, .accessClosed); XCTAssertFalse(model.canRefresh)
         client.pending.removeFirst().1.resume(returning: try page()); await task.value
         XCTAssertEqual(model.observation?.state, .accessClosed); XCTAssertFalse(model.refreshing)
-        let retry = Task { await model.refresh() }
-        for _ in 0..<100 { await Task.yield() }
+        var refreshed = false
+        let retry = Task { await model.refresh(); refreshed = true }
+        await waitUntil("the refresh to finish or to send a read") { refreshed || !client.pending.isEmpty }
         let extraReads = client.pending.count
         for (_, continuation) in client.pending { continuation.resume(throwing: APIError.notConfigured) }
         client.pending.removeAll()

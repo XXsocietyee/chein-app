@@ -15,6 +15,11 @@ public enum GroupPollPhase: Equatable {
     /// Opt-in protected payload recovery. Nil preserves the original generic poll contract.
     private let creationRecovery: GroupPollCreateRecoveryJournal?
     public private(set) var recoveredCreationWithoutDraft = false
+    /// The server's sentence for the last create it refused (first send or resend), to show once; nil otherwise.
+    public private(set) var refusal: String?
+    /// Requests out right now (their journal record's id), for every owner in this process: a result read that starts
+    /// while one is out proves nothing about it. After a restart none is out.
+    private static var inFlight: Set<String> = []
     public private(set) var reference: GroupPollReference?
     private var phase: GroupPollPhase = .idle
     private var poll: GroupPoll?
@@ -130,13 +135,15 @@ public enum GroupPollPhase: Equatable {
         guard sourceIsCurrent(), !Task.isCancelled, canRead, !isBusy, let reference else { return }
         generation &+= 1; let request = generation
         phase = .loading; activeMembership = false; changed()
+        // Vote and end locks whose request had already ended when this read started.
+        let ended = endedLocks(reference.pollID)
         do {
             guard current(request), sourceIsCurrent(), canRead else { finishInterruptedRead(request); return }
             let value = try await client.result(reference, expectedIdentity: scope.identity)
             guard current(request), sourceIsCurrent() else { finishInterruptedRead(request); return }
             try value.validate(reference: reference, conversationID: scope.conversationID, results: true)
             poll = value
-            try resolveProvenLocks(value)
+            try resolveProvenLocks(value, ended: ended)
             guard current(request), sourceIsCurrent(), canRead else { finishInterruptedRead(request); return }
             let member = (try? await membership()) == true
             guard current(request), sourceIsCurrent() else { finishInterruptedRead(request); return }
@@ -162,6 +169,7 @@ public enum GroupPollPhase: Equatable {
         return rows.contains { $0.id == scope.conversationID && $0.supportsGroupPolls }
     }
     public func reviewCreate(question: String, options: [String], deadline: Date?, sourceIsCurrent: () -> Bool = { true }) async {
+        refusal = nil
         guard sourceIsCurrent(), !Task.isCancelled, canCreate, let draft = try? GroupPollDraft(conversationID: scope.conversationID, question: question, options: options, deadline: deadline) else { return }
         generation &+= 1; let request = generation; phase = .loading; changed()
         do {
@@ -236,6 +244,7 @@ public enum GroupPollPhase: Equatable {
         guard sourceIsCurrent(), isCurrent, client.permits(mutation.path), canRead, !Task.isCancelled else { return }
         if case .create = mutation { guard AgeSessionGate.shared.enter(.directMessagesWithNonConnections) else { return } }
         generation &+= 1; let request = generation
+        refusal = nil
         phase = .submitting; changed()
         var record: OperationPendingRecord?
         do {
@@ -292,7 +301,12 @@ public enum GroupPollPhase: Equatable {
                 else { finishInterruptedDispatch(request, record: record) }
                 return
             }
-            let receipt = try await client.perform(mutation, scope: scope, reference: reference)
+            // Marked by its request id: the old chat screen and the chat page share the journal, not this owner.
+            let flight = record?.operationID.uuidString ?? ownerKey + "|" + target
+            Self.inFlight.insert(flight)
+            let receipt: GroupPoll
+            do { receipt = try await client.perform(mutation, scope: scope, reference: reference) } catch { Self.inFlight.remove(flight); throw error }
+            Self.inFlight.remove(flight)
             guard current(request), sourceIsCurrent() else { finishInterruptedDispatch(request, record: record); return }
             try receipt.validate(reference: reference, conversationID: scope.conversationID, results: mutation.path != "api/im/poll/create")
             try receipt.validateReceipt(mutation, scope: scope)
@@ -307,8 +321,14 @@ public enum GroupPollPhase: Equatable {
             // refreshes via /result before offering a vote or rendering a total.
         } catch {
             guard current(request), sourceIsCurrent() else { finishInterruptedDispatch(request, record: record); return }
-            if record == nil { phase = .rejected }
-            else if (creationRecovery == nil || !retryCreate), let failure = error as? MessagingReadFailure, failure.httpStatus == nil, let code = failure.code, [400, 401, 403, 404].contains(code) {
+            if case .create = mutation, let failure = error as? MessagingReadFailure,
+               Self.isDefiniteRefusal(failure, mutation: mutation) {
+                refusal = GroupPollService.serverSentence(failure)
+            }
+            // A resend that failed before it went out (offline, or 403, in the membership read): the stored create still
+            // waits, so it stays unknown and can be sent again.
+            if record == nil { phase = retryCreate ? .unknown : .rejected }
+            else if (creationRecovery == nil || !retryCreate), let failure = error as? MessagingReadFailure, Self.isDefiniteRefusal(failure, mutation: mutation) {
                 do {
                     if let record { try journal.clear(record) }
                     if let creationRecovery, case .create(let draft) = mutation, try creationRecovery.restore() == draft {
@@ -336,14 +356,79 @@ public enum GroupPollPhase: Equatable {
         phase = record != nil || hasPendingIntent ? .unknown : .idle
         changed()
     }
+    /// A create without an answer is let go once it can no longer matter: past its closing time, or this long after it
+    /// was first sent (`GroupPollCreateRecoveryJournal.sentAt`).
+    public static let staleCreationAfter: TimeInterval = 24 * 60 * 60
+    /// Releases a create that never got an answer, only after the newest messages were read (`messagesRead`) and no
+    /// poll of this person with its key is among them (`keysOnScreen`: the keys of this person's polls there; nil when
+    /// one is not read yet). A poll that arrived settles by its key instead. A key-only lock without its stored
+    /// original stays. True when it was released.
+    @discardableResult
+    public func releaseStaleCreation(messagesRead: Bool, keysOnScreen: Set<String>? = [], now: Date = Date()) -> Bool {
+        guard messagesRead, creationOwner, isCurrent, reference == nil, !isBusy, let source = creationRecovery,
+              let state = try? creationState(), let key = state.key, let draft = state.draft else { return false }
+        // The time of the first send; a draft from an older build without one counts from now, the first time seen.
+        let sent = try? source.firstSent(now: now)
+        // nil: a poll of this person among the newest messages has not been read yet, so its key is unknown.
+        guard let keysOnScreen, !keysOnScreen.contains(key) else { return false }
+        let expired = draft.deadline.map { $0 <= now } ?? false
+        var old = false
+        if let sent { old = now.timeIntervalSince(sent) >= Self.staleCreationAfter }
+        guard expired || old else { return false }
+        do {
+            if let record = state.record { try journal.clear(record) }
+            try source.clear(draft)
+        } catch { return false }
+        pendingMutation = nil; phase = .idle; changed()
+        return true
+    }
+    /// A definite answer that nothing was stored. Every write: 400, 401, 403 or 404 in the body. A create also: a 409
+    /// other than 「clientPollKey 已被不同投票占用」 (投票创建失败 is rolled back; the other means the poll exists, so the
+    /// chat is read and nothing is created), and the in-transaction refusal of `GroupPollService.isTransactionalRefusal`.
+    /// Only a first send is released by it: a refusal of a resend can't prove the first one failed.
+    static func isDefiniteRefusal(_ failure: MessagingReadFailure, mutation: GroupPollMutation) -> Bool {
+        guard failure.httpStatus == nil, let code = failure.code else { return false }
+        if [400, 401, 403, 404].contains(code) { return true }
+        guard case .create = mutation else { return false }
+        if code == 409 { return failure.message?.trimmingCharacters(in: .whitespacesAndNewlines) != GroupPollService.keyTakenText }
+        return GroupPollService.isTransactionalRefusal(failure)
+    }
     private func unresolved(_ poll: GroupPoll) -> Bool { isLocked(voteTarget(poll.id)) || isLocked(closeTarget(poll.id)) }
-    private func resolveProvenLocks(_ poll: GroupPoll) throws {
+    /// The vote and end locks of a poll whose request is not out (it ended, or the app started again since).
+    private func endedLocks(_ pollID: Int) -> [String: OperationPendingRecord] {
+        var locks: [String: OperationPendingRecord] = [:]
+        for target in [voteTarget(pollID), closeTarget(pollID)] {
+            if let record = try? journal.pending(ownerKey: ownerKey, targetKey: target),
+               !Self.inFlight.contains(record.operationID.uuidString) { locks[target] = record }
+        }
+        return locks
+    }
+    /// `ended`: the locks whose request had ended before this read started. A read that shows the poll open and no
+    /// vote of this person releases such a vote lock (the server keeps one vote per person and refuses a second, so the
+    /// person may vote again); one that shows it still open releases such an end lock. A read that started while the
+    /// request was out releases nothing.
+    private func resolveProvenLocks(_ poll: GroupPoll, ended: [String: OperationPendingRecord] = [:]) throws {
         if poll.myOptionId != nil || poll.status == "CLOSED", let record = try journal.pending(ownerKey: ownerKey, targetKey: voteTarget(poll.id)) { try journal.clear(record) }
         if poll.status == "CLOSED", let record = try journal.pending(ownerKey: ownerKey, targetKey: closeTarget(poll.id)) { try journal.clear(record) }
-        // Reopening the real message can reconcile an uncertain create after relaunch.
-        if (try creationRecovery?.restore()) == nil, poll.creatorMemberId == scope.identity.accountID,
-           let record = try journal.pending(ownerKey: ownerKey, targetKey: createTarget),
-           poll.clientPollKey == record.operationID.uuidString.lowercased() { try journal.clear(record) }
+        if poll.isOpen() {
+            for target in [voteTarget(poll.id), closeTarget(poll.id)] {
+                guard target == closeTarget(poll.id) || poll.myOptionId == nil, let before = ended[target],
+                      let record = try journal.pending(ownerKey: ownerKey, targetKey: target), record == before,
+                      !Self.inFlight.contains(record.operationID.uuidString) else { continue }
+                try journal.clear(record)
+            }
+        }
+        // The chat showing this person's own poll with the create's key proves the create arrived: the server answers the
+        // same key with the same poll. That settles the lock and the stored original, also after a relaunch.
+        if poll.creatorMemberId == scope.identity.accountID {
+            let record = try journal.pending(ownerKey: ownerKey, targetKey: createTarget)
+            let draft = try creationRecovery?.restore()
+            if let key = record?.operationID.uuidString.lowercased() ?? draft?.clientPollKey, poll.clientPollKey == key,
+               draft.map({ $0.clientPollKey == key }) ?? true {
+                if let record { try journal.clear(record) }
+                if let draft { try creationRecovery?.clear(draft) }
+            }
+        }
         if !unresolved(poll) { pendingMutation = nil }
     }
 }

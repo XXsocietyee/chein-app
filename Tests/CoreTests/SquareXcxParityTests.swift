@@ -92,12 +92,13 @@ final class SquareXcxParityTests: XCTestCase {
     }
 
     func testListCardTimeMatchesPostTimeLabel() {
+        // The dated cases name a phone on Beijing time (Asia/Shanghai): the digits of the source string.
         XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-20)), now: base), "刚刚")
         XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-5 * 60)), now: base), "5 分钟前")
         XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-(2 * 3600 + 7 * 60))), now: base), "2 小时前")
         XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-3 * 86_400)), now: base), "3 天前")
-        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-8 * 86_400)), now: base), "9月13日")
-        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-400 * 86_400)), now: base), "2025年8月17日")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-8 * 86_400)), now: base, zone: TimeZone(identifier: "Asia/Shanghai")!), "9月13日")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-400 * 86_400)), now: base, zone: TimeZone(identifier: "Asia/Shanghai")!), "2025年8月17日")
         XCTAssertNil(SquareListTime.chinese("not a time", now: base))
     }
 

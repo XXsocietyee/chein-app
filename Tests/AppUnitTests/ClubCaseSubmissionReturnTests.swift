@@ -62,7 +62,8 @@ import XCTest
         let result = try await coordinator.confirm(review)
         XCTAssertEqual(result, .null)
         owner.acknowledge(review, state: coordinator.state, item: item, source: source, active: true)
-        XCTAssertFalse(owner.isPresented); XCTAssertTrue(coordinator.isLocked(review.command, identity: review.identity))
+        // An accepted appeal releases its lock; a report keeps it.
+        XCTAssertFalse(owner.isPresented); XCTAssertEqual(coordinator.isLocked(review.command, identity: review.identity), review.command.operation == .report)
         XCTAssertEqual(access.sends, 1)
     }
     func testReportAndAppealNullAcknowledgementReturnOnceWithoutUnlockOrAnotherSend() async throws {
@@ -73,7 +74,7 @@ import XCTest
             XCTAssertTrue(owner.dismissed(item, source: source, active: true))
             XCTAssertEqual(owner.consume(source: source, visible: true, active: true), source)
             XCTAssertNil(owner.consume(source: source, visible: true, active: true)); XCTAssertNil(owner.item)
-            XCTAssertTrue(coordinator.isLocked(review.command, identity: review.identity)); XCTAssertEqual(access.sends, 1)
+            XCTAssertEqual(coordinator.isLocked(review.command, identity: review.identity), operation == .report); XCTAssertEqual(access.sends, 1)
         }
     }
     func testDismissBeforeParentVisibleRetainsTicketUntilVisible() async throws {

@@ -2388,7 +2388,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This form is local until a frozen review is explicitly confirmed."
+          "value": "This form stays on this page and isn't submitted until you confirm the preview."
         }
       },
       "zh-Hans": {

@@ -144,7 +144,6 @@ struct PlayArrivePage: View {
             switch session.state {
             case "approaching":
                 PButton("我已到达 · 走近后点亮", enabled: false) {}
-                    .opacity(0.45)
                 PButton("开始导航", kind: .secondary) { navigate() }
                 PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
             case "in-range":

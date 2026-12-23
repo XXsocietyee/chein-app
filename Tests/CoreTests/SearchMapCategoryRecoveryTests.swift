@@ -38,12 +38,8 @@ import XCTest
         return try XCTUnwrap(state.context(for: .init(reader: reader)))
     }
     private func waitForCalls(_ count: Int, _ reader: CategoryRecoveryReader) async throws {
-        for _ in 0..<1000 {
-            if reader.categoryCalls == count { return }
-            await Task.yield()
-        }
-        XCTFail("Category request did not start")
-        throw APIError.notConfigured
+        let reached = await waitUntil("the category request to start (\(count) in total)") { reader.categoryCalls == count }
+        guard reached else { throw APIError.notConfigured }
     }
     private func failInitial(_ state: SearchMapCategoryRecovery, _ reader: CategoryRecoveryReader,
                              _ context: SearchMapCategoryRecovery.Context) async throws {

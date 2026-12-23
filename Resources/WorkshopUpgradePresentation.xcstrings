@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only standard qmod (questify.mod) packages are supported. questify.h5 remains in design; the app has no WebView container and will not load these packages."
+            "value": "Only standard qmod (questify.mod) packages are supported. questify.h5 isn’t supported yet, and the app can’t load these packages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前阶段仅支持标准 qmod (questify.mod) 模组包；questify.h5 仍处于设计阶段，客户端不提供 WebView 容器且拒绝加载。"
+            "value": "目前仅支持标准 qmod（questify.mod）模组包；questify.h5 暂不支持，应用无法加载此类包。"
           }
         }
       }
@@ -310,13 +310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the package name, semantic version, entry file, dependency hashes and complete file list in manifest.json."
+            "value": "Check the package name, semantic version, entry file, dependency checksums and complete file list in manifest.json."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请检查 manifest.json 的包名、语义化版本号、入口文件、依赖哈希及文件列表完整性。"
+            "value": "请检查 manifest.json 中的包名、语义化版本号、入口文件、依赖校验码及文件列表是否完整。"
           }
         }
       }

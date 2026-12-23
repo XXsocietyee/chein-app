@@ -18,7 +18,10 @@ import UIKit
     @State private var showsOnboardingReplay = false
     private enum CopyStatus { case copied, failed }
 
-    private var model: SettingsAboutPageModel { SettingsAboutPageModel(information: appInformation, market: market) }
+    /// The contact facts follow the player's storefront (a US player on the China deployment gets no mainland phone).
+    private var model: SettingsAboutPageModel {
+        SettingsAboutPageModel(information: appInformation, market: UserMarketMemory.legalDocumentMarket(deployment: market))
+    }
 
     /// Liquid Dark (std-refs §6 / 1706): logo + name on the canvas, then one big dark card per group, rows separated
     /// by spacing (no dividers, no default Form), section notes in 13 pt text2 under their card.
@@ -74,7 +77,7 @@ import UIKit
                 .clipShape(RoundedRectangle(cornerRadius: ProfileSettingsMP.radiusLG, style: .continuous))
                 // App-only facts (no MP row): storefront market and the onboarding replay follow the MP menu.
                 ProfileSettingsMPCellList {
-                    marketRow
+                    marketRow(UserMarketMemory.legalDocumentMarket(deployment: market))
                     if let icp = appInformation.icpFiling { icpRow(icp) }
                     if FirstLaunchOnboarding.isEnabled {
                         Button { showsOnboardingReplay = true } label: {
@@ -189,7 +192,8 @@ import UIKit
         .contentShape(Rectangle())
     }
 
-    private var marketRow: some View {
+    /// The player's own market, as Settings home shows it (`legalDocumentMarket`), not the deployment's.
+    private func marketRow(_ market: RegionalMarket?) -> some View {
         LabeledContent {
             Text(verbatim: SettingsHomePage.marketText(market)).foregroundStyle(.secondary)
         } label: {

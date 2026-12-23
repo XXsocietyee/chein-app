@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Images and audio appear as placeholders here."
+            "value": "Images and audio are shown as stand-ins here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片和音频在此以占位显示。"
+            "value": "图片和音频在此仅作示意。"
           }
         }
       }
@@ -518,13 +518,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Branch-route preview is not connected here. Existing branch data is preserved; this screen will not invent a route."
+            "value": "Branch-route preview isn’t available here. Existing branches are kept; no route is guessed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此处尚未接通分支路线预览。原有分支数据保留，不会推断一条路线。"
+            "value": "此处暂不支持预览分支路线。原有分支保留，不会自动推断路线。"
           }
         }
       }
@@ -614,13 +614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image placeholder"
+            "value": "Image (stand-in)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片占位"
+            "value": "图片（示意）"
           }
         }
       }
@@ -630,13 +630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio placeholder"
+            "value": "Audio (stand-in)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音频占位"
+            "value": "音频（示意）"
           }
         }
       }

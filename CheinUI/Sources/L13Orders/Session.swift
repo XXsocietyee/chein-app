@@ -77,6 +77,8 @@ final class L13Session: ObservableObject {
     @Published var path: [L13Hop] = []
     @Published var projectDestination: L13Hop?
     var rootBack: (@MainActor () -> Void)?
+    /// The page this lane was opened on.
+    var rootPage: String?
     /// The app's live provider; nil in previews, CheinHost and tests (the prototype samples stay).
     let data: L13OrdersData?
     @Published var orders: [L13Order]
@@ -84,10 +86,20 @@ final class L13Session: ObservableObject {
     @Published var liveTickets: [L13Ticket]?
     @Published var liveCoupons: [L13Coupon]?
 
-    init() {
-        let resolved = CheinData.resolve(L13OrdersData.self)
+    convenience init() {
+        self.init(data: CheinData.resolve(L13OrdersData.self))
+    }
+
+    /// `data`: the live provider, nil for the samples (tests pass one without registering it app-wide).
+    init(data resolved: L13OrdersData?) {
         data = resolved
         orders = resolved == nil ? L13Fixtures.orders : []
+        // QA-384: with live data no sample id is current; a page opened without an id shows its missing state.
+        if resolved != nil {
+            orderID = ""
+            ticketID = ""
+            couponID = ""
+        }
     }
     @Published var sheetStack: [L13Presented] = []
     @Published var holdMenu: [L13HoldAction]?
@@ -151,8 +163,8 @@ final class L13Session: ObservableObject {
         // to an earlier detail still shows that page's order, ticket or coupon.
         if carried["id"] == nil {
             switch id {
-            case CheinLink.to("order-detail"), CheinLink.to("refund"): carried["id"] = orderID
-            case CheinLink.to("coupon-detail"): carried["id"] = couponID
+            case CheinLink.to("order-detail"), CheinLink.to("refund"): if !orderID.isEmpty { carried["id"] = orderID }
+            case CheinLink.to("coupon-detail"): if !couponID.isEmpty { carried["id"] = couponID }
             default: break
             }
         }
@@ -185,6 +197,13 @@ final class L13Session: ObservableObject {
         path.removeLast()
         if zoomed { settleTick += 1 }
         pulse(.selection)
+    }
+
+    /// 去票夹 from a ticket: back when the wallet is the page below, otherwise the wallet opens.
+    func goTickets() {
+        let wallet = CheinLink.to("ticket-wallet")
+        let below = path.count > 1 ? path[path.count - 2].id : rootPage.map { CheinLink.to($0) }
+        if !path.isEmpty, below == wallet { back() } else { go(wallet) }
     }
 
     func openHold(_ actions: [L13HoldAction]) {
@@ -279,11 +298,46 @@ final class L13Session: ObservableObject {
     }
 
     /// The ticket / coupon sheets and menus act on (`ticketID` / `couponID`). They only open from a shown item.
-    var currentTicket: L13Ticket { tickets.first { $0.id == ticketID } ?? tickets.first ?? L13Fixtures.ticket(ticketID) }
-    var currentCoupon: L13Coupon { coupon(couponID) ?? coupons.first ?? L13Fixtures.coupon(couponID) }
+    /// QA-384: with live data only that very ticket / coupon, else nil (never a sample, never another one).
+    /// Samples keep their fallback for the review pictures.
+    var currentTicket: L13Ticket? {
+        if let found = tickets.first(where: { $0.id == ticketID }) { return found }
+        guard data == nil else { return nil }
+        return tickets.first ?? L13Fixtures.ticket(ticketID)
+    }
+    var currentCoupon: L13Coupon? { coupon(couponID) }
 
-    func order(id: String? = nil) -> L13Order {
-        L13Fixtures.order(id ?? orderID, in: orders)
+    /// QA-384 / QA-385: 查看记录 and 开始游戏 open the play of this registration (`play-session`): its play
+    /// (`activityId` / `topicId`) with its id and title.
+    func openPlay(_ ticket: L13Ticket) {
+        ticketID = ticket.id
+        go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
+    }
+
+    /// QA-384: a finished ticket's 查看记录 opens its play; live without a play there is none (no button).
+    func opensRecord(_ ticket: L13Ticket) -> Bool {
+        data == nil || !ticket.play.isEmpty
+    }
+
+    /// QA-385: what the order's 查看记录 opens (`play-session` params), nil for no button. Live: only an order the app
+    /// found a play for (`ProfileOrderRecordSection.scope(for:)`). Samples carry no play and keep the button of the
+    /// pictures, except once the pass has left the wallet.
+    func recordParams(for order: L13Order, walletExpired: Bool) -> [String: String]? {
+        if data != nil {
+            guard !order.play.isEmpty else { return nil }
+        } else if walletExpired {
+            return nil
+        }
+        return order.play.merging(["id": order.id, "title": order.title.zh]) { kept, _ in kept }
+    }
+
+    /// The order with this id (default `orderID`). QA-384: with live data only that very order, nil while it is
+    /// not read yet or not found. Samples keep their fallback for the review pictures.
+    func order(id: String? = nil) -> L13Order? {
+        let wanted = id ?? orderID
+        if let found = orders.first(where: { $0.id == wanted }) { return found }
+        guard data == nil else { return nil }
+        return L13Fixtures.order(wanted, in: orders)
     }
 
     func updateOrder(_ id: String, _ change: (inout L13Order) -> Void) {

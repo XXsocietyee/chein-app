@@ -381,7 +381,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结发布版本"
+            "value": "本轮编号"
           }
         },
         "en": {
@@ -449,7 +449,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此报价已过期，不能确认；须重新读取权威条件"
+            "value": "报价已过期，请重新获取报价。"
           }
         },
         "en": {
@@ -704,7 +704,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点位暂停，期限冻结，原归属保留"
+            "value": "点位已暂停，计时停止，归属保留"
           }
         },
         "en": {
@@ -823,7 +823,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取权威资格与归属"
+            "value": "已是最新"
           }
         },
         "en": {
@@ -1129,13 +1129,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "成员、门店、权限、证据或冻结条件不再满足，本次未扣分。保留原任务，请重新读取当前状态或返回。"
+            "value": "队伍、门店、权限或本轮规则已变化，本次不再符合条件。未扣积分，任务保留。请刷新或返回。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your team, the store, your access or the round rules changed, so this claim no longer qualifies. You weren’t charged and your task is kept. Refresh or go back."
+            "value": "Your team, the store, your access or the round rules changed, so this claim no longer qualifies. No points were used and your task is kept. Refresh or go back."
           }
         }
       }
@@ -1163,13 +1163,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新取得只允许当前冻结发布。发布被替换后旧任务与资格保留，但不会跨发布扣分或映射到新地点。"
+            "value": "只能取得本轮的点位。本轮被替换后，任务和资格保留，但不会跨轮扣分，也不会转到新地点。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can only claim spots in the current round. If the round is replaced, your tasks are kept, but you’re never charged across rounds or moved to a new spot."
+            "value": "You can only claim spots in the current round. If the round is replaced, your tasks are kept, but points are never used across rounds and you’re never moved to a new spot."
           }
         }
       }

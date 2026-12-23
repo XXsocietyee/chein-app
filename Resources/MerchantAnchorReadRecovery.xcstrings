@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified original save; current information is read separately."
+            "value": "Your save is confirmed. Current details load separately."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原保存已核实；当前信息另行读取。"
+            "value": "已确认保存，当前信息单独加载。"
           }
         }
       }

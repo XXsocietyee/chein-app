@@ -230,16 +230,8 @@ struct TemplateEditorScreen: View {
             }
         }
         if editing {
-            ToolbarItem(placement: .confirmationAction) {
-                if busy || saving {
-                    ProgressView()
-                } else {
-                    Button(action: publish) {
-                        L18ConfirmLabel(copy: fromStory ? L18Copy.done : live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布", en: "Publish"))
-                    }
-                    .disabled(live == "unknown")
-                }
-            }
+            L18ConfirmItem(copy: fromStory ? L18Copy.done : live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布", en: "Publish"),
+                           busy: busy || saving, disabled: live == "unknown", action: publish)
         }
     }
 

@@ -1604,13 +1604,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Phone supplied by server"
+          "value": "Phone provided by the platform"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "服务端提供的电话"
+          "value": "平台提供的电话"
         }
       }
     }

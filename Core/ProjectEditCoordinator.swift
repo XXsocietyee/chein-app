@@ -49,6 +49,8 @@ public struct ProjectEditContinuation {
     public private(set) var state: State = .idle
     public private(set) var messageKey: String?
     public private(set) var issues: [ProjectEditIssue] = []
+    /// ui2 1222: the server's own text for the last refused write, when it sent one (cleared by the next send).
+    public private(set) var rejectionMessage: String?
     private struct ChapterRemovalOwner: Hashable {
         let ownerKey: String
         let bucket: String
@@ -109,6 +111,13 @@ public struct ProjectEditContinuation {
         return canSimulate || (service.supportsRequestReadback && pending.serverRequest != nil && pending.dispatchStarted == true)
     }
     public var canRetrySameRequest: Bool { !canSimulate && service.supportsRequestRetry && pending?.serverRequest != nil && pending?.dispatchStarted == true && pending?.completedTopicID == nil }
+    /// ui2 1222: an unknown original v2 create that carries its own `requestId` may be sent again byte for byte; the
+    /// server answers the same id with the same topic. Never for an update, never without that id.
+    public var canReplayOriginalCreate: Bool {
+        !canSimulate && service.supportsOriginalRequestReplay && initial.topicID == nil && pending?.serverRequest == nil &&
+            pending?.dispatchStarted == true && pending?.completedTopicID == nil && pending?.identity.topicID == nil &&
+            pending?.payload["requestId"]?.text != nil
+    }
     public var canResumePostProcessing: Bool { service.supportsPostProcessingResume && pending?.serverRequestCommitted == true && pending?.postProcessing?.canResume == true }
     public var hasCommittedRequestReceipt: Bool { pending?.serverRequestCommitted == true }
     public var canSimulate: Bool {
@@ -289,6 +298,110 @@ public struct ProjectEditContinuation {
             messageKey = "projectEdit.localSaved"; return true
         } catch { messageKey = "projectEdit.localFailed"; return false }
     }
+    /// publish-topic (ui2 1222): a new-topic editor whose create or cloud draft the server acknowledged with a topic id
+    /// starts the next new topic on a fresh draft identity. The acknowledged record stays on disk under its own
+    /// identity; an unknown, pending or unacknowledged send is never released, so this cannot open a second create
+    /// for the same draft. The caller decides that the acknowledged topic is finished (published, in review, or kept
+    /// as a cloud draft the user chose to leave).
+    @discardableResult public func startNextNewTopic() -> Bool {
+        synchronizeSession()
+        guard initial.topicID == nil, state == .acknowledged, !isBusy, !hasUnconfirmedChapterRemoval,
+              let session = capturedSession, session == currentSession(), let pending,
+              pending.serverAcknowledged == true, pending.completedTopicID != nil else { return false }
+        do {
+            let fresh = try ProjectEditDraftIdentity()
+            var blank = ProjectEditDraft(product: initial.draft.product); blank.owner = initial.draft.owner
+            // Moves the active new-draft pointer (save), then drops the blank envelope (the pointer stays).
+            try store.save(blank, session: session, identity: fresh)
+            try store.remove(session: session, identity: fresh)
+            if isolatedDraftIdentity != nil { isolatedDraftIdentity = fresh }
+            generation += 1; identity = fresh; self.pending = nil; restore = .missing; confirmation = nil; issues = []
+            snapshot = initial; state = .idle; messageKey = nil
+            return true
+        } catch { return false }
+    }
+    /// ui2 1222 (publish-topic only): what a dispatched, unanswered update on a topic with an id turned out to be,
+    /// once the topic's edit detail is read again.
+    public enum StaleUpdateResolution: Equatable {
+        /// Too young (under `minimumAge`), not such an update, or the read failed: stays unknown.
+        case wait
+        /// The stored content is the pending payload: it arrived.
+        case acknowledged
+        /// The stored revision is still the pending baseline's: it did not arrive.
+        case notSent
+        /// Something else changed the topic: the fresh read becomes the baseline.
+        case rebased
+    }
+
+    /// The plain decision (no reads, no writes). `fresh` nil = the read failed.
+    /// `sentAt` nil = an older record without a dispatch time: it counts as old.
+    public static func staleUpdateDecision(_ pending: ProjectEditPending, sentAt: Date?, fresh: ProjectEditSnapshot?, now: Date,
+                                           minimumAge: TimeInterval = 60) -> StaleUpdateResolution {
+        guard let topicID = pending.identity.topicID, pending.dispatchStarted == true, pending.completedTopicID == nil,
+              pending.serverAcknowledged != true, pending.serverRequestCommitted != true else { return .wait }
+        if let sentAt, now.timeIntervalSince(sentAt) < minimumAge { return .wait }
+        guard let fresh, fresh.topicID == topicID else { return .wait }
+        if storedContentMatches(fresh, pending) { return .acknowledged }
+        if let base = pending.baseline, !base.draft.baseRevision.isEmpty, fresh.draft.baseRevision == base.draft.baseRevision { return .notSent }
+        return .rebased
+    }
+
+    /// The topic as stored, built into the same payload, equals what the pending update sent.
+    static func storedContentMatches(_ fresh: ProjectEditSnapshot, _ pending: ProjectEditPending) -> Bool {
+        guard let built = try? ProjectEditContract.payload(fresh.draft, topicID: fresh.topicID, scope: fresh.scope, baseline: fresh,
+                                                          intent: .from(payload: pending.payload)) else { return false }
+        let volatile: Set<String> = ["baseRevision", "contentRevisionNo"]
+        let left = built.filter { !volatile.contains($0.key) }, right = pending.payload.filter { !volatile.contains($0.key) }
+        guard let a = ProjectEditPendingMaterials.exactData(left), let b = ProjectEditPendingMaterials.exactData(right) else { return false }
+        return a == b
+    }
+
+    /// ui2 1222 (publish-topic only): a dispatched update without an answer, older than `minimumAge`, on a topic with an
+    /// id. Production has no request read-back, so the topic's edit detail is read again (the same preflight `load`
+    /// uses) and the pending record is settled by `staleUpdateDecision`. Never for a create; never sends anything.
+    @discardableResult
+    public func resolveStaleUpdate(now: Date = Date(), minimumAge: TimeInterval = 60) async -> StaleUpdateResolution {
+        synchronizeSession()
+        guard let id = initial.topicID, !isBusy, let session = capturedSession, let pending, pending.identity.topicID == id,
+              pending.dispatchStarted == true, pending.completedTopicID == nil, pending.serverAcknowledged != true,
+              pending.serverRequestCommitted != true else { return .wait }
+        let sentAt: Date? = store.dispatchedAt(pending.operationID, session: session)
+        if let sentAt, now.timeIntervalSince(sentAt) < minimumAge { return .wait }
+        generation += 1; let stamp = generation; state = .loading
+        var fresh: ProjectEditSnapshot?
+        do {
+            let value = try await service.preflight(topicID: id, session: session)
+            guard active(session, stamp) else { return .wait }
+            if let remote = value.snapshot, remote.topicID == id, remote.draft.owner == initial.draft.owner { fresh = remote }
+        } catch {
+            guard active(session, stamp) else { return .wait }
+        }
+        let decision = Self.staleUpdateDecision(pending, sentAt: sentAt, fresh: fresh, now: now, minimumAge: minimumAge)
+        do {
+            guard decision != .wait, let fresh,
+                  let durable = try store.pending(session: session, identity: pending.identity),
+                  ProjectEditLocalStore.exactPending(durable, pending) else {
+                state = .unknown; messageKey = "projectEdit.unknown"; return .wait
+            }
+            switch decision {
+            case .acknowledged:
+                var completed = pending; completed.completedTopicID = id; completed.serverAcknowledged = true
+                try store.savePending(completed, session: session)
+                self.pending = completed; state = .acknowledged; messageKey = "projectEdit.acknowledged"
+            case .notSent:
+                try store.clearPending(session: session, identity: pending.identity)
+                self.pending = nil; snapshot = fresh; state = .notSent; messageKey = "projectEdit.notSent"
+            case .rebased:
+                try store.clearPending(session: session, identity: pending.identity)
+                self.pending = nil; snapshot = fresh; state = .idle; messageKey = nil
+            case .wait:
+                break
+            }
+            return decision
+        } catch {
+            state = .unknown; messageKey = "projectEdit.unknown"; return .wait
+        }
+    }
     public var canSaveCloudDraft: Bool { snapshot?.scope == .full && (snapshot?.topicID == nil || snapshot?.isServerDraft == true) }
     public var canSubmitServerDraft: Bool { snapshot?.scope == .full && snapshot?.topicID != nil && snapshot?.isServerDraft == true }
     public var savedCloudDraft: Bool { capturedSession == currentSession() && pending?.ownerKey == currentSession()?.ownerKey && pending?.serverRequestCommitted == true && pending?.payload["saveDraft"] == .number(1) }
@@ -305,8 +418,13 @@ public struct ProjectEditContinuation {
             messageKey = "projectEdit.lockedFields"; return
         }
         do {
-            let payload = try ProjectEditContract.payload(draft, topicID: baseline.topicID, scope: baseline.scope, baseline: baseline, intent: intent)
-            confirmation = .init(id: UUID(), draft: draft, payload: payload, session: session, baseline: baseline)
+            var payload = try ProjectEditContract.payload(draft, topicID: baseline.topicID, scope: baseline.scope, baseline: baseline, intent: intent)
+            let id = UUID()
+            // ui2 1222: a v2 create carries its own request id; the server answers the same id with the same topic.
+            if baseline.topicID == nil, (try? ProjectEditStoryContract.path(payload: payload, baseline: baseline)) == ProjectEditStoryContract.createPath {
+                payload["requestId"] = .string(id.uuidString.lowercased())
+            }
+            confirmation = .init(id: id, draft: draft, payload: payload, session: session, baseline: baseline)
             messageKey = canSimulate ? "projectEdit.fixtureNotice" : "projectEdit.unconfigured"
         } catch { messageKey = "projectEdit.invalid" }
     }
@@ -319,7 +437,7 @@ public struct ProjectEditContinuation {
         guard canSubmit else { messageKey = "projectEdit.unconfigured"; confirmation = nil; return }
         if value.intent != .saveCloudDraft { guard AgeSessionGate.shared.enter(.studioPublishing) else { confirmation = nil; return } }
         generation += 1; let stamp = generation
-        state = .reviewing; confirmation = nil
+        state = .reviewing; confirmation = nil; rejectionMessage = nil
         do {
             let check = try await service.preflight(topicID: value.baseline.topicID, session: session)
             guard active(session, stamp) else { return }
@@ -391,6 +509,7 @@ public struct ProjectEditContinuation {
         case .bundleAcknowledged(let operationID, let acknowledgment):
             acknowledge(operationID: operationID, topicID: acknowledgment.topicID, bundle: acknowledgment, operation: operation, session: session)
         case .rejected, .notSent:
+            rejectionMessage = result == .rejected ? service.rejectionMessage(operationID: operation.operationID) : nil
             do {
                 try store.clearPending(session: session, identity: operation.identity); pending = nil
                 state = result == .rejected ? .rejected : .notSent
@@ -481,6 +600,15 @@ public struct ProjectEditContinuation {
         guard !isBusy, canRetrySameRequest, let session = capturedSession, let pending else { return }
         generation += 1; let stamp = generation; state = .submitting
         let result = await service.retrySameRequest(pending, session: session)
+        guard active(session, stamp) else { return }
+        apply(result, operation: pending, session: session)
+    }
+
+    public func replayOriginalCreate() async {
+        synchronizeSession()
+        guard !isBusy, canReplayOriginalCreate, let session = capturedSession, let pending else { return }
+        generation += 1; let stamp = generation; state = .submitting
+        let result = await service.replayOriginalCreate(pending, session: session)
         guard active(session, stamp) else { return }
         apply(result, operation: pending, session: session)
     }

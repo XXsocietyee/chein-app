@@ -121,9 +121,12 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
                  JourneyReportLiveStop(nodeID: 2, name: "乙", latitude: nil, longitude: nil)]
     let choices = [JourneyReportLiveChoice(fromNodeID: 1, toNodeID: 2, at: "2026-12-10 14:02:00"),
                    JourneyReportLiveChoice(fromNodeID: 2, toNodeID: 99, at: nil)]
-    let extras = JourneyReportLiveMapping.extras(play: play(stops, choices: choices), nearby: nil)
+    let extras = JourneyReportLiveMapping.extras(play: play(stops, choices: choices), nearby: nil, zone: TimeZone(identifier: "Asia/Shanghai")!)
     #expect(extras?.choices.map(\.name.zh) == ["乙"])
     #expect(extras?.choices.first?.time == "14:02")
+    // A phone in New York: the same Beijing 14:02 is 01:02 there.
+    let away = JourneyReportLiveMapping.extras(play: play(stops, choices: choices), nearby: nil, zone: TimeZone(identifier: "America/New_York")!)
+    #expect(away?.choices.first?.time == "01:02")
     #expect(extras?.nearby == nil)
     #expect(JourneyReportLiveMapping.extras(play: nil, nearby: nil) == nil)
 

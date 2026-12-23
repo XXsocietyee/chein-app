@@ -70,8 +70,10 @@ class PrivacyManifestContract(unittest.TestCase):
         for key, item in self.declared.items():
             self.assertIs(item['NSPrivacyCollectedDataTypeTracking'], False, key)
             self.assertIs(item['NSPrivacyCollectedDataTypeLinked'], True, key)
-            # Usage events also measure how the app is used; every other type serves the app's own functions only.
-            purposes = ['AppFunctionality', 'Analytics'] if key == PREFIX + 'ProductInteraction' else ['AppFunctionality']
+            # Usage events also measure how the app is used, and the server builds recommendations from them (chengyin
+            # `member_interest_profile`). Every other type serves the app's own functions only.
+            usage = ['AppFunctionality', 'Analytics', 'ProductPersonalization']
+            purposes = usage if key == PREFIX + 'ProductInteraction' else ['AppFunctionality']
             self.assertEqual(item['NSPrivacyCollectedDataTypePurposes'],
                              ['NSPrivacyCollectedDataTypePurpose' + purpose for purpose in purposes], key)
 
