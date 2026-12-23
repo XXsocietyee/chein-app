@@ -26,7 +26,7 @@ import UIKit.UIGestureRecognizerSubclass
     /// 按住不动被拎起来：手势那一头要马上认下这根手指。
     fileprivate var onClaim: () -> Void = {}
 
-    private var hand: SRPetTouch, flight: SRPetFlight?, roam: SRPetRoam, talk = SRPetTouchTalk(), random = SystemRandomNumberGenerator()
+    private var hand: SRPetTouch, flight: SRPetFlight?, roam: SRPetRoam, talk = SRPetTouchTalk(), backAt: Double?, random = SystemRandomNumberGenerator()
     var isHeld: Bool { hand.isLifted || flight != nil }
     var isAsleep: Bool { roam.isAsleep }
 
@@ -34,6 +34,8 @@ import UIKit.UIGestureRecognizerSubclass
         self.controller = controller; self.home = home; self.place = place; roams = place == .stage
         hand = SRPetTouch(shape: controller.shape, place: place); roam = SRPetRoam(now: Self.now())
         controller.isLight = look == .stardust
+        // 这些随时会用上，先下到手机里，第一次摸、第一次拎才不用等图。
+        controller.player.warm([.walkf, .sleep, .cheer, .poke, .talk, .sad, .sniff, .walkb, .walkq, .walks, .walk, .walkr])
         controller.onFrame = { [weak self] dt in self?.frame(dt) }
         settlePace()
     }
@@ -46,15 +48,16 @@ import UIKit.UIGestureRecognizerSubclass
     func down(_ at: CGPoint) {
         let now = Self.now()
         onTouch(); hand.down(at.x, at.y, now: now)
+        backAt = nil
         if flight == nil { controller.halt() }
         if roam.touched(now: now) { controller.play(.idle, duration: nil); if place == .page { say(.wake) } }
-        controller.press(x: at.x, y: at.y); controller.look(at: at.x); settlePace()
+        controller.press(x: at.x, y: at.y); controller.look(at: Double(at.x)); settlePace()
     }
     func move(_ at: CGPoint) {
         guard hand.isDown else { return }
         let from = hand.point, p = controller.locate(x: at.x, y: at.y), inside = SRPetTouch.isInside(u: p.u, v: p.v, shape: controller.shape)
         let acts = hand.move(at.x, at.y, inside: inside, now: Self.now())
-        if !hand.isLifted { controller.look(at: at.x); if inside, !hand.isStill { controller.stroke(x: at.x, y: at.y, dx: at.x - from.x, dy: at.y - from.y) } }
+        if !hand.isLifted { controller.look(at: Double(at.x)); if inside, !hand.isStill { controller.stroke(x: at.x, y: at.y, dx: Double(at.x) - from.x, dy: Double(at.y) - from.y) } }
         run(acts)
     }
     func up(_ at: CGPoint) {
@@ -97,7 +100,7 @@ import UIKit.UIGestureRecognizerSubclass
         flight = nil; controller.land()
         let show = SRPetFlight.show(topic), now = Self.now()
         controller.play(show.clip, duration: show.seconds); say(topic)
-        _ = roam.touched(now: now); roam.busy(until: now + max(1, show.seconds)); settlePace()
+        _ = roam.touched(now: now); roam.busy(until: now + max(1, show.seconds)); backAt = roams ? nil : now + max(1, show.seconds); settlePace()
     }
 
     // MARK: 一帧
@@ -112,6 +115,11 @@ import UIKit.UIGestureRecognizerSubclass
             let hit = f.step(dt)
             flight = f; controller.fly(to: f.spot, height: f.height)
             if hit { landed(SRPetFlight.landing(peak: f.peak, fromHome: hypot(f.spot.x - home.x, f.spot.distance - home.distance))) }
+        } else if let at = backAt {
+            // 不溜达的那种，扔远了也得自己走回来。
+            guard now >= at else { return }
+            backAt = nil; settlePace()
+            if hypot(controller.spot.x - home.x, controller.spot.distance - home.distance) > 0.3 { controller.walk(to: home, speed: 24) }
         } else if !hand.isDown, roams, isEnabled {
             switch roam.tick(now: now, dt: dt, spot: controller.spot, home: home, isWalking: controller.walk.isWalking, reduced: controller.reduced, using: &random) {
             case .walk(let to, let speed)?: controller.walk(to: to, speed: speed)
@@ -122,7 +130,7 @@ import UIKit.UIGestureRecognizerSubclass
         }
     }
     /// 手在身上、飞着：满速。减弱动态里本来停着不画，等着打瞌睡时慢慢看表。
-    private func settlePace() { controller.pace = hand.isDown || flight != nil ? 60 : roams && isEnabled && !roam.isAsleep ? 10 : 0 }
+    private func settlePace() { controller.pace = hand.isDown || flight != nil ? 60 : backAt != nil ? 30 : roams && isEnabled && !roam.isAsleep ? 10 : 0 }
     /// 外面让它做了别的事（吃饼干、接球）：这么多秒里不自己走。
     func busy(for seconds: Double) { let now = Self.now(); if roam.touched(now: now) { controller.play(.idle, duration: nil) }; roam.busy(until: now + seconds); settlePace() }
 
@@ -162,7 +170,7 @@ import UIKit.UIGestureRecognizerSubclass
         if controller.reduced { landed(.land) } else { flight = SRPetFlight(from: controller.spot, height: 0, side: 0, away: 0, up: 15, floats: controller.isLight); settlePace() }
     }
     /// 画面关了：手里的、飞着的、等着的都不要了。
-    func close() { hand = SRPetTouch(shape: controller.shape, place: place); flight = nil; controller.release(); controller.onFrame = nil; controller.pace = 0; controller.say(nil, duration: nil) }
+    func close() { hand = SRPetTouch(shape: controller.shape, place: place); flight = nil; backAt = nil; controller.release(); controller.onFrame = nil; controller.pace = 0; controller.say(nil, duration: nil) }
 }
 
 /// 盖在 SRPetView 上面的一层，大小一样。只有落在它身上的手指归这里，别处照样穿过去。
