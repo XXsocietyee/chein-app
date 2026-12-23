@@ -1758,11 +1758,8 @@ struct L04DateSheet: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .padding(.vertical, CheinSpace.side)
+        .cheinSheetBody()
         .l04Fill(CheinColor.ground)
-        #if os(iOS)
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
-        #endif
     }
 
     private var row: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
