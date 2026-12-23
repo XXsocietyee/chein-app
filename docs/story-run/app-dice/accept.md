@@ -12,3 +12,5 @@
 6. `ACCEPTANCE.md`：条目表，加一份截图清单（主题 × 配色 × 状态，每格写明原型怎么跳到这一步 `RP.set / RP.go / DICE.force`，App 里是哪个预览名）。
 
 第一轮别人的代码还没有：先交 1、2、4、5 的架子和标准答案，用你自己写的最小假实现证明检查真的会红也会绿（假实现放在 `Tests/Accept/` 之外的临时目录，不提交）。之后会再叫你一次，对着真代码跑。
+
+**没有 Swift 时**：`accept.sh` 分两半。有 `swift` 就跑 `check.sh AcceptTests`；没有就跑 `node/*.mjs` 对 `ref/*.json`，表里那几行写「node 过，Swift 未验」，不写「过」。源码检查两种情况都跑。
