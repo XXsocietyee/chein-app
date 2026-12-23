@@ -322,7 +322,7 @@
   /* ---------------- join code (was the team-join page) — C sheet, one field ---------------- */
   P.sheets.teamJoinCode = () => {
     const err = P.__ivxCodeErr;
-    return `<div class="ivA">${head(L('输入加入码', 'Enter join code'))}<div class="ivA-body"><div class="ivA-g ivA-msg ivA-code"><input data-ivx-code maxlength="40" autocomplete="off" value="${err ? 'TEAM-0000' : ''}" placeholder="${esc(L('粘贴队长给的加入码', 'Paste the leader’s code'))}" aria-label="${esc(L('加入码', 'Join code'))}"></div><p class="ivA-foot${err ? ' err' : ''}">${esc(err ? L('加入码不正确', 'That code didn’t match — check it and try again') : L('也可以直接打开队长分享的链接', 'Or open the link the leader shared'))}</p>
+    return `<div class="ivA">${head(L('输入加入码', 'Enter join code'))}<div class="ivA-body"><div class="ivA-g ivA-msg ivA-code"><input data-ivx-code maxlength="40" autocomplete="off" value="${err ? 'TEAM-0000' : ''}" placeholder="${esc(L('粘贴队长给的加入码', 'Paste the leader’s code'))}" aria-label="${esc(L('加入码', 'Join code'))}"></div><p class="ivA-foot${err ? ' err' : ''}">${esc(err ? L('加入码不正确', 'Incorrect code') : L('也可以直接打开队长分享的链接', 'Or open the link the leader shared'))}</p>
       <div class="ivA-pair ivA-gap"><button type="button" class="btn ivA-no" data-ivx="paste">${esc(L('粘贴', 'Paste'))}</button><button type="button" class="btn primary" data-ivx="code">${esc(L('查找队伍', 'Find team'))}</button></div></div></div>`;
   };
   document.addEventListener('click', (e) => {
