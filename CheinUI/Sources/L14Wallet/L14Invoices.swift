@@ -375,13 +375,16 @@ struct L14InvoiceDetail: View {
                 L14Skeleton(kind: .detail, label: session.t(L14Copy.loadingMore))
             case "error":
                 L14StateBox.failed(session, title: L14Copy.detailNotLoaded)
-            case "normal", "issued", "rejected", "paused", "cancelled", "cancel-pending":
-                bodyContent(state)
             default:
-                bodyContent(state)
+                // Live, only the application this page read: not read yet is its skeleton, never another record.
+                if let invoice = session.detailInvoice() {
+                    bodyContent(state, invoice: invoice)
+                } else {
+                    L14Skeleton(kind: .detail, label: session.t(L14Copy.loadingMore))
+                }
             }
         } footer: {
-            if ["normal", "rejected"].contains(state), session.detailKey(for: session.detailInvoice()) == "rejected" {
+            if ["normal", "rejected"].contains(state), let invoice = session.detailInvoice(), session.detailKey(for: invoice) == "rejected" {
                 L14Footer(bottomPadding: 0) {
                     CheinButton(session.t(L14Copy.reapply)) { session.go(CheinLink.to("invoice-apply")) }
                 }
@@ -389,8 +392,7 @@ struct L14InvoiceDetail: View {
         }
     }
 
-    private func bodyContent(_ state: String) -> some View {
-        let invoice = session.detailInvoice()
+    private func bodyContent(_ state: String, invoice: L14Invoice) -> some View {
         let key = session.detailKey(for: invoice)
         let title = session.invoiceTitle(invoice)
         let pending = state == "cancel-pending"
@@ -430,10 +432,10 @@ struct L14InvoiceDetail: View {
 
             L14Heading(session.t(L14Copy.invoiceSection))
             L14Group {
-                if key == "rejected", !pending {
-                    L14InvoiceRow(key: session.t(L14Copy.rejectReason), value: session.t(invoice.reason ?? L14Copy.fallbackReason))
+                if key == "rejected", !pending, let reason = session.rejectReason(invoice) {
+                    L14InvoiceRow(key: session.t(L14Copy.rejectReason), value: session.t(reason))
                 }
-                L14InvoiceRow(key: session.t(L14Copy.titlesShort), value: title?.name(session.lang) ?? session.t(L14Copy.personalTitle), rule: key == "rejected" && !pending)
+                L14InvoiceRow(key: session.t(L14Copy.titlesShort), value: title?.name(session.lang) ?? session.t(L14Copy.personalTitle), rule: key == "rejected" && !pending && session.rejectReason(invoice) != nil)
                 L14InvoiceRow(key: session.t(L14Copy.typeShort), value: title?.kind == .company ? session.t(L14Copy.company) : session.t(L14Copy.personal), rule: true)
                 if let masked = title?.masked {
                     L14InvoiceRow(key: session.t(L14Copy.taxID), value: masked, rule: true)

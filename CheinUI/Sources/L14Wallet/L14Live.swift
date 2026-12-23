@@ -448,7 +448,8 @@ extension L14Session {
                 case "apply-query":
                     self.appliedCount = count
                     self.appliedTotal = total
-                    self.appliedInvoiceID = self.invoices.first?.id
+                    // The recheck cannot tell which application this submit created: 查看申请 opens the list.
+                    self.appliedInvoiceID = nil
                     self.selectedOrders = []
                     self.issuerID = nil
                     self.l14ForceState("success")
@@ -602,8 +603,9 @@ extension L14Session {
         }
         liveWithdrawalsMore = page.hasMore
         showOlderWithdrawals = !page.hasMore
-        if let first = liveWithdrawals?.first, !(liveWithdrawals ?? []).contains(where: { $0.id == pickedWithdrawID }) {
-            pickedWithdrawID = first.id
+        // The open detail shows only the row that was tapped: when a re-read no longer has it, the sheet closes.
+        if sheet == .withdrawal, pickedWithdrawal() == nil {
+            closeSheet()
         }
     }
 
