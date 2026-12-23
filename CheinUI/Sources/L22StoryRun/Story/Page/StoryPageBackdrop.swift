@@ -29,7 +29,7 @@ struct StorySeals: View {
                     .fill(StoryPaint.seal)
                     .overlay { RoundedRectangle(cornerRadius: 1).strokeBorder(skin.ground.opacity(0.8), lineWidth: 0.8).padding(1.8) }
                     .overlay {
-                        Text(verbatim: "城印").font(skin.fixedBody(7.5)).fontWeight(.bold).foregroundStyle(skin.ground.opacity(0.9))
+                        Text(verbatim: "城印").font(skin.fixedBody(7.5)).fontWeight(.bold).foregroundStyle(skin.ground.opacity(0.9))  // 验收放行 S17：红印上刻的字，是图案，旁白不念
                             .frame(width: 9).multilineTextAlignment(.center).lineSpacing(-1)
                     }
                     .frame(width: 20, height: 20)
