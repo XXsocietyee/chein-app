@@ -89,8 +89,8 @@ struct PayoutScreen: View {
             OfficeDialog(
                 title: CheinCopy(zh: "解除个人收款？", en: "Unlink personal payouts?"),
                 message: CheinCopy(
-                    zh: "解除后新的俱乐部收入会暂停，重新绑定后继续。已经入账的收入不受影响，需要时可以重新绑定。",
-                    en: "New club income will pause after unlinking. It resumes once you link again. Income already credited is not affected, and you can link again when needed."
+                    zh: "解除后新的俱乐部收入会暂停，重新绑定后继续。",
+                    en: "New club income pauses after unlinking and resumes when you link again."
                 ),
                 confirm: CheinCopy(zh: "解除绑定", en: "Unlink"),
                 destructive: true,
