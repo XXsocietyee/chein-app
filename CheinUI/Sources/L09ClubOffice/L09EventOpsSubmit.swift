@@ -35,6 +35,23 @@ struct L09EventOpsSubmit: Equatable {
 
     var busy: Bool { phase == .sending || phase == .checking }
 
+    /// 取消本场 is offered only before any cancel was sent: after a refused or unclear cancel the server may still be
+    /// carrying the first one out (payments closed, event not cancelled yet), so the page shows 结果待确认 and 刷新.
+    var offersCancel: Bool { phase == .idle || phase == .unavailable }
+
+    /// After a cancel's answer: true when nothing was sent (the coordinator holds no lock), so 取消本场 stays.
+    static func cancelStillOffered(after result: L09EventOpsWriteResult) -> Bool {
+        switch result {
+        case .network, .refused, .signedOut, .conflict, .unavailable: return true
+        case .done, .notConfirmed, .pending: return false
+        }
+    }
+
+    /// The session block for a live hub: 结果待确认 while a cancel is held and the session isn't cancelled.
+    static func cancelPendingShown(cancelled: Bool, lockHeld: Bool, sentHere: Bool) -> Bool {
+        !cancelled && (lockHeld || sentHere)
+    }
+
     /// After 未确认 the write is never sent again from this form; only 查看结果.
     var awaitsCheck: Bool { phase == .notConfirmed }
 
@@ -57,7 +74,7 @@ struct L09EventOpsSubmit: Equatable {
         case .conflict:
             phase = .conflict
             requestID = makeID()
-        case .notConfirmed:
+        case .notConfirmed, .pending:
             phase = .notConfirmed
         case .network:
             phase = .network

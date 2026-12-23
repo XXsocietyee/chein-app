@@ -214,6 +214,49 @@ private func flow() -> L09EventOpsSubmit {
     #expect(again == first)
 }
 
+@Test func eventOpsCancelIsOfferedOnlyBeforeACancelWasSent() {
+    var fresh = flow()
+    #expect(fresh.offersCancel)
+    let results: [L09EventOpsWriteResult] = [.refused(message: "本场已有退款处理中"), .conflict, .notConfirmed, .network, .signedOut]
+    for result in results {
+        var state = flow()
+        _ = state.begin()
+        #expect(!state.offersCancel)
+        state.finish(result)
+        // A refused or unclear cancel offers no second one.
+        #expect(!state.offersCancel)
+    }
+    // Nothing was sent: the row may stay.
+    _ = fresh.begin()
+    fresh.finish(.unavailable)
+    #expect(fresh.offersCancel)
+}
+
+@Test func eventOpsReopenedPageWithAHeldCancelShowsPendingConfirmation() {
+    // The lock is held from an earlier visit; this page sent nothing yet.
+    #expect(L09EventOpsSubmit.cancelPendingShown(cancelled: false, lockHeld: true, sentHere: false))
+    #expect(L09EventOpsSubmit.cancelPendingShown(cancelled: false, lockHeld: false, sentHere: true))
+    #expect(!L09EventOpsSubmit.cancelPendingShown(cancelled: false, lockHeld: false, sentHere: false))
+    // Once the session reads cancelled, 本场已取消 wins.
+    #expect(!L09EventOpsSubmit.cancelPendingShown(cancelled: true, lockHeld: true, sentHere: true))
+}
+
+@Test func eventOpsCancelThatNeverLeftKeepsTheRow() {
+    // prepare failed (no connection, signed out, refused before sending): no lock, 取消本场 stays.
+    for result: L09EventOpsWriteResult in [.network, .signedOut, .refused(message: "网络异常"), .unavailable] {
+        #expect(L09EventOpsSubmit.cancelStillOffered(after: result))
+    }
+    // Sent and held, with or without the server's text: 结果待确认.
+    for result: L09EventOpsWriteResult in [.pending(message: "本场已有退款处理中"), .pending(message: ""), .notConfirmed, .done(id: nil)] {
+        #expect(!L09EventOpsSubmit.cancelStillOffered(after: result))
+    }
+    var state = flow()
+    _ = state.begin()
+    state.finish(.pending(message: "本场已有退款处理中"))
+    #expect(state.phase == .notConfirmed)
+    #expect(!state.offersCancel)
+}
+
 @Test func eventOpsSubmitKeepsTheRequestAfterANetworkFailure() {
     var state = flow()
     let first = state.begin()

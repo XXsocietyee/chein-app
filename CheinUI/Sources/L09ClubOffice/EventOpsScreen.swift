@@ -119,7 +119,6 @@ struct EventOpsScreen: View {
     @State private var pendingEdit: L09EventSeries?
     /// The write 查看结果 asks about (exactly what was sent).
     @State private var pendingWrite: L09EventOpsWrite?
-    @State private var seriesBefore: Set<Int> = []
     @State private var capacity = ""
     @State private var waitlist = true
     @State private var offer = "30"
@@ -751,8 +750,12 @@ struct EventOpsScreen: View {
                     .transition(L09EventOpsMotion.appear)
                 } else if mode == "cancel-readback" {
                     OfficeInlineError(
-                        title: CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
-                        detail: CheinCopy(zh: "取消状态刷新失败，请重试", en: "Couldn't refresh the cancel status. Try again."),
+                        title: live != nil
+                            ? CheinCopy(zh: "结果待确认", en: "Pending confirmation")
+                            : CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
+                        detail: live != nil
+                            ? cancelFailure
+                            : CheinCopy(zh: "取消状态刷新失败，请重试", en: "Couldn't refresh the cancel status. Try again."),
                         actionTitle: CheinCopy(zh: "刷新", en: "Refresh"),
                         inset: false
                     ) {
@@ -770,12 +773,13 @@ struct EventOpsScreen: View {
                             detail: cancelFailure ?? CheinCopy(zh: "取消失败，请稍后重试", en: "Couldn't cancel. Try again shortly."),
                             inset: false
                         )
-                        if live == nil || writes.canCancel {
+                        // Prototype only: live never sends a second cancel (结果待确认 instead).
+                        if live == nil {
                             OfficeDangerButton(title: CheinCopy(zh: "重试取消本场", en: "Retry canceling this session").text(lang)) { openCancel() }
                         }
                     }
                     .padding(CheinSpace.side)
-                } else if live == nil || writes.canCancel {
+                } else if live == nil || (writes.canCancel && !writes.cancelPending && cancelFlow.offersCancel) {
                     OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), showsChevron: true, titleColor: CheinColor.destructive) {
                         openCancel()
                     }
@@ -1494,10 +1498,10 @@ struct EventOpsScreen: View {
         correctionOpen = hub.roster?.correctionOpen == true
         writes = hub.writes
         zoneSwitch = hub.zoneSwitch
-        // A cancel without an answer is settled by the session's own status.
-        if cancelFlow.phase == .checking || cancelFlow.awaitsCheck {
-            if cancelFlow.phase == .notConfirmed { _ = cancelFlow.beginCheck() }
-            cancelFlow.finishCheck(created: hub.cancelled, id: nil)
+        // A cancel that was sent and not seen done is settled only by the session's own status.
+        if hub.cancelled, !cancelFlow.offersCancel, !cancelFlow.busy {
+            cancelFlow = L09EventOpsSubmit()
+            cancelFailure = nil
         }
         // An edit re-read after a conflict stays open on the same series with its new version.
         let keepEditing: String? = mode == "editing" ? editingID : nil
@@ -1527,7 +1531,8 @@ struct EventOpsScreen: View {
         let sessionShown: Bool = withSession && (hub.canCheckin || hub.canManage)
         if sessionShown {
             if hub.cancelled { return "cancelled" }
-            if cancelFlow.awaitsCheck { return "cancel-readback" }
+            if L09EventOpsSubmit.cancelPendingShown(cancelled: hub.cancelled, lockHeld: hub.writes.cancelPending,
+                                                    sentHere: !cancelFlow.offersCancel) { return "cancel-readback" }
             if hub.canCheckin && hub.rosterFailed { return "roster-error" }
             return "normal"
         }
@@ -1888,7 +1893,6 @@ struct EventOpsScreen: View {
         guard let requestID = flow.begin() else { return }
         pendingTopicID = topicID
         pendingEdit = editing
-        seriesBefore = Set(series.compactMap { (item: Series) -> Int? in item.source?.id })
         withAnimation(CheinMotion.push) { undo = nil }
         let readsZone: Bool = editing != nil && zoneSwitch
         Task { @MainActor in
@@ -1923,7 +1927,7 @@ struct EventOpsScreen: View {
             case .conflict:
                 // The series is read again; the form stays on it with its new version.
                 liveRun += 1
-            case .signedOut, .refused, .network, .unavailable, .notConfirmed:
+            case .signedOut, .refused, .network, .unavailable, .notConfirmed, .pending:
                 break
             }
         }
@@ -1947,11 +1951,8 @@ struct EventOpsScreen: View {
 
     /// 查看结果: reads the answer, never sends the write again.
     private func checkResult() {
-        guard let live, let clubID, let topicID = pendingTopicID, let write = pendingWrite, flow.beginCheck() else { return }
-        let edit: L09EventSeries? = pendingEdit
-        let before: Set<Int> = seriesBefore
+        guard let live, let clubID, let write = pendingWrite, flow.beginCheck() else { return }
         let requestID: String = flow.requestID
-        let activityID: Int? = L09Params.int(params, "activityId")
         Task { @MainActor in
             let answer: L09EventOpsCheck = await live.l09EventOpsCheck(write, clubID: clubID, requestID: requestID)
             switch answer {
@@ -1974,24 +1975,15 @@ struct EventOpsScreen: View {
                     withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
                     office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
                 }
-            case .readList:
-                // No original result to read: the list again. A new series of this theme settles it.
-                var created: Bool = false
-                var newID: Int? = nil
-                if edit == nil, case .loaded(let hub) = await live.l09EventOpsHub(clubID: clubID, activityID: activityID),
-                   let fresh = (hub.series ?? []).first(where: { (row: L09EventSeries) -> Bool in row.topicID == topicID && !before.contains(row.id) }) {
-                    created = true
-                    newID = fresh.id
-                }
-                withAnimation(CheinMotion.push) { flow.finishCheck(created: created, id: newID) }
-                if created {
-                    finishLiveSeries(edited: false)
-                } else {
-                    office.report(CheinCopy(zh: "未确认", en: "Not confirmed"), .warning)
-                }
+            case .exists:
+                // The first request arrived: show its series, never create another.
+                withAnimation(CheinMotion.push) { flow.finishCheck(created: true, id: nil) }
+                flow.settle()
+                office.report(CheinCopy(zh: "该系列已创建", en: "This series was already created"), .success)
+                liveRun += 1
             case .unknown:
                 withAnimation(CheinMotion.push) { flow.finishCheck(created: false, id: nil) }
-                office.report(CheinCopy(zh: "未确认", en: "Not confirmed"), .warning)
+                office.report(CheinCopy(zh: "结果待确认", en: "Pending confirmation"), .warning)
             }
         }
     }
@@ -2026,6 +2018,8 @@ struct EventOpsScreen: View {
             return message.isEmpty ? CheinCopy(zh: "提交没有完成", en: "Not submitted") : CheinCopy(zh: message, en: message)
         case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again.")
         case .notConfirmed: return CheinCopy(zh: "未确认", en: "Not confirmed")
+        case .pending(let message):
+            return message.isEmpty ? CheinCopy(zh: "结果待确认", en: "Pending confirmation") : CheinCopy(zh: message, en: message)
         case .network: return CheinCopy(zh: "网络连接失败", en: "Network connection failed")
         case .signedOut: return CheinCopy(zh: "登录已失效", en: "Signed out")
         case .unavailable: return CheinCopy(zh: "暂未开放", en: "Not available yet")
@@ -2249,7 +2243,7 @@ struct EventOpsScreen: View {
                 reportLiveWriteClosed()
                 return
             }
-            guard !cancelFlow.busy, !cancelFlow.awaitsCheck else { return }
+            guard cancelFlow.offersCancel, !writes.cancelPending else { return }
             // A retry keeps the reason typed before.
             cancelNote = false
             cancelOpen = true
@@ -2279,7 +2273,7 @@ struct EventOpsScreen: View {
             return
         }
         let reason: String = cancelReason.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let requestID = cancelFlow.begin() else { return }
+        guard cancelFlow.offersCancel, let requestID = cancelFlow.begin() else { return }
         office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
         Task { @MainActor in
             let result: L09EventOpsWriteResult = await live.l09EventOpsSend(
@@ -2293,11 +2287,22 @@ struct EventOpsScreen: View {
                 cancelReason = ""
                 withAnimation(CheinMotion.push) { mode = "cancelled" }
                 liveRun += 1
-            case .notConfirmed:
-                withAnimation(CheinMotion.push) { mode = "cancel-readback" }
             default:
-                cancelFailure = resultCopy(result)
-                withAnimation(CheinMotion.push) { mode = "cancel-failed" }
+                if L09EventOpsSubmit.cancelStillOffered(after: result) {
+                    // Nothing left this phone (no lock): say why and keep 取消本场 with the typed reason.
+                    cancelFlow = L09EventOpsSubmit()
+                    cancelReason = reason
+                    if result == .signedOut { signingIn = true }
+                    office.report(resultCopy(result), .warning)
+                } else {
+                    // Sent and held: the first cancel may still be carried out. No second cancel; 结果待确认 and 刷新.
+                    if case .pending(let message) = result, !message.isEmpty {
+                        cancelFailure = CheinCopy(zh: message, en: message)
+                    } else {
+                        cancelFailure = nil
+                    }
+                    withAnimation(CheinMotion.push) { mode = "cancel-readback" }
+                }
             }
         }
     }

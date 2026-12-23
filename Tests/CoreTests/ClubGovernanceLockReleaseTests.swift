@@ -165,6 +165,41 @@ import XCTest
         XCTAssertEqual(access.sent.map { $0.fields["arrived"] }, [.bool(true), .bool(false)])
     }
 
+    /// A file journal that lets a test act right after the reservation (the page closed, the account changed).
+    @MainActor final class HookJournal: ClubGovernanceIntentStoring {
+        let file: ClubGovernanceFileIntentStore
+        var onReserve: (() -> Void)?
+        init(directory: URL) { file = ClubGovernanceFileIntentStore(directory: directory) }
+        var isDurable: Bool { true }
+        func contains(_ key: String) throws -> Bool { try file.contains(key) }
+        func reserve(_ key: String) async throws { try await file.reserve(key); onReserve?() }
+        func release(_ key: String) throws { try file.release(key) }
+    }
+
+    func testADismissedSendRightAfterTheReservationLeavesNoLockForACreateButOneForACancel() async throws {
+        for operation in [ClubGovernanceMutation.createSeries, .updateSeries, .correctAttendance, .cancelOccurrence] {
+            let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
+            let journal = HookJournal(directory: url.appendingPathComponent("journal"))
+            let series = ClubSeriesOriginalRequestFileStore(directory: url.appendingPathComponent("series"))
+            let coordinator = ClubGovernanceCoordinator(access: access, journal: journal, seriesRequests: series)
+            let identity = try XCTUnwrap(access.identity)
+            let review = try await coordinator.prepare(command)
+            journal.onReserve = { access.identity = .init(accountID: 701, epoch: 99) }
+            do { _ = try await coordinator.confirm(review); XCTFail() } catch {
+                XCTAssertEqual(error as? ClubGovernanceFailure, .staleReview)
+            }
+            XCTAssertTrue(access.sent.isEmpty)
+            let locked = coordinator.isLocked(command, identity: identity)
+            if operation == .cancelOccurrence {
+                XCTAssertTrue(locked, "cancel keeps its lock")
+            } else {
+                XCTAssertFalse(locked, "\(operation)")
+                XCTAssertFalse(ClubGovernanceCoordinator(access: access, journal: HookJournal(directory: url.appendingPathComponent("journal")),
+                    seriesRequests: series).isLocked(command, identity: identity), "\(operation) after a restart")
+            }
+        }
+    }
+
     func testCancelStaysLockedAfterAnAnswer() async throws {
         let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.cancelOccurrence)
         let coordinator = coordinator(access, url)
@@ -268,12 +303,12 @@ import XCTest
         XCTAssertTrue(coordinator.isLocked(command, identity: identity))
         try notFound(f, command)
 
-        clock += 10
+        clock += 59
         let early = await coordinator.settleUnconfirmed(command)
         XCTAssertEqual(early, .unknown)
         XCTAssertTrue(coordinator.isLocked(command, identity: identity))
 
-        clock += 55
+        clock += 2
         let late = await coordinator.settleUnconfirmed(command)
         XCTAssertEqual(late, .absent)
         XCTAssertFalse(coordinator.isLocked(command, identity: identity))
@@ -313,6 +348,62 @@ import XCTest
             let again = await coordinator.settleUnconfirmed(command)
             XCTAssertEqual(again, .absent)
         }
+    }
+
+    /// No original-result route on the server yet: 查看结果 sends the identical stored request again.
+    private func lostCreateWithoutTheRoute() async throws -> (ClubSeriesOriginalResultTests.Fixture, ClubGovernanceLockReleaseTests.ProductionAccess,
+                                                               ClubGovernanceCoordinator, ClubGovernanceCommand) {
+        let f = try ClubSeriesOriginalResultTests.Fixture()
+        addTeardownBlock { try? FileManager.default.removeItem(at: f.directory) }
+        let (access, coordinator) = make(f)
+        let command = try ClubGovernanceFixtures.command(.createSeries)
+        access.writeFailure = .unknown(message: nil)
+        do { _ = try await coordinator.confirm(try await coordinator.prepare(command)); XCTFail() } catch {}
+        f.wire.response = (Data(#"{"status":404,"error":"Not Found"}"#.utf8), 404)
+        return (f, access, coordinator, command)
+    }
+
+    func testMissingRouteStaysLockedAndTheResendIsIdentical() async throws {
+        let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
+        let identity = try XCTUnwrap(access.identity)
+        clock += 600
+        for failure: ClubGovernanceFailure in [.unknown(message: nil), .rejected(code: 408, message: nil), .rejected(code: 503, message: nil)] {
+            access.writeFailure = failure
+            let settlement = await coordinator.settleUnconfirmed(command)
+            XCTAssertEqual(settlement, .unknown, "\(failure)")
+            XCTAssertTrue(coordinator.isLocked(command, identity: identity), "\(failure)")
+        }
+        // Each 查看结果 sent the stored request again, byte for byte: same requestId, same fields.
+        XCTAssertEqual(access.sent.count, 4)
+        for resent in access.sent.dropFirst() {
+            XCTAssertEqual(resent.fields, access.sent[0].fields)
+            XCTAssertEqual(resent.fields["requestId"], command.fields["requestId"])
+        }
+    }
+
+    func testResendSuccessIsAppliedAndReleased() async throws {
+        let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
+        access.writeFailure = nil
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .applied)
+        XCTAssertFalse(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
+    func testResendConflictShowsTheExistingSeries() async throws {
+        let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
+        access.writeFailure = .conflict(message: "requestId 已用于不同系列配置")
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .arrivedElsewhere)
+        XCTAssertFalse(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        XCTAssertEqual(access.sent.count, 2)
+    }
+
+    func testAnotherRefusalOfTheResendStaysLocked() async throws {
+        let (_, access, coordinator, command) = try await lostCreateWithoutTheRoute()
+        access.writeFailure = .rejected(code: 400, message: "容量需为 1–10000")
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
     }
 
     func testTheFirstSendIsStoredWithItsTime() async throws {
