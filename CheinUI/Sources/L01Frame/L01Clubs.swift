@@ -10,6 +10,7 @@ struct ClubsPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Live clubs (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveClubs>? = nil
     @State private var liveSignedIn = true
@@ -32,7 +33,7 @@ struct ClubsPage: View {
         var card = L01Fixtures.Club(
             id: club.id,
             name: CheinCopy(zh: club.name, en: club.name),
-            city: club.city.isEmpty ? L01Fixtures.city : CheinCopy(zh: club.city, en: club.city),
+            city: CheinCopy(zh: club.city, en: club.city),
             members: club.members,
             groups: club.groups,
             free: club.free
@@ -297,6 +298,8 @@ struct ClubsPage: View {
         if let km = distance(index) {
             return CheinCopy(zh: "\(km) km · \(membersCopy(club).zh)", en: "\(km) km · \(membersCopy(club).en)")
         }
+        // A live club without a city shows its members only, never a sample city.
+        if club.city.zh.isEmpty { return membersCopy(club) }
         return CheinCopy(zh: "\(membersCopy(club).zh) · \(club.city.zh)", en: "\(membersCopy(club).en) · \(club.city.en)")
     }
 
@@ -333,8 +336,7 @@ struct ClubsPage: View {
             actionTitle: current == 1 ? CheinCopy(zh: "去看推荐", en: "See recommended") : CheinCopy(zh: "创建俱乐部", en: "Create club")
         ) {
             if current == 1 {
-                withAnimation(CheinMotion.push) { session.clubsTab = 0 }
-                session.toast(CheinCopy(zh: "切到推荐", en: "Switched to Recommended"))
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.clubsTab = 0 }
             } else {
                 session.open("club-create")
             }

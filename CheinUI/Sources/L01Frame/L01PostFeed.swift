@@ -209,7 +209,7 @@ struct PostFeedPage: View {
                         L01ClubsSkeleton(kind: .list)
                     } else if shown == "error" {
                         failed
-                    } else if shown == "empty" && session.publishedCards.isEmpty {
+                    } else if shown == "empty" && (session.publishedCards.isEmpty || live != nil) {
                         L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
@@ -273,8 +273,11 @@ struct PostFeedPage: View {
             cards = posts.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
         } else if source == .preview {
             cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
-        } else {
+        } else if CheinData.samplesAllowed {
             cards = L01Fixtures.feed.filter { !$0.mine && !session.posts.removed.contains($0.id) }
+        } else {
+            // Release: an empty live feed that is reloading, or one with only local posts, never shows sample posts.
+            cards = []
         }
         // 为你推荐 are sample people: live feeds leave them out.
         let showsRecs = live == nil
@@ -856,7 +859,14 @@ struct L01ThreadCard: View {
         }
     }
 
-    private var repostAct: some View {
+    /// F10: there is no repost endpoint for live posts, so a live post offers no 转发 (it would always end in 暂时不能转发).
+    @ViewBuilder private var repostAct: some View {
+        if card.liveID == nil || CheinData.samplesAllowed {
+            sampleRepostAct
+        }
+    }
+
+    private var sampleRepostAct: some View {
         actButton(
             symbol: "arrow.2.squarepath",
             count: card.reposts < 0 ? "" : l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
@@ -865,10 +875,7 @@ struct L01ThreadCard: View {
             pop: repostTicks,
             spin: true
         ) {
-            if card.liveID != nil, !CheinData.samplesAllowed {
-                // F10: no repost endpoint for live posts; don't mark it reposted locally.
-                session.toast(CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
-            } else if reposted {
+            if reposted {
                 session.toggleRepost(card.id)
             } else {
                 session.reposted.insert(card.id)
@@ -968,7 +975,12 @@ struct L01ThreadCard: View {
             confirm: CheinCopy(zh: "删除", en: "Delete"),
             destructive: true
         ) { [session, card] in
-            guard let community = CheinCommunity.data else { return }
+            // QA-166: never drop a delete silently; no provider is an honest failure.
+            guard let community = CheinCommunity.data else {
+                let text = CheinSafety.failureText(.failed(message: nil))
+                session.toast(CheinCopy(zh: text.zh, en: text.en))
+                return
+            }
             Task { @MainActor in
                 let result = await community.delete(postID: id)
                 guard result == .done else {

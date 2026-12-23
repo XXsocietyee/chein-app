@@ -188,10 +188,16 @@ struct L01MeLive: View {
                     orderRow(order, divider: index > 0)
                 }
             }
+        case .loaded(let value) where value.orders == nil:
+            // The order history was not read: no claim that there are none.
+            CheinPaperUnavailable(symbol: "ticket", title: t("订单暂时无法显示", "Orders can't be shown right now"))
+        case .failed:
+            CheinPaperUnavailable(symbol: "ticket", title: t("订单暂时无法显示", "Orders can't be shown right now"))
         default:
+            // 项目 has its own row below: an empty order history says orders only.
             CheinPaperUnavailable(
                 symbol: "ticket",
-                title: t("还没有订单和项目", "No orders or projects yet"),
+                title: t("还没有订单", "No orders yet"),
                 actionTitle: t("去逛逛", "Browse")
             ) { session.open("topic-list") }
         }

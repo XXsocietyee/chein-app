@@ -382,8 +382,6 @@ struct RoamPage: View {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else if peekTab == 1 && live == nil {
                     cityCards
-                } else if peekTab == 1 {
-                    peekEmpty(CheinCopy(zh: "本城推荐暂未开放", en: "City picks aren't available yet"))
                 } else if shown == "empty" || activityCards.isEmpty {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else {
@@ -475,10 +473,11 @@ struct RoamPage: View {
     /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.
     private var sectionHead: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
-            ForEach(0..<2, id: \.self) { index in
+            // 本城推荐 has no live source yet: a live page offers 附近活动 only, never a tab that always says 暂未开放.
+            ForEach(0..<(live == nil ? 2 : 1), id: \.self) { index in
                 Button {
                     taps += 1
-                    withAnimation(CheinMotion.glass) {
+                    withAnimation(reduceMotion ? nil : CheinMotion.glass) {
                         peekTab = index
                         peekFolded = false
                     }
@@ -509,7 +508,7 @@ struct RoamPage: View {
             }
             Button {
                 taps += 1
-                withAnimation(CheinMotion.sheet) { peekFolded.toggle() }
+                withAnimation(reduceMotion ? nil : CheinMotion.sheet) { peekFolded.toggle() }
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.chein(.body, weight: .semibold))

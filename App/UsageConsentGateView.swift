@@ -177,6 +177,9 @@ struct UsageConsentGateView: View {
         Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: {
             Text(verbatim: locale.pick("《用户服务协议》", "Terms of Service"))
                 .cyText(.caption)
+                // A 44 pt target around the caption-size link (page standard 12-22, D).
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(CYDS.Tone.link)
@@ -188,6 +191,9 @@ struct UsageConsentGateView: View {
         Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: {
             Text(verbatim: locale.pick("《隐私保护指引》", "Privacy Policy"))
                 .cyText(.caption)
+                // A 44 pt target around the caption-size link (page standard 12-22, D).
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(CYDS.Tone.link)

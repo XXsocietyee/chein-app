@@ -207,7 +207,7 @@ struct HomePage: View {
                 }
                 .foregroundStyle(CheinPaper.ink2)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(pass.count)")
+                    Text(pass.count.map { "\($0)" } ?? "—")
                         .font(.cheinDisplay(64, relativeTo: .largeTitle))
                         .monospacedDigit()
                         .foregroundStyle(CheinPaper.ink)
@@ -259,8 +259,13 @@ struct HomePage: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("home.passport")
-        .accessibilityLabel(Text(pass.kicker + "，" + "\(pass.count)" + (pass.total.map { " / \($0)" } ?? "") + CheinCopy(zh: " 枚印章", en: " stamps").text(lang)))
-        .accessibilityHint(Text(CheinCopy(zh: "打开印章册", en: "Opens the stamp book").text(lang)))
+        .accessibilityLabel(Text(pass.kicker + "，" + (pass.count.map { "\($0)" } ?? "—") + (pass.total.map { " / \($0)" } ?? "") + CheinCopy(zh: " 枚印章", en: " stamps").text(lang)))
+        // The hint names the page the tap opens (stamp-set with a season total, else the roam passport, 登录 when signed out).
+        .accessibilityHint(Text((signedOut
+            ? CheinCopy(zh: "登录", en: "Signs in")
+            : content.pass.total != nil
+                ? CheinCopy(zh: "打开印章册", en: "Opens the stamp book")
+                : CheinCopy(zh: "打开漫游护照", en: "Opens the Roam Passport")).text(lang)))
     }
 
     // MARK: 开始探索 (`.a1-cta`) and 我的票夹 (`.a1-list .a1-row`)
@@ -317,10 +322,11 @@ struct HomePage: View {
 
     @ViewBuilder
     private var recoSection: some View {
-        L01A1Head(title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
+        // No heading over nothing: an empty live list leaves the whole section out.
+        if !content.reco.isEmpty || phase == "loading" {
+            L01A1Head(title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
                       more: CheinCopy(zh: "全部", en: "All").text(lang), identifier: "home.menu.topic-list") { session.open("topic-list") }
                 .padding(.top, L01A1.section)
-        if !content.reco.isEmpty || phase == "loading" {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco) { card in
@@ -671,7 +677,8 @@ struct L01HomeSeal: Equatable {
 
 struct L01HomePass: Equatable {
     var kicker: String
-    var count: Int
+    /// nil when no stamp count was read: the card shows "—", never a 0 it does not know.
+    var count: Int?
     var total: Int?
     var seals: [L01HomeSeal]
     var next: String?
@@ -686,7 +693,7 @@ struct L01HomeContent: Equatable {
     var nearby: [L01LiveHomeCard]
 
     static let empty = L01HomeContent(
-        pass: L01HomePass(kicker: " ", count: 0, total: nil, seals: Array(repeating: L01HomeSeal(glyph: "印", stamped: false), count: 6)),
+        pass: L01HomePass(kicker: " ", count: nil, total: nil, seals: Array(repeating: L01HomeSeal(glyph: "印", stamped: false), count: 6)),
         unread: nil, tickets: nil, reco: [], nearby: []
     )
 
