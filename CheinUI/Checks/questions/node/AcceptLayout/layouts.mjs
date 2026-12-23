@@ -141,12 +141,14 @@ export function order(texts, word, c) {
 }
 
 // ---- Match/MatchLayout.swift
+export const LEAST = 11, GAPS = [40, 34, 28, 22];   // 字不小于 11；平时空 46，只有字要小过 11 时才往上收
 export function match(left, right, c) {
-  const start = c.top + 46, room = max(1, c.bottom - start), n = max(1, right.length), row = Math.floor(min(126, room / n)), top = up(start + max(0, room - n * row) * .36), sheet = c.width - 34, seam = 8 + up(sheet / 2), pad = c.look === 'paper' ? 25 : c.look === 'cyber' ? 20 : 16, web = 178 - pad - 17, width = min(seam - 8 - pad - 17, web), shrink = width / web, height = row - (c.look === 'cyber' || c.look === 'stardust' ? 26 : 14), all = [...left, ...right];
+  const start = c.top + 46, room = max(1, c.bottom - start), n = max(1, right.length); let row = Math.floor(min(126, room / n)), top = up(start + max(0, room - n * row) * .36); const sheet = c.width - 34, seam = 8 + up(sheet / 2), pad = c.look === 'paper' ? 25 : c.look === 'cyber' ? 20 : 16, web = 178 - pad - 17, width = min(seam - 8 - pad - 17, web), shrink = width / web, height = row - (c.look === 'cyber' || c.look === 'stardust' ? 26 : 14), all = [...left, ...right];
   const even = (t, z) => { const m = s => measure(s, z); let best = wrap(t, width, m); const k = best.length; for (let w = width; k > 1 && w > width * .66 && chars(best[k - 1]).length < 4; w -= 4) { const next = wrap(t, w, m); if (next.length > k) break; best = next; } return best; };
   let best, last = [11.5, []], first = 0;
   for (let s = 0; s <= 15; s++) { const step = 19 - s * .5, z = max(11.5, step * shrink); if (best && step < max(15.5, first - 3)) break; const lines = all.map(t => even(t, z)); last = [z, lines]; const most = max(0, ...lines.map(l => l.length)), total = sum(lines.map(l => l.length)); if (!(most * z * 1.4 <= height && (most < 4 || step < 15.5) && lines.every(l => l.every(q => measure(q, z) <= width + z * .8)))) continue; if (!best) first = step; if (!best || total < best.total) best = { z, lines, total }; }
   let pick = best ? [best.z, best.lines] : last; while (!best && pick[0] > 8 && max(0, ...pick[1].map(l => l.length)) * pick[0] * 1.4 > row - 4) { const z = pick[0] - .5; pick = [z, all.map(t => even(t, z))]; }
+  if (pick[0] < LEAST) search: for (const gap of GAPS) { const space = max(1, c.bottom - c.top - gap), tall = Math.floor(min(126, space / n)); for (const z of [12, 11.5, LEAST]) { const lines = all.map(t => even(t, z)); if (max(0, ...lines.map(l => l.length)) * z * 1.4 > tall - 2) continue; pick = [z, lines]; row = tall; top = up(c.top + gap + max(0, space - n * tall) * .36); break search; } }
   const cells = pick[1].map(lines => ({ lines, width: max(0, ...lines.map(q => measure(q, pick[0]))) }));
   return { asked: c.top, top, row, left: 8, seam, sheet, pad, columnWidth: width, fontSize: pick[0], lineHeight: pick[0] * 1.4, leftCells: cells.slice(0, left.length), rightCells: cells.slice(left.length) };
 }
