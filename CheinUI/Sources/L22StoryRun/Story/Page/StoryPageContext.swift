@@ -1,0 +1,82 @@
+import CheinDesign
+import SRCore
+import SRStory
+import SwiftUI
+
+/// 一站的卡片要的、主机才知道的几样。没有就不显示，不编。
+public struct StoryStopExtra {
+    /// 已经按语言写好的距离。
+    public var distance: String?, map: AnyView?, detail: StoryStopDetail
+    /// 到了以后这一站自己的话。做完以后正文里由服务器给，不再从这里拿。
+    public var lines: [String]
+    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = []) {
+        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines
+    }
+}
+
+/// 故事页要的、但 `StoryPageView` 签名里没有的东西，由主机用 `.storyPage(…)` 从外面给。
+public struct StoryPageContext {
+    public enum Next: Equatable { case chapter(number: Int, name: String), ending }
+    /// `cue` 指向下一章时用这个 id。
+    public static let nextCue = "story.next"
+
+    /// 这一章后面是什么。
+    public var next: Next
+    /// 主题名，写在「第几章」后面；空着就只写第几章。
+    public var theme: String
+    /// 谁的哪一局。没有就不记位置。
+    public var scope: StoryPlaceScope?
+    public var store: any StoryPlaceStore
+    /// 有一件事发出去还没回来：不催玩家做别的。
+    public var busy: Bool
+    public var stop: (StoryStop) -> StoryStopExtra
+    /// 点了站卡上的地图或「怎么走」。
+    public var onMap: (Int) -> Void
+    /// 拎着骰子、拖着东西：这时不滚、不进下一章。
+    public var dragging: Bool
+    /// 题目或弹层盖在上面：不会自己进下一章。
+    public var paused: Bool
+    /// 盖满整个屏幕（到最顶上）的一层：掷骰的场地。
+    public var overlay: AnyView?
+    /// 句尾那颗没掷的骰子整个进到屏幕当中，每章每颗只报一次。宠物这时开口。
+    public var onSeen: (String) -> Void
+    /// 还有站没到就想进下一章：主机用现有的提示条说这一句。
+    public var onNotice: (CheinCopy) -> Void
+
+    public init(next: Next = .ending, theme: String = "", scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
+                busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
+                dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
+                onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
+        self.next = next; self.theme = theme; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
+        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.onSeen = onSeen; self.onNotice = onNotice
+    }
+}
+
+private struct StoryPageContextKey: EnvironmentKey { static var defaultValue: StoryPageContext { StoryPageContext() } }
+
+extension EnvironmentValues {
+    var storyPage: StoryPageContext {
+        get { self[StoryPageContextKey.self] }
+        set { self[StoryPageContextKey.self] = newValue }
+    }
+}
+
+public extension View {
+    func storyPage(_ context: StoryPageContext) -> some View { environment(\.storyPage, context) }
+}
+
+enum StoryPageCopy {
+    static func kicker(number: Int, theme: String) -> CheinCopy {
+        let tail = theme.isEmpty ? "" : " · \(theme)"
+        return CheinCopy(zh: "第\(StoryPageNumber.zh(number))章\(tail)", en: "Chapter \(number)\(tail)")
+    }
+    static func enter(_ name: String) -> CheinCopy { CheinCopy(zh: "进入下一章：\(name)", en: "Next chapter: \(name)") }
+    static let enterEnding = CheinCopy(zh: "进入结局", en: "Go to the ending")
+    static let ending = CheinCopy(zh: "结局", en: "The ending")
+    static func pending(_ stop: String) -> CheinCopy { CheinCopy(zh: "还有一站没到：\(stop)", en: "One stop left: \(stop)") }
+    static let die = CheinCopy(zh: "路上那颗骰子还没掷", en: "One die is still waiting to be rolled")
+    static func held(_ hold: StoryHold) -> CheinCopy { if case .stop(let stop) = hold { pending(stop.name) } else { die } }
+    static func rolled(_ roll: DieResult) -> CheinCopy {
+        CheinCopy(zh: "掷出 \(roll.shown)，\(roll.ok ? "过了" : "没过")", en: "Rolled \(roll.shown), \(roll.ok ? "passed" : "missed")")
+    }
+}
