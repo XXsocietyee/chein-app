@@ -1,0 +1,85 @@
+{
+ "TIME": {
+  "edge": {
+   "run": 420,
+   "last": 230,
+   "still": 260,
+   "stop": 90
+  },
+  "win": {
+   "run": 380,
+   "last": 90,
+   "still": 170,
+   "stop": 60
+  },
+  "big": {
+   "run": 300,
+   "last": 0,
+   "still": 110,
+   "stop": 50
+  },
+  "crit": {
+   "run": 170,
+   "last": 0,
+   "still": 430,
+   "stop": 100
+  },
+  "near": {
+   "run": 420,
+   "last": 230,
+   "reach": 460,
+   "ebb": 620
+  },
+  "far": {
+   "run": 380,
+   "last": 0,
+   "reach": 90,
+   "ebb": 760
+  },
+  "lucky": {
+   "run": 280,
+   "last": 0,
+   "lose": 260,
+   "pull": 320,
+   "still": 200,
+   "stop": 110
+  }
+ },
+ "TAIL": {
+  "first": {
+   "edge": 1625,
+   "win": 1270,
+   "big": 880,
+   "crit": 2015,
+   "near": 850,
+   "far": 850,
+   "lucky": 1700
+  },
+  "mid": {
+   "edge": 1380,
+   "win": 1150,
+   "big": 960,
+   "crit": 1850,
+   "near": 880,
+   "far": 880,
+   "lucky": 1600
+  },
+  "end": {
+   "edge": 2150,
+   "win": 1700,
+   "big": 1300,
+   "crit": 2500,
+   "near": 1500,
+   "far": 1750,
+   "lucky": 2000
+  }
+ },
+ "PACE": {
+  "first": 1,
+  "mid": 0.74,
+  "end": 0.86
+ },
+ "LIMIT": 3850,
+ "AGAIN": 950,
+ "STILL": 1300
+}
