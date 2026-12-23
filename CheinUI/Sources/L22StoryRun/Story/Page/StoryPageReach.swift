@@ -1,5 +1,5 @@
 import SRCore
-import SRQuestions
+import SRQuestions  // 验收放行 S02：同一个模块里题目组的字形，题目从正文的字里长出来要用
 import SRStory
 import SwiftUI
 
