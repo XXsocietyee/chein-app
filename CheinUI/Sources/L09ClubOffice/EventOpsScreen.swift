@@ -4,15 +4,17 @@ import Foundation
 import SwiftUI
 
 /// `club-event-ops` (活动运营). With a registered `L09EventOpsData` (signed in) the hub reads the club's real topics,
-/// series, and — for the session the link names (`activityId`) — its cancellation and roster, as the old
-/// `ClubOpsEventView` did. Creating / editing series, cancelling a session and marking arrivals are not wired live yet:
-/// they say so instead of pretending to succeed.
+/// series, leaders and — for the session the link names (`activityId`) — its cancellation and roster, as the old
+/// `ClubOpsEventView` did, and sends the series create / edit, the session cancel and arrival marks to the server.
+/// A write this build may not send says 暂未开放 before the form is filled in.
 struct EventOpsScreen: View {
     private struct Person: Identifiable {
         let id: Int
         let name: CheinCopy
         let phone: CheinCopy
         var wait: CheinCopy?
+        /// Live: the row's `correctionVersion`.
+        var version: Int? = nil
     }
 
     private struct TopicChoice: Identifiable {
@@ -48,10 +50,14 @@ struct EventOpsScreen: View {
         /// Live rows: the series' topic and recurrence (the hub list carries no dates; the 日期清单 row is hidden).
         var topicID: Int? = nil
         var recurrence: String? = nil
+        /// Live: the row as read (version and the fields update-future sends back unchanged).
+        var source: L09EventSeries? = nil
+        /// Live: the 日期清单 was read.
+        var datesLoaded = false
     }
 
     private enum ActiveSheet: String, Identifiable {
-        case topic, lead, date, time
+        case topic, lead, date, time, zone
         var id: String { rawValue }
     }
 
@@ -77,24 +83,47 @@ struct EventOpsScreen: View {
 
     private static let reasonLimit = 255
     private static let dateLimit = 64
+    /// Weekly sessions that fit in the server's 90 days from the first date (90 / 7 + 1).
+    private static let weeklyLimit = 13
 
     @State private var mode: String
     @State private var tab = "registered"
     @State private var roster: [String: [Person]]
     @State private var topics: [TopicChoice]
     @State private var topicIndex = 0
-    @State private var recur: Recur = .weekly
-    @State private var startDate = "2026-12-13"
-    @State private var customDates = [L09EventOpsDay("2026-12-13"), L09EventOpsDay("2026-12-20")]
-    @State private var count = "4"
-    @State private var time = "19:30"
+    @State private var recur: Recur
+    @State private var startDate: String
+    @State private var customDates: [L09EventOpsDay]
+    @State private var count: String
+    @State private var time: String
     @State private var leads: [CheinCopy]
+    /// Parallel to `leads`: the member id each choice sends (nil = the club's owner).
+    @State private var leadIDs: [Int?]
     @State private var lead = 0
+    /// The zone the dates and times are typed in (the row shows only off China time).
+    @State private var zoneInput: L09EventOpsZone.Input = .phone
+    /// The server's `clubEventTimezone` switch.
+    @State private var zoneSwitch = false
+    /// Editing with the switch on: the series' own zone from `series/detail` (update-future sends it back).
+    @State private var editingZone: String?
+    /// Which writes this build may send (live); the prototype lane simulates every one.
+    @State private var writes: L09EventOpsWrites = .closed
+    @State private var clubID: Int?
+    @State private var flow = L09EventOpsSubmit()
+    @State private var cancelFlow = L09EventOpsSubmit()
+    @State private var markFlow = L09EventOpsSubmit()
+    @State private var cancelFailure: CheinCopy?
+    @State private var correctionOpen = false
+    /// What the last series write was about, for 查看结果.
+    @State private var pendingTopicID: Int?
+    @State private var pendingEdit: L09EventSeries?
+    /// The write 查看结果 asks about (exactly what was sent).
+    @State private var pendingWrite: L09EventOpsWrite?
     @State private var capacity = ""
     @State private var waitlist = true
     @State private var offer = "30"
     @State private var pickIndex = -1
-    @State private var draftDate = "2026-12-13"
+    @State private var draftDate: String
     @State private var draftHour = "19"
     @State private var draftMinute = "30"
     @State private var series: [Series]
@@ -129,7 +158,8 @@ struct EventOpsScreen: View {
         _mode = State(initialValue: state)
         // Live (a provider registered) and Release: every block starts empty and is filled only by `applyLive`.
         let emptyRoster: [String: [Person]] = ["registered": [], "waitlist": [], "arrived": [], "noShow": []]
-        let defaultLeads: [CheinCopy] = [CheinCopy(zh: "主理人（默认）", en: "Club host (default)")]
+        let defaultLeads: [CheinCopy] = [Self.ownerLead]
+        let liveSeed: L09EventOpsSeed = L09EventOpsSeed.live(now: Date(), zone: TimeZone.current)
         #if DEBUG
         // Preview / CheinHost prototype lane only (no provider registered): the approved prototype's sample seed.
         let prototype: Bool = L09EventOpsLive.data == nil && L09Live.data == nil
@@ -137,18 +167,29 @@ struct EventOpsScreen: View {
         let seedTopics: [TopicChoice] = prototype ? Self.prototypeTopics : []
         let seedSeries: [Series] = prototype ? Self.prototypeSeries : []
         let seedLeads: [CheinCopy] = prototype ? Self.prototypeLeads : defaultLeads
+        let seed: L09EventOpsSeed = prototype ? .prototype : liveSeed
         #else
         let seedRoster: [String: [Person]] = emptyRoster
         let seedTopics: [TopicChoice] = []
         let seedSeries: [Series] = []
         let seedLeads: [CheinCopy] = defaultLeads
+        let seed: L09EventOpsSeed = liveSeed
         #endif
+        _recur = State(initialValue: Recur(rawValue: seed.recurrence) ?? .once)
+        _startDate = State(initialValue: seed.startDate)
+        _customDates = State(initialValue: seed.customDates.map { (day: String) -> L09EventOpsDay in L09EventOpsDay(day) })
+        _count = State(initialValue: seed.count)
+        _time = State(initialValue: seed.time)
+        _draftDate = State(initialValue: seed.startDate)
+        _leadIDs = State(initialValue: Array(repeating: nil, count: seedLeads.count))
         _editingID = State(initialValue: state == "editing" && !seedSeries.isEmpty ? seedSeries[0].id : nil)
         _roster = State(initialValue: seedRoster)
         _topics = State(initialValue: seedTopics)
         _series = State(initialValue: seedSeries)
         _leads = State(initialValue: seedLeads)
     }
+
+    private static let ownerLead = CheinCopy(zh: "主理人（默认）", en: "Club host (default)")
 
     #if DEBUG
     // MARK: - Preview-only prototype seed (no provider registered: #Preview / CheinHost)
@@ -228,7 +269,32 @@ struct EventOpsScreen: View {
         !["loading", "missing-param", "no-permission", "error", "offline", "empty", "signed-out"].contains(mode)
     }
 
+    /// The phone's zone (the zone the page shows).
+    private var phoneZone: TimeZone { TimeZone.current }
+
+    /// The zone the form's dates and times are picked in (an edited series keeps its own).
+    private var inputZone: TimeZone {
+        L09EventOpsZone.pickZone(input: zoneInput, phone: phoneZone, editing: mode == "editing", seriesZone: editingZone)
+    }
+
+    /// Live with the server's switch on: the 时区 row.
+    private var showsZoneRow: Bool {
+        live != nil && L09EventOpsZone.showsZoneRow(zoneSwitch: zoneSwitch)
+    }
+
+    /// Live: the write the visible form would send may not leave this build, or the phone is off China time while
+    /// the server still reads China time (暂未开放 before the form).
+    private var formWriteClosed: Bool {
+        guard live != nil, liveLoaded else { return false }
+        if !L09EventOpsZone.seriesWritesOpen(phone: phoneZone, zoneSwitch: zoneSwitch, now: Date()) { return true }
+        return mode == "editing" ? !writes.update : !writes.create
+    }
+
     private var dates: [String] {
+        if live != nil {
+            // Today in the zone the form is typed in, and the 90 days after it (the server's horizon).
+            return L09EventOpsZone.days(from: L09EventOpsZone.today(in: inputZone, now: Date()), count: 91)
+        }
         var out: [String] = []
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? TimeZone.current
@@ -281,7 +347,7 @@ struct EventOpsScreen: View {
             if let office09 { office09.l09SignInView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsEditor {
+            if showsEditor && !formWriteClosed && !noThemeToCreate {
                 ctaBar
             }
         }
@@ -325,21 +391,23 @@ struct EventOpsScreen: View {
         .onChange(of: cancelReason) { _, new in
             if new.count > Self.reasonLimit { cancelReason = String(new.prefix(Self.reasonLimit)) }
         }
+        .onChange(of: zoneInput) { _, _ in keepDatesInRange() }
         .task(id: submitting) {
-            guard submitting else { return }
+            // Prototype lane only: live writes run in `sendSeries`.
+            guard submitting, live == nil else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.submit)
             guard !Task.isCancelled, submitting else { return }
             finishSubmit()
         }
         .task(id: cancelling) {
-            guard cancelling else { return }
+            guard cancelling, live == nil else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.cancel)
             guard !Task.isCancelled, cancelling else { return }
             cancelling = false
             withAnimation(CheinMotion.push) { mode = "cancelled" }
         }
         .task(id: markingID) {
-            guard let id = markingID else { return }
+            guard let id = markingID, live == nil else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.settle)
             guard !Task.isCancelled, markingID == id else { return }
             withAnimation(CheinMotion.push) {
@@ -365,6 +433,7 @@ struct EventOpsScreen: View {
                 L09EventOpsUndoBar(undo: undo) { restore(undo) }
                     .transition(L09EventOpsMotion.appear)
             }
+            flowNote
             if create {
                 submitButton(
                     title: CheinCopy(zh: "创建系列场次", en: "Create series sessions"),
@@ -389,11 +458,61 @@ struct EventOpsScreen: View {
             .ignoresSafeArea(edges: .bottom)
         }
         .animation(CheinMotion.push, value: undo)
+        .animation(CheinMotion.push, value: flow)
+    }
+
+    /// The answer of the last series write, above the button. The typed values stay.
+    @ViewBuilder private var flowNote: some View {
+        switch flow.phase {
+        case .refused(let message):
+            OfficeInlineError(
+                title: CheinCopy(zh: "提交没有完成", en: "Not submitted"),
+                // In English a Chinese server sentence would only repeat the title (Not submitted): no detail then.
+                detail: message.isEmpty
+                    ? CheinCopy(zh: "请稍后重试", en: "Please try again later")
+                    : (lang == .en && L09EventOpsText.hasChinese(message) ? nil : Self.serverText(message)),
+                inset: false
+            )
+            .transition(L09EventOpsMotion.appear)
+        case .network:
+            OfficeInlineError(
+                title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"),
+                detail: CheinCopy(zh: "请稍后重试", en: "Please try again later"),
+                warning: true,
+                inset: false
+            )
+            .transition(L09EventOpsMotion.appear)
+        case .signedOut:
+            OfficeInlineError(
+                title: CheinCopy(zh: "登录已失效", en: "Signed out"),
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+                inset: false,
+                action: { signingIn = true }
+            )
+            .transition(L09EventOpsMotion.appear)
+        case .unavailable:
+            OfficeInlineError(title: CheinCopy(zh: "暂未开放", en: "Not available yet"), inset: false)
+                .transition(L09EventOpsMotion.appear)
+        case .conflict:
+            OfficeInlineError(title: CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), inset: false)
+                .transition(L09EventOpsMotion.appear)
+        case .notConfirmed, .checking:
+            OfficeInlineError(
+                title: CheinCopy(zh: "未确认", en: "Not confirmed"),
+                actionTitle: CheinCopy(zh: "查看结果", en: "Check result"),
+                busy: flow.phase == .checking,
+                inset: false,
+                action: { checkResult() }
+            )
+            .transition(L09EventOpsMotion.appear)
+        case .idle, .sending, .done:
+            EmptyView()
+        }
     }
 
     private func submitButton(title: CheinCopy, busy: CheinCopy) -> some View {
         Group {
-            if submitting {
+            if submitting || flow.busy {
                 HStack(spacing: CheinSpace.side) {
                     ProgressView()
                         .tint(CheinColor.primaryText)
@@ -412,6 +531,7 @@ struct EventOpsScreen: View {
             }
         }
         .animation(CheinMotion.glass, value: submitting)
+        .animation(CheinMotion.glass, value: flow.busy)
     }
 
     // MARK: - Phone action sheet (`B.phoneSheet`)
@@ -447,7 +567,7 @@ struct EventOpsScreen: View {
     // MARK: - Editor
 
     private var editor: some View {
-        let topic = currentTopic
+        let topic = editedTopic ?? currentTopic
         let editingNow = mode == "editing"
         return VStack(alignment: .leading, spacing: 0) {
             if withActivity {
@@ -474,9 +594,24 @@ struct EventOpsScreen: View {
                     L09EventOpsEditBanner { exitEditing() }
                         .transition(L09EventOpsMotion.appear)
                 }
+                if formWriteClosed && !noThemeToCreate {
+                    OfficeBanner(copy: CheinCopy(zh: "暂未开放", en: "Not available yet"), symbol: "lock", tint: CheinColor.textSecondary)
+                        .transition(L09EventOpsMotion.appear)
+                }
             }
-            .padding(.bottom, mode == "topics-error" || editingNow ? CheinSpace.side : 0)
-            formFields(topic: topic, editingNow: editingNow)
+            .padding(.bottom, mode == "topics-error" || editingNow || formWriteClosed ? CheinSpace.side : 0)
+            if noThemeToCreate {
+                // Series stay editable above; only the create form gives way to 发布主题.
+                OfficeStatus(
+                    symbol: "calendar",
+                    title: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"),
+                    actionTitle: CheinCopy(zh: "发布主题", en: "Publish theme"),
+                    action: { clubPush(office, page: "publish-topic", leaving: $leaving) }
+                )
+                .transition(L09EventOpsMotion.appear)
+            } else {
+                formFields(topic: topic, editingNow: editingNow)
+            }
         }
     }
 
@@ -533,13 +668,13 @@ struct EventOpsScreen: View {
                 valueColor: current ? CheinColor.success : CheinColor.textSecondary,
                 showsChevron: true
             ) { beginEdit(item) }
-            if item.topicID == nil {
             Divider()
                 .padding(.leading, CheinSpace.side)
             Button {
                 withAnimation(CheinMotion.push) {
                     expanded = open ? nil : item.id
                 }
+                if !open { loadDates(item) }
             } label: {
                 HStack(spacing: CheinRadius.s) {
                     OfficeText(
@@ -569,7 +704,6 @@ struct EventOpsScreen: View {
                 .padding(.trailing, CheinSpace.side)
                 .padding(.bottom, CheinRadius.s)
                 .transition(L09EventOpsMotion.appear)
-            }
             }
         }
         .clipped()
@@ -619,25 +753,36 @@ struct EventOpsScreen: View {
                     .transition(L09EventOpsMotion.appear)
                 } else if mode == "cancel-readback" {
                     OfficeInlineError(
-                        title: CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
-                        detail: CheinCopy(zh: "取消状态刷新失败，请重试", en: "Couldn't refresh the cancel status. Try again."),
+                        title: live != nil
+                            ? CheinCopy(zh: "结果待确认", en: "Pending confirmation")
+                            : CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
+                        detail: live != nil
+                            ? cancelFailure
+                            : CheinCopy(zh: "取消状态刷新失败，请重试", en: "Couldn't refresh the cancel status. Try again."),
                         actionTitle: CheinCopy(zh: "刷新", en: "Refresh"),
                         inset: false
                     ) {
-                        withAnimation(CheinMotion.push) { mode = "cancelled" }
+                        if live != nil {
+                            liveRun += 1
+                        } else {
+                            withAnimation(CheinMotion.push) { mode = "cancelled" }
+                        }
                     }
                     .padding(CheinSpace.side)
                 } else if mode == "cancel-failed" {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         OfficeInlineError(
                             title: CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
-                            detail: CheinCopy(zh: "取消失败，请稍后重试", en: "Couldn't cancel. Try again shortly."),
+                            detail: cancelFailure ?? CheinCopy(zh: "取消失败，请稍后重试", en: "Couldn't cancel. Try again shortly."),
                             inset: false
                         )
-                        OfficeDangerButton(title: CheinCopy(zh: "重试取消本场", en: "Retry canceling this session").text(lang)) { openCancel() }
+                        // Prototype only: live never sends a second cancel (结果待确认 instead).
+                        if live == nil {
+                            OfficeDangerButton(title: CheinCopy(zh: "重试取消本场", en: "Retry canceling this session").text(lang)) { openCancel() }
+                        }
                     }
                     .padding(CheinSpace.side)
-                } else {
+                } else if live == nil || (writes.canCancel && !writes.cancelPending && cancelFlow.offersCancel) {
                     OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), showsChevron: true, titleColor: CheinColor.destructive) {
                         openCancel()
                     }
@@ -780,7 +925,7 @@ struct EventOpsScreen: View {
                     phone = person
                 }
             }
-            if tab != "waitlist" {
+            if tab != "waitlist" && (live == nil || writes.mark) {
                 if markingID == person.id {
                     L09EventOpsBusyPill(prominent: !arrivedTab)
                         .transition(.opacity)
@@ -788,7 +933,7 @@ struct EventOpsScreen: View {
                     OfficeMiniButton(
                         title: (arrivedTab ? CheinCopy(zh: "更正未到", en: "Mark no-show") : CheinCopy(zh: "标记到场", en: "Mark as arrived")).text(lang),
                         prominent: !arrivedTab,
-                        enabled: !locked && markingID == nil
+                        enabled: !locked && markingID == nil && (live == nil || (correctionOpen && person.version != nil))
                     ) { beginMark(person) }
                     .layoutPriority(1)
                     .opacity(locked ? 0.4 : 1)
@@ -830,14 +975,69 @@ struct EventOpsScreen: View {
                 if !editingNow {
                     OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default owner"))
                         .padding(.horizontal, CheinSpace.side)
-                    Button { sheet = .lead } label: { pickerLabel(leads[lead].text(lang)) }
+                    Button { sheet = .lead } label: { pickerLabel((leads.indices.contains(lead) ? leads[lead] : Self.ownerLead).text(lang)) }
                         .buttonStyle(ClubPressStyle())
                 }
             }
             if !editingNow {
                 capacityFields(topic: topic)
                     .transition(L09EventOpsMotion.appear)
+            } else if let source = editingSource {
+                editingFacts(source)
+                    .transition(L09EventOpsMotion.appear)
             }
+        }
+    }
+
+    /// Editing a live series whose theme is no longer in the list: its own theme name, locked.
+    private var editedTopic: TopicChoice? {
+        guard let source = editingSource, !topics.contains(where: { (choice: TopicChoice) -> Bool in choice.id == source.topicID }) else { return nil }
+        let name: CheinCopy = topicName(source.topicName, topicID: source.topicID)
+        return TopicChoice(id: source.topicID, name: name, range: CheinCopy(zh: "日期未定", en: "Dates TBD"),
+                           source: CheinCopy(zh: "自有", en: "Own"), facts: CheinCopy(zh: "", en: ""), tickets: 1, pay: nil)
+    }
+
+    /// Live: the club has series but no theme that can be scheduled, so the create form gives way to 发布主题.
+    private var noThemeToCreate: Bool {
+        live != nil && liveLoaded && topics.isEmpty && mode != "editing"
+    }
+
+    /// The series being edited, as read (live).
+    private var editingSource: L09EventSeries? {
+        guard mode == "editing", let editingID else { return nil }
+        return series.first(where: { (item: Series) -> Bool in item.id == editingID })?.source
+    }
+
+    /// Editing: what update-future can't change, read only.
+    private func editingFacts(_ source: L09EventSeries) -> some View {
+        let leadName: CheinCopy = {
+            guard let id = source.leadMemberID, let index = leadIDs.firstIndex(of: id), leads.indices.contains(index) else {
+                return Self.ownerLead
+            }
+            return leads[index]
+        }()
+        let capacityText: CheinCopy = source.capacity.map { (n: Int) -> CheinCopy in CheinCopy(zh: "\(n)", en: "\(n)") }
+            ?? CheinCopy(zh: "沿用票种", en: "Reuse ticket types")
+        let waitText: CheinCopy = source.waitlistEnabled == true ? CheinCopy(zh: "开启", en: "On") : CheinCopy(zh: "关闭", en: "Off")
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            OfficeSection(CheinCopy(zh: "容量与候补", en: "Capacity & waitlist"))
+                .padding(.bottom, -CheinSpace.side)
+            OfficeCard {
+                OfficeLine(title: CheinCopy(zh: "默认负责人", en: "Default owner").text(lang), value: leadName.text(lang))
+                Divider()
+                    .padding(.leading, CheinSpace.side)
+                OfficeLine(title: CheinCopy(zh: "容量", en: "Capacity").text(lang), value: capacityText.text(lang))
+                Divider()
+                    .padding(.leading, CheinSpace.side)
+                OfficeLine(title: CheinCopy(zh: "满员后开启候补", en: "Waitlist opens when full").text(lang), value: waitText.text(lang))
+                if source.waitlistEnabled == true, let minutes = source.offerMinutes {
+                    Divider()
+                        .padding(.leading, CheinSpace.side)
+                    OfficeLine(title: CheinCopy(zh: "候补认领时长", en: "Waitlist claim time").text(lang),
+                               value: CheinCopy(zh: "\(minutes) 分钟", en: "\(minutes) min").text(lang))
+                }
+            }
+            .opacity(0.7)
         }
     }
 
@@ -875,6 +1075,22 @@ struct EventOpsScreen: View {
         OfficeFieldLabel(title: CheinCopy(zh: "重复方式", en: "Repeat pattern"), required: true)
             .padding(.horizontal, CheinSpace.side)
         recurSegment
+        if showsZoneRow {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                OfficeFieldLabel(title: CheinCopy(zh: "时区", en: "Time zone"), required: true)
+                    .padding(.horizontal, CheinSpace.side)
+                if mode == "editing" {
+                    // update-future keeps the series' own zone.
+                    pickerLabel(seriesZoneCopy.text(lang))
+                        .opacity(0.7)
+                        .accessibilityElement(children: .combine)
+                } else {
+                    Button { sheet = .zone } label: { pickerLabel(zoneCopy(zoneInput).text(lang)) }
+                        .buttonStyle(ClubPressStyle())
+                }
+            }
+            .transition(L09EventOpsMotion.appear)
+        }
         if recur != .custom {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 OfficeFieldLabel(title: CheinCopy(zh: "首次日期", en: "First date"), required: true)
@@ -1123,6 +1339,27 @@ struct EventOpsScreen: View {
 
     // MARK: - Copy helpers
 
+    /// 本机时区 · <zone> or 北京时间.
+    private func zoneCopy(_ input: L09EventOpsZone.Input) -> CheinCopy {
+        switch input {
+        case .china:
+            return CheinCopy(zh: "北京时间", en: "China time")
+        case .phone:
+            let zh: String = phoneZone.localizedName(for: .generic, locale: Locale(identifier: "zh_CN")) ?? phoneZone.identifier
+            let en: String = phoneZone.localizedName(for: .generic, locale: Locale(identifier: "en_US")) ?? phoneZone.identifier
+            return CheinCopy(zh: "本机时区 · \(zh)", en: "This phone · \(en)")
+        }
+    }
+
+    /// The edited series' zone, by name.
+    private var seriesZoneCopy: CheinCopy {
+        guard let editingZone, let zone = TimeZone(identifier: editingZone) else { return CheinCopy(zh: "—", en: "—") }
+        if zone.identifier == L09EventOpsZone.china.identifier { return CheinCopy(zh: "北京时间", en: "China time") }
+        let zh: String = zone.localizedName(for: .generic, locale: Locale(identifier: "zh_CN")) ?? zone.identifier
+        let en: String = zone.localizedName(for: .generic, locale: Locale(identifier: "en_US")) ?? zone.identifier
+        return CheinCopy(zh: zh, en: en)
+    }
+
     private var offerHint: CheinCopy {
         let n = Int(offer) ?? 0
         guard n > 0 else { return CheinCopy(zh: "", en: "") }
@@ -1199,6 +1436,7 @@ struct EventOpsScreen: View {
         case .loaded(let id):
             clubID = id
         }
+        self.clubID = clubID
         let activityID: Int? = L09Params.int(params, "activityId")
         let result: CheinLoad<L09EventOpsHub> = await live.l09EventOpsHub(clubID: clubID, activityID: activityID)
         guard !Task.isCancelled else { return }
@@ -1226,9 +1464,16 @@ struct EventOpsScreen: View {
                 waitlist: row.waitlistEnabled == true,
                 occurrences: [],
                 topicID: row.topicID,
-                recurrence: row.recurrence
+                recurrence: row.recurrence,
+                source: row
             )
         }
+        let liveLeads: [CheinCopy] = [Self.ownerLead] + hub.leads.map { (person: L09EventLead) -> CheinCopy in
+            person.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
+                ?? CheinCopy(zh: "成员 \(person.id)", en: "Member \(person.id)")
+        }
+        let liveLeadIDs: [Int?] = [nil] + hub.leads.map { (person: L09EventLead) -> Int? in person.id }
+        let chosenLead: Int? = leadIDs.indices.contains(lead) ? leadIDs[lead] : nil
         var liveRoster: [String: [Person]] = ["registered": [], "waitlist": [], "arrived": [], "noShow": []]
         if let roster = hub.roster {
             for (key, people) in roster.buckets {
@@ -1239,7 +1484,8 @@ struct EventOpsScreen: View {
                         name: person.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
                             ?? CheinCopy(zh: "未留姓名", en: "No name left"),
                         phone: CheinCopy(zh: phone, en: phone),
-                        wait: person.waitState.map { (state: String) -> CheinCopy in Self.waitCopy(state) }
+                        wait: person.waitState.map { (state: String) -> CheinCopy in Self.waitCopy(state) },
+                        version: person.correctionVersion
                     )
                 }
             }
@@ -1252,15 +1498,34 @@ struct EventOpsScreen: View {
             liveCorrection = nil
         }
         liveCancelReason = hub.cancelReason
+        correctionOpen = hub.roster?.correctionOpen == true
+        writes = hub.writes
+        zoneSwitch = hub.zoneSwitch
+        // A cancel that was sent and not seen done is settled only by the session's own status.
+        if hub.cancelled, !cancelFlow.offersCancel, !cancelFlow.busy {
+            cancelFlow = L09EventOpsSubmit()
+            cancelFailure = nil
+        }
+        // An edit re-read after a conflict stays open on the same series with its new version.
+        let keepEditing: String? = mode == "editing" ? editingID : nil
         withAnimation(CheinMotion.push) {
             topics = liveTopics
             if !topics.indices.contains(topicIndex) { topicIndex = 0 }
             series = liveSeries
             roster = liveRoster
-            editingID = nil
+            leads = liveLeads
+            leadIDs = liveLeadIDs
+            lead = liveLeadIDs.firstIndex(of: chosenLead) ?? 0
             expanded = nil
             liveLoaded = true
-            mode = liveMode(hub, withSession: withSession)
+            let next: String = liveMode(hub, withSession: withSession)
+            if let keepEditing, next == "hub", liveSeries.contains(where: { (item: Series) -> Bool in item.id == keepEditing }) {
+                editingID = keepEditing
+                mode = "editing"
+            } else {
+                editingID = nil
+                mode = next
+            }
         }
     }
 
@@ -1269,12 +1534,15 @@ struct EventOpsScreen: View {
         let sessionShown: Bool = withSession && (hub.canCheckin || hub.canManage)
         if sessionShown {
             if hub.cancelled { return "cancelled" }
+            if L09EventOpsSubmit.cancelPendingShown(cancelled: hub.cancelled, lockHeld: hub.writes.cancelPending,
+                                                    sentHere: !cancelFlow.offersCancel) { return "cancel-readback" }
             if hub.canCheckin && hub.rosterFailed { return "roster-error" }
             return "normal"
         }
         if !hub.canManage { return "no-permission" }
         if hub.topics == nil { return "topics-error" }
         if hub.series == nil { return "series-error" }
+        // No theme and no series: the page's own empty state (发布主题). Series without a theme stay editable.
         if hub.topics?.isEmpty == true && hub.series?.isEmpty == true { return "empty" }
         return "hub"
     }
@@ -1344,9 +1612,9 @@ struct EventOpsScreen: View {
         withAnimation(CheinMotion.push) { mode = next }
     }
 
-    /// Live: the write flows (series create / edit, cancel, arrival correction) are not wired natively yet.
+    /// Live: a write this build may not send.
     private func reportLiveWriteClosed() {
-        office.report(CheinCopy(zh: "这项操作暂未在此开放", en: "This action isn't available here yet"), .warning)
+        office.report(CheinCopy(zh: "暂未开放", en: "Not available yet"), .warning)
     }
 
     /// The correction-window caption: the roster's own window when live (hidden when the server sent none).
@@ -1371,16 +1639,26 @@ struct EventOpsScreen: View {
 
     private func beginEdit(_ item: Series) {
         if let topicID = item.topicID {
+            guard !flow.busy else { return }
+            if editingID != item.id { flow.reset() }
+            let pool: [String] = dates
             withAnimation(CheinMotion.push) {
                 editingID = item.id
                 topicIndex = topics.firstIndex(where: { (choice: TopicChoice) -> Bool in choice.id == topicID }) ?? topicIndex
+                let next: Recur
                 switch item.recurrence {
-                case "ONCE": recur = .once
-                case "CUSTOM_DATES": recur = .custom
-                default: recur = .weekly
+                case "ONCE": next = .once
+                case "CUSTOM_DATES": next = .custom
+                default: next = .weekly
                 }
+                recur = next
+                // update-future moves dates from tomorrow on.
+                if pool.count > 1, startDate <= pool[0] { startDate = pool[1] }
+                if let offerMinutes = item.source?.offerMinutes { offer = String(offerMinutes) }
+                editingZone = nil
                 mode = "editing"
             }
+            loadSeriesZone(item)
             return
         }
         withAnimation(CheinMotion.push) {
@@ -1393,6 +1671,7 @@ struct EventOpsScreen: View {
     }
 
     private func exitEditing() {
+        flow.reset()
         withAnimation(CheinMotion.push) {
             mode = "hub"
             editingID = nil
@@ -1401,6 +1680,7 @@ struct EventOpsScreen: View {
 
     private func startNewSchedule() {
         let pool = dates
+        flow.reset()
         withAnimation(CheinMotion.push) {
             recur = .custom
             if pool.count > 1 { customDates = [L09EventOpsDay(pool[1])] }
@@ -1420,10 +1700,55 @@ struct EventOpsScreen: View {
         }
         guard markingID == nil else { return }
         if live != nil {
-            reportLiveWriteClosed()
+            sendMark(person)
             return
         }
         markingID = person.id
+    }
+
+    /// Live 到场 / 未到场 inside the server's correction window.
+    private func sendMark(_ person: Person) {
+        guard let live, let clubID, let activityID = L09Params.int(params, "activityId") else { return }
+        guard writes.mark else {
+            reportLiveWriteClosed()
+            return
+        }
+        guard correctionOpen, let version = person.version else { return }
+        // One mark at a time (`markingID`); each member's mark is its own request.
+        markFlow = L09EventOpsSubmit()
+        guard let requestID = markFlow.begin() else { return }
+        let arrived: Bool = tab != "arrived"
+        let from: String = tab
+        markingID = person.id
+        Task { @MainActor in
+            let result: L09EventOpsWriteResult = await live.l09EventOpsSend(
+                .mark(activityID: activityID, memberID: person.id, arrived: arrived, expectedVersion: version),
+                clubID: clubID,
+                requestID: requestID
+            )
+            markFlow.finish(result)
+            withAnimation(CheinMotion.push) {
+                if case .done = result, tab == from { applyMark(person.id) }
+                markingID = nil
+            }
+            switch result {
+            case .done:
+                break
+            case .notConfirmed:
+                // 查看结果 for a mark is the roster read again; a clear answer frees the member for another mark.
+                let write: L09EventOpsWrite = .mark(activityID: activityID, memberID: person.id, arrived: arrived, expectedVersion: version)
+                let answer: L09EventOpsCheck = await live.l09EventOpsCheck(write, clubID: clubID, requestID: requestID)
+                if case .current(true) = answer {
+                    office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
+                } else {
+                    office.report(resultCopy(result), .warning)
+                }
+            default:
+                office.report(resultCopy(result), .warning)
+            }
+            // The roster is read again: it shows what the server holds.
+            liveRun += 1
+        }
     }
 
     private func applyMark(_ id: Int) {
@@ -1495,16 +1820,313 @@ struct EventOpsScreen: View {
     }
 
     private func submit() {
+        if live != nil {
+            sendSeries()
+            return
+        }
         if let missing = formMissing {
             office.report(missing, .warning)
             return
         }
-        if live != nil {
+        withAnimation(CheinMotion.push) { undo = nil }
+        submitting = true
+    }
+
+    /// The fields the visible form sends, in the server's China time unless the server reads a zone.
+    private func seriesBody(topicID: Int, editing: L09EventSeries?, seriesZone: String?) -> L09EventSeriesBody? {
+        L09EventOpsBody.series(
+            topicID: topicID,
+            recurrence: recur.rawValue,
+            startDate: startDate,
+            time: time,
+            count: count,
+            customDates: customDates.map(\.value),
+            capacity: editing.map { (row: L09EventSeries) -> String in row.capacity.map { (n: Int) -> String in String(n) } ?? "" } ?? capacity,
+            leadMemberID: editing.map { (row: L09EventSeries) -> Int? in row.leadMemberID } ?? (leadIDs.indices.contains(lead) ? leadIDs[lead] : nil),
+            waitlist: editing.map { (row: L09EventSeries) -> Bool in row.waitlistEnabled == true } ?? waitlist,
+            offer: editing.map { (row: L09EventSeries) -> String in row.offerMinutes.map { (n: Int) -> String in String(n) } ?? offer } ?? offer,
+            zoneName: L09EventOpsZone.sentZone(zoneSwitch: zoneSwitch, input: zoneInput, phone: phoneZone,
+                                               editing: editing != nil, seriesZone: seriesZone)
+        )
+    }
+
+    /// Editing with the switch on: the series' zone from `series/detail`, for the read-only row.
+    private func loadSeriesZone(_ item: Series) {
+        guard let live, let clubID, let source = item.source, zoneSwitch else { return }
+        let id: String = item.id
+        Task { @MainActor in
+            let result: CheinLoad<String> = await live.l09EventOpsSeriesZone(clubID: clubID, topicID: source.topicID, seriesID: source.id)
+            guard editingID == id, case .loaded(let zone) = result else { return }
+            editingZone = zone
+        }
+    }
+
+    /// Live create / update-future: one send at a time; the typed values stay whatever the answer.
+    private func sendSeries() {
+        guard let live, let clubID else { return }
+        if flow.awaitsCheck {
+            office.report(CheinCopy(zh: "未确认", en: "Not confirmed"), .warning)
+            return
+        }
+        guard !flow.busy else { return }
+        let editing: L09EventSeries? = editingSource
+        if mode == "editing" && editing == nil { return }
+        guard formWriteClosed == false else {
             reportLiveWriteClosed()
             return
         }
+        guard topics.indices.contains(topicIndex) || editing != nil else {
+            office.report(CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), .warning)
+            return
+        }
+        if let missing = formMissing ?? liveMissing(editing: editing) {
+            office.report(missing, .warning)
+            return
+        }
+        let topicID: Int = editing?.topicID ?? currentTopic.id
+        guard seriesBody(topicID: topicID, editing: editing, seriesZone: nil) != nil else {
+            office.report(CheinCopy(zh: "日期或时间无效", en: "That date or time doesn't exist"), .warning)
+            return
+        }
+        if let editing, editing.version == nil || editing.leadMemberID == nil {
+            office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
+            liveRun += 1
+            return
+        }
+        guard let requestID = flow.begin() else { return }
+        pendingTopicID = topicID
+        pendingEdit = editing
         withAnimation(CheinMotion.push) { undo = nil }
-        submitting = true
+        let readsZone: Bool = editing != nil && zoneSwitch
+        Task { @MainActor in
+            // update-future with the switch on sends the zone `series/detail` holds now, never the phone's.
+            var seriesZone: String? = nil
+            if readsZone, let editing {
+                switch await live.l09EventOpsSeriesZone(clubID: clubID, topicID: editing.topicID, seriesID: editing.id) {
+                case .loaded(let zone): seriesZone = zone
+                case .empty: seriesZone = nil
+                case .loading, .failed:
+                    withAnimation(CheinMotion.push) { flow.finish(.network) }
+                    return
+                }
+                editingZone = seriesZone
+            }
+            guard let body = seriesBody(topicID: topicID, editing: editing, seriesZone: seriesZone) else {
+                withAnimation(CheinMotion.push) { flow.finish(.refused(message: "")) }
+                return
+            }
+            let write: L09EventOpsWrite
+            if let editing, let version = editing.version {
+                write = .update(seriesID: editing.id, expectedVersion: version, body: body)
+            } else {
+                write = .create(body)
+            }
+            pendingWrite = write
+            let result: L09EventOpsWriteResult = await live.l09EventOpsSend(write, clubID: clubID, requestID: requestID)
+            withAnimation(CheinMotion.push) { flow.finish(result) }
+            switch result {
+            case .done:
+                finishLiveSeries(edited: editing != nil)
+            case .conflict:
+                // The series is read again; the form stays on it with its new version.
+                liveRun += 1
+            case .signedOut, .refused, .network, .unavailable, .notConfirmed, .pending:
+                break
+            }
+        }
+    }
+
+    private func finishLiveSeries(edited: Bool) {
+        office.report(
+            edited ? CheinCopy(zh: "未来场次已更新", en: "Upcoming sessions updated") : CheinCopy(zh: "系列场次已创建", en: "Series session created"),
+            .success
+        )
+        flow.settle()
+        if edited {
+            withAnimation(CheinMotion.push) {
+                mode = "hub"
+                editingID = nil
+            }
+        }
+        // The list is read again: the new event is in it.
+        liveRun += 1
+    }
+
+    /// 查看结果: reads the answer, never sends the write again.
+    private func checkResult() {
+        guard let live, let clubID, let write = pendingWrite, flow.beginCheck() else { return }
+        let requestID: String = flow.requestID
+        Task { @MainActor in
+            let answer: L09EventOpsCheck = await live.l09EventOpsCheck(write, clubID: clubID, requestID: requestID)
+            switch answer {
+            case .created(let id):
+                withAnimation(CheinMotion.push) { flow.finishCheck(created: true, id: id) }
+                finishLiveSeries(edited: false)
+            case .absent:
+                // Not created: the form may send again, with the same request.
+                withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
+                office.report(CheinCopy(zh: "未创建，可重新提交", en: "Not created. You can submit again."), .warning)
+            case .current(let changed):
+                if changed {
+                    // The edit applied, or someone else changed the series: read it again.
+                    withAnimation(CheinMotion.push) {
+                        flow.finishCheck(created: false, id: nil)
+                        flow.finish(.conflict)
+                    }
+                    liveRun += 1
+                } else {
+                    withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
+                    office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
+                }
+            case .earlierCreated:
+                // The lock held an older request for this theme: it is created, this form was never sent. The form
+                // keeps what was typed and goes out with a new requestId.
+                withAnimation(CheinMotion.push) {
+                    flow.checkFoundNothing()
+                    flow.reset()
+                }
+                office.report(CheinCopy(zh: "上一次提交的场次已创建", en: "Your earlier event was created"), .success)
+                liveRun += 1
+            case .listOnly:
+                // Nothing about the old request beyond the normal line; the list is read again and shown, the form
+                // keeps what was typed and the next create is a new request.
+                withAnimation(CheinMotion.push) {
+                    flow.checkFoundNothing()
+                    flow.reset()
+                }
+                office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
+                liveRun += 1
+            case .exists:
+                // The first request arrived: show its series, never create another.
+                withAnimation(CheinMotion.push) { flow.finishCheck(created: true, id: nil) }
+                flow.settle()
+                office.report(CheinCopy(zh: "该系列已创建", en: "This series was already created"), .success)
+                liveRun += 1
+            case .unknown:
+                withAnimation(CheinMotion.push) { flow.finishCheck(created: false, id: nil) }
+                office.report(CheinCopy(zh: "结果待确认", en: "Pending confirmation"), .warning)
+            }
+        }
+    }
+
+    /// Live checks the old page made before sending: the server's horizon, tomorrow on for an edit, a moment ahead.
+    private func liveMissing(editing: L09EventSeries?) -> CheinCopy? {
+        if recur == .weekly, (Int(count) ?? 0) > Self.weeklyLimit {
+            return CheinCopy(
+                zh: "首次日期起 90 天内最多可排 \(Self.weeklyLimit) 期",
+                en: "Up to \(Self.weeklyLimit) sessions within 90 days of the first date"
+            )
+        }
+        let first: String = recur == .custom ? (customDates.map(\.value).sorted().first ?? startDate) : startDate
+        guard let moment = L09EventOpsZone.instant(date: first, time: time, zone: inputZone) else {
+            return CheinCopy(zh: "日期或时间无效", en: "That date or time doesn't exist")
+        }
+        if editing != nil {
+            if first <= L09EventOpsZone.today(in: inputZone, now: Date()) {
+                return CheinCopy(zh: "只能修改明天及以后的场次", en: "Only sessions from tomorrow on can be changed")
+            }
+        } else if moment <= Date() {
+            return CheinCopy(zh: "集合时刻已过", en: "That time has passed")
+        }
+        return nil
+    }
+
+    /// A server sentence: as sent in Chinese; in English only when it has no Chinese characters, else Not submitted.
+    static func serverText(_ message: String) -> CheinCopy {
+        CheinCopy(zh: message, en: L09EventOpsText.hasChinese(message) ? "Not submitted" : message)
+    }
+
+    /// The answer of a write as one line (marks and cancel).
+    private func resultCopy(_ result: L09EventOpsWriteResult) -> CheinCopy {
+        switch result {
+        case .done: return CheinCopy(zh: "已完成", en: "Done")
+        case .refused(let message):
+            return message.isEmpty ? CheinCopy(zh: "提交没有完成", en: "Not submitted") : Self.serverText(message)
+        case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again.")
+        case .notConfirmed: return CheinCopy(zh: "未确认", en: "Not confirmed")
+        case .pending(let message):
+            return message.isEmpty ? CheinCopy(zh: "结果待确认", en: "Pending confirmation") : Self.serverText(message)
+        case .network: return CheinCopy(zh: "网络连接失败", en: "Network connection failed")
+        case .signedOut: return CheinCopy(zh: "登录已失效", en: "Signed out")
+        case .unavailable: return CheinCopy(zh: "暂未开放", en: "Not available yet")
+        }
+    }
+
+    /// The first date and custom dates stay inside the zone's own range after the zone changes.
+    private func keepDatesInRange() {
+        let pool: [String] = dates
+        guard let first = pool.first, let last = pool.last else { return }
+        if startDate < first || startDate > last { startDate = first }
+        for index in customDates.indices where customDates[index].value < first || customDates[index].value > last {
+            customDates[index].value = first
+        }
+    }
+
+    /// Live 日期清单: read once when first opened; times in the session's own zone when the server names one.
+    private func loadDates(_ item: Series) {
+        guard let live, let clubID, let source = item.source, !item.datesLoaded else { return }
+        let phone: TimeZone = phoneZone
+        Task { @MainActor in
+            let result: CheinLoad<[L09EventOccurrence]> = await live.l09EventOpsOccurrences(
+                clubID: clubID, topicID: source.topicID, seriesID: source.id
+            )
+            let rows: [L09EventOccurrence]
+            switch result {
+            case .loaded(let list): rows = list
+            case .empty: rows = []
+            case .loading, .failed: return
+            }
+            let mapped: [Occurrence] = rows.map { (row: L09EventOccurrence) -> Occurrence in Self.occurrence(row, phone: phone) }
+            guard let index = series.firstIndex(where: { (entry: Series) -> Bool in entry.id == item.id }) else { return }
+            withAnimation(CheinMotion.push) {
+                series[index].occurrences = mapped
+                series[index].datesLoaded = true
+            }
+        }
+    }
+
+    private static func occurrence(_ row: L09EventOccurrence, phone: TimeZone) -> Occurrence {
+        let when: CheinCopy
+        if let at = row.at {
+            let zone: TimeZone = L09EventOpsZone.displayZone(sessionZone: row.timeZoneID, phone: phone)
+            let text = L09EventOpsZone.sessionText(at, zone: zone, phone: phone)
+            when = CheinCopy(zh: text.zh, en: text.en)
+        } else {
+            let raw: String = row.rawText ?? "—"
+            when = CheinCopy(zh: raw, en: raw)
+        }
+        var zh: [String] = []
+        var en: [String] = []
+        if row.cancelled, let refunded = row.refundedCount, refunded > 0 {
+            zh.append("已退款 \(refunded) 单")
+            en.append("\(refunded) \(refunded == 1 ? "order" : "orders") refunded")
+        } else if let signups = row.signupCount {
+            zh.append("\(signups) 人已报名")
+            en.append("\(signups) signed up")
+        }
+        if !row.cancelled && row.editable == false {
+            zh.append("不可编辑")
+            en.append("Can't edit")
+        }
+        let badge: CheinCopy
+        let tone: Color
+        if row.cancelled {
+            badge = CheinCopy(zh: "本场已取消", en: "This session canceled")
+            tone = CheinColor.destructive
+        } else if row.editable == true {
+            badge = CheinCopy(zh: "可编辑", en: "Editable")
+            tone = CheinColor.success
+        } else {
+            badge = CheinCopy(zh: "已锁定", en: "Locked")
+            tone = CheinColor.textSecondary
+        }
+        return Occurrence(
+            id: "\(row.id)-\(row.activityID ?? 0)",
+            when: when,
+            meta: CheinCopy(zh: zh.joined(separator: " · "), en: en.joined(separator: " · ")),
+            badge: badge,
+            tone: tone
+        )
     }
 
     private func finishSubmit() {
@@ -1575,6 +2197,15 @@ struct EventOpsScreen: View {
                     sheet = nil
                 }
             }
+        case .zone:
+            OfficeSheet(title: CheinCopy(zh: "时区", en: "Time zone"), onClose: { sheet = nil }) {
+                ForEach(L09EventOpsZone.choices(phone: phoneZone, now: Date()), id: \.rawValue) { (choice: L09EventOpsZone.Input) in
+                    choiceRow(title: zoneCopy(choice).text(lang), selected: choice == zoneInput) {
+                        zoneInput = choice
+                        sheet = nil
+                    }
+                }
+            }
         case .time:
             OfficeSheet(title: CheinCopy(zh: "集合时刻", en: "Meetup time"), onClose: { sheet = nil }) {
                 HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
@@ -1634,7 +2265,14 @@ struct EventOpsScreen: View {
 
     private func openCancel() {
         if live != nil {
-            reportLiveWriteClosed()
+            guard writes.canCancel else {
+                reportLiveWriteClosed()
+                return
+            }
+            guard cancelFlow.offersCancel, !writes.cancelPending else { return }
+            // A retry keeps the reason typed before.
+            cancelNote = false
+            cancelOpen = true
             return
         }
         cancelReason = ""
@@ -1646,11 +2284,53 @@ struct EventOpsScreen: View {
         guard cancelReady else { return }
         cancelOpen = false
         if live != nil {
-            reportLiveWriteClosed()
+            sendCancel()
             return
         }
         office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
         cancelling = true
+    }
+
+    /// Live `event-ops/cancel` (refunds the session's orders).
+    private func sendCancel() {
+        guard let live, let clubID, let activityID = L09Params.int(params, "activityId") else { return }
+        guard writes.canCancel else {
+            reportLiveWriteClosed()
+            return
+        }
+        let reason: String = cancelReason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cancelFlow.offersCancel, let requestID = cancelFlow.begin() else { return }
+        office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
+        Task { @MainActor in
+            let result: L09EventOpsWriteResult = await live.l09EventOpsSend(
+                .cancel(activityID: activityID, reason: reason), clubID: clubID, requestID: requestID
+            )
+            cancelFlow.finish(result)
+            switch result {
+            case .done:
+                cancelFailure = nil
+                liveCancelReason = reason
+                cancelReason = ""
+                withAnimation(CheinMotion.push) { mode = "cancelled" }
+                liveRun += 1
+            default:
+                if L09EventOpsSubmit.cancelStillOffered(after: result) {
+                    // Nothing left this phone (no lock): say why and keep 取消本场 with the typed reason.
+                    cancelFlow = L09EventOpsSubmit()
+                    cancelReason = reason
+                    if result == .signedOut { signingIn = true }
+                    office.report(resultCopy(result), .warning)
+                } else {
+                    // Sent and held: the first cancel may still be carried out. No second cancel; 结果待确认 and 刷新.
+                    if case .pending(let message) = result, !message.isEmpty {
+                        cancelFailure = Self.serverText(message)
+                    } else {
+                        cancelFailure = nil
+                    }
+                    withAnimation(CheinMotion.push) { mode = "cancel-readback" }
+                }
+            }
+        }
     }
 }
 

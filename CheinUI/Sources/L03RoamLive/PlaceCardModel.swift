@@ -30,7 +30,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
         /// Meeting time: ISO 8601, or Unix seconds / milliseconds.
         public static let meeting = "meet"
         /// Zone id of the place (e.g. Asia/Shanghai) as the server sends it for the event. The meeting time is shown
-        /// in it (`CheinZone` rule 2); without one it is Beijing time.
+        /// in it (`CheinZone` rule 2); without one it is the phone's zone.
         public static let zone = "tz"
         /// City node id (`api/city/nodes/{id}`): only then 收藏 can show.
         public static let poi = "poi"
@@ -54,8 +54,9 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
     /// The place's zone id from the server, nil when it sent none (`Key.zone`).
     public var zoneID: String? = nil
 
-    /// The zone the meeting time is shown in: the place's, else Beijing (`CheinZone` rule 2), never the phone's.
-    public var meetingZone: TimeZone { CheinZone.place(zoneID) }
+    /// The zone the meeting time is shown in: the place's, else the phone's (`CheinZone` rule 2). `phone`: the phone's
+    /// zone (tests pass one).
+    public func meetingZone(phone: TimeZone = CheinZone.player) -> TimeZone { CheinZone.place(zoneID, phone: phone) }
 
     public var id: String { "\(name)|\(latitude)|\(longitude)" }
 
@@ -205,8 +206,8 @@ enum PlaceCardText {
     }
 
     /// 12 月 27 日 14:00 / Dec 27, 14:00 (the design's spacing), in the zone of the place: an event time follows
-    /// `CheinZone` rule 2 (the place's zone, Beijing when the server sent none), so a phone abroad shows the same hour.
-    static func meeting(_ date: Date, _ lang: CheinLang, timeZone: TimeZone = CheinZone.beijing) -> String {
+    /// `CheinZone` rule 2 (the place's zone, the phone's when the server sent none), as on every other event page.
+    static func meeting(_ date: Date, _ lang: CheinLang, timeZone: TimeZone = CheinZone.player) -> String {
         let f = DateFormatter()
         f.timeZone = CheinZone.fixed(timeZone)
         f.locale = Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_Hans_CN")

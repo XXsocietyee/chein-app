@@ -16,6 +16,8 @@ public struct LaunchFeatureFlags: Equatable {
                                    "userInvoice", "freeExploreBundle", "merchantDeskProducts",
                                    // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, pick-up teams.
                                    "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "pickupTeams",
+                                   // club-event-ops: series dates in the leader's own zone (`timezone` on create / update-future).
+                                   "clubEventTimezone",
                                    // be-platform: chengyin #423 (MetricKit upload) and #416 (analytics batch attribution).
                                    "appDiagnostics", "platformMetrics",
                                    // r17-L12 / L25: default-on 完成页「下一条路线」 kill switch.

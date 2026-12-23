@@ -109,6 +109,7 @@
         "ClubLeaderboardMemberRouteTests",
         "ClubNextActivityTests",
         "ClubNotificationAudienceTests",
+        "ClubNotifyCheckResultTests",
         "ClubOccurrenceCancellationReturnTests",
         "ClubOrdinaryAdmissionCompositionTests",
         "ClubOwnerFundsFlowTests",

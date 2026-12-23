@@ -213,8 +213,10 @@ import FoundationNetworking
         let request = try XCTUnwrap(wire.requests.last)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(try JSONDecoder().decode(ClubGovernanceValue.self, from: XCTUnwrap(request.httpBody)), .object(command.fields))
+        // An accepted saveCustomer releases its lock, also in the journal.
         let reopened = ClubGovernanceCoordinator(access: access, journal: ClubGovernanceFileIntentStore(directory: dir))
-        do { _ = try await reopened.prepare(command); XCTFail() } catch { XCTAssertEqual(error as? ClubGovernanceFailure, .outcomeLocked) }
+        XCTAssertFalse(reopened.isLocked(command, identity: review.identity))
+        _ = try await reopened.prepare(command)
     }
     func testUnrelatedNavigationScopeCannotBypassDurableTargetLock() async throws {
         let c = try context(), command = try self.command(), wire = Wire(), dir = directory()
@@ -241,7 +243,8 @@ import FoundationNetworking
         let access = try self.access(wire, first, additionalCommands: [second], current: { c })
         let coordinator = ClubGovernanceCoordinator(access: access, journal: ClubGovernanceFileIntentStore(directory: dir))
         let review = try await coordinator.prepare(first); _ = try await coordinator.confirm(review)
-        XCTAssertTrue(coordinator.isLocked(first, identity: review.identity)); XCTAssertFalse(coordinator.isLocked(second, identity: review.identity))
+        // An accepted ban releases its lock; the other member was never locked.
+        XCTAssertFalse(coordinator.isLocked(first, identity: review.identity)); XCTAssertFalse(coordinator.isLocked(second, identity: review.identity))
         let next = try await coordinator.prepare(second); _ = try await coordinator.confirm(next)
         XCTAssertEqual(wire.writes, 2)
     }
