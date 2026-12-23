@@ -139,7 +139,7 @@ struct SRDuelPaper: View {
         // 示范：轻轻颠一下，说「收下我」。
         let nudge = paper.isMine ? max(0, sin((director.hint ?? 0) / SRDuelLayout.hintLength * .pi)) * 6 : 0
         SRDuelAtMost(height: size.height * 0.46) {
-            Text(paper.text).font(ink.wordFont(type, weight: .semibold)).lineSpacing(type * 0.4).multilineTextAlignment(.center)
+            Text(paper.text).font(.system(size: type, weight: .semibold)).lineSpacing(type * 0.4).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.4)
                 .foregroundStyle(Color(duel: SRDuelInk.paperInk))
         }
@@ -171,13 +171,6 @@ private struct SRDuelAtMost: Layout {
     }
 }
 
-extension SRDuelInk {
-    /// 纸条、开场白的字：纸本用文楷，别的三套和网页一样用系统字。大小由外面按系统字号算好。
-    func wordFont(_ size: CGFloat, weight: Font.Weight) -> Font {
-        look == .paper ? .custom("CYWenKai-Regular", fixedSize: size).weight(weight) : .system(size: size, weight: weight)
-    }
-}
-
 // MARK: 开场白
 
 /// 「跟我摇骰子 / 决定你的点数」，一个字一个字弹起来；扔出去就往下沉着散掉。
@@ -198,7 +191,7 @@ struct SRDuelLeadView: View {
                     HStack(spacing: 0) {
                         ForEach(Array(line.enumerated()), id: \.offset) { i, letter in
                             let p = SRDuelLead.pose(at: t - SRDuelLead.delay(line: j, index: i))
-                            Text(String(letter)).font(ink.wordFont(size, weight: .bold))
+                            Text(String(letter)).font(.system(size: size, weight: .bold))
                                 .modifier(SRDuelSpring(y: p.y, skew: p.skew, scaleY: p.scaleY))
                                 .blur(radius: p.blur)
                                 .opacity(p.opacity)

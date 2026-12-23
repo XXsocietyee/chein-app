@@ -195,23 +195,22 @@ private struct SRPetModeLayer: View {
     let stage: SRPetModeStage, scene: SRPetModeScene
     @ObservedObject var world: SRPetModeWorld
     let isFront: Bool
+    @Environment(\.displayScale) private var displayScale
     var body: some View {
         Canvas { c, size in
             _ = world.frame
-            let paint = SRPetPlayPaint(camera: scene.camera, tone: stage.tone, colors: stage.colors, skin: scene.skin, time: scene.reduced ? 0 : scene.time, ghost: nil)
+            let time = scene.reduced ? 0 : scene.time, art = SRPetArtPaint(camera: scene.camera, store: scene.art, time: time, still: scene.reduced, displayScale: displayScale)
+            let paint = SRPetPlayPaint(camera: scene.camera, tone: stage.tone, colors: stage.colors, skin: scene.skin, time: time, ghost: nil, art: art)
             guard isFront else {
+                art.store.beginFrame()
                 if let r = scene.ringNow { paint.base.ring(r.spot, age: r.age, big: r.big, c) }
-                if scene.kit == nil, let item = scene.standing {
-                    // 七十以外慢慢融进天色，走近了才清楚。
-                    var far = c
-                    far.opacity *= 1 - min(0.8, max(0, (item.spot.distance - 70) / 230))
-                    paint.prop(item, rig: scene.rig, far)
-                }
-                if let card = scene.card { paint.base.draw([card], c) }
+                if scene.kit == nil, let item = scene.standing { paint.prop(item, rig: scene.rig, c) }
+                if let ball = scene.rolling { paint.shadows([ball], c) }
+                if let card = scene.card { art.draw(card, c) }
                 return
             }
-            paint.base.draw(scene.items, c)
-            if let f = scene.flying(to: CGPoint(x: size.width - 48, y: size.height - 140)) { var d = c; d.translateBy(x: f.at.x, y: f.at.y); d.scaleBy(x: f.scale, y: -f.scale); SRPetModeSketch.of(f.part).draw(d, spin: 0, glow: 0, time: 0, turnsFlat: false) }
+            paint.small(scene.items, c)
+            if let f = scene.flying(to: CGPoint(x: size.width - 48, y: size.height - 140)) { var d = c; d.translateBy(x: f.at.x, y: f.at.y); art.loose(SRPetArtSource.item(f.part.rawValue), unit: f.scale, d) }
             if let age = scene.stampAge { paint.stamp(stage.stop.carry, mark: stage.stop.number, age: age, c) }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
@@ -309,12 +308,10 @@ private struct SRPetModePartButton: View {
     }
     var body: some View {
         Button(action: action) {
-            Canvas { c, size in
-                var d = c
-                d.translateBy(x: size.width / 2, y: size.height / 2)
-                if let part = stage.stop.part { d.scaleBy(x: 20, y: -20); SRPetModeSketch.of(part).draw(d, spin: 0, glow: 0, time: 0, turnsFlat: false) }
-                else if let thing = stage.stop.thing { let k = 44 / max(thing.size.height, thing.size.width); d.translateBy(x: 0, y: 22); d.scaleBy(x: k, y: -k); SRPetModeSketch.of(thing).draw(d, spin: 0, glow: 0, time: 0, turnsFlat: false) }
-                else { SRPetModePaint.tag(stage.stop.leg.part ?? stage.stop.leg.object ?? "", d, 5.4) }
+            ZStack {
+                if let part = stage.stop.part { SRPetArtIcon(code: SRPetArtSource.item(part.rawValue)).frame(width: 46, height: 46) }
+                else if let thing = stage.stop.thing { SRPetArtIcon(code: SRPetArtSource.thing(thing.rawValue)).frame(width: 46, height: 46) }
+                else { Canvas { c, size in c.translateBy(x: size.width / 2, y: size.height / 2); SRPetModePaint.tag(stage.stop.leg.part ?? stage.stop.leg.object ?? "", c, 5.4) } }
             }
             .frame(width: 64, height: 64).background(stage.colors.panel.color, in: Circle()).overlay(Circle().strokeBorder(stage.colors.accent.color, lineWidth: isReady ? 3 : 0))
             .offset(y: up ? -9 : 0).rotationEffect(.degrees(up ? -7 : 0))

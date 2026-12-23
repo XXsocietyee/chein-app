@@ -2,7 +2,7 @@ import Foundation
 
 /// 地上的一粒：尘、雪的闪光，或者空中飘的。depth 在一段 period 里循环，走多远都接得上。
 public struct SRGroundMark: Equatable, Sendable {
-    public enum Kind: Int, Sendable { case dust = 0, sparkle = 1, air = 2 }
+    public enum Kind: Int, Sendable { case dust = 0, sparkle = 1, air = 2, star = 5 }
     public var kind: Kind
     public var x: Double, depth: Double, radius: Double, phase: Double
     /// 灯光有多亮它才出现；亮起来多亮；闪多快（空中的是落多快）；空中的有多高。
@@ -51,6 +51,11 @@ public struct SRGroundTexture: Equatable, Sendable {
 
     public static func make(tone: SRGroundTone, seed: UInt64) -> SRGroundTexture {
         var t = SRGroundTexture(look: tone.look, seed: seed), r = DGRandom(seed: seed)
+        if let road = tone.road {
+            if road.kind == .space { t.sky(SRGroundRoad.stars, &r) }
+            t.float(road.dust, size: road.dustSize, fall: road.dustFall, &r)
+            return t
+        }
         switch tone.look {
         case .stardust:
             t.scatter(.dust, depth: 88, perUnit: 0.067, radius: 0.0682, threshold: 0.55, weight: 0.9, speed: 1.1, &r)
@@ -92,6 +97,14 @@ public struct SRGroundTexture: Equatable, Sendable {
         for _ in 0..<count {
             let x = r.srGround(-25, 25), h = r.srGround(0, 24), d = Self.near + r.srGround(0, 60), phase = r.srGround(0, 6.3)
             marks.append(SRGroundMark(kind: .air, x: x, depth: d, radius: size / 2, phase: phase, threshold: 0, weight: 0.8, speed: fall, height: h, period: 60))
+        }
+    }
+
+    /// 四面八方的星，围着镜头一圈。x 是朝哪边，height 是高低 -1…1，depth 是多远，weight 是多亮，threshold 是偏冷还是偏暖。
+    private mutating func sky(_ count: Int, _ r: inout DGRandom) {
+        for _ in 0..<count {
+            let up = r.srGround(-1, 1), side = r.srGround(0, 2 * .pi), away = r.srGround(260, 420), bright = 0.3 + pow(r.srGround(0, 1), 3) * 0.9
+            marks.append(SRGroundMark(kind: .star, x: side, depth: away, radius: 1.7, phase: 0, threshold: r.srGround(0, 1), weight: bright, speed: 0, height: up, period: 0))
         }
     }
 

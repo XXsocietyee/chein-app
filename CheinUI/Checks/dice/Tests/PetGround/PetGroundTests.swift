@@ -234,4 +234,14 @@ final class PetGroundTests: XCTestCase {
         XCTAssertNil(SRGroundRipple.strength(fallSpeed: 2))
         XCTAssertEqual(SRGroundRipple.strength(fallSpeed: 12), 0.5)
     }
+
+    /// 宠物模式一套主题一种地，配色换了它不变；字在底上、面板上都看得清。
+    func testRoadIsOnePerLook() {
+        XCTAssertEqual(DGLook.allCases.map { SRGroundRoad.of($0).kind }, [.space, .paper, .snow, .slabs])
+        for look in DGLook.allCases {
+            let r = SRGroundRoad.of(look), ink = SRGroundRGB(hex: r.ink), t = SRGroundTexture.make(tone: .road(look), seed: 1)
+            XCTAssertGreaterThanOrEqual(ink.contrast(with: SRGroundRGB(hex: r.back)), 4.5); XCTAssertGreaterThanOrEqual(ink.contrast(with: SRGroundRGB(hex: r.panel)), 4.5)
+            XCTAssertEqual(t.marks.filter { $0.kind == .air }.count, r.dust); XCTAssertEqual(t.marks.filter { $0.kind == .star }.count, look == .stardust ? SRGroundRoad.stars : 0)
+        }
+    }
 }

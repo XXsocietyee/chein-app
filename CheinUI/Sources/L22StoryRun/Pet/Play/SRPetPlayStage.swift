@@ -17,7 +17,7 @@ import UIKit
     struct Outcome: Equatable { var win: Bool, isFirst: Bool }
 
     let stop: SRPetModeStop, tone: SRGroundTone, colors: SRPetModeColors, skin: SRDieSkin, level: Int
-    let pet: SRPetController, world: SRPetPlayWorld
+    let pet: SRPetController, world: SRPetPlayWorld, art: SRPetArtStore
     weak var feel: DGFeelSink? { didSet { pet.feel = feel } }
 
     /// 第一次赢，只叫一次：外面去发 deed。给什么由服务器定，回来放进 gift。
@@ -47,12 +47,12 @@ import UIKit
     private var link: CADisplayLink?, last = 0.0, random: DGRandom, seed: UInt64
 
     /// person 写了就是「问」：跟立着的那件东西聊；没写就照这一站配的玩法。isDone：这一站以前赢过。
-    init(stop: SRPetModeStop, pet: DGPet, tone: SRGroundTone, palette: DGPalette, level: Int = 0, isDone: Bool = false, person: SRPetPlayPerson? = nil, camera: DGCamera = DGCamera(width: 393, height: 852), seed: UInt64 = .random(in: 1...UInt64.max)) {
-        self.stop = stop; self.tone = tone; colors = SRPetModeColors(tone); skin = .make(look: tone.look, palette: palette); self.level = level; self.isDone = isDone; self.person = person; self.camera = camera
+    init(stop: SRPetModeStop, pet: DGPet, tone: SRGroundTone, palette: DGPalette, level: Int = 0, isDone: Bool = false, person: SRPetPlayPerson? = nil, camera: DGCamera = DGCamera(width: 393, height: 852), seed: UInt64 = .random(in: 1...UInt64.max), art: SRPetArtStore? = nil) {
+        self.art = art ?? SRPetArtStore(look: tone.look); self.stop = stop; self.tone = .road(tone.look); colors = SRPetModeColors(self.tone); skin = .make(look: tone.look, palette: palette); self.level = level; self.isDone = isDone; self.person = person; self.camera = camera
         self.seed = seed; random = DGRandom(seed: seed)
         let body = SRPetController(pet: pet, camera: camera)
         self.pet = body; world = SRPetPlayWorld(light: SRGroundLight(die: nil, pet: body.spot, air: true))
-        body.wet = tone.wet; body.shade = SRPetPlace.shade(tone.look); body.dust = colors.ground.mixed(.white, 0.4).hex
+        body.wet = self.tone.wet; body.shade = SRPetPlace.shade(tone.look); body.dust = SRGroundRoad.of(tone.look).near
         body.onMove = { [weak world] spot in world?.light.pet = spot }
         body.player.warm([.cheer, .sad, .poke, .sniff])
     }
