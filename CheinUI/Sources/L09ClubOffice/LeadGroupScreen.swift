@@ -9,8 +9,8 @@ import UIKit
 //
 // HTML: proto/pages/zz-bets-clubs/zz-lead-group.js (PR #734), spec handoff/ui2-1222/r3-phones.html #rn.
 // The HTML decides what is shown and in what order: the evening (the next thing and the minutes left, then the
-// whole evening; 先停下 and 点名), the roll call (one huge number, the missing names in one line, the faces, one
-// button that turns white only when everybody is there) and stop first (hold the circle, then 继续走; the phone
+// whole evening; 暂停行进 and 点名), the roll call (one huge number, the missing names in one line, the faces, one
+// button that turns white only when everybody is there) and stop first (hold the circle, then 继续前进; the phone
 // numbers are always there). The platform decides the components: system navigation and back, the roll call as a
 // push, ⋯ as a toolbar Menu with a confirmation dialog, the segmented control, stop first as a full-screen cover with
 // Close at the cancellation position. Dark player page. The screen stays awake on this page only.
@@ -94,9 +94,9 @@ struct LeadGroupScreen: View {
             }
         case .signedOut:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "请先登录", en: "Log in").text(lang), systemImage: "person.crop.circle")
+                Label(CheinCopy(zh: "请先登录", en: "Sign in first").text(lang), systemImage: "person.crop.circle")
             } actions: {
-                Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { office.open("login") }
+                Button(CheinCopy(zh: "登录", en: "Sign in").text(lang)) { office.open("login") }
                     .buttonStyle(.cheinPrimary)
             }
         case .missingEvent:
@@ -245,11 +245,11 @@ struct LeadGroupEveningView: View {
     }
 
     private var dock: some View {
-        // While 原地等我 is on, the left button says so and opens the stopped screen with 继续走.
+        // While 原地等我 is on, the left button says so and opens the stopped screen with 继续前进.
         let stop = Button(action: onStop) {
             Text(store.isStopped
-                 ? CheinCopy(zh: "大家在等", en: "Group is waiting").text(lang)
-                 : CheinCopy(zh: "先停下", en: "Stop first").text(lang))
+                 ? CheinCopy(zh: "队员等待中", en: "Group waiting").text(lang)
+                 : CheinCopy(zh: "暂停行进", en: "Pause the group").text(lang))
         }
         .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
         let roll = Button(action: onRoll) {
@@ -308,8 +308,8 @@ struct LeadGroupStepRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("\(step.at) \(step.title)，\(step.note)"))
-        .accessibilityValue(Text(isDone ? CheinCopy(zh: "做完了", en: "Done").text(lang) : CheinCopy(zh: "没做", en: "Not done").text(lang)))
-        .accessibilityHint(Text(isDone ? CheinCopy(zh: "轻点撤销", en: "Tap to undo").text(lang) : CheinCopy(zh: "轻点打勾", en: "Tap to check off").text(lang)))
+        .accessibilityValue(Text(isDone ? CheinCopy(zh: "已完成", en: "Completed").text(lang) : CheinCopy(zh: "未完成", en: "Not completed").text(lang)))
+        .accessibilityHint(Text(isDone ? CheinCopy(zh: "轻点撤销", en: "Tap to undo").text(lang) : CheinCopy(zh: "轻点标记完成", en: "Tap to mark complete").text(lang)))
         .accessibilityAddTraits(isDone ? .isSelected : [])
     }
 
@@ -431,7 +431,7 @@ struct LeadGroupRollView: View {
                     Button {
                         asking = true
                     } label: {
-                        Label(CheinCopy(zh: "未到齐出发", en: "Leave without everyone").text(lang), systemImage: "figure.walk")
+                        Label(CheinCopy(zh: "未到齐时出发", en: "Depart before all arrive").text(lang), systemImage: "figure.walk")
                     }
                     .disabled(missing.isEmpty)
                     Button {
@@ -477,7 +477,7 @@ struct LeadGroupRollView: View {
     private var goTitle: String {
         switch store.count {
         case .gather: return CheinCopy(zh: "出发", en: "Depart").text(lang)
-        case .stop: return CheinCopy(zh: "继续前进", en: "Walk on").text(lang)
+        case .stop: return CheinCopy(zh: "继续前进", en: "Continue").text(lang)
         case .end: return CheinCopy(zh: "结束", en: "Finish").text(lang)
         }
     }
@@ -544,8 +544,8 @@ struct LeadGroupRollView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(person.name))
         .accessibilityValue(Text([
-            here ? CheinCopy(zh: "到了", en: "Here").text(lang) : CheinCopy(zh: "没到", en: "Not here").text(lang),
-            marked ? CheinCopy(zh: "自己签到过", en: "Checked in").text(lang) : "",
+            here ? CheinCopy(zh: "已到", en: "Present").text(lang) : CheinCopy(zh: "未到", en: "Absent").text(lang),
+            marked ? CheinCopy(zh: "已自行签到", en: "Self check-in").text(lang) : "",
         ].filter { !$0.isEmpty }.joined(separator: "，")))
         .accessibilityAddTraits(here ? .isSelected : [])
         .cheinHaptic(.selection, trigger: here)

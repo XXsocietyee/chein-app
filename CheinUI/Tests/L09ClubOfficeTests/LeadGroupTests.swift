@@ -184,7 +184,7 @@ private let people = [
     #expect(LeadGroupEmergency.needsLocalLine(region: nil))
     #expect(LeadGroupEmergency.needsLocalLine(region: "BR"))
     #expect(!LeadGroupEmergency.needsLocalLine(region: "CN"))
-    #expect(LeadGroupEmergency.localLine.zh == "拨当地的急救电话")
+    #expect(LeadGroupEmergency.localLine.zh == "拨打当地急救电话")
     #expect(!LeadGroupEmergency.localLine.zh.contains { $0.isNumber })
 }
 
