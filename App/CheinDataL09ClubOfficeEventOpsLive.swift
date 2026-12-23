@@ -168,7 +168,7 @@ extension L09ClubOfficeLive: L09EventOpsData {
                                 series: L09EventSeries?) -> L09EventOpsWrites {
         guard let session else { return .closed }
         let coordinator: ClubGovernanceCoordinator = session.clubGovernanceCoordinator
-        func open(_ write: L09EventOpsWrite) -> Bool {
+        func canSend(_ write: L09EventOpsWrite) -> Bool {
             guard let command = try? Self.l09EventCommand(write, clubID: clubID, requestID: UUID().uuidString) else { return false }
             return coordinator.canDispatch(command)
         }
@@ -183,15 +183,15 @@ extension L09ClubOfficeLive: L09EventOpsData {
         var cancel: Bool = false
         var mark: Bool = false
         if model.canManage, let topicID {
-            create = open(.create(body(topicID, lead: nil)))
+            create = canSend(.create(body(topicID, lead: nil)))
         }
         if model.canManage, let series {
-            update = open(.update(seriesID: series.id, expectedVersion: series.version ?? 0,
+            update = canSend(.update(seriesID: series.id, expectedVersion: series.version ?? 0,
                                   body: body(series.topicID, lead: series.leadMemberID ?? 1)))
         }
         if let activityID {
-            if model.canManage { cancel = open(.cancel(activityID: activityID, reason: Self.l09ProbeReason)) }
-            if model.canCheckin { mark = open(.mark(activityID: activityID, memberID: 1, arrived: true, expectedVersion: 0)) }
+            if model.canManage { cancel = canSend(.cancel(activityID: activityID, reason: Self.l09ProbeReason)) }
+            if model.canCheckin { mark = canSend(.mark(activityID: activityID, memberID: 1, arrived: true, expectedVersion: 0)) }
         }
         return L09EventOpsWrites(create: create, update: update, cancel: cancel, mark: mark)
     }
