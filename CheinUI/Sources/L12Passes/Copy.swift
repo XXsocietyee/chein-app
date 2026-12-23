@@ -122,7 +122,8 @@ enum L12Copy {
     static let thinkAgain = CheinCopy(zh: "再想想", en: "Not now")
     static let requestRefund = CheinCopy(zh: "申请退款", en: "Request refund")
     static let renewOff = CheinCopy(zh: "不自动续费", en: "No auto-renewal")
-    static let wholeRefund = CheinCopy(zh: "退款为整单", en: "Refund is for the whole order")
+    /// market-membership 包含 · 退款 (HTML zzz-r2-1219f.js :645).
+    static let wholeOrderRefund = CheinCopy(zh: "整单退款", en: "Whole order")
     static let renewKey = CheinCopy(zh: "续费", en: "Renew")
     static let refundRules = CheinCopy(zh: "退款规则", en: "Refund rules")
     static let refundReason = CheinCopy(zh: "退款原因", en: "Refund reason")

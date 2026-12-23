@@ -95,7 +95,7 @@ enum L12PassShopCopy {
     static let pass = CheinCopy(zh: "城瘾通行证", en: "Chein Pass")
     static let month = CheinCopy(zh: "月度通行证", en: "Monthly pass")
     static let year = CheinCopy(zh: "年度通行证", en: "Annual pass")
-    static let plans = CheinCopy(zh: "方案", en: "Plans")
+    static let plans = CheinCopy(zh: "选择方案", en: "Choose a plan")
     static let period = CheinCopy(zh: "有效期", en: "Duration")
     static let renewal = CheinCopy(zh: "续费", en: "Renewal")
     static let none = CheinCopy(zh: "无", en: "None")
@@ -162,51 +162,57 @@ struct L12PassShopNotice: Equatable {
     }
 }
 
-/// The two plans side by side; one under the other at accessibility text sizes.
+/// `pickRow` list (HTML proto/pages/ticketing-a/zzz-r2-1219f.js :61, :644): one row per plan, the radio first, the
+/// name and its duration, Apple's price on the right. Rows grow with the text size.
 struct L12PassPlanPicker: View {
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dynamicTypeSize) private var typeSize
     let plans: [L12PassPlan]
     @Binding var selection: String
     let locked: Bool
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 10))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
-        layout {
-            ForEach(plans, id: \.code) { card($0) }
+        L12PaperList {
+            ForEach(Array(plans.enumerated()), id: \.element.code) { index, plan in
+                row(plan, divider: index > 0)
+            }
         }
-        .padding(.horizontal, L12Paper.side)
         .disabled(locked)
         .cheinHaptic(.selection, trigger: selection)
     }
 
-    private func card(_ plan: L12PassPlan) -> some View {
+    private func row(_ plan: L12PassPlan, divider: Bool) -> some View {
         let on = selection == plan.code
-        let shape = RoundedRectangle(cornerRadius: L12Paper.radius, style: .continuous)
+        let days = L12PassShopCopy.days(plan.validDays).text(lang)
         return Button { selection = plan.code } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L12PassShopCopy.planName(plan.code).text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
+            HStack(spacing: 14) {
+                CheinPaperRadio(isOn: on)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L12PassShopCopy.planName(plan.code).text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                    if !days.isEmpty {
+                        Text(days)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
                 Text(verbatim: plan.price)
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.body, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink)
-                Text(L12PassShopCopy.days(plan.validDays).text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinPaper.ink2)
             }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-            .padding(16)
-            .background(CheinPaper.card, in: shape)
-            .overlay { shape.strokeBorder(on ? CheinPaper.primary : CheinPaper.line, lineWidth: on ? 2 : 1) }
-            .contentShape(shape)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(L12LibraryPressStyle(scale: 0.97))
+        .buttonStyle(CheinPaperRowPress())
+        .overlay(alignment: .top) {
+            if divider { CheinPaperHairline(inset: 54) }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("market.membership.plan.\(plan.code)")

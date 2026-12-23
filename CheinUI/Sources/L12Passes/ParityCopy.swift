@@ -40,7 +40,7 @@ extension L12Copy {
 
     // market-membership / pass-reveal
     static let includes = CheinCopy(zh: "包含", en: "Includes")
-    static let selectedThemes = CheinCopy(zh: "含指定主题", en: "Selected themes included")
+    static let selectedThemes = CheinCopy(zh: "主题库里的城市定向随时开玩", en: "Play any orienteering topic in the library")
     static let aboutMerchants = CheinCopy(zh: "了解商家", en: "About merchants")
     static let notifyOpen = CheinCopy(zh: "开放后会通知你", en: "We’ll let you know")
     static let leftLabel = CheinCopy(zh: "剩余", en: "Left")
