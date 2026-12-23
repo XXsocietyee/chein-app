@@ -101,7 +101,7 @@
      in place with L(zh, en). */
   Object.assign(window.__EN = window.__EN || {}, {
     '12月20日 · 上海徐汇 · 1.61 公里': 'Dec 20 · Xuhui, Shanghai · 1.61 km', '12月20日 · 上海徐汇': 'Dec 20 · Xuhui, Shanghai',
-    '“法国梧桐”其实不姓梧桐？': 'The “French plane tree” isn’t a parasol tree?', '−40 分': '−40 pts', '3 件': '3 items', '第 12 名': 'No. 12',
+    '“法国梧桐”其实不姓梧桐？': 'The “French plane tree” isn’t a parasol tree?',
   });
   P.stateNames = P.stateNames || {};
   Object.assign(P.stateNames, { 'no-track': '无轨迹 · 步行路线', 'stops-only': '只有站点', 'no-coords': '无坐标 · 无地图', 'no-times': '无时间', 'some-no-times': '一站无时间 · 刻度全用序号' });
@@ -133,9 +133,9 @@
         <div class="jr1-scb" role="slider" tabindex="0" aria-label="${esc(L('站点刻度', 'Stop ruler'))}" aria-valuemin="1" aria-valuemax="${stops.length}" aria-valuenow="${cur + 1}" aria-valuetext="${esc(axText(stops[cur], cur))}"><div class="tr"></div></div><div class="jr1-ndl"></div>
       </div>` : title;
     const rows = [
-      prog ? null : `<button class="r" type="button"${at({ sheet: 'rank' })}>名次<em class="s">第 12 名</em><u>›</u></button>`,
-      `<div class="r">提示扣减<em>−40 分</em></div>`,
-      legacy ? null : `<div class="r">主题背包<em>3 件</em></div>`,
+      prog ? null : `<button class="r" type="button"${at({ sheet: 'rank' })}>名次<em class="s">${L('第 12 名', 'No. 12')}</em><u>›</u></button>`,
+      `<div class="r">提示扣减<em>${L('−40 分', '−40 pts')}</em></div>`,
+      legacy ? null : `<div class="r">主题背包<em>${L('3 件', '3 items')}</em></div>`,
       legacy ? null : `<button class="r" type="button"${at({ sheet: 'memory' })}>本局回忆<em></em><u>›</u></button>`,
       `<button class="r" type="button"${at({ push: 'journey-seats' })}>同行席位<em>${L('4 人', '4 people')}</em><u>›</u></button>`,
     ].filter(Boolean).join('');

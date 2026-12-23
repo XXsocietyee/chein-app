@@ -11,6 +11,7 @@
   const def = P.pages['journey-report']; if (!def || def.__playModules) return;
   def.__playModules = true;
   const esc = P.esc; const at = P.ui.attrs;
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh); // sentences other pages also show stay out of the shared dictionary
 
   const CHOICES = [['永嘉路红砖街角', '14:02'], ['跟着喂猫的人', '14:26'], ['步高里牌楼', '15:16']];
   const NEARBY = { title: '外滩夜行', cover: 'assets/fe-night.jpg', metres: 600 };
@@ -31,19 +32,19 @@
 
   Object.assign(window.__EN = window.__EN || {}, {
     // only sentences new to the shared dictionary (window.__EN is global)
-    '你走过的路': 'The way you went', '附近还有一条': 'Another route nearby', '外滩夜行': 'Bund Night Walk',
-    '跟着喂猫的人': 'Follow the cat feeder', '离你 600 米': '600 m from you', '离最后一站 600 米': '600 m from your last stop', '附近路线': 'Nearby route',
+    '附近还有一条': 'Another route nearby', '外滩夜行': 'Bund Night Walk',
+    '跟着喂猫的人': 'Follow the cat feeder', '离你 600 米': '600 m from you', '离最后一站 600 米': '600 m from your last stop',
   });
   P.stateNames = P.stateNames || {};
   Object.assign(P.stateNames, { 'no-branches': '无岔路 · 不显示你走过的路', 'nearby-off': '附近推荐关闭', 'nearby-from-stop': '无定位 · 从最后一站量' });
   ['no-branches', 'nearby-off', 'nearby-from-stop'].forEach((s) => { if (!def.states.includes(s)) def.states.splice(def.states.indexOf('loading'), 0, s); });
 
-  const c1 = (state) => (state === 'no-branches' ? '' : `<div class="jr1-gh">你走过的路</div><div class="jr1-wy">${(state === 'in-progress' ? CHOICES.slice(0, 2) : CHOICES).map(([n, t]) => `<div><i aria-hidden="true"></i>${esc(n)}<em>${esc(t)}</em></div>`).join('')}</div>`);
+  const c1 = (state) => (state === 'no-branches' ? '' : `<div class="jr1-gh">${L('你走过的路', 'The way you went')}</div><div class="jr1-wy">${(state === 'in-progress' ? CHOICES.slice(0, 2) : CHOICES).map(([n, t]) => `<div><i aria-hidden="true"></i>${esc(n)}<em>${esc(t)}</em></div>`).join('')}</div>`);
   const c2 = (state) => {
     if (state === 'in-progress' || state === 'nearby-off') return '';
     const dist = state === 'nearby-from-stop' ? `离最后一站 ${NEARBY.metres} 米` : `离你 ${NEARBY.metres} 米`;
     const cover = NEARBY.cover ? ` style="background-image:url(${NEARBY.cover})"` : '';
-    return `<div class="jr1-gh">附近还有一条</div><button type="button" class="jr1-nx${NEARBY.cover ? ' ph' : ' np'}"${cover}${at({ push: 'activity-detail' })} aria-label="${esc(NEARBY.title + '，' + dist)}"><span><b>${esc(NEARBY.title || '附近路线')}</b><small>${esc(dist)}</small></span></button>`;
+    return `<div class="jr1-gh">附近还有一条</div><button type="button" class="jr1-nx${NEARBY.cover ? ' ph' : ' np'}"${cover}${at({ push: 'activity-detail' })} aria-label="${esc(NEARBY.title + '，' + dist)}"><span><b>${esc(NEARBY.title || L('附近路线', 'Nearby route'))}</b><small>${esc(dist)}</small></span></button>`;
   };
 
   const MARK = '<div style="height:40px"></div><div class="cta">';
