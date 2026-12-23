@@ -387,8 +387,9 @@ struct StoryGateArt {
         let sky = (SkinScene.weather(skin.base)?.sky ?? [skin.base.ground]).map { Color($0).opacity(0.9) }
         veil.fill(whole, with: .linearGradient(Gradient(colors: sky), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
         if wiped > 0, let digits, digits.height > 0 {
-            let brush = StoryGateFog.radius, k = min(1, stage.height / (digits.height + brush * 2), stage.width / (digits.width + brush * 2))
-            let left = stage.midX - digits.width * k / 2, up = stage.midY - digits.height * k / 2
+            let brush = StoryGateFog.radius, tall = Double(stage.height) / (digits.height + brush * 2), wide = Double(stage.width) / (digits.width + brush * 2)
+            let k: Double = min(1, tall, wide)
+            let left = Double(stage.midX) - digits.width * k / 2, up = Double(stage.midY) - digits.height * k / 2
             var trail = Path()
             for spot in digits.strokes.prefix(Int((Double(digits.strokes.count) * wiped).rounded(.up))) {
                 trail.addPath(circle(left + spot.x * k, up + spot.y * k, brush * k))

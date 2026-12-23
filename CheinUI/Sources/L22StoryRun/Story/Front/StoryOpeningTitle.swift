@@ -68,7 +68,7 @@ public struct StoryOpeningTitle: View {
         Text(text)
             .font(.system(size: fontSize, weight: .bold))
             .foregroundStyle(skin.ink)
-            .frame(minHeight: fontSize * StoryOpeningMove.lineHeight)
+            .frame(minHeight: fontSize * CGFloat(StoryOpeningMove.lineHeight))
             .modifier(StoryOpeningBend(pose: pose, unit: fontSize))
             .blur(radius: pose.blur)
             .opacity(pose.opacity)
@@ -80,11 +80,11 @@ private struct StoryOpeningBend: GeometryEffect {
     let pose: StoryOpeningMove.Pose, unit: CGFloat
 
     func effectValue(size: CGSize) -> ProjectionTransform {
-        let middle = size.width / 2, foot = size.height, lean = tan(pose.skew * .pi / 180)
+        let middle = size.width / 2, foot = size.height, lean = CGFloat(tan(pose.skew * Double.pi / 180))
         let move = CGAffineTransform(translationX: -middle, y: -foot)
-            .concatenating(CGAffineTransform(scaleX: 1, y: pose.stretch))
+            .concatenating(CGAffineTransform(scaleX: 1, y: CGFloat(pose.stretch)))
             .concatenating(CGAffineTransform(a: 1, b: lean, c: 0, d: 1, tx: 0, ty: 0))
-            .concatenating(CGAffineTransform(translationX: middle, y: foot + pose.rise * unit))
+            .concatenating(CGAffineTransform(translationX: middle, y: foot + CGFloat(pose.rise) * unit))
         return ProjectionTransform(move)
     }
 }

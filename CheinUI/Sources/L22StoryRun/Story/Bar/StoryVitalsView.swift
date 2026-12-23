@@ -141,7 +141,7 @@ private struct StoryVitalFloat: View {
                 .foregroundStyle(Color(change.delta > 0 ? StoryVitalsTint.up : StoryVitalsTint.down))
                 .shadow(color: skin.ground.opacity(0.8), radius: 3)
                 .fixedSize()
-                .offset(y: size * 0.87 * (1.5 - move.rise))
+                .offset(y: size * 0.87 * CGFloat(1.5 - move.rise))
                 .opacity(move.opacity)
         }
         .allowsHitTesting(false)
