@@ -248,12 +248,12 @@ struct LiveBoardScreen: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// `.c7-stats`: 34 pt bold values; 在路上 (vermilion dot), 已完成 (green dot), 到场 n/m with a meter.
+    /// `.c7-stats`: 34 pt bold values; 在路上 (light-ink dot), 已完成 (green dot), 到场 n/m with a meter.
     private func stats(_ board: L09LiveBoard) -> some View {
         let out = board.teams.filter { $0.state == .moving || $0.state == .answering }.count
         let done = board.teams.filter { $0.state == .finished }.count
         return HStack(alignment: .top, spacing: 12) {
-            stat(value: "\(out)", unit: nil, label: CheinCopy(zh: "在路上", en: "Out now"), dot: CheinPaper.seal, meter: nil)
+            stat(value: "\(out)", unit: nil, label: CheinCopy(zh: "在路上", en: "Out now"), dot: CheinColor.textPrimary, meter: nil)
             stat(value: "\(done)", unit: nil, label: CheinCopy(zh: "已完成", en: "Finished"), dot: CheinColor.success, meter: nil)
             if let checkedIn = board.checkedIn {
                 let meter: Double? = board.expected.flatMap { $0 > 0 ? Double(checkedIn) / Double($0) : nil }
@@ -303,14 +303,14 @@ struct LiveBoardScreen: View {
         if ended && state != .finished { return (CheinCopy(zh: "未完成", en: "Unfinished"), CheinColor.textTertiary) }
         switch state {
         case .notStarted: return (CheinCopy(zh: "未出发", en: "Not started"), CheinColor.textTertiary)
-        case .moving: return (CheinCopy(zh: "在路上", en: "On the way"), CheinPaper.seal)
+        case .moving: return (CheinCopy(zh: "在路上", en: "On the way"), CheinColor.textPrimary)
         case .answering: return (CheinCopy(zh: "答题中", en: "Answering"), CheinColor.warning)
         case .finished: return (CheinCopy(zh: "已完成", en: "Finished"), CheinColor.success)
         case .paused: return (CheinCopy(zh: "已暂停", en: "Paused"), CheinColor.warning)
         }
     }
 
-    /// `.tsb-card`: 20 pt surface card, a vermilion hairline while the team is out.
+    /// `.tsb-card`: 20 pt surface card, a light-ink hairline while the team is out.
     private func card(_ team: L09BoardTeam, board: L09LiveBoard) -> some View {
         let out = !board.ended && (team.state == .moving || team.state == .answering)
         let (word, color) = tone(team.state, ended: board.ended)
@@ -322,7 +322,13 @@ struct LiveBoardScreen: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 5) {
-                    Circle().fill(color).frame(width: 6, height: 6)
+                    // Finished carries a check, not only a hue; the running state keeps the dot.
+                    if team.state == .finished {
+                        Image(systemName: "checkmark")
+                            .font(.chein(.caption, weight: .bold))
+                    } else {
+                        Circle().fill(color).frame(width: 6, height: 6)
+                    }
                     Text(word.text(lang))
                         .font(.chein(.caption, weight: .semibold))
                 }
@@ -379,7 +385,7 @@ struct LiveBoardScreen: View {
         .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .strokeBorder(out ? CheinPaper.seal.opacity(0.32) : CheinPaper.line, lineWidth: out ? 1 : 0.5)
+                .strokeBorder(out ? CheinColor.textPrimary.opacity(0.32) : CheinPaper.line, lineWidth: out ? 1 : 0.5)
         }
         .shadow(color: Color.black.opacity(0.12), radius: 6, y: 2)
         .accessibilityElement(children: .combine)
@@ -402,8 +408,9 @@ struct LiveBoardScreen: View {
         return [people, team.updatedText].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// `P.r3.seals`: one 26 pt seal per stop — filled vermilion when done, outlined vermilion for the current stop,
-    /// faint outline ahead.
+    /// `P.r3.seals`: one 26 pt seal per stop. The grey seal is dark on the dark board, so the states differ by shape and
+    /// ink, not by a colour: a done stop is a light-ink fill with a dark glyph, the current stop a light-ink outline
+    /// (1.5 pt) with a light glyph, a stop ahead a faint outline with a quiet glyph.
     private func seals(done: Int, total: Int, glyphs: [String], current: Bool) -> some View {
         HStack(spacing: 11) {
             ForEach(0..<max(total, 0), id: \.self) { index in
@@ -413,16 +420,16 @@ struct LiveBoardScreen: View {
                 Text(glyph)
                     .font(.cheinSerif(13, relativeTo: .footnote))
                     .dynamicTypeSize(.large)
-                    .foregroundStyle(stamped ? CheinPaper.onSeal : (cur ? CheinPaper.seal : CheinColor.textTertiary))
+                    .foregroundStyle(stamped ? CheinPaper.onPrimary : (cur ? CheinColor.textPrimary : CheinColor.textTertiary))
                     .frame(minWidth: 26, minHeight: 26)
                     .background {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(stamped ? CheinPaper.seal : Color.clear)
+                            .fill(stamped ? CheinColor.textPrimary : Color.clear)
                     }
                     .overlay {
                         if !stamped {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(cur ? CheinPaper.seal : CheinColor.textTertiary.opacity(0.35), lineWidth: cur ? 1.5 : 1)
+                                .strokeBorder(cur ? CheinColor.textPrimary : CheinColor.textTertiary.opacity(0.35), lineWidth: cur ? 1.5 : 1)
                         }
                     }
             }
@@ -493,7 +500,7 @@ struct L09LiveBoardTeamDetail: View {
         if ended && team.state != .finished { return (CheinCopy(zh: "未完成", en: "Unfinished"), CheinColor.textTertiary) }
         switch team.state {
         case .notStarted: return (CheinCopy(zh: "未出发", en: "Not started"), CheinColor.textTertiary)
-        case .moving: return (CheinCopy(zh: "在路上", en: "On the way"), CheinPaper.seal)
+        case .moving: return (CheinCopy(zh: "在路上", en: "On the way"), CheinColor.textPrimary)
         case .answering: return (CheinCopy(zh: "答题中", en: "Answering"), CheinColor.warning)
         case .finished: return (CheinCopy(zh: "已完成", en: "Finished"), CheinColor.success)
         case .paused: return (CheinCopy(zh: "已暂停", en: "Paused"), CheinColor.warning)
@@ -670,10 +677,10 @@ struct L09LiveBoardTeamDetail: View {
                     if member.leader {
                         Text(CheinCopy(zh: "队长", en: "Leader").text(lang))
                             .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinPaper.onSeal)
+                            .foregroundStyle(CheinPaper.onPrimary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(CheinPaper.seal, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .background(CheinColor.textPrimary, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     }
                 }
                 Text(memberLine(member, place: place).text(lang))
@@ -702,14 +709,14 @@ struct L09LiveBoardTeamDetail: View {
         return CheinCopy(zh: "\(member.ago) 分钟前 · \(place.zh)", en: "\(member.ago) min ago · \(place.en)")
     }
 
-    /// `P.c7.ring`: done / total on a 30 pt-radius arc, green when finished, vermilion otherwise.
+    /// `P.c7.ring`: done / total on a 30 pt-radius arc, green when finished, light ink otherwise.
     private var ring: some View {
         let progress = total > 0 ? Double(team.done) / Double(total) : 0
         return ZStack {
             Circle().stroke(CheinColor.textPrimary.opacity(0.10), lineWidth: 8)
             Circle()
                 .trim(from: 0, to: max(0, min(1, progress)))
-                .stroke(team.state == .finished ? CheinColor.success : CheinPaper.seal, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .stroke(team.state == .finished ? CheinColor.success : CheinColor.textPrimary, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text("\(team.done)")
