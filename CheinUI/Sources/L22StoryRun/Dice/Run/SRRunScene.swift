@@ -34,7 +34,7 @@ struct SRRunScene: View {
 
     var body: some View {
         GeometryReader { g in
-            ZStack { if let kit { stage(kit) } }
+            ZStack { if let kit { stage(kit).id(ObjectIdentifier(kit)) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { build(g) }
                 .onChange(of: g.size) { _, _ in build(g) }
