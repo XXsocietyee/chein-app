@@ -896,7 +896,9 @@ struct ClubDetailPage: View {
             }
             managerLink(CheinCopy(zh: "频道管理", en: "Channel management"), symbol: "number", badge: nil, page: CheinLink.to("channel"))
             if role.owner {
-                managerLink(CheinCopy(zh: "转让", en: "Transfer"), symbol: "door.left.hand.open", badge: nil, page: CheinLink.to("club-transfer"))
+                // Live: the governance page does the real transfer; club-transfer is the review host's sample page only.
+                managerLink(CheinCopy(zh: "转让", en: "Transfer"), symbol: "door.left.hand.open", badge: nil,
+                            page: CheinLink.to(live == nil ? "club-transfer" : "club-governance"))
             }
         }
         .padding(.horizontal, CheinSpace.side)

@@ -3780,7 +3780,13 @@ struct ClubEditPage: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
             guard ticket == token else { return }
-            session.leaveForm(to: CheinLink.to("club-governance"))
+            if let live {
+                // The governance page reads the club from `clubId`; without it an owner of several clubs gets another club.
+                session.toast = nil
+                session.open(CheinLink.to("club-governance"), params: ["clubId": live.profile.clubID])
+            } else {
+                session.leaveForm(to: CheinLink.to("club-governance"))
+            }
         }
     }
 
