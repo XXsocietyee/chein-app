@@ -101,6 +101,10 @@ public final class L13OrdersFixtureData: L13OrdersData {
                                   signupDate: f.optStr("signupDate"), redeemedAt: f.optStr("redeemedAt"),
                                   validUntil: f.optStr("validUntil"), refundDeadline: f.optStr("refundDeadline"))
         }
+        var play: [String: String] = [:]
+        if let p = n["play"] {
+            for key in p.keys { if let value = p[key]?.stringValue { play[key] = value } }
+        }
         return L13Order(
             id: n.str("id"),
             title: n.copy("title"),
@@ -123,7 +127,8 @@ public final class L13OrdersFixtureData: L13OrdersData {
             canRefund: n["canRefund"]?.boolValue,
             facts: facts,
             paymentLabel: n.optStr("paymentLabel"),
-            coverURL: n.optStr("coverURL")
+            coverURL: n.optStr("coverURL"),
+            play: play
         )
     }
 

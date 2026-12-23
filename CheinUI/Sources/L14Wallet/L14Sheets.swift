@@ -88,9 +88,18 @@ struct L14SheetRouter: View {
             CheinButton(session.t(L14Copy.contactInvoiceSupport), kind: .secondary) { session.present(.support) }
             CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
         case .support:
-            supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
-            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: false) { session.callSupport() }
-            supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: false) { session.go(CheinLink.to("complaint")) }
+            ForEach(L14Support.rows) { item in
+                switch item {
+                case .chat:
+                    supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
+                case .phone:
+                    supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: false) { session.callSupport() }
+                case .email(let address):
+                    supportRow(system: "envelope", title: session.t(L14Copy.emailSupport), detail: address, chevron: false) { session.mailSupport(address) }
+                case .complaint:
+                    supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: false) { session.go(CheinLink.to("complaint")) }
+                }
+            }
         case .pickTitle:
             if session.titles.isEmpty {
                 L14StateBox(system: "doc.text.fill", title: session.t(L14Copy.noTitles))
@@ -743,4 +752,9 @@ extension L14Route {
     }
 
     fileprivate var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }
+}
+
+/// 联系客服 on invoices: only the ways the player can use now (`CheinSupportLine.contact`).
+enum L14Support {
+    @MainActor static var rows: [CheinSupportContact.Row] { CheinSupportLine.contact.rows }
 }

@@ -377,24 +377,3 @@ private struct AboutLogo: View {
         CheinPicture("member/logo.webp", mode: .fit)
     }
 }
-
-/// QA-414 邮箱支持: a mailto link with the address only (no subject, no body).
-enum CheinSupportMail {
-    static func url(_ address: String) -> URL? {
-        let clean = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return nil }
-        var parts = URLComponents()
-        parts.scheme = "mailto"
-        parts.path = clean
-        return parts.url
-    }
-
-    @MainActor static func open(_ address: String) {
-        guard let url = url(address) else { return }
-        #if canImport(UIKit)
-        UIApplication.shared.open(url)
-        #elseif canImport(AppKit)
-        NSWorkspace.shared.open(url)
-        #endif
-    }
-}

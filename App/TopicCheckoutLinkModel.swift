@@ -13,6 +13,8 @@ final class TopicCheckoutLinkModel: ObservableObject {
     @Published var showsForm = false { didSet { if oldValue, !showsForm { form?.close(); returned = true } } }
     @Published var toast: CheinCopy?
     @Published var asksSupport = false
+    /// 投诉建议, pushed over the checkout like the form.
+    @Published var showsFeedback = false { didSet { if oldValue, !showsFeedback { returned = true } } }
     @Published var signInAgain: String?
     private(set) var form: PhoneLinkFormModel?
     /// The account's own number may have changed since the checkout read it.
@@ -47,7 +49,10 @@ final class TopicCheckoutLinkModel: ObservableObject {
     func takeDraft() -> TopicCheckoutDraft? { link.takeDraft() }
     func orderPhone(bound: String?) -> String? { link.orderPhone(bound: bound, accountID: session?.account?.id) }
 
-    /// The page under the form appears again: that is not a new checkout.
+    /// A page of this model lies over the checkout: the checkout is not left.
+    var coversCheckout: Bool { showsForm || showsFeedback }
+
+    /// The page under the form or 投诉建议 appears again: that is not a new checkout.
     func takeReturn() -> Bool {
         defer { returned = false }
         return returned
@@ -56,6 +61,11 @@ final class TopicCheckoutLinkModel: ObservableObject {
     func takeStalePhone() -> Bool {
         defer { phoneIsStale = false }
         return phoneIsStale
+    }
+
+    /// QA-414: the support line of the player's own market. US: no phone, the e-mail once the owner sets it.
+    var supportMarket: RegionalMarket? {
+        UserMarketMemory.legalDocumentMarket(deployment: session?.operationalMarket)
     }
 
     func reviewPhoneRefused() {
@@ -102,6 +112,11 @@ private struct TopicCheckoutLinkPresentation: ViewModifier {
     @ObservedObject var model: TopicCheckoutLinkModel
     @Environment(\.cheinLang) private var lang
 
+    /// 客服时间 belongs to the phone.
+    private var supportTitle: CheinCopy {
+        SettingsSourceContact.phone(market: model.supportMarket) == nil ? CheinCopy(zh: "联系我们", en: "Contact us") : CheinPhoneLinkText.supportHours
+    }
+
     func body(content: Content) -> some View {
         content
             .navigationDestination(isPresented: $model.showsForm) {
@@ -110,10 +125,13 @@ private struct TopicCheckoutLinkPresentation: ViewModifier {
                         .navigationBarTitleDisplayMode(.inline)
                 }
             }
+            .navigationDestination(isPresented: $model.showsFeedback) { CheinRoutedPage(id: "complaint") }
             .cyToast(verbatimMessage: Binding(get: { model.toast?.text(lang) }, set: { if $0 == nil { model.toast = nil } }))
-            .confirmationDialog(CheinPhoneLinkText.supportHours.text(lang), isPresented: $model.asksSupport, titleVisibility: .visible) {
-                // The same number as 设置 › 关于 › 联系我们. The in-app support chat cannot open without a conversation.
-                if let number = SettingsSourceContact.phone(market: .china) {
+            .confirmationDialog(supportTitle.text(lang), isPresented: $model.asksSupport, titleVisibility: .visible) {
+                // The same contact as 设置 › 关于 › 联系我们, for the player's market. The in-app support chat cannot open
+                // without a conversation. 投诉建议 is there for everyone, so the dialog is never empty.
+                Button(CheinPhoneLinkText.feedback.text(lang)) { model.showsFeedback = true }
+                if let number = SettingsSourceContact.phone(market: model.supportMarket) {
                     Button(CheinPhoneLinkText.call(number).text(lang)) {
                         if let url = URL(string: "tel://\(number)") { UIApplication.shared.open(url) }
                     }
@@ -121,6 +139,9 @@ private struct TopicCheckoutLinkPresentation: ViewModifier {
                         LocalPasteboard.copy(number)
                         model.toast = CheinPhoneLinkText.copied
                     }
+                }
+                if let email = SettingsSourceContact.email(market: model.supportMarket) {
+                    Button(CheinCopy(zh: "邮箱支持", en: "Email support").text(lang)) { CheinSupportMail.open(email) }
                 }
             }
             .cheinAlert(
