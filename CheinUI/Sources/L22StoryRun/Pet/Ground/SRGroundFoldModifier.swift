@@ -60,10 +60,10 @@ private struct SRGroundTear: Shape {
             }
             path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY)); path.closeSubpath()
         case .cyber:
-            let each = rect.height / 11
+            let slatHeight = rect.height / 11
             for i in 0..<11 {
                 let left = CGFloat(SRGroundFold.slat(i, dissolve: dissolve))
-                path.addRect(CGRect(x: rect.minX, y: rect.minY + each * CGFloat(i), width: rect.width, height: each * left))
+                path.addRect(CGRect(x: rect.minX, y: rect.minY + slatHeight * CGFloat(i), width: rect.width, height: slatHeight * left))
             }
         }
         return path
