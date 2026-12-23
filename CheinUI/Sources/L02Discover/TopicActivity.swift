@@ -146,7 +146,12 @@ struct L02TopicList: View {
     }
 
     /// `.subtitle`: 城市 · N 个主题 (the count once every page is in).
+    /// Live: the feed is read without a city (`l02FeedPage` takes none), so the line names no city: `N 个主题` only.
     private var subtitle: String {
+        if L02Live.data != nil {
+            guard let rows = liveTopics, current != "loading", !liveMore else { return "" }
+            return lang == .en ? "\(rows.count) themes" : "\(rows.count) 个主题"
+        }
         let city = session.city.short(lang)
         guard current != "loading", !liveMore else { return city }
         return lang == .en ? "\(city) · \(source.count) themes" : "\(city) · \(source.count) 个主题"
@@ -154,12 +159,14 @@ struct L02TopicList: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(subtitle)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinPaper.ink2)
-                .l02Wrap()
-                .padding(.horizontal, L02TALayout.paperSide)
-                .padding(.bottom, 18)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .l02Wrap()
+                    .padding(.horizontal, L02TALayout.paperSide)
+                    .padding(.bottom, 18)
+            }
             if current == "offline" {
                 L02TAOfflineBanner()
                     .padding(.bottom, CheinRadius.s)
@@ -231,12 +238,20 @@ struct L02TopicList: View {
                 }
             }
         } else if current == "empty" {
-            L02TAStateBox(
-                symbol: L02TASymbol.route,
-                title: CheinCopy(zh: "\(session.city.short(.zh))还没有推荐主题", en: "No featured themes in \(session.city.short(.en)) yet").text(lang),
-                actionTitle: L02Copy.switchCity.text(lang),
-                action: { citySheet = true }
-            )
+            if L02Live.data != nil {
+                // Live: the feed takes no city, so neither the city nor 切换城市 (it would change nothing here).
+                L02TAStateBox(
+                    symbol: L02TASymbol.route,
+                    title: CheinCopy(zh: "还没有推荐主题", en: "No featured themes yet").text(lang)
+                )
+            } else {
+                L02TAStateBox(
+                    symbol: L02TASymbol.route,
+                    title: CheinCopy(zh: "\(session.city.short(.zh))还没有推荐主题", en: "No featured themes in \(session.city.short(.en)) yet").text(lang),
+                    actionTitle: L02Copy.switchCity.text(lang),
+                    action: { citySheet = true }
+                )
+            }
         } else if showsList {
             listBody
         }
