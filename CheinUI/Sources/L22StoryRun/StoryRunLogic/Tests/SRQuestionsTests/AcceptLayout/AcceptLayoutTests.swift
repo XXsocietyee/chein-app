@@ -11,6 +11,8 @@ final class AcceptLayoutTests: XCTestCase {
     /// 一种题翻成同一种样子：能点的、看得见的字、和 node 对的几个数、答错时宠物站哪。
     private struct Page {
         var key: [Double] = [], taps: [Box] = [], texts: [Box] = [], cut: [String] = [], font: Double?, pet: QZPetSpot?, isRound = false
+        /// 要让位的那几种题：这一块在哪；连线自己先让了多少、绕哪条线缩。都看那句话多高。
+        var box: ((Double) -> QZShellYield.Box)?, own: ((Double) -> QZMatchYield)?, base = 0.0
     }
 
     // MARK: 考题
@@ -32,8 +34,8 @@ final class AcceptLayoutTests: XCTestCase {
         for c in text { sum += (c.isASCII ? 0.55 : 1.0) * size }
         return sum
     }
+    private let kinds: [String: QZKind] = ["bamboo": .choice, "dot": .choice, "image": .image, "spell": .spell, "order": .order, "match": .match, "sorting": .sorting]
     private func question(_ c: Case) -> QZQuestion {
-        let kinds: [String: QZKind] = ["bamboo": .choice, "dot": .choice, "image": .image, "spell": .spell, "order": .order, "match": .match, "sorting": .sorting]
         let kind = kinds[c.kind] ?? .choice
         return c.isLong ? QZSamples.longest(kind) : QZSamples.short(kind)
     }
@@ -44,7 +46,7 @@ final class AcceptLayoutTests: XCTestCase {
         let context = QZContext(look: c.look, width: c.width, top: c.top, bottom: c.bottom), q = question(c)
         switch q.body {
         case let .choice(items): return c.kind == "dot" ? dot(q.title, items.map(\.text), context) : bamboo(items.map(\.text), context)
-        case let .image(items): return image(items.count, context)
+        case let .image(items): return image(items.count, context, c.height)
         case let .spell(slots, pool): return spell(slots, pool, context, c.height)
         case let .order(items, word): return order(items.map(\.text), word, context, c.height)
         case let .match(left, right): return match(left.map(\.text), right.map(\.text), context, c.height)
@@ -79,13 +81,14 @@ final class AcceptLayoutTests: XCTestCase {
         p.font = ring.labels.values.map(\.size).min()
         return p
     }
-    private func image(_ count: Int, _ context: QZContext) -> Page {
+    private func image(_ count: Int, _ context: QZContext, _ height: Double) -> Page {
         let l = QZImageLayout(ratios: Array(repeating: 4.0 / 3, count: count), context: context), last = l.photos[count - 1]
         var p = Page()
         for (i, photo) in l.photos.enumerated() { let b = photo.bounds; p.taps.append(Box(name: "第 \(i + 1) 张", x: b.x, y: b.y, width: b.width, height: b.height)) }
         p.texts = p.taps
         p.key = [l.photos[0].x, l.photos[0].y, l.photos[0].halfWidth, last.y]
-        p.pet = QZImagePet.petSpot(l)
+        p.pet = QZImagePet.petSpot(l, screen: height)
+        p.box = { _ in QZShellYield.Box(l) }
         return p
     }
     private func spell(_ slots: [QZSlot], _ pool: [String], _ context: QZContext, _ height: Double) -> Page {
@@ -97,6 +100,7 @@ final class AcceptLayoutTests: XCTestCase {
         p.texts.append(Box(name: "匾", x: l.board.x, y: l.board.y, width: l.board.width, height: l.board.height))
         p.key = [l.cells[0].frame.width, l.board.y, l.tiles[0].width, l.tiles[0].y]
         p.pet = QZSpellPet.petSpot(l, width: context.width, height: height)
+        p.box = { _ in QZShellYield.Box(l) }
         return p
     }
     private func order(_ texts: [String], _ word: String?, _ context: QZContext, _ height: Double) -> Page {
@@ -112,6 +116,7 @@ final class AcceptLayoutTests: XCTestCase {
         p.font = l.fontSize
         let spot = QZOrderPet.spot(layout: l, sag: 7 * Double(texts.count - 1), screen: height, reduced: false)
         p.pet = QZPetSpot(right: spot.right, bottom: spot.bottom)
+        p.box = { _ in QZShellYield.Box(l, sag: 7 * Double(texts.count - 1)) }
         return p
     }
     private func match(_ left: [String], _ right: [String], _ context: QZContext, _ height: Double) -> Page {
@@ -130,6 +135,9 @@ final class AcceptLayoutTests: XCTestCase {
         p.key = [l.fontSize, l.row, l.top, l.seam]
         p.font = l.fontSize
         p.pet = QZMatchPet.petSpot(l, height: height)
+        let own: (Double) -> QZMatchYield = { QZMatchYield.target(l, message: min(QZShellLayout.messageHeight, $0).rounded(), screen: height) }
+        p.own = own; p.base = l.top
+        p.box = { QZShellYield.Box(l, own: own($0)) }
         return p
     }
     private func sorting(_ bins: [QZItem], _ items: [QZItem], _ context: QZContext, _ height: Double) -> Page {
@@ -137,8 +145,10 @@ final class AcceptLayoutTests: XCTestCase {
         let l = QZSortingLayout(heads: heads, items: items, context: context.sortingDesk, measure: { text, size, _ in Self.wide(text, size) })
         var p = Page()
         for (i, row) in l.rows.enumerated() {
-            let gap = i + 1 < l.rows.count ? l.rows[i + 1].top - row.bottom : i > 0 ? row.top - l.rows[i - 1].bottom : 16, reach = min(8, gap / 2)
-            p.taps.append(Box(name: "第 \(i + 1) 句", x: l.left, y: row.top - reach, width: l.right - l.left, height: row.bottom - row.top + reach * 2))
+            // 上下各收 8，矮的收到 44，两句都够得着时归近的（QZSortingBoard.row(at:)）
+            let reach = max(8, (44 - (row.bottom - row.top)) / 2)
+            let above = i > 0 ? min(reach, (row.top - l.rows[i - 1].bottom) / 2) : reach, below = i + 1 < l.rows.count ? min(reach, (l.rows[i + 1].top - row.bottom) / 2) : reach
+            p.taps.append(Box(name: "第 \(i + 1) 句", x: l.left, y: row.top - above, width: l.right - l.left, height: row.bottom - row.top + above + below))
             p.texts.append(Box(name: "第 \(i + 1) 句", x: l.middle - row.width / 2, y: row.top, width: row.width, height: row.bottom - row.top))
             if row.lines.joined() != items[i].text { p.cut.append("第 \(i + 1) 句") }
         }
@@ -146,6 +156,7 @@ final class AcceptLayoutTests: XCTestCase {
         p.key = [l.fontSize, l.top, l.rows[0].top, l.rows[l.rows.count - 1].bottom]
         p.font = l.fontSize
         p.pet = QZSortingPet.spot(bottom: l.bottom, screen: height)
+        p.box = { _ in QZShellYield.Box(l) }
         return p
     }
 
@@ -157,8 +168,8 @@ final class AcceptLayoutTests: XCTestCase {
     }
     /// 宠物看得见的那一块，数从原型 pet/sad.webp 量来。
     private func petBox(_ spot: QZPetSpot, _ c: Case) -> Box {
-        let s = spot.scale, axis = c.width - spot.right - 18, base = c.height - spot.bottom + spot.sink * s
-        return Box(name: "宠物", x: axis - 135.8 * s, y: base - 96 * s, width: 105.9 * s, height: 95 * s)
+        let s = spot.scale, axis = c.width - spot.right - 18
+        return Box(name: "宠物", x: axis - 135.8 * s, y: spot.headTop(screen: c.height), width: 105.9 * s, height: 95 * s)
     }
     private func faults(_ p: Page, _ c: Case) -> [String: String] {
         var out: [String: String] = [:]
@@ -179,12 +190,25 @@ final class AcceptLayoutTests: XCTestCase {
         }
         if !p.cut.isEmpty { out["切字"] = p.cut.joined(separator: "、") }
         if let font = p.font, font < 11 { out["字小"] = "\(font)" }
-        if let spot = p.pet {
-            let box = petBox(spot, c)
+        guard let make = p.box else {
+            if let spot = p.pet { for t in p.texts where overlap(petBox(spot, c), t) > 4 { out["宠物"] = t.name } }
+            return out
+        }
+        // 题面底下那句话一行到四行，题让开以后再查：叠不叠、掉没掉出去、宠物盖没盖字
+        for rows in 1...4 {
+            let words = Double(rows) * QZShellType.message.line(), box = make(words), own = p.own?(words) ?? QZMatchYield()
+            let shift = QZShellYield.target(box, asked: c.top, message: words, screen: c.height)
+            func put(_ y: Double) -> Double { shift.place(p.own == nil ? y : p.base + own.y + (y - p.base) * own.scale, in: box) }
+            let said = Box(name: "回应", x: 28, y: c.top + QZShellLayout.messageGap, width: c.width - 56, height: words)
+            var spot: QZPetSpot?
+            if let pet = p.pet, let kind = kinds[c.kind] { spot = QZShellPet.placed(pet, kind, box: box, shift: shift, screen: c.height) }
             for (i, t) in p.texts.enumerated() {
-                var fallen = t
-                if c.kind == "order" { fallen.y += 7 * Double(i) }
-                if overlap(box, fallen) > 4 { out["宠物"] = t.name }
+                var now = t
+                now.y = put(t.y); now.height = put(t.y + t.height) - now.y
+                if overlap(said, now) > 2 { out["回应压字"] = "\(t.name)（话 \(rows) 行）" }
+                if shift.y + own.y > 0, now.y + now.height > c.height - 17.5 { out["出界"] = "\(t.name)（话 \(rows) 行）" }
+                if c.kind == "order" { now.y += 7 * Double(i) }
+                if let spot, overlap(petBox(spot, c), now) > 4 { out["宠物"] = "\(t.name)（话 \(rows) 行）" }
             }
         }
         return out

@@ -70,11 +70,11 @@ final class QuestionShellYieldTests: XCTestCase {
         // 真的一页：八条、三行，小屏
         guard case let .match(left, right) = QZSamples.longest(.match).body else { return XCTFail() }
         let l = QZMatchLayout(left: left.map(\.text), right: right.map(\.text), context: QZContext(look: .paper, width: 375, top: 229, bottom: 647), measure: { Self.wide($0, $1) })
-        let box = QZShellYield.Box(l, own: QZMatchYield.target(l, message: 44, screen: 667)), yield = QZShellYield.target(box, asked: 229, message: 87, screen: 667)
-        let spot = QZShellPet.placed(QZPetSpot(), .match, box: box, yield: yield, screen: 667)
-        XCTAssertEqual(spot.scale, QZShellPet.tightScale); XCTAssertGreaterThanOrEqual(spot.headTop(screen: 667), yield.place(box.lowest, in: box) - 1e-9)
+        let box = QZShellYield.Box(l, own: QZMatchYield.target(l, message: 44, screen: 667)), shift = QZShellYield.target(box, asked: 229, message: 87, screen: 667)
+        let spot = QZShellPet.placed(QZPetSpot(), .match, box: box, shift: shift, screen: 667)
+        XCTAssertEqual(spot.scale, QZShellPet.tightScale); XCTAssertGreaterThanOrEqual(spot.headTop(screen: 667), shift.place(box.lowest, in: box) - 1e-9)
         // 没让过的，别的题照它自己说的站
-        XCTAssertEqual(QZShellPet.placed(QZPetSpot(right: 8, scale: 0.72), .image, box: box, yield: QZShellYield(), screen: 667), QZPetSpot(right: 8, scale: 0.72))
+        XCTAssertEqual(QZShellPet.placed(QZPetSpot(right: 8, scale: 0.72), .image, box: box, shift: QZShellYield(), screen: 667), QZPetSpot(right: 8, scale: 0.72))
     }
 
     /// 4. 三四行的话：题整块往下让，不叠；手还按着时不动。
@@ -112,9 +112,9 @@ final class QuestionShellYieldTests: XCTestCase {
     /// 选字的宠物站在字块盘上，盘往下让，它跟着。
     func testSpellPetFollowsTheTray() throws {
         let context = QZContext(look: .cyber, top: 187, bottom: 800), layout = try XCTUnwrap(QZSpellDesk.layout(QZSamples.longest(.spell), context))
-        let box = QZShellYield.Box(layout), yield = QZShellYield(y: 30, scale: 0.9), spot = QZSpellPet.petSpot(layout, width: 390, height: 844)
-        let moved = QZShellPet.placed(spot, .spell, box: box, yield: yield, screen: 844), tray = try XCTUnwrap(layout.tiles.first).y
-        XCTAssertEqual(844 - moved.bottom, yield.place(tray, in: box), accuracy: 1.6); XCTAssertEqual(moved.scale, spot.scale)
+        let box = QZShellYield.Box(layout), shift = QZShellYield(y: 30, scale: 0.9), spot = QZSpellPet.petSpot(layout, width: 390, height: 844)
+        let moved = QZShellPet.placed(spot, .spell, box: box, shift: shift, screen: 844), tray = try XCTUnwrap(layout.tiles.first).y
+        XCTAssertEqual(844 - moved.bottom, shift.place(tray, in: box), accuracy: 1.6); XCTAssertEqual(moved.scale, spot.scale * 0.9, accuracy: 1e-9)
     }
 
     /// 5. 分类太满，题面缩成 16.5 号，题跟着往上挪。

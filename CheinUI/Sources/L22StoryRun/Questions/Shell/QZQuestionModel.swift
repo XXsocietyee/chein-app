@@ -207,7 +207,7 @@ final class QZQuestionModel {
     }
 
     private func placed(_ spot: QZPetSpot) -> QZPetSpot {
-        QZShellPet.placed(spot, shell.question.body.kind, box: yieldBox, yield: yieldGoal, screen: layout.height)
+        QZShellPet.placed(spot, shell.question.body.kind, box: yieldBox, shift: yieldGoal, screen: layout.height)
     }
     /// 题要让到哪。宠物比那句话先到的（减弱动态），话出来以后也挪开；话没了不挪回去，它自己会走。
     func yields(to goal: QZShellYield, box: QZShellYield.Box?) {

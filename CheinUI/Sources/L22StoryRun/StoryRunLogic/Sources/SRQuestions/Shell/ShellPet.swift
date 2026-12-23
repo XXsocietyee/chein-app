@@ -63,9 +63,9 @@ public enum QZShellPet {
     /// 连线还多一下：欢呼完转过身，背对着看合好的那一整张 1.3 秒，再转回来。
     static func beats(_ kind: QZKind, first: Bool, sayAt: Double) -> [QZPetVisit.Beat] {
         let long: Double = first ? 2.6 : 1.7
-        var out: [QZPetVisit.Beat] = sayAt > 0.7 ? [.init(at: 0.7, act: .idle)] : []
-        out += [.init(at: sayAt, act: first ? .cheer : .talk), .init(at: sayAt + long, act: .idle)]
-        if kind == .match { out += [.init(at: sayAt + long + 0.1, act: .walkq), .init(at: sayAt + long + 1.4, act: .idle)] }
+        var out: [QZPetVisit.Beat] = sayAt > 0.7 ? [QZPetVisit.Beat(at: 0.7, act: .idle)] : []
+        out += [QZPetVisit.Beat(at: sayAt, act: first ? .cheer : .talk), QZPetVisit.Beat(at: sayAt + long, act: .idle)]
+        if kind == .match { out += [QZPetVisit.Beat(at: sayAt + long + 0.1, act: .walkq), QZPetVisit.Beat(at: sayAt + long + 1.4, act: .idle)] }
         return out
     }
 
@@ -78,17 +78,18 @@ public enum QZShellPet {
         if over > 0 { s.sink += over / s.scale }
         return s
     }
-    /// 答错时站哪。`box` 是题这一块现在的上下沿，`yield` 是外壳让它挪了多少；没让过的，除了连线都照各题自己说的。
-    /// 选字的宠物站在字块盘上，盘挪了它跟着挪。
-    public static func placed(_ spot: QZPetSpot, _ kind: QZKind, box: QZShellYield.Box?, yield: QZShellYield, screen: Double) -> QZPetSpot {
-        guard let box, yield != QZShellYield() || kind == .match else { return spot }
+    /// 答错时站哪。`box` 是题这一块现在的上下沿，`shift` 是外壳让它挪了多少；没让过的，除了连线都照各题自己说的；
+    /// 分类在小屏上最后一句会伸到它头上，也查一遍（网页那么高的屏碰不着，不变）。
+    /// 选字的宠物站在字块盘上，盘挪了、缩了它跟着。
+    public static func placed(_ spot: QZPetSpot, _ kind: QZKind, box: QZShellYield.Box?, shift: QZShellYield, screen: Double) -> QZPetSpot {
+        guard let box, shift != QZShellYield() || kind == .match || kind == .sorting else { return spot }
         if kind == .spell {
             var s = spot
-            s.bottom = (screen - yield.place(screen - spot.bottom, in: box)).rounded()
+            s.bottom = (screen - shift.place(screen - spot.bottom, in: box)).rounded(); s.scale *= shift.scale
             return s
         }
         // 连线：大小只看最后那行字离底边多远
-        return clear(kind == .match ? QZPetSpot() : spot, lowest: yield.place(box.lowest, in: box), screen: screen)
+        return clear(kind == .match ? QZPetSpot() : spot, lowest: shift.place(box.lowest, in: box), screen: screen)
     }
 
     /// 句号最底下那个圆跟着题的下沿走，宠物跟着屏幕底走。原型里两者差 44 点；没有底部横条的小屏只差 20，宠物也要跟着低 24，不然压住圆。
