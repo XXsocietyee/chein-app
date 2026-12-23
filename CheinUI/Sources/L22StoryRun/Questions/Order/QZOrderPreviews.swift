@@ -6,13 +6,18 @@ import SwiftUI
 #if DEBUG
 /// 假外壳：真的 `QZSession`，不联网，照设定回话。
 private struct QZOrderDemo: View {
-    enum Way { case open, playing, waiting, right, wrong, unsent, solved }
+    enum Way { case open, playing, waiting, right, wrong, unsent, solved, peek, late, reopened }
     var look: Look, way: Way = .open, long = false, reduced = false, width = 393.0, palette: Palette = .standard, hasWord = true
     @State private var session: QZSession?
+
+    /// 错过一次以后服务器给的。
+    private static let peek = QZPeek(text: "开门", at: ["s1": 3, "s2": 1, "s3": 0, "s4": 2])
 
     private var question: QZQuestion {
         var q = long ? QZSamples.longest(.order) : QZSamples.short(.order)
         if !hasWord, case let .order(items, _) = q.body { q.body = .order(items, word: nil) }
+        if way == .peek || way == .late || way == .reopened, case let .order(items, _) = q.body { q.body = .order(items, word: nil) }
+        if way == .reopened { q.peek = Self.peek }
         if way == .solved { q.confirmed = QZSamples.answer(q.body) }
         return q
     }
@@ -43,6 +48,16 @@ private struct QZOrderDemo: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(way == .waiting ? 600 : 1.5))
                 if way == .unsent { session?.offline(request.id); return }
+                if way == .peek || way == .reopened {
+                    session?.receive(QZVerdict(.wrong, wrongIDs: ["s2", "s3", "s4"], peek: Self.peek), for: request.id, now: Date().timeIntervalSince1970)
+                    return
+                }
+                if way == .late {
+                    session?.receive(QZVerdict(.right), for: request.id, now: Date().timeIntervalSince1970)
+                    try? await Task.sleep(for: .seconds(0.9))
+                    if let id = session?.final?.id { session?.finalAccepted(id, word: "开门") }
+                    return
+                }
                 var second: [String]?
                 if case let .order(ids) = payload { second = [ids[1], ids[ids.count - 1]] }
                 session?.receive(way == .wrong ? QZVerdict(.wrong, wrongIDs: second) : QZVerdict(.right), for: request.id, now: Date().timeIntervalSince1970)
@@ -74,6 +89,13 @@ private struct QZOrderDemo: View {
 #Preview("减弱动态") { QZOrderDemo(look: .survival, way: .right, reduced: true) }
 #Preview("没有词") { QZOrderDemo(look: .paper, way: .right, hasWord: false) }
 #Preview("重进已做完") { QZOrderDemo(look: .stardust, way: .solved) }
+#Preview("星尘 露字") { QZOrderDemo(look: .stardust, way: .peek) }
+#Preview("纸本 露字") { QZOrderDemo(look: .paper, way: .peek) }
+#Preview("末世 露字") { QZOrderDemo(look: .survival, way: .peek) }
+#Preview("城市 露字") { QZOrderDemo(look: .cyber, way: .peek) }
+#Preview("露字 减弱动态") { QZOrderDemo(look: .paper, way: .peek, reduced: true) }
+#Preview("错过以后重进") { QZOrderDemo(look: .paper, way: .reopened) }
+#Preview("词晚到") { QZOrderDemo(look: .survival, way: .late) }
 #Preview("留在故事里") {
     ScrollView {
         VStack(spacing: 24) {

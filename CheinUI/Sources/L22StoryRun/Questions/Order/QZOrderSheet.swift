@@ -102,7 +102,7 @@ struct QZOrderReveal: View {
         let ink = QZOrderInk(skin), full = height + QZOrderLayout.pad * 2, wide = layout.revealWidth
         ZStack {
             Color.black
-            // 服务器没说对之前，这里连词的影子都没有
+            // 服务器没说对、也没给露的字之前，这里连词的影子都没有
             if isWhole || wordAt >= 0 {
                 word.offsetBy(dx: -layout.revealX, dy: QZOrderLayout.pad - shift).fill(Color.white)
             }
@@ -192,7 +192,7 @@ public struct QZOrderKeepsake: View {
         }
         let letters = QZOrderWord(given)
         texts = items.map(\.text)
-        layout = QZOrderFace.layout(texts, letters, context)
+        layout = QZOrderFace.layout(texts, context)
         word = QZOrderFace.word(letters, layout, context.look)
         spoken = QZOrderVoice.right(given)
     }
