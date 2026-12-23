@@ -120,8 +120,8 @@ struct U3PostDraftEntry: Equatable, Identifiable, Sendable {
         self.sample = sample
     }
 
-    init(draft: L06PostComposeDraftStore.Draft) {
-        self.init(id: draft.id, text: draft.text, pictures: draft.images.count, savedAt: draft.savedAt)
+    init(entry: L06PostComposeDraftStore.Entry) {
+        self.init(id: entry.id, text: entry.text, pictures: entry.pictures, savedAt: entry.savedAt)
     }
 
     /// `昨天 22:14 · 1 张图片`

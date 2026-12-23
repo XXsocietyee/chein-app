@@ -56,6 +56,8 @@ struct PostComposeView: View {
     @State private var extras = U3PostExtras()
     /// The account's drafts as 草稿箱 lists them, newest first (read when the sheet opens and after each change).
     @State private var draftEntries: [U3PostDraftEntry] = []
+    /// The pictures of a restored or picked draft, read away from the main thread.
+    @State private var pictureLoad: L06DraftPictureLoad?
     /// The body was emptied after typing (or the f-error fixture): show 写点什么再发布 under it.
     @State private var emptyError = false
     @State private var bodyTouched = false
@@ -305,7 +307,7 @@ struct PostComposeView: View {
             }
             if layout.icons {
                 U3PostIconRow(
-                    canAddPhoto: !busy && L06PostComposeRules.remainingPhotoSlots(current: photos.count) > 0,
+                    canAddPhoto: !busy && pictureLoad == nil && L06PostComposeRules.remainingPhotoSlots(current: photos.count) > 0,
                     showsMore: layout.moreIcon,
                     addPhoto: { photoPickerPresented = true },
                     placeShown: $placePicker,
@@ -400,7 +402,7 @@ struct PostComposeView: View {
             draftEntries = []
             return
         }
-        let stored = L06PostComposeDraftStore.list(account: owner).map(U3PostDraftEntry.init(draft:))
+        let stored = L06PostComposeDraftStore.entries(account: owner).map(U3PostDraftEntry.init(entry:))
         if samples, stored.isEmpty { return }
         draftEntries = stored
     }
@@ -418,16 +420,18 @@ struct PostComposeView: View {
             return
         }
         guard let owner else { return }
+        settlePictures()
         switch desk.pick(id, text: text, images: photos.map(\.upload), account: owner) {
         case .same:
             sheet = nil
         case .open:
-            guard let draft = L06PostComposeDraftStore.draft(id, account: owner) else {
+            guard let entry = L06PostComposeDraftStore.entry(id, account: owner) else {
                 sheet = nil
                 return
             }
-            text = draft.text
-            photos = draft.images.map { L06ComposePickedPhoto(upload: $0) }
+            text = entry.text
+            photos = []
+            loadPictures(of: entry, owner: owner)
             settlePick()
         case .gone:
             reloadDrafts()
@@ -542,6 +546,7 @@ struct PostComposeView: View {
 
     /// 保存草稿: updates the draft the editor came from, else adds one. False, with the reason on the page, when it was not kept.
     private func keepDraft() -> Bool {
+        settlePictures()
         guard let owner else {
             refuseDraft(.failed)
             return false
@@ -569,6 +574,7 @@ struct PostComposeView: View {
             closeComposer()
             return false
         }
+        settlePictures()
         desk.handOver(text: text, images: photos.map(\.upload), account: before)
         composeAgain()
         audience = .everyone
@@ -579,10 +585,37 @@ struct PostComposeView: View {
     /// V17: the newest draft comes back in a fresh composer (never into an edit).
     private func restoreDraft() {
         guard !editing, phase == "normal", text.isEmpty, photos.isEmpty, let owner,
-              let draft = desk.restore(account: owner) else { return }
-        text = draft.text
-        photos = draft.images.map { L06ComposePickedPhoto(upload: $0) }
+              let entry = desk.restore(account: owner) else { return }
+        text = entry.text
+        loadPictures(of: entry, owner: owner)
         status = CheinCopy(zh: "已恢复上次保存的草稿", en: "Restored your saved draft").text(lang)
+    }
+
+    /// The text comes at once; the pictures are read off the main thread, so typing is never held up.
+    private func loadPictures(of entry: L06PostComposeDraftStore.Entry, owner: Int) {
+        pictureLoad?.task.cancel()
+        pictureLoad = nil
+        guard entry.pictures > 0 else { return }
+        let id = entry.id
+        let task = Task { @MainActor in
+            let images = await Task.detached(priority: .userInitiated) {
+                L06PostComposeDraftStore.draft(id, account: owner)?.images ?? []
+            }.value
+            guard !Task.isCancelled, pictureLoad?.id == id else { return }
+            pictureLoad = nil
+            photos = Array((images.map { L06ComposePickedPhoto(upload: $0) } + photos).prefix(L06PostComposeRules.maxPhotos))
+        }
+        pictureLoad = L06DraftPictureLoad(id: id, owner: owner, task: task)
+    }
+
+    /// A save, pick, publish or 取消 before the pictures arrived reads them at once, so the editor never stores or
+    /// sends the draft without them.
+    private func settlePictures() {
+        guard let load = pictureLoad else { return }
+        load.task.cancel()
+        pictureLoad = nil
+        let images = L06PostComposeDraftStore.draft(load.id, account: load.owner)?.images ?? []
+        photos = Array((images.map { L06ComposePickedPhoto(upload: $0) } + photos).prefix(L06PostComposeRules.maxPhotos))
     }
 
     private var done: some View {
@@ -713,6 +746,8 @@ struct PostComposeView: View {
 
     /// 再发一条: a fresh composer on the same page (proto `cmpAgain`).
     private func composeAgain() {
+        pictureLoad?.task.cancel()
+        pictureLoad = nil
         text = ""
         photos = []
         pickerItems = []
@@ -727,6 +762,7 @@ struct PostComposeView: View {
     }
 
     private func requestCancel() {
+        settlePictures()
         if uploading {
             // V17: stop the picture upload; the text and pictures stay in the composer.
             submission?.cancel()
@@ -776,6 +812,7 @@ struct PostComposeView: View {
 
     private func publish() {
         guard !busy else { return }
+        settlePictures()
         guard canPublish else {
             if L06PostComposeRules.trimmed(text).isEmpty { emptyError = true }
             session.bump(.warning)
@@ -926,6 +963,13 @@ struct L06ComposeRemoveButton: View {
         .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
+}
+
+/// The pictures of one draft on their way into the editor.
+private struct L06DraftPictureLoad {
+    let id: String
+    let owner: Int
+    let task: Task<Void, Never>
 }
 
 private struct L06ComposePickedPhoto: Identifiable {
