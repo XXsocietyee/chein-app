@@ -247,11 +247,19 @@ public enum ClubGovernanceSettlement: Equatable {
             _ = try await confirm(review)
             return .applied
         } catch {
-            guard case .conflict? = error as? ClubGovernanceFailure, access.identity == identity, !Task.isCancelled,
+            guard case .conflict(let message)? = error as? ClubGovernanceFailure, Self.isRequestIDReplay(message),
+                  access.identity == identity, !Task.isCancelled,
                   release(lock, operation: .createSeries) else { return .unknown }
             state = .conflict
             return .arrivedElsewhere
         }
+    }
+    /// A 409 on a create resend proves the first request arrived only when it is the server's `requestId` replay
+    /// answer. `ClubEventOpsServiceImpl.createSeries` gives that only from `exactSeriesReplay`
+    /// (「requestId 已用于不同系列配置」); its other 409s (系列创建失败, 系列创建冲突, 系列场次创建失败, 系列场次关联失败,
+    /// 默认负责人绑定失败) can come when nothing was created, so they keep the lock.
+    static func isRequestIDReplay(_ message: String?) -> Bool {
+        message?.contains("requestId") == true
     }
     public func canDispatch(_ command: ClubGovernanceCommand) -> Bool {
         guard access.canDispatch(command) else { return false }
