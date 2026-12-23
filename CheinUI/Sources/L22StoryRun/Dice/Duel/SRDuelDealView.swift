@@ -36,10 +36,10 @@ struct SRDuelDealView: View {
         HStack(alignment: .bottom, spacing: 0) {
             ForEach(DGStat.allCases, id: \.self) { stat in
                 VStack(spacing: 7) {
-                    Text("\(shown[stat])").font(.system(size: min(figure, 76), weight: .heavy)).monospacedDigit().tracking(-1.3)
+                    Text("\(shown[stat])").font(.system(size: min(figure, 76), weight: .heavy)).monospacedDigit().tracking(min(figure, 76) * -0.03).duelLine(min(figure, 76))
                     HStack(spacing: 5) {
                         SRDuelStatIcon(stat: stat).frame(width: 17, height: 17)
-                        Text(Self.name(stat)).font(.system(size: label, weight: .semibold))
+                        Text(Self.name(stat)).font(.system(size: label, weight: .semibold)).duelLine(label)
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -84,7 +84,7 @@ struct SRDuelDealView: View {
             RoundedRectangle(cornerRadius: isFlying ? 9 : 3).fill(color)
                 .frame(width: wide, height: 28)
                 .shadow(color: isFlying ? color : .clear, radius: isFlying ? 7 : 0)
-                .animation(reduceMotion ? nil : .linear(duration: 0.12), value: deal.stats)
+                .animation(reduceMotion ? nil : .duelEase(0.12), value: deal.stats)
                 .scaleEffect(x: pose.scaleX, y: pose.scaleY)
                 .offset(x: x + pose.x, y: 14 + pose.y)
                 .accessibilityHidden(true)
@@ -95,10 +95,9 @@ struct SRDuelDealView: View {
         let slide = (director.hint.map { SRDuelLayout.hintSlide($0) } ?? 0) * (j == 0 ? 1 : -1)
         return Capsule().fill(Color(duel: director.ink.ink))
             .frame(width: 14, height: 48)
-            .background { Capsule().fill(.black.opacity(0.27)).padding(-3) }
+            .background { Capsule().fill(Color(duel: director.ink.sky)).padding(-3) }
             // 不会动就一直亮一圈，说的是同一件事：拨我。
             .overlay { if reduceMotion, deal.isReady { Capsule().strokeBorder(Color(duel: director.ink.accent), lineWidth: 3).padding(-4) } }
-            .scaleEffect(grabbed == j ? 1.12 : 1)
             .frame(width: 44, height: 56)
             .contentShape(Rectangle())
             .focusable(director.canDeal)
@@ -118,7 +117,7 @@ struct SRDuelDealView: View {
                 }
             }
             .opacity(deal.isReady ? 1 : 0)
-            .animation(reduceMotion ? nil : .linear(duration: 0.18), value: deal.isReady)
+            .animation(reduceMotion ? nil : .duelEase(0.18), value: deal.isReady)
             .offset(x: x - 22 + slide)
     }
 
@@ -139,13 +138,14 @@ struct SRDuelPaper: View {
         // 示范：轻轻颠一下，说「收下我」。
         let nudge = paper.isMine ? max(0, sin((director.hint ?? 0) / SRDuelLayout.hintLength * .pi)) * 6 : 0
         SRDuelAtMost(height: size.height * 0.46) {
-            Text(paper.text).font(.system(size: type, weight: .semibold)).lineSpacing(type * 0.4).multilineTextAlignment(.center)
+            Text(paper.text).font(.system(size: type, weight: .semibold)).lineSpacing(SRDuelFont.spacing(type, SRDuelType.clue)).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.4)
+                .duelLine(type, SRDuelType.clue)
                 .foregroundStyle(Color(duel: SRDuelInk.paperInk))
         }
         .padding(22)
         .frame(width: wide)
-        .background { Rectangle().fill(Color(duel: SRDuelInk.paper)).shadow(color: .black.opacity(0.3), radius: paper.isMine ? 20 : 7, y: paper.isMine ? 18 : 5) }
+        .background { Rectangle().fill(Color(duel: SRDuelInk.paper)).shadow(color: .black.opacity(paper.isMine ? 0.333 : 0.267), radius: paper.isMine ? 20 : 7, y: paper.isMine ? 18 : 5) }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { director.paperSize = $0 }
         .scaleEffect(x: paper.scale, y: paper.scale * paper.scaleY)
         .rotationEffect(.degrees(paper.degrees))
@@ -158,15 +158,28 @@ struct SRDuelPaper: View {
     }
 }
 
-/// 最高到这里；再高就让里面的字自己缩小。
-private struct SRDuelAtMost: Layout {
+/// 最高到这里；再高就让里面的字自己缩小。放得下的时候几行字差不多长，不在最后剩一两个字，和网页的 text-wrap: balance 一样。
+struct SRDuelAtMost: Layout {
     var height: CGFloat
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// 纸条跟着宠物走时每一帧都来问，同样宽只量一次。
+    func makeCache(subviews: Subviews) -> [CGFloat: CGSize] { [:] }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGFloat: CGSize]) -> CGSize {
         guard let one = subviews.first else { return .zero }
         let want = one.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
-        return want.height <= height ? want : one.sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
+        guard want.height <= height else { return one.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)) }
+        guard let width = proposal.width, width.isFinite, width > 0 else { return want }
+        if let known = cache[width] { return known }
+        // 行数不变，最窄能收到多窄。
+        var low: CGFloat = 0, high = min(width, want.width.rounded(.up))
+        while high - low > 1 {
+            let middle = (low + high) / 2
+            if one.sizeThatFits(ProposedViewSize(width: middle, height: nil)).height <= want.height + 0.5 { high = middle } else { low = middle }
+        }
+        let snug = CGSize(width: min(width, high.rounded(.up)), height: want.height)
+        cache[width] = snug
+        return snug
     }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGFloat: CGSize]) {
         subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size))
     }
 }
@@ -186,13 +199,13 @@ struct SRDuelLeadView: View {
         let longest = CGFloat(max(1, lines.map(\.count).max() ?? 1)), size = min(type, 42, width / longest * 0.98)
         TimelineView(.animation(paused: reduceMotion || isSettled || start == nil)) { time in
             let t: Double = reduceMotion || isSettled ? .infinity : start.map { time.date.timeIntervalSince($0) } ?? 0
-            VStack(spacing: size * 0.04) {
+            VStack(spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { j, line in
                     HStack(spacing: 0) {
                         ForEach(Array(line.enumerated()), id: \.offset) { i, letter in
                             let p = SRDuelLead.pose(at: t - SRDuelLead.delay(line: j, index: i))
-                            Text(String(letter)).font(.system(size: size, weight: .bold))
-                                .modifier(SRDuelSpring(y: p.y, skew: p.skew, scaleY: p.scaleY))
+                            Text(String(letter)).font(.system(size: size, weight: .bold)).duelLine(size, SRDuelType.lead)
+                                .modifier(SRDuelSpring(em: Double(size), y: p.y, skew: p.skew, scaleY: p.scaleY))
                                 .blur(radius: p.blur)
                                 .opacity(p.opacity)
                         }
@@ -218,13 +231,13 @@ struct SRDuelLeadView: View {
     }
 }
 
-/// 绕着字脚拉长、歪、往上顶。
+/// 绕着字脚拉长、歪、往上顶。y 是几个字高，字高就是字号。
 private struct SRDuelSpring: GeometryEffect {
-    var y: Double, skew: Double, scaleY: Double
+    var em: Double, y: Double, skew: Double, scaleY: Double
     func effectValue(size: CGSize) -> ProjectionTransform {
         let foot = CGAffineTransform(translationX: -size.width / 2, y: -size.height)
         let bend = CGAffineTransform(a: 1, b: CGFloat(tan(skew * .pi / 180)), c: 0, d: CGFloat(scaleY), tx: 0, ty: 0)
-        let back = CGAffineTransform(translationX: size.width / 2, y: size.height + size.height * CGFloat(y))
+        let back = CGAffineTransform(translationX: size.width / 2, y: size.height + CGFloat(em * y))
         return ProjectionTransform(foot.concatenating(bend).concatenating(back))
     }
 }
