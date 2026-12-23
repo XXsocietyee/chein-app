@@ -99,7 +99,7 @@ struct L10TablesTableView: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
-                Text(CheinCopy(zh: "散了", en: "Over").text(lang))
+                Text(CheinCopy(zh: "已结束", en: "Ended").text(lang))
                     .font(.chein(.footnote, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.6))
             }

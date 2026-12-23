@@ -13,13 +13,15 @@ enum L10LiveCopy {
         return CheinCopy(zh: "人数加载失败", en: "Member count unavailable")
     }
 
-    static func distance(_ meters: Double?) -> String? {
+    /// 320 米 / 1.2 公里 in Chinese (zzz-pickup-teams.js), 320 m / 1.2 km in English.
+    static func distance(_ meters: Double?, lang: CheinLang = .en) -> String? {
         guard let meters, meters.isFinite, meters >= 0 else { return nil }
         if meters < 1000 {
-            return "\(Int(meters.rounded())) m"
+            let m: Int = Int(meters.rounded())
+            return lang == .zh ? "\(m) 米" : "\(m) m"
         }
         let km: Double = (meters / 100).rounded() / 10
-        return "\(km) km"
+        return lang == .zh ? "\(km) 公里" : "\(km) km"
     }
 
     static func writeFailure(_ result: L10TeamWriteResult) -> CheinCopy {

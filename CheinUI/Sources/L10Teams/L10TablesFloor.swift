@@ -58,6 +58,8 @@ struct L10TablesFloor: View {
     @State private var fresh = L10TablesFreshness()
     /// The last request to this table did not go through: 未成功，请重试 above the button, nothing else changes.
     @State private var failed: Set<Int> = []
+    /// The server's reason for the last refused request of a table (e.g. a ticket is needed); nil: the plain line.
+    @State private var failedText: [Int: CheinCopy] = [:]
     /// Sent, outcome unknown, and /api/team/my had no answer either: 未确认 with 刷新, 加入 off.
     @State private var unconfirmed: Set<Int> = []
     /// Someone took the last seat while my request travelled: 已满, the table is dim on the floor.
@@ -250,7 +252,7 @@ struct L10TablesFloor: View {
         let current = floor.first(where: { $0.id == team.id }) ?? team
         return NavigationStack {
             L10TablesFocus(team: current, mine: mine[team.id] ?? .none, members: members[team.id] ?? [],
-                           code: codes[team.id], busy: gate.sending == team.id, failed: failed.contains(team.id),
+                           code: codes[team.id], busy: gate.sending == team.id, failed: failed.contains(team.id), failedText: failedText[team.id],
                            unconfirmed: unconfirmed.contains(team.id), justFull: filled.contains(team.id),
                            sample: sample, verified: verified,
                            chatOffered: L10TeamChatOpener.offered(sample: sample, live: live),
@@ -401,9 +403,10 @@ struct L10TablesFloor: View {
             failed.remove(team.id)
             unconfirmed.remove(team.id)
             withAnimation(seatMotion) { mine[team.id] = nil }
-        case .failed:
-            // Nothing changes before an answer: the line says it did not go through.
+        case .failed(let copy):
+            // Nothing changes before an answer: the line says it did not go through, with the server's reason.
             failed.insert(team.id)
+            failedText[team.id] = copy
             session.feel(.error)
         case .unconfirmed:
             unconfirmed.insert(team.id)
@@ -443,7 +446,7 @@ struct L10TablesFloor: View {
                 if read && mine[team.id] != .joined {
                     done()
                 } else if read {
-                    failed.insert(team.id)
+                    failed.insert(team.id); failedText[team.id] = nil
                     session.feel(.error)
                 } else {
                     unconfirmed.insert(team.id)
@@ -451,7 +454,7 @@ struct L10TablesFloor: View {
             case .signedOut:
                 session.say(CheinCopy(zh: "请先登录", en: "Sign in first"), lang)
             case .rejected, .notSent:
-                failed.insert(team.id)
+                failed.insert(team.id); failedText[team.id] = nil
                 session.feel(.error)
             }
         }
@@ -629,6 +632,8 @@ private struct L10TablesFocus: View {
     let busy: Bool
     /// The last request did not go through.
     let failed: Bool
+    /// Why, when the server said so.
+    let failedText: CheinCopy?
     /// Sent, but neither the write nor /api/team/my said what happened.
     let unconfirmed: Bool
     /// Someone took the last seat meanwhile.
@@ -749,7 +754,7 @@ private struct L10TablesFocus: View {
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 10)
             } else if (failed || unconfirmed) && !justFull && mine != .refused {
-                Text((unconfirmed ? L10TablesWords.unconfirmed : L10TablesWords.failed).text(lang))
+                Text((unconfirmed ? L10TablesWords.unconfirmed : (failedText ?? L10TablesWords.failed)).text(lang))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
@@ -918,7 +923,7 @@ enum L10TablesSample {
         ]
         return rows.map { row in
             L10TablesTeam(id: row.0, title: row.1.text(lang), leader: row.2.text(lang), taken: allFull ? row.4 : row.3,
-                          size: row.4, distance: L10LiveCopy.distance(row.5))
+                          size: row.4, distance: L10LiveCopy.distance(row.5, lang: lang))
         }
         #else
         return []

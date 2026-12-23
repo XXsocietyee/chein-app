@@ -136,7 +136,7 @@ struct PickupTeamsView: View {
         if liveTeams.isEmpty { shown = "loading" }
         switch await live.nearbyTeams() {
         case .loaded(let rows):
-            liveTeams = rows.map(Self.team)
+            liveTeams = rows.map { (row: L10NearbyTeamData) -> L10PickupTeam in Self.team(row, lang: lang) }
             shown = liveTeams.contains(where: { !$0.full }) ? "normal" : "all-full"
         case .empty:
             liveTeams = []
@@ -148,7 +148,7 @@ struct PickupTeamsView: View {
         }
     }
 
-    private static func team(_ row: L10NearbyTeamData) -> L10PickupTeam {
+    private static func team(_ row: L10NearbyTeamData, lang: CheinLang) -> L10PickupTeam {
         let size = row.maxMembers ?? L10TeamLimits.maxMembers
         return L10PickupTeam(
             id: row.id,
@@ -161,7 +161,7 @@ struct PickupTeamsView: View {
             verified: nil,
             applied: row.applied,
             canApply: row.canApply,
-            distance: L10LiveCopy.distance(row.distanceMeters)
+            distance: L10LiveCopy.distance(row.distanceMeters, lang: lang)
         )
     }
 

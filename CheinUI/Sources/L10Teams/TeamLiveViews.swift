@@ -293,7 +293,7 @@ struct TeamDetailLiveView: View {
             if confirmLeave {
                 L10Dialog(
                     title: CheinCopy(zh: "退出这支队伍？", en: "Leave this team?"),
-                    message: CheinCopy(zh: "退出后需要队长重新邀请才能加入。", en: "You'll need a new invite to rejoin."),
+                    message: CheinCopy(zh: "退队不会同步退票，你的票仍然有效。", en: "Leaving doesn’t refund your ticket. It stays valid."),
                     confirm: CheinCopy(zh: "退出", en: "Leave"),
                     cancel: CheinCopy(zh: "不退出", en: "Stay"),
                     danger: true,
@@ -343,10 +343,9 @@ struct TeamDetailLiveView: View {
                 )
             } else {
                 L10Status(
-                    title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
-                    detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
+                    title: CheinCopy(zh: "加载失败", en: "Couldn’t load"),
                     systemImage: "exclamationmark.triangle.fill",
-                    primary: L10Word.reload,
+                    primary: L10Word.retry,
                     onPrimary: { Task { @MainActor in await reload() } }
                 )
             }
@@ -426,9 +425,10 @@ struct TeamDetailLiveView: View {
         L10TeamSectionTitle(title: CheinCopy(zh: "队伍成员", en: "Team members"))
         L10TeamCard {
             if team.members.isEmpty {
-                L10Text(copy: CheinCopy(zh: "队员名单加载失败", en: "Member list unavailable"), style: .footnote, color: CheinPaper.ink3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
+                // The read came back without members: say so and offer the read again.
+                L10InlineError(title: CheinCopy(zh: "队员名单加载失败", en: "Couldn’t load members"), action: L10Word.retry,
+                               onAction: { Task { @MainActor in await reload() } })
+                .padding(16)
             }
             ForEach(team.members) { member in
                 L10TeamPersonRow(name: member.name, under: {

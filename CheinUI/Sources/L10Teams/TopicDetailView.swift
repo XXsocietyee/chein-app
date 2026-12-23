@@ -134,11 +134,11 @@ struct TopicDetailView: View {
             if spec.verify { verifyBlock }
             themeCard
             if spec.sessions { sessions } else {
-                L10Foot(copy: CheinCopy(zh: "暂无场次 · 审核通过后可以在「场次管理」里开场", en: "No sessions yet · After approval, open one in \"Session management\""))
+                L10Foot(copy: CheinCopy(zh: "暂无场次", en: "No sessions yet"))
             }
             director
             if phase == "confirmed" {
-                L10Foot(copy: CheinCopy(zh: "暂未开售 · 开始准备后玩家可以看到集合信息", en: "Not on sale yet · Players see meetup info once prep begins"))
+                L10Foot(copy: CheinCopy(zh: "暂未开售", en: "Not on sale yet"))
             }
             Color.clear.frame(height: CheinSpace.sectionTop)
         }

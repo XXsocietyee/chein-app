@@ -1300,8 +1300,8 @@ private struct NearbyTeam: Identifiable {
             ? CheinCopy(zh: "队长", en: "Captain")
             : CheinCopy(zh: "队长 \(row.leaderName)", en: "Captain \(row.leaderName)")
         let count: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
-        if let distance = L10LiveCopy.distance(row.distanceMeters) {
-            members = CheinCopy(zh: "\(count.zh) · \(distance)", en: "\(count.en) · \(distance)")
+        if let distance = L10LiveCopy.distance(row.distanceMeters), let near = L10LiveCopy.distance(row.distanceMeters, lang: .zh) {
+            members = CheinCopy(zh: "\(count.zh) · \(near)", en: "\(count.en) · \(distance)")
         } else {
             members = count
         }
