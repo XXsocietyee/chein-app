@@ -90,6 +90,12 @@ final class L13Session: ObservableObject {
         let resolved = CheinData.resolve(L13OrdersData.self)
         data = resolved
         orders = resolved == nil ? L13Fixtures.orders : []
+        // QA-384: with live data no sample id is current; a page opened without an id shows its missing state.
+        if resolved != nil {
+            orderID = ""
+            ticketID = ""
+            couponID = ""
+        }
     }
     @Published var sheetStack: [L13Presented] = []
     @Published var holdMenu: [L13HoldAction]?
@@ -153,8 +159,8 @@ final class L13Session: ObservableObject {
         // to an earlier detail still shows that page's order, ticket or coupon.
         if carried["id"] == nil {
             switch id {
-            case CheinLink.to("order-detail"), CheinLink.to("refund"): carried["id"] = orderID
-            case CheinLink.to("coupon-detail"): carried["id"] = couponID
+            case CheinLink.to("order-detail"), CheinLink.to("refund"): if !orderID.isEmpty { carried["id"] = orderID }
+            case CheinLink.to("coupon-detail"): if !couponID.isEmpty { carried["id"] = couponID }
             default: break
             }
         }
@@ -288,11 +294,22 @@ final class L13Session: ObservableObject {
     }
 
     /// The ticket / coupon sheets and menus act on (`ticketID` / `couponID`). They only open from a shown item.
-    var currentTicket: L13Ticket { tickets.first { $0.id == ticketID } ?? tickets.first ?? L13Fixtures.ticket(ticketID) }
-    var currentCoupon: L13Coupon { coupon(couponID) ?? coupons.first ?? L13Fixtures.coupon(couponID) }
+    /// QA-384: with live data only that very ticket / coupon, else nil (never a sample, never another one).
+    /// Samples keep their fallback for the review pictures.
+    var currentTicket: L13Ticket? {
+        if let found = tickets.first(where: { $0.id == ticketID }) { return found }
+        guard data == nil else { return nil }
+        return tickets.first ?? L13Fixtures.ticket(ticketID)
+    }
+    var currentCoupon: L13Coupon? { coupon(couponID) }
 
-    func order(id: String? = nil) -> L13Order {
-        L13Fixtures.order(id ?? orderID, in: orders)
+    /// The order with this id (default `orderID`). QA-384: with live data only that very order, nil while it is
+    /// not read yet or not found. Samples keep their fallback for the review pictures.
+    func order(id: String? = nil) -> L13Order? {
+        let wanted = id ?? orderID
+        if let found = orders.first(where: { $0.id == wanted }) { return found }
+        guard data == nil else { return nil }
+        return L13Fixtures.order(wanted, in: orders)
     }
 
     func updateOrder(_ id: String, _ change: (inout L13Order) -> Void) {
