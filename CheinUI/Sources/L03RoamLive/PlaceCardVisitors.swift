@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import CheinDesign
 import CheinRoute
+import CheinAssets
 
 // 地点卡 · C3 谁来过 (ui-1 play-modules, design/ui1-1222 section C).
 // `POST /api/roam/shop/visitors` (sourceType 1 = roam point) through `Core/RoamPlayerExtrasService.visitors(for:)`,
@@ -120,11 +121,8 @@ struct PlaceCardVisitorsRow: View {
                     .lineLimit(1)
             }
             if let url = disc.picture {
-                AsyncImage(url: url) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Color.clear
-                }
+                // The shared remote picture (retries a cancelled load); its stand-in is clear, so the letter shows.
+                CheinRemotePicture(url: url) { _ in Color.clear }
             }
         }
         .frame(width: face, height: face)

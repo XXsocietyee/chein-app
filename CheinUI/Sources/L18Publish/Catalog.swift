@@ -151,7 +151,12 @@ public struct L18PublishScreen: View {
         case "publish-activity":
             PublishActivityScreen(state: state)
         case "publish-topic":
-            TopicEditorScreen(mode: .publish, state: state, initialName: params["name"] ?? "", initialColor: params["color"] ?? "", initialDesc: params["desc"] ?? "")
+            if let topicID = L18TopicSend.topicID(params), CheinData.resolve(L18PublishData.self) != nil {
+                // An existing route (`topicId`): its edit detail, sent through the same editor.
+                TopicEditorScreen(mode: .edit, state: state, topicID: topicID)
+            } else {
+                TopicEditorScreen(mode: .publish, state: state, initialName: params["name"] ?? "", initialColor: params["color"] ?? "", initialDesc: params["desc"] ?? "")
+            }
         case "project-edit":
             TopicEditorScreen(mode: .edit, state: state)
         case "publish-map":

@@ -185,6 +185,22 @@ struct L01DeckHost: View {
     }
 }
 
+/// The scroll of an L01 sheet body. A short card (`fits`) is the kit's `cheinSheetBody`, so its medium sheet is as tall
+/// as its content and scrolls only when it outgrows the screen; other bodies keep their own scroll.
+struct L01SheetScroll<Content: View>: View {
+    let fits: Bool
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if fits {
+            content()
+                .cheinSheetBody()
+        } else {
+            ScrollView { content() }
+        }
+    }
+}
+
 /// One deck card as a native sheet (C for a pop card, D otherwise), presenting the next card from inside it.
 private struct L01DeckLevel: View {
     @ObservedObject var deck: L01Deck
@@ -195,7 +211,7 @@ private struct L01DeckLevel: View {
         if depth < deck.cards.count {
             let card = deck.cards[depth]
             CheinSheetHost(kind: card.pop ? .medium : .tall, onClose: { if depth == deck.cards.count - 1 { deck.cards.removeLast() } }) {
-                ScrollView {
+                L01SheetScroll(fits: card.pop) {
                     card.body
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinHit.minimum + CheinSpace.side)

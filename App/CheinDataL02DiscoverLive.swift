@@ -88,7 +88,8 @@ import L02Discover
 
     func l02SearchEntry() async -> CheinLoad<L02LiveSearchEntry> {
         guard let session else { return .failed(message: "notConfigured") }
-        let hot = GlobalSearchRecommendedKeywords.keywords(for: session.operationalMarket)
+        // QA-413: the words follow the player's storefront; a US player gets none and the section stays out.
+        let hot = GlobalSearchRecommendedKeywords.keywords(for: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket))
         let reader = session.searchMapReader
         guard reader.isConfigured else {
             return .loaded(L02LiveSearchEntry(hot: hot, categories: [], categoriesFailed: true))

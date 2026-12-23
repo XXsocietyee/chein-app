@@ -206,7 +206,8 @@ struct JourneyLandingPage: View {
 
     private var live: Bool {
         switch state {
-        case "normal", "claimed", "gift", "pending", "claim-fail", "closed":
+        // `directions` (CheinHost picture state only, host-states.txt): the normal invite with the 导航 menu open.
+        case "normal", "claimed", "gift", "pending", "claim-fail", "closed", "directions":
             return true
         default:
             return false
@@ -238,9 +239,15 @@ struct JourneyLandingPage: View {
                         }
                     ],
                     cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                    placement: .bottomEdge,
                     onClose: { directions = false }
                 )
             }
+        }
+        .onAppear {
+            // A player never gets this state: a hosted journey-landing opens as missing-param (L05Entry), and states
+            // come only from the CheinHost / DEBUG preview launch arguments.
+            if state == "directions" { directions = true }
         }
         .l05Toast($toast)
     }

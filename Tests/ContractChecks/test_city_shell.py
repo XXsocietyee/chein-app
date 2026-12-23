@@ -125,10 +125,11 @@ class CityShell(unittest.TestCase):
         # the game hides its panel inside the app, so 'open' alone would hide the channel button for nothing
         self.assertIn('html.embedded .side,', game)
         self.assertIn('s.offsetHeight>0', helper)
-        # the game's sheets: the app's round button goes while one is open (QA-348)
-        self.assertIn("querySelector('.shw.on,.pvpop.on,.sheetw')", helper)
+        # the game's sheets and its chapter covers: the app's round button goes while one is open (QA-348, QA-418)
+        self.assertIn("querySelector('.shw.on,.pvpop.on,.sheetw,.gate.on')", helper)
         for word in ["h('div', {class: 'shw'})", "w.classList.add('on')", "{class: 'pvpop', role: 'dialog'", "wrap.classList.add('on')",
-                     "wrap.classList.remove('on')", "w.classList.remove('on'); w.classList.add('out')", "h('div', {class: 'sheetw'})"]:
+                     "wrap.classList.remove('on')", "w.classList.remove('on'); w.classList.add('out')", "h('div', {class: 'sheetw'})",
+                     "h('section', {class: 'gate gate--' + cls})", "el.classList.add('on')", ".gate.on{opacity:1}"]:
             self.assertIn(word, game)
         self.assertRegex(game, r'\.sidebtn\{display:none;position:fixed;right:12px;bottom:calc\(96px \+ env\(safe-area-inset-bottom,0px\)\);width:46px;height:46px')
         for word in ['.click(', 'innerHTML', 'style.', '.remove(', 'classList.add', 'classList.toggle', 'appendChild']:

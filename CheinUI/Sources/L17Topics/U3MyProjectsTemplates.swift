@@ -588,6 +588,7 @@ struct U3MyProjectsTemplatesAppealForm: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .background(CheinColor.raised, in: Capsule())
                 Button {
+                    guard !sending else { return }
                     sending = true
                     Task {
                         try? await Task.sleep(for: .milliseconds(900))
@@ -603,7 +604,9 @@ struct U3MyProjectsTemplatesAppealForm: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(CheinDockButtonStyle(.primary))
-                .disabled(trimmed.isEmpty || sending)
+                // Working: the spinner stays at full strength and takes no taps (the action returns early while sending).
+                .disabled(trimmed.isEmpty)
+                .allowsHitTesting(!sending)
             }
             .padding(CheinSpace.side)
         }

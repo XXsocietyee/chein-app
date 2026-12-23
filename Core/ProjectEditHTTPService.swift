@@ -38,6 +38,8 @@ public struct ProjectEditCredentials: Equatable {
     public var supportsRequestReadback: Bool { allows(ProjectEditRequestContract.readPath) }
     public var supportsPostProcessingResume: Bool { allows(ProjectEditRequestContract.resumePostProcessingPath) }
     public var supportsRequestRetry: Bool { allows(ProjectEditRequestContract.submitPath) }
+    /// ui2 1222: production has no request envelope; a v2 create with `requestId` is replayed on the original route.
+    public var supportsOriginalRequestReplay: Bool { !supportsRequestRetry && allows(ProjectEditStoryContract.createPath) }
     /// C-F17 MP-first (owner 2026-11-25): `submit` sends the original topic route when the edit-request
     /// envelope is not granted (China production). A granted original writer is therefore submit authority
     /// too; `submit` still re-checks the exact path selected for each payload.
@@ -173,6 +175,8 @@ public struct ProjectEditCredentials: Equatable {
             try check(credentials)
             guard try store.pending(session: session, identity: operation.identity) == operation else { return .unknown }
             dispatched.dispatchStarted = true
+            // ui2 1222: the time first, then the record; a failed write of either sends nothing.
+            try store.markDispatched(operation.operationID, session: session)
             try store.savePending(dispatched, session: session)
         } catch { return .notSent }
         do {
@@ -186,7 +190,11 @@ public struct ProjectEditCredentials: Equatable {
             try check(credentials)
             guard let saved = try store.pending(session: session, identity: dispatched.identity),
                   ProjectEditLocalStore.exactPending(saved, dispatched) else { return .unknown }
-            if dispatched.serverRequest == nil { return Self.decodeAcknowledgment(data, status: status, operation: dispatched) }
+            if dispatched.serverRequest == nil {
+                let outcome = Self.decodeAcknowledgment(data, status: status, operation: dispatched)
+                if outcome == .rejected { rejections[operation.operationID] = Self.rejectionText(data) }
+                return outcome
+            }
             return Self.decodeRequestReceipt(data, status: status, operation: dispatched)
         } catch { return .unknown }
     }
@@ -257,6 +265,38 @@ public struct ProjectEditCredentials: Equatable {
             _ = try exactRequest(operation, session: session)
             return Self.decodeRequestReceipt(data, status: status, operation: operation)
         } catch { return .unknown }
+    }
+    /// The exact stored v2 create body again, only when it carries its own `requestId` and is still this owner's
+    /// durable, already dispatched, unanswered record. Any doubt answers `.unknown` (the lock stays).
+    public func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
+        guard supportsOriginalRequestReplay, let store, let approval, operation.identity.topicID == nil,
+              operation.payload["requestId"]?.text != nil, operation.dispatchStarted == true, operation.completedTopicID == nil,
+              operation.ownerKey == session.ownerKey, operation.payload["scope"] == .string(owner.rawValue),
+              (try? ProjectEditStoryContract.path(payload: operation.payload, baseline: operation.baseline)) == ProjectEditStoryContract.createPath,
+              approval.allows(configuration: configuration, namespace: session.storageNamespace, accountID: session.accountID, path: ProjectEditStoryContract.createPath),
+              let credentials = currentCredentials(), credentials.session == session else { return .unknown }
+        do {
+            try check(credentials)
+            guard let saved = try store.pending(session: session, identity: operation.identity),
+                  ProjectEditLocalStore.exactPending(saved, operation) else { return .unknown }
+            let request = try OperationAdapterHTTP.json(configuration: configuration, path: ProjectEditStoryContract.createPath,
+                                                        body: ProjectEditRequestContract.payloadBytes(operation.payload), token: credentials.token)
+            let (data, status) = try await transport.send(request)
+            try check(credentials)
+            guard let current = try store.pending(session: session, identity: operation.identity),
+                  ProjectEditLocalStore.exactPending(current, operation) else { return .unknown }
+            let outcome = Self.decodeAcknowledgment(data, status: status, operation: operation)
+            if outcome == .rejected { rejections[operation.operationID] = Self.rejectionText(data) }
+            return outcome
+        } catch { return .unknown }
+    }
+    /// ui2 1222: the refused write's own `msg`, kept per operation for the page (never a decision input).
+    private var rejections: [UUID: String] = [:]
+    public func rejectionMessage(operationID: UUID) -> String? { rejections[operationID] }
+    static func rejectionText(_ data: Data) -> String? {
+        guard let envelope = try? OperationAdapterHTTP.envelope(data),
+              let text = envelope["msg"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return String(text.prefix(300))
     }
     public var supportsPublishCheck: Bool { allows(TopicPublicationPath.check) }
     public var supportsPublicationStatus: Bool { allows(TopicPublicationPath.status) }
