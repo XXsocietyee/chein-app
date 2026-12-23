@@ -24,7 +24,6 @@ public struct StoryBackFace {
 /// 画出来的返回钮，42 见方。`bare`：圆点选择题的颜色铺满整屏时，网页去掉底，只留箭头。
 public struct StoryBackMark: View {
     private let face: StoryBackFace, ink: Color, bare: Bool
-    @Environment(\.accessibilityReduceTransparency) private var solid
     public init(face: StoryBackFace, ink: Color, bare: Bool = false) { self.face = face; self.ink = ink; self.bare = bare }
 
     public var body: some View {
@@ -33,13 +32,20 @@ public struct StoryBackMark: View {
             .foregroundStyle(ink)
             .frame(width: StoryBackFace.size, height: StoryBackFace.size)
             .background {
-                if !bare {
-                    ZStack {
-                        if solid { face.shape.fill(Color(Skin.of(face.look, face.palette).ground)) } else { face.shape.fill(.ultraThinMaterial) }
-                        face.shape.fill(face.fill)
-                    }
-                }
+                if !bare { StoryFaceGround(shape: face.shape, fill: face.fill, solid: Color(Skin.of(face.look, face.palette).ground)) }
             }
+    }
+}
+
+/// 顶上那几个圆的底：糊住后面，再盖一层主题的色。「降低透明度」时先垫实底。
+struct StoryFaceGround: View {
+    let shape: AnyShape, fill: Color, solid: Color
+    @Environment(\.accessibilityReduceTransparency) private var isSolid
+    var body: some View {
+        ZStack {
+            if isSolid { shape.fill(solid) } else { shape.fill(.ultraThinMaterial) }
+            shape.fill(fill)
+        }
     }
 }
 

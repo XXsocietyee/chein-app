@@ -27,6 +27,8 @@ import SRStory
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra
     /// 离这一站还有几米，宠物陪着走用。没有定位给 nil。
     func metersLeft(_ stop: Int) -> Int?
+    /// 这一站在手机正前方的哪边：度，顺时针。只在已经有定位、有朝向时给；没有给 nil，不为它多要权限。
+    func bearing(_ stop: Int) -> Double?
 }
 
 public extension StoryRunSource {
@@ -34,6 +36,7 @@ public extension StoryRunSource {
     func sideQuestion(_ side: SideQuestion) -> QZQuestion? { nil }
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra { StoryStopExtra() }
     func metersLeft(_ stop: Int) -> Int? { nil }
+    func bearing(_ stop: Int) -> Double? { nil }
 }
 
 public struct StoryRunQuestion {
@@ -81,8 +84,10 @@ public struct StoryRunActions {
     public var leave: () -> Void, menu: () -> Void, map: (Int) -> Void, notice: (CheinCopy) -> Void
     /// 结局后「再走一次」、纪念卡存下来。不给就没有那个按钮。
     public var again: (() -> Void)?, record: (() -> Void)?
+    /// 打开背包那张卡（和游玩菜单里的背包同一张）。不给，顶栏上就没有背包按钮。
+    public var bag: (() -> Void)?
     public init(leave: @escaping () -> Void, menu: @escaping () -> Void = {}, map: @escaping (Int) -> Void = { _ in }, notice: @escaping (CheinCopy) -> Void = { _ in },
-                again: (() -> Void)? = nil, record: (() -> Void)? = nil) {
-        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.again = again; self.record = record
+                again: (() -> Void)? = nil, record: (() -> Void)? = nil, bag: (() -> Void)? = nil) {
+        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.again = again; self.record = record; self.bag = bag
     }
 }
