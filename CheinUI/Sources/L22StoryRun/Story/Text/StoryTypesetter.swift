@@ -1,3 +1,4 @@
+import CoreText
 import SRCore
 import SRStory
 import SwiftUI
@@ -20,8 +21,16 @@ struct StoryTypeStyle: Hashable {
     var slots = 0, slotWidth: CGFloat = 0
 
     var font: StoryFont {
-        if let fontName, let font = StoryFont(name: fontName, size: size) { return font }
+        if let fontName, let font = StoryFont(name: fontName, size: size) { return Self.squeezed(font) }
         return .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+    }
+
+    /// 挨着的标点挤紧（字体自带的 `chws`）：网页里楷体的「，《」「。）」就是这样，浏览器默认开着，系统排版要自己开。
+    private static func squeezed(_ font: StoryFont) -> StoryFont {
+        let feature: [String: Any] = [kCTFontOpenTypeFeatureTag as String: "chws", kCTFontOpenTypeFeatureValue as String: 1]
+        let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: [feature]])
+        let made: StoryFont? = StoryFont(descriptor: descriptor, size: font.pointSize)
+        return made ?? font
     }
 }
 

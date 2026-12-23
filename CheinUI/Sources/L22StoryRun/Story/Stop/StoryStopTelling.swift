@@ -89,7 +89,7 @@ public struct StoryStopTelling: View {
     private var live: Bool { pacer.telling == stopID }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: StoryTextMetrics(look: skin.look, pal: skin.pal).gap) {
             ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                 StoryTextView(text: line, revealed: false)
                     .environment(\.storyTextPace, i < turn ? .reading : .hold)

@@ -70,6 +70,13 @@ public enum StoryTextFlow {
         let seen = min(top + height, viewport) - max(top, 0)
         return seen > 0 && seen >= 0.4 * min(height, viewport)
     }
+
+    /// 同上，按画出来的位置算：星尘在下面时往下挪、缩小一点，所以晚一点才开始。
+    public static func appears(look: Look, top: Double, height: Double, viewport: Double) -> Bool {
+        guard look == .stardust else { return appears(top: top, height: height, viewport: viewport) }
+        let d = depth(top: top, height: height, viewport: viewport)
+        return appears(top: top + height * (1 - d.scale) / 2 + d.shift, height: height * d.scale, viewport: viewport)
+    }
 }
 
 /// 排好的一行：第几个字到第几个字，每个字的左右边（`edges` 比字数多一个）。

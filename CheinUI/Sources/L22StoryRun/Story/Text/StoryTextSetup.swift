@@ -50,10 +50,10 @@ public final class StoryRevealLedger {
     public static let shared = StoryRevealLedger()
     @ObservationIgnored var images = StoryImageMemory()
     @ObservationIgnored var texts = StoryTextMemory()
-    /// 每加一次，正在写的全部立刻写完。
+    /// 每加一次，正在手写的全部立刻写完。
     private(set) var rush = 0
 
-    /// 正在显现的字全部马上出来。
+    /// 纸本正在写的字全部马上写完。另外三套照网页：点一下不催，本来就不到两秒。
     public func finishAll() {
         texts.liftPen()
         rush += 1
@@ -61,7 +61,7 @@ public final class StoryRevealLedger {
 }
 
 public extension View {
-    /// 放在整页上：字还在显现时，点哪里都全部出来。不挡原来的点按和滑动。
+    /// 放在整页上：纸本还在写时，点哪里都全部写完；滑动不算点。不挡原来的点按和滑动。
     func storyTapFinishesText() -> some View {
         simultaneousGesture(TapGesture().onEnded { StoryRevealLedger.shared.finishAll() })
     }

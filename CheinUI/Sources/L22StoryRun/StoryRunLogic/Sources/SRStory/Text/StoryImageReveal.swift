@@ -15,7 +15,7 @@ public enum StoryRevealEdge: String, CaseIterable, Sendable {
     }
 }
 
-/// 一张图在滚动里的样子。只由滚动位置算，不追、不缓动。
+/// 一张图在滚动里的样子。图的位置直接跟着页面；揭开的边慢一点点追上来，见 `StoryImageReveal.follow`。
 /// 长度单位随意，只要三个数是同一种；`top` 是图的上沿离滚动区上沿的距离。
 public struct StoryImageSight: Equatable, Sendable {
     public var top: Double, height: Double, viewport: Double
@@ -43,6 +43,8 @@ public enum StoryImageReveal {
     /// 图比框高这么多倍，上下各多出 16%，走动时露不出边。
     public static let pictureScale = 1.32
     static let driftShare = 0.11
+    /// 框一律 4:3，不管原图多长多宽，多出来的裁掉；四角 18。
+    public static let frame = 4.0 / 3.0, corner = 18.0
     /// 图的下沿渐隐从 72% 处开始（从上往下量）。
     public static let bottomFade = 0.72
     public static let slats = 9
@@ -52,6 +54,13 @@ public enum StoryImageReveal {
 
     /// 版式用的长宽比：没给或给错时按原型的 4:3。
     public static func aspect(_ raw: Double) -> Double { raw.isFinite && raw > 0.1 && raw < 10 ? raw : 4.0 / 3.0 }
+
+    /// 揭开的边追手：网页每帧走剩下的五分之一，差 0.008 就算到。`t` 秒后走了多少。
+    public static func follow(_ t: Double) -> Double {
+        guard t > 0 else { return 0 }
+        let gone = 1 - pow(0.8, t * 60)
+        return gone > 0.992 ? 1 : gone
+    }
 
     /// 渐显：`solid` 以下全实，`clear` 以上全空，中间渐变。可以小于 0 或大于 1。
     public static func soft(_ p: Double) -> (solid: Double, clear: Double) {
@@ -120,7 +129,7 @@ public struct StoryImageMemory: Equatable, Sendable {
     }
 }
 
-/// 图还盖着时，提示「往下滑」的那个箭头：出现时示范一次，五秒没动再来一次。
+/// 图还盖着时的箭头。网页没有，界面已经不画；只剩旧测试还用着。
 public enum StoryRevealHint {
     public static let dip = 0.45, dips = 2, rest = 5.0
     /// 揭开到这里就完全看不见了。
