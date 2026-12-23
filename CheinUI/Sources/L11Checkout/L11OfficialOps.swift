@@ -985,7 +985,7 @@ struct OfficialOrganizerView: View {
     }
 }
 
-/// The destructive capsule (`btn danger`): our red fill, white label, system press.
+/// The destructive capsule (`btn danger`), the kit's look: red at 16 % under a red label, system press.
 private struct L11OpsDanger: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
@@ -999,9 +999,9 @@ private struct L11OpsDanger: View {
         } label: {
             Text(title.text(lang))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
+                .foregroundStyle(CheinPaper.danger)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinPaper.danger, in: Capsule())
+                .background(CheinPaper.danger.opacity(0.16), in: Capsule())
         }
         .buttonStyle(CheinPressStyle(.pill))
         .cheinHaptic(.warning, trigger: taps)

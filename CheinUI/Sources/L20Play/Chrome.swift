@@ -443,9 +443,9 @@ struct DangerButton: View {
         } label: {
             Text(L20Copy.s(zh).text(lang))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.destructive)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.destructive, in: Capsule())
+                .background(CheinColor.destructive.opacity(0.16), in: Capsule())
         }
         .buttonStyle(PlayPressStyle())
         .cheinHaptic(.light, trigger: taps)

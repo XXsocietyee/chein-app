@@ -355,7 +355,7 @@ struct L10TeamLeaveBar: View {
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinPaper.danger)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.swipeDelete.opacity(0.16), in: Capsule())
+                            .background(CheinPaper.danger.opacity(0.16), in: Capsule())
                     }
                     .buttonStyle(L10Press())
                 }

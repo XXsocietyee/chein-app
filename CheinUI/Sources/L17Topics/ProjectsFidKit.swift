@@ -481,7 +481,7 @@ struct L17ProjSwipe: ViewModifier {
     private var tray: some View {
         ZStack(alignment: .trailing) {
             CheinRadius.continuous(square ? 0 : CheinRadius.card)
-                .fill(CheinColor.destructive)
+                .fill(CheinColor.swipeDelete)
             Button(action: commit) {
                 VStack(spacing: L17Metric.tight) {
                     L17Icon(name: "trash", color: CheinColor.textPrimary)

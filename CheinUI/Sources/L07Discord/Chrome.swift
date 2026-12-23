@@ -576,12 +576,12 @@ struct DiscordDangerButton: View {
         } label: {
             Text(title.text(lang))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.destructive)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .padding(.horizontal, CheinSpace.side)
-                .background(CheinColor.destructive, in: Capsule())
+                .background(CheinColor.destructive.opacity(0.16), in: Capsule())
         }
         .buttonStyle(DiscordPress())
         .cheinHaptic(.warning, trigger: taps)

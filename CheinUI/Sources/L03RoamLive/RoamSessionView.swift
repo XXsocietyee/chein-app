@@ -1471,7 +1471,8 @@ struct RoamSessionPage: View {
             } label: {
                 Text(L03Text.call.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryFill)
+                    // The 110 button stays the strongest thing on the page: the solid red, a black label (8:1).
+                    .foregroundStyle(CheinColor.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)

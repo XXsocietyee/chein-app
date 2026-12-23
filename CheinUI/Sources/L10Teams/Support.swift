@@ -841,17 +841,17 @@ struct L10DangerButton: View {
             ZStack {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
+                    .foregroundStyle(CheinColor.destructive)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(busy ? 0 : 1)
                 if busy {
                     ProgressView()
-                        .tint(CheinPaper.ink)
+                        .tint(CheinColor.destructive)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.destructive, in: Capsule())
+            .background(CheinColor.destructive.opacity(0.16), in: Capsule())
         }
         .buttonStyle(L10Press())
         .allowsHitTesting(!busy)
