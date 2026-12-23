@@ -13,9 +13,7 @@ public struct QZQuestionHost {
     public var lockBack: (Bool) -> Void
     /// 故事里的字先藏哪些：它们正在外壳里变成题，或者正收回去。
     public var hideStory: (QZStoryVeil) -> Void
-    /// 点了「继续」：故事在底下先换成做完的样子，记号才量得到。
-    public var kept: (QZPayload) -> Void
-    /// 接着问：做完的那颗记号在屏幕哪里。故事先停稳再答；没有就原地淡出。
+    /// 点了「继续」才问：做完的那颗记号在屏幕哪里。故事先停稳再答；没有就原地淡出。
     public var slot: () async -> CGRect?
     /// 按了返回，字都收回去了。
     public var returned: () -> Void
@@ -27,11 +25,11 @@ public struct QZQuestionHost {
 
     public init(submit: @escaping (QZSession.Request) async -> QZSubmitResult, hint: @escaping () async -> String? = { nil },
                 feel: @escaping (FeelCue) -> Void = { _ in }, lockBack: @escaping (Bool) -> Void = { _ in },
-                hideStory: @escaping (QZStoryVeil) -> Void = { _ in }, kept: @escaping (QZPayload) -> Void = { _ in }, slot: @escaping () async -> CGRect? = { nil }, returned: @escaping () -> Void = {},
+                hideStory: @escaping (QZStoryVeil) -> Void = { _ in }, slot: @escaping () async -> CGRect? = { nil }, returned: @escaping () -> Void = {},
                 finished: @escaping (QZFinished) -> Void = { _ in },
                 barColors: @escaping (QZBarColors?) -> Void = { _ in }, failed: @escaping () -> Void = {}) {
         self.submit = submit; self.hint = hint; self.feel = feel; self.lockBack = lockBack
-        self.hideStory = hideStory; self.kept = kept; self.slot = slot; self.returned = returned; self.finished = finished
+        self.hideStory = hideStory; self.slot = slot; self.returned = returned; self.finished = finished
         self.barColors = barColors; self.failed = failed
     }
 }
