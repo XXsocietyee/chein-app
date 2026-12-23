@@ -38,6 +38,8 @@ struct ClubEventPage: View {
     @State private var undoAsked = false
     @State private var giveAwayAsked = false
     @State private var calendar: L08CalendarDraft?
+    /// An accepted 我去 / 不去 / pay: the success haptic.
+    @State private var replyTicks = 0
     /// What the server last said about 我去 (nil: what the page loaded). Nothing changes before its answer.
     @State private var rsvp: ClubArrivalRSVP?
     @State private var paid = false
@@ -55,6 +57,7 @@ struct ClubEventPage: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.ignoresSafeArea())
+            .cheinHaptic(.success, trigger: replyTicks)
             .navigationTitle("")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -197,7 +200,9 @@ struct ClubEventPage: View {
         case .live:
             switch shown {
             case "signed-out":
-                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Log in to see this event"))
+                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Log in to see this event"),
+                            primary: CheinCopy(zh: "登录", en: "Log in"),
+                            onPrimary: { navigate("login", state: "normal", params: ["back": "club-event"]) })
             case "gone", "empty":
                 L08StateBox(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "Event not found"))
             case "error":
@@ -357,6 +362,7 @@ struct ClubEventPage: View {
             done.apply(answer)
             rsvp = done
             if case .accepted = answer {
+                replyTicks += 1
                 if kind == .pay { paid = true }
                 if kind == .undo { paid = false }
             }
@@ -514,6 +520,8 @@ struct ClubCalendarPage: View {
     @State private var picks: Set<String> = []
     @State private var pendingAdd: [ClubDatesItem] = []
     @State private var preview: URL?
+    /// 添加 N 场 handed a calendar file to the system: the success haptic.
+    @State private var addTicks = 0
     /// `POST /api/club/calendar/sessions` by month when the app registers `ClubDatesSessionsData`; empty: club-events.
     @State private var sessionMonths: [String: [ClubDatesItem]] = [:]
     @State private var monthOrder: [String] = []
@@ -566,6 +574,7 @@ struct ClubCalendarPage: View {
     var body: some View {
         page
             .background(CheinPaper.ground.ignoresSafeArea())
+            .cheinHaptic(.success, trigger: addTicks)
             .navigationTitle(CheinCopy(zh: "俱乐部日历", en: "Club calendar").text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -731,10 +740,16 @@ struct ClubCalendarPage: View {
     }
 
     private func exportICS(_ events: [L08MeetEvent]) {
-        guard let url = writeICS(events) else {
+        // 时间待定 only when no chosen session has a start; a file that could not be written says so.
+        guard events.contains(where: { $0.start != nil }) else {
             session.say(CheinCopy(zh: "时间待定", en: "Time to be announced"))
             return
         }
+        guard let url = writeICS(events) else {
+            session.say(CheinCopy(zh: "添加失败", en: "Couldn't add"))
+            return
+        }
+        addTicks += 1
         preview = url
     }
 

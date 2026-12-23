@@ -767,6 +767,8 @@ struct ClubGroupCodePage: View {
         fading = false
         switch result {
         case .issued(let ticket):
+            // The first code of this page (not each 30 s refresh): the success haptic.
+            if liveTicket == nil { saves += 1 }
             liveTicket = ticket
             code = ticket.code
             left = ticket.seconds
@@ -1520,7 +1522,7 @@ struct ClubNotifyPage: View {
         pop = L08Dialog(
             title: CheinCopy(zh: "放弃未发送的通知？", en: "Leave this unsent notice?"),
             message: CheinCopy(zh: "已填写的标题和正文不会保留。", en: "The title and body you wrote won't be kept."),
-            confirmTitle: CheinCopy(zh: "放弃", en: "Give up"),
+            confirmTitle: CheinCopy(zh: "放弃", en: "Discard"),
             cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
             destructive: true,
             onConfirm: { session.back() }
