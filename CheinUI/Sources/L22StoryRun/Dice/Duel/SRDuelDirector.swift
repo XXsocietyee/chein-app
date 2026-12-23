@@ -392,6 +392,7 @@ import SwiftUI
 
     private func addBonuses(_ receipt: DGReceipt) {
         landedAt = clock.now
+        if receipt.critical { buzz(.crit) }   // 二十这一下，停稳就知道
         leaning = 0
         speak(nil)
         heatGoal = 1
