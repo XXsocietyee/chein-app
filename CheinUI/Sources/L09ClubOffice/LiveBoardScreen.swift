@@ -198,17 +198,6 @@ struct LiveBoardScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 29)
-        if board.ended {
-            Label {
-                Text(CheinCopy(zh: "本场已结束，位置不再显示", en: "Session ended — positions hidden").text(lang))
-            } icon: {
-                Image(systemName: "lock")
-            }
-            .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textTertiary)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 24)
-        }
     }
 
     private func statusText(_ board: L09LiveBoard) -> String {
@@ -228,7 +217,13 @@ struct LiveBoardScreen: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
-            if let title = board.title {
+            if let title = board.title, live != nil {
+                // Live: the board names no theme id, so the title is not a link.
+                Text(title)
+                    .font(.chein(.subhead, weight: .medium))
+                    .lineLimit(1)
+                    .foregroundStyle(CheinColor.textSecondary)
+            } else if let title = board.title {
                 // `.tsb-topic` → the topic page.
                 Button { office.open("club-topic-detail") } label: {
                     HStack(spacing: 3) {

@@ -58,7 +58,7 @@ enum L09LiveBoardMap {
             }
             return L09BoardTeam(
                 id: id,
-                name: text(team, ["name", "teamName"]) ?? "#\(id)",
+                name: text(team, ["name", "teamName"]) ?? "#\(index + 1)", // the team's place, never the server id
                 state: state,
                 done: max(0, done),
                 total: total,
