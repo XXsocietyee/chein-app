@@ -190,10 +190,12 @@ public struct QZChoiceBambooFrame: Equatable, Sendable {
         var u = [Double](repeating: 0, count: Self.count)
         guard n > 0, n <= 6 else { return u.map { Float($0) } }
         func y(_ v: Double) -> Double { (v - map.origin) * d }
+        // 等结果时别的层再往它身上压一点、松一点
+        let held = stack.chosen ?? 0, dip = stack.chosen == nil ? 0 : pulse * stack.slats[held].height * 0.035
         let jaws = stack.jaws, size = layout.slats[0].lines.first?.font.size ?? 20, isIntro = stage == .intro
         u[0] = Double(map.inkWidth); u[1] = Double(map.inkHeight)
-        u[2] = 12 * d; u[3] = y(stack.top); u[4] = (map.width - 24) * d; u[5] = (stack.bottom - stack.top) * d
-        u[6] = y(jaws.upper); u[7] = y(jaws.lower)
+        u[2] = 12 * d; u[3] = y(stack.top + dip); u[4] = (map.width - 24) * d; u[5] = (stack.bottom - stack.top - dip * 2) * d
+        u[6] = y(jaws.upper + dip); u[7] = y(jaws.lower - dip)
         u[8] = reduced ? 0 : time; u[9] = shown; u[10] = light ? 1 : 0; u[11] = min(1, max(0, (size - 12) / 24))
         u[12] = spread; u[13] = isIntro ? 0 : stack.progress + press; u[14] = stack.glow
         u[15] = stack.textScale; u[16] = (layout.centered ? map.width / 2 : 44) * d; u[17] = burst
@@ -202,13 +204,13 @@ public struct QZChoiceBambooFrame: Equatable, Sendable {
         let standing = stack.standing
         for (i, s) in stack.slats.enumerated() {
             let a = 24 + i * 4, b = 56 + i * 4
-            u[a] = y(s.top); u[a + 1] = y(s.top + s.height); u[a + 2] = y(s.home); u[a + 3] = s.extent * d
+            u[a] = y(s.top + (i <= held ? dip : -dip)); u[a + 1] = y(s.top + s.height + (i < held ? dip : -dip)); u[a + 2] = y(s.home); u[a + 3] = s.extent * d
             u[b] = min(1, s.squash); u[b + 1] = s.fail; u[b + 2] = s.win
-            u[b + 3] = standing == i ? stack.progress * (look == .stardust ? 1 + pulse : 1) : 0
+            u[b + 3] = standing == i ? stack.progress * (1 + pulse) : 0
         }
         // 两头各一层废的
         let first = stack.slats[0], last = stack.slats[n - 1], end = last.top + last.height
-        for (k, edge) in [(first.top - cap, first.top), (end, end + cap)].enumerated() {
+        for (k, edge) in [(first.top - cap + dip, first.top + dip), (end - dip, end + cap - dip)].enumerated() {
             let a = 24 + (n + k) * 4
             u[a] = y(edge.0); u[a + 1] = y(edge.1); u[a + 3] = cap * d
             u[a + 32] = 2

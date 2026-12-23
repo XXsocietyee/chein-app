@@ -24,6 +24,8 @@ final class QZChoiceBambooModel {
     }
 
     private(set) var bench: Bench?
+    /// 和 `bench` 里那份一样，单拿出来：它不是每一帧都变，外层的画面只看它。
+    private(set) var map: QZChoiceBambooMap?
     private(set) var voices: [QZChoiceBambooVoiceItem] = []
     private(set) var isUnsent = false
     /// 停着没动：画慢一点，省电。
@@ -73,6 +75,7 @@ final class QZChoiceBambooModel {
         var frame = QZChoiceBambooFrame(stack: stack)
         if !isFresh { frame.touched() }
         bench = Bench(stack: stack, frame: frame, layout: layout, art: art, reduced: context.reduced)
+        self.map = map
         made = key; last = nil; askedAt = nil
         refresh()
         // 打开时已经做完了：没有收尾可演
@@ -149,7 +152,7 @@ final class QZChoiceBambooModel {
 
     /// 旁白里直接选这一句，走和手一样的路。
     func choose(_ index: Int) {
-        guard canTouch else { return }
+        guard canTouch, let slats = bench?.stack.slats, slats.indices.contains(index), !slats[index].isBroken else { return }
         announceTouch()
         isQuiet = false
         bench?.frame.touched()
@@ -171,7 +174,7 @@ final class QZChoiceBambooModel {
         // 交上去了外壳却没接：别一直等下去
         if let askedAt, phase.canTouch, next.stack.time - askedAt > 0.6 { letGo() }
         // 城市的灯一直在微微地闪
-        let quiet = !isMoving && fingers.isEmpty && next.frame.drops.isEmpty && next.frame.shown >= 1 && (next.stack.look != .cyber || next.reduced)
+        let quiet = !isMoving && fingers.isEmpty && next.frame.drops.isEmpty && next.frame.shown >= 1 && (next.art.look != .cyber || next.reduced)
         if quiet != isQuiet { isQuiet = quiet }
         let still = bench?.stack.stage == .done
         if still != isStill { isStill = still }
@@ -181,12 +184,12 @@ final class QZChoiceBambooModel {
 
     /// 把这一叠攒下的事报出去。
     private func drain() {
-        guard let cues = bench?.stack.takeCues(), !cues.isEmpty, let stack = bench?.stack, let layout = bench?.layout, let map = bench?.art.map else { return }
-        let middle = map.width / 2
+        guard let cues = bench?.stack.takeCues(), !cues.isEmpty, let stack = bench?.stack, let layout = bench?.layout, let art = bench?.art else { return }
+        let middle = art.map.width / 2
         for cue in cues {
             switch cue {
             case .notch:
-                send(.feel(stack.look == .survival ? .snap : .tick))
+                send(.feel(art.look == .survival ? .snap : .tick))
                 bench?.frame.ripple(x: middle, y: stack.jaws.upper, strength: 0.8)
             case .landed:
                 send(.feel(.drop))

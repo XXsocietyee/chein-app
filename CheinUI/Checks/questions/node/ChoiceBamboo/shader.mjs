@@ -60,7 +60,7 @@ await Promise.all(Object.keys(CALL).filter(l => !arg('--look') || l === arg('--l
     if (act) await page.evaluate(act);
     const r = await page.evaluate(a => { SPY.on = false; JN.adv(Math.max(0, a.seconds - .0165)); SPY.on = true; SPY.n = 0; { const Q = JN.test.choice, G = Q.G(); if (!G.busy && !G.dead && !Object.keys(G.f).length) { Q.down('z', [195, G.it[0].t + 9]); Q.up('z'); } /* 静下来以后原型不再画，点一下让它再画一帧 */ } JN.adv(.0165); if (!SPY.n) return { error: '没抓到' }; return (0, eval)('(' + a.fn + ')')(a); }, { fn: compare.toString(), frag, seconds, shot: !!shots });
     if (r.shot) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${look}-${name}.png`), Buffer.from(r.shot.split(',')[1], 'base64')); }
-    const good = !r.error && r.mean < 0.6 && r.big < 0.004; if (!good) bad++; out.push(`${good ? 'ok  ' : 'FAIL'} ${look} ${name}：${r.error || `平均差 ${r.mean.toFixed(3)}/255，差超过 8 的像素 ${(r.big * 100).toFixed(3)}%`}`);
+    const good = !r.error && r.mean < 0.02 && r.big < 0.0005; if (!good) bad++; out.push(`${good ? 'ok  ' : 'FAIL'} ${look} ${name}：${r.error || `平均差 ${r.mean.toFixed(3)}/255，差超过 8 的像素 ${(r.big * 100).toFixed(3)}%`}`);
   };
   await check('进场展开', .45);
   await check('示范', 1.2);

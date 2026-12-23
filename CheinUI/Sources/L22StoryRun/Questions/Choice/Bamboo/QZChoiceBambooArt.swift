@@ -82,7 +82,7 @@ struct QZChoiceBambooArt {
         let w = map.imageWidth, h = map.imageHeight, n = QZChoiceBambooMap.grain, tables = QZOrderNoise.tables
         // 三个通道一样的不透明图：灰色在哪种屏幕的色彩空间里都不变，着色器读到的就是原来那个数
         var rgb = [UInt8](repeating: 0, count: w * h * 3)
-        rgb.withUnsafeMutableBufferPointer { out in
+        rgb.withUnsafeMutableBufferPointer { (out: inout UnsafeMutableBufferPointer<UInt8>) -> Void in
             func put(_ x: Int, _ y: Int, _ v: UInt8) {
                 let i = (y * w + x) * 3
                 out[i] = v; out[i + 1] = v; out[i + 2] = v

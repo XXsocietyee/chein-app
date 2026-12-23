@@ -47,7 +47,7 @@ private struct QZChoiceBambooBench: View {
     let model: QZChoiceBambooModel, context: QZContext
 
     var body: some View {
-        if let map = model.bench?.art.map {
+        if let map = model.map {
             ZStack(alignment: .topLeading) {
                 TimelineView(.animation(minimumInterval: model.isQuiet ? 0.1 : 1.0 / 60, paused: model.isStill)) { timeline in
                     QZChoiceBambooScene(model: model, context: context)
@@ -73,11 +73,9 @@ private struct QZChoiceBambooBench: View {
                 .accessibilityLabel(voice.label)
                 .accessibilityValue(voice.value)
                 .accessibilityAddTraits(traits(voice))
-                .accessibilityActions { if voice.canChoose { Button("选这句") { model.choose(voice.index) } } }
                 .accessibilityAction { model.choose(voice.index) }
                 .accessibilitySortPriority(Double(model.voices.count - voice.index))
                 .offset(x: 12, y: voice.top)
-                .allowsHitTesting(false)
         }
     }
 
@@ -165,7 +163,7 @@ public struct QZChoiceBambooKeepsake: View {
     }
 
     static func finished(_ question: QZQuestion, _ answer: QZPayload, _ context: QZContext) -> Finished? {
-        guard case let .choice(items) = question.body, (1...6).contains(items.count), let index = index(answer, items) else { return nil }
+        guard case let .choice(items) = question.body, (1...6).contains(items.count), let index = Self.index(answer, items) else { return nil }
         let layout = QZChoiceBambooFace.layout(items.map(\.text), context)
         let stack = QZChoiceBambooStack.finished(index, layout: layout, look: context.look)
         return Finished(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context))
