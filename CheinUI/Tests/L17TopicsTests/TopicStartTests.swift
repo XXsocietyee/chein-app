@@ -29,6 +29,25 @@ import Testing
         #expect(running?.title == L17StartCopy.starting)
     }
 
+    /// While a game starts the button shows its spinner at full strength: the kit dims a disabled dock button, so the
+    /// working face is kept from taps by hit testing, not by `.disabled`, and the start itself ignores a second call.
+    @Test func theStartingSpinnerIsNotDimmed() throws {
+        let here = URL(fileURLWithPath: #filePath)
+        let sources = here.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/L17Topics")
+        let text = try String(contentsOf: sources.appendingPathComponent("Topics.swift"), encoding: .utf8)
+        let id = try #require(text.range(of: ".accessibilityIdentifier(\"topic.cta.primary\")"))
+        let style = try #require(text.range(of: ".buttonStyle(CheinDockButtonStyle(.primary))", options: .backwards, range: text.startIndex..<id.lowerBound))
+        let modifiers = String(text[style.upperBound..<id.lowerBound])
+        #expect(modifiers.contains(".disabled(ctaOff)"))
+        #expect(modifiers.contains(".allowsHitTesting(startFace?.working != true)"))
+        #expect(!modifiers.contains("working == true"))
+        #expect(!modifiers.contains(".opacity("))
+        let route = try #require(text.range(of: "private func startRoute() {"))
+        let body = text[route.upperBound...].prefix(160)
+        #expect(body.contains("guard !startRunning, startSample != .running else { return }"))
+    }
+
     @Test func textsShowNoPriceAndNoOtherPlace() {
         let texts = [L17StartCopy.start, L17StartCopy.starting, L17StartCopy.getPass, L17StartCopy.included, L17StartCopy.failed, L17StartCopy.retry]
         for text in texts {
