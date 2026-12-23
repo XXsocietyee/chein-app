@@ -65,14 +65,14 @@ private struct SRPetArtCaps: View {
         GeometryReader { g in
             let camera = DGCamera(width: g.size.width, height: g.size.height), spot = DGGround(distance: 42, x: 0), size = 4.4
             TimelineView(.animation(minimumInterval: 1 / 30.0)) { line in
-                let t = line.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600), items = items(pet, spot, size, t)
+                let t = line.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600), all = items(pet, spot, size, t)
                 ZStack(alignment: .topLeading) {
-                    SRPetArtLayer(store: store, camera: camera, items: items, time: t, pet: spot.distance, half: .behind)
+                    SRPetArtLayer(store: store, camera: camera, items: all, time: t, pet: spot.distance, half: .behind)
                     if let image = stills[pet] {
                         let foot = camera.project(spot), h = size * foot.scale * SRPetPlace.cellHeight, w = h * SRPetPlace.cellAspect
                         Image(decorative: image, scale: 1).resizable().frame(width: w, height: h).offset(x: foot.x - w / 2, y: foot.y - h * (1 - SRPetPlace.foot))
                     }
-                    SRPetArtLayer(store: store, camera: camera, items: items, time: t, pet: spot.distance, half: .inFront)
+                    SRPetArtLayer(store: store, camera: camera, items: all, time: t, pet: spot.distance, half: .inFront)
                 }
             }
         }
