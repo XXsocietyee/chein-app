@@ -338,8 +338,7 @@ struct StoryTextSampler: View {
     ]
 
     var body: some View {
-        let light = look == .paper
-        let ink = light ? Color.black : Color.white, ground = light ? Color.white : Color.black
+        let skin = StorySkin(look, pal)
         ScrollView {
             VStack(alignment: .leading, spacing: StoryTextMetrics(look: look, pal: pal).gap) {
                 ForEach(Self.lines, id: \.self) { StoryTextView(text: $0, revealed: revealed) }
@@ -347,9 +346,9 @@ struct StoryTextSampler: View {
             .padding(30)
             .padding(.vertical, 260)
         }
-        .background(ground)
+        .background(skin.ground)
         .storyTapFinishesText()
-        .environment(\.storySkin, StorySkin(look: look, pal: pal, ground: ground, ink: ink, inkSoft: ink.opacity(0.6), accent: .red, isLight: light))
+        .environment(\.storySkin, skin)
         .environment(\.storyStill, still)
         .environment(\.storyRevealScope, "\(look)-\(pal)")
     }

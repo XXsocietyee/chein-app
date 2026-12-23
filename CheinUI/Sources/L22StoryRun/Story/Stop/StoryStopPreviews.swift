@@ -45,23 +45,11 @@ private struct StoryStopGallery: View {
     }
 }
 
-private extension StorySkin {
-    static func sample(_ look: Look) -> StorySkin {
-        func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
-        switch look {
-        case .stardust: return StorySkin(look: look, pal: .standard, ground: c(5, 6, 15), ink: c(243, 239, 230), inkSoft: c(243, 239, 230).opacity(0.62), accent: c(255, 207, 122), isLight: false)
-        case .paper: return StorySkin(look: look, pal: .white, ground: c(246, 240, 226), ink: c(43, 36, 28), inkSoft: c(43, 36, 28).opacity(0.7), accent: c(192, 73, 47), isLight: true)
-        case .survival: return StorySkin(look: look, pal: .standard, ground: c(12, 19, 23), ink: c(230, 236, 231), inkSoft: c(230, 236, 231).opacity(0.7), accent: c(242, 166, 90), isLight: false)
-        case .cyber: return StorySkin(look: look, pal: .standard, ground: c(5, 5, 10), ink: c(232, 248, 255), inkSoft: c(232, 248, 255).opacity(0.65), accent: c(255, 225, 77), isLight: false)
-        }
-    }
-}
-
-#Preview("星尘 · 每种状态") { StoryStopGallery(skin: .sample(.stardust)) }
-#Preview("纸本 · 每种状态") { StoryStopGallery(skin: .sample(.paper)) }
-#Preview("末世 · 每种状态") { StoryStopGallery(skin: .sample(.survival)) }
-#Preview("城市 · 每种状态") { StoryStopGallery(skin: .sample(.cyber)) }
-#Preview("最大字号") { StoryStopGallery(skin: .sample(.stardust), full: false).environment(\.dynamicTypeSize, .accessibility5) }
+#Preview("星尘 · 每种状态") { StoryStopGallery(skin: StorySkin(.stardust)) }
+#Preview("纸本 · 每种状态") { StoryStopGallery(skin: StorySkin(.paper, .white)) }
+#Preview("末世 · 每种状态") { StoryStopGallery(skin: StorySkin(.survival)) }
+#Preview("城市 · 每种状态") { StoryStopGallery(skin: StorySkin(.cyber)) }
+#Preview("最大字号") { StoryStopGallery(skin: StorySkin(.stardust), full: false).environment(\.dynamicTypeSize, .accessibility5) }
 
 private struct StoryArrivalSample: View {
     @StateObject private var pacer = StoryArrivalPacer()

@@ -2,14 +2,8 @@ import SRCore
 import SRStory
 import SwiftUI
 
-// 只给预览用的配色和样例；产品里的颜色由 Skins/ 给。
-
 extension StorySkin {
-    static func echoPreview(_ look: Look) -> StorySkin {
-        let light = look == .paper
-        return StorySkin(look: look, pal: .standard, ground: Color(white: light ? 0.95 : 0.05), ink: Color(white: light ? 0.12 : 0.95),
-                         inkSoft: Color(white: 0.5), accent: look == .cyber ? .pink : .orange, isLight: light, handFont: "CYWenKai-Regular")
-    }
+    static func echoPreview(_ look: Look) -> StorySkin { StorySkin(look, look == .paper ? .white : .standard) }
 }
 
 #Preview("手写 · 四种材料") {

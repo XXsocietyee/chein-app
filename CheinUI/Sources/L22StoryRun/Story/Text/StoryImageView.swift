@@ -293,8 +293,7 @@ private struct StoryImageSampler: View {
     var still = false
 
     var body: some View {
-        let light = look == .paper
-        let ink = light ? Color.black : Color.white, ground = light ? Color.white : Color.black
+        let skin = StorySkin(look, look == .paper ? .white : .standard)
         ScrollView {
             VStack(spacing: StoryImageView.below) {
                 Color.clear.frame(height: 640)
@@ -307,8 +306,8 @@ private struct StoryImageSampler: View {
                 Color.clear.frame(height: 700)
             }
         }
-        .background(ground)
-        .environment(\.storySkin, StorySkin(look: look, pal: .standard, ground: ground, ink: ink, inkSoft: ink.opacity(0.6), accent: .red, isLight: light))
+        .background(skin.ground)
+        .environment(\.storySkin, skin)
         .environment(\.storyStill, still)
         .environment(\.storyRevealScope, "图-\(look)")
     }
