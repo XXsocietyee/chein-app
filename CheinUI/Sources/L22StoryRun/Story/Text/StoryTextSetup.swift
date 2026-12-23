@@ -1,3 +1,5 @@
+import SRCore
+import SRStory
 import SwiftUI
 
 // 约定的视图签名装不下的几样，走环境值：主机不给也能用。

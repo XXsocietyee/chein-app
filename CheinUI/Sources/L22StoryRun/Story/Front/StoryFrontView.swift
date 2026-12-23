@@ -1,5 +1,7 @@
 import CheinAssets
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 出发画面（showBrief）。没有的数据不画。返回按钮在顶栏，不在这里。
@@ -9,7 +11,7 @@ public struct StoryFrontView: View {
     private let facts: [StoryFact]
     private let canResume: Bool
     private let firstStop: StoryFirstStop?
-    private let pet: StoryPet
+    private let pet: Pet
     private let topInset: CGFloat
     private let onStart: () -> Void, onResume: () -> Void
     private let onGreet: (() -> Void)?
@@ -22,7 +24,7 @@ public struct StoryFrontView: View {
 
     /// `firstStop`、`onGreet` 不给就不画那一行、那个按钮。`topInset` 是安全区以下留给返回按钮的高。
     public init(title: String, subtitle: String, kicker: String, cover: URL?, facts: [StoryFact], canResume: Bool,
-                firstStop: StoryFirstStop? = nil, pet: StoryPet = .peng, topInset: CGFloat = 56,
+                firstStop: StoryFirstStop? = nil, pet: Pet = .peng, topInset: CGFloat = 56,
                 onGreet: (() -> Void)? = nil, onStart: @escaping () -> Void, onResume: @escaping () -> Void) {
         self.title = title; self.subtitle = subtitle; self.kicker = kicker; self.cover = cover
         self.facts = StoryFact.shown(facts); self.canResume = canResume

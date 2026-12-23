@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 extension Color {
@@ -9,7 +11,7 @@ extension Color {
 
 /// 右上角的生命、体力、幸运。变的那一个自己动一下，下面冒出变了多少；只剩一颗心时心一直跳、外框一直是红的。
 struct StoryVitalsView: View {
-    let vitals: StoryVitals
+    let vitals: RunStats
     let layout: StoryBarLayout
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
@@ -20,7 +22,7 @@ struct StoryVitalsView: View {
 
     var body: some View {
         HStack(spacing: layout.spacing) {
-            ForEach(StoryVital.allCases, id: \.self) { item($0) }
+            ForEach(StatKind.allCases, id: \.self) { item($0) }
         }
         .padding(.horizontal, layout.padding)
         .fixedSize()
@@ -41,7 +43,7 @@ struct StoryVitalsView: View {
         AccessibilityNotification.Announcement(StoryVitalsSpeech.changes(changes, english: lang == .en)).post()
     }
 
-    private func item(_ vital: StoryVital) -> some View {
+    private func item(_ vital: StatKind) -> some View {
         let shown = flash[vital]
         // 减弱动态：变的那个加粗，另外两个暗下去。
         let quiet = still && !flash.isEmpty && shown == nil
@@ -67,7 +69,7 @@ struct StoryVitalsView: View {
     }
 
     /// 数字下面一道细线：还剩几成。
-    private func gauge(_ vital: StoryVital) -> some View {
+    private func gauge(_ vital: StatKind) -> some View {
         Capsule()
             .fill(skin.ink.opacity(0.2))
             .overlay(alignment: .leading) {
@@ -82,8 +84,8 @@ struct StoryVitalsView: View {
     /// 落在顶栏下沿外面，不盖住数字，也不往灵动岛那边去。
     private var chipDrop: CGFloat { layout.fontSize + 22 }
 
-    private func number(_ vital: StoryVital, heavy: Bool) -> some View {
-        let value = vital.value(in: vitals), low = StoryVitalsTint.low(vital, vitals)
+    private func number(_ vital: StatKind, heavy: Bool) -> some View {
+        let value = vitals[vital], low = StoryVitalsTint.low(vital, vitals)
         return Text("\(value)")
             .font(.system(size: layout.fontSize, weight: heavy || low ? .heavy : .semibold, design: .rounded).monospacedDigit())
             .foregroundStyle(low ? Color.storyBar(StoryVitalsTint.life) : skin.ink)
@@ -91,16 +93,16 @@ struct StoryVitalsView: View {
     }
 
     /// nil：没有了，画空心。
-    private func tint(_ vital: StoryVital) -> Color? {
-        guard vital.value(in: vitals) > 0 else { return nil }
+    private func tint(_ vital: StatKind) -> Color? {
+        guard vitals[vital] > 0 else { return nil }
         switch vital {
         case .hp: return .storyBar(StoryVitalsTint.life)
-        case .stamina: return .storyBar(StoryVitalsTint.stamina)
+        case .sta: return .storyBar(StoryVitalsTint.sta)
         case .luck: return StoryVitalsTint.luck(vitals.luck, look: skin.look).map { .storyBar($0) }
         }
     }
 
-    @ViewBuilder private func glyph(_ vital: StoryVital) -> some View {
+    @ViewBuilder private func glyph(_ vital: StatKind) -> some View {
         let shape = StoryVitalGlyph(vital: vital), color = tint(vital)
         let gold = vital == .luck && StoryVitalsTint.isGold(vitals.luck)
         let mark = shape.fill(color ?? .clear)
@@ -162,7 +164,7 @@ private struct StoryVitalBump: ViewModifier {
 
 /// 心、闪电、星，照网页 STAT_IC 的 24×24 路径。
 struct StoryVitalGlyph: Shape {
-    let vital: StoryVital
+    let vital: StatKind
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -173,7 +175,7 @@ struct StoryVitalGlyph: Shape {
             path.addArc(center: CGPoint(x: 8.797, y: 10.469), radius: 4.3, startAngle: .degrees(182.25), endAngle: .degrees(318.15), clockwise: false)
             path.addArc(center: CGPoint(x: 15.203, y: 10.469), radius: 4.3, startAngle: .degrees(221.85), endAngle: .degrees(357.75), clockwise: false)
             path.addCurve(to: CGPoint(x: 12, y: 20.5), control1: CGPoint(x: 19.5, y: 15.9), control2: CGPoint(x: 12, y: 20.5))
-        case .stamina:
+        case .sta:
             path.addLines([(13.5, 2.5), (5, 13.5), (10.5, 13.5), (9.5, 21.5), (19, 10), (13, 10)].map { CGPoint(x: $0.0, y: $0.1) })
         case .luck:
             path.addLines([(12, 3), (14.4, 8.6), (20.5, 9.2), (15.9, 13.2), (17.3, 19.2), (12, 16), (6.7, 19.2), (8.1, 13.2), (3.5, 9.2), (9.6, 8.6)].map { CGPoint(x: $0.0, y: $0.1) })

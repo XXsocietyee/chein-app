@@ -1,3 +1,5 @@
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 四套主题的底：星尘是星和薄云，纸本是纸纹和金屑，末世是天气，城市是夜里的楼。全部现画，不用图。
@@ -59,7 +61,7 @@ struct StoryFrontBackdrop: View {
             context.stroke(path, with: .color(skin.ink.opacity(0.04 + fibre.alpha * 0.06)), lineWidth: 0.6)
         }
         switch skin.pal {
-        case .default:
+        case .standard:
             for fleck in Self.flecks {
                 let side = 0.8 + pow(fleck.size, 4) * 4, centre = CGPoint(x: fleck.x * size.width, y: fleck.y * size.height)
                 var path = Path()

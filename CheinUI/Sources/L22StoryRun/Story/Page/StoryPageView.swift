@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 故事页：一章从上滑到下，一直讲；到底接着滑就是下一章。
@@ -28,7 +30,7 @@ public struct StoryPageView: View {
         _known = State(initialValue: Set(chapter.blocks.map(\.id)))
     }
 
-    private var pending: StoryStop? { StoryPageFlow.pendingStop(chapter.blocks) }
+    private var pending: StoryStop? { StoryPageFlow.pendingStop(chapter.blocks, in: snapshot) }
     private var auto: Bool { !voiceOver && !switchControl && !page.dragging && !page.paused && page.overlay == nil && scene == .active }
 
     public var body: some View {
@@ -194,7 +196,7 @@ public struct StoryPageView: View {
             .accessibilitySortPriority(StoryPageOrder.body.priority)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                StoryNextRow(model: model, next: page.next, theme: page.theme, pending: pending, hasDice: snapshot.vitals != nil,
+                StoryNextRow(model: model, next: page.next, theme: page.theme, pending: pending, hasDice: snapshot.phase != nil,
                              layout: layout, cued: page.cue == StoryPageContext.nextCue) { act(model.tap(), tapped: true, proxy, layout) }
                     .modifier(StoryRowProbe(id: StoryPageModel.nextID, length: nil, space: Self.inside) { model.measured($0, chapterID: chapterID, layout: layout) })
                 Color.clear.frame(height: layout.nextBottom)
@@ -288,13 +290,13 @@ private struct StoryPageBarStub: View {
             if let v = snapshot.vitals {
                 HStack(spacing: 12) {
                     Label("\(v.hp)", systemImage: "heart.fill")
-                    Label("\(v.stamina)", systemImage: "bolt.fill")
+                    Label("\(v.sta)", systemImage: "bolt.fill")
                     Label("\(v.luck)", systemImage: "leaf.fill")
                 }
                 .font(.system(size: 15, weight: .semibold)).monospacedDigit()
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(CheinCopy(zh: "生命 \(v.hp)，体力 \(v.stamina)，幸运 \(v.luck)",
-                                                   en: "Health \(v.hp), stamina \(v.stamina), luck \(v.luck)").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "生命 \(v.hp)，体力 \(v.sta)，幸运 \(v.luck)",
+                                                   en: "Health \(v.hp), stamina \(v.sta), luck \(v.luck)").text(lang)))
             }
         }
         .foregroundStyle(skin.ink)
@@ -418,13 +420,13 @@ private struct StoryPagePreview: View {
     private var second: StoryChapter {
         let side = StorySide(id: "x", name: "看看背面写了什么", lines: ["背面的字是用铅笔写的。"])
         var blocks: [StoryBlock] = [StoryBlock(id: "2a", kind: .text("收音机里夹着一张明信片，地址只写了一半。"))]
-        if dice { blocks.append(StoryBlock(id: "2d", kind: .roll(StoryRoll(shown: 18, need: 16, ok: true, lucky: false)))) }
+        if dice { blocks.append(StoryBlock(id: "2d", kind: .roll(DieResult(shown: 18, need: 16, ok: true, lucky: false)))) }
         blocks.append(StoryBlock(id: "2x", kind: .side(side)))
         return StoryChapter(id: "2", number: 2, name: "没寄出的明信片", blocks: blocks)
     }
 
     var body: some View {
-        StoryPageView(chapter: number == 1 ? first : second, snapshot: StoryRunSnapshot(vitals: dice ? StoryVitals(hp: 3, stamina: 8, luck: 2) : nil)) { event in
+        StoryPageView(chapter: number == 1 ? first : second, snapshot: StoryRunSnapshot(vitals: dice ? RunStats(hp: 3, sta: 8, luck: 2) : nil)) { event in
             if event == .nextChapter { number = 2 }
         }
         .storyPage(StoryPageContext(next: number == 1 ? .chapter(number: 2, name: "没寄出的明信片") : .ending, theme: "最后一件失物",

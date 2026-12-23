@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 离开前问的那一句。默认的话和 L19Copy.leaveRunTitle / leaveMessage 一样；主机可以换。
@@ -196,7 +198,7 @@ private struct StoryBarSample: View {
             VStack(spacing: 24) {
                 Button("生命 −1") { run.vitals?.hp = max(0, (run.vitals?.hp ?? 0) - 1) }
                 Button("生命 +2") { run.vitals?.hp = min(5, (run.vitals?.hp ?? 0) + 2) }
-                Button("体力 −1") { run.vitals?.stamina = max(0, (run.vitals?.stamina ?? 0) - 1) }
+                Button("体力 −1") { run.vitals?.sta = max(0, (run.vitals?.sta ?? 0) - 1) }
                 Button("幸运 +1") { run.vitals?.luck = min(5, (run.vitals?.luck ?? 0) + 1) }
                 Button("幸运烧光") { run.vitals?.luck = 0 }
                 Circle().fill(held ? .orange : .gray).frame(width: 72, height: 72)
@@ -215,12 +217,12 @@ private struct StoryBarSample: View {
     }
 }
 
-private let storyBarRoll = StoryRoll(shown: 15, need: 11, ok: true, lucky: false)
+private let storyBarRoll = DieResult(shown: 15, need: 11, ok: true, lucky: false)
 
-#Preview("进行中") { StoryBarSample(run: StoryRunSnapshot(vitals: StoryVitals(hp: 3, stamina: 8, luck: 2), start: storyBarRoll)) }
-#Preview("只剩一颗心") { StoryBarSample(run: StoryRunSnapshot(vitals: StoryVitals(hp: 1, stamina: 2, luck: 0), start: storyBarRoll)) }
+#Preview("进行中") { StoryBarSample(run: StoryRunSnapshot(vitals: RunStats(hp: 3, sta: 8, luck: 2), start: storyBarRoll)) }
+#Preview("只剩一颗心") { StoryBarSample(run: StoryRunSnapshot(vitals: RunStats(hp: 1, sta: 2, luck: 0), start: storyBarRoll)) }
 #Preview("幸运满 5，最大字号") {
-    StoryBarSample(run: StoryRunSnapshot(vitals: StoryVitals(hp: 5, stamina: 10, luck: 5), start: storyBarRoll))
+    StoryBarSample(run: StoryRunSnapshot(vitals: RunStats(hp: 5, sta: 10, luck: 5), start: storyBarRoll))
         .environment(\.dynamicTypeSize, .accessibility5)
 }
 #Preview("没有掷骰") { StoryBarSample(run: StoryRunSnapshot(vitals: nil)) }

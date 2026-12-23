@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -10,13 +12,13 @@ import UIKit
 public struct StoryCardView: View {
     private let title: String, ending: StoryEnding
     private let said: StorySaid?, sideSaid: StorySaid?
-    private let rolls: [StoryRoll]
-    private let pet: StoryPet
+    private let rolls: [DieResult]
+    private let pet: Pet
     private let extras: StoryCardExtras
     private let onAgain: (() -> Void)?, onRecord: (() -> Void)?
     private let onEvent: (StoryEvent) -> Void
 
-    public init(title: String, ending: StoryEnding, said: StorySaid?, sideSaid: StorySaid?, rolls: [StoryRoll], pet: StoryPet = .peng,
+    public init(title: String, ending: StoryEnding, said: StorySaid?, sideSaid: StorySaid?, rolls: [DieResult], pet: Pet = .peng,
                 extras: StoryCardExtras = StoryCardExtras(), onAgain: (() -> Void)? = nil, onRecord: (() -> Void)? = nil,
                 onEvent: @escaping (StoryEvent) -> Void = { _ in }) {
         self.title = title; self.ending = ending; self.said = said; self.sideSaid = sideSaid; self.rolls = rolls; self.pet = pet
@@ -46,8 +48,8 @@ private struct StoryCardPage: View {
     let title: String, endingName: String
     let hero: StoryCardWords.Hero?
     let side: StorySaid?
-    let rolls: [StoryRoll]
-    let pet: StoryPet
+    let rolls: [DieResult]
+    let pet: Pet
     let extras: StoryCardExtras
     let onAgain: (() -> Void)?, onRecord: (() -> Void)?
     let onEvent: (StoryEvent) -> Void

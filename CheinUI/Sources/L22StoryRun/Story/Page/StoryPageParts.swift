@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 一章的标题，和从底下升起来的下一章用同一个样子，所以走过去时看不出换了人。
@@ -136,7 +138,7 @@ struct StoryPageDieButton: View {
 
 /// 句子里的小骰子：没掷的是一颗二十面，掷过的写着数。形状照原型 `dice.js` 的 D20（40 × 40）。
 struct StoryPageDie: View {
-    let size: Double, roll: StoryRoll?
+    let size: Double, roll: DieResult?
     var strong = false
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang

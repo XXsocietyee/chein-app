@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 做完的一站：没有站名，没有框。行首外面一个小记号，后面是玩家的答案或写过的话。

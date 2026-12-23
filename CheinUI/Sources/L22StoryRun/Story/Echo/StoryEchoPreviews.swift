@@ -1,11 +1,13 @@
+import SRCore
+import SRStory
 import SwiftUI
 
 // 只给预览用的配色和样例；产品里的颜色由 Skins/ 给。
 
 extension StorySkin {
-    static func echoPreview(_ look: StoryLook) -> StorySkin {
+    static func echoPreview(_ look: Look) -> StorySkin {
         let light = look == .paper
-        return StorySkin(look: look, pal: .default, ground: Color(white: light ? 0.95 : 0.05), ink: Color(white: light ? 0.12 : 0.95),
+        return StorySkin(look: look, pal: .standard, ground: Color(white: light ? 0.95 : 0.05), ink: Color(white: light ? 0.12 : 0.95),
                          inkSoft: Color(white: 0.5), accent: look == .cyber ? .pink : .orange, isLight: light, handFont: "CYWenKai-Regular")
     }
 }
@@ -13,7 +15,7 @@ extension StorySkin {
 #Preview("手写 · 四种材料") {
     let said = StorySaid(text: "把门留着，等她自己来拿", fontSize: 30, dwell: [0, 1, 9, 2, 0, 6])
     ScrollView {
-        ForEach(StoryLook.allCases, id: \.self) { look in
+        ForEach(Look.allCases, id: \.self) { look in
             VStack(alignment: .leading, spacing: 22) {
                 StoryInkView(said: said, maxSize: 30, cut: false, live: false)
                 StoryInkView(said: said, maxSize: 30, cut: true, live: true)
@@ -28,7 +30,7 @@ extension StorySkin {
 private let echoSaid = StorySaid(text: "在墨点旁边写上「阿禾」", after: "它把纸条看了三遍，然后坐得端端正正。", fontSize: 26, dwell: [0, 4, 9, 1])
 
 private struct StoryEchoPreview: View {
-    let look: StoryLook
+    let look: Look
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {

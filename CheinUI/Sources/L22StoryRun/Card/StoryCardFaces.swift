@@ -1,5 +1,7 @@
 import CheinAssets
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -70,7 +72,7 @@ struct StoryCardFront: View {
     let ending: String
     let hero: StoryCardWords.Hero?
     let dice: [StoryCardDie]
-    let pet: StoryPet
+    let pet: Pet
     let extras: StoryCardExtras
     @Environment(\.storySkin) private var skin
 
@@ -218,7 +220,7 @@ struct StoryCardBack: View {
 struct StoryCardGround: View {
     @Environment(\.storySkin) private var skin
 
-    static func corner(_ look: StoryLook) -> CGFloat {
+    static func corner(_ look: Look) -> CGFloat {
         switch look { case .stardust, .survival: 22; case .paper: 6; case .cyber: 14 }
     }
 
@@ -289,7 +291,7 @@ private struct StoryCardTorn: Shape {
 
 /// 这一局的宠物，64 × 64，脚底对齐。图还没进来时在同样大小里写它的名字。
 private struct StoryCardPet: View {
-    let pet: StoryPet
+    let pet: Pet
     let picture: Image?
     @Environment(\.storySkin) private var skin
 

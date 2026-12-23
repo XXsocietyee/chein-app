@@ -1,5 +1,7 @@
 import CheinAssets
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 章节封面（chapterGate）：星尘转三角锥，纸本写章号盖印，末世在雾上写字，城市用点拼数字。

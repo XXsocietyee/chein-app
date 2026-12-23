@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 结局那句话占着整屏时是 true：顶栏、宠物先让开。放故事页的地方用 `onPreferenceChange` 接。
@@ -9,7 +11,7 @@ public struct StoryEndingQuiet: PreferenceKey {
 
 /// 结局：先把那句话单独还给玩家，再接正文，最后几行一句一行。
 public struct StoryEndingView: View {
-    private let ending: StoryEnding, said: StorySaid?, roll: StoryRoll?, title: String?, onEvent: (StoryEvent) -> Void
+    private let ending: StoryEnding, said: StorySaid?, roll: DieResult?, title: String?, onEvent: (StoryEvent) -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,11 +24,11 @@ public struct StoryEndingView: View {
     @State private var writtenAt: Date?
     @State private var bottomAt: Date?
 
-    public init(ending: StoryEnding, said: StorySaid?, roll: StoryRoll?, onEvent: @escaping (StoryEvent) -> Void) {
+    public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, onEvent: @escaping (StoryEvent) -> Void) {
         self.init(ending: ending, said: said, roll: roll, title: nil, onEvent: onEvent)
     }
     /// `title`：主题名，写进最后那行「收下《…》的纪念」。
-    public init(ending: StoryEnding, said: StorySaid?, roll: StoryRoll?, title: String?, onEvent: @escaping (StoryEvent) -> Void) {
+    public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, title: String?, onEvent: @escaping (StoryEvent) -> Void) {
         self.ending = ending; self.said = said; self.roll = roll; self.title = title; self.onEvent = onEvent
         _carry = State(initialValue: StoryEndingCarry(hasSaid: said != nil, still: false))
         _isQuiet = State(initialValue: said != nil)
@@ -194,7 +196,7 @@ enum StoryEndingCopy {
     static func keep(_ title: String?) -> CheinCopy {
         title.map { CheinCopy(zh: "收下《\($0)》的纪念", en: "Keep a memento of \($0)") } ?? CheinCopy(zh: "收下这份纪念", en: "Keep this memento")
     }
-    static func rolled(_ roll: StoryRoll) -> CheinCopy {
+    static func rolled(_ roll: DieResult) -> CheinCopy {
         CheinCopy(zh: "掷出 \(roll.shown)，\(roll.ok ? "过了" : "没过")", en: "Rolled \(roll.shown), \(roll.ok ? "passed" : "missed")")
     }
 }
@@ -238,7 +240,7 @@ private struct StoryEndingImage: View {
 
 /// 骰子的占位，集成时换成骰子组的。过了是实心，没过只有边，幸运多一圈。数字只照服务器给的写。
 private struct StoryEndingDie: View {
-    let roll: StoryRoll
+    let roll: DieResult
     @Environment(\.storySkin) private var skin
     var body: some View {
         GeometryReader { box in
@@ -277,11 +279,11 @@ private enum StoryEndingSample {
 }
 
 #Preview("结局 · 圆满") {
-    StoryEndingView(ending: StoryEndingSample.ending(true), said: StoryEndingSample.said, roll: StoryRoll(shown: 24, need: 22, ok: true, lucky: false), title: "最后一件失物") { _ in }
+    StoryEndingView(ending: StoryEndingSample.ending(true), said: StoryEndingSample.said, roll: DieResult(shown: 24, need: 22, ok: true, lucky: false), title: "最后一件失物") { _ in }
         .environment(\.storySkin, .echoPreview(.stardust))
 }
 #Preview("结局 · 遗憾") {
-    StoryEndingView(ending: StoryEndingSample.ending(false), said: StoryEndingSample.said, roll: StoryRoll(shown: 13, need: 22, ok: false, lucky: false), title: "最后一件失物") { _ in }
+    StoryEndingView(ending: StoryEndingSample.ending(false), said: StoryEndingSample.said, roll: DieResult(shown: 13, need: 22, ok: false, lucky: false), title: "最后一件失物") { _ in }
         .environment(\.storySkin, .echoPreview(.paper))
 }
 #Preview("结局 · 没有掷骰") {
@@ -289,10 +291,10 @@ private enum StoryEndingSample {
         .environment(\.storySkin, .echoPreview(.survival))
 }
 #Preview("结局 · 没写过话") {
-    StoryEndingView(ending: StoryEndingSample.ending(true), said: nil, roll: StoryRoll(shown: 20, need: 22, ok: true, lucky: true), title: "最后一件失物") { _ in }
+    StoryEndingView(ending: StoryEndingSample.ending(true), said: nil, roll: DieResult(shown: 20, need: 22, ok: true, lucky: true), title: "最后一件失物") { _ in }
         .environment(\.storySkin, .echoPreview(.cyber))
 }
 #Preview("结局 · 最大字号") {
-    StoryEndingView(ending: StoryEndingSample.ending(false), said: StoryEndingSample.said, roll: StoryRoll(shown: 13, need: 22, ok: false, lucky: false), title: "最后一件失物") { _ in }
+    StoryEndingView(ending: StoryEndingSample.ending(false), said: StoryEndingSample.said, roll: DieResult(shown: 13, need: 22, ok: false, lucky: false), title: "最后一件失物") { _ in }
         .environment(\.storySkin, .echoPreview(.paper)).environment(\.dynamicTypeSize, .accessibility5)
 }

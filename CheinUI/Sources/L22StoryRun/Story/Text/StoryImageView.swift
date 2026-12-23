@@ -1,5 +1,7 @@
 import CheinAssets
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 故事里的图：滑到时从下往上揭开，揭开过不再盖回去；图在框里走得比页面慢一点，框不动。
@@ -287,7 +289,7 @@ private struct StoryRevealArrow: View {
 
 #if DEBUG
 private struct StoryImageSampler: View {
-    let look: StoryLook
+    let look: Look
     var still = false
 
     var body: some View {
@@ -306,7 +308,7 @@ private struct StoryImageSampler: View {
             }
         }
         .background(ground)
-        .environment(\.storySkin, StorySkin(look: look, pal: .default, ground: ground, ink: ink, inkSoft: ink.opacity(0.6), accent: .red, isLight: light))
+        .environment(\.storySkin, StorySkin(look: look, pal: .standard, ground: ground, ink: ink, inkSoft: ink.opacity(0.6), accent: .red, isLight: light))
         .environment(\.storyStill, still)
         .environment(\.storyRevealScope, "图-\(look)")
     }

@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 章节标题（.chh）和下面那条路线（chapterRoute）。

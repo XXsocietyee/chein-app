@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 #if DEBUG
@@ -69,7 +71,7 @@ private struct StoryCuePreviewKinds: View {
 #Preview("示范 · 没有掷骰") { StoryCuePreviewWalk(moments: StorySample.walk(.noDice, pet: .mian)) }
 #Preview("示范 · 浅底") {
     StoryCuePreviewKinds()
-        .environment(\.storySkin, StorySkin(look: .paper, pal: .default, ground: .white, ink: .black,
+        .environment(\.storySkin, StorySkin(look: .paper, pal: .standard, ground: .white, ink: .black,
                                             inkSoft: .black.opacity(0.6), accent: .black, isLight: true))
 }
 #endif

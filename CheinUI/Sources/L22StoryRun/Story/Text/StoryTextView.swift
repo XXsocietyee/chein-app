@@ -1,3 +1,5 @@
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 一段正文。第一次读到时按主题自己的办法出来，之后就是一段普通的字。
@@ -292,8 +294,8 @@ private struct StoryTextPen {
 #if DEBUG
 /// 预览用的虚构文字和四套皮肤；正式颜色由 Skins/ 给。
 struct StoryTextSampler: View {
-    let look: StoryLook
-    var pal: StoryPal = .default
+    let look: Look
+    var pal: Palette = .standard
     var still = false
     var revealed = false
 

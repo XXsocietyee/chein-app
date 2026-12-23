@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 /// 故事页要的、但 `StoryPageView` 签名里没有的东西，由主机用 `.storyPage(…)` 从外面给。
@@ -57,7 +59,7 @@ enum StoryPageCopy {
     static let enterEnding = CheinCopy(zh: "进入结局", en: "Go to the ending")
     static let ending = CheinCopy(zh: "结局", en: "The ending")
     static func pending(_ stop: String) -> CheinCopy { CheinCopy(zh: "还有一站没到：\(stop)", en: "One stop left: \(stop)") }
-    static func rolled(_ roll: StoryRoll) -> CheinCopy {
+    static func rolled(_ roll: DieResult) -> CheinCopy {
         CheinCopy(zh: "掷出 \(roll.shown)，\(roll.ok ? "过了" : "没过")", en: "Rolled \(roll.shown), \(roll.ok ? "passed" : "missed")")
     }
 }

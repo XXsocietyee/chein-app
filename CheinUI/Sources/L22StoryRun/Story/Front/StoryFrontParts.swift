@@ -1,4 +1,6 @@
 import CheinDesign
+import SRCore
+import SRStory
 import SwiftUI
 
 // 出发画面、章节封面、章节标题共用的小件。颜色只从 storySkin 取。
