@@ -10,7 +10,7 @@ import SwiftUI
 public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
     private let question: QZQuestion, scope: String, look: Look, palette: Palette, pet: Pet
     private let shown: Bool, hearts: Int?, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?
-    private let glyphs: [QZGlyph], sentenceEnd: CGPoint?, topInset: Double?
+    private let glyphs: [QZGlyph], sentenceEnd: CGPoint?, topInset: Double?, reducedMotion: Bool?
     private let outbox: any QZOutbox, host: QZQuestionHost
     private let font: (Double, Font.Weight) -> Font
     private let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
@@ -21,15 +21,16 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
     /// - passed、answer: 打开之前服务器就说做完了，直接看回应。
     /// - glyphs: 正在读的那几行字（`QZGlyph.collect`）；没有就给空，从 `sentenceEnd` 展开。
     /// - topInset: 状态栏或灵动岛的高度；故事页有导航栏、安全区偏大时才要给。
-    /// - pet: 第二个参数是现在该不该说话。
+    /// - reducedMotion: 不给就跟系统的「减弱动态效果」。
+    /// - petVisit: 第二个参数是现在该不该说话。
     public init(question: QZQuestion, scope: String, look: Look, palette: Palette, pet: Pet, shown: Bool = true, hearts: Int? = nil,
                 missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil,
-                glyphs: [QZGlyph] = [], sentenceEnd: CGPoint? = nil, topInset: Double? = nil,
+                glyphs: [QZGlyph] = [], sentenceEnd: CGPoint? = nil, topInset: Double? = nil, reducedMotion: Bool? = nil,
                 outbox: any QZOutbox, host: QZQuestionHost, font: ((Double, Font.Weight) -> Font)? = nil,
                 @ViewBuilder petVisit: @escaping (QZPetVisit, Bool) -> PetSlot, @ViewBuilder feel: @escaping (QZShellFeel) -> FeelSlot) {
         self.question = question; self.scope = scope; self.look = look; self.palette = palette; self.pet = pet
         self.shown = shown; self.hearts = hearts; self.missedBefore = missedBefore; self.passed = passed; self.answer = answer
-        self.glyphs = glyphs; self.sentenceEnd = sentenceEnd; self.topInset = topInset; self.outbox = outbox; self.host = host
+        self.glyphs = glyphs; self.sentenceEnd = sentenceEnd; self.topInset = topInset; self.reducedMotion = reducedMotion; self.outbox = outbox; self.host = host
         self.font = font ?? { size, weight in .system(size: size, weight: weight, design: look == .paper ? .serif : .default) }
         petSlot = petVisit; feelSlot = feel
     }
@@ -38,11 +39,11 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
         GeometryReader { geo in
             let inset = geo.safeAreaInsets
             let layout = QZShellLayout(width: geo.size.width, height: geo.size.height + inset.top + inset.bottom,
-                                       safeTop: topInset ?? inset.top, safeBottom: inset.bottom)
+                                       safeTop: topInset ?? Double(inset.top), safeBottom: inset.bottom)
             ZStack(alignment: .topLeading) {
                 if let model {
                     QZQuestionStage(model: model, layout: layout, look: look, palette: palette, pet: pet, shown: shown, hearts: hearts,
-                                    glyphs: glyphs, sentenceEnd: sentenceEnd, host: host, font: font, petSlot: petSlot, feelSlot: feelSlot)
+                                    glyphs: glyphs, sentenceEnd: sentenceEnd, reducedMotion: reducedMotion, host: host, font: font, petSlot: petSlot, feelSlot: feelSlot)
                 }
             }
             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
@@ -62,13 +63,14 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
 
 private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     let model: QZQuestionModel, layout: QZShellLayout, look: Look, palette: Palette, pet: Pet, shown: Bool, hearts: Int?
-    let glyphs: [QZGlyph], sentenceEnd: CGPoint?, host: QZQuestionHost
+    let glyphs: [QZGlyph], sentenceEnd: CGPoint?, reducedMotion: Bool?, host: QZQuestionHost
     let font: (Double, Font.Weight) -> Font
     let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceMotion) private var systemReduced
 
     @State private var titleHeight: Double = 0
     @State private var titleShown = false
+    @State private var veiled = false
     @State private var unfold: Double = 0
     @State private var itemHeight: Double = 0
     @State private var replyHeight: Double = 0
@@ -78,6 +80,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     @State private var ending = false
 
     private var shell: QZShell { model.shell }
+    private var reduced: Bool { reducedMotion ?? systemReduced }
     private var context: QZContext {
         QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
                   top: layout.questionTop + titleHeight, bottom: layout.bodyBottom)
@@ -106,7 +109,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .onAppear(perform: open)
         .onChange(of: shell.stage) { _, stage in stageChanged(stage) }
         .onChange(of: shown) { _, on in
-            host.hideStory(on && !isReading)
+            host.hideStory(on && shell.stage != .landing && shell.stage != .closed)
             if !on { model.leave() }
         }
         .onChange(of: hearts) { _, value in model.hearts = value }
@@ -126,7 +129,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private func open() {
         model.host = host; model.hearts = hearts; model.context = context; model.layout = layout
-        if shown { host.hideStory(true) }
+        if shown, shell.stage != .landing, shell.stage != .closed { host.hideStory(true) }
+        veiled = true
         let plays = QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced) && shell.stage == .entering
         let far = QZEnter.unfold(QZEnter.unfoldTime, from: QZPoint(unfoldFrom.x, unfoldFrom.y), width: layout.width, height: layout.height) + 40
         model.begin(plays: plays)
@@ -156,9 +160,9 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var veil: some View {
         let ground = Color(context.skin.ground)
         let share: Double = look == .cyber ? 0.88 : look == .survival ? (context.skin.isLight ? 0.65 : 0.6) : 0
-        return ground.opacity(ending ? 0 : share)
+        return ground.opacity(veiled && !ending ? share : 0)
             .contentShape(Rectangle())
-            .animation(reduced ? nil : .easeOut(duration: QZShellTime.leave), value: ending)
+            .animation(reduced ? nil : .easeOut(duration: QZShellTime.leave), value: veiled && !ending)
             .accessibilityHidden(true)
     }
 
@@ -205,7 +209,6 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .font(font(20, .medium))
             .lineSpacing(20 * 0.42)
             .minimumScaleFactor(0.6)
-            .fixedSize(horizontal: false, vertical: false)
             .foregroundStyle(ink)
             .background(GeometryReader { g in Color.clear.preference(key: QZTitleHeight.self, value: g.size.height) })
             .frame(width: layout.width - QZShellLayout.side * 2, alignment: .topLeading)
@@ -371,12 +374,14 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     @ViewBuilder private var petLayer: some View {
         if let visit = model.visit {
             let side = visit.entrance == .fromRight, spot = visit.spot, inside = model.petIsIn
+            let dx: Double = inside || !side ? 0 : 190 * spot.scale
+            let dy: Double = side ? 0 : (inside ? spot.sink : 170) * spot.scale
             petSlot(visit, model.petSpeaks)
                 .contentShape(Rectangle())
                 .onTapGesture { model.petTapped() }
                 .accessibilityAction { model.petTapped() }
                 .scaleEffect(spot.scale, anchor: .bottomTrailing)
-                .offset(x: -spot.right + (inside || !side ? 0 : 190 * spot.scale), y: -spot.bottom + (side ? 0 : (inside ? spot.sink : 170) * spot.scale))
+                .offset(x: dx - spot.right, y: dy - spot.bottom)
                 .frame(width: layout.width, height: layout.height, alignment: .bottomTrailing)
                 .animation(reduced ? nil : petMotion(side: side, inside: inside), value: inside)
                 .allowsHitTesting(inside && visit.offersHint)

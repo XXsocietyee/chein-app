@@ -6,7 +6,7 @@ import SwiftUI
 /// 预览用的假主机：不联网，照设定回话。
 private struct QZShellDemo: View {
     enum Way { case right, wrong, waiting, offline, restored, passed }
-    var kind: QZKind = .order, look: Look = .stardust, palette: Palette = .standard, way: Way = .right, long = false, letters = true
+    var kind: QZKind = .order, look: Look = .stardust, palette: Palette = .standard, way: Way = .right, long = false, letters = true, reduced = false
 
     private var question: QZQuestion { long ? QZSamples.longest(kind) : QZSamples.short(kind) }
     private var reply: String { "灯又亮了。\n楼下没有人。" }
@@ -44,7 +44,7 @@ private struct QZShellDemo: View {
         QZQuestionScreen(question: question, scope: "预览", look: look, palette: palette, pet: .douya, hearts: 3,
                          passed: way == .passed ? QZVerdict(.right, reply: reply) : nil,
                          answer: way == .passed ? QZSamples.answer(question.body) : nil,
-                         glyphs: glyphs, sentenceEnd: CGPoint(x: 230, y: 560), outbox: outbox(),
+                         glyphs: glyphs, sentenceEnd: CGPoint(x: 230, y: 560), reducedMotion: reduced, outbox: outbox(),
                          host: QZQuestionHost(submit: { await answer($0) }, hint: { "先看灯" }, slot: { CGRect(x: 28, y: 200, width: 334, height: 160) }),
                          petVisit: { visit, speaks in Text(speaks ? visit.line : "").padding(8).frame(width: 196, height: 160, alignment: .bottomTrailing) },
                          feel: { _ in EmptyView() })
@@ -63,5 +63,6 @@ private struct QZShellDemo: View {
 #Preview("杀掉重进") { QZShellDemo(kind: .order, look: .paper, way: .restored) }
 #Preview("答对看回应") { QZShellDemo(kind: .order, look: .stardust, way: .passed) }
 #Preview("最长题") { QZShellDemo(kind: .match, look: .paper, long: true) }
+#Preview("减弱动态") { QZShellDemo(kind: .order, look: .cyber, reduced: true) }
 #Preview("剧情选择") { QZShellDemo(kind: .story, look: .paper) }
 #endif

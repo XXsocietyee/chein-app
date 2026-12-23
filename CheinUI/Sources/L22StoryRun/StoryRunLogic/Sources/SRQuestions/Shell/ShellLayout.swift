@@ -29,6 +29,7 @@ public struct QZShellLayout: Equatable, Sendable {
 
     public struct Reading: Equatable, Sendable {
         public var x: Double, y: Double, scale: Double, replyTop: Double
+        public init(x: Double, y: Double, scale: Double, replyTop: Double) { self.x = x; self.y = y; self.scale = scale; self.replyTop = replyTop }
     }
 
     /// 做完以后成品停在哪、缩多少，回应从哪开始。`replyHeight` 是 0 就是没有回应。

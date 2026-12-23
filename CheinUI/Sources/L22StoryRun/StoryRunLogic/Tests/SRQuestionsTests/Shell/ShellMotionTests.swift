@@ -128,7 +128,8 @@ final class QuestionShellMotionTests: XCTestCase {
     }
 
     func testReadingFitsEveryPhone() {
-        for (w, h, top, bottom) in [(375.0, 667.0, 20.0, 0.0), (375, 812, 44, 34), (393, 852, 59, 34), (402, 874, 62, 34), (440, 956, 62, 34)] {
+        let phones: [(Double, Double, Double, Double)] = [(375, 667, 20, 0), (375, 812, 44, 34), (393, 852, 59, 34), (402, 874, 62, 34), (440, 956, 62, 34)]
+        for (w, h, top, bottom) in phones {
             let layout = QZShellLayout(width: w, height: h, safeTop: top, safeBottom: bottom)
             for item in [QZRect(x: 0, y: 0, width: w, height: 560), QZRect(x: 0, y: 0, width: 200, height: 120)] {
                 let r = layout.reading(item: item, replyHeight: 60)

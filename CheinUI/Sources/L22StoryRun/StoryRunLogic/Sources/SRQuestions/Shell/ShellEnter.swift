@@ -45,6 +45,9 @@ public struct QZGlyph: Equatable, Sendable {
 /// 这一帧里一个字画在哪。`x`、`y` 是字的正中，缩放和旋转都绕它。
 public struct QZGlyphMark: Equatable, Sendable {
     public var index: Int, x: Double, y: Double, scaleX: Double, scaleY: Double, angle: Double, alpha: Double
+    public init(index: Int, x: Double, y: Double, scaleX: Double, scaleY: Double, angle: Double, alpha: Double) {
+        self.index = index; self.x = x; self.y = y; self.scaleX = scaleX; self.scaleY = scaleY; self.angle = angle; self.alpha = alpha
+    }
 }
 
 public struct QZStroke: Equatable, Sendable {
