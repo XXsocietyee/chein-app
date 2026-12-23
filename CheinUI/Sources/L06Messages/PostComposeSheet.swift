@@ -12,7 +12,7 @@ import AppKit
 /// System compose sheet for 新建帖文 (QA-066 / QA-028), drawn as the approved post editor (UI-3 12-22, threads.js
 /// `th2-cmp`, views in U3PostEditor.swift). Cancel leading, 草稿箱 trailing, 发布 in the foot above the keyboard,
 /// PhotosPicker for pictures, dirty-guard on cancel, live create through L06MessagesData.
-/// Kit states: f-empty · f-focused · f-filled (= draft) · f-error · f-loading (= submitting) · failed · edit · drafts;
+/// Kit states: f-empty · f-focused · f-filled (= draft) · f-error · f-loading (= submitting) · failed · edit · drafts · drafts-empty;
 /// samples only in previews.
 @MainActor
 struct PostComposeView: View {
@@ -50,12 +50,12 @@ struct PostComposeView: View {
     @State private var failed = false
     /// The lane's reason for the failure, shown in the failed line itself (发布失败：<reason>).
     @State private var failReason: String?
-    /// Whether the stored draft is the text in this editor (only then 不保存 / a published post remove it).
-    @State private var draftLink = U3PostDraftLink()
+    /// The draft this editor came from (保存草稿 updates it; 不保存 and a published post remove it, and only it).
+    @State private var desk = L06PostDraftDesk()
     /// Place, activity, topic and club: previews only until the publish call sends them.
     @State private var extras = U3PostExtras()
-    /// The sample draft of the preview 草稿箱 (removed with its trash button).
-    @State private var sampleDraftShown = true
+    /// The account's drafts as 草稿箱 lists them, newest first (read when the sheet opens and after each change).
+    @State private var draftEntries: [U3PostDraftEntry] = []
     /// The body was emptied after typing (or the f-error fixture): show 写点什么再发布 under it.
     @State private var emptyError = false
     @State private var bodyTouched = false
@@ -77,7 +77,7 @@ struct PostComposeView: View {
     private var busy: Bool { phase == "submitting" }
     /// The prototype's kit states seed the form with its sample copy, only in the preview presentation.
     private var samples: Bool { presentation == .preview && !liveRegistered }
-    private static let kitStates: Set<String> = ["f-empty", "f-focused", "f-filled", "f-error", "f-loading", "draft", "submitting", "failed", "drafts"]
+    private static let kitStates: Set<String> = ["f-empty", "f-focused", "f-filled", "f-error", "f-loading", "draft", "submitting", "failed", "drafts", "drafts-empty"]
     /// Controls the live publish call does not send (社群或话题, place, activity, club, club members): previews only.
     private var showsExtras: Bool { samples }
     private var layout: U3PostEditorLayout { .make(editing: editing, extras: showsExtras, failed: failed) }
@@ -118,7 +118,7 @@ struct PostComposeView: View {
                     // 发布 / 保存 is the capsule of the foot, standing on the keyboard.
                     if showsEditor, layout.drafts {
                         ToolbarItem(placement: .l06Trail) {
-                            L06IconButton(systemName: "tray", label: CheinCopy(zh: "草稿箱", en: "Drafts")) { sheet = .drafts }
+                            L06IconButton(systemName: "tray", label: CheinCopy(zh: "草稿箱", en: "Drafts")) { openDrafts() }
                                 .disabled(busy)
                                 .accessibilityIdentifier("post-compose.drafts")
                         }
@@ -365,7 +365,7 @@ struct PostComposeView: View {
     private func editorSheet(_ item: U3PostEditorSheet) -> some View {
         switch item {
         case .drafts:
-            U3PostDraftsSheet(entry: draftEntry, pick: pickDraft, remove: removeDraft) { sheet = nil }
+            U3PostDraftsSheet(entries: draftEntries, pick: pickDraft, remove: removeDraft) { sheet = nil }
         case .topic:
             U3PostTopicSheet(pick: { topic in
                 extras.topic = topic
@@ -387,61 +387,79 @@ struct PostComposeView: View {
         }
     }
 
-    // MARK: 草稿箱 (one draft per account)
+    // MARK: 草稿箱 (the account's drafts, newest first)
 
-    /// The account's saved draft, or on preview pages the sample one.
-    private var draftEntry: U3PostDraftEntry? {
-        if let owner, let draft = L06PostComposeDraftStore.load(account: owner) {
-            return U3PostDraftEntry(text: draft.text, pictures: draft.images.count, savedAt: draft.savedAt)
-        }
-        if samples, sampleDraftShown { return U3PostEditorSamples.draft }
-        return nil
+    private func openDrafts() {
+        reloadDrafts()
+        sheet = .drafts
     }
 
-    /// The draft comes into the editor. What the editor held is kept as the draft in its place, so nothing is lost.
-    private func pickDraft() {
+    /// The account's drafts; on preview pages without an account file, the samples (until the sample page changes them).
+    private func reloadDrafts() {
+        guard let owner else {
+            draftEntries = []
+            return
+        }
+        let stored = L06PostComposeDraftStore.list(account: owner).map(U3PostDraftEntry.init(draft:))
+        if samples, stored.isEmpty { return }
+        draftEntries = stored
+    }
+
+    /// The draft comes into the editor. Other text in the editor is first kept as a draft of its own, so nothing is lost;
+    /// when the editor already holds exactly this draft, nothing is written.
+    private func pickDraft(_ id: String) {
         guard !busy, !editing else { return }
-        if let owner, let draft = L06PostComposeDraftStore.load(account: owner) {
-            // The stored draft is what the editor already holds (it was restored on opening): nothing is written, the
-            // sheet closes and the draft counts as this editor's own.
-            if U3PostDraftLink.holdsSame(storedText: draft.text, storedImages: draft.images.map(\.data),
-                                         editorText: text, editorImages: photos.map(\.upload.data)) {
-                draftLink.picked(swapped: false)
+        if samples, let sample = draftEntries.first(where: { $0.id == id }), sample.sample {
+            text = sample.text
+            photos = []
+            if sample.pictures > 0, let picture = L06ComposePickedPhoto.sample("fe-night.jpg") { photos = [picture] }
+            if id == U3PostEditorSamples.drafts.first?.id { extras.place = U3PostEditorSamples.place }
+            settlePick()
+            return
+        }
+        guard let owner else { return }
+        switch desk.pick(id, text: text, images: photos.map(\.upload), account: owner) {
+        case .same:
+            sheet = nil
+        case .open:
+            guard let draft = L06PostComposeDraftStore.draft(id, account: owner) else {
                 sheet = nil
                 return
             }
-            // Into an empty editor the file stays (as `restoreDraft`); with other text, the editor's text is kept as the draft.
-            let swapped = dirty
-            if swapped {
-                guard L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload), account: owner) else {
-                    status = CheinCopy(zh: "草稿保存失败", en: "Couldn't save the draft").text(lang)
-                    session.bump(.warning)
-                    return
-                }
-            }
-            draftLink.picked(swapped: swapped)
             text = draft.text
             photos = draft.images.map { L06ComposePickedPhoto(upload: $0) }
-        } else if samples, let sample = U3PostEditorSamples.draft {
-            text = sample.text
-            if let picture = L06ComposePickedPhoto.sample("fe-night.jpg") { photos = [picture] }
-            extras.place = U3PostEditorSamples.place
-            sampleDraftShown = false
+            settlePick()
+        case .gone:
+            reloadDrafts()
+        case .full:
+            refuseDraft(.full)
+        case .failed:
+            refuseDraft(.failed)
         }
+    }
+
+    private func settlePick() {
         failed = false
         failReason = nil
         status = nil
         sheet = nil
     }
 
-    private func removeDraft() {
-        if let owner, L06PostComposeDraftStore.load(account: owner) != nil {
-            L06PostComposeDraftStore.clear(account: owner)
-            draftLink.detached()
-        } else {
-            sampleDraftShown = false
+    /// The trash button: only its own row goes.
+    private func removeDraft(_ id: String) {
+        if let owner, !(samples && draftEntries.first(where: { $0.id == id })?.sample == true) {
+            desk.remove(id, account: owner)
         }
+        withAnimation(CheinMotion.pop) { draftEntries.removeAll { $0.id == id } }
         session.bump(.light)
+    }
+
+    /// 草稿已满 or 草稿保存失败 in the status line; the text stays in the editor.
+    private func refuseDraft(_ reason: L06PostComposeDraftStore.Saved) {
+        status = (reason == .full ? CheinCopy(zh: "草稿已满", en: "Drafts are full")
+                                  : CheinCopy(zh: "草稿保存失败", en: "Couldn't save the draft")).text(lang)
+        session.bump(.warning)
+        sheet = nil
     }
 
     // MARK: Pictures and chips
@@ -522,22 +540,22 @@ struct PostComposeView: View {
         }
     }
 
-    /// False, with the reason on the page, when the draft could not be written.
+    /// 保存草稿: updates the draft the editor came from, else adds one. False, with the reason on the page, when it was not kept.
     private func keepDraft() -> Bool {
-        if let owner, L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload), account: owner) {
-            draftLink.kept()
-            return true
+        guard let owner else {
+            refuseDraft(.failed)
+            return false
         }
-        status = CheinCopy(zh: "草稿保存失败", en: "Couldn't save the draft").text(lang)
-        session.bump(.warning)
+        let saved = desk.keep(text: text, images: photos.map(\.upload), account: owner)
+        if case .saved = saved { return true }
+        refuseDraft(saved)
         return false
     }
 
-    /// 不保存 / published: the stored draft goes only when it is this editor's text (`U3PostDraftLink`).
+    /// 不保存 / published: only the draft the editor came from goes.
     private func dropDraft() {
-        guard draftLink.clearsOnLeave, let owner else { return }
-        L06PostComposeDraftStore.clear(account: owner)
-        draftLink.detached()
+        guard let owner else { return }
+        desk.leave(account: owner)
     }
 
     /// The signed-in account takes the page. What another account wrote is kept as that account's draft and leaves the
@@ -551,20 +569,19 @@ struct PostComposeView: View {
             closeComposer()
             return false
         }
-        if dirty { _ = L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload), account: before) }
+        desk.handOver(text: text, images: photos.map(\.upload), account: before)
         composeAgain()
         audience = .everyone
         guideline = nil
         return true
     }
 
-    /// V17: a saved draft comes back in a fresh composer (never into an edit).
+    /// V17: the newest draft comes back in a fresh composer (never into an edit).
     private func restoreDraft() {
         guard !editing, phase == "normal", text.isEmpty, photos.isEmpty, let owner,
-              let draft = L06PostComposeDraftStore.load(account: owner) else { return }
+              let draft = desk.restore(account: owner) else { return }
         text = draft.text
         photos = draft.images.map { L06ComposePickedPhoto(upload: $0) }
-        draftLink.restored()
         status = CheinCopy(zh: "已恢复上次保存的草稿", en: "Restored your saved draft").text(lang)
     }
 
@@ -619,6 +636,7 @@ struct PostComposeView: View {
         } else {
             owner = account
         }
+        if samples { draftEntries = U3PostEditorSamples.drafts }
         // The prototype maps draft → f-filled and submitting → f-loading; those two only seed samples in previews.
         if Self.kitStates.contains(route.state), route.state.hasPrefix("f-") || samples {
             seedKitState(route.state)
@@ -656,8 +674,9 @@ struct PostComposeView: View {
                 failed = true
                 failReason = nil
             }
-            // The open 草稿箱 (picture run state `drafts`).
-            if state == "drafts" {
+            // The open 草稿箱 (picture run states `drafts`: the two sample rows; `drafts-empty`: 还没有草稿).
+            if state == "drafts" || state == "drafts-empty" {
+                draftEntries = state == "drafts" ? U3PostEditorSamples.drafts : []
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(300))
                     sheet = .drafts
@@ -703,7 +722,7 @@ struct PostComposeView: View {
         failed = false
         failReason = nil
         extras = U3PostExtras()
-        draftLink.detached()
+        desk.detach()
         phase = "normal"
     }
 
@@ -930,72 +949,5 @@ private struct L06ComposePickedPhoto: Identifiable {
         if let ns = NSImage(data: upload.data) { return Image(nsImage: ns) }
         #endif
         return Image(systemName: "photo")
-    }
-}
-
-/// V17: one saved composer draft (text + picked pictures) per account, kept in Application Support until it is
-/// published, discarded, or replaced by the next 存草稿. `PostComposeDrafts/<account id>/draft.json` is the layout
-/// `DeletedAccountLocalData` removes for a deleted account.
-enum L06PostComposeDraftStore {
-    static let folder = "PostComposeDrafts"
-    /// The file of earlier builds held one draft for the whole phone and does not say whose it is. It is removed, never read.
-    static let sharedFile = "chein-post-compose-draft.json"
-
-    private struct Stored: Codable {
-        var text: String
-        var images: [Picture]
-        struct Picture: Codable { var data: Data; var mimeType: String }
-    }
-
-    struct Draft {
-        let text: String
-        let images: [L06PostComposeImage]
-        /// When it was saved (the file's date), for the 草稿箱 row; nil when the phone does not say.
-        var savedAt: Date? = nil
-    }
-
-    /// `root`: tests only. nil = Application Support.
-    private static func base(_ root: URL?) -> URL? {
-        guard let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        try? FileManager.default.removeItem(at: base.appendingPathComponent(sharedFile))
-        return base
-    }
-
-    private static func file(_ account: Int, _ root: URL?) -> URL? {
-        base(root)?.appendingPathComponent(folder, isDirectory: true)
-            .appendingPathComponent(String(account), isDirectory: true)
-            .appendingPathComponent("draft.json")
-    }
-
-    /// False when the draft is not on the phone.
-    static func save(text: String, images: [L06PostComposeImage], account: Int, root: URL? = nil) -> Bool {
-        guard let url = file(account, root) else { return false }
-        let stored = Stored(text: text, images: images.map { Stored.Picture(data: $0.data, mimeType: $0.mimeType) })
-        do {
-            let data = try JSONEncoder().encode(stored)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            #if os(iOS)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            #else
-            try data.write(to: url, options: [.atomic])
-            #endif
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    static func load(account: Int, root: URL? = nil) -> Draft? {
-        guard let url = file(account, root), let data = try? Data(contentsOf: url),
-              let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
-        let images = stored.images.prefix(L06PostComposeRules.maxPhotos).map { L06PostComposeImage(data: $0.data, mimeType: $0.mimeType) }
-        guard !stored.text.isEmpty || !images.isEmpty else { return nil }
-        let savedAt = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
-        return Draft(text: stored.text, images: Array(images), savedAt: savedAt)
-    }
-
-    static func clear(account: Int, root: URL? = nil) {
-        guard let url = file(account, root) else { return }
-        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 }
