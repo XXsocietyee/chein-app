@@ -1079,7 +1079,7 @@ struct L09DirFoot: View {
                 }
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
-                .frame(maxWidth: .infinity, minHeight: 43)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
             }
             .buttonStyle(OfficePressStyle())
