@@ -41,8 +41,6 @@ import CoreMotion
     @State private var confirmSkip = false
     /// MP wave2: a free hint charges first (shake or tap the orb), then is used.
     @State private var charge: PlayHintCharge?
-    /// G11 §6.12: unlocked hint text sits under spoiler dust until tapped to blow away.
-    @State private var revealedLevels: Set<Int> = []
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -188,13 +186,6 @@ import CoreMotion
         }
     }
 
-    private func revealedBinding(for level: Int) -> Binding<Bool> {
-        Binding(
-            get: { revealedLevels.contains(level) },
-            set: { if $0 { revealedLevels.insert(level) } else { revealedLevels.remove(level) } }
-        )
-    }
-
     private func layerRow(_ row: PlayHelpRow) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Button { tap(row) } label: {
@@ -243,7 +234,15 @@ import CoreMotion
             }
         }
         .cyMotion(.smooth, value: row.content != nil)
+        // QA-382 (MP play-help-panel.js:286 / play-help.wxml hl__p): unlocked text is shown at once, not under a cover;
+        // VoiceOver reads it once, when it arrives.
+        .onChange(of: row.content) { old, new in announceUnlocked(old: old, new: new, type: row.contentType ?? row.type) }
         .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
+    }
+
+    private func announceUnlocked(old: String?, new: String?, type: String) {
+        guard old == nil, let new, !new.isEmpty, type != "IMAGE" else { return }
+        AccessibilityNotification.Announcement(new).post()
     }
 
     @ViewBuilder private func contentView(_ content: String, type: String, level: Int) -> some View {
@@ -258,7 +257,6 @@ import CoreMotion
                 .font(CYTypography.body)
                 .foregroundStyle(CYColor.textPrimary).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-                .cySpoiler(revealed: revealedBinding(for: level), hint: "playHelp.view")
                 .accessibilityIdentifier("playHelp.content.\(level)")
         }
     }
