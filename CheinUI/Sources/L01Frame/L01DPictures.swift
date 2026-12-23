@@ -30,11 +30,6 @@ extension L01Pictures {
         default: return nil
         }
     }
-    /// widgets-gallery pictures.
-    static let dClubHero = "club_apply_hero.jpg"
-    static let dFogWall = "roam-journey/home-hero-fog.jpg"
-    static let dLockWall = "fe-night.jpg"
-    static let dWho = ["roam-journey/memoji-1.png", "roam-journey/memoji-2.png", "roam-journey/memoji-3.png"]
 }
 
 /// `.amb > i.img`: a page's `bg` picture, blurred (46 px, saturate 1.35, brightness .72, 90 %) behind the top of the page,
@@ -84,23 +79,6 @@ struct L01DFaces: View {
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(CheinColor.surface, lineWidth: 2))
             }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// An aspect-fill picture whose crop follows CSS `background-position` (`focus`) instead of the centre.
-struct L01DFocusPicture: View {
-    let path: String
-    var focus: UnitPoint = .center
-
-    var body: some View {
-        GeometryReader { geo in
-            CheinPicture(path)
-                .frame(width: geo.size.width, height: geo.size.height)
-                .scaleEffect(1.25, anchor: focus)
-                .frame(width: geo.size.width, height: geo.size.height)
-                .clipped()
         }
         .accessibilityHidden(true)
     }
