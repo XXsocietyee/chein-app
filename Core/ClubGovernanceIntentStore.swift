@@ -5,9 +5,14 @@ import CryptoKit
     var isDurable: Bool { get }
     func contains(_ key: String) throws -> Bool
     func reserve(_ key: String) async throws
+    /// Removes a reservation after a definite answer. A store that can't release throws, and the lock stays.
+    func release(_ key: String) throws
 }
-/// Metadata-only monotonic journal. Neither cancellation, HTTP failure nor relaunch proves
-/// rollback. Reconciliation requires independent source-backed evidence; there is no retry API.
+public extension ClubGovernanceIntentStoring {
+    func release(_ key: String) throws { throw ClubGovernanceFailure.outcomeLocked }
+}
+/// Metadata-only journal. Neither cancellation, HTTP failure nor relaunch proves rollback. Only the coordinator
+/// releases a key, and only for `ClubGovernanceCoordinator.releasableOperations` after a definite answer.
 @MainActor public final class ClubGovernanceFileIntentStore: ClubGovernanceIntentStoring {
     private let directory: URL
     public let isDurable = true
@@ -26,5 +31,10 @@ import CryptoKit
             try Data("pending".utf8).write(to: url(key), options: [.withoutOverwriting])
             #endif
         } catch { throw ClubGovernanceFailure.outcomeLocked }
+    }
+    public func release(_ key: String) throws {
+        let file = url(key)
+        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        guard !FileManager.default.fileExists(atPath: file.path) else { throw ClubGovernanceFailure.outcomeLocked }
     }
 }
