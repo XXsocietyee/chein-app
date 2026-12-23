@@ -17,7 +17,7 @@ import SwiftUI
 extension SRDieController: SRDuelDie {}
 
 /// 能说好几秒走到的宠物。不会的就按差不多的速度走。
-@MainActor protocol SRDuelPetWalker: DGPetHandle { func walk(to spot: DGGround, seconds: Double) }
+@MainActor protocol SRDuelPetWalker: DGPetHandle { func walk(to spot: DGGround, seconds: Double); func slide(to spot: DGGround, quick: Double) }
 extension SRPetController: SRDuelPetWalker {}
 
 /// 宠物脚边那颗。

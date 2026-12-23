@@ -192,7 +192,7 @@ struct SRPetPuffs: Equatable, Sendable {
 }
 
 /// 从一处走到另一处。先提速，快到了慢下来，到了停。
-struct SRPetWalk: Equatable, Sendable {
+struct SRPetWalk: Sendable {
     private(set) var spot: DGGround
     private(set) var clip = DGPetClip.idle
     /// 侧着走和回头走的图只有朝左的，往右就翻过来。
@@ -211,10 +211,25 @@ struct SRPetWalk: Equatable, Sendable {
 
     mutating func go(to spot: DGGround, speed: Double) {
         guard spot.x.isFinite, spot.distance.isFinite, speed > 0 else { return }
+        slide = nil
         if target == nil { heldFor = 1 }
         target = spot; limit = min(40, speed); isHoming = false
     }
     mutating func jump(to spot: DGGround) { self = SRPetWalk(at: spot) }
+
+    /// 较量里换位置：越远越快地滑过去，不迈步，动作照旧。网页一帧挪 dt × quick × (1 + 还差多远)。
+    private(set) var slide: (to: DGGround, quick: Double)?
+    mutating func slide(to spot: DGGround, quick: Double) {
+        guard spot.x.isFinite, spot.distance.isFinite, quick > 0 else { return }
+        self = SRPetWalk(at: self.spot); slide = (spot, quick)
+    }
+    mutating func stepSlide(_ dt: Double) {
+        guard let s = slide, dt.isFinite, dt > 0 else { return }
+        let away = s.to.distance - spot.distance, side = s.to.x - spot.x, d = hypot(away, side)
+        if d <= 0.02 { slide = nil; return }
+        let move = min(d, min(dt, 0.05) * s.quick * (1 + d))
+        spot.distance += away / d * move; spot.x += side / d * move
+    }
 
     mutating func step(_ dt: Double) {
         guard dt.isFinite, dt > 0, target != nil else { return }

@@ -245,7 +245,7 @@ extension SRPetController: SRWinPetSpot {
         guard which == turn, isPlaying else { return }
         isPlaying = false
         if let run, !run.plan.reduced, run.next < run.cues.count, !run.plan.keepsGlow { pet?.play(run.plan.tier.passed ? .sad : .idle, duration: nil) }
-        run?.next = run?.cues.count ?? 0
+        if let end = run?.cues.count { run?.next = end }
         let all = waiting
         waiting = []
         all.forEach { $0.resume() }
