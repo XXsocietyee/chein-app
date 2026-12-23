@@ -700,7 +700,7 @@ struct EventOpsScreen: View {
                     )
                 } else if list.isEmpty {
                     OfficeCard {
-                        OfficeText(copy: CheinCopy(zh: "这一段暂时没有成员", en: "No members in this segment yet"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                        OfficeText(copy: CheinCopy(zh: "暂无成员", en: "No members"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                             .frame(maxWidth: .infinity)
                             .padding(CheinSpace.titleToContent)
                     }
