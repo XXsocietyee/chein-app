@@ -128,7 +128,7 @@ struct MeetupAlbumPage: View {
             ContentUnavailableView {
                 Label(CheinCopy(zh: "登录后查看相册", en: "Log in to see the album").text(lang), systemImage: "person.crop.circle")
             } actions: {
-                Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.open("login") }
+                Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.open("login", params: ["back": "meetup-album"]) }
                     .buttonStyle(CheinButtonStyle(.primary))
             }
         case .notOpen:
@@ -361,7 +361,7 @@ struct MeetupAlbumPage: View {
         // A reload that fails keeps the album on screen.
         if hadAlbum, case .failed = result {
             pendingOpen = nil
-            session.say(CheinCopy(zh: "没刷新成功，稍后再试", en: "Couldn't refresh. Try again later"))
+            session.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
             return
         }
         switch result {

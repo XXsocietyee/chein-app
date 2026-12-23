@@ -175,7 +175,7 @@ struct MeetupAlbumViewer: View {
                                     saveTick += 1
                                     session.say(CheinCopy(zh: "已存到手机", en: "Saved to Photos"))
                                 } else {
-                                    session.say(CheinCopy(zh: "没存上，请在设置里允许添加照片", en: "Not saved. Allow adding photos in Settings"))
+                                    session.say(CheinCopy(zh: "保存失败，请在设置中允许添加照片", en: "Couldn't save. Allow adding photos in Settings."))
                                 }
                             }
                         } label: {
@@ -266,7 +266,7 @@ struct MeetupAlbumRemoveSheet: View {
                     .accessibilityElement(children: .combine)
                 }
                 if let failure {
-                    Label(failure == .notOpen ? CheinCopy(zh: "这个功能还没开放", en: "This isn't open yet").text(lang)
+                    Label(failure == .notOpen ? CheinUnavailable.notOpenTitle.text(lang)
                                               : CheinCopy(zh: "未成功，请重试", en: "Didn't go through. Try again.").text(lang),
                           systemImage: "exclamationmark.triangle")
                         .font(.chein(.footnote, weight: .semibold))

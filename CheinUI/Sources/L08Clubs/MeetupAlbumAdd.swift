@@ -21,7 +21,10 @@ struct MeetupAlbumAdd: View {
         var upload = false
 
         init(state: String) {
+            // Review pictures only: a Release build never uploads before 加 N 张 is tapped.
+            #if DEBUG
             upload = state == "uploading" || state == "upload-failed"
+            #endif
         }
     }
 
@@ -257,7 +260,7 @@ struct MeetupAlbumAdd: View {
         case .sending(let p): CheinCopy(zh: "上传中 \(Int((p * 100).rounded()))%", en: "Uploading \(Int((p * 100).rounded()))%")
         case .done: CheinCopy(zh: "已加好", en: "Added")
         case .failed: CheinCopy(zh: "上传失败", en: "Upload failed")
-        case .tooLarge: CheinCopy(zh: "太大了，传不了", en: "Too large to upload")
+        case .tooLarge: CheinCopy(zh: "文件过大", en: "File too large")
         }
     }
 

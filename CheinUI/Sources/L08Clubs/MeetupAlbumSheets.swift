@@ -236,8 +236,8 @@ struct MeetupAlbumAppealForm: View {
             } footer: {
                 HStack {
                     if let failure {
-                        Text(failure == .notOpen ? CheinCopy(zh: "这个功能还没开放", en: "This isn't open yet").text(lang)
-                                                 : CheinCopy(zh: "没提交上，再试一次", en: "Not sent. Try again").text(lang))
+                        Text(failure == .notOpen ? CheinUnavailable.notOpenTitle.text(lang)
+                                                 : CheinCopy(zh: "提交失败，请重试", en: "Couldn't submit. Try again.").text(lang))
                             .foregroundStyle(CheinPaper.ink)
                     } else {
                         Text(CheinCopy(zh: "只能提交一次", en: "You can send this once").text(lang))
