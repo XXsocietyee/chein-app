@@ -367,8 +367,8 @@ public struct L17LiveThemeDetail: Sendable {
     func l17SelfPlayPage(topicID: Int) -> AnyView?
     /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
-    /// The signed-in account can open `l17SelfPlayPage` for this topic now (server switch, approval and role all say
-    /// yes). When it says no, the topic offers no self-play button.
+    /// Self-play can open for this topic: signed in, `l17SelfPlayPage` would open now (server switch, approval and role
+    /// all say yes); signed out, self-play is on sale at all. When it says no, the topic offers no self-play button.
     func l17SelfPlayOpens(topicID: Int) -> Bool
     /// US: what the main button of a route `l17Topic` read offers. Read while drawing, so a pass that becomes available
     /// or is bought changes the button.
@@ -768,16 +768,16 @@ enum L17LiveCache {
 }
 
 /// What the dock button of a live topic offers before the player holds a ticket (not sold out, not ended, no US route
-/// offer). Free self-play only where the flow opens: signed out it asks to sign in first, signed in the account's
-/// server switch, approval and role decide. Otherwise the session list, and with no session at all nothing to tap:
+/// offer). Free self-play only where `l17SelfPlayOpens` says it opens (signed out it then asks to sign in first).
+/// Otherwise the session list, and with no session at all nothing to tap:
 /// the button stays, off, and says so. A free topic without self-play has no sign-up here, so it never says 免费报名.
 enum L17LiveOffer: Equatable {
     case selfPlay
     case sessions
     case none
 
-    static func of(freeSelfPlay: Bool, selfPlayOpens: Bool, signedOut: Bool, hasSessions: Bool) -> L17LiveOffer {
-        if freeSelfPlay && (signedOut || selfPlayOpens) { return .selfPlay }
+    static func of(freeSelfPlay: Bool, selfPlayOpens: Bool, hasSessions: Bool) -> L17LiveOffer {
+        if freeSelfPlay && selfPlayOpens { return .selfPlay }
         return hasSessions ? .sessions : .none
     }
 

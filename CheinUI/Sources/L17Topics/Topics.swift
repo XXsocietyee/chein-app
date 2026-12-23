@@ -730,7 +730,6 @@ struct L17TopicDetail: View {
         return L17LiveOffer.of(
             freeSelfPlay: liveMode && L17Live.offersFreeSelfPlay(topicID),
             selfPlayOpens: id.map { L17Live.provider?.l17SelfPlayOpens(topicID: $0) == true } ?? false,
-            signedOut: signedOut,
             hasSessions: liveHasSessions
         )
     }
