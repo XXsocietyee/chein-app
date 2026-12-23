@@ -407,7 +407,7 @@ struct L01RoamMapScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// `.xcx-pbar`: 更多 · main (继续 green / 暂停 orange, 松开取消 while held) · 拍照 (打卡 after a check-in).
+    /// `.xcx-pbar`: 更多 · main (继续 / 暂停, 松开取消 while held; a black disc) · 拍照 (打卡 after a check-in).
     private var bar: some View {
         HStack(alignment: .top, spacing: L01RoamWalkMetric.barGap) {
             barButton(
@@ -456,7 +456,7 @@ struct L01RoamMapScreen: View {
 
     /// Tap: 继续 → idle, 暂停 → map. Hold 3 s: ends the roam (→ arrive); after a short hold it shows 松开取消.
     private var mainButton: some View {
-        let tone = (running || holdShown) ? L01RoamWalkTone.run : L01RoamWalkTone.go
+        let tone = L01RoamWalkTone.main
         let title: CheinCopy = holdShown
             ? CheinCopy(zh: "松开取消", en: "Release to cancel")
             : (running ? CheinCopy(zh: "暂停", en: "Pause") : CheinCopy(zh: "继续", en: "Resume"))

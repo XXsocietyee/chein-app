@@ -975,9 +975,9 @@ struct FEHero: View {
         HStack(alignment: .top, spacing: CheinSpace.cardGap) {
             Text(mark)
                 .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.destructive)
+                .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .background(CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.xs))
+                .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.xs))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Txt(title, en: titleEn, weight: .semibold)

@@ -188,7 +188,8 @@ struct RoamSessionPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
             Text(label)
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
+                // Labels under the numbers on the glass card: white at 70 % (approved roam HTML, `.xcx-stats3 span`).
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }

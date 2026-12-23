@@ -296,7 +296,8 @@ struct L03WalkLivePage: View {
                 .foregroundStyle(CheinColor.textPrimary)
             Text(label)
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
+                // Labels under the numbers on the glass card: white at 70 % (approved roam HTML, `.xcx-stats3 span`).
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -512,9 +513,9 @@ struct L03WalkLivePage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                 if let gap = farGap(place) {
                     // V54: a too-far 打卡 says how far is left (MP `.zc-far`), never just greys out.
-                    Text(L03WalkText.farHint(gap, lang))
+                    (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03WalkText.farHint(gap, lang)))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.warning)
+                        .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
