@@ -113,25 +113,25 @@ struct StoryRunShot: Identifiable {
     heal-fill|dice|撞满一格|没心了|SRHealView||
     heal-hand|dice|不会摇也能过|没心了|SRHealView||
     heal-done|dice|活过来了|没心了|SRHealView||
-    pet-corner|dice|故事页角上的宠物|走故事|SRPetView||
-    pet-corner-say|dice|宠物说一句|路上可以掷|SRPetView||
-    pet-tuck|dice|收起来|走故事|||
-    pet-mode|dice|宠物模式|走故事|||
-    pet-talk|dice|宠物模式：打字聊|走故事|||
-    pet-arrive|dice|宠物模式：到站|走故事|||
-    pet-game-turn|dice|小游戏：摇|走故事||stardust|
-    pet-game-code|dice|小游戏：敲|走故事||stardust|
-    pet-game-strike|dice|小游戏：正点|走故事||stardust|
-    pet-game-toss|dice|小游戏：投|走故事||stardust|
-    pet-game-hop|dice|小游戏：跳|走故事||stardust|
-    pet-game-catch|dice|小游戏：接|走故事||stardust|
-    pet-game-hide|dice|小游戏：藏|走故事||stardust|
-    pet-game-pose|dice|小游戏：拍|走故事||stardust|
-    pet-game-fit|dice|小游戏：对|走故事||stardust|
-    pet-game-light|dice|小游戏：木头人|走故事||stardust|
-    pet-game-watch|dice|小游戏：数秒|走故事||stardust|
-    pet-game-dice|dice|小游戏：比大小|走故事||stardust|
-    pet-game-ask|dice|小游戏：问|走故事||stardust|
+    pet-corner|dice|故事页角上的宠物|走故事|SRPetModeHost||
+    pet-corner-say|dice|宠物说一句|路上可以掷|SRPetModeHost||
+    pet-tuck|dice|收起来|走故事|SRPetModeHost||
+    pet-mode|dice|宠物模式|走故事|SRPetModeView||
+    pet-talk|dice|宠物模式：打字聊|走故事|SRPetModeView||
+    pet-arrive|dice|宠物模式：到站|走故事|SRPetModeView||
+    pet-game-turn|dice|小游戏：摇|走故事|SRPetPlayView|stardust|
+    pet-game-code|dice|小游戏：敲|走故事|SRPetPlayView|stardust|
+    pet-game-strike|dice|小游戏：正点|走故事|SRPetPlayView|stardust|
+    pet-game-toss|dice|小游戏：投|走故事|SRPetPlayView|stardust|
+    pet-game-hop|dice|小游戏：跳|走故事|SRPetPlayView|stardust|
+    pet-game-catch|dice|小游戏：接|走故事|SRPetPlayView|stardust|
+    pet-game-hide|dice|小游戏：藏|走故事|SRPetPlayView|stardust|
+    pet-game-pose|dice|小游戏：拍|走故事|SRPetPlayView|stardust|
+    pet-game-fit|dice|小游戏：对|走故事|SRPetPlayView|stardust|
+    pet-game-light|dice|小游戏：木头人|走故事|SRPetPlayView|stardust|
+    pet-game-watch|dice|小游戏：数秒|走故事|SRPetPlayView|stardust|
+    pet-game-dice|dice|小游戏：比大小|走故事|SRPetPlayView|stardust|
+    pet-game-ask|dice|小游戏：问|走故事|SRPetPlayView|stardust|
     pet-stand|dice|没碰，站着|走故事|SRPetTouchView||
     pet-press|dice|按住 150 毫秒|走故事|SRPetTouchView|paper|
     pet-rub-right|dice|往右摸|走故事|SRPetTouchView|paper|

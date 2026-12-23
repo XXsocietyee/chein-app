@@ -99,7 +99,11 @@ import UIKit
 extension StoryRunGallery {
     static func pets(_ shot: StoryRunShot, _ p: PartContext) -> AnyView? {
         if let moves = StoryRunPetHand.moves(shot.id) { return AnyView(StoryRunPetTouch(moves: moves, context: p)) }
-        return dice(shot, p)
+        switch shot.id {
+        case "pet-corner", "pet-corner-say", "pet-tuck": return AnyView(StoryRunPetCorner(id: shot.id, context: p))
+        case "pet-mode", "pet-talk", "pet-arrive": return AnyView(StoryRunPetMode(id: shot.id, context: p))
+        default: return StoryRunPetGame.of(shot.id).map { AnyView(StoryRunPetPlay(game: $0, context: p)) }
+        }
     }
 }
 
@@ -204,6 +208,141 @@ private struct StoryRunPetTouch: View {
             try? await clock.sleep(until: start + .seconds(Double(i + 1) * StoryRunPetHand.frame))
             if Task.isCancelled { return }
         }
+    }
+}
+
+/// 路上那一段用的样子。东西只用《最后一件失物》那几件，不写站名。
+extension StoryRunPetHand {
+    static func stop(_ id: String) -> SRPetModeStop {
+        id == "pet-arrive"
+            ? SRPetModeStop(number: 1, leg: SRPetModeLeg(hasGame: true, object: "radio", part: "knob", game: "turn", metersLeft: 10, metersTotal: 300), carry: .note)
+            : SRPetModeStop(number: 1, leg: SRPetModeLeg(hasGame: true, object: "radio", part: "knob", game: "turn", metersLeft: 250, metersTotal: 300), carry: .note)
+    }
+    /// 进去以后等几秒停：宠物模式里它走到跟前、打着招呼；到站是它已经把缺的那块刨出来、举在头上。
+    static func settle(_ id: String) -> Double { id == "pet-arrive" ? 3.6 : id == "pet-talk" ? 4 : 1.6 }
+}
+
+/// 故事页右下角那只。底下垫几行字，只为看它挡不挡正文。
+private struct StoryRunPetCorner: View {
+    let id: String, context: PartContext
+    @State private var stage: SRPetModeStage?
+
+    var body: some View {
+        let skin = context.skin
+        ZStack {
+            Text(String(repeating: "架子上的东西都挂着签。只有最里头那一件，没有。\n\n", count: 6)).font(.title3).foregroundStyle(Color(skin.ink)).padding(28)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            if let stage { SRPetModeHost(stage: stage, walksIn: id == "pet-corner") }
+        }
+        .background { SkinBackdrop(skin: skin, reducedMotion: context.reducedMotion) }
+        .task { await play() }
+        .onDisappear { stage?.shutdown() }
+    }
+    private func play() async {
+        guard stage == nil else { return }
+        await storyRunFetch(context.dgPet, [.idle, .walk, .poke, .sniff, .talk, .sleep])
+        guard !Task.isCancelled else { return }
+        let s = SRPetModeStage(stop: StoryRunPetHand.stop(id), pet: context.dgPet, tone: context.tone)
+        stage = s
+        try? await Task.sleep(for: .seconds(1))
+        switch id {
+        case "pet-tuck": s.send(.stow)
+        case "pet-corner-say":
+            // 一句留 2.8 秒，没收走之前接着说同一句，什么时候截都在。
+            while !Task.isCancelled { s.corner.say(context.run.say.mid); try? await Task.sleep(for: .seconds(2)) }
+        default: break
+        }
+    }
+}
+
+/// 点进去是宠物的那一面。
+private struct StoryRunPetMode: View {
+    let id: String, context: PartContext
+    @State private var stage: SRPetModeStage?
+    @StateObject private var freeze = StoryRunFreeze()
+
+    var body: some View {
+        ZStack {
+            Color(context.skin.ground).ignoresSafeArea()
+            if let stage { SRPetModeHost(stage: stage) }
+        }
+        .modifier(StoryRunFrozen(freeze: freeze))
+        .task { await play() }
+        .onDisappear { stage?.shutdown() }
+    }
+    private func play() async {
+        guard stage == nil else { return }
+        await storyRunFetch(context.dgPet)
+        guard !Task.isCancelled else { return }
+        let s = SRPetModeStage(stop: StoryRunPetHand.stop(id), pet: context.dgPet, tone: context.tone)
+        stage = s
+        s.send(.open)
+        let all = StoryRunPetHand.settle(id)
+        if id == "pet-talk" {
+            // 打字聊天按业主的意思没有做，它只说写好的话：等招呼打完，戳它一下。
+            try? await Task.sleep(for: .seconds(all - 0.6)); s.scene?.pokeForVoice()
+            try? await Task.sleep(for: .seconds(0.6))
+        } else { try? await Task.sleep(for: .seconds(all)) }
+        guard !Task.isCancelled else { return }
+        freeze.take()
+    }
+}
+
+/// 十三种小游戏，每种一件东西、缺的一块。
+private struct StoryRunPetGame {
+    var game: String?, object: String, part: String?, carry = SRPetModePaper.note, person: SRPetPlayPerson?
+
+    static func of(_ id: String) -> StoryRunPetGame? {
+        switch id {
+        case "pet-game-turn": StoryRunPetGame(game: "turn", object: "gramo", part: "crank")
+        case "pet-game-code": StoryRunPetGame(game: "code", object: "telegraph", part: nil)
+        case "pet-game-strike": StoryRunPetGame(game: "strike", object: "clock", part: "hand")
+        case "pet-game-toss": StoryRunPetGame(game: "toss", object: "mailbox", part: "stamp", carry: .letter)
+        case "pet-game-hop": StoryRunPetGame(game: "hop", object: "crate", part: "rope")
+        case "pet-game-catch": StoryRunPetGame(game: "catch", object: "frame", part: nil, carry: .stamp)
+        case "pet-game-hide": StoryRunPetGame(game: "hide", object: "portico", part: "wing")
+        case "pet-game-pose": StoryRunPetGame(game: "pose", object: "camera", part: "film")
+        case "pet-game-fit": StoryRunPetGame(game: "fit", object: "frame", part: "lens")
+        case "pet-game-light": StoryRunPetGame(game: "light", object: "robot", part: "windkey")
+        case "pet-game-watch": StoryRunPetGame(game: "watch", object: "meter", part: "bulb")
+        case "pet-game-dice": StoryRunPetGame(game: "dice", object: "doll", part: "coin")
+        case "pet-game-ask": StoryRunPetGame(game: nil, object: "doll", part: nil, person: doll)
+        default: nil
+        }
+    }
+    private static let doll = SRPetPlayPerson(name: "套娃", way: .ask, facts: [
+        SRPetPlayFact(id: "a", ask: "你在这儿多久了？", say: "比这排架子还久。"),
+        SRPetPlayFact(id: "b", ask: "谁把它放在最里头的？", say: "走得很慢的一个人。"),
+    ], things: [SRPetPlayThingShown(id: "scarf", name: "一条旧围巾", part: nil)])
+}
+
+private struct StoryRunPetPlay: View {
+    let game: StoryRunPetGame, context: PartContext
+    @State private var stage: SRPetPlayStage?
+    @StateObject private var freeze = StoryRunFreeze()
+
+    var body: some View {
+        ZStack {
+            Color(context.skin.ground).ignoresSafeArea()
+            if let stage { SRPetPlayView(stage: stage) }
+        }
+        .modifier(StoryRunFrozen(freeze: freeze))
+        .task { await play() }
+        .onDisappear { stage?.close() }
+    }
+    private func play() async {
+        guard stage == nil else { return }
+        await storyRunFetch(context.dgPet)
+        guard !Task.isCancelled else { return }
+        let stop = SRPetModeStop(number: 3, leg: SRPetModeLeg(hasGame: true, object: game.object, part: game.part, game: game.game), carry: game.carry, count: 7)
+        let s = SRPetPlayStage(stop: stop, pet: context.dgPet, tone: context.tone, palette: DGPalette(rawValue: context.palette.rawValue)!, person: game.person, seed: 7)
+        stage = s
+        // 「对」的影子是开局那一刻剪下来的，图还没解好就是空的，所以等图好了重开一局。
+        if game.game == "fit" { try? await Task.sleep(for: .seconds(1)); s.again() }
+        // 开局先自己示范 2.4 秒，停在示范当中。
+        try? await Task.sleep(for: .seconds(1.6))
+        guard !Task.isCancelled else { return }
+        freeze.take()
     }
 }
 #elseif DEBUG

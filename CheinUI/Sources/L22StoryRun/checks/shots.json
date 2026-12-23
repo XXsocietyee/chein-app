@@ -1475,14 +1475,15 @@
    "web": "at(L,P,'snd');await zz(3200)",
    "webNeed": ".pt .pt__cv",
    "sample": "走故事",
-   "view": "SRPetView",
+   "view": "SRPetModeHost",
    "looks": ["stardust", "paper", "survival", "cyber"],
    "palettes": ["default"],
    "pets": ["peng", "douya", "gudu", "mashu", "mian"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false, true],
-   "see": "滑动时走、停下来站、二十秒没动睡；头上顶着这一路的东西；五只都看"
+   "wait": 5,
+   "see": "滑动时走、停下来站、二十秒没动睡；头上顶着这一路的东西；五只都看；底下垫的几行字只看挡不挡；滑着走和二十秒后睡要手动看"
   },
   {
    "id": "pet-corner-say",
@@ -1491,13 +1492,14 @@
    "web": "at(L,P,'mid');await up(()=>document.querySelector('.pt__bub.on'),9000);await zz(300)",
    "webNeed": ".pt__bub.on",
    "sample": "路上可以掷",
-   "view": "SRPetView",
+   "view": "SRPetModeHost",
    "looks": ["stardust", "paper", "survival", "cyber"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
+   "wait": 4,
    "see": "「砸到我了！」；不说剧情、不说地点"
   },
   {
@@ -1507,13 +1509,14 @@
    "web": "at(L,P,'snd');await zz(1200);PET.p.tuck(true);await zz(900)",
    "webNeed": ".pt.is-tuck",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetModeHost",
    "looks": ["stardust", "paper", "survival", "cyber"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
+   "wait": 4,
    "see": "往右拨收起，点一下叫出来；收起后做题也不出来"
   },
   {
@@ -1523,14 +1526,15 @@
    "web": "at(L,P,'snd');await zz(900);openWalk({pet:true,play:false});await zz(2600)",
    "webNeed": ".pm .pm__tray",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetModeView",
    "looks": ["stardust", "paper", "survival", "cyber"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "听故事／宠物模式两个标签；球、饼干、能问的话、按住说话；不写站名；AI 聊天关闭"
+   "wait": 5,
+   "see": "听故事／宠物模式两个标签；球、饼干、能问的话、按住说话；不写站名；AI 聊天关闭；打字、按住说话、能问的话按业主的意思没有做"
   },
   {
    "id": "pet-talk",
@@ -1539,14 +1543,15 @@
    "web": "at(L,P,'snd');await zz(900);openWalk({pet:true,play:false});await zz(1500);document.querySelector('.ai__sugs button').click();await zz(1600)",
    "webNeed": ".ai__log .msg",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetModeView",
    "looks": ["stardust", "paper", "survival", "cyber"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "只有写好的句子"
+   "wait": 7,
+   "see": "只有写好的句子；App 没有打字聊天，这一格是戳它一下它说一句"
   },
   {
    "id": "pet-arrive",
@@ -1555,13 +1560,14 @@
    "web": "at(L,P,'snd');await zz(2600);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1500);PET.w.jump(10);await zz(1800)",
    "webNeed": ".walk.arrived",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetModeView",
    "looks": ["stardust", "paper", "survival", "cyber"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
+   "wait": 7,
    "see": "立着这一站的东西，缺的那块在手边；App 不写站名（和网页不同，按任务书）"
   },
   {
@@ -1571,14 +1577,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='turn';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-code",
@@ -1587,14 +1594,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='code';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-strike",
@@ -1603,14 +1611,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='strike';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-toss",
@@ -1619,14 +1628,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='toss';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-hop",
@@ -1635,14 +1645,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='hop';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-catch",
@@ -1651,14 +1662,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='catch';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-hide",
@@ -1667,14 +1679,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='hide';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-pose",
@@ -1683,14 +1696,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='pose';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-fit",
@@ -1699,14 +1713,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='fit';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 6,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-light",
@@ -1715,14 +1730,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='light';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-watch",
@@ -1731,14 +1747,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='watch';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-dice",
@@ -1747,14 +1764,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='dice';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "怎么玩靠它自己先动一下；输赢、几次看小点；赢了提示 +1 或幸运 +1；再来／回到故事；停在它自己示范的那一刻"
   },
   {
    "id": "pet-game-ask",
@@ -1763,14 +1781,15 @@
    "web": "at(L,P,'snd');LEGS.R[S.g.id].stops[0].play='ask';await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1300);PET.w.jump(10);await zz(1300);PET.w.start();await zz(1800)",
    "webNeed": ".pm.is-nat",
    "sample": "走故事",
-   "view": "",
+   "view": "SRPetPlayView",
    "looks": ["stardust"],
    "palettes": ["default"],
    "pets": ["peng"],
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false],
-   "see": "只用写好的句子，AI 聊天关闭；赢了提示 +1 或幸运 +1；再来／回到故事"
+   "wait": 5,
+   "see": "只用写好的句子，AI 聊天关闭；赢了提示 +1 或幸运 +1；再来／回到故事；停在它刚开口"
   },
   {
    "id": "pet-stand",
