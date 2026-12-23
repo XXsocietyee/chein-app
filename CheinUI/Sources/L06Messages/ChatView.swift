@@ -1182,7 +1182,9 @@ struct L06ChatView: View {
 
     @ViewBuilder
     func liftClone(_ bubble: L06Bubble) -> some View {
-        if kind == .room {
+        if kind == .room, let poll = livePoll(bubble) {
+            L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in })
+        } else if kind == .room {
             dcBody(bubble)
                 .padding(CheinRadius.s)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -1245,7 +1247,8 @@ struct L06ChatView: View {
         closeLift {
             switch key {
             case "copy":
-                L06Paste.copy(bubble.text.text(lang))
+                // A poll copies its question, not the line that announces it.
+                L06Paste.copy(livePoll(bubble)?.question.text(lang) ?? bubble.text.text(lang))
                 session.toast("已复制", "Copied")
             case "reply":
                 startReply(bubble)

@@ -573,6 +573,40 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
     #expect(poll([0, 0], mine: nil, deadline: nil, closed: true).leaders.isEmpty)
 }
 
+@Test func onlyACardThatTakesAVoteHasTappableOptionsAndCircles() {
+    func card(mine: Int?, closed: Bool = false, canVote: Bool = true) -> U3ChannelChatPoll {
+        U3ChannelChatPoll(id: "p", question: CheinCopy(zh: "q", en: "q"),
+                          options: [.init(id: 0, title: CheinCopy(zh: "a", en: "a"), votes: 1), .init(id: 1, title: CheinCopy(zh: "b", en: "b"), votes: 0)],
+                          mine: mine, closed: closed, canVote: canVote && mine == nil)
+    }
+    #expect(card(mine: nil).takesVotes())
+    // Voted: the vote is final, no option takes a tap and none draws an empty circle.
+    #expect(!card(mine: 0).takesVotes())
+    // Ended, and a chat this person can only read.
+    #expect(!card(mine: nil, closed: true).takesVotes())
+    #expect(!card(mine: nil).takesVotes(interactive: false))
+    #expect(!card(mine: nil, canVote: false).takesVotes())
+    // A closing time that passed.
+    var late = card(mine: nil)
+    late.deadline = Date().addingTimeInterval(-60)
+    #expect(!late.takesVotes())
+}
+
+@MainActor
+@Test func aPollHasTheMessageMenuOfItsRow() {
+    let mine = L06Bubble(id: "live-30", author: "me", kind: .system, text: CheinCopy(zh: "我发起了投票：去哪？", en: "You started a poll: 去哪？"))
+    let theirs = L06Bubble(id: "live-31", author: "live-42", kind: .system, text: CheinCopy(zh: "阿柚发起了投票：去哪？", en: "阿柚 started a poll: 去哪？"))
+    // My poll: 复制 only.
+    #expect(L06ChatView.liveMenu(mine, poll: true, canReport: true).map(\.id) == ["copy"])
+    // Someone else's: 复制 and 举报, on the same condition as other messages.
+    #expect(L06ChatView.liveMenu(theirs, poll: true, canReport: true).map(\.id) == ["copy", "report"])
+    #expect(L06ChatView.liveMenu(theirs, poll: true, canReport: false).map(\.id) == ["copy"])
+    // A line that is not a poll keeps the rule of other messages: 举报 only.
+    #expect(L06ChatView.liveMenu(theirs, poll: false, canReport: true).map(\.id) == ["report"])
+    let local = L06Bubble(id: "live-local-1", author: "live-42", kind: .system, text: CheinCopy(zh: "", en: ""))
+    #expect(L06ChatView.liveMenu(local, poll: true, canReport: true).map(\.id) == ["copy"])
+}
+
 @Test func aPollDraftIsReadyWithAQuestionAndTwoDifferentOptions() {
     let now = Date()
     var draft = U3ChannelChatPollDraft()

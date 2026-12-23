@@ -36,6 +36,12 @@ struct U3ChannelChatPoll: Identifiable, Equatable {
         closed || (deadline.map { $0 <= now } ?? false)
     }
 
+    /// Whether a tap on an option votes now. The same rule draws the empty circles: a voted, ended or read-only card
+    /// has none, only the own check before the count.
+    func takesVotes(at now: Date = .now, interactive: Bool = true) -> Bool {
+        !isClosed(at: now) && canVote && mine == nil && interactive
+    }
+
     /// The option(s) with the most votes, bold once the poll has ended.
     var leaders: Set<Int> {
         let top = options.map(\.votes).max() ?? 0
@@ -126,19 +132,29 @@ struct L06ChatPollEmbed: View {
     var end: (() -> Void)?
     /// The closing time passed while on screen: read the poll again for its final counts.
     var expired: (() -> Void)?
+    /// The message's menu (复制, 举报): a long press opens it with the card's frame; VoiceOver lists the same actions.
+    var actions: [L06ChatMenuItem] = []
+    var act: ((String) -> Void)?
+    var hold: ((CGRect) -> Void)?
+    /// The message's menu is open for this card.
+    var menuOpen = false
 
     /// Moves only when the closing time passes, so nothing redraws on a clock.
     @State private var now = Date.now
+    @State private var frame = CGRect.zero
+    /// A long press just opened the menu: the tap that ends it is not a vote.
+    @State private var held = false
 
     private var closed: Bool { poll.isClosed(at: now) }
     private var counted: Bool { poll.hasCounts && (poll.mine != nil || closed) }
-    private var active: Bool { !closed && poll.canVote && poll.mine == nil && interactive }
+    private var active: Bool { poll.takesVotes(at: now, interactive: interactive) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             L06Label(CheinCopy(zh: "投票", en: "Poll"), style: .caption, color: L06ChatInk.muted)
                 .padding(.bottom, 6)
             L06Label(poll.question, style: .subhead, weight: .semibold)
+                .modifier(L06ChatPollActions(actions: actions, act: act))
             if let line = poll.line(at: now) {
                 L06Label(line, style: .caption, color: L06ChatInk.muted)
                     .padding(.top, 2)
@@ -152,7 +168,7 @@ struct L06ChatPollEmbed: View {
                     .frame(height: 0.5)
                     .padding(.horizontal, -CheinRadius.s)
                     .padding(.top, CheinRadius.s)
-                Button { if !busy { end() } } label: {
+                Button { if held { held = false } else if !busy { end() } } label: {
                     L06Label(CheinCopy(zh: "结束投票", en: "End poll"), style: .footnote, color: L06ChatInk.secondary)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         .contentShape(Rectangle())
@@ -172,6 +188,15 @@ struct L06ChatPollEmbed: View {
         }
         .clipShape(CheinRadius.continuous(CheinRadius.xs))
         .padding(.top, 6)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(L06ChatSpace.name)) } action: { frame = $0 }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs).onEnded { _ in
+                guard let hold, !actions.isEmpty else { return }
+                held = true
+                hold(frame)
+            }
+        )
+        .onChange(of: menuOpen) { _, open in if !open { held = false } }
         .accessibilityElement(children: .contain)
         .task(id: poll.deadline) { await waitForDeadline() }
     }
@@ -190,9 +215,9 @@ struct L06ChatPollEmbed: View {
         let shape = CheinRadius.continuous(CheinRadius.xs)
         let mine = poll.mine == index
         let top = closed && poll.leaders.contains(index)
-        // Circles mean "tap to vote" or "your vote"; an ended or read-only card keeps only the own check.
-        let circles = !closed && (active || poll.mine != nil)
-        return Button { if active && !busy { vote(index) } } label: {
+        // Circles only where a tap votes; a voted, ended or read-only card keeps only the own check before the count.
+        let circles = active
+        return Button { tapped(index) } label: {
             HStack(spacing: 10) {
                 if circles { mark(mine) }
                 L06Label(option.title, style: .subhead, weight: top ? .semibold : .regular)
@@ -229,6 +254,17 @@ struct L06ChatPollEmbed: View {
         .accessibilityValue(Text(spoken(option, mine: mine).text(lang)))
         .accessibilityAddTraits(active ? .isButton : [])
         .accessibilityRemoveTraits(active ? [] : .isButton)
+        .modifier(L06ChatPollActions(actions: actions, act: act))
+    }
+
+    /// A normal tap votes; the release of a long press does not.
+    private func tapped(_ index: Int) {
+        guard !held else {
+            held = false
+            return
+        }
+        guard active, !busy else { return }
+        vote(index)
     }
 
     /// 我的选择，3 票 · 3 票 · nothing before the counts show.
@@ -249,6 +285,21 @@ struct L06ChatPollEmbed: View {
             .foregroundStyle(on ? CheinColor.primaryText : L06ChatInk.muted, CheinColor.primaryFill)
             .frame(width: check, height: check)
             .accessibilityHidden(true)
+    }
+}
+
+/// The message menu's items as VoiceOver actions, on the question and on each option.
+private struct L06ChatPollActions: ViewModifier {
+    @Environment(\.cheinLang) private var lang
+    let actions: [L06ChatMenuItem]
+    let act: ((String) -> Void)?
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            ForEach(actions) { item in
+                Button(item.title.text(lang)) { act?(item.id) }
+            }
+        }
     }
 }
 

@@ -149,11 +149,17 @@ extension L06ChatView {
     }
 
     func liveLiftItems(_ bubble: L06Bubble) -> [L06ChatMenuItem] {
+        return Self.liveMenu(bubble, poll: livePoll(bubble) != nil, canReport: live.allowed.report)
+    }
+
+    /// 复制 for a text and for a poll (its question); 举报 for someone else's message on the server, a poll included:
+    /// its question and options are written by people.
+    static func liveMenu(_ bubble: L06Bubble, poll: Bool, canReport: Bool) -> [L06ChatMenuItem] {
         var items: [L06ChatMenuItem] = []
-        if bubble.kind == .text {
+        if bubble.kind == .text || poll {
             items.append(L06ChatMenuItem(id: "copy", title: CheinCopy(zh: "复制", en: "Copy"), icon: "doc.on.doc"))
         }
-        if bubble.author != "me", live.allowed.report, U3ChatLive.serverID(bubble.id) != nil {
+        if bubble.author != "me", canReport, U3ChatLive.serverID(bubble.id) != nil {
             items.append(L06ChatMenuItem(id: "report", title: CheinCopy(zh: "举报", en: "Report"), icon: "exclamationmark.triangle", destructive: true))
         }
         return items
@@ -210,13 +216,16 @@ extension L06ChatView {
 
     func dcPoll(_ poll: U3ChannelChatPoll, bubble: L06Bubble, index: Int) -> some View {
         let canClose = U3ChatLive.serverID(bubble.id).flatMap { live.polls[$0]?.canClose } ?? false
+        let items = liveLiftItems(bubble)
         return HStack(alignment: .top, spacing: 10) {
             profileFace(bubble, size: 40, label: dcName(bubble.author))
             VStack(alignment: .leading, spacing: 2) {
                 dcHeader(bubble, index: index, role: model.role(bubble.author))
                 L06ChatPollEmbed(poll: poll, busy: live.busy, interactive: live.votesHere, vote: { voteLive(poll, $0) },
                                  end: canClose ? { endLivePoll(poll.id) } : nil,
-                                 expired: { live.refreshPoll(pollItemID: poll.id) })
+                                 expired: { live.refreshPoll(pollItemID: poll.id) },
+                                 actions: items, act: { runLift($0, bubble: bubble) },
+                                 hold: { openLift(bubble.id, rect: $0) }, menuOpen: lift?.id == bubble.id)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

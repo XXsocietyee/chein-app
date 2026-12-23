@@ -65,7 +65,7 @@ final class U3ChatLiveSample: U3ChatLiveData {
         if state.hasPrefix("poll") {
             let talk = [
                 say(1, Self.host, .text("各位今晚的外滩夜行照常，天气不错 🌙"), Self.at(18, 2)),
-                say(2, Self.lin, .text("收到，我带两位朋友"), Self.at(18, 3))
+                say(2, Self.lin, .text("收到，我带两位朋友"), Self.at(18, 2))
             ]
             guard !["poll-new", "poll-filled"].contains(state) else { return talk }
             return talk + [say(3, state == "poll-own" ? Self.me : Self.lin, .poll(question: Self.question), Self.at(18, 20))]
