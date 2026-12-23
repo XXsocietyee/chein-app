@@ -77,7 +77,7 @@ import UIKit
                 .clipShape(RoundedRectangle(cornerRadius: ProfileSettingsMP.radiusLG, style: .continuous))
                 // App-only facts (no MP row): storefront market and the onboarding replay follow the MP menu.
                 ProfileSettingsMPCellList {
-                    marketRow
+                    marketRow(UserMarketMemory.legalDocumentMarket(deployment: market))
                     if let icp = appInformation.icpFiling { icpRow(icp) }
                     if FirstLaunchOnboarding.isEnabled {
                         Button { showsOnboardingReplay = true } label: {
@@ -192,7 +192,8 @@ import UIKit
         .contentShape(Rectangle())
     }
 
-    private var marketRow: some View {
+    /// The player's own market, as Settings home shows it (`legalDocumentMarket`), not the deployment's.
+    private func marketRow(_ market: RegionalMarket?) -> some View {
         LabeledContent {
             Text(verbatim: SettingsHomePage.marketText(market)).foregroundStyle(.secondary)
         } label: {
