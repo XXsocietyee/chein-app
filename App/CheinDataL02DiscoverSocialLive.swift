@@ -376,7 +376,7 @@ import L02Discover
         case .club: return "club-detail"
         case .topic: return "topic-detail"
         case .template: return "template-detail"
-        case .post: return "square"
+        case .post: return "post-detail"
         case .poi: return "poi-detail"
         case .roamSession: return nil
         }
