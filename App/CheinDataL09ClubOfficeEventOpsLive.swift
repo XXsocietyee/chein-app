@@ -147,10 +147,10 @@ extension L09ClubOfficeLive: L09EventOpsData {
         let coordinator: ClubGovernanceCoordinator = session.clubGovernanceCoordinator
         guard let command = try? Self.l09EventCommand(write, clubID: clubID, requestID: requestID) else { return .unknown }
         switch await coordinator.settleUnconfirmed(command) {
-        case .applied:
-            return .created(id: nil)
-        case .arrivedElsewhere:
-            return .exists
+        case .applied(let own):
+            return own ? .created(id: nil) : .earlierCreated
+        case .arrivedElsewhere(let own):
+            return own ? .exists : .earlierCreated
         case .absent:
             return .absent
         case .current(let changed):

@@ -467,7 +467,7 @@ struct EventOpsScreen: View {
         case .refused(let message):
             OfficeInlineError(
                 title: CheinCopy(zh: "提交没有完成", en: "Not submitted"),
-                detail: message.isEmpty ? CheinCopy(zh: "请稍后重试", en: "Please try again later") : CheinCopy(zh: message, en: message),
+                detail: message.isEmpty ? CheinCopy(zh: "请稍后重试", en: "Please try again later") : Self.serverText(message),
                 inset: false
             )
             .transition(L09EventOpsMotion.appear)
@@ -1975,6 +1975,11 @@ struct EventOpsScreen: View {
                     withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
                     office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
                 }
+            case .earlierCreated:
+                // The lock held an older request for this theme: it is created, this form was never sent.
+                withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
+                office.report(CheinCopy(zh: "上一次提交的场次已创建", en: "Your earlier event was created"), .success)
+                liveRun += 1
             case .exists:
                 // The first request arrived: show its series, never create another.
                 withAnimation(CheinMotion.push) { flow.finishCheck(created: true, id: nil) }
@@ -2010,16 +2015,21 @@ struct EventOpsScreen: View {
         return nil
     }
 
+    /// A server sentence: as sent in Chinese; in English only when it has no Chinese characters, else Not submitted.
+    static func serverText(_ message: String) -> CheinCopy {
+        CheinCopy(zh: message, en: L09EventOpsText.hasChinese(message) ? "Not submitted" : message)
+    }
+
     /// The answer of a write as one line (marks and cancel).
     private func resultCopy(_ result: L09EventOpsWriteResult) -> CheinCopy {
         switch result {
         case .done: return CheinCopy(zh: "已完成", en: "Done")
         case .refused(let message):
-            return message.isEmpty ? CheinCopy(zh: "提交没有完成", en: "Not submitted") : CheinCopy(zh: message, en: message)
+            return message.isEmpty ? CheinCopy(zh: "提交没有完成", en: "Not submitted") : Self.serverText(message)
         case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again.")
         case .notConfirmed: return CheinCopy(zh: "未确认", en: "Not confirmed")
         case .pending(let message):
-            return message.isEmpty ? CheinCopy(zh: "结果待确认", en: "Pending confirmation") : CheinCopy(zh: message, en: message)
+            return message.isEmpty ? CheinCopy(zh: "结果待确认", en: "Pending confirmation") : Self.serverText(message)
         case .network: return CheinCopy(zh: "网络连接失败", en: "Network connection failed")
         case .signedOut: return CheinCopy(zh: "登录已失效", en: "Signed out")
         case .unavailable: return CheinCopy(zh: "暂未开放", en: "Not available yet")
@@ -2297,7 +2307,7 @@ struct EventOpsScreen: View {
                 } else {
                     // Sent and held: the first cancel may still be carried out. No second cancel; 结果待确认 and 刷新.
                     if case .pending(let message) = result, !message.isEmpty {
-                        cancelFailure = CheinCopy(zh: message, en: message)
+                        cancelFailure = Self.serverText(message)
                     } else {
                         cancelFailure = nil
                     }
