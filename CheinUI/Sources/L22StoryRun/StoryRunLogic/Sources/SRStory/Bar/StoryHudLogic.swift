@@ -88,7 +88,12 @@ public struct StoryHudFace: Equatable, Sendable {
     /// 一格的高是宽的多少。
     public static let cell = 381.0 / 360
 
-    public static func of(_ pet: Pet) -> StoryHudFace { StoryHudFace(x: 0.2736, y: 0.2457, width: 0.4715) }
+    /// 阿蓬是网页上量的。别的四只网页没有，按各自多高（`SRPetShape.tall`，从图里量的）同比例放：头顶上面留的、下巴下面露的都一样。
+    public static func of(_ pet: Pet) -> StoryHudFace {
+        let tall = switch pet { case .peng: 0.98; case .douya: 1.02; case .gudu: 0.76; case .mashu: 0.73; case .mian: 0.82 }
+        let size = tall / 0.98, width = 0.4715 * size, head = 1 - (38 + 330 * tall) / 508
+        return StoryHudFace(x: 0.5094 - width / 2, y: head - 0.0429 * size, width: width)
+    }
 }
 
 /// 第二排的尺寸，网页 390 宽上量的。字跟系统字号长到 1.4 倍为止，按钮不变。

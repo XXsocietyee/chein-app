@@ -80,6 +80,8 @@ final class HudTests: XCTestCase {
         XCTAssertEqual(page(true).fadeStart, 172); XCTAssertEqual(page(false, 46).fadeStart, 149)
     }
     func testFaceStaysInsideTheCell() {
+        let web = StoryHudFace.of(.peng)
+        XCTAssertEqual(web.x, 0.2736, accuracy: 0.001); XCTAssertEqual(web.y, 0.2457, accuracy: 0.001); XCTAssertEqual(web.width, 0.4715, accuracy: 0.001)
         for pet in Pet.allCases {
             let f = StoryHudFace.of(pet)
             XCTAssertGreaterThanOrEqual(f.x, 0); XCTAssertLessThanOrEqual(f.x + f.width, 1)
