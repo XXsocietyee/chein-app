@@ -1,5 +1,10 @@
 > **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
 
+> **组长 12-23 17:45：规则层写完了，不要重写。** `dice/app-dice-integ` 里已经有 `Dice/Duel/Logic/`（SRDeal、SRDuelLines、SRDuelMachine、SRDuelTimeline、SRDuelPath，本机 17 项测试过）、`Dice/Die/` 全部（真的骰子，用 `SRDieLayer`、`SRDieStage`、`SRDieController`，说明在 PR #959）、`Dice/Win/Logic/`、`Heal/Logic/`、`Feel/Logic/`、`Pet/Body/Logic/`。**你只做「界面」那一节**：先读这些文件，照它们现在的名字和参数用。发现规则真有错才改 `Dice/Duel/Logic/`，改了在 PR 里写明改哪一行、为什么。
+> 骰子已经是真的：预览里直接用 `SRDieStage`。宠物、地面、输赢还用替身（`DGPetHandle` 等协议），插槽留好。骰子头上那支箭头归你（`dice.js:116`）。骰子自己会报 `dieGrab dieShake dieThrow dieBounce dieSettle luckBurn`，你不要再报一遍。
+> 效果由一个 `@MainActor final class SRDuelDirector` 执行：收 `SRDuelEffect`，指挥骰子、宠物、震动，把结束的事件送回 `SRDuelMachine`；问服务器走外面传进来的 `protocol SRDuelServer { func roll() async throws -> DGReceipt … }`，预览里自己写一个假的，能点出断网、超时、重复回执。中途离开要取消全部任务，没有人被挂住。
+> 组长会在 Mac 上用 iOS SDK 给你的界面做类型检查，报错发回来让你改。所以分三次推：导演和假服务器、五层和手势、分点和四种加成走法。
+
 # A3-b 开局、分点、较量 · 分支 dice/a3-b · 测试目录 `Duel` · 前缀 `SRDuel`、`SRDeal`
 只能写：`Dice/Duel/`、`CheinUI/Checks/dice/Tests/Duel/`。
 原型：`proto/run/src/dice.js`（全部）、`open.js`（全部）、`duel.css`、`run.css`、`run.js` 的 `bonus` 和调 `DICE.open` 的三处、`packs.js`、`stage.js` 的进出场（故事那一页倒下去成地面，掷完再立起来）。
