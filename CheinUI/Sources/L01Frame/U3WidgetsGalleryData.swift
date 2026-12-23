@@ -247,18 +247,58 @@ enum U3StreakSmallMetrics {
     }
 }
 
-/// The other small widgets at the smallest box (116 pt) and the default text size, from the same line heights.
+/// The other small widgets, in every box at Large and xLarge, from the same line heights (Large / xLarge):
+/// Caption 1 16 / 19, Caption 2 13 / 18, Headline 22 / 24, Title 3 25 / 28, Title 2 28 / 30, Large Title 41 / 43;
+/// the progress bar is 4 pt plus 4 pt above its value.
+///
+/// | Widget | Large | xLarge | Where it does not fit |
+/// |---|---|---|---|
+/// | 下一站, two-line name | 113 | 128 | 126, 123, 116 at xLarge → one-line name: 104 |
+/// | 城市进度 ring (76 at most) | 44 + ring | 50 + ring | ring 72 (Large) / 66 (xLarge) at 116 |
+/// | 城市进度 without values | 102 | 112 | fits |
+/// | 城市进度 stamps only | 85 | 93 | fits |
+/// | 城市护照 entry (下一站 empty) | 74 | 81 | fits |
+/// | 消息与俱乐部 with heading | 112 | 123 | 116 at xLarge → counters alone: 96 |
 enum U3SmallWidgetMetrics {
+    typealias TextSize = U3StreakSmallMetrics.TextSize
+
     static let smallest: CGFloat = 148 - 2 * 16
 
-    /// 城市进度 with a lit share: heading 16 + 6 + ring + 6 + 已点亮 16; the ring takes what is left, 76 at most.
-    static func cityRing(box: CGFloat) -> CGFloat { min(76, box - (16 + 6 + 6 + 16)) }
-    /// 城市进度 without values: heading 16 + 6 + passport entry (title 2 28 + 4 + 城市护照 22 + 4 + 打开集邮册 16) + 6.
-    static let cityPassport: CGFloat = 16 + 6 + (28 + 4 + 22 + 4 + 16) + 6
-    /// 下一站 with a stop: title 16 + 4 + 下一站 13 + 4 + name 2 × 22 + 4 + progress (bar 4 + 4 + value 16) + 4.
-    static let nextStop: CGFloat = 16 + 4 + 13 + 4 + 2 * 22 + 4 + (4 + 4 + 16) + 4
-    /// 消息与俱乐部: heading 16 + 8 + tile (glyph 25 + 2 + number 41 + 2 + caption 16 + 2 spacer gap).
-    static let community: CGFloat = 16 + 8 + (25 + 2 + 41 + 2 + 16 + 2)
+    private static func caption(_ size: TextSize) -> CGFloat { size == .large ? 16 : 19 }
+    private static func caption2(_ size: TextSize) -> CGFloat { size == .large ? 13 : 18 }
+    private static func headline(_ size: TextSize) -> CGFloat { size == .large ? 22 : 24 }
+    private static func title3(_ size: TextSize) -> CGFloat { size == .large ? 25 : 28 }
+    private static func title2(_ size: TextSize) -> CGFloat { size == .large ? 28 : 30 }
+    private static func largeTitle(_ size: TextSize) -> CGFloat { size == .large ? 41 : 43 }
+
+    /// 城市进度 with a lit share: heading + 6 + ring + 6 + 已点亮; the ring takes what is left, 76 at most.
+    static func cityRing(box: CGFloat, size: TextSize = .large) -> CGFloat {
+        min(76, box - (caption(size) + 6 + 6 + caption(size)))
+    }
+    /// The passport entry: glyph (title 2) + 4 + 城市护照 + 4 + 打开集邮册 (one line each).
+    static func passport(_ size: TextSize) -> CGFloat { title2(size) + 4 + headline(size) + 4 + caption(size) }
+    /// 城市进度 without values: heading + 6 + 6 + the passport entry.
+    static func cityPassport(_ size: TextSize) -> CGFloat { caption(size) + 6 + 6 + passport(size) }
+    /// 城市进度 with stamps only: heading + 6 + 6 + number + 枚印章.
+    static func cityStamps(_ size: TextSize) -> CGFloat { caption(size) + 6 + 6 + largeTitle(size) + caption(size) }
+    /// 下一站 with a stop: title + 4 + 下一站 + 4 + name × lines + 4 + 4 + progress (bar 4 + 4 + value).
+    static func nextStop(_ size: TextSize, nameLines: Int) -> CGFloat {
+        caption(size) + 4 + caption2(size) + 4 + CGFloat(nameLines) * headline(size) + 4 + 4
+            + (4 + 4 + caption(size))
+    }
+    /// The name lines `ViewThatFits` keeps in `box`: two where they fit, else one.
+    static func nextStopLines(box: CGFloat, size: TextSize) -> Int {
+        nextStop(size, nameLines: 2) <= box ? 2 : 1
+    }
+    /// One counter tile: glyph (title 3) + 2 + 2 + number + 2 + caption.
+    static func communityTile(_ size: TextSize) -> CGFloat { title3(size) + 2 + 2 + largeTitle(size) + 2 + caption(size) }
+    /// 消息与俱乐部: heading + 8 + tiles, or the tiles alone.
+    static func community(_ size: TextSize, heading: Bool) -> CGFloat {
+        (heading ? caption(size) + 8 : 0) + communityTile(size)
+    }
+    static func communityShowsHeading(box: CGFloat, size: TextSize) -> Bool {
+        community(size, heading: true) <= box
+    }
 }
 
 // MARK: - The widgets' own rules, as plain functions (mirrors of LiveActivityWidget code; tested)

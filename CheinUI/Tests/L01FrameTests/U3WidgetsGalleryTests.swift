@@ -155,14 +155,36 @@ private func face(_ preview: U3WidgetPreview, _ values: U3WidgetValues, _ lang: 
     #expect(U3StreakSmallMetrics.side(width: 53, height: nil, rows: 5, columns: 7, gap: 3, maxCell: 10) == 5)
 }
 
-@Test func otherSmallWidgetsFitTheSmallestIPhoneAtTheDefaultSize() {
-    let box = U3SmallWidgetMetrics.smallest
-    #expect(box == 116)
-    #expect(U3SmallWidgetMetrics.cityRing(box: box) == 72)
+@Test func otherSmallWidgetsFitEveryBoxAtLargeAndXLarge() {
+    #expect(U3SmallWidgetMetrics.smallest == 116)
+    for box in U3StreakSmallMetrics.boxes {
+        for size in U3StreakSmallMetrics.TextSize.allCases {
+            let lines = U3SmallWidgetMetrics.nextStopLines(box: box, size: size)
+            #expect(U3SmallWidgetMetrics.nextStop(size, nameLines: lines) <= box)
+            let heading = U3SmallWidgetMetrics.communityShowsHeading(box: box, size: size)
+            #expect(U3SmallWidgetMetrics.community(size, heading: heading) <= box)
+            #expect(U3SmallWidgetMetrics.cityRing(box: box, size: size) >= 60)
+            #expect(U3SmallWidgetMetrics.cityPassport(size) <= box)
+            #expect(U3SmallWidgetMetrics.cityStamps(size) <= box)
+        }
+    }
+    // The table in U3WidgetsGalleryData.swift.
+    #expect(U3SmallWidgetMetrics.nextStop(.large, nameLines: 2) == 113)
+    #expect(U3SmallWidgetMetrics.nextStop(.xLarge, nameLines: 2) == 128)
+    #expect(U3SmallWidgetMetrics.nextStop(.xLarge, nameLines: 1) == 104)
+    #expect(U3SmallWidgetMetrics.nextStopLines(box: 138, size: .xLarge) == 2)
+    #expect(U3SmallWidgetMetrics.nextStopLines(box: 116, size: .xLarge) == 1)
+    #expect(U3SmallWidgetMetrics.nextStopLines(box: 116, size: .large) == 2)
+    #expect(U3SmallWidgetMetrics.community(.large, heading: true) == 112)
+    #expect(U3SmallWidgetMetrics.community(.xLarge, heading: true) == 123)
+    #expect(U3SmallWidgetMetrics.community(.xLarge, heading: false) == 96)
+    #expect(!U3SmallWidgetMetrics.communityShowsHeading(box: 116, size: .xLarge))
+    #expect(U3SmallWidgetMetrics.communityShowsHeading(box: 123, size: .xLarge))
+    #expect(U3SmallWidgetMetrics.cityRing(box: 116) == 72)
+    #expect(U3SmallWidgetMetrics.cityRing(box: 116, size: .xLarge) == 66)
     #expect(U3SmallWidgetMetrics.cityRing(box: 138) == 76)
-    #expect(U3SmallWidgetMetrics.cityPassport <= box)
-    #expect(U3SmallWidgetMetrics.nextStop <= box)
-    #expect(U3SmallWidgetMetrics.community <= box)
+    #expect(U3SmallWidgetMetrics.cityPassport(.xLarge) == 112)
+    #expect(U3SmallWidgetMetrics.passport(.xLarge) == 81)
 }
 
 @Test func streakThatEndedYesterdayStillCounts() {

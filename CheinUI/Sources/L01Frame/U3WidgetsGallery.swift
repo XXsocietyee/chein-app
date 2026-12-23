@@ -588,32 +588,39 @@ struct U3NextStopSmallFace: View {
 
     var body: some View {
         if let stop {
-            VStack(alignment: .leading, spacing: 4) {
-                Label {
-                    if let title = stop.title, !title.isEmpty {
-                        Text(verbatim: title)
-                    } else {
-                        Text(U3WidgetCopy.playTitle(stop.mode).text(lang))
-                    }
-                } icon: {
-                    Image(systemName: U3NextStopStyle.symbol(stop.mode)).foregroundStyle(U3WidgetAccent.play)
-                }
-                .font(.chein(.caption))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                Text(U3WidgetCopy.nextStopLabel.text(lang)).font(.caption2).foregroundStyle(.secondary)
-                // ui-3 12-23: two lines (three did not fit the smaller iPhones' 116 pt).
-                Text(verbatim: stop.stopName)
-                    .font(U3WidgetFont.headline)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                U3StopProgress(stop: stop)
+            // ui-3 12-23: two lines of stop name where they fit, else one (116 pt at xLarge).
+            ViewThatFits(in: .vertical) {
+                content(stop, nameLines: 2)
+                content(stop, nameLines: 1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             U3PassportEntryFace()
         }
+    }
+
+    private func content(_ stop: U3WidgetValues.NextStop, nameLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label {
+                if let title = stop.title, !title.isEmpty {
+                    Text(verbatim: title)
+                } else {
+                    Text(U3WidgetCopy.playTitle(stop.mode).text(lang))
+                }
+            } icon: {
+                Image(systemName: U3NextStopStyle.symbol(stop.mode)).foregroundStyle(U3WidgetAccent.play)
+            }
+            .font(.chein(.caption))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            Text(U3WidgetCopy.nextStopLabel.text(lang)).font(.caption2).foregroundStyle(.secondary)
+            Text(verbatim: stop.stopName)
+                .font(U3WidgetFont.headline)
+                .lineLimit(nameLines)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            U3StopProgress(stop: stop)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -641,17 +648,26 @@ struct U3CommunitySmallFace: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            U3WidgetHeading(title: U3WidgetCopy.communityHeading.text(lang), symbol: "bubble.left.and.bubble.right.fill",
-                            tint: U3WidgetAccent.community)
-            HStack(spacing: 8) {
-                U3CommunityTile(title: U3WidgetCopy.communityUnread.text(lang), symbol: "bubble.left.and.bubble.right.fill",
-                                value: community?.unread ?? 0)
-                U3CommunityTile(title: U3WidgetCopy.communityPosts.text(lang), symbol: "person.3.fill",
-                                value: community?.clubNewPosts ?? 0)
+        // ui-3 12-23: with the heading where it fits, else the two counters alone (116 pt at xLarge); the numbers keep
+        // their size.
+        ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 8) {
+                U3WidgetHeading(title: U3WidgetCopy.communityHeading.text(lang), symbol: "bubble.left.and.bubble.right.fill",
+                                tint: U3WidgetAccent.community)
+                tiles
             }
+            tiles
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var tiles: some View {
+        HStack(spacing: 8) {
+            U3CommunityTile(title: U3WidgetCopy.communityUnread.text(lang), symbol: "bubble.left.and.bubble.right.fill",
+                            value: community?.unread ?? 0)
+            U3CommunityTile(title: U3WidgetCopy.communityPosts.text(lang), symbol: "person.3.fill",
+                            value: community?.clubNewPosts ?? 0)
+        }
     }
 }
 
