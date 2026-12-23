@@ -104,6 +104,7 @@ enum L18TopicForm {
             case .node:
                 block.type = "game"
                 block.node = stops.first(where: { $0.id == item.stopID })?.name ?? ""
+                block.stopID = item.stopID.isEmpty ? nil : item.stopID
             case .image:
                 block.type = "image"
                 block.url = item.url

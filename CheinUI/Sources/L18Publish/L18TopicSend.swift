@@ -330,6 +330,21 @@ enum L18TopicSend {
         }
     }
 
+    /// 归属俱乐部: the club the page holds after the author's own clubs are read. `owned` nil = the read failed.
+    /// - A failed read changes nothing.
+    /// - A route opened by id keeps its stored club, always (only the author's pick changes it); an opened pass route
+    ///   without a club gets the single owned club filled in.
+    /// - A new route keeps a pick that is still owned, else gets the single owned club, else none.
+    static func club(current: String, owned: [L18PublishOption]?, opened: Bool, pass: Bool) -> String {
+        guard let owned else { return current }
+        if opened {
+            if !current.isEmpty { return current }
+            return pass && owned.count == 1 ? String(owned[0].id) : ""
+        }
+        if owned.contains(where: { String($0.id) == current }) { return current }
+        return owned.count == 1 ? String(owned[0].id) : ""
+    }
+
     static func identityWords(_ status: L18PublisherIdentityStatus) -> CheinCopy? {
         switch status {
         case .registered: return CheinCopy(zh: "已实名登记", en: "Registered")

@@ -199,7 +199,9 @@ enum L18TopicWire {
                 if block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
                 blocks.append(L18TopicStoryBlock(kind: .text, content: block.text))
             case "game":
-                guard let stop = chapter.nodes.first(where: { $0.name == block.node }) else {
+                // By the stop's id when the block has one and that stop still carries the block's name, else by name.
+                let byID: TopicEditorScreen.Stop? = block.stopID.flatMap { id in chapter.nodes.first { $0.id == id && $0.name == block.node } }
+                guard let stop = byID ?? chapter.nodes.first(where: { $0.name == block.node }) else {
                     gap(.staleStop(chapter: index))
                     continue
                 }

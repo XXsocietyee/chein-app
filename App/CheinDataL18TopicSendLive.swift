@@ -883,7 +883,8 @@ extension L18PublishLive {
             }
             let blocks: [L18TopicStoryBlock] = (chapter.blocks ?? []).compactMap { l18StoryBlock($0, stopKeys: stopKeys) }
             let opening: Bool = chapter.preserved["opening"] == .bool(true)
-            let ending: Bool = chapter.preserved["ending"] != nil && chapter.preserved["ending"] != .null && !opening
+            // 结局 is an object (`{fallback: true}`), as ProjectEditDetailForms reads it; a stored `false` is not an ending.
+            let ending: Bool = chapter.preserved["ending"]?.object != nil && !opening
             chapters.append(L18TopicChapter(title: chapter.name, story: chapter.story, stops: stops,
                                             reward: ProjectEditChapterAuthoring.rewardText(in: chapter), blocks: blocks,
                                             opening: opening, ending: ending, id: l18Key(chapter)))

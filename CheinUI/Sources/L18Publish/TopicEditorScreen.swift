@@ -15,6 +15,7 @@ struct TopicEditorScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
+    @Environment(\.scenePhase) private var scenePhase
     @State private var live: String
     @State private var signInResume: String?
     @State private var form: Draft
@@ -412,6 +413,12 @@ struct TopicEditorScreen: View {
         }
         .onChange(of: sheet) { old, new in
             if old == .fork, new != .fork { dropUnfinishedFork() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { liveRefreshClubs() }
+        }
+        .onChange(of: pushed == nil) { _, back in
+            if back { liveRefreshClubs() }
         }
         .onChange(of: state) { _, next in cancelDraftSave(); live = next }
         .onChange(of: live) { _, next in
@@ -2149,8 +2156,7 @@ struct TopicEditorScreen: View {
                     toggleRow("square.and.arrow.up", c("发布到创意广场", "Publish to Creative Plaza"), isOn: squareBinding)
                     L18TopicEdSeparator()
                     navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: liveSend != nil ? liveClubValue : show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) {
-                        // With live data and no owned club: the club is created first.
-                        if liveSend != nil, liveClubs?.isEmpty == true { openPage("club-create") } else { menu = .clubs }
+                        if liveSend != nil { liveTapClubRow() } else { menu = .clubs }
                     }
                     L18TopicEdSeparator()
                     navRow(
@@ -5477,6 +5483,8 @@ extension TopicEditorScreen {
         var speaker: String = ""
         /// Live picture / audio upload: "" (none or done), "uploading", "failed".
         var upload: String = ""
+        /// A stop block loaded from a stored route: the stop's id (the page names stops by name; two stops can share one).
+        var stopID: String? = nil
     }
 
     /// One 分支任务 option. `target` is `continue` (继续本章), `end` (结束本章) or another chapter's id.
@@ -6294,30 +6302,66 @@ extension TopicEditorScreen {
         await liveLoadClubs(data)
     }
 
-    /// 归属俱乐部: the author's own clubs. One is filled in, several are picked from, none leads to 创建俱乐部.
-    private func liveLoadClubs(_ data: any L18PublishData) async {
+    /// 归属俱乐部: the author's own clubs, then `L18TopicSend.club` (an opened route keeps its stored club).
+    /// False when the read failed.
+    @discardableResult
+    private func liveLoadClubs(_ data: any L18PublishData) async -> Bool {
         switch await data.l18OwnedClubs() {
         case .loaded(let rows):
             liveClubs = rows
-            if !rows.contains(where: { String($0.id) == form.club }) {
-                // Filled in (one club) or left to pick: not an edit of the author's.
-                let unchanged: Bool = form == baseline
-                form.club = rows.count == 1 ? String(rows[0].id) : ""
-                if unchanged { baseline = form }
-            }
         case .empty:
             liveClubs = []
-            let unchanged: Bool = form == baseline
-            form.club = ""
-            if unchanged { baseline = form }
         case .failed, .loading:
             liveClubs = nil
+            return false
+        }
+        liveApplyClubRule()
+        return true
+    }
+
+    /// The club rule on the form as it is now (after loading, and after a restored draft).
+    private func liveApplyClubRule() {
+        let next: String = L18TopicSend.club(current: form.club, owned: liveClubs, opened: editTopicID != nil, pass: passRoute)
+        guard next != form.club else { return }
+        // Filled in by the page, not an edit of the author's.
+        let unchanged: Bool = form == baseline
+        form.club = next
+        if unchanged { baseline = form }
+    }
+
+    /// The 归属俱乐部 row with live data: a failed read reads again on a tap (never 创建俱乐部 after a failed read);
+    /// no owned club opens 创建俱乐部; otherwise the list.
+    private func liveTapClubRow() {
+        if liveClubs == nil {
+            Task { @MainActor in
+                guard let data = CheinData.resolve(L18PublishData.self) else { return }
+                if await liveLoadClubs(data) {
+                    if liveClubs?.isEmpty == false { menu = .clubs }
+                } else {
+                    buzz.play(.warning)
+                    report(c("加载失败，请重试", "Couldn't load. Try again."))
+                }
+            }
+        } else if liveClubs?.isEmpty == true {
+            openPage("club-create")
+        } else {
+            menu = .clubs
+        }
+    }
+
+    /// Back on the page (after 创建俱乐部, or the app comes to the front): the clubs are read again while none is known.
+    private func liveRefreshClubs() {
+        guard liveSend != nil, liveClubs == nil || liveClubs?.isEmpty == true else { return }
+        Task { @MainActor in
+            if let data = CheinData.resolve(L18PublishData.self) { await liveLoadClubs(data) }
         }
     }
 
     /// The 归属俱乐部 row's value with live data.
     private var liveClubValue: CheinCopy {
         if let name = liveClubs?.first(where: { String($0.id) == form.club })?.name { return c(name, name) }
+        // A stored club that is not among the author's own (or not read yet): set, without a name to show.
+        if !form.club.isEmpty { return c("已设置", "Set") }
         if liveClubs?.isEmpty == true { return c("请先创建俱乐部", "Create a club first") }
         return c("未选择", "Not chosen")
     }
@@ -6362,6 +6406,7 @@ extension TopicEditorScreen {
         sender.adopt(saved)
         livePlace = saved.place
         liveCloudDraft = saved.place == .cloud
+        liveApplyClubRule()
         report(c("已恢复草稿", "Draft restored"))
     }
 

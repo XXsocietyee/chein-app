@@ -400,6 +400,15 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(merged.tickets[0].localMetadata["id"] == .number(500))
 }
 
+@MainActor @Test func aStoredFalseIsNotAnEnding() {
+    var draft = topicSendStoredRoute()
+    draft.chapters[0].preserved["ending"] = .bool(false)
+    draft.chapters[1].preserved["ending"] = .object(["fallback": .bool(true)])
+    let page = L18PublishLive.l18Draft(from: draft)
+    #expect(page.chapters[0].ending == false)
+    #expect(page.chapters[1].ending == true)
+}
+
 @MainActor @Test func storyKindsThePageHasNoBlockForOpenViewOnly() {
     var draft = topicSendStoredRoute()
     draft.chapters[0].blocks = [ProjectEditBlock(kind: .text, content: "开场"), ProjectEditBlock(kind: .dream, content: "梦")]

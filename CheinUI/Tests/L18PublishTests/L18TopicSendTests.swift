@@ -392,3 +392,51 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(restored.chapters[0].blocks.last?.upload == "failed")
     #expect(restored.chapters[0].blocks.last?.url == "")
 }
+
+// MARK: 归属俱乐部
+
+@Test func anOpenedRouteKeepsItsStoredClub() {
+    let one = [L18PublishOption(id: 1, name: "城市漫游社")]
+    let two = one + [L18PublishOption(id: 2, name: "夜跑团")]
+    // A club the author doesn't own (any more) stays; only the author's pick changes it.
+    #expect(L18TopicSend.club(current: "9", owned: one, opened: true, pass: false) == "9")
+    #expect(L18TopicSend.club(current: "9", owned: [], opened: true, pass: true) == "9")
+    // Without a club it stays empty, unless it is a pass route and there is exactly one owned club.
+    #expect(L18TopicSend.club(current: "", owned: one, opened: true, pass: false) == "")
+    #expect(L18TopicSend.club(current: "", owned: one, opened: true, pass: true) == "1")
+    #expect(L18TopicSend.club(current: "", owned: two, opened: true, pass: true) == "")
+}
+
+@Test func aNewRouteFillsInTheSingleOwnedClub() {
+    let one = [L18PublishOption(id: 1, name: "城市漫游社")]
+    let two = one + [L18PublishOption(id: 2, name: "夜跑团")]
+    #expect(L18TopicSend.club(current: "", owned: one, opened: false, pass: false) == "1")
+    #expect(L18TopicSend.club(current: "", owned: two, opened: false, pass: true) == "")
+    #expect(L18TopicSend.club(current: "2", owned: two, opened: false, pass: true) == "2")
+    #expect(L18TopicSend.club(current: "", owned: [], opened: false, pass: true) == "")
+    // A restored pick the author no longer owns gives way to the single owned club.
+    #expect(L18TopicSend.club(current: "9", owned: one, opened: false, pass: false) == "1")
+}
+
+@Test func aFailedClubReadChangesNothing() {
+    #expect(L18TopicSend.club(current: "9", owned: nil, opened: true, pass: true) == "9")
+    #expect(L18TopicSend.club(current: "", owned: nil, opened: false, pass: true) == "")
+    #expect(L18TopicSend.club(current: "2", owned: nil, opened: false, pass: false) == "2")
+}
+
+@Test func twoStopsWithTheSameNameKeepTheirOwnBlocks() {
+    var draft = topicSendDraft()
+    draft.chapters[0].stops = [
+        L18TopicStop(name: "钟楼", address: "一号路", about: "", minutes: 30, id: "s1000"),
+        L18TopicStop(name: "钟楼", address: "二号路", about: "", minutes: 30, id: "s1001")
+    ]
+    draft.chapters[0].blocks = [
+        L18TopicStoryBlock(kind: .text, content: "开场"),
+        L18TopicStoryBlock(kind: .node, stopID: "s1000"),
+        L18TopicStoryBlock(kind: .node, stopID: "s1001")
+    ]
+    let form = L18TopicForm.seeded(draft)
+    let wire = L18TopicWire.story(form.chapters[0], index: 0)
+    #expect(wire.gaps.isEmpty)
+    #expect(wire.blocks.filter { $0.kind == .node }.map { $0.stopID } == ["s1000", "s1001"])
+}
