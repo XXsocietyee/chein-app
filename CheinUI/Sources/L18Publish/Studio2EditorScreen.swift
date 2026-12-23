@@ -119,7 +119,7 @@ struct Studio2EditorScreen: View {
         case .failed:
             L18Cuv(
                 icon: "exclamationmark.triangle",
-                title: s2c("无法打开草稿", "Can’t open the draft"),
+                title: s2c("加载失败", "Couldn’t load"),
                 detail: s2c("文件仍在本机", "The file is still on this device"),
                 button: s2c("重试", "Try again")
             ) { load(retry: true) }
