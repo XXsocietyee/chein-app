@@ -119,7 +119,7 @@ struct Studio2SiteScreen: View {
             unavailable(title: CheinCopy(zh: "草稿不存在", en: "Draft not found"), symbol: "doc.questionmark",
                         action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .unreadable:
-            unavailable(title: CheinCopy(zh: "读取失败", en: "Couldn't load"), symbol: "exclamationmark.triangle",
+            unavailable(title: CheinCopy(zh: "加载失败", en: "Couldn't load"), symbol: "exclamationmark.triangle",
                         action: CheinCopy(zh: "重试", en: "Try again")) {
                 Task { await model.load() }
             }
