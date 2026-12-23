@@ -6354,7 +6354,6 @@ struct L18PushCover<Content: View>: View {
     }
 }
 
-/// Native sheets (D, or C for `kind`), each presented from inside the one below.
 /// Hosts the page's menus, dialogs, toast and pickers on one layer: active only on the top one, so nothing is
 /// presented from a view that already presents a sheet.
 struct L18TopLayer<Popups: View, Toast: View>: ViewModifier {
@@ -6391,6 +6390,7 @@ struct L18TopLayer<Popups: View, Toast: View>: ViewModifier {
     }
 }
 
+/// Native sheets (D, or C for `kind`), each presented from inside the one below.
 struct L18MotionSheet<Layer, Front: View>: View {
     let layers: [Layer]
     var depth = 0
