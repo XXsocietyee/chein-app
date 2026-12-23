@@ -1985,11 +1985,13 @@ struct EventOpsScreen: View {
                 office.report(CheinCopy(zh: "上一次提交的场次已创建", en: "Your earlier event was created"), .success)
                 liveRun += 1
             case .listOnly:
-                // Nothing is said about the old request; the list is shown and the next create is a new request.
+                // Nothing about the old request beyond the normal line; the list is read again and shown, the form
+                // keeps what was typed and the next create is a new request.
                 withAnimation(CheinMotion.push) {
                     flow.checkFoundNothing()
                     flow.reset()
                 }
+                office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
                 liveRun += 1
             case .exists:
                 // The first request arrived: show its series, never create another.
