@@ -346,7 +346,7 @@ struct EventOpsScreen: View {
             if let office09 { office09.l09SignInView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsEditor && !formWriteClosed {
+            if showsEditor && !formWriteClosed && !noThemeToCreate {
                 ctaBar
             }
         }
@@ -563,7 +563,7 @@ struct EventOpsScreen: View {
     // MARK: - Editor
 
     private var editor: some View {
-        let topic = currentTopic
+        let topic = editedTopic ?? currentTopic
         let editingNow = mode == "editing"
         return VStack(alignment: .leading, spacing: 0) {
             if withActivity {
@@ -590,13 +590,24 @@ struct EventOpsScreen: View {
                     L09EventOpsEditBanner { exitEditing() }
                         .transition(L09EventOpsMotion.appear)
                 }
-                if formWriteClosed {
+                if formWriteClosed && !noThemeToCreate {
                     OfficeBanner(copy: CheinCopy(zh: "暂未开放", en: "Not available yet"), symbol: "lock", tint: CheinColor.textSecondary)
                         .transition(L09EventOpsMotion.appear)
                 }
             }
             .padding(.bottom, mode == "topics-error" || editingNow || formWriteClosed ? CheinSpace.side : 0)
-            formFields(topic: topic, editingNow: editingNow)
+            if noThemeToCreate {
+                // Series stay editable above; only the create form gives way to 发布主题.
+                OfficeStatus(
+                    symbol: "calendar",
+                    title: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"),
+                    actionTitle: CheinCopy(zh: "发布主题", en: "Publish theme"),
+                    action: { clubPush(office, page: "publish-topic", leaving: $leaving) }
+                )
+                .transition(L09EventOpsMotion.appear)
+            } else {
+                formFields(topic: topic, editingNow: editingNow)
+            }
         }
     }
 
@@ -967,6 +978,19 @@ struct EventOpsScreen: View {
                     .transition(L09EventOpsMotion.appear)
             }
         }
+    }
+
+    /// Editing a live series whose theme is no longer in the list: its own theme name, locked.
+    private var editedTopic: TopicChoice? {
+        guard let source = editingSource, !topics.contains(where: { (choice: TopicChoice) -> Bool in choice.id == source.topicID }) else { return nil }
+        let name: CheinCopy = topicName(source.topicName, topicID: source.topicID)
+        return TopicChoice(id: source.topicID, name: name, range: CheinCopy(zh: "日期未定", en: "Dates TBD"),
+                           source: CheinCopy(zh: "自有", en: "Own"), facts: CheinCopy(zh: "", en: ""), tickets: 1, pay: nil)
+    }
+
+    /// Live: the club has series but no theme that can be scheduled, so the create form gives way to 发布主题.
+    private var noThemeToCreate: Bool {
+        live != nil && liveLoaded && topics.isEmpty && mode != "editing"
     }
 
     /// The series being edited, as read (live).
@@ -1508,8 +1532,8 @@ struct EventOpsScreen: View {
         if !hub.canManage { return "no-permission" }
         if hub.topics == nil { return "topics-error" }
         if hub.series == nil { return "series-error" }
-        // No theme that can be scheduled: the page's own empty state (发布主题).
-        if hub.topics?.isEmpty == true { return "empty" }
+        // No theme and no series: the page's own empty state (发布主题). Series without a theme stay editable.
+        if hub.topics?.isEmpty == true && hub.series?.isEmpty == true { return "empty" }
         return "hub"
     }
 
