@@ -282,7 +282,7 @@ struct StationCodesPage: View {
         case .loading:
             ScrollView {
                 VStack(spacing: CheinSpace.cardGap) {
-                    Capsule().fill(CheinColor.surface).frame(height: 38)
+                    RoundedRectangle(cornerRadius: 19).fill(CheinColor.surface).frame(height: 38)
                     Rectangle().fill(CheinColor.surface).aspectRatio(210 / 297, contentMode: .fit).frame(maxWidth: 320)
                 }
                 .padding(CheinSpace.side)
@@ -291,18 +291,28 @@ struct StationCodesPage: View {
             .overlay { ProgressView() }
             .accessibilityLabel(Text(t("正在加载", "Loading")))
         case .error:
-            CheinPaperUnavailable(symbol: "exclamationmark.triangle", title: t("加载失败", "Couldn't load"), actionTitle: t("重试", "Retry")) {
-                Task { @MainActor in await store.load(sessionID: StationCodesSources.sessionID(params) ?? (isSample ? 1222 : nil)) }
+            ContentUnavailableView {
+                Label(t("加载失败", "Couldn't load"), systemImage: "exclamationmark.triangle")
+            } actions: {
+                Button(t("重试", "Retry")) {
+                    Task { @MainActor in await store.load(sessionID: StationCodesSources.sessionID(params) ?? (isSample ? 1222 : nil)) }
+                }
+                .buttonStyle(.cheinSecondary)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .notOpen:
             CheinUnavailable(.notOpen, actionTitle: CheinCopy(zh: "返回", en: "Back")) { office.back() }
         case .noPermission:
-            CheinPaperUnavailable(symbol: "lock", title: t("无权限", "No access"), actionTitle: t("返回", "Back")) { office.back() }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView {
+                Label(t("无权限", "No access"), systemImage: "lock")
+            } actions: {
+                Button(t("返回", "Back")) { office.back() }.buttonStyle(.cheinSecondary)
+            }
         case .missingParam:
-            CheinPaperUnavailable(symbol: "calendar.badge.exclamationmark", title: t("场次不存在", "Session not found"), actionTitle: t("返回", "Back")) { office.back() }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView {
+                Label(t("场次不存在", "Session not found"), systemImage: "calendar.badge.exclamationmark")
+            } actions: {
+                Button(t("返回", "Back")) { office.back() }.buttonStyle(.cheinSecondary)
+            }
         case .ready:
             layout
         }
@@ -343,8 +353,6 @@ struct StationCodesPage: View {
             }
         }
         .aspectRatio(210 / 297, contentMode: .fit)
-        // Printed-code artwork: the preview is a picture of the A4 sheet, so it stays black ink on white paper (and the
-        // greys of the sheets under it) on every side and theme — the QR has to read the same as the print.
         .background(Color.white)
         .frame(maxWidth: 340)
         .background(alignment: .topLeading) {
@@ -356,7 +364,7 @@ struct StationCodesPage: View {
                 .accessibilityHidden(true)
             }
         }
-        .shadow(color: CheinColor.ground.opacity(0.6), radius: 25, y: 18)
+        .shadow(color: .black.opacity(0.6), radius: 25, y: 18)
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.large) // the paper is a picture of the print; the controls around it scale
         // Alongside the scroll view's own pan: only a mostly horizontal drag turns the sheet.
@@ -458,8 +466,7 @@ struct StationCodesPage: View {
                 Image(systemName: "arrow.down.to.line")
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            // `.sc-foot .sc-sv`: the solid #2c2c2e circle beside 打印.
-            .buttonStyle(CheinPaperCircleStyle(fill: CheinColor.raised))
+            .buttonStyle(CheinPaperCircleStyle())
             .disabled(none)
             .accessibilityLabel(Text(t("存成 PDF", "Save as PDF")))
         }
@@ -504,8 +511,6 @@ struct StationCodesCheckView: View {
     @State private var pendingVerdict: StationCodesVerdict?
     @State private var started = false
     @ScaledMetric(relativeTo: .body) private var cardHeight: CGFloat = 158
-    /// `.sc-g22 .sc-m`: the 30 px mark circle in a card's corner.
-    @ScaledMetric(relativeTo: .footnote) private var markSide: CGFloat = 30
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
     @Environment(\.dismiss) private var dismiss
@@ -553,7 +558,7 @@ struct StationCodesCheckView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            VStack(alignment: .leading, spacing: 18) {
                 if !head.1.isEmpty {
                     Text(head.1)
                         .font(.chein(.subhead))
@@ -634,7 +639,7 @@ struct StationCodesCheckView: View {
                     Spacer(minLength: 4)
                     Image(systemName: symbol)
                         .font(.chein(.footnote, weight: .semibold))
-                        .frame(width: markSide, height: markSide)
+                        .frame(width: 30, height: 30)
                         .background(Circle().fill(right ? CheinColor.primaryText : CheinColor.raised))
                         .foregroundStyle(right ? CheinColor.primaryFill : CheinColor.textPrimary)
                 }
@@ -650,16 +655,15 @@ struct StationCodesCheckView: View {
                 }
             }
             .foregroundStyle(right ? CheinColor.primaryText : CheinColor.textPrimary)
-            .padding(CheinSpace.side)
+            .padding(16)
             .frame(maxWidth: .infinity, minHeight: cardHeight, alignment: .topLeading)
-            // `.sc-g22 button`: 26 px corner → the kit's large radius.
-            .background(CheinRadius.continuous(CheinRadius.l).fill(right ? CheinColor.primaryFill : CheinColor.surface))
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(right ? CheinColor.primaryFill : CheinColor.surface))
             .overlay {
                 if problem {
-                    CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textPrimary, lineWidth: 2)
+                    RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(CheinColor.textPrimary, lineWidth: 2)
                 }
             }
-            .contentShape(CheinRadius.continuous(CheinRadius.l))
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(.cheinCard)
         .accessibilityElement(children: .ignore)
@@ -746,41 +750,52 @@ struct StationCodesTypeSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
-                    if refused {
-                        Text(t("相机未开启", "Camera is off"))
-                            .font(.chein(.subhead))
+            Form {
+                Section {
+                    HStack(spacing: 0) {
+                        Text(verbatim: StationCodesFormat.prefix)
                             .foregroundStyle(CheinColor.textSecondary)
+                            .accessibilityHidden(true)
+                        TextField(t("编码", "Code"), text: $text)
+                            .focused($focused)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.characters)
+                            .keyboardType(.asciiCapable)
+                            #endif
+                            .submitLabel(.done)
+                            .onSubmit(submit)
+                            .accessibilityLabel(Text(t("码下面的字母", "Letters under the code")))
                     }
-                    field
+                    .font(.chein(.title3))
+                    .fontDesign(.monospaced)
+                } header: {
+                    if refused { Text(t("相机未开启", "Camera is off")) }
+                } footer: {
                     if showsError {
                         Text(t("编码格式不正确", "Invalid code"))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textPrimary)
                     }
-                    Button(t("核对", "Check"), action: submit)
-                        .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                        .disabled(!valid)
-                    #if canImport(UIKit) && os(iOS)
-                    if refused {
+                }
+                #if canImport(UIKit) && os(iOS)
+                if refused {
+                    Section {
                         Button(t("打开设置", "Open Settings")) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
-                        .buttonStyle(CheinButtonStyle(.text))
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
-                    #endif
                 }
-                .padding(CheinSpace.side)
+                #endif
             }
-            .scrollDismissesKeyboard(.interactively)
-            .background(CheinColor.surface.ignoresSafeArea())
+            .scrollContentBackground(.hidden)
+            .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(t("第 \(station.number) 站 · \(station.name)", "Stop \(station.number) · \(station.name)"))
             .officeTitleMode(large: false)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(t("取消", "Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(t("核对", "Check"), action: submit).disabled(!valid)
                 }
             }
             .onChange(of: text) { _, new in
@@ -790,42 +805,8 @@ struct StationCodesTypeSheet: View {
             .onAppear { focused = true }
         }
         .presentationDetents([.medium, .large])
-        // `.sc-shx`: the #1c1c1e sheet with the kit sheet corner.
-        .presentationCornerRadius(CheinRadius.sheet)
-        .presentationBackground(CheinColor.surface)
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
-    }
-
-    /// `.sc-fld`: #2c2c2e field, 16 px corner, 54 px tall, CHEIN- in grey before the typed letters (19 px monospaced);
-    /// a 2 px white ring while focused, the error fill when the letters cannot be a code.
-    private var field: some View {
-        HStack(spacing: 0) {
-            Text(verbatim: StationCodesFormat.prefix)
-                .foregroundStyle(CheinColor.textSecondary)
-                .accessibilityHidden(true)
-            TextField(t("编码", "Code"), text: $text,
-                      prompt: Text(t("编码", "Code")).foregroundStyle(CheinColor.placeholder))
-                .foregroundStyle(CheinColor.textPrimary)
-                .tint(CheinColor.textPrimary)
-                .focused($focused)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.characters)
-                .keyboardType(.asciiCapable)
-                #endif
-                .submitLabel(.done)
-                .onSubmit(submit)
-                .accessibilityLabel(Text(t("码下面的字母", "Letters under the code")))
-        }
-        .font(.chein(.title3))
-        .fontDesign(.monospaced)
-        .padding(.horizontal, CheinFormMetrics.splitInset)
-        .frame(maxWidth: .infinity, minHeight: CheinFormMetrics.buttonHeight, alignment: .leading)
-        .background(showsError ? CheinColor.fieldError : CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
-        .overlay {
-            if focused { CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textPrimary, lineWidth: 2) }
-        }
     }
 
     private func submit() {

@@ -28,8 +28,6 @@ struct MeetupAlbumViewer: View {
     @State private var drag: CGFloat = 0
     @State private var removing: MeetupAlbumPhoto?
     @State private var saveTick = 0
-    /// `.ma-wh i`: the 38 px face beside who took it.
-    @ScaledMetric(relativeTo: .body) private var whoFace: CGFloat = 38
 
     private var photos: [MeetupAlbumPhoto] { ids.compactMap { id in album.photos.first { $0.id == id } } }
     private var currentPhoto: MeetupAlbumPhoto? { photos.first { $0.id == (current ?? start) } ?? photos.first }
@@ -112,8 +110,8 @@ struct MeetupAlbumViewer: View {
     }
 
     private func who(_ photo: MeetupAlbumPhoto) -> some View {
-        HStack(spacing: CheinFormMetrics.fieldGap) {
-            MeetupAlbumFace(person: album.person(photo.takenBy), side: whoFace)
+        HStack(spacing: 11) {
+            MeetupAlbumFace(person: album.person(photo.takenBy), side: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.person(photo.takenBy)?.name ?? "")
                     .font(.chein(.body, weight: .semibold))
@@ -124,8 +122,8 @@ struct MeetupAlbumViewer: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinFormMetrics.fieldGap)
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.vertical, 14)
         .accessibilityHidden(true) // the photo element already reads who and where
     }
 
@@ -253,8 +251,20 @@ struct MeetupAlbumRemoveSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                MeetupAlbumSheetLead(picture: photo.preview,
-                                     lines: kind.sheetLines(photographer: photographer).map { $0.text(lang) })
+                HStack(alignment: .center, spacing: 12) {
+                    MeetupAlbumImage(picture: photo.preview, points: 64)
+                        .frame(width: 64, height: 64)
+                        .clipShape(CheinRadius.continuous(14))
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(kind.sheetLines(photographer: photographer).enumerated()), id: \.offset) { _, line in
+                            Text(line.text(lang))
+                        }
+                    }
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                }
                 if let failure {
                     Label(failure == .notOpen ? CheinCopy(zh: "这个功能还没开放", en: "This isn't open yet").text(lang)
                                               : CheinCopy(zh: "未成功，请重试", en: "Didn't go through. Try again.").text(lang),
@@ -290,7 +300,6 @@ struct MeetupAlbumRemoveSheet: View {
         }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
-        .modifier(MeetupAlbumSheetLook())
         .interactiveDismissDisabled(busy)
         .sensoryFeedback(.warning, trigger: shownTick)
         .sensoryFeedback(trigger: failure) { _, new in new == nil ? nil : .error }

@@ -107,22 +107,30 @@ struct MeetupAlbumPage: View {
         case .loading:
             MeetupAlbumSkeleton()
         case .failed:
-            CheinPaperUnavailable(symbol: "photo.on.rectangle",
-                                  title: CheinCopy(zh: "相册没加载出来", en: "Unable to load the album").text(lang),
-                                  detail: meetupLine,
-                                  actionTitle: CheinCopy(zh: "重试", en: "Try again").text(lang)) { phase = .loading; reloads += 1 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView {
+                Label(CheinCopy(zh: "相册没加载出来", en: "Unable to load the album").text(lang), systemImage: "photo.on.rectangle")
+            } description: {
+                if let line = meetupLine { Text(line) }
+            } actions: {
+                Button(CheinCopy(zh: "重试", en: "Try again").text(lang)) { phase = .loading; reloads += 1 }
+                    .buttonStyle(CheinButtonStyle(.primary))
+            }
         case .notParticipant:
-            CheinPaperUnavailable(symbol: "lock",
-                                  title: CheinCopy(zh: "只有参加的人能看", en: "Only people who came can see this").text(lang),
-                                  detail: meetupLine,
-                                  actionTitle: CheinCopy(zh: "返回", en: "Back").text(lang)) { session.back() }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView {
+                Label(CheinCopy(zh: "只有参加的人能看", en: "Only people who came can see this").text(lang), systemImage: "lock")
+            } description: {
+                if let line = meetupLine { Text(line) }
+            } actions: {
+                Button(CheinCopy(zh: "返回", en: "Back").text(lang)) { session.back() }
+                    .buttonStyle(CheinButtonStyle(.primary))
+            }
         case .signedOut:
-            CheinPaperUnavailable(symbol: "person.crop.circle",
-                                  title: CheinCopy(zh: "登录后查看相册", en: "Log in to see the album").text(lang),
-                                  actionTitle: CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.open("login") }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView {
+                Label(CheinCopy(zh: "登录后查看相册", en: "Log in to see the album").text(lang), systemImage: "person.crop.circle")
+            } actions: {
+                Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.open("login") }
+                    .buttonStyle(CheinButtonStyle(.primary))
+            }
         case .notOpen:
             ScrollView { CheinUnavailable(actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() } }
         case .ready:
@@ -210,7 +218,7 @@ struct MeetupAlbumPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinFormMetrics.fieldGap)
+            .padding(.vertical, 12)
         }
         .scrollIndicators(.hidden)
         .sensoryFeedback(.selection, trigger: filter)
@@ -218,10 +226,10 @@ struct MeetupAlbumPage: View {
 
     /// The photographer's own hidden photos, one row each with its appeal status; a row opens the notice.
     private func hiddenRows(_ album: MeetupAlbum) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(album.hidden) { item in
                 Button { pageSheet = .hidden(item.id) } label: {
-                    HStack(spacing: CheinFormMetrics.fieldGap) {
+                    HStack(spacing: 12) {
                         MeetupAlbumImage(picture: item.photo.preview, points: 48)
                             .frame(width: 48, height: 48)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -249,7 +257,7 @@ struct MeetupAlbumPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinFormMetrics.fieldGap)
+        .padding(.top, 14)
     }
 
     @ViewBuilder private func pageSheetView(_ sheet: MeetupAlbumPageSheet) -> some View {
@@ -506,7 +514,7 @@ struct MeetupAlbumCover: View {
                         .contentTransition(.numericText())
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + 2)
                 .accessibilityElement(children: .combine)
                 .scrollTransition(.animated) { content, phase in
                     content.opacity(phase == .topLeading ? 0 : 1)
