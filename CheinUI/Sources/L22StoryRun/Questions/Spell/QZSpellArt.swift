@@ -8,11 +8,12 @@ import SRSkins
 import SwiftUI
 
 /// 匾上和字块上用的字，用 CoreText 取墨形。
-/// 原型用的是毛笔楷书「马善政」，App 里还没登记这个字体；登记了就自动用上，没有就用已经在 App 里的粗宋。
+/// 和网页一样是毛笔楷书「马善政」，残字也是照它切的；取不到才用粗宋。
 struct QZSpellFace: QZSpellInk {
     static let names = ["MaShanZheng-Regular", "NotoSerifSC-Black", "NotoSerifSC-Bold"]
 
     static func font(_ size: Double) -> CTFont {
+        SkinFont.prepare()
         // 粗宋是用到时才登记的，先取一次。
         _ = Font.cheinSeal(size: 12)
         for name in names {
@@ -75,7 +76,7 @@ struct QZSpellArt {
         await Task.detached(priority: .userInitiated) { () -> (QZSpellDesk, QZSpellArt)? in
             var desk = start
             var plate = QZSpellPlate(layout: start.layout, look: start.look)
-            let fresh = plate.write(desk.letters, QZSpellFace())
+            let fresh = plate.write(desk.letters, QZSpellFace(), joined: desk.isJoined)
             desk.rewire(fresh, plate: plate)
             guard let image = picture(plate) else { return nil }
             return (desk, QZSpellArt(plate: plate, image: image))

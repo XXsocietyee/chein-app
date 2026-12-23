@@ -21,18 +21,23 @@ public enum QZChoiceDotPace {
 /// 一屏只有两种颜色：底和字。单数、双数两张来回换。
 public struct QZChoiceDotPage: Equatable, Sendable {
     public var ground: RGBA, ink: RGBA
-    /// 第 0 张是能玩的那一屏，第 1 张是胀破以后的。圆用的是下一张的颜色。
-    /// 末世那张醒目的底，原型写死橙色；这里用主题的点缀色，五种配色都跟着走。
-    public static func of(_ skin: Skin, _ k: Int) -> QZChoiceDotPage {
-        if k % 2 == 1 {
-            return skin.look == .survival ? QZChoiceDotPage(ground: skin.ink, ink: skin.ground) : QZChoiceDotPage(ground: skin.ground, ink: skin.ink)
-        }
-        guard skin.look == .survival else { return QZChoiceDotPage(ground: skin.ink, ink: skin.ground) }
-        let dark = skin.isLight ? skin.ink : skin.ground
-        return QZChoiceDotPage(ground: skin.accent, ink: dark)
+    /// 末世这一版自己的颜色，不跟配色走，只分深浅底（kit/play.js:16）：醒目的橙、铁板、铁板上的字、橙上的字。
+    private static func steel(_ isLight: Bool) -> (hot: RGBA, plate: RGBA, onPlate: RGBA, onHot: RGBA) {
+        if isLight { return (hot: RGBA(0xD9480F), plate: RGBA(0x23282A), onPlate: RGBA(0xEEF0EA), onHot: RGBA(0x141819)) }
+        return (hot: RGBA(0xFF6B1A), plate: RGBA(0xDDE0D6), onPlate: RGBA(0x141819), onHot: RGBA(0x141819))
     }
-    /// 留在故事里的那个句号。
-    public static func stop(_ skin: Skin) -> RGBA { skin.look == .survival ? skin.accent : skin.ink }
+    /// 第 0 张是能玩的那一屏，第 1 张是胀破以后的。圆用的是下一张的颜色（7-dot.js:38 的 gr）。
+    /// 星尘的墨是 `deep`，不是正文的 `ink`（kit/core.js:34 的 k）。
+    public static func of(_ skin: Skin, _ k: Int) -> QZChoiceDotPage {
+        let isOdd = k % 2 == 1
+        if skin.look == .survival {
+            let c = steel(skin.isLight)
+            return isOdd ? QZChoiceDotPage(ground: c.plate, ink: c.onPlate) : QZChoiceDotPage(ground: c.hot, ink: c.onHot)
+        }
+        return isOdd ? QZChoiceDotPage(ground: skin.ground, ink: skin.deep) : QZChoiceDotPage(ground: skin.deep, ink: skin.ground)
+    }
+    /// 留在故事里的那个句号（7-dot.js:82 的 C）。
+    public static func stop(_ skin: Skin) -> RGBA { skin.look == .survival ? steel(skin.isLight).hot : skin.deep }
 
     /// 亮度和对比度，按 WCAG。
     public static func contrast(_ a: RGBA, _ b: RGBA) -> Double {

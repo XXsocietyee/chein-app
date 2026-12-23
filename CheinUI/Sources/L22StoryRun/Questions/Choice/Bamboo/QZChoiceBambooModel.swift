@@ -14,8 +14,10 @@ struct QZChoiceBambooVoiceItem: Identifiable, Equatable {
 final class QZChoiceBambooModel {
     /// 换了这些才要重新摆。没收的次数、配色、宠物不算。
     struct Key: Equatable {
-        let look: Look, reduced: Bool, width: Double, top: Double, bottom: Double
-        init(_ c: QZContext) { look = c.look; reduced = c.reduced; width = c.width; top = c.top; bottom = c.bottom }
+        let look: Look, reduced: Bool, width: Double, top: Double, bottom: Double, hintLines: Int
+        init(_ c: QZContext, hintLines: Int) {
+            self.hintLines = hintLines; look = c.look; reduced = c.reduced; width = c.width; top = c.top; bottom = c.bottom
+        }
     }
     /// 摆好的一叠：这几样总是一起换。
     struct Bench {
@@ -33,6 +35,7 @@ final class QZChoiceBambooModel {
     private(set) var isStill = false
 
     @ObservationIgnored var send: (QZEvent) -> Void = { _ in }
+    @ObservationIgnored let question: QZQuestion
     @ObservationIgnored private let items: [QZItem]
     @ObservationIgnored private var phase: QZSession.Phase
     @ObservationIgnored private var refusals: Int
@@ -47,8 +50,8 @@ final class QZChoiceBambooModel {
     /// 压着的是杀掉重进找回来的那一句，还没有回执。
     @ObservationIgnored private var isPutBack = false
 
-    init(items: [QZItem], phase: QZSession.Phase, context: QZContext) {
-        self.items = items; self.phase = phase; refusals = context.refusals
+    init(question: QZQuestion, items: [QZItem], phase: QZSession.Phase, context: QZContext) {
+        self.question = question; self.items = items; self.phase = phase; refusals = context.refusals
     }
 
     // MARK: 摆
@@ -62,11 +65,11 @@ final class QZChoiceBambooModel {
 
     /// 题面量好高度、换了屏幕宽、换了主题：重新摆一叠，已经坏了的还坏着。手里正推着、等着结果的时候先不换。
     func prepare(_ context: QZContext) async {
-        let key = Key(context)
+        let texts = items.map(\.text), hintLines = QZChoiceBambooFace.hintLines(question, texts), key = Key(context, hintLines: hintLines)
         guard key != made else { waiting = nil; return }
         if isBusy { waiting = context; return }
         waiting = nil
-        let layout = QZChoiceBambooFace.layout(items.map(\.text), context), map = QZChoiceBambooMap(layout: layout, context: context)
+        let layout = QZChoiceBambooFace.layout(texts, context, hintLines: hintLines), map = QZChoiceBambooMap(layout: layout, context: context)
         guard let art = await QZChoiceBambooArt.load(map, context.look), !Task.isCancelled else { return }
         if isBusy { waiting = context; return }
         var stack = QZChoiceBambooStack(layout: layout, look: context.look, reduced: context.reduced)
@@ -94,9 +97,10 @@ final class QZChoiceBambooModel {
     func update(_ next: QZSession.Phase) {
         let was = phase
         phase = next
+        if QZChoiceAgain.clears(from: was, to: next) { startOver() }
         if next != .unsent, next != .sending { isPutBack = false }
         switch next {
-        case let .right(verdict), let .wrong(verdict):
+        case let .right(verdict), let .wrong(verdict), let .ended(verdict):
             isUnsent = false; askedAt = nil
             bench?.stack.setUnsent(false)
             bench?.stack.receive(verdict)
@@ -105,9 +109,18 @@ final class QZChoiceBambooModel {
         case .playing:
             // 服务器明确没收：放开，不算坏
             if was == .sending || was == .unsent { letGo() }
-        case .entering, .ended: break
+        case .entering: break
         }
         refresh()
+    }
+
+    /// 「重新来过」：坏掉的几句都复原，从开场再来。
+    private func startOver() {
+        guard let old = bench else { return }
+        let stack = QZChoiceBambooStack(layout: old.layout, look: old.art.look, reduced: old.reduced)
+        fingers = [:]; isDragging = false; hasTouched = false; isPutBack = false; toldSettled = false; askedAt = nil; last = nil
+        isUnsent = false; isStill = false; isQuiet = false
+        bench = Bench(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: old.layout, art: old.art, reduced: old.reduced)
     }
 
     /// 交上来没收（冷却没完之类）。
@@ -184,7 +197,7 @@ final class QZChoiceBambooModel {
         // 城市的灯一直在微微地闪
         let quiet = !isMoving && fingers.isEmpty && next.frame.drops.isEmpty && next.frame.shown >= 1 && (next.art.look != .cyber || next.reduced)
         if quiet != isQuiet { isQuiet = quiet }
-        let still = bench?.stack.stage == .done
+        let still = next.stack.isStopped
         if still != isStill { isStill = still }
         refresh()
         if let context = waiting, !isBusy { waiting = nil; Task { await self.prepare(context) } }

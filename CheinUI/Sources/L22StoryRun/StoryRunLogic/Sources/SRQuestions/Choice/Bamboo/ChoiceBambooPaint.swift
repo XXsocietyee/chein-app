@@ -43,7 +43,7 @@ public struct QZChoiceBambooMap: Equatable, Sendable {
     public init(layout: QZChoiceBambooLayout, context: QZContext) {
         let from = ((layout.slats.first?.top ?? context.top) - QZChoiceBambooLayout.cap - 26).rounded(.down)
         origin = from; width = context.width
-        height = max(1, (context.bottom + 36 - from).rounded(.up))
+        height = max(1, (context.bottom + 44 - from).rounded(.up))
         inkWidth = Int((width * Self.scale).rounded(.up)); inkHeight = Int((height * Self.scale).rounded(.up))
         glowWidth = inkWidth / 4; glowHeight = (inkHeight + 3) / 4
         inkY = Self.grain + 3; glowY = inkY + inkHeight + 1
@@ -197,7 +197,7 @@ public struct QZChoiceBambooFrame: Equatable, Sendable {
         u[2] = 12 * d; u[3] = y(stack.top + dip); u[4] = (map.width - 24) * d; u[5] = (stack.bottom - stack.top - dip * 2) * d
         u[6] = y(jaws.upper + dip); u[7] = y(jaws.lower - dip)
         u[8] = reduced ? 0 : time; u[9] = shown; u[10] = light ? 1 : 0; u[11] = min(1, max(0, (size - 12) / 24))
-        u[12] = spread; u[13] = isIntro ? 0 : stack.progress + press; u[14] = stack.glow
+        u[12] = spread; u[13] = isIntro ? 0 : stack.progress + press; u[14] = min(1, stack.glow)
         u[15] = stack.textScale; u[16] = (layout.centered ? map.width / 2 : 44) * d; u[17] = burst
         u[18] = Double(map.imageWidth); u[19] = Double(map.imageHeight); u[20] = Double(map.inkY); u[21] = Double(map.glowY)
         u[22] = Double(map.glowWidth); u[23] = Double(map.glowHeight)
@@ -280,7 +280,7 @@ public enum QZChoiceBambooVoice {
         case .fall, .hold: return isUnsent ? "没送到，还压着" : "选了这句，等结果"
         case .crush, .open: return "不对"
         case .win, .done: return "对了"
-        case .intro, .free: return ""
+        case .intro, .free, .over: return ""
         }
     }
 }
