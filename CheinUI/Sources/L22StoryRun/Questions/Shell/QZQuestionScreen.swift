@@ -224,10 +224,18 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .onPreferenceChange(QZTitleHeight.self) { titleHeight = shell.question.title.isEmpty ? 0 : $0 }
     }
 
+    private func wording(_ tone: QZShell.Message.Tone) -> Color {
+        switch tone {
+        case .wrong: Color(context.skin.textWrong)
+        case .right: Color(context.skin.textRight)
+        case .hint: Color(context.skin.textHint)
+        case .plain: ink.opacity(0.86)
+        }
+    }
     /// 题面底下那一两行：回应、提示；没送到时是重交；冷却时上面一条线越来越短。
     private var feedback: some View {
         let y = context.top + QZShellLayout.messageGap, wide = layout.width - QZShellLayout.side * 2
-        let text = shell.messageText(model.now), wrong = shell.message?.isWrong ?? false
+        let text = shell.messageText(model.now), tone = shell.message?.tone ?? .plain, wrong = tone == .wrong
         return ZStack(alignment: .topLeading) {
             if shell.phase == .unsent {
                 Button { model.resend() } label: {
@@ -247,7 +255,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     .font(font(14.5, wrong ? .medium : .regular))
                     .minimumScaleFactor(0.7)
                     .lineLimit(2)
-                    .foregroundStyle(ink.opacity(wrong ? 1 : 0.86))
+                    .foregroundStyle(wording(tone))
                     .frame(width: wide, height: QZShellLayout.messageHeight, alignment: .topLeading)
                     .allowsHitTesting(false)
             }

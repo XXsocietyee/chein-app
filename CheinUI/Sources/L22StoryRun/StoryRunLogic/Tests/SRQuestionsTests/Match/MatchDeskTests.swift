@@ -169,6 +169,7 @@ final class MatchDeskTests: XCTestCase {
         func hex(_ s: String) -> RGBA { RGBA(UInt32(s.dropFirst(), radix: 16)!) }
         for e in c.ink {
             var skin = Skin.of(try XCTUnwrap(Look(rawValue: e.look)), .standard); skin.ground = hex(e.ground); skin.ink = hex(e.ink)
+            skin.isLight = skin.ground.r * 0.3 + skin.ground.g * 0.59 + skin.ground.b * 0.11 > 0.5
             let made = QZMatchInk(skin)
             for (a, b) in [(made.body, hex(e.body)), (made.text, hex(e.text))] { XCTAssertEqual(a.r, b.r, accuracy: 0.004, e.look); XCTAssertEqual(a.g, b.g, accuracy: 0.004, e.look); XCTAssertEqual(a.b, b.b, accuracy: 0.004, e.look) }
         }
@@ -180,6 +181,7 @@ final class MatchDeskTests: XCTestCase {
             let look = try XCTUnwrap(Look(rawValue: m.look)); var t = table(look); t.push(2, to: 0)
             if m.kind == "waiting" {
                 // 等得再久也停在揭晓前那一刻的样子
+                for _ in 0..<90 { t.take(t.desk.tick(1.0 / 60)) }
                 let last = try XCTUnwrap(m.at.last), a = t.desk.board.mark(0)
                 XCTAssertEqual(a.near, 1); XCTAssertEqual(a.wet, last[4], accuracy: 0.5, "\(look)"); XCTAssertEqual(a.grow, last[1]); XCTAssertEqual(a.bad, last[3]); XCTAssertEqual(a.text, last[5]); XCTAssertEqual(a.mode, last[7])
                 continue
