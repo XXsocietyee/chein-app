@@ -26,6 +26,8 @@ import Observation
     @ObservationIgnored private var stillCurrent: @MainActor () -> Bool = { false }
     @ObservationIgnored private let now: @MainActor () -> Double
     @ObservationIgnored private let sleep: @MainActor (Double) async -> Void
+    /// Bumped by `reset` (page left or stop changed): a step still waiting from before opens nothing.
+    @ObservationIgnored private var lifetime: UInt64 = 0
 
     public init(now: @escaping @MainActor () -> Double = { ProcessInfo.processInfo.systemUptime },
                 sleep: @escaping @MainActor (Double) async -> Void = { seconds in
@@ -47,9 +49,11 @@ import Observation
             ticket = nil; self.proceed = nil; onDecline = nil
         }
         working = true; notice = nil
+        let started = lifetime
         return Task { [weak self] in
             let start = await gate.begin(agreementRequired: agreementRequired, askAgain: askAgain)
             guard let self else { if case .ask(let open) = start { gate.abandon(open) }; return }
+            guard self.lifetime == started else { if case .ask(let open) = start { gate.abandon(open) }; return }
             guard stillCurrent() else {
                 if case .ask(let open) = start { gate.abandon(open) }
                 self.working = false; return
@@ -60,6 +64,7 @@ import Observation
                 if askAgain {
                     // The submit card may still be closing when the refusal arrives.
                     await self.sleep(Self.presentationGap)
+                    guard self.lifetime == started else { gate.abandon(open); return }
                     guard stillCurrent() else { gate.abandon(open); self.working = false; return }
                 }
                 self.gate = gate; self.stillCurrent = stillCurrent; self.proceed = proceed; self.onDecline = declined
@@ -78,13 +83,15 @@ import Observation
         let tappedAt = now()
         let proceed = self.proceed, stillCurrent = self.stillCurrent, onDecline = self.onDecline
         ticket = nil; self.proceed = nil; self.onDecline = nil; working = true
+        let started = lifetime
         return Task { [weak self] in
             let result = await gate.finish(open, answer: answer, pageStillCurrent: stillCurrent)
-            guard let self else { return }
+            guard let self, self.lifetime == started else { return }
             switch result {
             case .proceed:
                 let left = Self.presentationGap - (self.now() - tappedAt)
                 if left > 0 { await self.sleep(left) }
+                guard self.lifetime == started else { return }
                 self.working = false
                 guard stillCurrent() else { self.notice = .changed; return }
                 proceed?()
@@ -95,9 +102,12 @@ import Observation
         }
     }
 
-    /// Page or stop state changed: an open question is dropped and records nothing.
+    /// Page left or stop state changed: an open question is dropped and records nothing, and a step still waiting
+    /// (the read, the save or the gap) opens no question, no card and no upload. An agreement the server already
+    /// saved stays saved.
     public func reset() {
         if let open = ticket { gate?.abandon(open) }
-        ticket = nil; proceed = nil; onDecline = nil; notice = nil
+        lifetime &+= 1
+        ticket = nil; proceed = nil; onDecline = nil; notice = nil; working = false
     }
 }

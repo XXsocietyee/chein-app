@@ -5,7 +5,7 @@ import XCTest
 @MainActor private final class PromptRecorder: PhotoModelConsentRecording {
     var accountID: Int? = 7
     var agreed = false
-    var onSave: (() -> Void)?
+    var onSave: (@MainActor () -> Void)?
     func hasAgreement() async throws -> Bool { agreed }
     func recordAgreement() async throws { onSave?(); agreed = true }
 }
@@ -13,7 +13,7 @@ import XCTest
 @MainActor private final class PromptClock {
     var time: Double = 0
     var events: [String] = []
-    var duringSleep: (() -> Void)?
+    var duringSleep: (@MainActor () -> Void)?
     func sleep(_ seconds: Double) async {
         events.append("sleep \(String(format: "%.1f", seconds))")
         duringSleep?()
@@ -26,7 +26,7 @@ import XCTest
 @MainActor final class PhotoConsentPromptTests: XCTestCase {
     private func make() -> (PhotoConsentPrompt, PhotoModelConsentGate, PromptRecorder, PromptClock) {
         let clock = PromptClock(), recorder = PromptRecorder()
-        let gate = PhotoModelConsentGate(market: { .china }, recorder: { recorder })
+        let gate = PhotoModelConsentGate(market: { .china }, recorder: { recorder }, modelCheckEnabled: true)
         let prompt = PhotoConsentPrompt(now: { clock.time }, sleep: { await clock.sleep($0) })
         return (prompt, gate, recorder, clock)
     }
@@ -78,6 +78,35 @@ import XCTest
         clock.duringSleep = { page.current = false }
         await prompt.answer(.agree)?.value
         XCTAssertEqual(clock.events, ["sleep 0.6"]); XCTAssertEqual(prompt.notice, .changed)
+    }
+
+    func testLeavingThePageDuringTheGapBeforeTheSecondQuestionOpensNothing() async {
+        let (prompt, gate, _, clock) = make()
+        clock.duringSleep = { prompt.reset() }
+        await prompt.request(gate: gate, askAgain: true, stillCurrent: { true }, proceed: {})?.value
+        XCTAssertNil(prompt.ticket); XCTAssertFalse(prompt.working)
+        // Back on the page, the next tap opens the question again.
+        clock.duringSleep = nil
+        await prompt.request(gate: gate, askAgain: true, stillCurrent: { true }, proceed: {})?.value
+        XCTAssertNotNil(prompt.ticket)
+    }
+
+    func testLeavingThePageDuringTheGapAfterAgreeOpensNoCardAndUploadsNothing() async {
+        let (prompt, gate, recorder, clock) = make()
+        await prompt.request(gate: gate, stillCurrent: { true }, proceed: { clock.events.append("upload card") })?.value
+        clock.duringSleep = { prompt.reset() }
+        await prompt.answer(.agree)?.value
+        XCTAssertEqual(clock.events, ["sleep 0.6"], "no card, so no upload")
+        XCTAssertTrue(recorder.agreed, "the agreement the server confirmed stays saved")
+        XCTAssertFalse(prompt.working, "the button is usable again")
+    }
+
+    func testLeavingThePageWhileTheAgreementIsReadOpensNothing() async {
+        let (prompt, gate, _, _) = make()
+        let task = prompt.request(gate: gate, stillCurrent: { true }, proceed: {})
+        prompt.reset()
+        await task?.value
+        XCTAssertNil(prompt.ticket); XCTAssertFalse(prompt.working)
     }
 
     func testWorkingWhileTheAgreementIsRead() async {

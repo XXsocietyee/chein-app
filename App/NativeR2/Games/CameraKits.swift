@@ -59,7 +59,11 @@ import VisionKit
     private func openUploadReview() {
         guard let beforeUpload else { uploadReview = true; return }
         let expected = identity
-        beforeUpload { if mounted && capturedIdentity == expected && identity == expected { uploadReview = true } }
+        beforeUpload {
+            guard mounted && capturedIdentity == expected && identity == expected else { return }
+            // A card iOS dropped leaves `uploadReview` true: show it again rather than leave the button without effect.
+            if uploadReview { uploadReview = false; Task { @MainActor in uploadReview = true } } else { uploadReview = true }
+        }
     }
 
     var body: some View {
@@ -882,10 +886,12 @@ extension PlayKitScreen {
         let passed = raw["passed"].bool == true
         let used = raw["tries"].integer ?? 0
         let cap = raw["maxTries"].integer ?? 0
-        let verdict = cameraPhotoVerdict
-        let reason = cameraPhotoReason
+        // QA-412: no photo check at this stop (not passed): no viewfinder, tries, retry headline or reason.
+        let checkOff = photoCheckOffHere
+        let verdict = checkOff ? nil : cameraPhotoVerdict
+        let reason = checkOff ? nil : cameraPhotoReason
         let recordOnly = cameraPhotoRecordOnly
-        let showsTries = verdict == nil && reason == nil && cap > 0 && !recordOnly && raw["mode"].text != "CARD" && !cameraPhotoUploadFailed
+        let showsTries = !checkOff && verdict == nil && reason == nil && cap > 0 && !recordOnly && raw["mode"].text != "CARD" && !cameraPhotoUploadFailed
         let triesLeft = max(0, cap - used)
         let hasPrior = !(raw["lastUrl"].text ?? "").isEmpty
         let showsPlaceholder = !hasPrior && !cameraPhotoPending
@@ -925,7 +931,7 @@ extension PlayKitScreen {
             // the Pro Camera Viewfinder stage with 4 focus brackets and inline remaining-tries pill.
             if let prior = raw["lastUrl"].text, !prior.isEmpty {
                 if !cameraPhotoPending { artwork(prior).accessibilityLabel(Text("playkit.photo.lastShot")) }
-            } else if !cameraPhotoPending {
+            } else if !cameraPhotoPending, !checkOff {
                 CameraPhotoPlaceholder(triesLeft: showsTries ? triesLeft : nil)
             }
             if let verdict {
@@ -1032,14 +1038,17 @@ extension PlayKitScreen {
                 }
             }
         } else {
-            Section {
-                if raw["degraded"].bool == true {
-                    Text("playkit.photo.verdict.degradedRetry").accessibilityIdentifier("playCard.degraded")
+            // QA-412: without a photo check the frame hint and tips are not shown.
+            if !photoCheckOffHere {
+                Section {
+                    if raw["degraded"].bool == true {
+                        Text("playkit.photo.verdict.degradedRetry").accessibilityIdentifier("playCard.degraded")
+                    }
+                } header: {
+                    Text("playCard.frameHint")
+                } footer: {
+                    Text("playCard.tips")
                 }
-            } header: {
-                Text("playCard.frameHint")
-            } footer: {
-                Text("playCard.tips")
             }
             cameraOrdinaryPhotoCheck
         }
