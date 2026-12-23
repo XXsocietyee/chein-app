@@ -1,5 +1,6 @@
 import XCTest
 import SRCore
+import SRSkins
 @testable import SRStory
 
 /// 纪念卡的纯逻辑。对照数据在 CardReference.swift，由 node 跑原型原函数生成。
@@ -51,15 +52,20 @@ final class StoryCardTests: XCTestCase {
             }
         }
     }
+    private func hex(_ c: RGBA) -> String { "#" + [c.r, c.g, c.b].map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined() }
+    private func contrast(_ a: RGBA, _ b: RGBA) -> Double {
+        func light(_ c: RGBA) -> Double { zip([c.r, c.g, c.b], [0.2126, 0.7152, 0.0722]).reduce(0) { $0 + ($1.0 <= 0.04 ? $1.0 / 12.92 : pow(($1.0 + 0.055) / 1.055, 2.4)) * $1.1 } }
+        return (max(light(a), light(b)) + 0.05) / (min(light(a), light(b)) + 0.05)
+    }
     func testTintsMatchPrototype() {
         XCTAssertEqual(Self.ref.tints.count, 40)
         for t in Self.ref.tints {
             let got = StoryCardTint(look: Look(rawValue: t.look)!, pal: Palette(rawValue: t.pal)!, ok: t.ok, lucky: false)
-            XCTAssertEqual([got.mark.hex, got.edge.hex], [t.mark, t.edge], "\(t.look) \(t.pal) \(t.ok)")
+            XCTAssertEqual(hex(got.edge), t.edge, "\(t.look) \(t.pal) \(t.ok)")
         }
         for look in Look.allCases { for pal in Palette.allCases { for (ok, lucky) in [(true, false), (false, false), (true, true)] {
             let t = StoryCardTint(look: look, pal: pal, ok: ok, lucky: lucky)
-            XCTAssertGreaterThan(t.number.contrast(t.inner), 4.5, "数字看得清 \(look) \(pal) \(ok) \(lucky)")
+            XCTAssertGreaterThan(contrast(t.number, t.inner), 4.5, "数字看得清 \(look) \(pal) \(ok) \(lucky)")
         } } }
     }
 

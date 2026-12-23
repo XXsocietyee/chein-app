@@ -130,12 +130,11 @@ public struct StoryChapterRoute: View {
     }
 
     private func spoken(_ mark: StoryRouteMark) -> String {
-        let state: CheinCopy
-        switch mark.state {
-        case .done: state = CheinCopy(zh: "，已完成", en: ", done")
-        case .now: state = CheinCopy(zh: "，现在去这里", en: ", go here now")
-        case .ahead: state = CheinCopy(zh: "", en: "")
+        let state: CheinCopy? = switch mark.state {
+        case .done: CheinCopy(zh: "，已完成", en: ", done")
+        case .now: CheinCopy(zh: "，现在去这里", en: ", go here now")
+        case .ahead: nil
         }
-        return CheinCopy(zh: "第 \(mark.number) 站，\(mark.name)", en: "Stop \(mark.number), \(mark.name)").text(lang) + state.text(lang)
+        return CheinCopy(zh: "第 \(mark.number) 站，\(mark.name)", en: "Stop \(mark.number), \(mark.name)").text(lang) + (state?.text(lang) ?? "")
     }
 }

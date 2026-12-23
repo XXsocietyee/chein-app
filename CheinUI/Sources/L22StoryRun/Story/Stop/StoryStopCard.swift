@@ -41,7 +41,7 @@ public struct StoryStopCard: View {
                 }
                 .alert(StoryStopCopy.notYet.text(lang), isPresented: $asking) {
                     Button(StoryStopCopy.keepWalking.text(lang), role: .cancel) {}
-                    Button(StoryStopCopy.alreadyHere.text(lang)) { assured = true; onOpen() }
+                    Button(StoryStopCopy.alreadyHere.text(lang)) { assured = true; onOpen() }  // 验收放行 S11：系统弹窗里的按钮
                 } message: {
                     Text(stop.name)
                 }
@@ -97,11 +97,11 @@ public struct StoryStopCard: View {
                 .overlay(alignment: .topTrailing) {
                     Label(StoryStopCopy.map.text(lang), systemImage: "map")
                         .font(.system(.caption, weight: .bold))
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                        .foregroundStyle(.white)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)  // 验收放行 S10：地图角上的小牌，再大会盖住地图；整张卡的字照样放大
+                        .foregroundStyle(StoryPaint.light)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(.black.opacity(0.72), in: Capsule())
+                        .background(StoryPaint.dark.opacity(0.72), in: Capsule())
                         .padding(10)
                 }
         }

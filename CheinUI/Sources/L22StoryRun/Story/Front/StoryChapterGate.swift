@@ -61,7 +61,7 @@ public struct StoryChapterGate: View {
         }
         .background { StoryFrontBackdrop().ignoresSafeArea() }
         .contentShape(Rectangle())
-        .onTapGesture { if !captioned { skip() } }
+        .onTapGesture { if !captioned { skip() } }  // 验收放行 S16：点一下跳过过场，过场自己会走完
         .opacity(leaving ? 0 : entered ? 1 : 0)
         .allowsHitTesting(!leaving)
         .onAppear(perform: begin)
@@ -337,12 +337,12 @@ struct StoryGateArt {
             layer.blendMode = .destinationOut
             let size = side * 0.76 / (seal.count > 2 ? 2 : Double(max(1, seal.count))) * 0.92
             for (order, glyph) in seal.enumerated() {
-                layer.draw(Text(glyph).font(skin.brush(min(size, side * 0.5), weight: .black)).foregroundStyle(.black), at: CGPoint(x: cells[order].x * side, y: cells[order].y * side))
+                layer.draw(Text(glyph).font(skin.brush(min(size, side * 0.5), weight: .black)).foregroundStyle(.black), at: CGPoint(x: cells[order].x * side, y: cells[order].y * side))  // 验收放行 S04：从印泥里挖掉的形状，黑色不会显示
             }
             layer.stroke(Path(CGRect(x: side * 0.114, y: side * 0.114, width: side * 0.772, height: side * 0.772)), with: .color(.black), lineWidth: side * 0.025)
             for gap in shape.gaps { layer.fill(circle(gap.at.x * side, gap.at.y * side, gap.radius * side), with: .color(.black)) }
             let worn = CGPoint(x: side * 0.9, y: side * 0.9)
-            layer.fill(Path(CGRect(x: 0, y: 0, width: side, height: side)), with: .radialGradient(Gradient(colors: [.black.opacity(0.55), .clear]), center: worn, startRadius: 0, endRadius: side * 0.5))
+            layer.fill(Path(CGRect(x: 0, y: 0, width: side, height: side)), with: .radialGradient(Gradient(colors: [.black.opacity(0.55), .clear]), center: worn, startRadius: 0, endRadius: side * 0.5))  // 验收放行 S04：同上
         }
     }
 
@@ -355,7 +355,7 @@ struct StoryGateArt {
         veil.fill(whole, with: .color(skin.ground.opacity(0.9)))
         veil.fill(whole, with: .linearGradient(Gradient(colors: [skin.inkSoft.opacity(0.2), skin.inkSoft.opacity(0.04)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
         if wiped > 0 {
-            let font = Font.system(size: min(230, stage.height * 0.8, stage.width / digits * 1.5), weight: .bold)
+            let font = Font.system(size: min(230, stage.height * 0.8, stage.width / digits * 1.5), weight: .bold)  // 验收放行 S10：画在雾气上的章号，跟画面一起大小，旁白念标题
             let figure = veil.resolve(Text(String(number)).font(font).foregroundStyle(skin.ink.opacity(0.92)))
             let area = figure.measure(in: size), origin = CGPoint(x: stage.midX - area.width / 2, y: stage.midY - area.height / 2)
             var finger = veil

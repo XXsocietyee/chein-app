@@ -1,5 +1,6 @@
 import XCTest
 import SRCore
+import SRSkins
 @testable import SRStory
 
 private let roll = DieResult(shown: 15, need: 11, ok: true, lucky: false)
@@ -134,11 +135,9 @@ final class BarVitalsTests: XCTestCase {
 
     func testOnlyFiveIsGold() {
         for look in Look.allCases {
-            XCTAssertNil(StoryVitalsTint.luck(0, look: look))
-            for n in 1...4 {
-                XCTAssertNotEqual(StoryVitalsTint.luck(n, look: look), StoryVitalsTint.gold(look)); XCTAssertFalse(StoryVitalsTint.isGold(n))
-            }
-            XCTAssertEqual(StoryVitalsTint.luck(5, look: look), StoryVitalsTint.gold(look)); XCTAssertTrue(StoryVitalsTint.isGold(5))
+            let skin = Skin.of(look, .standard)
+            for n in 1...4 { XCTAssertNotEqual(skin.glow.luckyFace(n), StoryVitalsTint.gold(skin)); XCTAssertFalse(StoryVitalsTint.isGold(n)) }
+            XCTAssertEqual(skin.glow.luckyFace(5), StoryVitalsTint.gold(skin)); XCTAssertTrue(StoryVitalsTint.isGold(5))
         }
     }
 

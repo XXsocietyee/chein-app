@@ -89,8 +89,8 @@ struct StoryBagCard: View {
 
     private func tint(_ kind: StatKind) -> Color {
         switch kind {
-        case .hp: .storyBar(StoryVitalsTint.life)
-        case .sta: .storyBar(StoryVitalsTint.sta)
+        case .hp: Color(StoryVitalsTint.life)
+        case .sta: Color(StoryVitalsTint.sta)
         case .luck: Color(skin.base.glow.lucky[4])
         }
     }
@@ -101,7 +101,7 @@ struct StoryBagCard: View {
         HStack(spacing: 4) {
             ForEach(Tab.allCases, id: \.self) { one in
                 let isOn = one == tab
-                Button { tab = one } label: {
+                Button { tab = one } label: {  // 验收放行 S16：面板里没有必须做的一步；用、放下由主按钮突出
                     Text(one.name.text(lang)).font(.subheadline.weight(.semibold)).foregroundStyle(isOn ? skin.ground : skin.inkSoft)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background { if isOn { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(skin.ink).matchedGeometryEffect(id: "tab", in: space) } }
@@ -197,7 +197,7 @@ struct StoryBagCard: View {
             reason(thing).multilineTextAlignment(.center)
             Button { opened = nil } label: {
                 Label(StoryToolsCopy.back.text(lang), systemImage: "chevron.backward").font(.subheadline.weight(.semibold)).foregroundStyle(skin.inkSoft)
-                    .frame(minHeight: 44).contentShape(Rectangle())
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -226,7 +226,7 @@ struct StoryBagCard: View {
             if scrap.photo != nil { Color.clear.aspectRatio(4 / 3, contentMode: .fit).overlay { StoryToolsPicture(url: scrap.photo) }.clipped() }
             if let text = scrap.text { Text(verbatim: text).font(.footnote).foregroundStyle(skin.ink).multilineTextAlignment(.leading).padding(12) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background(skin.fill).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -248,7 +248,7 @@ struct StoryThingArt: View {
     @Environment(\.storySkin) private var skin
     var body: some View {
         StoryThingPicture(url: thing.picture) {
-            Text(verbatim: String(thing.name.prefix(1))).font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(skin.ink)
+            Text(verbatim: String(thing.name.prefix(1))).font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(skin.ink)  // 验收放行 S10：没有图时画在道具格里的字，跟格子一起大小
                 .frame(width: size, height: size)
                 .background(skin.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
         }
