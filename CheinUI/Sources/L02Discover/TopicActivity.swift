@@ -80,10 +80,11 @@ struct L02TopicList: View {
             case .empty:
                 if reset { liveTopics = []; liveState = "empty" }
                 liveMore = false
-            case .failed:
-                // A failed pull-to-refresh keeps the rows on screen under the offline banner (topic-list `offline`).
+            case .failed(let message):
+                // A failed pull-to-refresh keeps the rows on screen. Only a real lost connection (the adapter's
+                // "offline") shows the offline banner (topic-list `offline`); any other failure keeps the list as it was.
                 if reset, let rows = liveTopics, !rows.isEmpty {
-                    liveState = "offline"
+                    liveState = message == "offline" ? "offline" : "normal"
                 } else if reset || liveTopics == nil {
                     liveState = "error"
                 }

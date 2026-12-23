@@ -45,5 +45,15 @@ class TopicListCityTests(unittest.TestCase):
         self.assertIn('L02Copy.switchCity', body)
 
 
+class TopicListFailureTests(unittest.TestCase):
+    def test_offline_banner_only_for_a_real_offline_failure(self):
+        body = between(topic_list(), 'case .failed(let message):', 'case .loading:')
+        self.assertIn('liveState = message == "offline" ? "offline" : "normal"', body)
+        self.assertNotIn('liveState = "offline"\n', body)
+        # The adapter marks a lost connection with exactly this message.
+        adapter = read('App/CheinDataL02DiscoverLive.swift')
+        self.assertIn('return "offline"', adapter)
+
+
 if __name__ == '__main__':
     unittest.main()
