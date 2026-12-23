@@ -122,17 +122,25 @@ extension L09ClubOfficeLive: L09EventOpsData {
         }
     }
 
-    func l09EventOpsCheck(clubID: Int, topicID: Int) async -> L09EventOpsCheck {
+    func l09EventOpsCheck(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsCheck {
         guard let session else { return .unknown }
         let coordinator: ClubGovernanceCoordinator = session.clubGovernanceCoordinator
-        let identity: ClubReadIdentity? = session.clubGovernanceAccess.identity
-        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID)
-        guard coordinator.canReadOriginalSeriesResult(scope: scope, identity: identity) else { return .readList }
-        do {
-            let result: ClubSeriesOriginalResult = try await coordinator.readOriginalSeriesResult(scope: scope, identity: identity, check: {})
-            if case .applied(let receipt) = result { return .created(id: receipt.series["id"].int) }
-            return .unknown
-        } catch {
+        guard let command = try? Self.l09EventCommand(write, clubID: clubID, requestID: requestID) else { return .unknown }
+        switch await coordinator.settleUnconfirmed(command) {
+        case .applied:
+            return .created(id: nil)
+        case .absent:
+            return .absent
+        case .current(let changed):
+            return .current(changed: changed)
+        case .unknown:
+            // A create with no original result to read here: the page reads the list again (the lock stays).
+            if command.operation == .createSeries {
+                let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: command.scope.clubID, topicID: command.scope.topicID)
+                if !coordinator.canReadOriginalSeriesResult(scope: scope, identity: session.clubGovernanceAccess.identity) {
+                    return .readList
+                }
+            }
             return .unknown
         }
     }

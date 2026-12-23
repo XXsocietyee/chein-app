@@ -117,6 +117,8 @@ struct EventOpsScreen: View {
     /// What the last series write was about, for 查看结果.
     @State private var pendingTopicID: Int?
     @State private var pendingEdit: L09EventSeries?
+    /// The write 查看结果 asks about (exactly what was sent).
+    @State private var pendingWrite: L09EventOpsWrite?
     @State private var seriesBefore: Set<Int> = []
     @State private var capacity = ""
     @State private var waitlist = true
@@ -1724,10 +1726,19 @@ struct EventOpsScreen: View {
             switch result {
             case .done:
                 break
+            case .notConfirmed:
+                // 查看结果 for a mark is the roster read again; a clear answer frees the member for another mark.
+                let write: L09EventOpsWrite = .mark(activityID: activityID, memberID: person.id, arrived: arrived, expectedVersion: version)
+                let answer: L09EventOpsCheck = await live.l09EventOpsCheck(write, clubID: clubID, requestID: requestID)
+                if case .current(true) = answer {
+                    office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
+                } else {
+                    office.report(resultCopy(result), .warning)
+                }
             default:
                 office.report(resultCopy(result), .warning)
             }
-            // The roster is read again: a mark without an answer shows what the server holds.
+            // The roster is read again: it shows what the server holds.
             liveRun += 1
         }
     }
@@ -1903,6 +1914,7 @@ struct EventOpsScreen: View {
             } else {
                 write = .create(body)
             }
+            pendingWrite = write
             let result: L09EventOpsWriteResult = await live.l09EventOpsSend(write, clubID: clubID, requestID: requestID)
             withAnimation(CheinMotion.push) { flow.finish(result) }
             switch result {
@@ -1935,40 +1947,50 @@ struct EventOpsScreen: View {
 
     /// 查看结果: reads the answer, never sends the write again.
     private func checkResult() {
-        guard let live, let clubID, let topicID = pendingTopicID, flow.beginCheck() else { return }
+        guard let live, let clubID, let topicID = pendingTopicID, let write = pendingWrite, flow.beginCheck() else { return }
         let edit: L09EventSeries? = pendingEdit
         let before: Set<Int> = seriesBefore
+        let requestID: String = flow.requestID
         let activityID: Int? = L09Params.int(params, "activityId")
         Task { @MainActor in
-            var created: Bool = false
-            var newID: Int? = nil
-            var answer: L09EventOpsCheck = .readList
-            if edit == nil {
-                answer = await live.l09EventOpsCheck(clubID: clubID, topicID: topicID)
-            }
-            if case .created(let id) = answer {
-                created = true
-                newID = id
-            } else if answer == .readList {
-                // No original result to read: the list again. A new series of this theme, or the edited one at a
-                // new version, settles it.
-                if case .loaded(let hub) = await live.l09EventOpsHub(clubID: clubID, activityID: activityID) {
-                    let rows: [L09EventSeries] = hub.series ?? []
-                    if let edit {
-                        if let now = rows.first(where: { (row: L09EventSeries) -> Bool in row.id == edit.id }),
-                           let sent = edit.version, let current = now.version, current != sent {
-                            created = true
-                        }
-                    } else if let fresh = rows.first(where: { (row: L09EventSeries) -> Bool in row.topicID == topicID && !before.contains(row.id) }) {
-                        created = true
-                        newID = fresh.id
+            let answer: L09EventOpsCheck = await live.l09EventOpsCheck(write, clubID: clubID, requestID: requestID)
+            switch answer {
+            case .created(let id):
+                withAnimation(CheinMotion.push) { flow.finishCheck(created: true, id: id) }
+                finishLiveSeries(edited: false)
+            case .absent:
+                // Not created: the form may send again, with the same request.
+                withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
+                office.report(CheinCopy(zh: "未创建，可重新提交", en: "Not created. You can submit again."), .warning)
+            case .current(let changed):
+                if changed {
+                    // The edit applied, or someone else changed the series: read it again.
+                    withAnimation(CheinMotion.push) {
+                        flow.finishCheck(created: false, id: nil)
+                        flow.finish(.conflict)
                     }
+                    liveRun += 1
+                } else {
+                    withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
+                    office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
                 }
-            }
-            withAnimation(CheinMotion.push) { flow.finishCheck(created: created, id: newID) }
-            if created {
-                finishLiveSeries(edited: edit != nil)
-            } else {
+            case .readList:
+                // No original result to read: the list again. A new series of this theme settles it.
+                var created: Bool = false
+                var newID: Int? = nil
+                if edit == nil, case .loaded(let hub) = await live.l09EventOpsHub(clubID: clubID, activityID: activityID),
+                   let fresh = (hub.series ?? []).first(where: { (row: L09EventSeries) -> Bool in row.topicID == topicID && !before.contains(row.id) }) {
+                    created = true
+                    newID = fresh.id
+                }
+                withAnimation(CheinMotion.push) { flow.finishCheck(created: created, id: newID) }
+                if created {
+                    finishLiveSeries(edited: false)
+                } else {
+                    office.report(CheinCopy(zh: "未确认", en: "Not confirmed"), .warning)
+                }
+            case .unknown:
+                withAnimation(CheinMotion.push) { flow.finishCheck(created: false, id: nil) }
                 office.report(CheinCopy(zh: "未确认", en: "Not confirmed"), .warning)
             }
         }

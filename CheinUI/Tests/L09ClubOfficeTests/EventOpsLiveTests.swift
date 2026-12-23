@@ -202,6 +202,18 @@ private func flow() -> L09EventOpsSubmit {
     #expect(state.requestID != first)
 }
 
+@Test func eventOpsSubmitSendsAgainWithTheSameRequestWhenTheCheckFindsNothing() {
+    var state = flow()
+    let first = state.begin()
+    state.finish(.notConfirmed)
+    let checking = state.beginCheck()
+    #expect(checking == true)
+    state.checkFoundNothing()
+    #expect(state.phase == .idle)
+    let again = state.begin()
+    #expect(again == first)
+}
+
 @Test func eventOpsSubmitKeepsTheRequestAfterANetworkFailure() {
     var state = flow()
     let first = state.begin()
@@ -248,8 +260,8 @@ private func flow() -> L09EventOpsSubmit {
     let data = EventOpsNoWrites()
     let result = await data.l09EventOpsSend(.cancel(activityID: 1, reason: "讲解员临时生病"), clubID: 1, requestID: "r")
     #expect(result == .unavailable)
-    let check = await data.l09EventOpsCheck(clubID: 1, topicID: 1)
-    #expect(check == .readList)
+    let check = await data.l09EventOpsCheck(.cancel(activityID: 1, reason: "讲解员临时生病"), clubID: 1, requestID: "r")
+    #expect(check == .unknown)
 }
 
 @MainActor private final class EventOpsNoWrites: L09EventOpsData {

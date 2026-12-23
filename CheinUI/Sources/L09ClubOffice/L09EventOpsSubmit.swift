@@ -86,6 +86,12 @@ struct L09EventOpsSubmit: Equatable {
         }
     }
 
+    /// 查看结果 found nothing was applied and the lock is gone: the form may send again with the same `requestId`.
+    mutating func checkFoundNothing() {
+        guard phase == .checking else { return }
+        phase = .idle
+    }
+
     /// Back to the form after a result was shown (the typed values stay).
     mutating func settle() {
         guard !busy, !awaitsCheck else { return }

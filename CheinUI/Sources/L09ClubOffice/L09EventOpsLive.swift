@@ -194,12 +194,17 @@ public enum L09EventOpsWriteResult: Sendable, Equatable {
     case unavailable
 }
 
-/// 查看结果 after a create that was not confirmed.
+/// 查看结果 after a write that was not confirmed.
 public enum L09EventOpsCheck: Sendable, Equatable {
+    /// Create: the original was applied.
     case created(id: Int?)
-    /// No original result to read here: the page reads the list again.
+    /// Create: the server holds no such request; the form may send again with the same `requestId`.
+    case absent
+    /// Edit or mark: read again; `changed` when the version moved on (内容已更新，请重新确认).
+    case current(changed: Bool)
+    /// Create: no original result to read here, so the page reads the list again.
     case readList
-    /// Still no answer.
+    /// Still no answer: nothing may be sent again.
     case unknown
 }
 
@@ -281,8 +286,8 @@ public struct L09EventOpsHub: Sendable, Equatable {
     func l09EventOpsHub(clubID: Int, activityID: Int?) async -> CheinLoad<L09EventOpsHub>
     /// One write. `requestID` is kept by the page until the server has answered.
     func l09EventOpsSend(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsWriteResult
-    /// 查看结果 for a create that was not confirmed; never sends the create again.
-    func l09EventOpsCheck(clubID: Int, topicID: Int) async -> L09EventOpsCheck
+    /// 查看结果 for a write that was not confirmed; never sends it again.
+    func l09EventOpsCheck(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsCheck
     /// The dated sessions of one series.
     func l09EventOpsOccurrences(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<[L09EventOccurrence]>
     /// The series' own zone (`series/detail` `timezone`); `.empty` when the series has none.
@@ -291,7 +296,7 @@ public struct L09EventOpsHub: Sendable, Equatable {
 
 public extension L09EventOpsData {
     func l09EventOpsSend(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsWriteResult { .unavailable }
-    func l09EventOpsCheck(clubID: Int, topicID: Int) async -> L09EventOpsCheck { .readList }
+    func l09EventOpsCheck(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsCheck { .unknown }
     func l09EventOpsOccurrences(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<[L09EventOccurrence]> { .empty }
     func l09EventOpsSeriesZone(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<String> { .empty }
 }
