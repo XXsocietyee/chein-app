@@ -216,8 +216,8 @@ final class SettingsNativeTests: XCTestCase {
     }
     /// QA-414: the US support e-mail is the owner's to set; while it is empty no page shows an e-mail row.
     func testSupportEmailIsUSOnlyAndHiddenWhileUnset() {
-        XCTAssertEqual(SettingsSourceContact.usSupportEmail.trimmingCharacters(in: .whitespacesAndNewlines), "")
-        XCTAssertNil(SettingsSourceContact.email(market: .unitedStates))
+        // The constant itself is not pinned: setting the address must not break this test.
+        XCTAssertNil(SettingsSourceContact.email(market: .unitedStates, address: ""))
         XCTAssertNil(SettingsSourceContact.email(market: .china))
         XCTAssertNil(SettingsSourceContact.email(market: nil))
         XCTAssertEqual(SettingsSourceContact.email(market: .unitedStates, address: " support@example.com "), "support@example.com")
@@ -235,7 +235,7 @@ final class SettingsNativeTests: XCTestCase {
         }
         XCTAssertEqual(GlobalSearchRecommendedKeywords.keywords(for: us), [])
         XCTAssertNil(SettingsSourceContact.phone(market: us))
-        XCTAssertNil(SettingsSourceContact.email(market: us))
+        XCTAssertEqual(SettingsSourceContact.email(market: us, address: "support@example.com"), "support@example.com")
         XCTAssertNil(SettingsAboutPageModel(information: SettingsAppInformation(info: [:]), market: us).contactPhone)
 
         for storefront in [RegionalMarket.china, nil] {
